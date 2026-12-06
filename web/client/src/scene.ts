@@ -601,6 +601,15 @@ export class Scene3D {
     this.onCamera?.();
   }
 
+  /** Where the camera is, for rendering the same view: mm, Z up; height = how much of the model shows at the target. */
+  cameraState() {
+    const eye = this.camera.position;
+    const target = this.controls.target;
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+    const height = 2 * eye.distanceTo(target) * Math.tan((this.camera.fov * Math.PI) / 360);
+    return { eye: eye.toArray(), target: target.toArray(), up: up.toArray(), height, aspect: this.camera.aspect };
+  }
+
   /** World-to-camera rotation, row by row (for the view cube). */
   viewRotation(): number[] {
     this.camera.updateMatrixWorld();

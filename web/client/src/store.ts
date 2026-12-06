@@ -31,6 +31,9 @@ interface S {
   hidden: Set<string>;
   dark: boolean;
   readOnly: boolean;
+  shot: { status: "running" | "done" | "error"; url?: string; error?: string } | null;
+  renderView: (cam: { eye: number[]; target: number[]; up: number[]; height: number; aspect: number }) => Promise<void>;
+  closeShot: () => void;
   sheet: { drawing: string; index: number; name: string } | null;
   setSheet: (s: { drawing: string; index: number; name: string } | null) => void;
   display: DisplayMode;
@@ -95,6 +98,28 @@ export const useStore = create<S>((set, get) => ({
   explode: 0,
   hidden: new Set(),
   readOnly: true,
+  shot: null,
+  closeShot: () => set({ shot: null }),
+  // A ray-traced picture of what is on screen, made on the Mac.
+  async renderView(cam) {
+    const ses = get().session;
+    if (!ses || get().shot?.status === "running") return;
+    set({ shot: { status: "running" }, sheet: null });
+    try {
+      const w = cam.aspect >= 1 ? 1600 : Math.round(1600 * cam.aspect);
+      const h = cam.aspect >= 1 ? Math.round(1600 / cam.aspect) : 1600;
+      const j = await api.render(ses.sessionId, { camera: cam, size: `${w}x${h}`, samples: 96, timeLimit: 90 });
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 1500));
+        if (!get().shot) return; // closed while waiting
+        const st = await api.renderJob(j.jobId);
+        if (st.status === "done") return set({ shot: { status: "done", url: api.renderImageUrl(j.jobId) } });
+        if (st.status === "error") throw new Error(st.error || "The render failed");
+      }
+    } catch (e: any) {
+      set({ shot: { status: "error", error: e.message || "The render failed" } });
+    }
+  },
   sheet: null,
   setSheet: (sheet) => set({ sheet }),
   display: (localStorage.getItem("mycad.display") as DisplayMode) || "edges",
@@ -131,6 +156,7 @@ export const useStore = create<S>((set, get) => ({
         mesh,
         meshKeepView: false,
         sheet: null,
+        shot: null,
         autoColor: colorsUndefined(mesh), // designs without colours of their own get one per component
         sel: [],
         measure: null,

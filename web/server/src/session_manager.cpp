@@ -167,12 +167,30 @@ nlohmann::json SessionManager::start_render(const std::string& session_id,
   fs::path snap_file = work_dir / (job_id + ".mitcad");
   fs::path out_file = work_dir / (job_id + ".png");
 
+  std::string view = opts.value("view", "iso");
   {
     std::lock_guard<std::mutex> dlock(sess->doc_mu);
-    sess->doc->save_design(snap_file.string(), "single");
+    // "camera" {eye, target, up, height}: render what the viewer is looking at. The camera goes into the
+    // snapshot as a named view and is taken out of the open design again straight away.
+    bool added = false;
+    if (opts.contains("camera") && opts["camera"].is_object()) {
+      const auto& c = opts["camera"];
+      nlohmann::json cmd = {{"cmd", "add_named_view"}, {"name", "MyCAD current view"}, {"replace", true},
+                            {"eye", c.at("eye")}, {"target", c.at("target")}, {"up", c.at("up")},
+                            {"perspective", true}, {"height", c.at("height")}};
+      EngineBridge::run_command(*sess->doc, cmd);
+      added = true;
+      view = "MyCAD current view";
+    }
+    try {
+      sess->doc->save_design(snap_file.string(), "single");
+    } catch (...) {
+      if (added) EngineBridge::run_command(*sess->doc, {{"cmd", "delete_named_view"}, {"name", "MyCAD current view"}});
+      throw;
+    }
+    if (added) EngineBridge::run_command(*sess->doc, {{"cmd", "delete_named_view"}, {"name", "MyCAD current view"}});
   }
 
-  std::string view = opts.value("view", "iso");
   std::string size = opts.value("size", "1280x720");
   int samples = std::clamp(opts.value("samples", 64), 8, 512);
   int time_limit = std::clamp(opts.value("timeLimit", 60), 5, 300);

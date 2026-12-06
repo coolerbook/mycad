@@ -791,7 +791,6 @@ function SketchTools() {
 export function ExportPanel() {
   const s = useStore();
   const [busy, setBusy] = useState("");
-  const [img, setImg] = useState("");
   if (!s.session) return <div className="note">Open a design to download or picture it.</div>;
   const id = s.session.sessionId;
   const exp = async (format: string) => {
@@ -799,25 +798,6 @@ export function ExportPanel() {
     try {
       const r = await api.exportFile(id, { format });
       saveBlob(r.blob, r.name);
-    } catch (e: any) {
-      s.say(e.message, true);
-    }
-    setBusy("");
-  };
-  const render = async () => {
-    setBusy("render");
-    setImg("");
-    try {
-      const j = await api.render(id, { view: "iso", size: "1600x1000", samples: 96, timeLimit: 90 });
-      for (;;) {
-        await new Promise((r) => setTimeout(r, 2000));
-        const st = await api.renderJob(j.jobId);
-        if (st.status === "done") {
-          setImg(api.renderImageUrl(j.jobId));
-          break;
-        }
-        if (st.status === "error") throw new Error(st.error || "The render failed");
-      }
     } catch (e: any) {
       s.say(e.message, true);
     }
@@ -846,15 +826,10 @@ export function ExportPanel() {
         >
           Screenshot
         </button>
-        <button disabled={!!busy} onClick={render}>
-          {busy === "render" ? "Rendering…" : "Ray-traced render"}
+        <button disabled={s.shot?.status === "running"} onClick={() => getScene() && s.renderView(getScene()!.cameraState())}>
+          Render this view
         </button>
       </div>
-      {img && (
-        <a href={img} target="_blank" rel="noreferrer">
-          <img className="render" src={img} />
-        </a>
-      )}
     </div>
   );
 }

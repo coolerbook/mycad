@@ -3,7 +3,7 @@ import { Scene3D } from "./scene";
 import { useStore } from "./store";
 import { Icon } from "./icons";
 import { ViewCube } from "./viewcube";
-import { DrawingsPanel, SheetViewer } from "./drawings";
+import { DrawingsPanel, SheetViewer, ShotViewer } from "./drawings";
 import { list } from "./store";
 import type { DisplayMode } from "./scene";
 import { CreatePanel, ExportPanel, FilesPanel, MeasurePanel, ModelPanel, SectionPanel } from "./panels";
@@ -192,6 +192,14 @@ function Toolbar() {
         )}
       </div>
       <DisplayMenu />
+      {s.session && (
+        <div className="seg">
+          <button disabled={s.shot?.status === "running"} onClick={() => scene && s.renderView(scene.cameraState())} title="Ray-traced picture of this view">
+            <Icon n="camera" size={16} />
+            <span className="lbl">Render</span>
+          </button>
+        </div>
+      )}
       {s.session && !s.readOnly && (
         <div className="seg">
           <button disabled={!doc?.undo} onClick={() => s.run({ cmd: "undo" }, "Undo")} title={"Undo " + (doc?.undo || "")}>
@@ -257,6 +265,7 @@ export function App() {
           <Toolbar />
           <ViewCube scene={getScene} />
           <SheetViewer />
+          <ShotViewer />
           {!s.session && !s.busy && (
             <div className="empty">
               <Icon n="cube" size={54} />

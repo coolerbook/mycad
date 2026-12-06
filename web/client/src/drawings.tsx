@@ -143,3 +143,36 @@ export function SheetViewer() {
     </div>
   );
 }
+
+// The ray-traced picture of the current view, over the 3D view.
+export function ShotViewer() {
+  const s = useStore();
+  const shot = s.shot;
+  if (!shot) return null;
+  return (
+    <div className="sheetview shot">
+      <div className="sv-stage">
+        {shot.status === "done" && <img src={shot.url} draggable={false} />}
+        {shot.status === "running" && (
+          <div className="busy">
+            <div className="spin" />
+            Rendering this view on the Mac…
+          </div>
+        )}
+        {shot.status === "error" && <div className="note bad">{shot.error}</div>}
+      </div>
+      <div className="sv-bar seg">
+        <span className="sv-name">Render</span>
+        {shot.status === "done" && (
+          <a className="btn" href={shot.url} download={(s.session?.name || "design").replace(/\.[^.]+$/, "") + "-render.png"} title="Download the picture">
+            <Icon n="download" size={16} />
+            <span className="lbl">PNG</span>
+          </a>
+        )}
+        <button title="Back to the model" onClick={() => s.closeShot()}>
+          <Icon n="close" size={16} />
+        </button>
+      </div>
+    </div>
+  );
+}
