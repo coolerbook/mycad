@@ -37,8 +37,8 @@ jobs:
           git checkout -B "$BRANCH"
           git merge --no-edit upstream/main
           git push --force origin "$BRANCH"
-          gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' | grep -q . || \
-            gh pr create \
+          gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number --jq '.[0].number' | grep -q . || \
+            gh pr create --repo "$GITHUB_REPOSITORY" \
               --title "Sync upstream mitcad/Mitcad ($(git rev-parse --short upstream/main))" \
               --body "Automated upstream merge from \`mitcad/Mitcad@main\` (${{ steps.check.outputs.behind }} commits).\n\nReview \`web/server/src/engine_bridge.cpp\` if any \`core/ffi\` signatures changed, then run \`web/sync/sync-upstream.sh --restart\` on the Mac host." \
               --base main --head "$BRANCH"
