@@ -87,7 +87,7 @@ export const useStore = create<S>((set, get) => ({
   sectionExact: null,
   explode: 0,
   hidden: new Set(),
-  dark: localStorage.getItem("mycad.theme") !== "light",
+  dark: (localStorage.getItem("mycad.theme") || (window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark")) !== "light",
   sketch: null,
   recent: loadRecent(),
 

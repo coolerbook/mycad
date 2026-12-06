@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>MyCAD</title>
+<script>
+// Open the stream with the socket path relative to wherever this page is served from.
+const base = location.pathname.replace(/[^/]*$/, "");
+location.replace("vnc.html?autoconnect=1&resize=remote&reconnect=1&reconnect_delay=2000&show_dot=1&path=" +
+  encodeURIComponent(base.replace(/^\//, "") + "websockify"));
+</script>

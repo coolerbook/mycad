@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { Scene3D } from "./scene";
 import { useStore } from "./store";
+import { Icon } from "./icons";
 import { CreatePanel, ExportPanel, FilesPanel, MeasurePanel, ModelPanel, ParamsPanel, SectionPanel, TimelinePanel } from "./panels";
 
 let scene: Scene3D | null = null;
@@ -44,15 +45,15 @@ function Viewport() {
   return <div className="viewport" ref={ref} />;
 }
 
-const TABS: { id: string; label: string; icon: string; edit?: boolean }[] = [
-  { id: "files", label: "Files", icon: "📁" },
-  { id: "model", label: "Model", icon: "🧩" },
-  { id: "measure", label: "Measure", icon: "📏" },
-  { id: "section", label: "Section", icon: "🔪" },
-  { id: "params", label: "Params", icon: "ƒx" },
-  { id: "timeline", label: "Timeline", icon: "⏱", edit: true },
-  { id: "create", label: "Create", icon: "✚", edit: true },
-  { id: "export", label: "Export", icon: "⬇" },
+const TABS: { id: string; label: string; icon: string }[] = [
+  { id: "files", label: "Files", icon: "folder" },
+  { id: "model", label: "Model", icon: "tree" },
+  { id: "measure", label: "Measure", icon: "ruler" },
+  { id: "section", label: "Section", icon: "section" },
+  { id: "params", label: "Params", icon: "fx" },
+  { id: "timeline", label: "Timeline", icon: "history" },
+  { id: "create", label: "Create", icon: "plus" },
+  { id: "export", label: "Export", icon: "download" },
 ];
 
 function Panel({ id }: { id: string }) {
@@ -84,6 +85,7 @@ function Dock({ tabs, side }: { tabs: string[]; side: string }) {
       <div className="tabs">
         {TABS.filter((t) => tabs.includes(t.id)).map((t) => (
           <button key={t.id} className={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}>
+            <Icon n={t.icon} size={16} />
             {t.label}
           </button>
         ))}
@@ -98,44 +100,51 @@ function Dock({ tabs, side }: { tabs: string[]; side: string }) {
 function Toolbar() {
   const s = useStore();
   const doc = s.state?.document;
-  const modes: [any, string][] = [
-    ["face", "Face"],
-    ["edge", "Edge"],
-    ["vertex", "Point"],
-    ["body", "Body"],
+  const modes: [any, string, string][] = [
+    ["face", "Face", "face"],
+    ["edge", "Edge", "edge"],
+    ["vertex", "Point", "point"],
+    ["body", "Body", "cube"],
   ];
   return (
     <div className="hud">
       <div className="seg" title="What a tap selects">
-        {modes.map(([m, l]) => (
-          <button key={m} className={s.mode === m ? "on" : ""} onClick={() => s.setMode(m)}>
-            {l}
+        {modes.map(([m, l, ic]) => (
+          <button key={m} className={s.mode === m ? "on" : ""} onClick={() => s.setMode(m)} title={"Select: " + l}>
+            <Icon n={ic} size={16} />
+            <span className="lbl">{l}</span>
           </button>
         ))}
       </div>
       <div className="seg">
         <button className={s.multi ? "on" : ""} onClick={() => s.setMulti(!s.multi)} title="Keep adding to the selection">
-          Multi
+          <Icon n="layers" size={16} />
+          <span className="lbl">Multi</span>
         </button>
-        <button onClick={() => s.clearSel()} disabled={!s.sel.length}>
-          Clear
-        </button>
+        {s.sel.length > 0 && (
+          <button onClick={() => s.clearSel()} title="Clear the selection">
+            <Icon n="close" size={16} />
+            <span className="lbl">{s.sel.length}</span>
+          </button>
+        )}
       </div>
       <div className="seg">
-        <button onClick={() => scene?.fit()}>Fit</button>
+        <button onClick={() => scene?.fit()} title="Fit the model in view">
+          <Icon n="fit" size={16} />
+        </button>
         {(["iso", "top", "front", "right"] as const).map((v) => (
-          <button key={v} onClick={() => scene?.view(v)}>
+          <button key={v} onClick={() => scene?.view(v)} title={v[0].toUpperCase() + v.slice(1) + " view"}>
             {v[0].toUpperCase() + v.slice(1)}
           </button>
         ))}
       </div>
       {s.session && (
-        <div className="seg edit-only">
-          <button disabled={!doc?.undo} onClick={() => s.run({ cmd: "undo" }, "Undo")} title={doc?.undo || ""}>
-            Undo
+        <div className="seg">
+          <button disabled={!doc?.undo} onClick={() => s.run({ cmd: "undo" }, "Undo")} title={"Undo " + (doc?.undo || "")}>
+            <Icon n="undo" size={16} />
           </button>
-          <button disabled={!doc?.redo} onClick={() => s.run({ cmd: "redo" }, "Redo")} title={doc?.redo || ""}>
-            Redo
+          <button disabled={!doc?.redo} onClick={() => s.run({ cmd: "redo" }, "Redo")} title={"Redo " + (doc?.redo || "")}>
+            <Icon n="redo" size={16} />
           </button>
         </div>
       )}
@@ -165,14 +174,20 @@ export function App() {
   return (
     <div className={"app " + (mobile ? "mobile" : "desktop") + (mobile && sheet ? " sheet-open" : "")}>
       <header>
-        <b className="brand">MyCAD</b>
+        <b className="brand"><Icon n="cube" size={18} />MyCAD</b>
         <span className="title">
           {s.session ? s.session.name : "No design open"}
           {doc?.modified ? " •" : ""}
         </span>
         <span className="grow" />
-        {s.session && !mobile && (
+        <a className="btn fullapp" href="desktop/" title="The complete MitCad desktop program, streamed from the Mac">
+          <Icon n="monitor" size={16} />
+          <span className="lbl">Full app</span>
+        </a>
+        {s.session && (
           <button
+            className="primary"
+            title="Save"
             onClick={async () => {
               const st = useStore.getState();
               let path = st.session!.format === "mitcad" ? st.session!.path : "";
@@ -191,11 +206,12 @@ export function App() {
               }
             }}
           >
-            Save
+            <Icon n="save" size={16} />
+            <span className="lbl">Save</span>
           </button>
         )}
-        <button onClick={() => s.setDark(!s.dark)} title="Light / dark">
-          {s.dark ? "☀" : "☾"}
+        <button className="ghost" onClick={() => s.setDark(!s.dark)} title="Light / dark">
+          <Icon n={s.dark ? "sun" : "moon"} size={16} />
         </button>
       </header>
       <div className="main">
@@ -205,8 +221,10 @@ export function App() {
           <Toolbar />
           {!s.session && !s.busy && (
             <div className="empty">
+              <Icon n="cube" size={54} />
               <h2>MyCAD</h2>
               <p>Open a design from Files{mobile ? " below" : " on the left"}, or upload one.</p>
+              <p className="small">Light version: view, measure, section and quick edits. Full app has everything.</p>
             </div>
           )}
           {s.busy && (
@@ -223,9 +241,12 @@ export function App() {
         <>
           {sheet && (
             <div className="sheet">
-              <div className="sheet-head">
+              <div className="sheet-head" onClick={() => setSheet(null)}>
+                <i className="grab" />
                 <b>{TABS.find((t) => t.id === sheet)?.label}</b>
-                <button onClick={() => setSheet(null)}>Close</button>
+                <button className="ghost" title="Close">
+                  <Icon n="close" size={16} />
+                </button>
               </div>
               <div className="panel">
                 <Panel id={sheet} />
@@ -235,7 +256,7 @@ export function App() {
           <nav className="tabbar">
             {TABS.map((t) => (
               <button key={t.id} className={sheet === t.id ? "on" : ""} onClick={() => setSheet(sheet === t.id ? null : t.id)}>
-                <i>{t.icon}</i>
+                <Icon n={t.icon} size={20} />
                 {t.label}
               </button>
             ))}

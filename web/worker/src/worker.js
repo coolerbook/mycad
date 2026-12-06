@@ -125,6 +125,36 @@ export default {
     }
 
     const innerPath = url.pathname.slice(BASE.length) + url.search;
+
+    // Full app: the real MitCad desktop program in a container on the Mac, its window streamed by noVNC
+    // (127.0.0.1:8796, Workers VPC Service "DESKTOP"). Pages and the WebSocket both pass through here.
+    if (innerPath === "/desktop") return Response.redirect(url.origin + BASE + "/desktop/", 302);
+    if (innerPath.startsWith("/desktop/")) {
+      const isSocket = (request.headers.get("upgrade") || "").toLowerCase() === "websocket";
+      // A socket opened by another site's page would carry the owner's sign-in cookie: refuse it.
+      if (isSocket && request.headers.get("origin") !== url.origin) return text(403, "Wrong origin.");
+      const h = new Headers(request.headers);
+      for (const k of ["cookie", "cf-access-jwt-assertion", "cf-access-authenticated-user-email"]) h.delete(k);
+      try {
+        const r = await env.DESKTOP.fetch("http://127.0.0.1:8796" + innerPath.slice("/desktop".length), {
+          method: request.method,
+          headers: h,
+        });
+        if (isSocket) return r;
+        const out = new Headers();
+        for (const k of ["content-type", "content-length", "etag", "last-modified"]) {
+          const v = r.headers.get(k);
+          if (v) out.set(k, v);
+        }
+        out.set("cache-control", "private, no-cache");
+        out.set("x-robots-tag", "noindex, nofollow");
+        out.set("x-content-type-options", "nosniff");
+        out.set("referrer-policy", "no-referrer");
+        return new Response(r.body, { status: r.status, headers: out });
+      } catch (e) {
+        return html(502, "Full app unreachable", "The MitCad desktop container on the Mac mini did not answer.");
+      }
+    }
     const fwdHeaders = new Headers();
     for (const h of ["accept", "content-type", "content-length", "last-event-id", "range"]) {
       const v = request.headers.get(h);

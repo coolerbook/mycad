@@ -13,7 +13,11 @@
     "ACCESS_TEAM": "https://ryeruva.cloudflareaccess.com",
     "ACCESS_AUD": "119cc9ea0b9fdc9db9950d057703e1b18c5514e9b3d7384d556659afa441d1f1"
   },
-  "vpc_services": [{ "binding": "MYCAD", "service_id": "01a24971-3bc6-7142-aee9-cb6f266b8820" }],
+  "vpc_services": [
+    { "binding": "MYCAD", "service_id": "01a24971-3bc6-7142-aee9-cb6f266b8820" },
+    // The full desktop app, streamed (web/desktop): container port 8796 on the Mac.
+    { "binding": "DESKTOP", "service_id": "01a24984-45bf-7330-b2ed-30fa1277d106" }
+  ],
   "routes": [
     { "pattern": "envislabs.com/mycad*", "zone_name": "envislabs.com" },
     { "pattern": "envislabs.com/MyCad*", "zone_name": "envislabs.com" },

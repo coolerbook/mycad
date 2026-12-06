@@ -169,7 +169,7 @@ export class Scene3D {
 
   setTheme(dark: boolean) {
     this.dark = dark;
-    this.scene.background = new THREE.Color(dark ? 0x14181f : 0xeef1f5);
+    this.scene.background = new THREE.Color(dark ? 0x1a1e25 : 0xf3f5f8);
     this.rebuildGrid();
     this.invalidate();
   }
@@ -183,7 +183,7 @@ export class Scene3D {
     const span = Math.max(size.x, size.y, 10);
     const step = Math.pow(10, Math.floor(Math.log10(span / 4)));
     const n = Math.ceil((span * 1.6) / step / 2) * 2;
-    const g = new THREE.GridHelper(n * step, n, this.dark ? 0x3a4352 : 0xb5bdc9, this.dark ? 0x232a35 : 0xd7dce4);
+    const g = new THREE.GridHelper(n * step, n, this.dark ? 0x333b48 : 0xc3cad4, this.dark ? 0x22272f : 0xe3e7ed);
     g.rotation.x = Math.PI / 2;
     const c = this.bounds.getCenter(new THREE.Vector3());
     g.position.set(Math.round(c.x / step) * step, Math.round(c.y / step) * step, Math.min(0, this.bounds.min.z));
@@ -290,8 +290,8 @@ export class Scene3D {
       const alpha = body.color[3] ?? 1;
       const mat = new THREE.MeshStandardMaterial({
         color: col,
-        metalness: 0.05,
-        roughness: 0.62,
+        metalness: 0.08,
+        roughness: 0.55,
         side: THREE.DoubleSide,
         polygonOffset: true,
         polygonOffsetFactor: 1,
@@ -305,7 +305,7 @@ export class Scene3D {
       group.add(mesh);
       let lines: THREE.LineSegments | null = null;
       if (g.edge) {
-        lines = new THREE.LineSegments(g.edge, new THREE.LineBasicMaterial({ color: 0x10141a, clippingPlanes: [] }));
+        lines = new THREE.LineSegments(g.edge, new THREE.LineBasicMaterial({ color: 0x1b222c, transparent: true, opacity: 0.75, clippingPlanes: [] }));
         lines.renderOrder = 7;
         group.add(lines);
       }

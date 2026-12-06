@@ -3,6 +3,7 @@ import { api, saveBlob, type DirEntry } from "./api";
 import { getScene } from "./App";
 import { instKey } from "./scene";
 import { deg, fmt, list, useStore } from "./store";
+import { Icon } from "./icons";
 
 const size = (n?: number) =>
   n == null ? "" : n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : n > 1e6 ? (n / 1e6).toFixed(1) + " MB" : n > 1e3 ? Math.round(n / 1e3) + " kB" : n + " B";
@@ -84,7 +85,7 @@ export function FilesPanel() {
       <ul className="list">
         {shown.map((e) => (
           <li key={e.path} className={e.kind === "file" && !e.cad ? "dim" : ""} onClick={() => (e.kind === "dir" ? load(e.path) : e.cad ? s.openFile(e.path) : null)}>
-            <span className="ico">{e.kind === "dir" ? "▸" : "◆"}</span>
+            <span className={"ico" + (e.kind === "dir" ? " dir" : "")}><Icon n={e.kind === "dir" ? "folder" : e.cad ? "cube" : "file"} size={16} /></span>
             <span className="name">{found ? e.path : e.name}</span>
             <span className="meta">{e.kind === "file" ? size(e.size) : ""}</span>
           </li>
@@ -102,7 +103,7 @@ export function FilesPanel() {
           <ul className="list">
             {s.recent.map((r) => (
               <li key={r.path} onClick={() => s.openFile(r.path)} title={r.path}>
-                <span className="ico">◆</span>
+                <span className="ico"><Icon n="cube" size={16} /></span>
                 <span className="name">{r.name}</span>
               </li>
             ))}
@@ -156,7 +157,7 @@ export function ModelPanel() {
           {g && (
             <h4 className="grp">
               <span className="eye" onClick={() => s.setHiddenAll(items.map(instKey), !items.every((i) => s.hidden.has(instKey(i))))}>
-                {items.every((i) => s.hidden.has(instKey(i))) ? "○" : "●"}
+                <Icon n={items.every((i) => s.hidden.has(instKey(i))) ? "eyeOff" : "eye"} size={16} />
               </span>
               {g}
             </h4>
@@ -169,7 +170,7 @@ export function ModelPanel() {
               return (
                 <li key={k} className={(s.hidden.has(k) ? "dim " : "") + (sel.has(k) ? "sel" : "")}>
                   <span className="eye" onClick={() => s.toggleHidden(k)}>
-                    {s.hidden.has(k) ? "○" : "●"}
+                    <Icon n={s.hidden.has(k) ? "eyeOff" : "eye"} size={16} />
                   </span>
                   <span className="sw" style={{ background: b ? `rgb(${b.color.slice(0, 3).map((c) => Math.round(c * 255)).join(",")})` : "" }} />
                   <span className="name">{b?.name || i.bodyUid}</span>
@@ -563,7 +564,7 @@ export function CreatePanel() {
                   )
                 }
               >
-                <span className="ico">▣</span>
+                <span className="ico"><Icon n="region" size={16} /></span>
                 <span className="name">
                   {p.sketch_name || p.sketch} · region {i + 1}
                 </span>
