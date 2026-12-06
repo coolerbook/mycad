@@ -130,6 +130,7 @@ export default {
     // (127.0.0.1:8796, Workers VPC Service "DESKTOP"). Pages and the WebSocket both pass through here.
     if (innerPath === "/desktop") return Response.redirect(url.origin + BASE + "/desktop/", 302);
     if (innerPath.startsWith("/desktop/")) {
+      if (env.DESKTOP_ENABLED !== "1") return html(404, "Full app is switched off", "Only the light version of MyCAD is running.");
       const isSocket = (request.headers.get("upgrade") || "").toLowerCase() === "websocket";
       // A socket opened by another site's page would carry the owner's sign-in cookie: refuse it.
       if (isSocket && request.headers.get("origin") !== url.origin) return text(403, "Wrong origin.");

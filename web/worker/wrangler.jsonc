@@ -10,6 +10,8 @@
   // ALLOWED_EMAIL (comma-separated owner addresses) is a Worker secret, not kept in this file:
   //   npx wrangler@4 secret put ALLOWED_EMAIL
   "vars": {
+    // "1" turns on /mycad/desktop/ (the streamed desktop app, web/desktop). Off since 2026-12-05 at the owner's request.
+    "DESKTOP_ENABLED": "0",
     "ACCESS_TEAM": "https://ryeruva.cloudflareaccess.com",
     "ACCESS_AUD": "119cc9ea0b9fdc9db9950d057703e1b18c5514e9b3d7384d556659afa441d1f1"
   },

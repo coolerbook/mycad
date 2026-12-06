@@ -5,6 +5,9 @@ import { useStore } from "./store";
 import { Icon } from "./icons";
 import { CreatePanel, ExportPanel, FilesPanel, MeasurePanel, ModelPanel, ParamsPanel, SectionPanel, TimelinePanel } from "./panels";
 
+// The streamed desktop app (web/desktop, /mycad/desktop/). Switched off: set to true and turn on DESKTOP_ENABLED in the Worker.
+const FULL_APP = false;
+
 let scene: Scene3D | null = null;
 export const getScene = () => scene;
 
@@ -180,10 +183,12 @@ export function App() {
           {doc?.modified ? " •" : ""}
         </span>
         <span className="grow" />
+        {FULL_APP && (
         <a className="btn fullapp" href="desktop/" title="The complete MitCad desktop program, streamed from the Mac">
           <Icon n="monitor" size={16} />
           <span className="lbl">Full app</span>
         </a>
+        )}
         {s.session && (
           <button
             className="primary"
@@ -224,7 +229,6 @@ export function App() {
               <Icon n="cube" size={54} />
               <h2>MyCAD</h2>
               <p>Open a design from Files{mobile ? " below" : " on the left"}, or upload one.</p>
-              <p className="small">Light version: view, measure, section and quick edits. Full app has everything.</p>
             </div>
           )}
           {s.busy && (
