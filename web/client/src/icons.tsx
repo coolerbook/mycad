@@ -28,6 +28,11 @@ const P: Record<string, string> = {
   upload: "M12 21V9M7 14l5-5 5 5M4 4h16",
   chevron: "M9 6l6 6-6 6",
   region: "M4 4h16v16H4zM9 9h6v6H9z",
+  home: "M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10",
+  caret: "M6 9l6 6 6-6",
+  check: "M5 12l5 5 9-10",
+  shade: "M12 3l8 4.5v9L12 21l-8-4.5v-9z",
+  palette: "M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-.5-1.5-.5-2.5S14.5 15 16 15h2a3 3 0 0 0 3-3c0-5-4-9-9-9zM7.5 12h.01M9.5 8h.01M14.5 8h.01",
 };
 export function Icon({ n, size = 18, fill }: { n: string; size?: number; fill?: boolean }) {
   return (

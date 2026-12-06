@@ -117,6 +117,11 @@ export function FilesPanel() {
 // ---------------------------------------------------------------- Model tree
 export function ModelPanel() {
   const s = useStore();
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const t = setTimeout(() => redraw((n) => n + 1), 60); // after the view has taken the new colours
+    return () => clearTimeout(t);
+  }, [s.autoColor, s.mesh]);
   const mesh = s.mesh;
   const props = useMemo(() => new Map(list(s.state?.bodies).map((b: any) => [b.uid, b])), [s.state]);
   if (!mesh) return <div className="note">Open a design to see its parts.</div>;
@@ -172,7 +177,7 @@ export function ModelPanel() {
                   <span className="eye" onClick={() => s.toggleHidden(k)}>
                     <Icon n={s.hidden.has(k) ? "eyeOff" : "eye"} size={16} />
                   </span>
-                  <span className="sw" style={{ background: b ? `rgb(${b.color.slice(0, 3).map((c) => Math.round(c * 255)).join(",")})` : "" }} />
+                  <span className="sw" style={{ background: getScene()?.colorOf(k) || "" }} />
                   <span className="name">{b?.name || i.bodyUid}</span>
                   <span className="meta">{p?.volume ? fmt(p.volume / 1000, 2) + " cm³" : p?.kind || ""}</span>
                 </li>

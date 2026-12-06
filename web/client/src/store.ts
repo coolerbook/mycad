@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { api, onSessionLost, type DocState, type MeshPacket, type SessionInfo } from "./api";
-import type { Pick, PickKind, SectionState, SketchOverlay } from "./scene";
+import { colorsUndefined, type DisplayMode, type Pick, type PickKind, type SectionState, type SketchOverlay } from "./scene";
 
 export const list = (x: any, key?: string): any[] =>
   Array.isArray(x) ? x : x && key && Array.isArray(x[key]) ? x[key] : [];
@@ -31,6 +31,10 @@ interface S {
   hidden: Set<string>;
   dark: boolean;
   readOnly: boolean;
+  display: DisplayMode;
+  autoColor: boolean;
+  setDisplay: (d: DisplayMode) => void;
+  setAutoColor: (on: boolean) => void;
   sketch: SketchSession | null;
   recent: { path: string; name: string }[];
 
@@ -89,6 +93,13 @@ export const useStore = create<S>((set, get) => ({
   explode: 0,
   hidden: new Set(),
   readOnly: true,
+  display: (localStorage.getItem("mycad.display") as DisplayMode) || "edges",
+  autoColor: false,
+  setDisplay(display) {
+    localStorage.setItem("mycad.display", display);
+    set({ display });
+  },
+  setAutoColor: (autoColor) => set({ autoColor }),
   dark: (localStorage.getItem("mycad.theme") || (window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark")) !== "light",
   sketch: null,
   recent: loadRecent(),
@@ -115,6 +126,7 @@ export const useStore = create<S>((set, get) => ({
         state: s.state,
         mesh,
         meshKeepView: false,
+        autoColor: colorsUndefined(mesh), // designs without colours of their own get one per component
         sel: [],
         measure: null,
         sectionExact: null,

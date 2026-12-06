@@ -134,3 +134,26 @@ header { display: flex; align-items: center; gap: 8px; height: calc(46px + env(s
 
 .badge { font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); border: 1px solid var(--line); border-radius: 20px; padding: 3px 9px; white-space: nowrap; }
 [hidden] { display: none !important; }
+
+/* pull-down list */
+.menu { position: fixed; z-index: 30; width: 220px; padding: 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 11px; box-shadow: var(--shadow); display: flex; flex-direction: column; pointer-events: auto; }
+.menu button { justify-content: flex-start; border: 0; background: none; border-radius: 7px; padding: 8px 9px; color: var(--text); min-height: 34px; }
+.menu button:hover { background: var(--panel2); }
+.menu .tick { width: 16px; display: flex; color: var(--acc); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 2px; width: auto; }
+
+/* view cube */
+.hud { right: 128px; }
+.viewcube { position: absolute; top: 8px; right: 10px; width: 108px; height: 108px; user-select: none; -webkit-user-select: none; }
+.vc-box { position: absolute; inset: 0; transform-style: preserve-3d; cursor: grab; touch-action: none; }
+.vc-box:active { cursor: grabbing; }
+.vc-face { position: absolute; left: 24px; top: 24px; width: 60px; height: 60px; display: grid; grid-template: 13px 34px 13px / 13px 34px 13px; background: var(--panel); border: 1px solid var(--dim); backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: inset 0 0 0 1px #0001; }
+.vc-face.back { visibility: hidden; }
+.vc-face i { font-style: normal; display: grid; place-items: center; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); }
+.vc-face i:hover { background: var(--acc); color: #fff; }
+.vc-face .vc-mid { border-radius: 3px; }
+.viewcube .ghost { position: absolute; padding: 4px; border-radius: 7px; background: var(--panel); border: 1px solid var(--line); color: var(--dim); box-shadow: var(--shadow); }
+.vc-home { left: -4px; top: 0; }
+.vc-fit { left: -4px; top: 30px; }
+.mobile .hud { right: 8px; }
+.mobile .viewcube { top: 62px; right: 6px; transform: scale(.82); transform-origin: top right; }

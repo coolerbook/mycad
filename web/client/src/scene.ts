@@ -37,6 +37,9 @@ interface Inst {
   body: BodyMesh;
   group: THREE.Group;
   mesh: THREE.Mesh;
+  shade: THREE.MeshStandardMaterial;
+  flat: THREE.MeshBasicMaterial; // hidden-line look: faces in the background colour, only there to cover edges behind
+  color: THREE.Color; // the colour shown (the body's own, or an automatic one)
   lines: THREE.LineSegments | null;
   base: THREE.Matrix4;
   center: THREE.Vector3;
@@ -44,6 +47,20 @@ interface Inst {
 
 const SEL = 0xff8a1f;
 const HOVER = 0x4cc2ff;
+
+// How bodies are drawn.
+export type DisplayMode = "edges" | "solid" | "hidden" | "wire";
+// Automatic colours for designs that carry none (plain STEP files and the like).
+const PALETTE = [0x6f9fd8, 0xe3a857, 0x7dbb8a, 0xd9808c, 0xa08fd0, 0x5cb8b2, 0xcfba5a, 0xb98d6e, 0x8fa6bf, 0xd893c4, 0x8dbb55, 0xe27d60];
+// The pale stand-in colours MitCad gives bodies that have none of their own (two decimals).
+const STAND_IN = new Set(["0.55,0.73,0.63", "0.58,0.67,0.78", "0.58,0.75,0.73", "0.62,0.71,0.76", "0.65,0.63,0.78", "0.73,0.58,0.68", "0.76,0.64,0.52", "0.78,0.73,0.56"]);
+// True when a design with several bodies defines no colours: every body has a stand-in colour, or all share one.
+export function colorsUndefined(p: MeshPacket) {
+  const live = p.bodies.filter((b) => !b.empty);
+  if (live.length < 2) return false;
+  const keys = live.map((b) => b.color.slice(0, 3).map((c) => c.toFixed(2)).join());
+  return new Set(keys).size <= 1 || keys.every((k) => STAND_IN.has(k));
+}
 
 export const instKey = (i: { occurrence: string; bodyUid: string }) => `${i.occurrence}|${i.bodyUid}`;
 
@@ -81,6 +98,12 @@ export class Scene3D {
   private dark = true;
   private hoverKey = "";
 
+  private display: DisplayMode = "edges";
+  private autoColor = false;
+  private anim = 0;
+  /** Called whenever the camera turns or moves (the view cube follows it). */
+  onCamera: (() => void) | null = null;
+
   mode: PickKind = "face";
   onPick: (p: Pick | null, additive: boolean) => void = () => {};
   onSketchPoint: ((uv: [number, number]) => void) | null = null;
@@ -104,7 +127,10 @@ export class Scene3D {
     this.controls.screenSpacePanning = true;
     this.controls.zoomToCursor = true;
     this.controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
-    this.controls.addEventListener("change", () => this.invalidate());
+    this.controls.addEventListener("change", () => {
+      this.invalidate();
+      this.onCamera?.();
+    });
 
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x555566, 1.15));
     this.light = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -171,6 +197,7 @@ export class Scene3D {
     this.dark = dark;
     this.scene.background = new THREE.Color(dark ? 0x1a1e25 : 0xf3f5f8);
     this.rebuildGrid();
+    this.applyDisplay();
     this.invalidate();
   }
 
@@ -231,7 +258,8 @@ export class Scene3D {
     }
     this.geoms.clear();
     for (const i of this.insts) {
-      (i.mesh.material as THREE.Material).dispose();
+      i.shade.dispose();
+      i.flat.dispose();
       this.root.remove(i.group);
     }
     for (const m of this.stencilMeshes) m.parent?.remove(m);
@@ -300,6 +328,7 @@ export class Scene3D {
         opacity: alpha,
         clippingPlanes: [],
       });
+      const flat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, clippingPlanes: [] });
       const mesh = new THREE.Mesh(g.geo, mat);
       mesh.renderOrder = 6;
       group.add(mesh);
@@ -317,6 +346,9 @@ export class Scene3D {
         body,
         group,
         mesh,
+        shade: mat,
+        flat,
+        color: col.clone(),
         lines,
         base,
         center: bb.getCenter(new THREE.Vector3()),
@@ -328,10 +360,62 @@ export class Scene3D {
     }
     if (!box.isEmpty()) this.bounds = box;
     this.rebuildGrid();
+    this.applyDisplay();
     this.applyVisibility();
     this.applyExplode();
     this.applySection();
     if (!keepView) this.fit();
+    this.invalidate();
+  }
+
+  setDisplay(mode: DisplayMode) {
+    this.display = mode;
+    this.applyDisplay();
+  }
+
+  setAutoColor(on: boolean) {
+    this.autoColor = on;
+    this.applyDisplay();
+  }
+
+  /** The colour a placed body is drawn in, as CSS (for the list beside the view). */
+  colorOf(key: string) {
+    const i = this.insts.find((x) => x.key === key);
+    return i ? "#" + i.color.getHexString() : "";
+  }
+
+  private applyDisplay() {
+    // Automatic colours go by component; a design that is one component gets one per body.
+    const comps = new Set(this.insts.map((i) => i.info.component));
+    const keyOf = (i: Inst) => (comps.size > 1 ? i.info.component : i.info.bodyUid);
+    const slot = new Map<string, number>();
+    const bg = this.scene.background as THREE.Color;
+    const ink = new THREE.Color(this.dark ? 0xdfe5ee : 0x1b222c);
+    for (const i of this.insts) {
+      if (this.autoColor) {
+        const k = keyOf(i);
+        if (!slot.has(k)) slot.set(k, slot.size);
+        i.color.setHex(PALETTE[slot.get(k)! % PALETTE.length]);
+      } else i.color.setRGB(i.body.color[0], i.body.color[1], i.body.color[2]);
+      i.shade.color.copy(i.color);
+      i.flat.color.copy(bg);
+      const wire = this.display === "wire";
+      i.mesh.material = this.display === "hidden" ? i.flat : i.shade;
+      i.shade.colorWrite = !wire;
+      i.shade.depthWrite = !wire;
+      if (i.lines) {
+        const lm = i.lines.material as THREE.LineBasicMaterial;
+        i.lines.visible = this.display !== "solid";
+        if (this.display === "edges") {
+          lm.color.setHex(0x1b222c);
+          lm.opacity = 0.75;
+        } else {
+          // Wireframe keeps each part's colour so parts can be told apart; hidden-line is plain ink.
+          lm.color.copy(wire ? i.color.clone().lerp(ink, 0.35) : ink);
+          lm.opacity = 1;
+        }
+      }
+    }
     this.invalidate();
   }
 
@@ -390,7 +474,8 @@ export class Scene3D {
     this.plane.setFromNormalAndCoplanarPoint(n, new THREE.Vector3().fromArray(origin));
     const planes = s.on ? [this.plane] : [];
     for (const i of this.insts) {
-      (i.mesh.material as THREE.Material).clippingPlanes = planes;
+      i.shade.clippingPlanes = planes;
+      i.flat.clippingPlanes = planes;
       if (i.lines) (i.lines.material as THREE.Material).clippingPlanes = planes;
       if (s.on && s.cap && !i.body.isMesh) {
         for (const front of [false, true]) {
@@ -454,22 +539,73 @@ export class Scene3D {
     this.camera.position.copy(c).add(dir.multiplyScalar(Math.max(fitH, fitW) * 1.05));
     this.controls.update();
     this.invalidate();
+    this.onCamera?.();
   }
 
   view(name: "iso" | "top" | "bottom" | "front" | "back" | "right" | "left") {
     const dirs: Record<string, [number, number, number]> = {
       iso: [1, -1, 0.8],
-      top: [0, -0.0001, 1],
-      bottom: [0, 0.0001, -1],
+      top: [0, 0, 1],
+      bottom: [0, 0, -1],
       front: [0, -1, 0],
       back: [0, 1, 0],
       right: [1, 0, 0],
       left: [-1, 0, 0],
     };
-    const d = new THREE.Vector3(...dirs[name]).normalize();
-    this.camera.position.copy(this.controls.target).add(d);
-    this.camera.up.set(0, 0, 1);
-    this.fit();
+    this.lookFrom(dirs[name]);
+  }
+
+  /** Turn the camera to look at the model from this direction (a short glide), fitted in view. */
+  lookFrom(dir: number[]) {
+    const d = new THREE.Vector3().fromArray(dir).normalize();
+    if (Math.abs(d.z) > 0.9999) d.set(0, -0.0001, Math.sign(d.z)).normalize(); // straight down or up: keep +Y (or -Y) at the top
+    const c = this.bounds.getCenter(new THREE.Vector3());
+    const r = Math.max(1, this.bounds.getSize(new THREE.Vector3()).length() / 2) * (1 + this.explode * 1.6);
+    const fov = (this.camera.fov * Math.PI) / 180;
+    const dist = Math.max(r / Math.sin(fov / 2), r / Math.sin(Math.atan(Math.tan(fov / 2) * this.camera.aspect))) * 1.05;
+    const t0 = this.controls.target.clone();
+    const o0 = this.camera.position.clone().sub(t0);
+    const d0 = o0.length();
+    const n0 = o0.clone().normalize();
+    const turn = new THREE.Quaternion().setFromUnitVectors(n0, d);
+    const start = performance.now();
+    cancelAnimationFrame(this.anim);
+    const step = () => {
+      const k = Math.min(1, (performance.now() - start) / 320);
+      const e = k * k * (3 - 2 * k);
+      const q = new THREE.Quaternion().slerp(turn, e);
+      this.controls.target.lerpVectors(t0, c, e);
+      this.camera.position.copy(this.controls.target).add(n0.clone().applyQuaternion(q).multiplyScalar(d0 + (dist - d0) * e));
+      this.camera.up.set(0, 0, 1);
+      this.controls.update();
+      this.invalidate();
+      this.onCamera?.();
+      if (k < 1) this.anim = requestAnimationFrame(step);
+    };
+    step();
+  }
+
+  /** Orbit by a drag of dx, dy pixels (used by the view cube). */
+  orbitBy(dx: number, dy: number) {
+    cancelAnimationFrame(this.anim);
+    const Z = new THREE.Vector3(0, 0, 1);
+    const o = this.camera.position.clone().sub(this.controls.target);
+    o.applyAxisAngle(Z, -dx * 0.01);
+    const ang = o.angleTo(Z);
+    const next = Math.min(Math.PI - 0.002, Math.max(0.002, ang - dy * 0.01));
+    const axis = new THREE.Vector3().crossVectors(o, Z);
+    if (axis.lengthSq() > 1e-12) o.applyAxisAngle(axis.normalize(), ang - next);
+    this.camera.position.copy(this.controls.target).add(o);
+    this.controls.update();
+    this.invalidate();
+    this.onCamera?.();
+  }
+
+  /** World-to-camera rotation, row by row (for the view cube). */
+  viewRotation(): number[] {
+    this.camera.updateMatrixWorld();
+    const e = this.camera.matrixWorldInverse.elements;
+    return [e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10]];
   }
 
   lookAlong(origin: number[], normal: number[]) {

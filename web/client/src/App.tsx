@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Scene3D } from "./scene";
 import { useStore } from "./store";
 import { Icon } from "./icons";
-import { CreatePanel, ExportPanel, FilesPanel, MeasurePanel, SectionPanel } from "./panels";
+import { ViewCube } from "./viewcube";
+import type { DisplayMode } from "./scene";
+import { CreatePanel, ExportPanel, FilesPanel, MeasurePanel, ModelPanel, SectionPanel } from "./panels";
 
 // The streamed desktop app (web/desktop, /mycad/desktop/). Switched off: set to true and turn on DESKTOP_ENABLED in the Worker.
 const FULL_APP = false;
@@ -28,6 +30,8 @@ function Viewport() {
   useEffect(() => scene?.setSection(s.section), [s.section, s.mesh]);
   useEffect(() => scene?.setSelection(s.sel), [s.sel, s.mesh, s.explode]);
   useEffect(() => scene?.setTheme(s.dark), [s.dark]);
+  useEffect(() => scene?.setDisplay(s.display), [s.display, s.mesh]);
+  useEffect(() => scene?.setAutoColor(s.autoColor), [s.autoColor, s.mesh]);
   useEffect(() => {
     if (scene) scene.mode = s.mode;
   }, [s.mode]);
@@ -49,6 +53,7 @@ function Viewport() {
 
 const TABS: { id: string; label: string; icon: string }[] = [
   { id: "files", label: "Files", icon: "folder" },
+  { id: "model", label: "Model", icon: "tree" },
   { id: "measure", label: "Measure", icon: "ruler" },
   { id: "section", label: "Section", icon: "section" },
   { id: "create", label: "Create", icon: "plus" },
@@ -59,6 +64,8 @@ function Panel({ id }: { id: string }) {
   switch (id) {
     case "files":
       return <FilesPanel />;
+    case "model":
+      return <ModelPanel />;
     case "measure":
       return <MeasurePanel />;
     case "section":
@@ -88,6 +95,60 @@ function Dock({ tabs, side }: { tabs: string[]; side: string }) {
       <div className="panel">
         <Panel id={tab} />
       </div>
+    </div>
+  );
+}
+
+const DISPLAYS: [DisplayMode, string][] = [
+  ["edges", "Solid with edges"],
+  ["solid", "Solid"],
+  ["hidden", "Hidden line"],
+  ["wire", "Wireframe"],
+];
+
+function DisplayMenu() {
+  const s = useStore();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const f = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    window.addEventListener("pointerdown", f);
+    return () => window.removeEventListener("pointerdown", f);
+  }, [open]);
+  const place = () => {
+    // The toolbar scrolls sideways on a phone, so the list is placed on the page, under the button.
+    const r = ref.current!.getBoundingClientRect();
+    return { left: Math.max(8, Math.min(r.left, window.innerWidth - 228)), top: r.bottom + 6 };
+  };
+  return (
+    <div className="seg" ref={ref}>
+      <button onClick={() => setOpen(!open)} title="How the model is drawn" className={open ? "on" : ""}>
+        <Icon n="shade" size={16} />
+        <span className="lbl">{DISPLAYS.find((d) => d[0] === s.display)?.[1]}</span>
+        <Icon n="caret" size={14} />
+      </button>
+      {open && (
+        <div className="menu" style={place()}>
+          {DISPLAYS.map(([id, label]) => (
+            <button
+              key={id}
+              onClick={() => {
+                s.setDisplay(id);
+                setOpen(false);
+              }}
+            >
+              <span className="tick">{s.display === id && <Icon n="check" size={15} />}</span>
+              {label}
+            </button>
+          ))}
+          <hr />
+          <button onClick={() => s.setAutoColor(!s.autoColor)} title="Give each component its own colour">
+            <span className="tick">{s.autoColor && <Icon n="check" size={15} />}</span>
+            Colour by component
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -123,16 +184,7 @@ function Toolbar() {
           </button>
         )}
       </div>
-      <div className="seg">
-        <button onClick={() => scene?.fit()} title="Fit the model in view">
-          <Icon n="fit" size={16} />
-        </button>
-        {(["iso", "top", "front", "right"] as const).map((v) => (
-          <button key={v} onClick={() => scene?.view(v)} title={v[0].toUpperCase() + v.slice(1) + " view"}>
-            {v[0].toUpperCase() + v.slice(1)}
-          </button>
-        ))}
-      </div>
+      <DisplayMenu />
       {s.session && !s.readOnly && (
         <div className="seg">
           <button disabled={!doc?.undo} onClick={() => s.run({ cmd: "undo" }, "Undo")} title={"Undo " + (doc?.undo || "")}>
@@ -160,7 +212,12 @@ export function App() {
     document.documentElement.dataset.theme = s.dark ? "dark" : "light";
   }, [s.dark]);
   useEffect(() => {
-    if (mobile && s.session) setSheet(null);
+    if (mobile && s.session) {
+      setSheet(null);
+      // The view grows when the sheet closes: fit the model to the new shape.
+      const t = setTimeout(() => getScene()?.fit(), 120);
+      return () => clearTimeout(t);
+    }
   }, [s.session?.sessionId]);
   useEffect(() => {
     if (mobile && s.sel.length && sheet === null) setSheet("measure");
@@ -187,10 +244,11 @@ export function App() {
         </button>
       </header>
       <div className="main">
-        {!mobile && <Dock side="left" tabs={["files"]} />}
+        {!mobile && <Dock side="left" tabs={["files", "model"]} />}
         <div className="center">
           <Viewport />
           <Toolbar />
+          <ViewCube scene={getScene} />
           {!s.session && !s.busy && (
             <div className="empty">
               <Icon n="cube" size={54} />
