@@ -150,10 +150,68 @@ export function ModelPanel() {
           Hide selected
         </button>
       </div>
-      <label className="slider">
-        Explode
-        <input type="range" min={0} max={1} step={0.01} value={s.explode} onChange={(e) => s.setExplode(+e.target.value)} />
-      </label>
+      {s.explodeViews.length > 0 ? (
+        <div className="explode-box">
+          <div className="row">
+            <span className="note">Explode</span>
+            <select
+              aria-label="Exploded view"
+              value={s.explodeView || ""}
+              onChange={(e) => void s.selectExplodeView(e.target.value || null)}
+            >
+              <option value="">Assembled</option>
+              {s.explodeViews.map((v) => (
+                <option key={v.name} value={v.name}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          {s.explodeView && (
+            <label className="slider">
+              Amount ({Math.round(s.explode * 100)}%)
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={s.explode}
+                aria-valuetext={`${Math.round(s.explode * 100)}%`}
+                onChange={(e) => s.setExplode(+e.target.value)}
+              />
+            </label>
+          )}
+        </div>
+      ) : (
+        <div className="explode-box">
+          <label className="slider">
+            Explode ({s.explodeAxis.toUpperCase()} axis · {Math.round(s.explode * 100)}%)
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              disabled={mesh.instances.length < 2}
+              value={s.explode}
+              aria-valuetext={`${Math.round(s.explode * 100)}%`}
+              onChange={(e) => s.setExplode(+e.target.value)}
+            />
+          </label>
+          <div className="seg wide">
+            {(["x", "y", "z"] as const).map((a) => (
+              <button
+                key={a}
+                type="button"
+                disabled={mesh.instances.length < 2}
+                className={s.explodeAxis === a ? "on" : ""}
+                onClick={() => s.setExplodeAxis(a, true)}
+              >
+                {a.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="note">
         {mesh.bodies.length} bodies · {mesh.instances.length} placed · {Math.round(mesh.triangles).toLocaleString()} triangles
       </div>

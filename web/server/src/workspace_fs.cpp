@@ -69,6 +69,18 @@ WorkspaceFS::WorkspaceFS(fs::path root) : root_(fs::weakly_canonical(root)) {
   fs::create_directories(uploads_dir(), ec);
 }
 
+bool WorkspaceFS::is_sw_converted_file(const fs::path& p) {
+  static const std::unordered_set<std::string> kSwExts = {
+      ".x_t", ".x_b", ".xmt_txt", ".xmt_bin",
+      ".sldprt", ".sldasm",
+      ".sat", ".sab",
+      ".catpart", ".catproduct",
+      ".prt", ".asm",
+      ".par", ".psm",
+      ".jt", ".vda"};
+  return kSwExts.count(lower_ext(p)) > 0;
+}
+
 bool WorkspaceFS::is_supported_cad_file(const fs::path& p) {
   static const std::unordered_set<std::string> kExts = {
       ".mitcad", ".step", ".stp", ".iges", ".igs", ".brep", ".brp",
@@ -76,7 +88,7 @@ bool WorkspaceFS::is_supported_cad_file(const fs::path& p) {
       ".f3d", ".f3z", ".fcstd", ".ipt", ".iam",
       ".ifc", ".ifczip", ".rvt", ".rfa",
       ".sc", ".solidcraft", ".dwg", ".3dm", ".serp"};
-  return kExts.count(lower_ext(p)) > 0;
+  return kExts.count(lower_ext(p)) > 0 || is_sw_converted_file(p);
 }
 
 std::int64_t WorkspaceFS::file_mtime_ms(const fs::path& p) {

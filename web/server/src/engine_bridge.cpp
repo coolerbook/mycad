@@ -247,6 +247,7 @@ nlohmann::json EngineBridge::full_state(const mitcad::Document& doc) {
       {"profiles", safe_q({{"query", "profiles"}})},
       {"joints", safe_q({{"query", "joints"}})},
       {"drawings", safe_q({{"query", "drawings"}})},
+      {"explodeViews", safe_q({{"query", "explode_views"}})},
       {"namedViews", safe_q({{"query", "named_views"}})},
       {"datums", safe_a({{"query", "datums"}, {"origin", true}})},
   };

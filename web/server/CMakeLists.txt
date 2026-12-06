@@ -4,6 +4,23 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(zstd CONFIG REQUIRED)
 find_package(Threads REQUIRED)
 
+set(MYCAD_BUILD_INFO_HDR "${CMAKE_CURRENT_BINARY_DIR}/generated/mycad_build_info.hpp")
+add_custom_target(mycad_build_info ALL
+  COMMAND "${CMAKE_COMMAND}"
+    "-DMITCAD_ROOT=${MITCAD_ROOT}"
+    "-DOUT=${MYCAD_BUILD_INFO_HDR}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/gen_version.cmake"
+  BYPRODUCTS "${MYCAD_BUILD_INFO_HDR}"
+  COMMENT "Updating MitCad version metadata"
+)
+# Ensure header exists at configure time too for first clean build
+execute_process(
+  COMMAND "${CMAKE_COMMAND}"
+    "-DMITCAD_ROOT=${MITCAD_ROOT}"
+    "-DOUT=${MYCAD_BUILD_INFO_HDR}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/gen_version.cmake"
+)
+
 add_executable(mitcad-webd
   src/main.cpp
   src/workspace_fs.cpp
@@ -15,6 +32,8 @@ add_executable(mitcad-webd
   src/session_manager.cpp
   src/session_manager.hpp
 )
+add_dependencies(mitcad-webd mycad_build_info)
+target_include_directories(mitcad-webd PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 target_link_libraries(mitcad-webd PRIVATE
   mitcad_ffi

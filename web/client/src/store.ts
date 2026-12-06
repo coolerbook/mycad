@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import { api, onSessionLost, type DocState, type MeshPacket, type SessionInfo } from "./api";
-import { colorsUndefined, type DisplayMode, type Pick, type PickKind, type SectionState, type SketchOverlay } from "./scene";
+import { api, onSessionLost, type DocState, type ExplodePlacementsData, type ExplodeViewSummary, type MeshPacket, type SessionInfo } from "./api";
+import { colorsUndefined, defaultExplodeAxis, type DisplayMode, type ExplodeAxis, type Pick, type PickKind, type SectionState, type SketchOverlay } from "./scene";
 
 export const list = (x: any, key?: string): any[] =>
   Array.isArray(x) ? x : x && key && Array.isArray(x[key]) ? x[key] : [];
@@ -28,9 +28,22 @@ interface S {
   section: SectionState;
   sectionExact: any | null;
   explode: number;
+  explodeAxis: ExplodeAxis;
+  explodeView: string | null;
+  explodeViews: ExplodeViewSummary[];
+  explodeData: ExplodePlacementsData | null;
+  explodeFitSeq: number;
   hidden: Set<string>;
   dark: boolean;
   readOnly: boolean;
+  buildInfo: {
+    mitcadVersion: string;
+    upstreamTag: string;
+    gitDescribe: string;
+    gitCommit: string;
+    builtAt: string;
+    kernelBuildId: string;
+  } | null;
   shot: { status: "running" | "done" | "error"; url?: string; error?: string } | null;
   renderView: (cam: { eye: number[]; target: number[]; up: number[]; height: number; aspect: number }) => Promise<void>;
   closeShot: () => void;
@@ -55,7 +68,9 @@ interface S {
   setMulti: (m: boolean) => void;
   setSection: (p: Partial<SectionState>) => void;
   setSectionExact: (r: any | null) => void;
-  setExplode: (f: number) => void;
+  setExplode: (f: number, fit?: boolean) => void;
+  setExplodeAxis: (axis: ExplodeAxis, activate?: boolean) => void;
+  selectExplodeView: (name: string | null) => Promise<void>;
   toggleHidden: (key: string) => void;
   setHiddenAll: (keys: string[], hide: boolean) => void;
   setDark: (d: boolean) => void;
@@ -80,6 +95,75 @@ function loadRecent(): { path: string; name: string }[] {
 
 let measureSeq = 0;
 let toastTimer = 0;
+const explodeCache = new Map<string, ExplodePlacementsData>();
+let explodeInFlight = false;
+let explodePending: { name: string; factor: number; fit: boolean } | null = null;
+
+const SW_CONVERT_EXTS = new Set([
+  ".x_t", ".x_b", ".xmt_txt", ".xmt_bin",
+  ".sldprt", ".sldasm",
+  ".sat", ".sab",
+  ".catpart", ".catproduct",
+  ".prt", ".asm",
+  ".par", ".psm",
+  ".jt", ".vda",
+]);
+
+function isSwConverted(path: string): boolean {
+  const dot = path.lastIndexOf(".");
+  return dot >= 0 && SW_CONVERT_EXTS.has(path.slice(dot).toLowerCase());
+}
+
+function parseExplodeViews(raw: any): ExplodeViewSummary[] {
+  return list(raw, "explode_views").filter((v: any) => v && typeof v.name === "string");
+}
+
+async function fetchExplodePlacements(name: string, factor: number, fit: boolean): Promise<void> {
+  const st = useStore.getState();
+  const ses = st.session;
+  if (!ses) return;
+  const cacheKey = `${ses.sessionId}|${name}`;
+  if (factor >= 1 && explodeCache.has(cacheKey)) {
+    const cached = explodeCache.get(cacheKey)!;
+    useStore.setState((cur) => ({
+      explodeData: cached,
+      explodeFitSeq: fit ? cur.explodeFitSeq + 1 : cur.explodeFitSeq,
+    }));
+    return;
+  }
+  if (explodeInFlight) {
+    explodePending = { name, factor, fit: fit || !!explodePending?.fit };
+    return;
+  }
+  explodeInFlight = true;
+  try {
+    const ev = st.explodeViews.find((v) => v.name === name);
+    const q: any = { query: "explode_view", name, placements: true };
+    if (factor < 1 && ev && ev.seconds > 0) q.time = factor * ev.seconds;
+    const data = (await api.query(ses.sessionId, q)) as ExplodePlacementsData;
+    if (factor >= 1) explodeCache.set(cacheKey, data);
+    const cur = useStore.getState();
+    const sameDoc = cur.session && (cur.session.sessionId === ses.sessionId || (ses.path && cur.session.path === ses.path));
+    if (sameDoc && cur.explodeView === name && cur.explode > 0) {
+      useStore.setState((s) => ({
+        explodeData: data,
+        explodeFitSeq: fit ? s.explodeFitSeq + 1 : s.explodeFitSeq,
+      }));
+    }
+  } catch (e: any) {
+    useStore.getState().say(e.message || "Could not load explode view", true);
+  } finally {
+    explodeInFlight = false;
+    const next = explodePending;
+    explodePending = null;
+    if (next) {
+      const cur = useStore.getState();
+      if (cur.explodeView === next.name && cur.explode > 0) {
+        void fetchExplodePlacements(next.name, next.factor, next.fit);
+      }
+    }
+  }
+}
 
 export const useStore = create<S>((set, get) => ({
   session: null,
@@ -96,8 +180,14 @@ export const useStore = create<S>((set, get) => ({
   section: { on: false, axis: "x", t: 0.5, flip: false, cap: true },
   sectionExact: null,
   explode: 0,
+  explodeAxis: "z",
+  explodeView: null,
+  explodeViews: [],
+  explodeData: null,
+  explodeFitSeq: 0,
   hidden: new Set(),
   readOnly: true,
+  buildInfo: null,
   shot: null,
   closeShot: () => set({ shot: null }),
   // A ray-traced picture of what is on screen, made on the Mac.
@@ -143,10 +233,34 @@ export const useStore = create<S>((set, get) => ({
     const name = path.split("/").pop() || path;
     set({ busy: "Opening " + name + "…" });
     try {
+      if (isSwConverted(path)) {
+        const c = await api.convert(path);
+        if (!c.cached && c.jobId) {
+          set({ busy: c.stage || "Converting via SolidWorks…" });
+          for (;;) {
+            await new Promise((r) => setTimeout(r, 2000));
+            const st = await api.convertJob(c.jobId);
+            if (st.status === "done") break;
+            if (st.status === "error") throw new Error(st.error || "SolidWorks conversion failed");
+            if (st.stage) set({ busy: st.stage });
+          }
+        }
+        set({ busy: "Importing " + name + "…" });
+      }
       const old = get().session;
       const s = await api.open(path);
       set({ busy: "Loading geometry…" });
       const mesh = await api.mesh(s.sessionId);
+      let explodeViews = parseExplodeViews(s.state?.explodeViews);
+      if (s.state?.explodeViews === undefined) {
+        try {
+          explodeViews = parseExplodeViews(await api.query(s.sessionId, { query: "explode_views" }));
+        } catch {
+          explodeViews = [];
+        }
+      }
+      explodeCache.clear();
+      explodePending = null;
       if (old) api.close(old.sessionId).catch(() => {});
       const recent = [{ path, name }, ...get().recent.filter((r) => r.path !== path)].slice(0, 12);
       localStorage.setItem("mycad.recent", JSON.stringify(recent));
@@ -163,6 +277,10 @@ export const useStore = create<S>((set, get) => ({
         sectionExact: null,
         hidden: new Set(),
         explode: 0,
+        explodeAxis: defaultExplodeAxis(mesh),
+        explodeView: null,
+        explodeViews,
+        explodeData: null,
         sketch: null,
         recent,
         section: { ...get().section, on: false },
@@ -180,8 +298,24 @@ export const useStore = create<S>((set, get) => ({
       const old = get().session;
       const s = await api.create("Untitled.mitcad");
       const mesh = await api.mesh(s.sessionId);
+      explodeCache.clear();
+      explodePending = null;
       if (old) api.close(old.sessionId).catch(() => {});
-      set({ session: s, state: s.state, mesh, meshKeepView: false, sel: [], measure: null, hidden: new Set(), sketch: null });
+      set({
+        session: s,
+        state: s.state,
+        mesh,
+        meshKeepView: false,
+        sel: [],
+        measure: null,
+        hidden: new Set(),
+        explode: 0,
+        explodeAxis: "z",
+        explodeView: null,
+        explodeViews: [],
+        explodeData: null,
+        sketch: null,
+      });
     } catch (e: any) {
       get().say(e.message, true);
     } finally {
@@ -191,8 +325,22 @@ export const useStore = create<S>((set, get) => ({
 
   async closeDoc() {
     const s = get().session;
+    explodeCache.clear();
+    explodePending = null;
     if (s) api.close(s.sessionId).catch(() => {});
-    set({ session: null, state: null, mesh: null, sel: [], measure: null, sketch: null });
+    set({
+      session: null,
+      state: null,
+      mesh: null,
+      sel: [],
+      measure: null,
+      explode: 0,
+      explodeAxis: "z",
+      explodeView: null,
+      explodeViews: [],
+      explodeData: null,
+      sketch: null,
+    });
   },
 
   async run(cmd, label) {
@@ -203,7 +351,8 @@ export const useStore = create<S>((set, get) => ({
       const r = await api.command(s.sessionId, cmd);
       const results = Array.isArray(r.result) ? r.result : [r.result];
       const err = results.map((x: any) => x && x.error).find(Boolean);
-      set({ state: r.state, sel: [], measure: null, sectionExact: null });
+      explodeCache.clear();
+      set({ state: r.state, explodeViews: parseExplodeViews(r.state?.explodeViews), sel: [], measure: null, sectionExact: null });
       const mesh = await api.mesh(s.sessionId);
       set({ mesh, meshKeepView: true });
       if (err) get().say(String(err), true);
@@ -219,8 +368,9 @@ export const useStore = create<S>((set, get) => ({
   async reloadMesh(keepView = true) {
     const s = get().session;
     if (!s) return;
+    explodeCache.clear();
     const [state, mesh] = await Promise.all([api.state(s.sessionId), api.mesh(s.sessionId)]);
-    set({ state, mesh, meshKeepView: keepView });
+    set({ state, explodeViews: parseExplodeViews(state?.explodeViews), mesh, meshKeepView: keepView });
   },
 
   pick(p, additive) {
@@ -237,6 +387,11 @@ export const useStore = create<S>((set, get) => ({
     set({ measuring: true });
     const q: any = { a: selRef(next[0]) };
     if (next[1]) q.b = selRef(next[1]);
+    const { explodeView, explode, explodeViews } = get();
+    if (explodeView && explode > 0) {
+      const ev = explodeViews.find((v) => v.name === explodeView);
+      q.explode = explode < 1 && ev && ev.seconds > 0 ? { name: explodeView, time: explode * ev.seconds } : { name: explodeView };
+    }
     api
       .measure(session.sessionId, q)
       .then((m) => seq === measureSeq && set({ measure: m, measuring: false }))
@@ -247,7 +402,48 @@ export const useStore = create<S>((set, get) => ({
   setMulti: (multi) => set({ multi }),
   setSection: (p) => set({ section: { ...get().section, ...p }, sectionExact: null }),
   setSectionExact: (sectionExact) => set({ sectionExact }),
-  setExplode: (explode) => set({ explode }),
+  setExplode(explode, fit = false) {
+    const { explodeView } = get();
+    if (!explodeView) {
+      set((st) => ({ explode, explodeFitSeq: fit ? st.explodeFitSeq + 1 : st.explodeFitSeq }));
+      return;
+    }
+    set({ explode });
+    if (explode <= 0) {
+      explodePending = null;
+      set((st) => ({ explodeData: null, explodeFitSeq: fit ? st.explodeFitSeq + 1 : st.explodeFitSeq }));
+      return;
+    }
+    void fetchExplodePlacements(explodeView, explode, fit);
+  },
+  setExplodeAxis(explodeAxis, activate = false) {
+    set((st) => {
+      const nextExplode = activate && st.explode === 0 ? 1 : st.explode;
+      const shouldFit = activate && st.explode === 0;
+      return {
+        explodeAxis,
+        explodeView: null,
+        explodeData: null,
+        explode: nextExplode,
+        explodeFitSeq: shouldFit ? st.explodeFitSeq + 1 : st.explodeFitSeq,
+      };
+    });
+  },
+  async selectExplodeView(name) {
+    if (!name) {
+      explodePending = null;
+      const wasExploded = get().explode > 0 || get().explodeView !== null;
+      set((st) => ({
+        explodeView: null,
+        explode: 0,
+        explodeData: null,
+        explodeFitSeq: wasExploded ? st.explodeFitSeq + 1 : st.explodeFitSeq,
+      }));
+      return;
+    }
+    set({ explodeView: name, explode: 1 });
+    await fetchExplodePlacements(name, 1, true);
+  },
   toggleHidden(key) {
     const h = new Set(get().hidden);
     if (h.has(key)) h.delete(key);
@@ -274,8 +470,25 @@ export const fmt = (v: any, digits = 3): string => {
 };
 export const deg = (rad: any) => (typeof rad === "number" ? fmt((rad * 180) / Math.PI, 2) + "°" : "–");
 
-// View only unless the server says otherwise.
-api.health().then((h) => useStore.setState({ readOnly: h.readOnly !== false })).catch(() => {});
+// View only unless the server says otherwise, and read the MitCad codebase version it was built from.
+api
+  .health()
+  .then((h) =>
+    useStore.setState({
+      readOnly: h.readOnly !== false,
+      buildInfo: h.mitcadVersion
+        ? {
+            mitcadVersion: String(h.mitcadVersion),
+            upstreamTag: String(h.upstreamTag || "v" + h.mitcadVersion),
+            gitDescribe: String(h.gitDescribe || ""),
+            gitCommit: String(h.gitCommit || ""),
+            builtAt: String(h.builtAt || ""),
+            kernelBuildId: String(h.kernelBuildId || ""),
+          }
+        : null,
+    }),
+  )
+  .catch(() => {});
 
 // A design the server let go of while idle is opened again quietly; the view and the selection stay.
 let reopening: Promise<string | null> | null = null;

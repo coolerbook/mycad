@@ -33,6 +33,17 @@ struct RenderJob {
   std::int64_t created_ms = 0;
 };
 
+struct ConvertJob {
+  std::string job_id;
+  std::string status; // running | done | error
+  std::string stage;
+  std::string rel_path;
+  std::string status_file;
+  std::string cached_step;
+  std::string error;
+  std::int64_t created_ms = 0;
+};
+
 struct CadSession {
   std::string id;
   std::string name;
@@ -57,7 +68,8 @@ struct CadSession {
 
 class SessionManager {
 public:
-  explicit SessionManager(WorkspaceFS& fs, std::string mitcad_cli_path);
+  explicit SessionManager(WorkspaceFS& fs, std::string mitcad_cli_path,
+                          std::string sw_converter_path = "");
 
   nlohmann::json list_sessions() const;
   std::shared_ptr<CadSession> create_empty(const std::string& name, const std::string& unit);
@@ -71,16 +83,25 @@ public:
   nlohmann::json get_render_job(const std::string& job_id) const;
   std::filesystem::path render_output_path(const std::string& job_id) const;
 
+  // Start / poll async SolidWorks-to-STEP conversion for formats like .x_t, .sldprt, .sldasm, etc.
+  nlohmann::json start_convert(const std::string& rel_path);
+  nlohmann::json get_convert_job(const std::string& job_id) const;
+
 private:
   void evict_if_needed_locked();
+  bool check_sw_cache(const std::filesystem::path& abs_path, std::filesystem::path& out_step) const;
 
   WorkspaceFS& fs_;
   std::string mitcad_cli_path_;
+  std::string sw_converter_path_;
   mutable std::mutex mu_;
   std::unordered_map<std::string, std::shared_ptr<CadSession>> sessions_;
 
   mutable std::mutex render_mu_;
   std::unordered_map<std::string, RenderJob> render_jobs_;
+
+  mutable std::mutex convert_mu_;
+  std::unordered_map<std::string, ConvertJob> convert_jobs_;
 };
 
 } // namespace mycad

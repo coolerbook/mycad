@@ -20,6 +20,7 @@
 
 #include "engine_bridge.hpp"
 #include "mitcad/geometry/persist.hpp"
+#include "mycad_build_info.hpp"
 #include "session_manager.hpp"
 #include "workspace_fs.hpp"
 
@@ -86,6 +87,7 @@ int main(int argc, char** argv) {
   fs::path workspace = home / "Working_Directory";
   fs::path static_dir = home / "src/mycad/web/client/dist";
   std::string mitcad_cli = "/Applications/Mitcad.app/Contents/MacOS/mitcad-cli";
+  std::string sw_converter = (home / "src/mycad/web/server/scripts/sw_to_step.py").string();
   double memory_limit_mib = 12288.0;
   bool read_only = false;       // --read-only: view, measure, section and export only
   double idle_exit_min = 0.0;   // --idle-exit N: after N idle minutes with designs open, exit so the memory goes back (launchd restarts it)
@@ -109,6 +111,8 @@ int main(int argc, char** argv) {
       static_dir = next("--static-dir");
     } else if (arg == "--mitcad-cli") {
       mitcad_cli = next("--mitcad-cli");
+    } else if (arg == "--sw-converter") {
+      sw_converter = next("--sw-converter");
     } else if (arg == "--memory-limit") {
       memory_limit_mib = std::stod(next("--memory-limit"));
     } else if (arg == "--read-only") {
@@ -138,7 +142,7 @@ int main(int argc, char** argv) {
 
   mycad::EngineBridge::init_memory_guard(memory_limit_mib);
   mycad::WorkspaceFS wfs(workspace);
-  mycad::SessionManager sessions(wfs, mitcad_cli);
+  mycad::SessionManager sessions(wfs, mitcad_cli, sw_converter);
 
   httplib::Server svr;
   svr.set_payload_max_length(96ULL * 1024 * 1024); // 96 MiB max single request (chunks are 32 MiB)
@@ -178,6 +182,11 @@ int main(int argc, char** argv) {
     send_json(res, {
         {"ok", true},
         {"version", MYCAD_VERSION},
+        {"mitcadVersion", MITCAD_UPSTREAM_VERSION},
+        {"upstreamTag", MITCAD_UPSTREAM_TAG},
+        {"gitDescribe", MYCAD_GIT_DESCRIBE},
+        {"gitCommit", MYCAD_GIT_COMMIT},
+        {"builtAt", MYCAD_BUILD_DATE},
         {"kernelBuildId", mitcad::geometry::kernel_build_id()},
         {"rssMiB", static_cast<double>(mem.resident) / (1024.0 * 1024.0)},
         {"workspace", wfs.root().string()},
@@ -241,6 +250,26 @@ int main(int argc, char** argv) {
                send_error(res, 400, e.what());
              }
            });
+
+  // Async SolidWorks-to-STEP conversion for formats like .x_t, .sldprt, .sldasm, .sat, .catpart, etc.
+  svr.Post("/api/v1/convert", [&](const httplib::Request& req, httplib::Response& res) {
+    try {
+      auto b = parse_body(req);
+      std::string rel = b.at("path").get<std::string>();
+      send_json(res, sessions.start_convert(rel));
+    } catch (const std::exception& e) {
+      send_error(res, 400, e.what());
+    }
+  });
+
+  svr.Get(R"(/api/v1/converts/([a-zA-Z0-9_]+))",
+          [&](const httplib::Request& req, httplib::Response& res) {
+            try {
+              send_json(res, sessions.get_convert_job(req.matches[1]));
+            } catch (const std::exception& e) {
+              send_error(res, 404, e.what());
+            }
+          });
 
   // Sessions CRUD
   svr.Get("/api/v1/sessions", [&](const httplib::Request&, httplib::Response& res) {

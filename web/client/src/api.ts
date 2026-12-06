@@ -63,6 +63,22 @@ export interface DirListing {
   entries: DirEntry[];
 }
 
+export interface ExplodeViewSummary {
+  name: string;
+  component: string;
+  component_name?: string;
+  seconds: number;
+  steps: any[];
+}
+export interface ExplodePlacementsData {
+  name: string;
+  seconds: number;
+  time?: number;
+  placements: { path: string; transform: number[][] }[];
+  body_placements: { path: string; body: string; transform: number[][] }[];
+  design_trails: [[number, number, number], [number, number, number]][];
+}
+
 export interface DocState {
   document: any;
   timeline: any;
@@ -73,6 +89,7 @@ export interface DocState {
   profiles: any;
   joints: any;
   drawings: any;
+  explodeViews?: ExplodeViewSummary[];
   namedViews: any;
   datums: any;
 }
@@ -200,6 +217,8 @@ export const api = {
   render: (id: string, opts: unknown) => post<{ jobId: string }>(`sessions/${id}/render`, opts),
   renderJob: (job: string) => req<{ status: string; error: string }>("renders/" + job),
   renderImageUrl: (job: string) => `${API}renders/${job}/image`,
+  convert: (path: string) => post<{ cached: boolean; jobId?: string; status?: string; stage?: string }>("convert", { path }),
+  convertJob: (job: string) => req<{ jobId: string; status: string; stage?: string; error?: string }>("converts/" + job),
   async exportFile(id: string, body: any): Promise<{ blob: Blob; name: string }> {
     const r = await send(`sessions/${id}/export`, {
       method: "POST",

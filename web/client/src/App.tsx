@@ -28,9 +28,15 @@ function Viewport() {
   }, []);
   useEffect(() => scene?.setPacket(s.mesh, s.meshKeepView), [s.mesh]);
   useEffect(() => scene?.setHidden(s.hidden), [s.hidden, s.mesh]);
-  useEffect(() => scene?.setExplode(s.explode), [s.explode, s.mesh]);
+  useEffect(
+    () => scene?.setExplode(s.explode, s.explodeAxis, s.explodeData, s.explodeView !== null),
+    [s.explode, s.explodeAxis, s.explodeData, s.explodeView, s.mesh],
+  );
+  useEffect(() => {
+    if (s.explodeFitSeq > 0) scene?.fit();
+  }, [s.explodeFitSeq]);
   useEffect(() => scene?.setSection(s.section), [s.section, s.mesh]);
-  useEffect(() => scene?.setSelection(s.sel), [s.sel, s.mesh, s.explode]);
+  useEffect(() => scene?.setSelection(s.sel), [s.sel, s.mesh, s.explode, s.explodeAxis, s.explodeData, s.explodeView]);
   useEffect(() => scene?.setTheme(s.dark), [s.dark]);
   useEffect(() => scene?.setDisplay(s.display), [s.display, s.mesh]);
   useEffect(() => scene?.setAutoColor(s.autoColor), [s.autoColor, s.mesh]);
@@ -160,6 +166,169 @@ function DisplayMenu() {
   );
 }
 
+function ExplodeMenu() {
+  const s = useStore();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    window.addEventListener("pointerdown", onPointer);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  if (!s.session) return null;
+  const place = () => {
+    const r = ref.current!.getBoundingClientRect();
+    return { left: Math.max(8, Math.min(r.left, window.innerWidth - 248)), top: r.bottom + 6 };
+  };
+  const hasSaved = s.explodeViews.length > 0;
+  const canSingle = (s.mesh?.instances.length ?? 0) >= 2;
+  const active = s.explode > 0;
+  const label = active ? (s.explodeView ? s.explodeView : `Explode ${s.explodeAxis.toUpperCase()}`) : "Explode";
+  return (
+    <div className="seg" ref={ref}>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        title="Exploded view"
+        className={open || active ? "on" : ""}
+      >
+        <Icon n="explode" size={16} />
+        <span className="lbl">{label}</span>
+        <Icon n="caret" size={14} />
+      </button>
+      {open && (
+        <div className="menu explode-menu" style={place()}>
+          {hasSaved ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  void s.selectExplodeView(null);
+                  setOpen(false);
+                }}
+              >
+                <span className="tick">{(!s.explodeView || s.explode === 0) && <Icon n="check" size={15} />}</span>
+                <span className="menu-name">Assembled</span>
+              </button>
+              {s.explodeViews.map((v) => (
+                <button
+                  key={v.name}
+                  type="button"
+                  onClick={() => {
+                    void s.selectExplodeView(v.name);
+                    setOpen(false);
+                  }}
+                >
+                  <span className="tick">{s.explodeView === v.name && s.explode > 0 && <Icon n="check" size={15} />}</span>
+                  <span className="menu-name">{v.name}</span>
+                  {Array.isArray(v.steps) && v.steps.length > 0 && (
+                    <span className="menu-meta">{v.steps.length}</span>
+                  )}
+                </button>
+              ))}
+              {s.explodeView && (
+                <>
+                  <hr />
+                  <div className="menu-ctrl">
+                    <div className="menu-lbl">
+                      <span>Amount</span>
+                      <span>{Math.round(s.explode * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      value={s.explode}
+                      aria-label="Explode amount"
+                      aria-valuetext={`${Math.round(s.explode * 100)}%`}
+                      onChange={(e) => s.setExplode(+e.target.value)}
+                    />
+                  </div>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  s.setExplode(0, true);
+                  setOpen(false);
+                }}
+              >
+                <span className="tick">{s.explode === 0 && <Icon n="check" size={15} />}</span>
+                <span className="menu-name">Assembled</span>
+              </button>
+              <button
+                type="button"
+                disabled={!canSingle}
+                onClick={() => {
+                  s.setExplode(1, true);
+                  setOpen(false);
+                }}
+              >
+                <span className="tick">{s.explode > 0 && <Icon n="check" size={15} />}</span>
+                <span className="menu-name">Single axis ({s.explodeAxis.toUpperCase()})</span>
+              </button>
+              <hr />
+              <div className="menu-ctrl">
+                <div className="menu-lbl">
+                  <span>Axis</span>
+                </div>
+                <div className="seg wide">
+                  {(["x", "y", "z"] as const).map((a) => (
+                    <button
+                      key={a}
+                      type="button"
+                      disabled={!canSingle}
+                      className={s.explodeAxis === a ? "on" : ""}
+                      onClick={() => s.setExplodeAxis(a, true)}
+                    >
+                      {a.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+                <div className="menu-lbl">
+                  <span>Amount</span>
+                  <span>{Math.round(s.explode * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  disabled={!canSingle}
+                  value={s.explode}
+                  aria-label="Explode amount"
+                  aria-valuetext={`${Math.round(s.explode * 100)}%`}
+                  onChange={(e) => s.setExplode(+e.target.value)}
+                />
+                {!canSingle && <div className="note">Only one body in this design.</div>}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Toolbar() {
   const s = useStore();
   const doc = s.state?.document;
@@ -192,6 +361,7 @@ function Toolbar() {
         )}
       </div>
       <DisplayMenu />
+      <ExplodeMenu />
       {s.session && (
         <div className="seg">
           <button disabled={s.shot?.status === "running"} onClick={() => scene && s.renderView(scene.cameraState())} title="Ray-traced picture of this view">
@@ -252,6 +422,14 @@ export function App() {
           <Icon n="monitor" size={16} />
           <span className="lbl">Full app</span>
         </a>
+        )}
+        {s.buildInfo && (
+          <span
+            className="badge ver"
+            title={`Compiled from MitCad ${s.buildInfo.mitcadVersion} (${s.buildInfo.gitDescribe || s.buildInfo.gitCommit})${s.buildInfo.builtAt ? " · built " + s.buildInfo.builtAt : ""}${s.buildInfo.kernelBuildId ? "\n" + s.buildInfo.kernelBuildId : ""}`}
+          >
+            <span className="lbl">MitCad </span>v{s.buildInfo.mitcadVersion}
+          </span>
         )}
         {s.readOnly && <span className="badge" title="This version does not change your files">View only</span>}
         <button className="ghost" onClick={() => s.setDark(!s.dark)} title="Light / dark">

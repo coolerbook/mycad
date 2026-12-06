@@ -2,7 +2,9 @@
 // clips with a capped section plane, explodes instances and shows measure and sketch overlays.
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import type { BodyMesh, InstanceInfo, MeshPacket } from "./api";
+import type { BodyMesh, ExplodePlacementsData, InstanceInfo, MeshPacket } from "./api";
+
+export type ExplodeAxis = "x" | "y" | "z";
 
 export type PickKind = "face" | "edge" | "vertex" | "body";
 export interface Pick {
@@ -42,6 +44,7 @@ interface Inst {
   color: THREE.Color; // the colour shown (the body's own, or an automatic one)
   lines: THREE.LineSegments | null;
   base: THREE.Matrix4;
+  box: THREE.Box3;
   center: THREE.Vector3;
 }
 
@@ -64,6 +67,67 @@ export function colorsUndefined(p: MeshPacket) {
 
 export const instKey = (i: { occurrence: string; bodyUid: string }) => `${i.occurrence}|${i.bodyUid}`;
 
+/** Pick the most natural single axis for exploding a design that defines no explode views. */
+export function defaultExplodeAxis(p: MeshPacket): ExplodeAxis {
+  if (p.instances.length < 2) return "z";
+  const bodyBoxes = new Map<string, THREE.Box3>();
+  for (const b of p.bodies) {
+    if (b.empty || b.positions.length < 3) continue;
+    const bb = new THREE.Box3();
+    const v = new THREE.Vector3();
+    for (let k = 0; k < b.positions.length; k += 3) {
+      bb.expandByPoint(v.set(b.positions[k], b.positions[k + 1], b.positions[k + 2]));
+    }
+    bodyBoxes.set(b.uid, bb);
+  }
+  const occs = new Set(p.instances.map((i) => i.occurrence));
+  const byOcc = occs.size > 1;
+  const groups = new Map<string, THREE.Box3>();
+  const total = new THREE.Box3();
+  for (const info of p.instances) {
+    const local = bodyBoxes.get(info.bodyUid);
+    if (!local) continue;
+    const wb = local.clone().applyMatrix4(new THREE.Matrix4().fromArray(info.matrix));
+    total.union(wb);
+    const gk = byOcc ? info.occurrence : instKey(info);
+    const cur = groups.get(gk);
+    if (cur) cur.union(wb);
+    else groups.set(gk, wb);
+  }
+  if (groups.size < 2 || total.isEmpty()) return "z";
+  const cMin = new THREE.Vector3(Infinity, Infinity, Infinity);
+  const cMax = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+  const tmp = new THREE.Vector3();
+  for (const gb of groups.values()) {
+    gb.getCenter(tmp);
+    cMin.min(tmp);
+    cMax.max(tmp);
+  }
+  const size = total.getSize(new THREE.Vector3());
+  const spread = cMax.sub(cMin);
+  const norm: Record<ExplodeAxis, number> = {
+    x: size.x > 1e-6 ? spread.x / size.x : 0,
+    y: size.y > 1e-6 ? spread.y / size.y : 0,
+    z: size.z > 1e-6 ? spread.z / size.z : 0,
+  };
+  const order: ExplodeAxis[] = ["z", "x", "y"];
+  const maxNorm = Math.max(norm.x, norm.y, norm.z);
+  if (maxNorm >= 1e-3) {
+    let best: ExplodeAxis = "z";
+    for (const a of order) if (norm[a] > norm[best] + 1e-4) best = a;
+    return best;
+  }
+  // Concentric parts with identical centers: use the longest axis if elongated, otherwise Z.
+  const maxDim = Math.max(size.x, size.y, size.z);
+  const minDim = Math.min(size.x, size.y, size.z);
+  if (maxDim > minDim * 1.2) {
+    let best: ExplodeAxis = "z";
+    for (const a of order) if (size[a] > size[best] * 1.01) best = a;
+    return best;
+  }
+  return "z";
+}
+
 export class Scene3D {
   private el: HTMLElement;
   private renderer: THREE.WebGLRenderer;
@@ -77,15 +141,21 @@ export class Scene3D {
   private measureGroup = new THREE.Group();
   private sectionGroup = new THREE.Group();
   private sketchGroup = new THREE.Group();
+  private explodeTrailGroup = new THREE.Group();
   private geoms = new Map<string, { geo: THREE.BufferGeometry; edge: THREE.BufferGeometry | null }>();
   private insts: Inst[] = [];
   private bounds = new THREE.Box3(new THREE.Vector3(-50, -50, -50), new THREE.Vector3(50, 50, 50));
+  private currentBounds = new THREE.Box3(new THREE.Vector3(-50, -50, -50), new THREE.Vector3(50, 50, 50));
   private plane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0);
   private section: SectionState = { on: false, axis: "x", t: 0.5, flip: false, cap: true };
   private capMesh: THREE.Mesh;
   private stencilMeshes: THREE.Mesh[] = [];
   private hidden = new Set<string>();
   private explode = 0;
+  private explodeAxis: ExplodeAxis = "z";
+  private explodeData: ExplodePlacementsData | null = null;
+  private explodeUseSaved = false;
+  private axisDeltas: Record<ExplodeAxis, Map<string, number>> = { x: new Map(), y: new Map(), z: new Map() };
   private dirty = true;
   private raf = 0;
   private ro: ResizeObserver;
@@ -137,7 +207,7 @@ export class Scene3D {
     this.scene.add(this.light);
     this.scene.add(this.light.target);
     this.scene.add(this.root, this.sectionGroup, this.overlay);
-    this.overlay.add(this.hoverGroup, this.selGroup, this.measureGroup, this.sketchGroup);
+    this.overlay.add(this.explodeTrailGroup, this.hoverGroup, this.selGroup, this.measureGroup, this.sketchGroup);
 
     this.capMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
@@ -198,6 +268,7 @@ export class Scene3D {
     this.scene.background = new THREE.Color(dark ? 0x1a1e25 : 0xf3f5f8);
     this.rebuildGrid();
     this.applyDisplay();
+    if (this.explodeTrailGroup.children.length > 0) this.applyExplode();
     this.invalidate();
   }
 
@@ -232,8 +303,8 @@ export class Scene3D {
 
   private render() {
     this.dirty = false;
-    const center = this.bounds.getCenter(new THREE.Vector3());
-    const radius = Math.max(1, this.bounds.getSize(new THREE.Vector3()).length() * (0.6 + this.explode * 1.5));
+    const center = this.currentBounds.getCenter(new THREE.Vector3());
+    const radius = Math.max(1, this.currentBounds.getSize(new THREE.Vector3()).length() * 0.65);
     const d = this.camera.position.distanceTo(center);
     this.camera.near = Math.max(radius / 2000, d - radius * 1.5, 0.01);
     this.camera.far = d + radius * 3;
@@ -265,6 +336,8 @@ export class Scene3D {
     for (const m of this.stencilMeshes) m.parent?.remove(m);
     this.stencilMeshes = [];
     this.insts = [];
+    this.axisDeltas = { x: new Map(), y: new Map(), z: new Map() };
+    this.clearGroup(this.explodeTrailGroup);
     this.clearGroup(this.selGroup);
     this.clearGroup(this.hoverGroup);
   }
@@ -351,6 +424,7 @@ export class Scene3D {
         color: col.clone(),
         lines,
         base,
+        box: bb,
         center: bb.getCenter(new THREE.Vector3()),
       };
       mesh.userData.inst = inst;
@@ -358,7 +432,15 @@ export class Scene3D {
       this.insts.push(inst);
       this.root.add(group);
     }
-    if (!box.isEmpty()) this.bounds = box;
+    if (!box.isEmpty()) {
+      this.bounds = box;
+      this.currentBounds = box.clone();
+    }
+    this.axisDeltas = {
+      x: this.computeAxisDeltas("x"),
+      y: this.computeAxisDeltas("y"),
+      z: this.computeAxisDeltas("z"),
+    };
     this.rebuildGrid();
     this.applyDisplay();
     this.applyVisibility();
@@ -429,17 +511,152 @@ export class Scene3D {
     this.invalidate();
   }
 
-  setExplode(f: number) {
+  private computeAxisDeltas(axis: ExplodeAxis): Map<string, number> {
+    const out = new Map<string, number>();
+    if (this.insts.length < 2) return out;
+    const occs = new Set(this.insts.map((i) => i.info.occurrence));
+    const byOcc = occs.size > 1;
+    const map = new Map<string, { id: string; insts: Inst[]; box: THREE.Box3 }>();
+    for (const inst of this.insts) {
+      const id = byOcc ? inst.info.occurrence : inst.key;
+      const g = map.get(id);
+      if (g) {
+        g.insts.push(inst);
+        g.box.union(inst.box);
+      } else {
+        map.set(id, { id, insts: [inst], box: inst.box.clone() });
+      }
+    }
+    const groups = [...map.values()].map((g) => {
+      const sz = g.box.getSize(new THREE.Vector3());
+      return {
+        ...g,
+        min: g.box.min[axis],
+        max: g.box.max[axis],
+        span: Math.max(0, g.box.max[axis] - g.box.min[axis]),
+        center: (g.box.min[axis] + g.box.max[axis]) / 2,
+        vol: sz.x * sz.y * sz.z,
+      };
+    });
+    if (groups.length < 2) return out;
+    groups.sort((a, b) => {
+      if (Math.abs(a.center - b.center) > 1e-4) return a.center - b.center;
+      if (Math.abs(a.min - b.min) > 1e-4) return a.min - b.min;
+      if (Math.abs(b.vol - a.vol) > 1e-4) return b.vol - a.vol;
+      return a.id.localeCompare(b.id);
+    });
+    const totalSpan = Math.max(this.bounds.max[axis] - this.bounds.min[axis], 1e-3);
+    const avgSpan = groups.reduce((s, g) => s + g.span, 0) / groups.length;
+    const diag = Math.max(this.bounds.getSize(new THREE.Vector3()).length(), 1);
+    const gap = Math.max(Math.min(avgSpan * 0.35, (totalSpan / Math.max(groups.length, 3)) * 0.7), diag * 0.035);
+    let cursor = 0;
+    const targetCenters: number[] = [];
+    for (let k = 0; k < groups.length; k++) {
+      if (k > 0) cursor += gap;
+      targetCenters.push(cursor + groups[k].span / 2);
+      cursor += groups[k].span;
+    }
+    const origMid = (this.bounds.min[axis] + this.bounds.max[axis]) / 2;
+    const shift = origMid - cursor / 2;
+    for (let k = 0; k < groups.length; k++) {
+      const delta = targetCenters[k] + shift - groups[k].center;
+      for (const inst of groups[k].insts) out.set(inst.key, delta);
+    }
+    return out;
+  }
+
+  setExplode(f: number, axis: ExplodeAxis = this.explodeAxis, data: ExplodePlacementsData | null = null, useSaved = false) {
     this.explode = f;
+    this.explodeAxis = axis;
+    this.explodeData = data;
+    this.explodeUseSaved = useSaved;
     this.applyExplode();
   }
 
   private applyExplode() {
-    const c = this.bounds.getCenter(new THREE.Vector3());
+    this.clearGroup(this.explodeTrailGroup);
+    this.setHover(null);
+    const mat4FromRows = (t: number[][]): THREE.Matrix4 | null => {
+      if (!Array.isArray(t) || t.length < 3 || !Array.isArray(t[0])) return null;
+      return new THREE.Matrix4().set(
+        t[0][0], t[0][1], t[0][2], t[0][3],
+        t[1][0], t[1][1], t[1][2], t[1][3],
+        t[2][0], t[2][1], t[2][2], t[2][3],
+        t[3]?.[0] ?? 0, t[3]?.[1] ?? 0, t[3]?.[2] ?? 0, t[3]?.[3] ?? 1,
+      );
+    };
+
+    if (this.explodeUseSaved && this.explodeData && this.explode > 0) {
+      const placed = new Map<string, THREE.Matrix4>();
+      for (const p of this.explodeData.placements || []) {
+        const m = mat4FromRows(p.transform);
+        if (m) placed.set(p.path, m);
+      }
+      const placedBodies = new Map<string, THREE.Matrix4>();
+      for (const bp of this.explodeData.body_placements || []) {
+        const m = mat4FromRows(bp.transform);
+        if (m) placedBodies.set(`${bp.path}|${bp.body}`, m);
+      }
+      for (const i of this.insts) {
+        const m = placedBodies.get(i.key) ?? (i.info.occurrence ? placed.get(i.info.occurrence) : undefined) ?? i.base;
+        i.group.matrix.copy(m);
+        i.group.updateMatrixWorld(true);
+      }
+      const trails = this.explodeData.design_trails || [];
+      if (trails.length > 0) {
+        const pts: number[] = [];
+        for (const seg of trails) {
+          if (Array.isArray(seg) && seg.length === 2 && seg[0]?.length >= 3 && seg[1]?.length >= 3) {
+            pts.push(seg[0][0], seg[0][1], seg[0][2], seg[1][0], seg[1][1], seg[1][2]);
+          }
+        }
+        if (pts.length >= 6) {
+          const g = new THREE.BufferGeometry();
+          g.userData.own = true;
+          g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+          const span = Math.max(1, this.bounds.getSize(new THREE.Vector3()).length());
+          const l = new THREE.LineSegments(
+            g,
+            new THREE.LineDashedMaterial({
+              color: this.dark ? 0x9aa7ba : 0x475569,
+              dashSize: span * 0.025,
+              gapSize: span * 0.015,
+              transparent: true,
+              opacity: 0.8,
+            }),
+          );
+          l.computeLineDistances();
+          l.renderOrder = 15;
+          this.explodeTrailGroup.add(l);
+        }
+      }
+    } else if (!this.explodeUseSaved && this.explode > 0) {
+      const deltas = this.axisDeltas[this.explodeAxis];
+      const t = new THREE.Matrix4();
+      for (const i of this.insts) {
+        const d = (deltas.get(i.key) ?? 0) * this.explode;
+        const dx = this.explodeAxis === "x" ? d : 0;
+        const dy = this.explodeAxis === "y" ? d : 0;
+        const dz = this.explodeAxis === "z" ? d : 0;
+        i.group.matrix.copy(t.makeTranslation(dx, dy, dz).multiply(i.base));
+        i.group.updateMatrixWorld(true);
+      }
+    } else {
+      for (const i of this.insts) {
+        i.group.matrix.copy(i.base);
+        i.group.updateMatrixWorld(true);
+      }
+    }
+
+    const box = new THREE.Box3();
     for (const i of this.insts) {
-      const off = i.center.clone().sub(c).multiplyScalar(this.explode * 1.6);
-      i.group.matrix.copy(new THREE.Matrix4().makeTranslation(off.x, off.y, off.z).multiply(i.base));
-      i.group.matrixWorldNeedsUpdate = true;
+      const bb = i.mesh.geometry.boundingBox;
+      if (bb) box.union(bb.clone().applyMatrix4(i.group.matrix));
+    }
+    this.currentBounds = box.isEmpty() ? this.bounds.clone() : box;
+    if (this.capMesh.visible) {
+      const size = this.currentBounds.getSize(new THREE.Vector3()).length() * 3;
+      this.capMesh.scale.set(size, size, 1);
     }
     this.clearGroup(this.selGroup);
     this.invalidate();
@@ -500,7 +717,7 @@ export class Scene3D {
     }
     this.capMesh.visible = s.on && s.cap;
     if (this.capMesh.visible) {
-      const size = this.bounds.getSize(new THREE.Vector3()).length() * (3 + this.explode * 4);
+      const size = this.currentBounds.getSize(new THREE.Vector3()).length() * 3;
       this.capMesh.scale.set(size, size, 1);
       this.capMesh.position.fromArray(origin);
       this.capMesh.lookAt(new THREE.Vector3().fromArray(origin).add(n));
@@ -529,8 +746,8 @@ export class Scene3D {
 
   // ---------- camera ----------
   fit() {
-    const c = this.bounds.getCenter(new THREE.Vector3());
-    const r = Math.max(1, this.bounds.getSize(new THREE.Vector3()).length() / 2) * (1 + this.explode * 1.6);
+    const c = this.currentBounds.getCenter(new THREE.Vector3());
+    const r = Math.max(1, this.currentBounds.getSize(new THREE.Vector3()).length() / 2);
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
     const fov = (this.camera.fov * Math.PI) / 180;
     const fitH = r / Math.sin(fov / 2);
@@ -559,8 +776,8 @@ export class Scene3D {
   lookFrom(dir: number[]) {
     const d = new THREE.Vector3().fromArray(dir).normalize();
     if (Math.abs(d.z) > 0.9999) d.set(0, -0.0001, Math.sign(d.z)).normalize(); // straight down or up: keep +Y (or -Y) at the top
-    const c = this.bounds.getCenter(new THREE.Vector3());
-    const r = Math.max(1, this.bounds.getSize(new THREE.Vector3()).length() / 2) * (1 + this.explode * 1.6);
+    const c = this.currentBounds.getCenter(new THREE.Vector3());
+    const r = Math.max(1, this.currentBounds.getSize(new THREE.Vector3()).length() / 2);
     const fov = (this.camera.fov * Math.PI) / 180;
     const dist = Math.max(r / Math.sin(fov / 2), r / Math.sin(Math.atan(Math.tan(fov / 2) * this.camera.aspect))) * 1.05;
     const t0 = this.controls.target.clone();

@@ -47,6 +47,7 @@ public:
   nlohmann::json complete_upload(const std::string& upload_id);
 
   static bool is_supported_cad_file(const std::filesystem::path& p);
+  static bool is_sw_converted_file(const std::filesystem::path& p);
   static std::int64_t file_mtime_ms(const std::filesystem::path& p);
 
 private:

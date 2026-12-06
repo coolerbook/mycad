@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: MIT
 #include "session_manager.hpp"
 
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <random>
 #include <sstream>
 #include <stdexcept>
+#include <sys/wait.h>
 #include <thread>
 
 namespace mycad {
@@ -43,6 +47,52 @@ std::string shell_quote(const std::string& s) {
   return out;
 }
 
+std::string trim_str(std::string s) {
+  while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();
+  std::size_t i = 0;
+  while (i < s.size() && std::isspace(static_cast<unsigned char>(s[i]))) ++i;
+  return s.substr(i);
+}
+
+std::string read_text_file(const fs::path& p) {
+  std::ifstream in(p);
+  if (!in) return "";
+  std::ostringstream ss;
+  ss << in.rdbuf();
+  return trim_str(ss.str());
+}
+
+int run_capture_stdout(const std::string& cmd, std::string& out) {
+  out.clear();
+  FILE* pipe = popen(cmd.c_str(), "r");
+  if (!pipe) return -1;
+  char buf[1024];
+  while (std::fgets(buf, sizeof(buf), pipe) != nullptr) {
+    out += buf;
+  }
+  int status = pclose(pipe);
+  if (WIFEXITED(status)) return WEXITSTATUS(status);
+  return -1;
+}
+
+std::string last_non_empty_line(const std::string& text) {
+  std::istringstream iss(text);
+  std::string line, last;
+  while (std::getline(iss, line)) {
+    std::string t = trim_str(line);
+    if (!t.empty()) last = std::move(t);
+  }
+  return last;
+}
+
+std::string ext_no_dot(const fs::path& p) {
+  std::string e = p.extension().string();
+  std::transform(e.begin(), e.end(), e.begin(),
+                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+  if (!e.empty() && e[0] == '.') e.erase(e.begin());
+  return e;
+}
+
 } // namespace
 
 void CadSession::emit(const std::string& type, const nlohmann::json& payload) {
@@ -52,8 +102,11 @@ void CadSession::emit(const std::string& type, const nlohmann::json& payload) {
   ev_cv.notify_all();
 }
 
-SessionManager::SessionManager(WorkspaceFS& fs, std::string mitcad_cli_path)
-    : fs_(fs), mitcad_cli_path_(std::move(mitcad_cli_path)) {}
+SessionManager::SessionManager(WorkspaceFS& fs, std::string mitcad_cli_path,
+                               std::string sw_converter_path)
+    : fs_(fs),
+      mitcad_cli_path_(std::move(mitcad_cli_path)),
+      sw_converter_path_(std::move(sw_converter_path)) {}
 
 nlohmann::json SessionManager::list_sessions() const {
   std::lock_guard<std::mutex> lock(mu_);
@@ -110,16 +163,62 @@ std::shared_ptr<CadSession> SessionManager::create_empty(const std::string& name
   return sess;
 }
 
+bool SessionManager::check_sw_cache(const fs::path& abs_path, fs::path& out_step) const {
+  if (sw_converter_path_.empty() || !fs::exists(sw_converter_path_)) return false;
+  std::ostringstream cmd;
+  cmd << "python3 " << shell_quote(sw_converter_path_) << " --check-cache "
+      << shell_quote(abs_path.string()) << " 2>/dev/null";
+  std::string out;
+  int rc = run_capture_stdout(cmd.str(), out);
+  std::string p = trim_str(out);
+  if (rc == 0 && !p.empty() && fs::exists(p)) {
+    out_step = fs::path(p);
+    return true;
+  }
+  return false;
+}
+
 std::shared_ptr<CadSession> SessionManager::open_file(const std::string& rel_path,
                                                       const nlohmann::json& options) {
   fs::path abs = fs_.resolve(rel_path, true);
-  OpenResult opened = EngineBridge::open_or_import(abs, options);
+  fs::path open_path = abs;
+  std::string orig_format;
+
+  if (WorkspaceFS::is_sw_converted_file(abs)) {
+    orig_format = ext_no_dot(abs);
+    fs::path cached;
+    if (!check_sw_cache(abs, cached)) {
+      if (sw_converter_path_.empty() || !fs::exists(sw_converter_path_)) {
+        throw std::runtime_error("SolidWorks converter script is not available on this server.");
+      }
+      fs::path work_dir = fs::temp_directory_path() / "mycad_converts";
+      fs::create_directories(work_dir);
+      fs::path err_file = work_dir / (gen_id("sync_") + ".err");
+      std::ostringstream cmd;
+      cmd << "python3 " << shell_quote(sw_converter_path_) << " "
+          << shell_quote(abs.string()) << " 2>" << shell_quote(err_file.string());
+      std::string out;
+      int rc = run_capture_stdout(cmd.str(), out);
+      std::string err = read_text_file(err_file);
+      std::error_code ec;
+      fs::remove(err_file, ec);
+      std::string p = trim_str(out);
+      if (rc != 0 || p.empty() || !fs::exists(p)) {
+        std::string msg = last_non_empty_line(err);
+        throw std::runtime_error(msg.empty() ? "SolidWorks conversion failed" : msg);
+      }
+      cached = fs::path(p);
+    }
+    open_path = cached;
+  }
+
+  OpenResult opened = EngineBridge::open_or_import(open_path, options);
 
   auto sess = std::shared_ptr<CadSession>(new CadSession{
       gen_id("s_"),
       abs.filename().string(),
       fs_.to_relative(abs),
-      opened.format,
+      orig_format.empty() ? opened.format : orig_format,
       WorkspaceFS::file_mtime_ms(abs),
       std::chrono::steady_clock::now(),
       {},
@@ -254,6 +353,107 @@ fs::path SessionManager::render_output_path(const std::string& job_id) const {
     throw std::runtime_error("Render output not ready");
   }
   return fs::path(it->second.output_file);
+}
+
+nlohmann::json SessionManager::start_convert(const std::string& rel_path) {
+  fs::path abs = fs_.resolve(rel_path, true);
+  if (!WorkspaceFS::is_sw_converted_file(abs)) {
+    return {{"cached", true}};
+  }
+  fs::path cached;
+  if (check_sw_cache(abs, cached)) {
+    return {{"cached", true}};
+  }
+  if (sw_converter_path_.empty() || !fs::exists(sw_converter_path_)) {
+    throw std::runtime_error("SolidWorks converter script is not available on this server.");
+  }
+
+  const std::string norm_rel = fs_.to_relative(abs);
+  {
+    std::lock_guard<std::mutex> lock(convert_mu_);
+    for (const auto& [id, j] : convert_jobs_) {
+      if (j.rel_path == norm_rel && j.status == "running") {
+        std::string st = read_text_file(j.status_file);
+        return {
+            {"cached", false},
+            {"jobId", j.job_id},
+            {"status", j.status},
+            {"stage", st.empty() ? j.stage : st},
+        };
+      }
+    }
+  }
+
+  const std::string job_id = gen_id("c_");
+  fs::path work_dir = fs::temp_directory_path() / "mycad_converts";
+  fs::create_directories(work_dir);
+  fs::path status_file = work_dir / (job_id + ".status");
+  fs::path err_file = work_dir / (job_id + ".err");
+  const std::string init_stage = "Connecting to SolidWorks host…";
+
+  {
+    std::lock_guard<std::mutex> lock(convert_mu_);
+    convert_jobs_[job_id] = ConvertJob{
+        job_id, "running", init_stage, norm_rel, status_file.string(), "", "", now_ms()};
+  }
+
+  std::string script = sw_converter_path_;
+  std::thread([this, job_id, abs, status_file, err_file, script]() {
+    std::ostringstream cmd;
+    cmd << "python3 " << shell_quote(script)
+        << " " << shell_quote(abs.string())
+        << " --status-file " << shell_quote(status_file.string())
+        << " 2>" << shell_quote(err_file.string());
+    std::string out;
+    int rc = run_capture_stdout(cmd.str(), out);
+    std::string err = read_text_file(err_file);
+    std::string step_path = trim_str(out);
+
+    std::error_code ec;
+    fs::remove(status_file, ec);
+    fs::remove(err_file, ec);
+
+    std::lock_guard<std::mutex> lock(convert_mu_);
+    auto it = convert_jobs_.find(job_id);
+    if (it != convert_jobs_.end()) {
+      if (rc == 0 && !step_path.empty() && fs::exists(step_path)) {
+        it->second.status = "done";
+        it->second.stage = "Converted";
+        it->second.cached_step = step_path;
+      } else {
+        it->second.status = "error";
+        std::string msg = last_non_empty_line(err);
+        it->second.error = msg.empty() ? "SolidWorks conversion failed" : msg;
+      }
+    }
+  }).detach();
+
+  return {
+      {"cached", false},
+      {"jobId", job_id},
+      {"status", "running"},
+      {"stage", init_stage},
+  };
+}
+
+nlohmann::json SessionManager::get_convert_job(const std::string& job_id) const {
+  std::lock_guard<std::mutex> lock(convert_mu_);
+  auto it = convert_jobs_.find(job_id);
+  if (it == convert_jobs_.end()) {
+    throw std::runtime_error("Unknown convert job");
+  }
+  std::string stage = it->second.stage;
+  if (it->second.status == "running" && !it->second.status_file.empty()) {
+    std::string live = read_text_file(it->second.status_file);
+    if (!live.empty()) stage = live;
+  }
+  return {
+      {"jobId", it->second.job_id},
+      {"status", it->second.status},
+      {"stage", stage},
+      {"error", it->second.error},
+      {"createdMs", it->second.created_ms},
+  };
 }
 
 } // namespace mycad
