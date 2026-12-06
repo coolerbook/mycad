@@ -82,6 +82,8 @@ function Panel({ id }: { id: string }) {
 }
 
 function Dock({ tabs, side }: { tabs: string[]; side: string }) {
+  const ro = useStore((x) => x.readOnly);
+  tabs = tabs.filter((t) => !(ro && t === "create"));
   const [tab, setTab] = useState(tabs[0]);
   return (
     <div className={"dock dock-" + side}>
@@ -141,7 +143,7 @@ function Toolbar() {
           </button>
         ))}
       </div>
-      {s.session && (
+      {s.session && !s.readOnly && (
         <div className="seg">
           <button disabled={!doc?.undo} onClick={() => s.run({ cmd: "undo" }, "Undo")} title={"Undo " + (doc?.undo || "")}>
             <Icon n="undo" size={16} />
@@ -180,7 +182,7 @@ export function App() {
         <b className="brand"><Icon n="cube" size={18} />MyCAD</b>
         <span className="title">
           {s.session ? s.session.name : "No design open"}
-          {doc?.modified ? " •" : ""}
+          {doc?.modified && !s.readOnly ? " •" : ""}
         </span>
         <span className="grow" />
         {FULL_APP && (
@@ -189,7 +191,8 @@ export function App() {
           <span className="lbl">Full app</span>
         </a>
         )}
-        {s.session && (
+        {s.readOnly && <span className="badge" title="This version does not change your files">View only</span>}
+        {s.session && !s.readOnly && (
           <button
             className="primary"
             title="Save"
@@ -258,7 +261,7 @@ export function App() {
             </div>
           )}
           <nav className="tabbar">
-            {TABS.map((t) => (
+            {TABS.filter((t) => !(s.readOnly && t.id === "create")).map((t) => (
               <button key={t.id} className={sheet === t.id ? "on" : ""} onClick={() => setSheet(sheet === t.id ? null : t.id)}>
                 <Icon n={t.icon} size={20} />
                 {t.label}

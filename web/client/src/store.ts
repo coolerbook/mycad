@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { api, type DocState, type MeshPacket, type SessionInfo } from "./api";
+import { api, onSessionLost, type DocState, type MeshPacket, type SessionInfo } from "./api";
 import type { Pick, PickKind, SectionState, SketchOverlay } from "./scene";
 
 export const list = (x: any, key?: string): any[] =>
@@ -30,6 +30,7 @@ interface S {
   explode: number;
   hidden: Set<string>;
   dark: boolean;
+  readOnly: boolean;
   sketch: SketchSession | null;
   recent: { path: string; name: string }[];
 
@@ -87,6 +88,7 @@ export const useStore = create<S>((set, get) => ({
   sectionExact: null,
   explode: 0,
   hidden: new Set(),
+  readOnly: true,
   dark: (localStorage.getItem("mycad.theme") || (window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark")) !== "light",
   sketch: null,
   recent: loadRecent(),
@@ -228,3 +230,29 @@ export const fmt = (v: any, digits = 3): string => {
   return (Math.round(v * 10 ** digits) / 10 ** digits).toLocaleString("en-US", { maximumFractionDigits: digits });
 };
 export const deg = (rad: any) => (typeof rad === "number" ? fmt((rad * 180) / Math.PI, 2) + "°" : "–");
+
+// View only unless the server says otherwise.
+api.health().then((h) => useStore.setState({ readOnly: h.readOnly !== false })).catch(() => {});
+
+// A design the server let go of while idle is opened again quietly; the view and the selection stay.
+let reopening: Promise<string | null> | null = null;
+onSessionLost((oldId) => {
+  const cur = useStore.getState().session;
+  if (!cur || !cur.path) return Promise.resolve(null);
+  if (cur.sessionId !== oldId) return Promise.resolve(cur.sessionId);
+  if (!reopening) {
+    useStore.setState({ busy: "Reopening " + cur.name + "…" });
+    reopening = api
+      .open(cur.path)
+      .then((n) => {
+        useStore.setState({ session: n, state: n.state });
+        return n.sessionId;
+      })
+      .catch(() => null)
+      .finally(() => {
+        reopening = null;
+        useStore.setState({ busy: null });
+      });
+  }
+  return reopening;
+});

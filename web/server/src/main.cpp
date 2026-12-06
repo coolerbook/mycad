@@ -2,6 +2,7 @@
 // mitcad-webd: Native headless HTTP/SSE + MCG1 binary mesh server for MyCAD.
 // Binds strictly to 127.0.0.1 (exposed externally ONLY via Cloudflare Tunnel + Access).
 
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <csignal>
@@ -12,6 +13,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <thread>
 
 #include <httplib.h>
 #include <nlohmann/json.hpp>
@@ -85,6 +87,8 @@ int main(int argc, char** argv) {
   fs::path static_dir = home / "src/mycad/web/client/dist";
   std::string mitcad_cli = "/Applications/Mitcad.app/Contents/MacOS/mitcad-cli";
   double memory_limit_mib = 12288.0;
+  bool read_only = false;       // --read-only: view, measure, section and export only
+  double idle_exit_min = 0.0;   // --idle-exit N: after N idle minutes with designs open, exit so the memory goes back (launchd restarts it)
 
   for (int i = 1; i < argc; ++i) {
     std::string arg = argv[i];
@@ -107,6 +111,10 @@ int main(int argc, char** argv) {
       mitcad_cli = next("--mitcad-cli");
     } else if (arg == "--memory-limit") {
       memory_limit_mib = std::stod(next("--memory-limit"));
+    } else if (arg == "--read-only") {
+      read_only = true;
+    } else if (arg == "--idle-exit") {
+      idle_exit_min = std::stod(next("--idle-exit"));
     } else if (arg == "--smoke") {
       auto doc = mycad::EngineBridge::new_document("mm");
       auto res = mycad::EngineBridge::run_command(*doc, json::parse(R"({"cmd":"add_feature","def":
@@ -123,7 +131,7 @@ int main(int argc, char** argv) {
     } else if (arg == "--help" || arg == "-h") {
       std::cout << "usage: mitcad-webd [--host 127.0.0.1] [--port 8795] "
                    "[--workspace DIR] [--static-dir DIR] [--mitcad-cli PATH] "
-                   "[--memory-limit MiB] [--smoke]\n";
+                   "[--memory-limit MiB] [--read-only] [--idle-exit MINUTES] [--smoke]\n";
       return 0;
     }
   }
@@ -137,6 +145,33 @@ int main(int argc, char** argv) {
   svr.set_read_timeout(300, 0);
   svr.set_write_timeout(300, 0);
 
+  // Activity clock: every request but the health probe counts as use.
+  static std::atomic<std::int64_t> last_use{0};
+  auto now_s = []() {
+    return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+  };
+  last_use = now_s();
+  svr.set_pre_routing_handler([&](const httplib::Request& req, httplib::Response&) {
+    if (req.path != "/api/v1/health") last_use = now_s();
+    return httplib::Server::HandlerResponse::Unhandled;
+  });
+  if (idle_exit_min > 0) {
+    std::thread([&, idle_exit_min]() {
+      for (;;) {
+        std::this_thread::sleep_for(std::chrono::seconds(30));
+        if (now_s() - last_use.load() < static_cast<std::int64_t>(idle_exit_min * 60)) continue;
+        if (sessions.list_sessions().empty()) continue; // nothing held: stay up
+        std::cout << "idle for " << idle_exit_min << " min with designs open: exiting to release memory\n" << std::flush;
+        std::_Exit(0);
+      }
+    }).detach();
+  }
+  auto refuse_edit = [&](httplib::Response& res) {
+    if (!read_only) return false;
+    send_error(res, 403, "This MyCAD is view only");
+    return true;
+  };
+
   // Health & system diagnostics
   svr.Get("/api/v1/health", [&](const httplib::Request&, httplib::Response& res) {
     auto mem = mitcad::geometry::process_memory();
@@ -147,6 +182,8 @@ int main(int argc, char** argv) {
         {"rssMiB", static_cast<double>(mem.resident) / (1024.0 * 1024.0)},
         {"workspace", wfs.root().string()},
         {"sessions", sessions.list_sessions().size()},
+        {"readOnly", read_only},
+        {"idleExitMin", idle_exit_min},
     });
   });
 
@@ -218,6 +255,7 @@ int main(int argc, char** argv) {
         auto opts = b.value("options", json::object());
         sess = sessions.open_file(b["path"].get<std::string>(), opts);
       } else {
+        if (refuse_edit(res)) return;
         std::string name = b.value("name", "Untitled.mitcad");
         std::string unit = b.value("unit", "mm");
         sess = sessions.create_empty(name, unit);
@@ -284,6 +322,7 @@ int main(int argc, char** argv) {
   // Execute any MitCad core/model-api JSON command (or array of commands)
   svr.Post(R"(/api/v1/sessions/([a-zA-Z0-9_]+)/command)",
            [&](const httplib::Request& req, httplib::Response& res) {
+             if (refuse_edit(res)) return;
              auto sess = sessions.get(req.matches[1]);
              if (!sess) return send_error(res, 404, "Session not found");
              try {
@@ -324,6 +363,7 @@ int main(int argc, char** argv) {
   // Transient preview (does not touch undo stack)
   svr.Post(R"(/api/v1/sessions/([a-zA-Z0-9_]+)/preview)",
            [&](const httplib::Request& req, httplib::Response& res) {
+             if (refuse_edit(res)) return;
              auto sess = sessions.get(req.matches[1]);
              if (!sess) return send_error(res, 404, "Session not found");
              try {
@@ -395,6 +435,7 @@ int main(int argc, char** argv) {
   // Save .mitcad to workspace (with optimistic mtime conflict check)
   svr.Post(R"(/api/v1/sessions/([a-zA-Z0-9_]+)/save)",
            [&](const httplib::Request& req, httplib::Response& res) {
+             if (refuse_edit(res)) return;
              auto sess = sessions.get(req.matches[1]);
              if (!sess) return send_error(res, 404, "Session not found");
              try {
@@ -502,6 +543,7 @@ int main(int argc, char** argv) {
   // MitCad Git project version history & diff
   svr.Post(R"(/api/v1/sessions/([a-zA-Z0-9_]+)/vcs)",
            [&](const httplib::Request& req, httplib::Response& res) {
+             if (refuse_edit(res)) return;
              auto sess = sessions.get(req.matches[1]);
              if (!sess) return send_error(res, 404, "Session not found");
              try {

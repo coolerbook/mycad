@@ -10,8 +10,23 @@ export class ApiError extends Error {
   }
 }
 
+// The server lets go of open designs after a while without use (to give the memory back). When a call
+// finds its design gone, the store reopens it and the call is tried once more with the new id.
+let reopen: ((oldId: string) => Promise<string | null>) | null = null;
+export const onSessionLost = (f: typeof reopen) => (reopen = f);
+
+async function send(path: string, init?: RequestInit): Promise<Response> {
+  let r = await fetch(API + path, init);
+  const m = /^sessions\/([A-Za-z0-9_]+)\//.exec(path);
+  if (r.status === 404 && m && reopen) {
+    const id = await reopen(m[1]);
+    if (id) r = await fetch(API + path.replace(m[1], id), init);
+  }
+  return r;
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(API + path, init);
+  const r = await send(path, init);
   const ct = r.headers.get("content-type") || "";
   if (!r.ok) {
     let msg = r.statusText || "Request failed";
@@ -170,7 +185,7 @@ export const api = {
   close: (id: string) => req<any>("sessions/" + id, { method: "DELETE" }),
   state: (id: string) => req<DocState>(`sessions/${id}/state`),
   async mesh(id: string, tier: "preview" | "final" = "final", preview = false): Promise<MeshPacket> {
-    const r = await fetch(`${API}sessions/${id}/mesh?tier=${tier}${preview ? "&preview=1" : ""}`);
+    const r = await send(`sessions/${id}/mesh?tier=${tier}${preview ? "&preview=1" : ""}`);
     if (!r.ok) throw new ApiError(r.status, "Could not load the geometry");
     return decodeMcg1(await r.arrayBuffer());
   },
@@ -186,7 +201,7 @@ export const api = {
   renderJob: (job: string) => req<{ status: string; error: string }>("renders/" + job),
   renderImageUrl: (job: string) => `${API}renders/${job}/image`,
   async exportFile(id: string, body: any): Promise<{ blob: Blob; name: string }> {
-    const r = await fetch(`${API}sessions/${id}/export`, {
+    const r = await send(`sessions/${id}/export`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),

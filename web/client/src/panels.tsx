@@ -66,7 +66,7 @@ export function FilesPanel() {
         <button onClick={() => file.current?.click()} disabled={!!up}>
           {up ? "Uploading " + up : "Upload"}
         </button>
-        <button onClick={() => s.newDesign()}>New design</button>
+        {!s.readOnly && <button onClick={() => s.newDesign()}>New design</button>}
         <input ref={file} type="file" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
       </div>
       {!found && (
@@ -400,7 +400,7 @@ export function ParamsPanel() {
               <td>
                 <input
                   value={edit[p.name] ?? p.shown_expression ?? p.expression ?? ""}
-                  disabled={p.kind === "reference"}
+                  disabled={p.kind === "reference" || s.readOnly}
                   onChange={(e) => setEdit({ ...edit, [p.name]: e.target.value })}
                   onBlur={() => commit(p)}
                   onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
@@ -411,8 +411,8 @@ export function ParamsPanel() {
           ))}
         </tbody>
       </table>
-      <h4>Add parameter</h4>
-      <div className="row">
+      {!s.readOnly && <h4>Add parameter</h4>}
+      <div className="row" hidden={s.readOnly}>
         <input placeholder="name" value={nn} onChange={(e) => setNn(e.target.value)} />
         <input placeholder="value, e.g. 12 mm" value={nv} onChange={(e) => setNv(e.target.value)} />
         <button
@@ -452,7 +452,7 @@ export function TimelinePanel() {
   };
   return (
     <div>
-      {feats.length === 0 && <div className="note">No features yet. Add some under Create.</div>}
+      {feats.length === 0 && <div className="note">No features (imported geometry or an empty design).</div>}
       <ul className="list tl">
         {feats.map((f: any, i: number) => (
           <li key={f.uid} className={(i >= marker ? "dim " : "") + (f.status === "error" ? "err " : "") + (open === f.uid ? "open" : "")}>
@@ -464,8 +464,8 @@ export function TimelinePanel() {
             {f.error && <div className="note bad">{String(f.error)}</div>}
             {open === f.uid && (
               <div className="feat">
-                <textarea value={def} onChange={(e) => setDef(e.target.value)} spellCheck={false} rows={Math.min(16, def.split("\n").length + 1)} />
-                <div className="row">
+                <textarea value={def} readOnly={s.readOnly} onChange={(e) => setDef(e.target.value)} spellCheck={false} rows={Math.min(16, def.split("\n").length + 1)} />
+                <div className="row" hidden={s.readOnly}>
                   <button
                     onClick={() => {
                       try {
@@ -787,7 +787,7 @@ export function ExportPanel() {
   const s = useStore();
   const [busy, setBusy] = useState("");
   const [img, setImg] = useState("");
-  if (!s.session) return <div className="note">Open a design to save or export it.</div>;
+  if (!s.session) return <div className="note">Open a design to download or picture it.</div>;
   const id = s.session.sessionId;
   const exp = async (format: string) => {
     setBusy(format);
@@ -839,11 +839,15 @@ export function ExportPanel() {
   };
   return (
     <div>
-      <h4>Save on the Mac</h4>
-      <div className="row">
-        <button onClick={save}>Save{s.session.format === "mitcad" ? "" : " as .mitcad"}</button>
-      </div>
-      <div className="note">{s.session.path || "Not saved yet"}</div>
+      {!s.readOnly && (
+        <>
+          <h4>Save on the Mac</h4>
+          <div className="row">
+            <button onClick={save}>Save{s.session.format === "mitcad" ? "" : " as .mitcad"}</button>
+          </div>
+          <div className="note">{s.session.path || "Not saved yet"}</div>
+        </>
+      )}
       <h4>Download</h4>
       <div className="row wrap">
         {["step", "stl", "3mf", "glb", "obj", "iges", "usdz"].map((f) => (
