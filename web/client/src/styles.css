@@ -157,3 +157,11 @@ header { display: flex; align-items: center; gap: 8px; height: calc(46px + env(s
 .vc-fit { left: -4px; top: 30px; }
 .mobile .hud { right: 8px; }
 .mobile .viewcube { top: 62px; right: 6px; transform: scale(.82); transform-origin: top right; }
+
+/* drawing sheet over the 3D view */
+.sheetview { position: absolute; inset: 0; z-index: 4; background: #6b7380; }
+.sv-stage { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; cursor: grab; }
+.sv-stage img { max-width: 94%; max-height: 86%; background: #fff; box-shadow: 0 6px 30px #0007; transform-origin: center; user-select: none; -webkit-user-drag: none; }
+.sv-bar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); align-items: center; max-width: 96%; }
+.sv-name { padding: 0 10px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+.sheet-open .sheetview { bottom: 46dvh; }

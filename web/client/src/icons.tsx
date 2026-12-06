@@ -28,6 +28,7 @@ const P: Record<string, string> = {
   upload: "M12 21V9M7 14l5-5 5 5M4 4h16",
   chevron: "M9 6l6 6-6 6",
   region: "M4 4h16v16H4zM9 9h6v6H9z",
+  sheet: "M4 5h16v14H4zM4 15h16M13 15v4M7 8h6M7 11h4",
   home: "M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10",
   caret: "M6 9l6 6 6-6",
   check: "M5 12l5 5 9-10",

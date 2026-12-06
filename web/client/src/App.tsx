@@ -3,6 +3,8 @@ import { Scene3D } from "./scene";
 import { useStore } from "./store";
 import { Icon } from "./icons";
 import { ViewCube } from "./viewcube";
+import { DrawingsPanel, SheetViewer } from "./drawings";
+import { list } from "./store";
 import type { DisplayMode } from "./scene";
 import { CreatePanel, ExportPanel, FilesPanel, MeasurePanel, ModelPanel, SectionPanel } from "./panels";
 
@@ -54,6 +56,7 @@ function Viewport() {
 const TABS: { id: string; label: string; icon: string }[] = [
   { id: "files", label: "Files", icon: "folder" },
   { id: "model", label: "Model", icon: "tree" },
+  { id: "drawings", label: "Drawings", icon: "sheet" },
   { id: "measure", label: "Measure", icon: "ruler" },
   { id: "section", label: "Section", icon: "section" },
   { id: "create", label: "Create", icon: "plus" },
@@ -66,6 +69,8 @@ function Panel({ id }: { id: string }) {
       return <FilesPanel />;
     case "model":
       return <ModelPanel />;
+    case "drawings":
+      return <DrawingsPanel />;
     case "measure":
       return <MeasurePanel />;
     case "section":
@@ -80,8 +85,10 @@ function Panel({ id }: { id: string }) {
 
 function Dock({ tabs, side }: { tabs: string[]; side: string }) {
   const ro = useStore((x) => x.readOnly);
-  tabs = tabs.filter((t) => !(ro && t === "create"));
-  const [tab, setTab] = useState(tabs[0]);
+  const hasDrawings = useStore((x) => list(x.state?.drawings, "drawings").length > 0);
+  tabs = tabs.filter((t) => !(ro && t === "create") && !(t === "drawings" && !hasDrawings));
+  const [tab0, setTab] = useState(tabs[0]);
+  const tab = tabs.includes(tab0) ? tab0 : tabs[0];
   return (
     <div className={"dock dock-" + side}>
       <div className="tabs">
@@ -244,11 +251,12 @@ export function App() {
         </button>
       </header>
       <div className="main">
-        {!mobile && <Dock side="left" tabs={["files", "model"]} />}
+        {!mobile && <Dock side="left" tabs={["files", "model", "drawings"]} />}
         <div className="center">
           <Viewport />
           <Toolbar />
           <ViewCube scene={getScene} />
+          <SheetViewer />
           {!s.session && !s.busy && (
             <div className="empty">
               <Icon n="cube" size={54} />
@@ -283,7 +291,7 @@ export function App() {
             </div>
           )}
           <nav className="tabbar">
-            {TABS.filter((t) => !(s.readOnly && t.id === "create")).map((t) => (
+            {TABS.filter((t) => !(s.readOnly && t.id === "create") && !(t.id === "drawings" && !list(s.state?.drawings, "drawings").length)).map((t) => (
               <button key={t.id} className={sheet === t.id ? "on" : ""} onClick={() => setSheet(sheet === t.id ? null : t.id)}>
                 <Icon n={t.icon} size={20} />
                 {t.label}

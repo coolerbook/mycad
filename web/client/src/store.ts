@@ -31,6 +31,8 @@ interface S {
   hidden: Set<string>;
   dark: boolean;
   readOnly: boolean;
+  sheet: { drawing: string; index: number; name: string } | null;
+  setSheet: (s: { drawing: string; index: number; name: string } | null) => void;
   display: DisplayMode;
   autoColor: boolean;
   setDisplay: (d: DisplayMode) => void;
@@ -93,6 +95,8 @@ export const useStore = create<S>((set, get) => ({
   explode: 0,
   hidden: new Set(),
   readOnly: true,
+  sheet: null,
+  setSheet: (sheet) => set({ sheet }),
   display: (localStorage.getItem("mycad.display") as DisplayMode) || "edges",
   autoColor: false,
   setDisplay(display) {
@@ -126,6 +130,7 @@ export const useStore = create<S>((set, get) => ({
         state: s.state,
         mesh,
         meshKeepView: false,
+        sheet: null,
         autoColor: colorsUndefined(mesh), // designs without colours of their own get one per component
         sel: [],
         measure: null,
