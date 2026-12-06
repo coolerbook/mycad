@@ -799,25 +799,6 @@ export function ExportPanel() {
     }
     setBusy("");
   };
-  const save = async () => {
-    let path = s.session!.format === "mitcad" ? s.session!.path : "";
-    if (!path) {
-      const base = (s.session!.path || "_mycad_uploads/" + s.session!.name).replace(/\.[^./]+$/, "");
-      path = window.prompt("Save as (inside Working_Directory)", base + ".mitcad") || "";
-      if (!path) return;
-    }
-    try {
-      const r = await api.save(id, path);
-      useStore.setState({ session: { ...s.session!, path: r.path, format: "mitcad", name: r.path.split("/").pop()! } });
-      await s.reloadMesh(true);
-      s.say("Saved " + r.path);
-    } catch (e: any) {
-      if (e.status === 409 && window.confirm(e.message + "\n\nOverwrite it?")) {
-        await api.save(id, path, true);
-        s.say("Saved " + path);
-      } else s.say(e.message, true);
-    }
-  };
   const render = async () => {
     setBusy("render");
     setImg("");
@@ -839,15 +820,6 @@ export function ExportPanel() {
   };
   return (
     <div>
-      {!s.readOnly && (
-        <>
-          <h4>Save on the Mac</h4>
-          <div className="row">
-            <button onClick={save}>Save{s.session.format === "mitcad" ? "" : " as .mitcad"}</button>
-          </div>
-          <div className="note">{s.session.path || "Not saved yet"}</div>
-        </>
-      )}
       <h4>Download</h4>
       <div className="row wrap">
         {["step", "stl", "3mf", "glb", "obj", "iges", "usdz"].map((f) => (

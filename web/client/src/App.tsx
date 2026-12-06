@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "./api";
 import { Scene3D } from "./scene";
 import { useStore } from "./store";
 import { Icon } from "./icons";
-import { CreatePanel, ExportPanel, FilesPanel, MeasurePanel, ModelPanel, ParamsPanel, SectionPanel, TimelinePanel } from "./panels";
+import { CreatePanel, ExportPanel, FilesPanel, MeasurePanel, SectionPanel } from "./panels";
 
 // The streamed desktop app (web/desktop, /mycad/desktop/). Switched off: set to true and turn on DESKTOP_ENABLED in the Worker.
 const FULL_APP = false;
@@ -50,11 +49,8 @@ function Viewport() {
 
 const TABS: { id: string; label: string; icon: string }[] = [
   { id: "files", label: "Files", icon: "folder" },
-  { id: "model", label: "Model", icon: "tree" },
   { id: "measure", label: "Measure", icon: "ruler" },
   { id: "section", label: "Section", icon: "section" },
-  { id: "params", label: "Params", icon: "fx" },
-  { id: "timeline", label: "Timeline", icon: "history" },
   { id: "create", label: "Create", icon: "plus" },
   { id: "export", label: "Export", icon: "download" },
 ];
@@ -63,16 +59,10 @@ function Panel({ id }: { id: string }) {
   switch (id) {
     case "files":
       return <FilesPanel />;
-    case "model":
-      return <ModelPanel />;
     case "measure":
       return <MeasurePanel />;
     case "section":
       return <SectionPanel />;
-    case "params":
-      return <ParamsPanel />;
-    case "timeline":
-      return <TimelinePanel />;
     case "create":
       return <CreatePanel />;
     case "export":
@@ -192,38 +182,12 @@ export function App() {
         </a>
         )}
         {s.readOnly && <span className="badge" title="This version does not change your files">View only</span>}
-        {s.session && !s.readOnly && (
-          <button
-            className="primary"
-            title="Save"
-            onClick={async () => {
-              const st = useStore.getState();
-              let path = st.session!.format === "mitcad" ? st.session!.path : "";
-              if (!path) {
-                const base = (st.session!.path || "_mycad_uploads/" + st.session!.name).replace(/\.[^./]+$/, "");
-                path = window.prompt("Save as (inside Working_Directory)", base + ".mitcad") || "";
-                if (!path) return;
-              }
-              try {
-                const r = await api.save(st.session!.sessionId, path);
-                useStore.setState({ session: { ...st.session!, path: r.path, format: "mitcad", name: r.path.split("/").pop()! } });
-                await st.reloadMesh(true);
-                st.say("Saved " + r.path);
-              } catch (e: any) {
-                st.say(e.message, true);
-              }
-            }}
-          >
-            <Icon n="save" size={16} />
-            <span className="lbl">Save</span>
-          </button>
-        )}
         <button className="ghost" onClick={() => s.setDark(!s.dark)} title="Light / dark">
           <Icon n={s.dark ? "sun" : "moon"} size={16} />
         </button>
       </header>
       <div className="main">
-        {!mobile && <Dock side="left" tabs={["files", "model", "timeline"]} />}
+        {!mobile && <Dock side="left" tabs={["files"]} />}
         <div className="center">
           <Viewport />
           <Toolbar />
@@ -242,7 +206,7 @@ export function App() {
           )}
           {s.toast && <div className={"toast" + (s.toast.bad ? " bad" : "")}>{s.toast.text}</div>}
         </div>
-        {!mobile && <Dock side="right" tabs={["measure", "section", "params", "create", "export"]} />}
+        {!mobile && <Dock side="right" tabs={["measure", "section", "create", "export"]} />}
       </div>
       {mobile && (
         <>
