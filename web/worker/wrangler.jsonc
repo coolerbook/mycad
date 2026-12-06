@@ -1,0 +1,24 @@
+{
+  // Private MyCAD web application at envislabs.com/mycad.
+  // Sign-in: Cloudflare Access application "Raj private pages" (shared with /my, /compute, /books, /Ares;
+  // id 5276b126-77e9-422e-9387-925c6a73f67a, policy "Raj only").
+  // Backend: mitcad-webd on the Mac mini (127.0.0.1:8795), reached through private tunnel "mycad"
+  // as Workers VPC service "mycad". The tunnel has no public hostname.
+  "name": "mycad",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-06-01",
+  // ALLOWED_EMAIL (comma-separated owner addresses) is a Worker secret, not kept in this file:
+  //   npx wrangler@4 secret put ALLOWED_EMAIL
+  "vars": {
+    "ACCESS_TEAM": "https://ryeruva.cloudflareaccess.com",
+    "ACCESS_AUD": "119cc9ea0b9fdc9db9950d057703e1b18c5514e9b3d7384d556659afa441d1f1"
+  },
+  "vpc_services": [{ "binding": "MYCAD", "service_id": "01a24971-3bc6-7142-aee9-cb6f266b8820" }],
+  "routes": [
+    { "pattern": "envislabs.com/mycad*", "zone_name": "envislabs.com" },
+    { "pattern": "envislabs.com/MyCad*", "zone_name": "envislabs.com" },
+    { "pattern": "envislabs.com/MYCAD*", "zone_name": "envislabs.com" }
+  ],
+  "workers_dev": false,
+  "preview_urls": false
+}

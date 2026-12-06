@@ -1,0 +1,6 @@
+third_party
+client/node_modules
+client/dist
+worker/.wrangler
+worker/node_modules
+*.log

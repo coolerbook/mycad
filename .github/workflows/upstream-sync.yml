@@ -1,0 +1,44 @@
+name: Upstream Sync (mitcad/Mitcad)
+
+on:
+  schedule:
+    - cron: '0 9 * * *' # Daily 09:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch upstream mitcad/Mitcad
+        run: |
+          git remote add upstream https://github.com/mitcad/Mitcad.git || true
+          git fetch upstream main
+          BEHIND=$(git rev-list --count HEAD..upstream/main)
+          echo "behind=$BEHIND" >> "$GITHUB_OUTPUT"
+        id: check
+
+      - name: Create or update sync PR
+        if: steps.check.outputs.behind != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "mycad-sync-bot"
+          git config user.email "mycad-sync-bot@users.noreply.github.com"
+          BRANCH="sync/upstream-main"
+          git checkout -B "$BRANCH"
+          git merge --no-edit upstream/main
+          git push --force origin "$BRANCH"
+          gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' | grep -q . || \
+            gh pr create \
+              --title "Sync upstream mitcad/Mitcad ($(git rev-parse --short upstream/main))" \
+              --body "Automated upstream merge from \`mitcad/Mitcad@main\` (${{ steps.check.outputs.behind }} commits).\n\nReview \`web/server/src/engine_bridge.cpp\` if any \`core/ffi\` signatures changed, then run \`web/sync/sync-upstream.sh --restart\` on the Mac host." \
+              --base main --head "$BRANCH"

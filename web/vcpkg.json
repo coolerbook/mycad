@@ -1,0 +1,22 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "mycad-web",
+  "version": "0.1.0",
+  "description": "Headless web server dependencies for MyCAD (fork of MitCad)",
+  "license": "MIT",
+  "builtin-baseline": "3aea538b2bb21a586502c67b00eb474fdd2e3098",
+  "vcpkg-configuration": {
+    "overlay-ports": ["../third_party/vcpkg-ports"]
+  },
+  "dependencies": [
+    "opencascade",
+    "tbb",
+    "zstd",
+    "zlib",
+    "cpp-httplib",
+    "nlohmann-json"
+  ],
+  "overrides": [
+    { "name": "opencascade", "version": "8.0.1" }
+  ]
+}
