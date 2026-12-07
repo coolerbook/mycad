@@ -478,7 +478,7 @@ export function App() {
   return (
     <div className={"app " + (mobile ? "mobile" : "desktop") + (mobile && sheet ? " sheet-open" : "")}>
       <header>
-        <b className="brand"><Icon n="cube" size={18} />MyCAD</b>
+        <b className="brand"><img className="brand-logo" src="./icon-192.png?v=2" width={22} height={22} alt="" />MyCAD</b>
         <span className="title">
           {s.session ? s.session.name : "No design open"}
           {doc?.modified && !s.readOnly ? " •" : ""}
@@ -514,7 +514,7 @@ export function App() {
           <ShotViewer />
           {!s.session && !s.busy && (
             <div className="empty">
-              <Icon n="cube" size={54} />
+              <img className="empty-logo" src="./icon-192.png?v=2" width={68} height={68} alt="" />
               <h2>MyCAD</h2>
               <p>Open a design from Files{mobile ? " below" : " on the left"}, or upload one.</p>
             </div>

@@ -1,6 +1,6 @@
 // Minimal app-shell service worker for MyCAD PWA installability and fast repeat launches.
 // Strictly bypasses /api/, /cdn-cgi/, /desktop/, and redirects so Cloudflare Access auth always works cleanly.
-const CACHE = "mycad-shell-v1";
+const CACHE = "mycad-shell-v2";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -35,7 +35,7 @@ self.addEventListener("fetch", (event) => {
 
   const isStaticAsset =
     p.includes("/assets/") ||
-    p.endsWith("/icon.svg") ||
+    p.endsWith("/favicon-32.png") ||
     p.endsWith("/icon-192.png") ||
     p.endsWith("/icon-512.png") ||
     p.endsWith("/icon-maskable-512.png") ||
