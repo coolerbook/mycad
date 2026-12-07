@@ -182,8 +182,12 @@ export function ModelPanel() {
             <span className="note">Explode</span>
             <select
               aria-label="Exploded view"
-              value={s.explodeView || ""}
-              onChange={(e) => void s.selectExplodeView(e.target.value || null)}
+              value={s.explodeView ? s.explodeView : s.explode > 0 && s.explodeAxis === "auto" ? "__auto__" : ""}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === "__auto__") s.setExplodeAxis("auto", true);
+                else void s.selectExplodeView(v || null);
+              }}
             >
               <option value="">Assembled</option>
               {s.explodeViews.map((v) => (
@@ -191,9 +195,10 @@ export function ModelPanel() {
                   {v.name}
                 </option>
               ))}
+              {mesh.instances.length >= 2 && <option value="__auto__">Auto explode</option>}
             </select>
           </div>
-          {s.explodeView && (
+          {(s.explodeView || s.explode > 0) && (
             <label className="slider">
               Amount ({Math.round(s.explode * 100)}%)
               <input
@@ -211,7 +216,7 @@ export function ModelPanel() {
       ) : (
         <div className="explode-box">
           <label className="slider">
-            Explode ({s.explodeAxis.toUpperCase()} axis · {Math.round(s.explode * 100)}%)
+            Explode ({s.explodeAxis === "auto" ? "Auto" : `${s.explodeAxis.toUpperCase()} axis`} · {Math.round(s.explode * 100)}%)
             <input
               type="range"
               min={0}
@@ -224,7 +229,7 @@ export function ModelPanel() {
             />
           </label>
           <div className="seg wide">
-            {(["x", "y", "z"] as const).map((a) => (
+            {(["auto", "x", "y", "z"] as const).map((a) => (
               <button
                 key={a}
                 type="button"
@@ -232,7 +237,7 @@ export function ModelPanel() {
                 className={s.explodeAxis === a ? "on" : ""}
                 onClick={() => s.setExplodeAxis(a, true)}
               >
-                {a.toUpperCase()}
+                {a === "auto" ? "Auto" : a.toUpperCase()}
               </button>
             ))}
           </div>

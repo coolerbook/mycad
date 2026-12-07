@@ -5,6 +5,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { BodyMesh, ExplodePlacementsData, InstanceInfo, MeshPacket } from "./api";
 
 export type ExplodeAxis = "x" | "y" | "z";
+export type ExplodeMode = "auto" | ExplodeAxis;
 
 export type PickKind = "face" | "edge" | "vertex" | "body";
 export interface Pick {
@@ -153,10 +154,15 @@ export class Scene3D {
   private hidden = new Set<string>();
   private sel: Pick[] = [];
   private explode = 0;
-  private explodeAxis: ExplodeAxis = "z";
+  private explodeMode: ExplodeMode = "auto";
   private explodeData: ExplodePlacementsData | null = null;
   private explodeUseSaved = false;
   private axisDeltas: Record<ExplodeAxis, Map<string, number>> = { x: new Map(), y: new Map(), z: new Map() };
+  private autoExplode: {
+    entries: Map<string, { delta: THREE.Vector3; round: number }>;
+    trails: { origin: THREE.Vector3; delta: THREE.Vector3; round: number }[];
+    maxRound: number;
+  } = { entries: new Map(), trails: [], maxRound: 0 };
   private dirty = true;
   private raf = 0;
   private ro: ResizeObserver;
@@ -339,6 +345,7 @@ export class Scene3D {
     this.insts = [];
     this.sel = [];
     this.axisDeltas = { x: new Map(), y: new Map(), z: new Map() };
+    this.autoExplode = { entries: new Map(), trails: [], maxRound: 0 };
     this.clearGroup(this.explodeTrailGroup);
     this.clearGroup(this.selGroup);
     this.clearGroup(this.hoverGroup);
@@ -443,6 +450,7 @@ export class Scene3D {
       y: this.computeAxisDeltas("y"),
       z: this.computeAxisDeltas("z"),
     };
+    this.autoExplode = this.computeAutoExplode();
     this.rebuildGrid();
     this.applyDisplay();
     this.applyVisibility();
@@ -514,13 +522,13 @@ export class Scene3D {
     this.rebuildSelection();
   }
 
-  private computeAxisDeltas(axis: ExplodeAxis): Map<string, number> {
-    const out = new Map<string, number>();
-    if (this.insts.length < 2) return out;
-    const occs = new Set(this.insts.map((i) => i.info.occurrence));
+  private explodeUnits() {
+    const live = this.insts.filter((i) => i.info.visible && i.body.visible);
+    const pool = live.length >= 2 ? live : this.insts;
+    const occs = new Set(pool.map((i) => i.info.occurrence));
     const byOcc = occs.size > 1;
     const map = new Map<string, { id: string; insts: Inst[]; box: THREE.Box3 }>();
-    for (const inst of this.insts) {
+    for (const inst of pool) {
       const id = byOcc ? inst.info.occurrence : inst.key;
       const g = map.get(id);
       if (g) {
@@ -530,7 +538,17 @@ export class Scene3D {
         map.set(id, { id, insts: [inst], box: inst.box.clone() });
       }
     }
-    const groups = [...map.values()].map((g) => {
+    return [...map.values()];
+  }
+
+  private computeAxisDeltas(axis: ExplodeAxis): Map<string, number> {
+    const out = new Map<string, number>();
+    if (this.insts.length < 2) return out;
+    const raw = this.explodeUnits();
+    if (raw.length < 2) return out;
+    const bounds = new THREE.Box3();
+    for (const g of raw) bounds.union(g.box);
+    const groups = raw.map((g) => {
       const sz = g.box.getSize(new THREE.Vector3());
       return {
         ...g,
@@ -541,16 +559,15 @@ export class Scene3D {
         vol: sz.x * sz.y * sz.z,
       };
     });
-    if (groups.length < 2) return out;
     groups.sort((a, b) => {
       if (Math.abs(a.center - b.center) > 1e-4) return a.center - b.center;
       if (Math.abs(a.min - b.min) > 1e-4) return a.min - b.min;
       if (Math.abs(b.vol - a.vol) > 1e-4) return b.vol - a.vol;
       return a.id.localeCompare(b.id);
     });
-    const totalSpan = Math.max(this.bounds.max[axis] - this.bounds.min[axis], 1e-3);
+    const totalSpan = Math.max(bounds.max[axis] - bounds.min[axis], 1e-3);
     const avgSpan = groups.reduce((s, g) => s + g.span, 0) / groups.length;
-    const diag = Math.max(this.bounds.getSize(new THREE.Vector3()).length(), 1);
+    const diag = Math.max(bounds.getSize(new THREE.Vector3()).length(), 1);
     const gap = Math.max(Math.min(avgSpan * 0.35, (totalSpan / Math.max(groups.length, 3)) * 0.7), diag * 0.035);
     let cursor = 0;
     const targetCenters: number[] = [];
@@ -559,7 +576,7 @@ export class Scene3D {
       targetCenters.push(cursor + groups[k].span / 2);
       cursor += groups[k].span;
     }
-    const origMid = (this.bounds.min[axis] + this.bounds.max[axis]) / 2;
+    const origMid = (bounds.min[axis] + bounds.max[axis]) / 2;
     const shift = origMid - cursor / 2;
     for (let k = 0; k < groups.length; k++) {
       const delta = targetCenters[k] + shift - groups[k].center;
@@ -568,9 +585,326 @@ export class Scene3D {
     return out;
   }
 
-  setExplode(f: number, axis: ExplodeAxis = this.explodeAxis, data: ExplodePlacementsData | null = null, useSaved = false) {
+  /** Placement- and stack-order-aware auto explode: peels outer/stacked parts away from the core anchor without collisions. */
+  private computeAutoExplode() {
+    const entries = new Map<string, { delta: THREE.Vector3; round: number }>();
+    const trails: { origin: THREE.Vector3; delta: THREE.Vector3; round: number }[] = [];
+    const raw = this.explodeUnits();
+    if (raw.length < 2) return { entries, trails, maxRound: 0 };
+
+    type Dir = { axis: ExplodeAxis; sign: 1 | -1; key: string };
+    const DIRS: Dir[] = [
+      { axis: "x", sign: 1, key: "+x" },
+      { axis: "x", sign: -1, key: "-x" },
+      { axis: "y", sign: 1, key: "+y" },
+      { axis: "y", sign: -1, key: "-y" },
+      { axis: "z", sign: 1, key: "+z" },
+      { axis: "z", sign: -1, key: "-z" },
+    ];
+    const AXES: ExplodeAxis[] = ["x", "y", "z"];
+    const PERP: Record<ExplodeAxis, [ExplodeAxis, ExplodeAxis]> = {
+      x: ["y", "z"],
+      y: ["x", "z"],
+      z: ["x", "y"],
+    };
+
+    const bounds = new THREE.Box3();
+    const units = raw.map((g) => {
+      bounds.union(g.box);
+      const sz = g.box.getSize(new THREE.Vector3());
+      const center = g.box.getCenter(new THREE.Vector3());
+      return {
+        ...g,
+        min: g.box.min,
+        max: g.box.max,
+        size: sz,
+        center,
+        vol: Math.max(sz.x * sz.y * sz.z, 1e-6),
+        area: { x: sz.y * sz.z, y: sz.x * sz.z, z: sz.x * sz.y } as Record<ExplodeAxis, number>,
+      };
+    });
+    const asmSize = bounds.getSize(new THREE.Vector3());
+    const asmCenter = bounds.getCenter(new THREE.Vector3());
+    const asmDiag = Math.max(asmSize.length(), 1);
+    const eps = asmDiag * 1e-4;
+
+    const perpOverlap = (aMin: THREE.Vector3, aMax: THREE.Vector3, aSize: THREE.Vector3, bMin: THREE.Vector3, bMax: THREE.Vector3, bSize: THREE.Vector3, ax: ExplodeAxis) => {
+      const [p, q] = PERP[ax];
+      const ovP = Math.min(aMax[p], bMax[p]) - Math.max(aMin[p], bMin[p]);
+      const ovQ = Math.min(aMax[q], bMax[q]) - Math.max(aMin[q], bMin[q]);
+      const minP = Math.max(Math.min(aSize[p], bSize[p]), eps);
+      const minQ = Math.max(Math.min(aSize[q], bSize[q]), eps);
+      if (ovP > Math.min(eps, minP * 0.05) && ovQ > Math.min(eps, minQ * 0.05) && ovP / minP > 0.02 && ovQ / minQ > 0.02) {
+        return ovP * ovQ;
+      }
+      return 0;
+    };
+
+    const n = units.length;
+    const encloses = (bi: number, ai: number) => {
+      const B = units[bi];
+      const A = units[ai];
+      if (B.vol <= A.vol * 1.15) return false;
+      return (
+        B.min.x <= A.min.x + eps && B.max.x >= A.max.x - eps &&
+        B.min.y <= A.min.y + eps && B.max.y >= A.max.y - eps &&
+        B.min.z <= A.min.z + eps && B.max.z >= A.max.z - eps
+      );
+    };
+
+    const blocks = (bi: number, ai: number, ax: ExplodeAxis, s: 1 | -1) => {
+      if (bi === ai || encloses(bi, ai)) return false;
+      const B = units[bi];
+      const A = units[ai];
+      if (perpOverlap(A.min, A.max, A.size, B.min, B.max, B.size, ax) <= 0) return false;
+      const aMin = s > 0 ? A.min[ax] : -A.max[ax];
+      const aMax = s > 0 ? A.max[ax] : -A.min[ax];
+      const aMid = s * A.center[ax];
+      const bMin = s > 0 ? B.min[ax] : -B.max[ax];
+      const bMax = s > 0 ? B.max[ax] : -B.min[ax];
+      const bMid = s * B.center[ax];
+      const tol = Math.min(A.size[ax], B.size[ax]) * 0.02 + eps;
+      return bMax > aMin + eps && (bMax > aMax + tol || (bMin > aMin + tol && bMid > aMid + tol));
+    };
+
+    const contactScore = (ui: number, ax: ExplodeAxis, rem: Set<number>) => {
+      const u = units[ui];
+      const maxArea = Math.max(u.area.x, u.area.y, u.area.z, eps);
+      const faceFactor = Math.sqrt(Math.max(u.area[ax], eps) / maxArea);
+      let total = 0;
+      for (const vi of rem) {
+        if (vi === ui || encloses(vi, ui) || encloses(ui, vi)) continue;
+        const v = units[vi];
+        const ov = perpOverlap(u.min, u.max, u.size, v.min, v.max, v.size, ax);
+        if (ov <= 0) continue;
+        if (!blocks(vi, ui, ax, 1) && !blocks(vi, ui, ax, -1)) continue;
+        const gap = Math.max(0, Math.max(u.min[ax] - v.max[ax], v.min[ax] - u.max[ax]));
+        total += (ov / Math.max(u.area[ax], eps)) * faceFactor / (1 + gap / Math.max(asmDiag * 0.08, eps));
+      }
+      return total;
+    };
+
+    // 1. Select stationary anchor (largest central enclosing/connected core).
+    let maxVol = 0;
+    for (const u of units) if (u.vol > maxVol) maxVol = u.vol;
+    let anchor = 0;
+    let bestAnchorScore = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const u = units[i];
+      const volScore = u.vol / Math.max(maxVol, 1e-9);
+      const centScore = Math.max(0, 1 - u.center.distanceTo(asmCenter) / (asmDiag * 0.5));
+      let encCnt = 0;
+      let nbrCnt = 0;
+      for (let j = 0; j < n; j++) {
+        if (i === j) continue;
+        if (encloses(i, j)) encCnt++;
+        const v = units[j];
+        if (AXES.some((ax) => perpOverlap(u.min, u.max, u.size, v.min, v.max, v.size, ax) > 0)) nbrCnt++;
+      }
+      const sc = 0.40 * volScore + 0.25 * centScore + 0.20 * (nbrCnt / (n - 1)) + 0.15 * (encCnt / (n - 1));
+      if (sc > bestAnchorScore) {
+        bestAnchorScore = sc;
+        anchor = i;
+      }
+    }
+
+    // 2. Iteratively peel unblocked outer/stacked layers away from the anchor.
+    const allIdx = new Set<number>();
+    for (let i = 0; i < n; i++) allIdx.add(i);
+    const initMating = units.map((_, i) => ({
+      x: contactScore(i, "x", allIdx),
+      y: contactScore(i, "y", allIdx),
+      z: contactScore(i, "z", allIdx),
+    }));
+
+    const rem = new Set<number>(allIdx);
+    const peeled: { idx: number; dir: Dir; round: number }[] = [];
+    const unblockedHint = new Map<number, Dir>();
+    const shellExitHint = new Map<number, Dir>();
+    let round = 0;
+
+    while (rem.size > 1) {
+      const rBox = new THREE.Box3();
+      for (const i of rem) rBox.union(units[i].box);
+      const rCent = rBox.getCenter(new THREE.Vector3());
+      const rSize = rBox.getSize(new THREE.Vector3());
+
+      const cands: { idx: number; dir: Dir; score: number }[] = [];
+      const deferred: { idx: number; dir: Dir; score: number }[] = [];
+
+      for (const i of rem) {
+        if (i === anchor) continue;
+        const u = units[i];
+        const eff: Record<ExplodeAxis, number> = {
+          x: contactScore(i, "x", rem) + 0.35 * initMating[i].x,
+          y: contactScore(i, "y", rem) + 0.35 * initMating[i].y,
+          z: contactScore(i, "z", rem) + 0.35 * initMating[i].z,
+        };
+        const maxEff = Math.max(eff.x, eff.y, eff.z);
+        const encShells: number[] = [];
+        for (const j of rem) if (j !== i && encloses(j, i)) encShells.push(j);
+
+        let freeDirs: Dir[] = [];
+        for (const d of DIRS) {
+          let blocked = false;
+          for (const j of rem) {
+            if (j !== i && blocks(j, i, d.axis, d.sign)) {
+              blocked = true;
+              break;
+            }
+          }
+          if (blocked) continue;
+          if (maxEff > 0.25 && eff[d.axis] < maxEff * 0.35 && unblockedHint.get(i)?.key !== d.key) continue;
+          freeDirs.push(d);
+        }
+        if (freeDirs.length === 0) continue;
+
+        const shellPrefs = encShells.map((sh) => shellExitHint.get(sh)).filter(Boolean) as Dir[];
+        let matchesShell = true;
+        if (shellPrefs.length > 0) {
+          const prefKeys = new Set(shellPrefs.map((d) => d.key));
+          const aligned = freeDirs.filter((d) => prefKeys.has(d.key));
+          if (aligned.length > 0) freeDirs = aligned;
+          else matchesShell = false;
+        }
+
+        const maxDim = Math.max(u.size.x, u.size.y, u.size.z, eps);
+        let bestD = freeDirs[0];
+        let bestS = -Infinity;
+        for (const d of freeDirs) {
+          const ax = d.axis;
+          const s = d.sign;
+          let maxOppOv = 0;
+          let hasOpp = false;
+          for (const j of rem) {
+            if (j === i) continue;
+            if (blocks(j, i, ax, (s > 0 ? -1 : 1) as 1 | -1)) {
+              hasOpp = true;
+              const ov = perpOverlap(u.min, u.max, u.size, units[j].min, units[j].max, units[j].size, ax) / Math.max(u.area[ax], eps);
+              if (ov > maxOppOv) maxOppOv = ov;
+            }
+          }
+          let sc = hasOpp ? 3.0 + 2.0 * maxOppOv : 0;
+          sc += 2.5 * eff[ax];
+          if (unblockedHint.get(i)?.key === d.key) sc += 5.0;
+          for (const sh of encShells) {
+            if (shellExitHint.get(sh)?.key === d.key) {
+              sc += 4.0;
+            } else {
+              const b = units[sh];
+              const ex = s > 0 ? b.max[ax] - u.max[ax] : u.min[ax] - b.min[ax];
+              sc += Math.max(0, 2.0 * (1 - ex / Math.max(b.size[ax], eps)));
+            }
+          }
+          sc += 0.6 * (1 - u.size[ax] / maxDim);
+          const outward = Math.max(-1, Math.min(1, ((u.center[ax] - rCent[ax]) * s) / Math.max(rSize[ax] * 0.5, eps)));
+          sc += 1.0 * outward;
+          if (sc > bestS) {
+            bestS = sc;
+            bestD = d;
+          }
+        }
+        (matchesShell ? cands : deferred).push({ idx: i, dir: bestD, score: bestS });
+      }
+
+      let chosen = cands.length > 0 ? cands : deferred;
+      if (chosen.length === 0) {
+        // Fallback for interlocked cycles: peel the part with fewest blockers & shortest exit path.
+        let bestIdx = -1;
+        let bestD = DIRS[4];
+        let bestBlockers = Infinity;
+        let bestExit = Infinity;
+        for (const i of rem) {
+          if (i === anchor) continue;
+          const u = units[i];
+          for (const d of DIRS) {
+            let cnt = 0;
+            let exit = 0;
+            for (const j of rem) {
+              if (j === i || !blocks(j, i, d.axis, d.sign)) continue;
+              cnt++;
+              const b = units[j];
+              const ex = d.sign > 0 ? b.max[d.axis] - u.min[d.axis] : u.max[d.axis] - b.min[d.axis];
+              if (ex > exit) exit = ex;
+            }
+            if (cnt < bestBlockers || (cnt === bestBlockers && exit < bestExit)) {
+              bestBlockers = cnt;
+              bestExit = exit;
+              bestIdx = i;
+              bestD = d;
+            }
+          }
+        }
+        if (bestIdx < 0) break;
+        chosen = [{ idx: bestIdx, dir: bestD, score: 0 }];
+      }
+
+      const peelSet = new Set(chosen.map((c) => c.idx));
+      for (const c of chosen) {
+        const u = units[c.idx];
+        const ax = c.dir.axis;
+        for (const j of rem) {
+          if (!peelSet.has(j) && j !== anchor && blocks(c.idx, j, ax, c.dir.sign)) {
+            const v = units[j];
+            const gap = Math.max(0, Math.max(u.min[ax] - v.max[ax], v.min[ax] - u.max[ax]));
+            const ovRatio = perpOverlap(v.min, v.max, v.size, u.min, u.max, u.size, ax) / Math.max(v.area[ax], eps);
+            if (gap <= asmDiag * 0.06 && ovRatio >= 0.35) unblockedHint.set(j, c.dir);
+          }
+          if (encloses(j, c.idx) && !shellExitHint.has(j)) shellExitHint.set(j, c.dir);
+        }
+      }
+      for (const c of chosen) {
+        peeled.push({ idx: c.idx, dir: c.dir, round });
+        rem.delete(c.idx);
+      }
+      round++;
+    }
+
+    // 3. Replay from anchor outward in assembly order to guarantee zero overlap while keeping co-planar layers aligned.
+    const maxRound = Math.max(0, round - 1);
+    const placed: { min: THREE.Vector3; max: THREE.Vector3; size: THREE.Vector3 }[] = [
+      { min: units[anchor].min.clone(), max: units[anchor].max.clone(), size: units[anchor].size.clone() },
+    ];
+    for (const inst of units[anchor].insts) {
+      entries.set(inst.key, { delta: new THREE.Vector3(0, 0, 0), round: maxRound });
+    }
+    const minGap = Math.max(asmDiag * 0.025, Math.min(asmDiag * 0.05, (asmDiag * 0.65) / Math.max(n, 4)));
+
+    for (let k = peeled.length - 1; k >= 0; k--) {
+      const { idx, dir, round: r } = peeled[k];
+      const u = units[idx];
+      const ax = dir.axis;
+      const s = dir.sign;
+      const gap = Math.max(minGap, Math.min(u.size[ax] * 0.45, asmDiag * 0.10));
+      let dist = 0;
+      for (const p of placed) {
+        if (perpOverlap(u.min, u.max, u.size, p.min, p.max, p.size, ax) > 0) {
+          const need = s > 0 ? p.max[ax] + gap - u.min[ax] : u.max[ax] - (p.min[ax] - gap);
+          if (need > dist) dist = need;
+        }
+      }
+      if (dist < gap) dist = gap;
+      const delta = new THREE.Vector3(
+        ax === "x" ? s * dist : 0,
+        ax === "y" ? s * dist : 0,
+        ax === "z" ? s * dist : 0,
+      );
+      placed.push({
+        min: u.min.clone().add(delta),
+        max: u.max.clone().add(delta),
+        size: u.size.clone(),
+      });
+      for (const inst of u.insts) entries.set(inst.key, { delta, round: r });
+      if (delta.lengthSq() > eps * eps) {
+        trails.push({ origin: u.center.clone(), delta, round: r });
+      }
+    }
+    return { entries, trails, maxRound };
+  }
+
+  setExplode(f: number, mode: ExplodeMode = this.explodeMode, data: ExplodePlacementsData | null = null, useSaved = false) {
     this.explode = f;
-    this.explodeAxis = axis;
+    this.explodeMode = mode;
     this.explodeData = data;
     this.explodeUseSaved = useSaved;
     this.applyExplode();
@@ -633,14 +967,64 @@ export class Scene3D {
           this.explodeTrailGroup.add(l);
         }
       }
+    } else if (!this.explodeUseSaved && this.explode > 0 && this.explodeMode === "auto") {
+      const { entries, trails, maxRound } = this.autoExplode;
+      const stageScale = (r: number) => {
+        if (maxRound <= 0) return this.explode;
+        const start = 0.35 * (r / maxRound);
+        const u = Math.max(0, Math.min(1, (this.explode - start) / 0.65));
+        return u * u * (3 - 2 * u);
+      };
+      const t = new THREE.Matrix4();
+      for (const i of this.insts) {
+        const e = entries.get(i.key);
+        if (e) {
+          const sc = stageScale(e.round);
+          i.group.matrix.copy(t.makeTranslation(e.delta.x * sc, e.delta.y * sc, e.delta.z * sc).multiply(i.base));
+        } else {
+          i.group.matrix.copy(i.base);
+        }
+        i.group.updateMatrixWorld(true);
+      }
+      if (trails.length > 0) {
+        const pts: number[] = [];
+        for (const tr of trails) {
+          const sc = stageScale(tr.round);
+          if (sc <= 0.01) continue;
+          pts.push(
+            tr.origin.x, tr.origin.y, tr.origin.z,
+            tr.origin.x + tr.delta.x * sc, tr.origin.y + tr.delta.y * sc, tr.origin.z + tr.delta.z * sc,
+          );
+        }
+        if (pts.length >= 6) {
+          const g = new THREE.BufferGeometry();
+          g.userData.own = true;
+          g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+          const span = Math.max(1, this.bounds.getSize(new THREE.Vector3()).length());
+          const l = new THREE.LineSegments(
+            g,
+            new THREE.LineDashedMaterial({
+              color: this.dark ? 0x9aa7ba : 0x475569,
+              dashSize: span * 0.025,
+              gapSize: span * 0.015,
+              transparent: true,
+              opacity: 0.65,
+            }),
+          );
+          l.computeLineDistances();
+          l.renderOrder = 15;
+          this.explodeTrailGroup.add(l);
+        }
+      }
     } else if (!this.explodeUseSaved && this.explode > 0) {
-      const deltas = this.axisDeltas[this.explodeAxis];
+      const ax = this.explodeMode as ExplodeAxis;
+      const deltas = this.axisDeltas[ax];
       const t = new THREE.Matrix4();
       for (const i of this.insts) {
         const d = (deltas.get(i.key) ?? 0) * this.explode;
-        const dx = this.explodeAxis === "x" ? d : 0;
-        const dy = this.explodeAxis === "y" ? d : 0;
-        const dz = this.explodeAxis === "z" ? d : 0;
+        const dx = ax === "x" ? d : 0;
+        const dy = ax === "y" ? d : 0;
+        const dz = ax === "z" ? d : 0;
         i.group.matrix.copy(t.makeTranslation(dx, dy, dz).multiply(i.base));
         i.group.updateMatrixWorld(true);
       }

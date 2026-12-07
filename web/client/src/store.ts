@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { api, onAuthExpired, onSessionLost, type DocState, type ExplodePlacementsData, type ExplodeViewSummary, type MeshPacket, type SessionInfo } from "./api";
-import { colorsUndefined, defaultExplodeAxis, instKey, type DisplayMode, type ExplodeAxis, type Pick, type PickKind, type SectionState, type SketchOverlay } from "./scene";
+import { colorsUndefined, instKey, type DisplayMode, type ExplodeMode, type Pick, type PickKind, type SectionState, type SketchOverlay } from "./scene";
 
 export const list = (x: any, key?: string): any[] =>
   Array.isArray(x) ? x : x && key && Array.isArray(x[key]) ? x[key] : [];
@@ -28,7 +28,7 @@ interface S {
   section: SectionState;
   sectionExact: any | null;
   explode: number;
-  explodeAxis: ExplodeAxis;
+  explodeAxis: ExplodeMode;
   explodeView: string | null;
   explodeViews: ExplodeViewSummary[];
   explodeData: ExplodePlacementsData | null;
@@ -71,7 +71,7 @@ interface S {
   setSection: (p: Partial<SectionState>) => void;
   setSectionExact: (r: any | null) => void;
   setExplode: (f: number, fit?: boolean) => void;
-  setExplodeAxis: (axis: ExplodeAxis, activate?: boolean) => void;
+  setExplodeAxis: (axis: ExplodeMode, activate?: boolean) => void;
   selectExplodeView: (name: string | null) => Promise<void>;
   toggleHidden: (key: string) => void;
   setHiddenAll: (keys: string[], hide: boolean) => void;
@@ -204,7 +204,7 @@ export const useStore = create<S>((set, get) => ({
   section: { on: false, axis: "x", t: 0.5, flip: false, cap: true },
   sectionExact: null,
   explode: 0,
-  explodeAxis: "z",
+  explodeAxis: "auto",
   explodeView: null,
   explodeViews: [],
   explodeData: null,
@@ -319,7 +319,7 @@ export const useStore = create<S>((set, get) => ({
         sectionExact: null,
         hidden: new Set(),
         explode: 0,
-        explodeAxis: defaultExplodeAxis(mesh),
+        explodeAxis: "auto",
         explodeView: null,
         explodeViews,
         explodeData: null,
@@ -358,7 +358,7 @@ export const useStore = create<S>((set, get) => ({
         measure: null,
         hidden: new Set(),
         explode: 0,
-        explodeAxis: "z",
+        explodeAxis: "auto",
         explodeView: null,
         explodeViews: [],
         explodeData: null,
@@ -504,8 +504,9 @@ export const useStore = create<S>((set, get) => ({
   },
   setExplodeAxis(explodeAxis, activate = false) {
     set((st) => {
-      const nextExplode = activate && st.explode === 0 ? 1 : st.explode;
-      const shouldFit = activate && st.explode === 0;
+      const switchingFromSaved = st.explodeView !== null;
+      const nextExplode = activate && (st.explode === 0 || switchingFromSaved) ? 1 : st.explode;
+      const shouldFit = activate && (st.explode === 0 || switchingFromSaved || st.explodeAxis !== explodeAxis);
       return {
         explodeAxis,
         explodeView: null,

@@ -193,9 +193,16 @@ function ExplodeMenu() {
     return { left: Math.max(8, Math.min(r.left, window.innerWidth - 248)), top: r.bottom + 6 };
   };
   const hasSaved = s.explodeViews.length > 0;
-  const canSingle = (s.mesh?.instances.length ?? 0) >= 2;
+  const canAuto = (s.mesh?.instances.length ?? 0) >= 2;
   const active = s.explode > 0;
-  const label = active ? (s.explodeView ? s.explodeView : `Explode ${s.explodeAxis.toUpperCase()}`) : "Explode";
+  const autoActive = active && !s.explodeView && s.explodeAxis === "auto";
+  const label = active
+    ? s.explodeView
+      ? s.explodeView
+      : s.explodeAxis === "auto"
+        ? "Auto explode"
+        : `Explode ${s.explodeAxis.toUpperCase()}`
+    : "Explode";
   return (
     <div className="seg" ref={ref}>
       <button
@@ -222,7 +229,7 @@ function ExplodeMenu() {
                   setOpen(false);
                 }}
               >
-                <span className="tick">{(!s.explodeView || s.explode === 0) && <Icon n="check" size={15} />}</span>
+                <span className="tick">{!active && <Icon n="check" size={15} />}</span>
                 <span className="menu-name">Assembled</span>
               </button>
               {s.explodeViews.map((v) => (
@@ -234,14 +241,29 @@ function ExplodeMenu() {
                     setOpen(false);
                   }}
                 >
-                  <span className="tick">{s.explodeView === v.name && s.explode > 0 && <Icon n="check" size={15} />}</span>
+                  <span className="tick">{s.explodeView === v.name && active && <Icon n="check" size={15} />}</span>
                   <span className="menu-name">{v.name}</span>
                   {Array.isArray(v.steps) && v.steps.length > 0 && (
                     <span className="menu-meta">{v.steps.length}</span>
                   )}
                 </button>
               ))}
-              {s.explodeView && (
+              {canAuto && (
+                <>
+                  <hr />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      s.setExplodeAxis("auto", true);
+                      setOpen(false);
+                    }}
+                  >
+                    <span className="tick">{autoActive && <Icon n="check" size={15} />}</span>
+                    <span className="menu-name">Auto explode</span>
+                  </button>
+                </>
+              )}
+              {(s.explodeView || active) && (
                 <>
                   <hr />
                   <div className="menu-ctrl">
@@ -277,30 +299,30 @@ function ExplodeMenu() {
               </button>
               <button
                 type="button"
-                disabled={!canSingle}
+                disabled={!canAuto}
                 onClick={() => {
-                  s.setExplode(1, true);
+                  s.setExplodeAxis("auto", true);
                   setOpen(false);
                 }}
               >
-                <span className="tick">{s.explode > 0 && <Icon n="check" size={15} />}</span>
-                <span className="menu-name">Single axis ({s.explodeAxis.toUpperCase()})</span>
+                <span className="tick">{autoActive && <Icon n="check" size={15} />}</span>
+                <span className="menu-name">Auto explode</span>
               </button>
               <hr />
               <div className="menu-ctrl">
                 <div className="menu-lbl">
-                  <span>Axis</span>
+                  <span>Mode</span>
                 </div>
                 <div className="seg wide">
-                  {(["x", "y", "z"] as const).map((a) => (
+                  {(["auto", "x", "y", "z"] as const).map((a) => (
                     <button
                       key={a}
                       type="button"
-                      disabled={!canSingle}
+                      disabled={!canAuto}
                       className={s.explodeAxis === a ? "on" : ""}
                       onClick={() => s.setExplodeAxis(a, true)}
                     >
-                      {a.toUpperCase()}
+                      {a === "auto" ? "Auto" : a.toUpperCase()}
                     </button>
                   ))}
                 </div>
@@ -313,13 +335,13 @@ function ExplodeMenu() {
                   min={0}
                   max={1}
                   step={0.01}
-                  disabled={!canSingle}
+                  disabled={!canAuto}
                   value={s.explode}
                   aria-label="Explode amount"
                   aria-valuetext={`${Math.round(s.explode * 100)}%`}
                   onChange={(e) => s.setExplode(+e.target.value)}
                 />
-                {!canSingle && <div className="note">Only one body in this design.</div>}
+                {!canAuto && <div className="note">Only one body in this design.</div>}
               </div>
             </>
           )}
