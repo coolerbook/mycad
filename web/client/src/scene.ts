@@ -151,6 +151,7 @@ export class Scene3D {
   private capMesh: THREE.Mesh;
   private stencilMeshes: THREE.Mesh[] = [];
   private hidden = new Set<string>();
+  private sel: Pick[] = [];
   private explode = 0;
   private explodeAxis: ExplodeAxis = "z";
   private explodeData: ExplodePlacementsData | null = null;
@@ -336,6 +337,7 @@ export class Scene3D {
     for (const m of this.stencilMeshes) m.parent?.remove(m);
     this.stencilMeshes = [];
     this.insts = [];
+    this.sel = [];
     this.axisDeltas = { x: new Map(), y: new Map(), z: new Map() };
     this.clearGroup(this.explodeTrailGroup);
     this.clearGroup(this.selGroup);
@@ -508,7 +510,8 @@ export class Scene3D {
 
   private applyVisibility() {
     for (const i of this.insts) i.group.visible = i.info.visible && i.body.visible && !this.hidden.has(i.key);
-    this.invalidate();
+    this.setHover(null);
+    this.rebuildSelection();
   }
 
   private computeAxisDeltas(axis: ExplodeAxis): Map<string, number> {
@@ -658,8 +661,7 @@ export class Scene3D {
       const size = this.currentBounds.getSize(new THREE.Vector3()).length() * 3;
       this.capMesh.scale.set(size, size, 1);
     }
-    this.clearGroup(this.selGroup);
-    this.invalidate();
+    this.rebuildSelection();
   }
 
   // ---------- section ----------
@@ -966,14 +968,19 @@ export class Scene3D {
   }
 
   setSelection(sel: Pick[]) {
+    this.sel = sel;
+    this.rebuildSelection();
+  }
+
+  private rebuildSelection() {
     this.clearGroup(this.selGroup);
-    for (const p of sel) this.addHighlight(this.selGroup, p, SEL, 0.6);
+    for (const p of this.sel) this.addHighlight(this.selGroup, p, SEL, 0.6);
     this.invalidate();
   }
 
   private addHighlight(group: THREE.Group, p: Pick, color: number, opacity: number) {
     const inst = this.insts.find((i) => i.key === p.instKey);
-    if (!inst) return;
+    if (!inst || !inst.group.visible) return;
     let obj: THREE.Object3D | null = null;
     if (p.kind === "face" || p.kind === "body") {
       const geo = new THREE.BufferGeometry();

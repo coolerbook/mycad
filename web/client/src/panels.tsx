@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, saveBlob, type DirEntry } from "./api";
 import { getScene } from "./App";
-import { instKey } from "./scene";
+import { instKey, type PickKind } from "./scene";
 import { deg, fmt, list, useStore } from "./store";
 import { Icon } from "./icons";
 
@@ -115,6 +115,33 @@ export function FilesPanel() {
 }
 
 // ---------------------------------------------------------------- Model tree
+function TriCheckbox({
+  checked,
+  indeterminate,
+  onChange,
+  "aria-label": ariaLabel,
+}: {
+  checked: boolean;
+  indeterminate?: boolean;
+  onChange: (checked: boolean) => void;
+  "aria-label"?: string;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = !!indeterminate;
+  }, [indeterminate]);
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      className="tree-cb"
+      checked={checked}
+      aria-label={ariaLabel}
+      onChange={(e) => onChange(e.target.checked)}
+    />
+  );
+}
+
 export function ModelPanel() {
   const s = useStore();
   const [, redraw] = useState(0);
@@ -133,21 +160,20 @@ export function ModelPanel() {
   const names = new Map(mesh.bodies.map((b) => [b.uid, b]));
   const allKeys = mesh.instances.map(instKey);
   const sel = new Set(s.sel.map((x) => x.instKey));
+  const selKeys = allKeys.filter((k) => sel.has(k));
+  const allSelHidden = selKeys.length > 0 && selKeys.every((k) => s.hidden.has(k));
   return (
     <div>
       <div className="row">
-        <button onClick={() => s.setHiddenAll(allKeys, false)}>Show all</button>
-        <button
-          disabled={!sel.size}
-          onClick={() => {
-            s.setHiddenAll(allKeys, true);
-            s.setHiddenAll([...sel], false);
-          }}
-        >
-          Isolate selected
+        <button type="button" disabled={s.hidden.size === 0} onClick={() => s.setHiddenAll(allKeys, false)}>
+          Show all
         </button>
-        <button disabled={!sel.size} onClick={() => s.setHiddenAll([...sel], true)}>
-          Hide selected
+        <button type="button" disabled={selKeys.length === 0} onClick={() => s.isolate(selKeys)}>
+          Isolate{selKeys.length > 0 ? ` (${selKeys.length})` : ""}
+        </button>
+        <button type="button" disabled={selKeys.length === 0} onClick={() => s.setHiddenAll(selKeys, !allSelHidden)}>
+          {allSelHidden ? "Show" : "Hide"}
+          {selKeys.length > 0 ? ` (${selKeys.length})` : ""}
         </button>
       </div>
       {s.explodeViews.length > 0 ? (
@@ -215,35 +241,91 @@ export function ModelPanel() {
       <div className="note">
         {mesh.bodies.length} bodies · {mesh.instances.length} placed · {Math.round(mesh.triangles).toLocaleString()} triangles
       </div>
-      {[...groups.entries()].map(([g, items]) => (
-        <div key={g}>
-          {g && (
-            <h4 className="grp">
-              <span className="eye" onClick={() => s.setHiddenAll(items.map(instKey), !items.every((i) => s.hidden.has(instKey(i))))}>
-                <Icon n={items.every((i) => s.hidden.has(instKey(i))) ? "eyeOff" : "eye"} size={16} />
-              </span>
-              {g}
-            </h4>
+      {allKeys.length > 0 && (
+        <div className="tree-bar">
+          <label className="tree-all">
+            <TriCheckbox
+              checked={selKeys.length === allKeys.length}
+              indeterminate={selKeys.length > 0 && selKeys.length < allKeys.length}
+              onChange={(checked) => s.setInstSel(allKeys, checked)}
+              aria-label="Select all parts"
+            />
+            <span>{selKeys.length > 0 ? `${selKeys.length} of ${allKeys.length} selected` : "Select all"}</span>
+          </label>
+          {selKeys.length > 0 && (
+            <button type="button" className="ghost tree-clear" onClick={() => s.clearSel()}>
+              Clear
+            </button>
           )}
-          <ul className="list">
-            {items.map((i) => {
-              const k = instKey(i);
-              const b = names.get(i.bodyUid);
-              const p = props.get(i.bodyUid);
-              return (
-                <li key={k} className={(s.hidden.has(k) ? "dim " : "") + (sel.has(k) ? "sel" : "")}>
-                  <span className="eye" onClick={() => s.toggleHidden(k)}>
-                    <Icon n={s.hidden.has(k) ? "eyeOff" : "eye"} size={16} />
-                  </span>
-                  <span className="sw" style={{ background: getScene()?.colorOf(k) || "" }} />
-                  <span className="name">{b?.name || i.bodyUid}</span>
-                  <span className="meta">{p?.volume ? fmt(p.volume / 1000, 2) + " cm³" : p?.kind || ""}</span>
-                </li>
-              );
-            })}
-          </ul>
         </div>
-      ))}
+      )}
+      {[...groups.entries()].map(([g, items]) => {
+        const gKeys = items.map(instKey);
+        const gSelCount = gKeys.filter((k) => sel.has(k)).length;
+        const gAllHidden = gKeys.every((k) => s.hidden.has(k));
+        return (
+          <div key={g}>
+            {g && (
+              <div className="grp">
+                <label className="grp-check">
+                  <TriCheckbox
+                    checked={gSelCount === gKeys.length}
+                    indeterminate={gSelCount > 0 && gSelCount < gKeys.length}
+                    onChange={(checked) => s.setInstSel(gKeys, checked)}
+                    aria-label={`Select all in ${g}`}
+                  />
+                  <span className="grp-name">{g}</span>
+                </label>
+                <button
+                  type="button"
+                  className="eye"
+                  title={gAllHidden ? `Show ${g}` : `Hide ${g}`}
+                  aria-label={gAllHidden ? `Show ${g}` : `Hide ${g}`}
+                  aria-pressed={gAllHidden}
+                  onClick={() => s.setHiddenAll(gKeys, !gAllHidden)}
+                >
+                  <Icon n={gAllHidden ? "eyeOff" : "eye"} size={16} />
+                </button>
+              </div>
+            )}
+            <ul className="list">
+              {items.map((i) => {
+                const k = instKey(i);
+                const b = names.get(i.bodyUid);
+                const p = props.get(i.bodyUid);
+                const label = b?.name || i.bodyUid;
+                const hidden = s.hidden.has(k);
+                const selected = sel.has(k);
+                return (
+                  <li key={k} className={"tree-item" + (hidden ? " dim" : "") + (selected ? " sel" : "")}>
+                    <label className="tree-label">
+                      <input
+                        type="checkbox"
+                        className="tree-cb"
+                        checked={selected}
+                        onChange={(e) => s.setInstSel([k], e.target.checked)}
+                      />
+                      <span className="sw" style={{ background: getScene()?.colorOf(k) || "" }} />
+                      <span className="name">{label}</span>
+                      <span className="meta">{p?.volume ? fmt(p.volume / 1000, 2) + " cm³" : p?.kind || ""}</span>
+                    </label>
+                    <button
+                      type="button"
+                      className="eye"
+                      title={hidden ? `Show ${label}` : `Hide ${label}`}
+                      aria-label={hidden ? `Show ${label}` : `Hide ${label}`}
+                      aria-pressed={hidden}
+                      onClick={() => s.toggleHidden(k)}
+                    >
+                      <Icon n={hidden ? "eyeOff" : "eye"} size={16} />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -285,6 +367,13 @@ function Entity({ label, pick, m }: { label: string; pick: any; m: any }) {
   );
 }
 
+const PICK_MODES: [PickKind, string, string][] = [
+  ["face", "Face", "face"],
+  ["edge", "Edge", "edge"],
+  ["vertex", "Point", "point"],
+  ["body", "Body", "cube"],
+];
+
 export function MeasurePanel() {
   const s = useStore();
   const m = s.measure;
@@ -292,9 +381,33 @@ export function MeasurePanel() {
   if (!s.session) return <div className="note">Open a design, then tap faces, edges or points.</div>;
   return (
     <div>
+      <div className="seg wide pick-seg" role="group" aria-label="Selection type">
+        {PICK_MODES.map(([mode, label, icon]) => (
+          <button
+            key={mode}
+            type="button"
+            className={s.mode === mode ? "on" : ""}
+            aria-pressed={s.mode === mode}
+            onClick={() => s.setMode(mode)}
+            title={"Select: " + label}
+          >
+            <Icon n={icon} size={15} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
+      {s.sel.length > 0 && (
+        <div className="row measure-bar">
+          <span className="note">{s.sel.length} selected</span>
+          <button type="button" className="ghost tree-clear" onClick={() => s.clearSel()}>
+            <Icon n="close" size={14} />
+            Clear
+          </button>
+        </div>
+      )}
       {s.sel.length === 0 && (
         <div className="note">
-          Tap one face, edge, point or body for its size. Tap a second one for the distance and angle between them. Choose what a tap picks with Face / Edge / Point / Body.
+          Choose Face, Edge, Point or Body above, then tap one entity for its size or two for the distance and angle between them.
         </div>
       )}
       {s.sel.length > 2 && <div className="note">{s.sel.length} selected. Measuring works with one or two.</div>}

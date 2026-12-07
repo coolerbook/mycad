@@ -331,30 +331,17 @@ function ExplodeMenu() {
 
 function Toolbar() {
   const s = useStore();
+  if (!s.session) return null;
   const doc = s.state?.document;
-  const modes: [any, string, string][] = [
-    ["face", "Face", "face"],
-    ["edge", "Edge", "edge"],
-    ["vertex", "Point", "point"],
-    ["body", "Body", "cube"],
-  ];
   return (
     <div className="hud">
-      <div className="seg" title="What a tap selects">
-        {modes.map(([m, l, ic]) => (
-          <button key={m} className={s.mode === m ? "on" : ""} onClick={() => s.setMode(m)} title={"Select: " + l}>
-            <Icon n={ic} size={16} />
-            <span className="lbl">{l}</span>
-          </button>
-        ))}
-      </div>
       <div className="seg">
-        <button className={s.multi ? "on" : ""} onClick={() => s.setMulti(!s.multi)} title="Keep adding to the selection">
+        <button type="button" className={s.multi ? "on" : ""} onClick={() => s.setMulti(!s.multi)} title="Keep adding to the selection">
           <Icon n="layers" size={16} />
           <span className="lbl">Multi</span>
         </button>
         {s.sel.length > 0 && (
-          <button onClick={() => s.clearSel()} title="Clear the selection">
+          <button type="button" onClick={() => s.clearSel()} title="Clear the selection">
             <Icon n="close" size={16} />
             <span className="lbl">{s.sel.length}</span>
           </button>
@@ -362,20 +349,18 @@ function Toolbar() {
       </div>
       <DisplayMenu />
       <ExplodeMenu />
-      {s.session && (
+      <div className="seg">
+        <button type="button" disabled={s.shot?.status === "running"} onClick={() => scene && s.renderView(scene.cameraState())} title="Ray-traced picture of this view">
+          <Icon n="camera" size={16} />
+          <span className="lbl">Render</span>
+        </button>
+      </div>
+      {!s.readOnly && (
         <div className="seg">
-          <button disabled={s.shot?.status === "running"} onClick={() => scene && s.renderView(scene.cameraState())} title="Ray-traced picture of this view">
-            <Icon n="camera" size={16} />
-            <span className="lbl">Render</span>
-          </button>
-        </div>
-      )}
-      {s.session && !s.readOnly && (
-        <div className="seg">
-          <button disabled={!doc?.undo} onClick={() => s.run({ cmd: "undo" }, "Undo")} title={"Undo " + (doc?.undo || "")}>
+          <button type="button" disabled={!doc?.undo} onClick={() => s.run({ cmd: "undo" }, "Undo")} title={"Undo " + (doc?.undo || "")}>
             <Icon n="undo" size={16} />
           </button>
-          <button disabled={!doc?.redo} onClick={() => s.run({ cmd: "redo" }, "Redo")} title={"Redo " + (doc?.redo || "")}>
+          <button type="button" disabled={!doc?.redo} onClick={() => s.run({ cmd: "redo" }, "Redo")} title={"Redo " + (doc?.redo || "")}>
             <Icon n="redo" size={16} />
           </button>
         </div>
@@ -464,12 +449,14 @@ export function App() {
     if (meta) meta.setAttribute("content", s.dark ? "#1a1e25" : "#ffffff");
   }, [s.dark]);
   useEffect(() => {
-    if (mobile && s.session) {
+    if (!mobile) return;
+    if (s.session) {
       setSheet(null);
       // The view grows when the sheet closes: fit the model to the new shape.
       const t = setTimeout(() => getScene()?.fit(), 120);
       return () => clearTimeout(t);
     }
+    setSheet((cur) => (cur === "files" ? cur : null));
   }, [s.session?.sessionId]);
   useEffect(() => {
     if (mobile && s.sel.length && sheet === null) setSheet("measure");
@@ -483,6 +470,18 @@ export function App() {
           {s.session ? s.session.name : "No design open"}
           {doc?.modified && !s.readOnly ? " •" : ""}
         </span>
+        {s.session && (
+          <button
+            type="button"
+            className="ghost close-file"
+            onClick={() => void s.closeDoc()}
+            title={`Close ${s.session.name}`}
+            aria-label="Close file"
+          >
+            <Icon n="close" size={15} />
+            <span className="lbl">Close</span>
+          </button>
+        )}
         <span className="grow" />
         {FULL_APP && (
         <a className="btn fullapp" href="desktop/" title="The complete MitCad desktop program, streamed from the Mac">

@@ -37,6 +37,8 @@ header { display: flex; align-items: center; gap: 8px; height: calc(46px + env(s
 .brand-logo { display: block; width: 22px; height: 22px; border-radius: 5px; flex: none; }
 .empty-logo { display: block; width: 68px; height: 68px; border-radius: 15px; box-shadow: 0 8px 28px #0006; }
 .title { color: var(--text); opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 10px; border-left: 1px solid var(--line); }
+.close-file { flex: none; padding: 4px 8px; font-size: 12.5px; }
+.close-file:hover:not(:disabled) { color: var(--bad); }
 .grow { flex: 1; }
 .fullapp { color: var(--acc); background: var(--acc-soft); border-color: transparent; font-weight: 600; }
 .main { flex: 1; display: flex; min-height: 0; }
@@ -57,6 +59,10 @@ header { display: flex; align-items: center; gap: 8px; height: calc(46px + env(s
 .seg button.on { background: var(--acc); color: #fff; }
 .seg.wide { display: flex; box-shadow: none; margin: 8px 0; }
 .seg.wide button { flex: 1; }
+.seg.wide.pick-seg { margin: 0 0 8px; }
+.seg.wide.pick-seg button { gap: 4px; padding: 6px 4px; font-size: 12.5px; }
+.measure-bar { justify-content: space-between; margin: 2px 0 6px; }
+.measure-bar .note { margin: 0; }
 .empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; color: var(--dim); pointer-events: none; padding: 20px; }
 .empty .icon { opacity: .35; }
 .empty h2 { color: var(--text); margin: 10px 0 4px; font-size: 24px; }
@@ -89,10 +95,20 @@ header { display: flex; align-items: center; gap: 8px; height: calc(46px + env(s
 .list .meta { color: var(--dim); font-size: 12px; white-space: nowrap; }
 .list .ico { color: var(--dim); display: flex; }
 .list .ico.dir { color: var(--acc); }
-.eye { cursor: pointer; display: flex; color: var(--dim); padding: 2px; border-radius: 5px; }
-.eye:hover { color: var(--acc); background: var(--panel2); }
+.eye { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--dim); padding: 6px; border-radius: 6px; min-width: 30px; min-height: 30px; flex: none; }
+.eye:hover:not(:disabled) { color: var(--acc); background: var(--panel2); border-color: transparent; }
 .sw { width: 11px; height: 11px; border-radius: 3px; border: 1px solid #0005; flex: none; }
-.grp { display: flex; gap: 8px; align-items: center; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text); }
+.tree-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 4px; padding: 2px 0; border-bottom: 1px solid var(--line); }
+.tree-all { display: inline-flex; align-items: center; gap: 8px; padding: 5px 7px; font-size: 12.5px; color: var(--dim); cursor: pointer; border-radius: 7px; }
+.tree-all:hover { color: var(--text); background: var(--panel2); }
+.tree-clear { padding: 4px 8px; font-size: 12px; gap: 4px; }
+.tree-cb { inline-size: 1.15em; aspect-ratio: 1; margin: 0; cursor: pointer; flex: none; accent-color: var(--acc); }
+.list li.tree-item { padding: 0 2px 0 0; gap: 2px; cursor: default; }
+.tree-label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 7px; cursor: pointer; }
+.grp { display: flex; gap: 4px; align-items: center; margin: 12px 0 4px; }
+.grp-check { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 7px; border-radius: 7px; cursor: pointer; font-size: 12.5px; font-weight: 650; color: var(--text); }
+.grp-check:hover { background: var(--panel2); }
+.grp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kv { width: 100%; border-collapse: collapse; margin: 8px 0; }
 .kv td { padding: 4px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .kv td:first-child { color: var(--dim); width: 42%; }
@@ -132,6 +148,11 @@ header { display: flex; align-items: center; gap: 8px; height: calc(46px + env(s
 .mobile .panel button { padding: 9px 13px; }
 .mobile input, .mobile select { padding: 9px; font-size: 16px; }
 .mobile .list li { padding: 10px 6px; }
+.mobile .list li.tree-item { padding: 0 2px 0 0; }
+.mobile .tree-label, .mobile .grp-check, .mobile .tree-all { min-block-size: 44px; padding: 8px 6px 8px 8px; }
+.mobile .tree-cb { inline-size: 1.25em; }
+.mobile .panel button.eye { padding: 6px; min-width: 40px; min-height: 40px; }
+.mobile .panel .pick-seg button { padding: 8px 4px; }
 
 .sheet-open .viewport { bottom: 46dvh; }
 .sheet-open .busy { bottom: calc(46dvh + 14px); }

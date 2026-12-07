@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { api, onAuthExpired, onSessionLost, type DocState, type ExplodePlacementsData, type ExplodeViewSummary, type MeshPacket, type SessionInfo } from "./api";
-import { colorsUndefined, defaultExplodeAxis, type DisplayMode, type ExplodeAxis, type Pick, type PickKind, type SectionState, type SketchOverlay } from "./scene";
+import { colorsUndefined, defaultExplodeAxis, instKey, type DisplayMode, type ExplodeAxis, type Pick, type PickKind, type SectionState, type SketchOverlay } from "./scene";
 
 export const list = (x: any, key?: string): any[] =>
   Array.isArray(x) ? x : x && key && Array.isArray(x[key]) ? x[key] : [];
@@ -64,6 +64,7 @@ interface S {
   run: (cmd: unknown, label?: string) => Promise<any | null>;
   reloadMesh: (keepView?: boolean) => Promise<void>;
   pick: (p: Pick | null, additive: boolean) => void;
+  setInstSel: (keys: string[], selected: boolean) => void;
   clearSel: () => void;
   setMode: (m: PickKind) => void;
   setMulti: (m: boolean) => void;
@@ -74,6 +75,7 @@ interface S {
   selectExplodeView: (name: string | null) => Promise<void>;
   toggleHidden: (key: string) => void;
   setHiddenAll: (keys: string[], hide: boolean) => void;
+  isolate: (keys: string[]) => void;
   setDark: (d: boolean) => void;
   setSketch: (s: SketchSession | null) => void;
 }
@@ -167,6 +169,26 @@ async function fetchExplodePlacements(name: string, factor: number, fit: boolean
   }
 }
 
+function applySelection(next: Pick[]) {
+  const { session, explodeView, explode, explodeViews } = useStore.getState();
+  const seq = ++measureSeq;
+  if (!session || next.length === 0 || next.length > 2) {
+    useStore.setState({ sel: next, measure: null, measuring: false });
+    return;
+  }
+  useStore.setState({ sel: next, measure: null, measuring: true });
+  const q: any = { a: selRef(next[0]) };
+  if (next[1]) q.b = selRef(next[1]);
+  if (explodeView && explode > 0) {
+    const ev = explodeViews.find((v) => v.name === explodeView);
+    q.explode = explode < 1 && ev && ev.seconds > 0 ? { name: explodeView, time: explode * ev.seconds } : { name: explodeView };
+  }
+  api
+    .measure(session.sessionId, q)
+    .then((m) => seq === measureSeq && useStore.setState({ measure: m, measuring: false }))
+    .catch((e) => seq === measureSeq && useStore.setState({ measure: { error: e.message }, measuring: false }));
+}
+
 export const useStore = create<S>((set, get) => ({
   session: null,
   state: null,
@@ -175,7 +197,7 @@ export const useStore = create<S>((set, get) => ({
   busy: null,
   toast: null,
   sel: [],
-  mode: "face",
+  mode: "body",
   multi: false,
   measure: null,
   measuring: false,
@@ -350,22 +372,37 @@ export const useStore = create<S>((set, get) => ({
   },
 
   async closeDoc() {
-    const s = get().session;
+    openSeq++;
+    measureSeq++;
     explodeCache.clear();
     explodePending = null;
+    const s = get().session;
     localStorage.removeItem("mycad.lastFile");
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("file")) {
+      url.searchParams.delete("file");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
     if (s) api.close(s.sessionId).catch(() => {});
     set({
       session: null,
       state: null,
       mesh: null,
+      meshKeepView: false,
+      busy: null,
       sel: [],
       measure: null,
+      measuring: false,
+      section: { ...get().section, on: false },
+      sectionExact: null,
+      hidden: new Set(),
       explode: 0,
       explodeAxis: "z",
       explodeView: null,
       explodeViews: [],
       explodeData: null,
+      sheet: null,
+      shot: null,
       sketch: null,
     });
   },
@@ -401,30 +438,52 @@ export const useStore = create<S>((set, get) => ({
   },
 
   pick(p, additive) {
-    const { sel, multi, session } = get();
+    const { sel, multi } = get();
     let next: Pick[];
     const same = (a: Pick, b: Pick) => a.kind === b.kind && a.instKey === b.instKey && a.index === b.index;
     if (!p) next = multi || additive ? sel : [];
     else if (sel.some((x) => same(x, p))) next = sel.filter((x) => !same(x, p));
     else if (multi || additive) next = [...sel, p];
     else next = sel.length >= 2 ? [p] : [...sel, p];
-    set({ sel: next, measure: null });
-    if (!session || next.length === 0 || next.length > 2) return;
-    const seq = ++measureSeq;
-    set({ measuring: true });
-    const q: any = { a: selRef(next[0]) };
-    if (next[1]) q.b = selRef(next[1]);
-    const { explodeView, explode, explodeViews } = get();
-    if (explodeView && explode > 0) {
-      const ev = explodeViews.find((v) => v.name === explodeView);
-      q.explode = explode < 1 && ev && ev.seconds > 0 ? { name: explodeView, time: explode * ev.seconds } : { name: explodeView };
-    }
-    api
-      .measure(session.sessionId, q)
-      .then((m) => seq === measureSeq && set({ measure: m, measuring: false }))
-      .catch((e) => seq === measureSeq && set({ measure: { error: e.message }, measuring: false }));
+    applySelection(next);
   },
-  clearSel: () => set({ sel: [], measure: null }),
+  setInstSel(keys, selected) {
+    const { sel, mesh } = get();
+    if (!mesh || keys.length === 0) return;
+    const keySet = new Set(keys);
+    let next: Pick[];
+    if (!selected) {
+      next = sel.filter((x) => !keySet.has(x.instKey));
+    } else {
+      const existing = new Set(sel.map((x) => x.instKey));
+      const bodies = new Map(mesh.bodies.map((b) => [b.uid, b]));
+      const added: Pick[] = [];
+      for (const inst of mesh.instances) {
+        const k = instKey(inst);
+        if (!keySet.has(k) || existing.has(k)) continue;
+        existing.add(k);
+        const body = bodies.get(inst.bodyUid);
+        const name = body?.name || inst.bodyUid;
+        added.push({
+          kind: "body",
+          bodyUid: inst.bodyUid,
+          bodyName: name,
+          occurrence: inst.occurrence,
+          instKey: k,
+          index: 0,
+          name,
+          info: {},
+          point: [0, 0, 0],
+        });
+      }
+      next = added.length ? [...sel, ...added] : sel;
+    }
+    applySelection(next);
+  },
+  clearSel() {
+    measureSeq++;
+    set({ sel: [], measure: null, measuring: false });
+  },
   setMode: (mode) => set({ mode }),
   setMulti: (multi) => set({ multi }),
   setSection: (p) => set({ section: { ...get().section, ...p }, sectionExact: null }),
@@ -480,6 +539,17 @@ export const useStore = create<S>((set, get) => ({
   setHiddenAll(keys, hide) {
     const h = new Set(get().hidden);
     for (const k of keys) (hide ? h.add(k) : h.delete(k));
+    set({ hidden: h });
+  },
+  isolate(keys) {
+    const mesh = get().mesh;
+    if (!mesh || keys.length === 0) return;
+    const keep = new Set(keys);
+    const h = new Set<string>();
+    for (const i of mesh.instances) {
+      const k = instKey(i);
+      if (!keep.has(k)) h.add(k);
+    }
     set({ hidden: h });
   },
   setDark(dark) {
