@@ -57,7 +57,8 @@ std::string mime_for_ext(const std::string& ext) {
   if (ext == ".png") return "image/png";
   if (ext == ".jpg" || ext == ".jpeg") return "image/jpeg";
   if (ext == ".pdf") return "application/pdf";
-  if (ext == ".json" || ext == ".webmanifest") return "application/json; charset=utf-8";
+  if (ext == ".json") return "application/json; charset=utf-8";
+  if (ext == ".webmanifest") return "application/manifest+json; charset=utf-8";
   if (ext == ".wasm") return "application/wasm";
   if (ext == ".usdz") return "model/vnd.usdz+zip";
   if (ext == ".glb") return "model/gltf-binary";
@@ -689,7 +690,16 @@ int main(int argc, char** argv) {
       return;
     }
     res.status = 200;
-    res.set_content(std::move(bytes), mime_for_ext(file.extension().string()));
+    const std::string ext = file.extension().string();
+    const std::string fname = file.filename().string();
+    if (p.rfind("/assets/", 0) == 0) {
+      res.set_header("Cache-Control", "public, max-age=31536000, immutable");
+    } else if (fname == "index.html" || fname == "sw.js" || fname == "manifest.webmanifest") {
+      res.set_header("Cache-Control", "no-cache");
+    } else if (ext == ".png" || ext == ".svg" || ext == ".ico") {
+      res.set_header("Cache-Control", "public, max-age=86400");
+    }
+    res.set_content(std::move(bytes), mime_for_ext(ext));
   };
 
   svr.Get("/", serve_spa);

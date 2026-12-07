@@ -14,6 +14,8 @@ export class ApiError extends Error {
 // finds its design gone, the store reopens it and the call is tried once more with the new id.
 let reopen: ((oldId: string) => Promise<string | null>) | null = null;
 export const onSessionLost = (f: typeof reopen) => (reopen = f);
+let authExpiredCb: (() => void) | null = null;
+export const onAuthExpired = (f: () => void) => (authExpiredCb = f);
 
 async function send(path: string, init?: RequestInit): Promise<Response> {
   let r = await fetch(API + path, init);
@@ -37,7 +39,10 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(r.status, msg);
   }
-  if (!ct.includes("json")) throw new ApiError(r.status, "Unexpected answer from the server (sign-in expired?)");
+  if (!ct.includes("json")) {
+    authExpiredCb?.();
+    throw new ApiError(r.status, "Sign-in expired — tap Sign in again");
+  }
   return (await r.json()) as T;
 }
 
@@ -203,6 +208,11 @@ export const api = {
   state: (id: string) => req<DocState>(`sessions/${id}/state`),
   async mesh(id: string, tier: "preview" | "final" = "final", preview = false): Promise<MeshPacket> {
     const r = await send(`sessions/${id}/mesh?tier=${tier}${preview ? "&preview=1" : ""}`);
+    const ct = r.headers.get("content-type") || "";
+    if (ct.includes("text/html")) {
+      authExpiredCb?.();
+      throw new ApiError(401, "Sign-in expired — tap Sign in again");
+    }
     if (!r.ok) throw new ApiError(r.status, "Could not load the geometry");
     return decodeMcg1(await r.arrayBuffer());
   },

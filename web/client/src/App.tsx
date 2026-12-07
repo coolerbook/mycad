@@ -384,6 +384,71 @@ function Toolbar() {
   );
 }
 
+function InstallButton() {
+  const [deferred, setDeferred] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [installed, setInstalled] = useState(
+    () =>
+      window.matchMedia?.("(display-mode: standalone)").matches ||
+      (navigator as any).standalone === true,
+  );
+  const supportsWebInstall = typeof (Navigator.prototype as any).install === "function";
+
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferred(e);
+    };
+    const onInstalled = () => {
+      setInstalled(true);
+      setDeferred(null);
+    };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  const canInstall = !installed && (supportsWebInstall || !!deferred);
+  if (!canInstall) return null;
+
+  const onClick = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (supportsWebInstall) {
+        await (navigator as any).install();
+        setInstalled(true);
+      } else if (deferred) {
+        const promptEvent = deferred;
+        setDeferred(null);
+        await promptEvent.prompt();
+        const { outcome } = await promptEvent.userChoice;
+        if (outcome === "accepted") setInstalled(true);
+      }
+    } catch (err: any) {
+      if (err?.name !== "AbortError") console.error(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      className="ghost install-btn"
+      aria-disabled={busy ? "true" : undefined}
+      onClick={onClick}
+      title="Install MyCAD as an app"
+    >
+      <Icon n="download" size={15} />
+      <span className="lbl">Install</span>
+    </button>
+  );
+}
+
 export function App() {
   const s = useStore();
   const [sheet, setSheet] = useState<string | null>("files");
@@ -395,6 +460,8 @@ export function App() {
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = s.dark ? "dark" : "light";
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", s.dark ? "#1a1e25" : "#ffffff");
   }, [s.dark]);
   useEffect(() => {
     if (mobile && s.session) {
@@ -423,6 +490,7 @@ export function App() {
           <span className="lbl">Full app</span>
         </a>
         )}
+        <InstallButton />
         {s.buildInfo && (
           <span
             className="badge ver"
@@ -455,6 +523,14 @@ export function App() {
             <div className="busy">
               <div className="spin" />
               {s.busy}
+            </div>
+          )}
+          {s.authExpired && (
+            <div className="reauth" role="alert">
+              <span>Sign-in expired.</span>
+              <button type="button" className="primary" onClick={() => window.location.reload()}>
+                Sign in again
+              </button>
             </div>
           )}
           {s.toast && <div className={"toast" + (s.toast.bad ? " bad" : "")}>{s.toast.text}</div>}

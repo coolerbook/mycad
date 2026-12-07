@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { api, onSessionLost, type DocState, type ExplodePlacementsData, type ExplodeViewSummary, type MeshPacket, type SessionInfo } from "./api";
+import { api, onAuthExpired, onSessionLost, type DocState, type ExplodePlacementsData, type ExplodeViewSummary, type MeshPacket, type SessionInfo } from "./api";
 import { colorsUndefined, defaultExplodeAxis, type DisplayMode, type ExplodeAxis, type Pick, type PickKind, type SectionState, type SketchOverlay } from "./scene";
 
 export const list = (x: any, key?: string): any[] =>
@@ -36,6 +36,7 @@ interface S {
   hidden: Set<string>;
   dark: boolean;
   readOnly: boolean;
+  authExpired: boolean;
   buildInfo: {
     mitcadVersion: string;
     upstreamTag: string;
@@ -187,6 +188,7 @@ export const useStore = create<S>((set, get) => ({
   explodeFitSeq: 0,
   hidden: new Set(),
   readOnly: true,
+  authExpired: false,
   buildInfo: null,
   shot: null,
   closeShot: () => set({ shot: null }),
@@ -471,6 +473,7 @@ export const fmt = (v: any, digits = 3): string => {
 export const deg = (rad: any) => (typeof rad === "number" ? fmt((rad * 180) / Math.PI, 2) + "°" : "–");
 
 // View only unless the server says otherwise, and read the MitCad codebase version it was built from.
+onAuthExpired(() => useStore.setState({ authExpired: true }));
 api
   .health()
   .then((h) =>

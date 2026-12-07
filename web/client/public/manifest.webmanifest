@@ -1,17 +1,51 @@
 {
+  "id": "./",
   "name": "MyCAD — EnvisLabs Parametric CAD",
   "short_name": "MyCAD",
+  "description": "Web and mobile CAD viewer powered by MitCad",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0d1117",
-  "theme_color": "#0d1117",
+  "background_color": "#12151a",
+  "theme_color": "#1a1e25",
+  "categories": ["productivity", "utilities"],
   "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "application/octet-stream": [
+          ".mitcad", ".step", ".stp", ".iges", ".igs", ".brep", ".brp",
+          ".stl", ".obj", ".glb", ".gltf", ".3mf",
+          ".f3d", ".f3z", ".fcstd", ".ipt", ".iam", ".ifc", ".3dm",
+          ".x_t", ".x_b", ".sldprt", ".sldasm", ".sat", ".catpart", ".catproduct", ".jt"
+        ]
+      }
     }
   ]
 }
