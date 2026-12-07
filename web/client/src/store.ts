@@ -58,7 +58,7 @@ interface S {
   recent: { path: string; name: string }[];
 
   say: (text: string, bad?: boolean) => void;
-  openFile: (path: string) => Promise<void>;
+  openFile: (path: string, opts?: { restore?: boolean }) => Promise<void>;
   newDesign: () => Promise<void>;
   closeDoc: () => Promise<void>;
   run: (cmd: unknown, label?: string) => Promise<any | null>;
@@ -95,6 +95,7 @@ function loadRecent(): { path: string; name: string }[] {
 }
 
 let measureSeq = 0;
+let openSeq = 0;
 let toastTimer = 0;
 const explodeCache = new Map<string, ExplodePlacementsData>();
 let explodeInFlight = false;
@@ -231,17 +232,21 @@ export const useStore = create<S>((set, get) => ({
     toastTimer = window.setTimeout(() => set({ toast: null }), bad ? 7000 : 2600);
   },
 
-  async openFile(path) {
+  async openFile(path, opts) {
+    const seq = ++openSeq;
     const name = path.split("/").pop() || path;
     set({ busy: "Opening " + name + "…" });
     try {
       if (isSwConverted(path)) {
         const c = await api.convert(path);
+        if (seq !== openSeq) return;
         if (!c.cached && c.jobId) {
           set({ busy: c.stage || "Converting via SolidWorks…" });
           for (;;) {
             await new Promise((r) => setTimeout(r, 2000));
+            if (seq !== openSeq) return;
             const st = await api.convertJob(c.jobId);
+            if (seq !== openSeq) return;
             if (st.status === "done") break;
             if (st.status === "error") throw new Error(st.error || "SolidWorks conversion failed");
             if (st.stage) set({ busy: st.stage });
@@ -251,8 +256,16 @@ export const useStore = create<S>((set, get) => ({
       }
       const old = get().session;
       const s = await api.open(path);
+      if (seq !== openSeq) {
+        api.close(s.sessionId).catch(() => {});
+        return;
+      }
       set({ busy: "Loading geometry…" });
       const mesh = await api.mesh(s.sessionId);
+      if (seq !== openSeq) {
+        api.close(s.sessionId).catch(() => {});
+        return;
+      }
       let explodeViews = parseExplodeViews(s.state?.explodeViews);
       if (s.state?.explodeViews === undefined) {
         try {
@@ -261,11 +274,16 @@ export const useStore = create<S>((set, get) => ({
           explodeViews = [];
         }
       }
+      if (seq !== openSeq) {
+        api.close(s.sessionId).catch(() => {});
+        return;
+      }
       explodeCache.clear();
       explodePending = null;
       if (old) api.close(old.sessionId).catch(() => {});
       const recent = [{ path, name }, ...get().recent.filter((r) => r.path !== path)].slice(0, 12);
       localStorage.setItem("mycad.recent", JSON.stringify(recent));
+      localStorage.setItem("mycad.lastFile", path);
       set({
         session: s,
         state: s.state,
@@ -288,9 +306,14 @@ export const useStore = create<S>((set, get) => ({
         section: { ...get().section, on: false },
       });
     } catch (e: any) {
-      get().say(e.message || "Could not open the file", true);
+      if (seq !== openSeq) return;
+      if (opts?.restore) {
+        if (e?.status !== 401 && !get().authExpired) localStorage.removeItem("mycad.lastFile");
+      } else {
+        get().say(e.message || "Could not open the file", true);
+      }
     } finally {
-      set({ busy: null });
+      if (seq === openSeq) set({ busy: null });
     }
   },
 
@@ -302,6 +325,7 @@ export const useStore = create<S>((set, get) => ({
       const mesh = await api.mesh(s.sessionId);
       explodeCache.clear();
       explodePending = null;
+      localStorage.removeItem("mycad.lastFile");
       if (old) api.close(old.sessionId).catch(() => {});
       set({
         session: s,
@@ -329,6 +353,7 @@ export const useStore = create<S>((set, get) => ({
     const s = get().session;
     explodeCache.clear();
     explodePending = null;
+    localStorage.removeItem("mycad.lastFile");
     if (s) api.close(s.sessionId).catch(() => {});
     set({
       session: null,

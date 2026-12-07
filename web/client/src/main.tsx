@@ -37,8 +37,13 @@ if (lq && typeof lq.setConsumer === "function") {
   });
 }
 
-// Optional deep-link (?file=path/to/design.mitcad) for shortcuts & bookmarks.
+// Restore deep-linked file (?file=...) or the last opened file across page refreshes / PWA relaunches.
 const initialFile = new URLSearchParams(window.location.search).get("file");
 if (initialFile) {
   void useStore.getState().openFile(initialFile);
+} else {
+  const lastFile = localStorage.getItem("mycad.lastFile");
+  if (lastFile) {
+    void useStore.getState().openFile(lastFile, { restore: true });
+  }
 }
