@@ -19,12 +19,18 @@ export interface Pick {
   info: any;
   point: [number, number, number];
 }
+export interface CustomSectionPlane {
+  origin: [number, number, number];
+  normal: [number, number, number];
+  label?: string;
+}
 export interface SectionState {
   on: boolean;
   axis: "x" | "y" | "z";
-  t: number; // 0..1 across the bounding box
+  t: number; // 0..1 across the bounding box (or custom plane range)
   flip: boolean;
   cap: boolean;
+  custom?: CustomSectionPlane | null;
 }
 export interface SketchOverlay {
   origin: number[];
@@ -133,7 +139,12 @@ export class Scene3D {
   private el: HTMLElement;
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(30, 1, 0.1, 10000);
+  private persp = new THREE.PerspectiveCamera(30, 1, 0.1, 10000);
+  private orthoCam = new THREE.OrthographicCamera(-100, 100, 100, -100, -10000, 10000);
+  private camera: THREE.PerspectiveCamera | THREE.OrthographicCamera = this.persp;
+  private isOrtho = false;
+  private aspect = 1;
+  private orthoBaseH = 200;
   private controls: OrbitControls;
   private root = new THREE.Group();
   private overlay = new THREE.Group();
@@ -152,6 +163,7 @@ export class Scene3D {
   private capMesh: THREE.Mesh;
   private stencilMeshes: THREE.Mesh[] = [];
   private hidden = new Set<string>();
+  private transparent = new Set<string>();
   private sel: Pick[] = [];
   private explode = 0;
   private explodeMode: ExplodeMode = "auto";
@@ -195,8 +207,10 @@ export class Scene3D {
     this.renderer.domElement.style.touchAction = "none";
     this.renderer.domElement.style.display = "block";
 
-    this.camera.up.set(0, 0, 1);
-    this.camera.position.set(220, -260, 180);
+    this.persp.up.set(0, 0, 1);
+    this.persp.position.set(220, -260, 180);
+    this.orthoCam.up.set(0, 0, 1);
+    this.orthoCam.position.copy(this.persp.position);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = false;
     this.controls.rotateSpeed = 0.9;
@@ -297,14 +311,58 @@ export class Scene3D {
     this.scene.add(g);
   }
 
+  private updateOrthoFrustum() {
+    const halfH = this.orthoBaseH / 2;
+    const halfW = halfH * this.aspect;
+    this.orthoCam.left = -halfW;
+    this.orthoCam.right = halfW;
+    this.orthoCam.top = halfH;
+    this.orthoCam.bottom = -halfH;
+    this.orthoCam.updateProjectionMatrix();
+  }
+
+  setOrtho(on: boolean) {
+    if (this.isOrtho === on) return;
+    cancelAnimationFrame(this.anim);
+    const target = this.controls.target;
+    const tanHalf = Math.tan((this.persp.fov * Math.PI) / 360);
+    if (on) {
+      const dist = Math.max(this.persp.position.distanceTo(target), 1e-3);
+      this.orthoBaseH = Math.max(2 * dist * tanHalf, 1e-3);
+      this.orthoCam.position.copy(this.persp.position);
+      this.orthoCam.up.copy(this.persp.up);
+      this.orthoCam.quaternion.copy(this.persp.quaternion);
+      this.orthoCam.zoom = 1;
+      this.updateOrthoFrustum();
+      this.camera = this.orthoCam;
+    } else {
+      const h = this.orthoBaseH / Math.max(this.orthoCam.zoom, 1e-6);
+      const dist = Math.max(h / (2 * tanHalf), 1e-3);
+      const dir = this.orthoCam.position.clone().sub(target).normalize();
+      if (dir.lengthSq() < 1e-6) dir.set(1, -1, 0.8).normalize();
+      this.persp.up.copy(this.orthoCam.up);
+      this.persp.position.copy(target).add(dir.multiplyScalar(dist));
+      this.persp.aspect = this.aspect;
+      this.persp.updateProjectionMatrix();
+      this.camera = this.persp;
+    }
+    this.isOrtho = on;
+    this.controls.object = this.camera;
+    this.controls.update();
+    this.invalidate();
+    this.onCamera?.();
+  }
+
   private resize() {
     const w = Math.max(1, this.el.clientWidth);
     const h = Math.max(1, this.el.clientHeight);
+    this.aspect = w / h;
     this.renderer.setSize(w, h, false);
     this.renderer.domElement.style.width = w + "px";
     this.renderer.domElement.style.height = h + "px";
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.persp.aspect = this.aspect;
+    this.persp.updateProjectionMatrix();
+    this.updateOrthoFrustum();
     this.invalidate();
   }
 
@@ -313,9 +371,16 @@ export class Scene3D {
     const center = this.currentBounds.getCenter(new THREE.Vector3());
     const radius = Math.max(1, this.currentBounds.getSize(new THREE.Vector3()).length() * 0.65);
     const d = this.camera.position.distanceTo(center);
-    this.camera.near = Math.max(radius / 2000, d - radius * 1.5, 0.01);
-    this.camera.far = d + radius * 3;
-    this.camera.updateProjectionMatrix();
+    if (this.isOrtho) {
+      const span = Math.max(d + radius * 4, radius * 6);
+      this.orthoCam.near = -span;
+      this.orthoCam.far = span;
+      this.orthoCam.updateProjectionMatrix();
+    } else {
+      this.persp.near = Math.max(radius / 2000, d - radius * 1.5, 0.01);
+      this.persp.far = d + radius * 3;
+      this.persp.updateProjectionMatrix();
+    }
     this.light.position.copy(this.camera.position).add(new THREE.Vector3(0, 0, radius * 0.3));
     this.light.target.position.copy(this.controls.target);
     this.renderer.render(this.scene, this.camera);
@@ -476,6 +541,11 @@ export class Scene3D {
     return i ? "#" + i.color.getHexString() : "";
   }
 
+  setTransparent(t: Set<string>) {
+    this.transparent = t;
+    this.applyDisplay();
+  }
+
   private applyDisplay() {
     // Automatic colours go by component; a design that is one component gets one per body.
     const comps = new Set(this.insts.map((i) => i.info.component));
@@ -489,22 +559,28 @@ export class Scene3D {
         if (!slot.has(k)) slot.set(k, slot.size);
         i.color.setHex(PALETTE[slot.get(k)! % PALETTE.length]);
       } else i.color.setRGB(i.body.color[0], i.body.color[1], i.body.color[2]);
+      const ghost = this.transparent.has(i.key);
+      const baseAlpha = i.body.color[3] ?? 1;
+      const alpha = ghost ? Math.min(baseAlpha, 0.22) : baseAlpha;
       i.shade.color.copy(i.color);
+      i.shade.transparent = alpha < 0.98;
+      i.shade.opacity = alpha;
       i.flat.color.copy(bg);
       const wire = this.display === "wire";
-      i.mesh.material = this.display === "hidden" ? i.flat : i.shade;
+      i.mesh.material = this.display === "hidden" && !ghost ? i.flat : i.shade;
       i.shade.colorWrite = !wire;
-      i.shade.depthWrite = !wire;
+      i.shade.depthWrite = !wire && !ghost && alpha >= 0.98;
+      i.mesh.renderOrder = ghost ? 12 : 6;
       if (i.lines) {
         const lm = i.lines.material as THREE.LineBasicMaterial;
         i.lines.visible = this.display !== "solid";
         if (this.display === "edges") {
           lm.color.setHex(0x1b222c);
-          lm.opacity = 0.75;
+          lm.opacity = ghost ? 0.25 : 0.75;
         } else {
           // Wireframe keeps each part's colour so parts can be told apart; hidden-line is plain ink.
           lm.color.copy(wire ? i.color.clone().lerp(ink, 0.35) : ink);
-          lm.opacity = 1;
+          lm.opacity = ghost ? 0.3 : 1;
         }
       }
     }
@@ -1054,7 +1130,56 @@ export class Scene3D {
     this.applySection();
   }
 
+  private boundsRangeAlong(n: THREE.Vector3): [number, number] {
+    const b = this.currentBounds;
+    let minP = Infinity;
+    let maxP = -Infinity;
+    for (const x of [b.min.x, b.max.x]) {
+      for (const y of [b.min.y, b.max.y]) {
+        for (const z of [b.min.z, b.max.z]) {
+          const p = x * n.x + y * n.y + z * n.z;
+          if (p < minP) minP = p;
+          if (p > maxP) maxP = p;
+        }
+      }
+    }
+    if (!isFinite(minP) || !isFinite(maxP)) return [-50, 50];
+    return [minP, maxP];
+  }
+
+  /** World-space origin, normal, and normalized slider position t for a selected planar face. */
+  facePlane(p: Pick): { origin: [number, number, number]; normal: [number, number, number]; t: number } | null {
+    if (p.kind !== "face" || p.info?.type !== "plane") return null;
+    if (!Array.isArray(p.info.origin) || !Array.isArray(p.info.normal)) return null;
+    const inst = this.insts.find((i) => i.key === p.instKey);
+    const o = new THREE.Vector3().fromArray(p.info.origin);
+    const n = new THREE.Vector3().fromArray(p.info.normal);
+    if (inst) {
+      o.applyMatrix4(inst.group.matrix);
+      n.transformDirection(inst.group.matrix);
+    }
+    if (n.lengthSq() < 1e-10) return null;
+    n.normalize();
+    const [minP, maxP] = this.boundsRangeAlong(n);
+    const span = Math.max(maxP - minP, 1e-6);
+    const t = Math.max(0, Math.min(1, (o.dot(n) - minP) / span));
+    return {
+      origin: o.toArray() as [number, number, number],
+      normal: n.toArray() as [number, number, number],
+      t,
+    };
+  }
+
   sectionPlane(): { origin: number[]; normal: number[] } {
+    const custom = this.section.custom;
+    if (custom) {
+      const n = new THREE.Vector3().fromArray(custom.normal).normalize();
+      const [minP, maxP] = this.boundsRangeAlong(n);
+      const pos = minP + (maxP - minP) * this.section.t;
+      const base = new THREE.Vector3().fromArray(custom.origin);
+      const o = base.addScaledVector(n, pos - base.dot(n));
+      return { origin: o.toArray(), normal: n.toArray() };
+    }
     const n = new THREE.Vector3(this.section.axis === "x" ? 1 : 0, this.section.axis === "y" ? 1 : 0, this.section.axis === "z" ? 1 : 0);
     const a = this.section.axis;
     const pos = this.bounds.min[a] + (this.bounds.max[a] - this.bounds.min[a]) * this.section.t;
@@ -1064,6 +1189,14 @@ export class Scene3D {
   }
 
   sectionPosition(): number {
+    const custom = this.section.custom;
+    if (custom) {
+      const n = new THREE.Vector3().fromArray(custom.normal).normalize();
+      const [minP, maxP] = this.boundsRangeAlong(n);
+      const pos = minP + (maxP - minP) * this.section.t;
+      const base = new THREE.Vector3().fromArray(custom.origin);
+      return pos - base.dot(n); // offset in mm from the picked face
+    }
     const a = this.section.axis;
     return this.bounds.min[a] + (this.bounds.max[a] - this.bounds.min[a]) * this.section.t;
   }
@@ -1131,18 +1264,74 @@ export class Scene3D {
   }
 
   // ---------- camera ----------
-  fit() {
-    const c = this.currentBounds.getCenter(new THREE.Vector3());
-    const r = Math.max(1, this.currentBounds.getSize(new THREE.Vector3()).length() / 2);
+  private fitBox(box: THREE.Box3, animate = false) {
+    const c = box.getCenter(new THREE.Vector3());
+    const r = Math.max(0.5, box.getSize(new THREE.Vector3()).length() / 2);
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
-    const fov = (this.camera.fov * Math.PI) / 180;
+    if (dir.lengthSq() < 1e-6) dir.set(1, -1, 0.8).normalize();
+    const fov = (this.persp.fov * Math.PI) / 180;
     const fitH = r / Math.sin(fov / 2);
-    const fitW = r / Math.sin(Math.atan(Math.tan(fov / 2) * this.camera.aspect));
-    this.controls.target.copy(c);
-    this.camera.position.copy(c).add(dir.multiplyScalar(Math.max(fitH, fitW) * 1.05));
-    this.controls.update();
-    this.invalidate();
-    this.onCamera?.();
+    const fitW = r / Math.sin(Math.atan(Math.tan(fov / 2) * Math.max(this.aspect, 0.1)));
+    const targetDist = Math.max(fitH, fitW) * 1.05;
+    const targetOrthoH = Math.max(2 * r, (2 * r) / Math.max(this.aspect, 0.1)) * 1.15;
+
+    if (!animate) {
+      cancelAnimationFrame(this.anim);
+      this.controls.target.copy(c);
+      if (this.isOrtho) {
+        this.orthoBaseH = targetOrthoH;
+        this.orthoCam.zoom = 1;
+        this.updateOrthoFrustum();
+        this.orthoCam.position.copy(c).add(dir.multiplyScalar(Math.max(targetDist, r * 4)));
+      } else {
+        this.persp.position.copy(c).add(dir.multiplyScalar(targetDist));
+      }
+      this.controls.update();
+      this.invalidate();
+      this.onCamera?.();
+      return;
+    }
+
+    const t0 = this.controls.target.clone();
+    const d0 = this.camera.position.distanceTo(t0);
+    const h0 = this.orthoBaseH / Math.max(this.orthoCam.zoom, 1e-6);
+    const start = performance.now();
+    cancelAnimationFrame(this.anim);
+    const step = () => {
+      const k = Math.min(1, (performance.now() - start) / 260);
+      const e = k * k * (3 - 2 * k);
+      this.controls.target.lerpVectors(t0, c, e);
+      if (this.isOrtho) {
+        this.orthoBaseH = h0 + (targetOrthoH - h0) * e;
+        this.orthoCam.zoom = 1;
+        this.updateOrthoFrustum();
+        const dist = d0 + (Math.max(targetDist, r * 4) - d0) * e;
+        this.orthoCam.position.copy(this.controls.target).add(dir.clone().multiplyScalar(dist));
+      } else {
+        this.persp.position.copy(this.controls.target).add(dir.clone().multiplyScalar(d0 + (targetDist - d0) * e));
+      }
+      this.controls.update();
+      this.invalidate();
+      this.onCamera?.();
+      if (k < 1) this.anim = requestAnimationFrame(step);
+    };
+    step();
+  }
+
+  fit() {
+    this.fitBox(this.currentBounds, false);
+  }
+
+  fitSelection(keys: string[]) {
+    if (keys.length === 0) return;
+    const set = new Set(keys);
+    const box = new THREE.Box3();
+    for (const i of this.insts) {
+      if (!set.has(i.key) || !i.group.visible) continue;
+      const bb = i.mesh.geometry.boundingBox;
+      if (bb) box.union(bb.clone().applyMatrix4(i.group.matrix));
+    }
+    if (!box.isEmpty()) this.fitBox(box, true);
   }
 
   view(name: "iso" | "top" | "bottom" | "front" | "back" | "right" | "left") {
@@ -1164,12 +1353,14 @@ export class Scene3D {
     if (Math.abs(d.z) > 0.9999) d.set(0, -0.0001, Math.sign(d.z)).normalize(); // straight down or up: keep +Y (or -Y) at the top
     const c = this.currentBounds.getCenter(new THREE.Vector3());
     const r = Math.max(1, this.currentBounds.getSize(new THREE.Vector3()).length() / 2);
-    const fov = (this.camera.fov * Math.PI) / 180;
-    const dist = Math.max(r / Math.sin(fov / 2), r / Math.sin(Math.atan(Math.tan(fov / 2) * this.camera.aspect))) * 1.05;
+    const fov = (this.persp.fov * Math.PI) / 180;
+    const dist = Math.max(r / Math.sin(fov / 2), r / Math.sin(Math.atan(Math.tan(fov / 2) * Math.max(this.aspect, 0.1)))) * 1.05;
+    const targetOrthoH = Math.max(2 * r, (2 * r) / Math.max(this.aspect, 0.1)) * 1.15;
     const t0 = this.controls.target.clone();
     const o0 = this.camera.position.clone().sub(t0);
     const d0 = o0.length();
     const n0 = o0.clone().normalize();
+    const h0 = this.orthoBaseH / Math.max(this.orthoCam.zoom, 1e-6);
     const turn = new THREE.Quaternion().setFromUnitVectors(n0, d);
     const start = performance.now();
     cancelAnimationFrame(this.anim);
@@ -1180,6 +1371,11 @@ export class Scene3D {
       this.controls.target.lerpVectors(t0, c, e);
       this.camera.position.copy(this.controls.target).add(n0.clone().applyQuaternion(q).multiplyScalar(d0 + (dist - d0) * e));
       this.camera.up.set(0, 0, 1);
+      if (this.isOrtho) {
+        this.orthoBaseH = h0 + (targetOrthoH - h0) * e;
+        this.orthoCam.zoom = 1;
+        this.updateOrthoFrustum();
+      }
       this.controls.update();
       this.invalidate();
       this.onCamera?.();
@@ -1209,8 +1405,10 @@ export class Scene3D {
     const eye = this.camera.position;
     const target = this.controls.target;
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
-    const height = 2 * eye.distanceTo(target) * Math.tan((this.camera.fov * Math.PI) / 360);
-    return { eye: eye.toArray(), target: target.toArray(), up: up.toArray(), height, aspect: this.camera.aspect };
+    const height = this.isOrtho
+      ? this.orthoBaseH / Math.max(this.orthoCam.zoom, 1e-6)
+      : 2 * eye.distanceTo(target) * Math.tan((this.persp.fov * Math.PI) / 360);
+    return { eye: eye.toArray(), target: target.toArray(), up: up.toArray(), height, aspect: this.aspect };
   }
 
   /** World-to-camera rotation, row by row (for the view cube). */
@@ -1227,8 +1425,11 @@ export class Scene3D {
 
   // ---------- picking ----------
   private worldPerPixel(at: THREE.Vector3) {
+    if (this.isOrtho) {
+      return this.orthoBaseH / Math.max(this.orthoCam.zoom, 1e-6) / Math.max(1, this.el.clientHeight);
+    }
     const d = this.camera.position.distanceTo(at);
-    return (2 * d * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, this.el.clientHeight);
+    return (2 * d * Math.tan((this.persp.fov * Math.PI) / 360)) / Math.max(1, this.el.clientHeight);
   }
 
   private ndc(e: { clientX: number; clientY: number }) {
@@ -1242,7 +1443,7 @@ export class Scene3D {
     const visible = this.insts.filter((i) => i.group.visible);
     const clipped = (p: THREE.Vector3) => this.section.on && this.plane.distanceToPoint(p) < 0;
     const hits = this.ray.intersectObjects(visible.map((i) => i.mesh), false).filter((h) => !clipped(h.point));
-    const surf = hits[0];
+    const surf = hits.find((h) => !this.transparent.has((h.object.userData.inst as Inst).key)) ?? hits[0];
     const tolPx = touch ? 22 : 9;
     const mk = (inst: Inst, kind: PickKind, index: number, name: string, info: any, pt: THREE.Vector3): Pick => ({
       kind,
@@ -1260,6 +1461,7 @@ export class Scene3D {
       let best: Pick | null = null;
       let bestD = tolPx;
       const v = new THREE.Vector3();
+      const tmp = new THREE.Vector3();
       for (const inst of visible) {
         for (const vx of inst.body.vertices) {
           v.fromArray(vx.xyz).applyMatrix4(inst.group.matrix);
@@ -1271,7 +1473,8 @@ export class Scene3D {
           const dy = ((v.y - ndc.y) / 2) * r.height;
           const dist = Math.hypot(dx, dy);
           if (dist < bestD) {
-            if (surf && w.distanceTo(this.camera.position) > surf.distance + this.worldPerPixel(surf.point) * 12) continue;
+            const rayDepth = tmp.copy(w).sub(this.ray.ray.origin).dot(this.ray.ray.direction);
+            if (surf && rayDepth > surf.distance + this.worldPerPixel(surf.point) * 12) continue;
             bestD = dist;
             best = mk(inst, "vertex", vx.index, vx.topoName, { xyz: vx.xyz }, w);
           }

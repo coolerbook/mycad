@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, saveBlob, type DirEntry } from "./api";
 import { getScene } from "./App";
 import { instKey, type PickKind } from "./scene";
-import { deg, fmt, list, useStore } from "./store";
+import { deg, fmt, fmtArea, fmtLen, fmtMass, fmtVec, fmtVol, list, useStore, type UnitMode } from "./store";
 import { Icon } from "./icons";
 
 const size = (n?: number) =>
@@ -145,27 +145,43 @@ function TriCheckbox({
 export function ModelPanel() {
   const s = useStore();
   const [, redraw] = useState(0);
+  const [filter, setFilter] = useState("");
   useEffect(() => {
     const t = setTimeout(() => redraw((n) => n + 1), 60); // after the view has taken the new colours
     return () => clearTimeout(t);
   }, [s.autoColor, s.mesh]);
+  useEffect(() => setFilter(""), [s.session?.sessionId]);
   const mesh = s.mesh;
   const props = useMemo(() => new Map(list(s.state?.bodies).map((b: any) => [b.uid, b])), [s.state]);
   if (!mesh) return <div className="note">Open a design to see its parts.</div>;
+  const names = new Map(mesh.bodies.map((b) => [b.uid, b]));
+  const fq = filter.trim().toLowerCase();
   const groups = new Map<string, typeof mesh.instances>();
   for (const i of mesh.instances) {
     const g = i.occurrenceName || "";
+    const bName = names.get(i.bodyUid)?.name || i.bodyUid;
+    if (fq && !bName.toLowerCase().includes(fq) && !g.toLowerCase().includes(fq)) continue;
     groups.set(g, [...(groups.get(g) || []), i]);
   }
-  const names = new Map(mesh.bodies.map((b) => [b.uid, b]));
   const allKeys = mesh.instances.map(instKey);
+  const shownKeys = [...groups.values()].flat().map(instKey);
   const sel = new Set(s.sel.map((x) => x.instKey));
   const selKeys = allKeys.filter((k) => sel.has(k));
+  const shownSelCount = shownKeys.filter((k) => sel.has(k)).length;
   const allSelHidden = selKeys.length > 0 && selKeys.every((k) => s.hidden.has(k));
+  const allSelTrans = selKeys.length > 0 && selKeys.every((k) => s.transparent.has(k));
+  const canShowAll = s.hidden.size > 0 || s.transparent.size > 0;
   return (
     <div>
       <div className="row">
-        <button type="button" disabled={s.hidden.size === 0} onClick={() => s.setHiddenAll(allKeys, false)}>
+        <button
+          type="button"
+          disabled={!canShowAll}
+          onClick={() => {
+            s.setHiddenAll(allKeys, false);
+            s.setTransparentAll(allKeys, false);
+          }}
+        >
           Show all
         </button>
         <button type="button" disabled={selKeys.length === 0} onClick={() => s.isolate(selKeys)}>
@@ -174,6 +190,24 @@ export function ModelPanel() {
         <button type="button" disabled={selKeys.length === 0} onClick={() => s.setHiddenAll(selKeys, !allSelHidden)}>
           {allSelHidden ? "Show" : "Hide"}
           {selKeys.length > 0 ? ` (${selKeys.length})` : ""}
+        </button>
+        <button
+          type="button"
+          className={allSelTrans ? "on" : ""}
+          disabled={selKeys.length === 0}
+          onClick={() => s.setTransparentAll(selKeys, !allSelTrans)}
+          title={allSelTrans ? "Make selected opaque" : "Make selected transparent"}
+        >
+          {allSelTrans ? "Opaque" : "Transparent"}
+        </button>
+        <button
+          type="button"
+          disabled={selKeys.length === 0}
+          onClick={() => getScene()?.fitSelection(selKeys)}
+          title="Zoom to selected parts"
+        >
+          <Icon n="fit" size={14} />
+          Zoom
         </button>
       </div>
       {s.explodeViews.length > 0 ? (
@@ -246,16 +280,38 @@ export function ModelPanel() {
       <div className="note">
         {mesh.bodies.length} bodies · {mesh.instances.length} placed · {Math.round(mesh.triangles).toLocaleString()} triangles
       </div>
-      {allKeys.length > 0 && (
+      {allKeys.length >= 2 && (
+        <div className="row tree-filter">
+          <input
+            type="search"
+            placeholder="Filter parts…"
+            aria-label="Filter parts"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+          {filter && (
+            <button type="button" className="ghost tree-clear" onClick={() => setFilter("")} aria-label="Clear filter">
+              <Icon n="close" size={14} />
+            </button>
+          )}
+        </div>
+      )}
+      {shownKeys.length > 0 && (
         <div className="tree-bar">
           <label className="tree-all">
             <TriCheckbox
-              checked={selKeys.length === allKeys.length}
-              indeterminate={selKeys.length > 0 && selKeys.length < allKeys.length}
-              onChange={(checked) => s.setInstSel(allKeys, checked)}
-              aria-label="Select all parts"
+              checked={shownSelCount === shownKeys.length}
+              indeterminate={shownSelCount > 0 && shownSelCount < shownKeys.length}
+              onChange={(checked) => s.setInstSel(shownKeys, checked)}
+              aria-label={fq ? "Select filtered parts" : "Select all parts"}
             />
-            <span>{selKeys.length > 0 ? `${selKeys.length} of ${allKeys.length} selected` : "Select all"}</span>
+            <span>
+              {selKeys.length > 0
+                ? `${selKeys.length} of ${allKeys.length} selected`
+                : fq
+                  ? `Select ${shownKeys.length} matching`
+                  : "Select all"}
+            </span>
           </label>
           {selKeys.length > 0 && (
             <button type="button" className="ghost tree-clear" onClick={() => s.clearSel()}>
@@ -264,6 +320,7 @@ export function ModelPanel() {
           )}
         </div>
       )}
+      {fq && shownKeys.length === 0 && <div className="note">No parts match "{filter.trim()}".</div>}
       {[...groups.entries()].map(([g, items]) => {
         const gKeys = items.map(instKey);
         const gSelCount = gKeys.filter((k) => sel.has(k)).length;
@@ -300,9 +357,10 @@ export function ModelPanel() {
                 const p = props.get(i.bodyUid);
                 const label = b?.name || i.bodyUid;
                 const hidden = s.hidden.has(k);
+                const trans = s.transparent.has(k);
                 const selected = sel.has(k);
                 return (
-                  <li key={k} className={"tree-item" + (hidden ? " dim" : "") + (selected ? " sel" : "")}>
+                  <li key={k} className={"tree-item" + (hidden ? " dim" : "") + (trans ? " ghosted" : "") + (selected ? " sel" : "")}>
                     <label className="tree-label">
                       <input
                         type="checkbox"
@@ -312,8 +370,18 @@ export function ModelPanel() {
                       />
                       <span className="sw" style={{ background: getScene()?.colorOf(k) || "" }} />
                       <span className="name">{label}</span>
-                      <span className="meta">{p?.volume ? fmt(p.volume / 1000, 2) + " cm³" : p?.kind || ""}</span>
+                      <span className="meta">{p?.volume ? fmtVol(p.volume, s.unit, true) : p?.kind || ""}</span>
                     </label>
+                    <button
+                      type="button"
+                      className={"eye" + (trans ? " on-ghost" : "")}
+                      title={trans ? `Make ${label} opaque` : `Make ${label} transparent`}
+                      aria-label={trans ? `Make ${label} opaque` : `Make ${label} transparent`}
+                      aria-pressed={trans}
+                      onClick={() => s.toggleTransparent(k)}
+                    >
+                      <Icon n="ghost" size={14} />
+                    </button>
                     <button
                       type="button"
                       className="eye"
@@ -348,7 +416,7 @@ function Row({ k, v }: { k: string; v: any }) {
   );
 }
 
-function Entity({ label, pick, m }: { label: string; pick: any; m: any }) {
+function Entity({ label, pick, m, unit }: { label: string; pick: any; m: any; unit: UnitMode }) {
   const i = pick.info || {};
   const c = m?.circle;
   return (
@@ -359,13 +427,13 @@ function Entity({ label, pick, m }: { label: string; pick: any; m: any }) {
           {i.type ? " · " + i.type : ""}
         </td>
       </tr>
-      <Row k="Diameter" v={c ? fmt(c.radius * 2) + " mm" : i.diameter ? fmt(i.diameter) + " mm" : null} />
-      <Row k="Radius" v={c ? fmt(c.radius) + " mm" : i.radius ? fmt(i.radius) + " mm" : null} />
-      <Row k="Length" v={m?.length != null ? fmt(m.length) + " mm" : i.length ? fmt(i.length) + " mm" : null} />
-      <Row k="Area" v={m?.area != null ? fmt(m.area) + " mm²" : null} />
-      <Row k="Volume" v={m?.volume != null ? fmt(m.volume) + " mm³" : null} />
-      <Row k="Point" v={m?.point ? vec(m.point) : pick.kind === "vertex" ? vec(i.xyz) : null} />
-      <Row k="Centre" v={c ? vec(c.center) : i.center ? vec(i.center) : null} />
+      <Row k="Diameter" v={c ? fmtLen(c.radius * 2, unit) : i.diameter ? fmtLen(i.diameter, unit) : null} />
+      <Row k="Radius" v={c ? fmtLen(c.radius, unit) : i.radius ? fmtLen(i.radius, unit) : null} />
+      <Row k="Length" v={m?.length != null ? fmtLen(m.length, unit) : i.length ? fmtLen(i.length, unit) : null} />
+      <Row k="Area" v={m?.area != null ? fmtArea(m.area, unit) : null} />
+      <Row k="Volume" v={m?.volume != null ? fmtVol(m.volume, unit) : null} />
+      <Row k="Point" v={m?.point ? fmtVec(m.point, unit) : pick.kind === "vertex" ? fmtVec(i.xyz, unit) : null} />
+      <Row k="Centre" v={c ? fmtVec(c.center, unit) : i.center ? fmtVec(i.center, unit) : null} />
       <Row k="Normal" v={m?.plane ? vec(m.plane.normal) : null} />
       <Row k="Axis" v={m?.axis ? vec(m.axis.direction) : null} />
     </>
@@ -383,6 +451,7 @@ export function MeasurePanel() {
   const s = useStore();
   const m = s.measure;
   const b = m?.between;
+  const u = s.unit;
   if (!s.session) return <div className="note">Open a design, then tap faces, edges or points.</div>;
   return (
     <div>
@@ -401,15 +470,27 @@ export function MeasurePanel() {
           </button>
         ))}
       </div>
-      {s.sel.length > 0 && (
-        <div className="row measure-bar">
-          <span className="note">{s.sel.length} selected</span>
+      <div className="row measure-bar">
+        <div className="seg unit-seg" role="group" aria-label="Display units">
+          {(["mm", "in"] as const).map((unit) => (
+            <button
+              key={unit}
+              type="button"
+              className={u === unit ? "on" : ""}
+              aria-pressed={u === unit}
+              onClick={() => s.setUnit(unit)}
+            >
+              {unit}
+            </button>
+          ))}
+        </div>
+        {s.sel.length > 0 && (
           <button type="button" className="ghost tree-clear" onClick={() => s.clearSel()}>
             <Icon n="close" size={14} />
-            Clear
+            Clear ({s.sel.length})
           </button>
-        </div>
-      )}
+        )}
+      </div>
       {s.sel.length === 0 && (
         <div className="note">
           Choose Face, Edge, Point or Body above, then tap one entity for its size or two for the distance and angle between them.
@@ -424,19 +505,19 @@ export function MeasurePanel() {
               <>
                 <tr className="big">
                   <td>{b.main === "offset" ? "Offset" : "Distance"}</td>
-                  <td>{fmt(b.main === "offset" && b.offset != null ? b.offset : b.distance)} mm</td>
+                  <td>{fmtLen(b.main === "offset" && b.offset != null ? b.offset : b.distance, u) || "–"}</td>
                 </tr>
-                <Row k="Minimum distance" v={b.distance != null ? fmt(b.distance) + " mm" : null} />
+                <Row k="Minimum distance" v={fmtLen(b.distance, u)} />
                 <Row k="Angle" v={b.angle != null ? deg(b.angle) : null} />
-                <Row k="Axis distance" v={b.axis_distance != null ? fmt(b.axis_distance) + " mm" : null} />
-                <Row k="Centre distance" v={b.center_distance != null ? fmt(b.center_distance) + " mm" : null} />
+                <Row k="Axis distance" v={fmtLen(b.axis_distance, u)} />
+                <Row k="Centre distance" v={fmtLen(b.center_distance, u)} />
                 {b.on_a && b.on_b && (
-                  <Row k="ΔX, ΔY, ΔZ" v={vec(b.on_b.map((x: number, i: number) => Math.abs(x - b.on_a[i])))} />
+                  <Row k={`ΔX, ΔY, ΔZ (${u})`} v={fmtVec(b.on_b.map((x: number, i: number) => Math.abs(x - b.on_a[i])), u)} />
                 )}
               </>
             )}
-            {s.sel[0] && <Entity label="A" pick={s.sel[0]} m={m?.a} />}
-            {s.sel[1] && <Entity label="B" pick={s.sel[1]} m={m?.b} />}
+            {s.sel[0] && <Entity label="A" pick={s.sel[0]} m={m?.a} unit={u} />}
+            {s.sel[1] && <Entity label="B" pick={s.sel[1]} m={m?.b} unit={u} />}
           </tbody>
         </table>
       )}
@@ -453,9 +534,12 @@ function BodyProps() {
   useEffect(() => setP(null), [s.session?.sessionId, s.state]);
   if (!s.session) return null;
   const t = p?.total;
+  const u = s.unit;
+  const k = u === "in" ? 1 / 25.4 : 1;
   return (
     <div className="block">
       <button
+        type="button"
         disabled={busy}
         onClick={() => {
           setBusy(true);
@@ -471,11 +555,14 @@ function BodyProps() {
       {t && (
         <table className="kv">
           <tbody>
-            <Row k="Volume" v={fmt(t.volume / 1000, 3) + " cm³"} />
-            <Row k="Surface" v={fmt(t.area / 100, 2) + " cm²"} />
-            <Row k="Mass" v={t.mass != null ? fmt(t.mass * 1000, 1) + " g" : "no material set"} />
-            <Row k="Centre of mass" v={t.center_of_mass ? vec(t.center_of_mass) : null} />
-            <Row k="Size X × Y × Z" v={t.bbox?.size ? t.bbox.size.map((x: number) => fmt(x, 2)).join(" × ") + " mm" : null} />
+            <Row k="Volume" v={fmtVol(t.volume, u, true)} />
+            <Row k="Surface" v={fmtArea(t.area, u, true)} />
+            <Row k="Mass" v={t.mass != null ? fmtMass(t.mass, u) : "no material set"} />
+            <Row k={`Centre of mass (${u})`} v={t.center_of_mass ? fmtVec(t.center_of_mass, u) : null} />
+            <Row
+              k="Size X × Y × Z"
+              v={t.bbox?.size ? `${t.bbox.size.map((x: number) => fmt(x * k, u === "in" ? 3 : 2)).join(" × ")} ${u}` : null}
+            />
             <Row k="Faces / edges" v={`${t.faces} / ${t.edges}`} />
           </tbody>
         </table>
@@ -488,10 +575,33 @@ function BodyProps() {
 export function SectionPanel() {
   const s = useStore();
   const sec = s.section;
+  const u = s.unit;
   const [busy, setBusy] = useState(false);
   if (!s.session) return <div className="note">Open a design to cut through it.</div>;
   const ex = s.sectionExact;
   const face = s.sel.length === 1 && s.sel[0].kind === "face" && s.sel[0].info?.type === "plane" ? s.sel[0] : null;
+  const cutOnFace = () => {
+    if (!face) return;
+    const pl = getScene()?.facePlane(face);
+    if (!pl) return;
+    s.setSection({
+      on: true,
+      t: pl.t,
+      flip: false,
+      custom: { origin: pl.origin, normal: pl.normal, label: face.bodyName },
+    });
+  };
+  const lookAtCut = () => {
+    const sc = getScene();
+    if (!sc) return;
+    if (sec.custom) {
+      const n = sec.custom.normal;
+      sc.lookFrom(sec.flip ? [-n[0], -n[1], -n[2]] : n);
+      return;
+    }
+    sc.view(sec.axis === "x" ? (sec.flip ? "left" : "right") : sec.axis === "y" ? (sec.flip ? "front" : "back") : sec.flip ? "bottom" : "top");
+  };
+  const posText = fmtLen(getScene()?.sectionPosition(), u, u === "in" ? 3 : 2) || "–";
   return (
     <div>
       <label className="check big">
@@ -499,24 +609,50 @@ export function SectionPanel() {
       </label>
       <div className="seg wide">
         {(["x", "y", "z"] as const).map((a) => (
-          <button key={a} className={sec.axis === a ? "on" : ""} onClick={() => s.setSection({ axis: a, on: true })}>
+          <button
+            key={a}
+            type="button"
+            className={!sec.custom && sec.axis === a ? "on" : ""}
+            onClick={() => s.setSection({ axis: a, custom: null, on: true })}
+          >
             {a.toUpperCase()}
           </button>
         ))}
-        <button onClick={() => s.setSection({ flip: !sec.flip, on: true })}>Flip</button>
+        <button type="button" onClick={() => s.setSection({ flip: !sec.flip, on: true })}>
+          Flip
+        </button>
       </div>
+      <div className="row">
+        <button type="button" disabled={!face} onClick={cutOnFace} title="Slice directly along the selected flat face">
+          <Icon n="face" size={14} />
+          Cut on selected face
+        </button>
+        {!face && s.mode !== "face" && (
+          <button type="button" className="ghost" onClick={() => s.setMode("face")} title="Switch selection to Face mode">
+            Pick face
+          </button>
+        )}
+      </div>
+      {sec.custom && (
+        <div className="note">
+          Custom plane{sec.custom.label ? ` (${sec.custom.label})` : ""} · offset {posText}
+        </div>
+      )}
       <label className="slider">
-        Position
+        {sec.custom ? "Offset along face normal" : "Position"}
         <input type="range" min={0} max={1} step={0.002} value={sec.t} onChange={(e) => s.setSection({ t: +e.target.value, on: true })} />
       </label>
-      <div className="note">
-        {sec.axis.toUpperCase()} = {fmt(getScene()?.sectionPosition(), 2)} mm
-      </div>
+      {!sec.custom && (
+        <div className="note">
+          {sec.axis.toUpperCase()} = {posText}
+        </div>
+      )}
       <label className="check">
         <input type="checkbox" checked={sec.cap} onChange={(e) => s.setSection({ cap: e.target.checked })} /> Fill the cut
       </label>
       <div className="row">
         <button
+          type="button"
           disabled={!sec.on || busy}
           onClick={() => {
             const pl = getScene()!.sectionPlane();
@@ -530,16 +666,15 @@ export function SectionPanel() {
         >
           {busy ? "Cutting…" : "Exact cut: area and outline"}
         </button>
-        <button disabled={!sec.on} onClick={() => getScene()?.view(sec.axis === "x" ? (sec.flip ? "left" : "right") : sec.axis === "y" ? (sec.flip ? "front" : "back") : sec.flip ? "bottom" : "top")}>
+        <button type="button" disabled={!sec.on} onClick={lookAtCut}>
           Look at cut
         </button>
       </div>
-      {face && <div className="note">Tip: the selected flat face is at {vec(face.info.origin)}.</div>}
       {ex && (
         <table className="kv">
           <tbody>
-            <Row k="Cut area" v={ex.area != null ? fmt(ex.area) + " mm²" : ex.total?.area != null ? fmt(ex.total.area) + " mm²" : null} />
-            <Row k="Outline length" v={ex.length != null ? fmt(ex.length) + " mm" : ex.total?.length != null ? fmt(ex.total.length) + " mm" : null} />
+            <Row k="Cut area" v={fmtArea(ex.area ?? ex.total?.area, u)} />
+            <Row k="Outline length" v={fmtLen(ex.length ?? ex.total?.length, u)} />
             <Row k="Bodies cut" v={ex.cut ?? ex.total?.cut ?? list(ex.bodies).filter((b: any) => b.clip === "cut").length} />
           </tbody>
         </table>

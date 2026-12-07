@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Scene3D } from "./scene";
-import { useStore } from "./store";
+import { fmtLen, list, useStore } from "./store";
 import { Icon } from "./icons";
 import { ViewCube } from "./viewcube";
 import { DrawingsPanel, SheetViewer, ShotViewer } from "./drawings";
-import { list } from "./store";
 import type { DisplayMode } from "./scene";
 import { CreatePanel, ExportPanel, FilesPanel, MeasurePanel, ModelPanel, SectionPanel } from "./panels";
 
@@ -28,6 +27,8 @@ function Viewport() {
   }, []);
   useEffect(() => scene?.setPacket(s.mesh, s.meshKeepView), [s.mesh]);
   useEffect(() => scene?.setHidden(s.hidden), [s.hidden, s.mesh]);
+  useEffect(() => scene?.setTransparent(s.transparent), [s.transparent, s.mesh]);
+  useEffect(() => scene?.setOrtho(s.ortho), [s.ortho]);
   useEffect(
     () => scene?.setExplode(s.explode, s.explodeAxis, s.explodeData, s.explodeView !== null),
     [s.explode, s.explodeAxis, s.explodeData, s.explodeView, s.mesh],
@@ -52,9 +53,9 @@ function Viewport() {
     const pts = b?.main_points || (b?.on_a && b?.on_b ? [b.on_a, b.on_b] : null);
     if (b && pts && pts.length === 2) {
       const v = b.main === "offset" && typeof b.offset === "number" ? b.offset : b.distance;
-      scene?.setMeasure(pts, typeof v === "number" ? (Math.round(v * 1000) / 1000).toString() + " mm" : "");
+      scene?.setMeasure(pts, fmtLen(v, s.unit) || "");
     } else scene?.setMeasure(null, "");
-  }, [s.measure]);
+  }, [s.measure, s.unit]);
   useEffect(() => scene?.setSketch(s.sketch?.overlay ?? null), [s.sketch?.overlay]);
   return <div className="viewport" ref={ref} />;
 }
@@ -156,9 +157,13 @@ function DisplayMenu() {
             </button>
           ))}
           <hr />
-          <button onClick={() => s.setAutoColor(!s.autoColor)} title="Give each component its own colour">
+          <button type="button" onClick={() => s.setAutoColor(!s.autoColor)} title="Give each component its own colour">
             <span className="tick">{s.autoColor && <Icon n="check" size={15} />}</span>
             Colour by component
+          </button>
+          <button type="button" onClick={() => s.setOrtho(!s.ortho)} title="Parallel projection without perspective foreshortening">
+            <span className="tick">{s.ortho && <Icon n="check" size={15} />}</span>
+            Orthographic view
           </button>
         </div>
       )}
@@ -376,6 +381,17 @@ function Toolbar() {
           <Icon n="camera" size={16} />
           <span className="lbl">Render</span>
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            s.resetView();
+            scene?.view("iso");
+          }}
+          title="Reset visibility, transparency, explode, section and camera"
+        >
+          <Icon n="reset" size={16} />
+          <span className="lbl">Reset</span>
+        </button>
       </div>
       {!s.readOnly && (
         <div className="seg">
@@ -387,6 +403,47 @@ function Toolbar() {
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+function QuickSelBar() {
+  const s = useStore();
+  if (!s.session || s.sel.length === 0 || s.sheet || s.shot || s.busy) return null;
+  const keys = [...new Set(s.sel.map((x) => x.instKey))];
+  if (keys.length === 0) return null;
+  const allHidden = keys.every((k) => s.hidden.has(k));
+  const allTrans = keys.every((k) => s.transparent.has(k));
+  return (
+    <div className="qbar seg" role="toolbar" aria-label="Selection actions">
+      <button type="button" onClick={() => scene?.fitSelection(keys)} title="Zoom to selected">
+        <Icon n="fit" size={15} />
+        <span className="lbl">Zoom</span>
+      </button>
+      <button type="button" onClick={() => s.isolate(keys)} title="Hide all other parts">
+        <Icon n="isolate" size={15} />
+        <span className="lbl">Isolate</span>
+      </button>
+      <button
+        type="button"
+        className={allTrans ? "on" : ""}
+        onClick={() => s.setTransparentAll(keys, !allTrans)}
+        title={allTrans ? "Make selected opaque" : "Make selected transparent"}
+      >
+        <Icon n="ghost" size={15} />
+        <span className="lbl">{allTrans ? "Opaque" : "Ghost"}</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => s.setHiddenAll(keys, !allHidden)}
+        title={allHidden ? "Show selected" : "Hide selected"}
+      >
+        <Icon n={allHidden ? "eye" : "eyeOff"} size={15} />
+        <span className="lbl">{allHidden ? "Show" : "Hide"}</span>
+      </button>
+      <button type="button" onClick={() => s.clearSel()} title="Clear selection" aria-label="Clear selection">
+        <Icon n="close" size={15} />
+      </button>
     </div>
   );
 }
@@ -531,6 +588,7 @@ export function App() {
           <Viewport />
           <Toolbar />
           <ViewCube scene={getScene} />
+          <QuickSelBar />
           <SheetViewer />
           <ShotViewer />
           {!s.session && !s.busy && (

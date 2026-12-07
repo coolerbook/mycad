@@ -5,6 +5,8 @@ import { colorsUndefined, instKey, type DisplayMode, type ExplodeMode, type Pick
 export const list = (x: any, key?: string): any[] =>
   Array.isArray(x) ? x : x && key && Array.isArray(x[key]) ? x[key] : [];
 
+export type UnitMode = "mm" | "in";
+
 export interface SketchSession {
   uid: string;
   tool: "line" | "rect" | "circle" | null;
@@ -34,6 +36,9 @@ interface S {
   explodeData: ExplodePlacementsData | null;
   explodeFitSeq: number;
   hidden: Set<string>;
+  transparent: Set<string>;
+  ortho: boolean;
+  unit: UnitMode;
   dark: boolean;
   readOnly: boolean;
   authExpired: boolean;
@@ -75,7 +80,12 @@ interface S {
   selectExplodeView: (name: string | null) => Promise<void>;
   toggleHidden: (key: string) => void;
   setHiddenAll: (keys: string[], hide: boolean) => void;
+  toggleTransparent: (key: string) => void;
+  setTransparentAll: (keys: string[], on: boolean) => void;
   isolate: (keys: string[]) => void;
+  setOrtho: (on: boolean) => void;
+  setUnit: (u: UnitMode) => void;
+  resetView: () => void;
   setDark: (d: boolean) => void;
   setSketch: (s: SketchSession | null) => void;
 }
@@ -210,6 +220,9 @@ export const useStore = create<S>((set, get) => ({
   explodeData: null,
   explodeFitSeq: 0,
   hidden: new Set(),
+  transparent: new Set(),
+  ortho: localStorage.getItem("mycad.ortho") === "1",
+  unit: (localStorage.getItem("mycad.unit") === "in" ? "in" : "mm") as UnitMode,
   readOnly: true,
   authExpired: false,
   buildInfo: null,
@@ -318,6 +331,7 @@ export const useStore = create<S>((set, get) => ({
         measure: null,
         sectionExact: null,
         hidden: new Set(),
+        transparent: new Set(),
         explode: 0,
         explodeAxis: "auto",
         explodeView: null,
@@ -325,7 +339,7 @@ export const useStore = create<S>((set, get) => ({
         explodeData: null,
         sketch: null,
         recent,
-        section: { ...get().section, on: false },
+        section: { ...get().section, on: false, custom: null },
       });
     } catch (e: any) {
       if (seq !== openSeq) return;
@@ -357,6 +371,7 @@ export const useStore = create<S>((set, get) => ({
         sel: [],
         measure: null,
         hidden: new Set(),
+        transparent: new Set(),
         explode: 0,
         explodeAxis: "auto",
         explodeView: null,
@@ -393,9 +408,10 @@ export const useStore = create<S>((set, get) => ({
       sel: [],
       measure: null,
       measuring: false,
-      section: { ...get().section, on: false },
+      section: { ...get().section, on: false, custom: null },
       sectionExact: null,
       hidden: new Set(),
+      transparent: new Set(),
       explode: 0,
       explodeAxis: "z",
       explodeView: null,
@@ -542,6 +558,17 @@ export const useStore = create<S>((set, get) => ({
     for (const k of keys) (hide ? h.add(k) : h.delete(k));
     set({ hidden: h });
   },
+  toggleTransparent(key) {
+    const t = new Set(get().transparent);
+    if (t.has(key)) t.delete(key);
+    else t.add(key);
+    set({ transparent: t });
+  },
+  setTransparentAll(keys, on) {
+    const t = new Set(get().transparent);
+    for (const k of keys) (on ? t.add(k) : t.delete(k));
+    set({ transparent: t });
+  },
   isolate(keys) {
     const mesh = get().mesh;
     if (!mesh || keys.length === 0) return;
@@ -552,6 +579,30 @@ export const useStore = create<S>((set, get) => ({
       if (!keep.has(k)) h.add(k);
     }
     set({ hidden: h });
+  },
+  setOrtho(ortho) {
+    localStorage.setItem("mycad.ortho", ortho ? "1" : "0");
+    set({ ortho });
+  },
+  setUnit(unit) {
+    localStorage.setItem("mycad.unit", unit);
+    set({ unit });
+  },
+  resetView() {
+    measureSeq++;
+    explodePending = null;
+    set((st) => ({
+      hidden: new Set(),
+      transparent: new Set(),
+      sel: [],
+      measure: null,
+      measuring: false,
+      explode: 0,
+      explodeView: null,
+      explodeData: null,
+      section: { ...st.section, on: false, custom: null },
+      sectionExact: null,
+    }));
   },
   setDark(dark) {
     localStorage.setItem("mycad.theme", dark ? "dark" : "light");
@@ -567,6 +618,36 @@ export const fmt = (v: any, digits = 3): string => {
   return (Math.round(v * 10 ** digits) / 10 ** digits).toLocaleString("en-US", { maximumFractionDigits: digits });
 };
 export const deg = (rad: any) => (typeof rad === "number" ? fmt((rad * 180) / Math.PI, 2) + "°" : "–");
+
+const MM_PER_IN = 25.4;
+export const fmtLen = (mm: any, unit: UnitMode, digits?: number): string | null => {
+  if (typeof mm !== "number" || !isFinite(mm)) return null;
+  return unit === "in" ? `${fmt(mm / MM_PER_IN, digits ?? 4)} in` : `${fmt(mm, digits ?? 3)} mm`;
+};
+export const fmtArea = (mm2: any, unit: UnitMode, large = false): string | null => {
+  if (typeof mm2 !== "number" || !isFinite(mm2)) return null;
+  if (unit === "in") return `${fmt(mm2 / (MM_PER_IN * MM_PER_IN), large ? 3 : 4)} in²`;
+  return large ? `${fmt(mm2 / 100, 2)} cm²` : `${fmt(mm2, 3)} mm²`;
+};
+export const fmtVol = (mm3: any, unit: UnitMode, large = false): string | null => {
+  if (typeof mm3 !== "number" || !isFinite(mm3)) return null;
+  if (unit === "in") return `${fmt(mm3 / (MM_PER_IN ** 3), large ? 3 : 4)} in³`;
+  return large ? `${fmt(mm3 / 1000, 2)} cm³` : `${fmt(mm3, 3)} mm³`;
+};
+export const fmtMass = (kg: any, unit: UnitMode): string | null => {
+  if (typeof kg !== "number" || !isFinite(kg)) return null;
+  if (unit === "in") {
+    const lb = kg * 2.20462262;
+    return lb >= 1 ? `${fmt(lb, 3)} lb` : `${fmt(lb * 16, 2)} oz`;
+  }
+  return kg >= 1 ? `${fmt(kg, 3)} kg` : `${fmt(kg * 1000, 1)} g`;
+};
+export const fmtVec = (v: any, unit: UnitMode): string => {
+  if (!Array.isArray(v)) return "–";
+  const k = unit === "in" ? 1 / MM_PER_IN : 1;
+  const d = unit === "in" ? 4 : 3;
+  return v.map((x) => fmt(typeof x === "number" ? x * k : x, d)).join(", ");
+};
 
 // View only unless the server says otherwise, and read the MitCad codebase version it was built from.
 onAuthExpired(() => useStore.setState({ authExpired: true }));

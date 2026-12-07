@@ -36,6 +36,9 @@ const P: Record<string, string> = {
   shade: "M12 3l8 4.5v9L12 21l-8-4.5v-9z",
   explode: "M12 2v3.5M10 4l2-2 2 2M12 22v-3.5M10 20l2 2 2-2M5 9.5l7-3 7 3-7 3zM5 14.5l7 3 7-3",
   palette: "M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-.5-1.5-.5-2.5S14.5 15 16 15h2a3 3 0 0 0 3-3c0-5-4-9-9-9zM7.5 12h.01M9.5 8h.01M14.5 8h.01",
+  ghost: "M4 4h11v11H4zM9 9h11v11H9z",
+  reset: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5",
+  isolate: "M9 9h6v6H9zM3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3",
 };
 export function Icon({ n, size = 18, fill }: { n: string; size?: number; fill?: boolean }) {
   return (

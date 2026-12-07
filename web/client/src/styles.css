@@ -63,6 +63,12 @@ header { display: flex; align-items: center; gap: 8px; height: calc(46px + env(s
 .seg.wide.pick-seg button { gap: 4px; padding: 6px 4px; font-size: 12.5px; }
 .measure-bar { justify-content: space-between; margin: 2px 0 6px; }
 .measure-bar .note { margin: 0; }
+.unit-seg { box-shadow: none; padding: 2px; }
+.unit-seg button { padding: 3px 10px; min-height: 26px; font-size: 12px; font-weight: 600; }
+.qbar { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 4; max-width: calc(100% - 16px); }
+.sheet-open .qbar { bottom: calc(46dvh + 10px); }
+.mobile .qbar .lbl { display: none; }
+.mobile .qbar button { padding: 8px 10px; min-height: 36px; }
 .empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; color: var(--dim); pointer-events: none; padding: 20px; }
 .empty .icon { opacity: .35; }
 .empty h2 { color: var(--text); margin: 10px 0 4px; font-size: 24px; }
@@ -97,6 +103,10 @@ header { display: flex; align-items: center; gap: 8px; height: calc(46px + env(s
 .list .ico.dir { color: var(--acc); }
 .eye { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--dim); padding: 6px; border-radius: 6px; min-width: 30px; min-height: 30px; flex: none; }
 .eye:hover:not(:disabled) { color: var(--acc); background: var(--panel2); border-color: transparent; }
+.eye.on-ghost { color: var(--acc); background: var(--acc-soft); }
+.list li.ghosted .sw { opacity: .35; border-style: dashed; }
+.tree-filter { margin: 8px 0 4px; }
+.tree-filter input { font-size: 12.5px; padding: 5px 9px; }
 .sw { width: 11px; height: 11px; border-radius: 3px; border: 1px solid #0005; flex: none; }
 .tree-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 4px; padding: 2px 0; border-bottom: 1px solid var(--line); }
 .tree-all { display: inline-flex; align-items: center; gap: 8px; padding: 5px 7px; font-size: 12.5px; color: var(--dim); cursor: pointer; border-radius: 7px; }
