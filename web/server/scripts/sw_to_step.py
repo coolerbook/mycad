@@ -56,6 +56,17 @@ def cache_path_for(abs_path: Path, cache_dir: Path) -> Path:
     return cache_dir / f"{digest}.step"
 
 
+def alongside_step(abs_path: Path) -> Path | None:
+    """A STEP kept beside the source (`part.x_t` -> `part.x_t.step`), if it is valid and not older than it."""
+    p = Path(str(abs_path) + ".step")
+    try:
+        if is_valid_step(p) and p.stat().st_mtime_ns >= abs_path.stat().st_mtime_ns:
+            return p
+    except OSError:
+        pass
+    return None
+
+
 def is_valid_step(p: Path) -> bool:
     if not p.exists() or p.stat().st_size < 64:
         return False
@@ -256,6 +267,9 @@ def stage_label(log_text: str, ext: str) -> str:
 def convert(abs_path: Path, cfg: dict, status_file: Path | None) -> Path:
     cache_dir = Path(cfg["cacheDir"])
     cache_dir.mkdir(parents=True, exist_ok=True)
+    beside = alongside_step(abs_path)
+    if beside:
+        return beside
     out_step = cache_path_for(abs_path, cache_dir)
     if is_valid_step(out_step):
         return out_step
@@ -381,6 +395,10 @@ def main() -> int:
     cfg = load_config()
     cache_dir = Path(cfg["cacheDir"])
     if args.check_cache:
+        beside = alongside_step(abs_path)
+        if beside:
+            print(str(beside))
+            return 0
         p = cache_path_for(abs_path, cache_dir)
         if is_valid_step(p):
             print(str(p))
