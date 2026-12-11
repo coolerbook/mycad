@@ -180,6 +180,21 @@ OpenResult EngineBridge::open_or_import(const fs::path& abs_path, const nlohmann
     report = parse_json_or_wrap(std::string(doc->import_solidcraft(path_str, opts_str)));
   } else if (ext == ".dwg") {
     report = parse_json_or_wrap(std::string(doc->import_dwg(path_str, opts_str)));
+  } else if (ext == ".sldprt" || ext == ".sldasm") {
+    // Native reader (MitCad 0.87+). Its options struct refuses unknown fields, so none are passed.
+    report = parse_json_or_wrap(std::string(doc->import_sldprt(path_str, "{}")));
+    // Accept only a clean import: every check passed and at least one body. Otherwise the caller
+    // falls back to the remote converter.
+    if (report.contains("checks") && report["checks"].is_array()) {
+      for (const auto& c : report["checks"]) {
+        if (c.is_object() && !c.value("pass", true)) {
+          throw std::runtime_error("native import check failed: " + c.value("name", std::string("check")));
+        }
+      }
+    }
+    auto bodies = parse_json_or_wrap(std::string(doc->query(R"({"query":"bodies"})")));
+    const auto& list = bodies.is_object() && bodies.contains("bodies") ? bodies["bodies"] : bodies;
+    if (!list.is_array() || list.empty()) throw std::runtime_error("native import gave no bodies");
   } else if (ext == ".3dm") {
     report = parse_json_or_wrap(std::string(doc->import_3dm(path_str, opts_str)));
   } else {

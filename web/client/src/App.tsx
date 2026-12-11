@@ -5,7 +5,7 @@ import { Icon } from "./icons";
 import { ViewCube } from "./viewcube";
 import { DrawingsPanel, SheetViewer, ShotViewer } from "./drawings";
 import type { DisplayMode } from "./scene";
-import { CreatePanel, ExportPanel, FilesPanel, MeasurePanel, ModelPanel, SectionPanel } from "./panels";
+import { CreatePanel, ExportPanel, FilesPanel, HistoryPanel, MeasurePanel, ModelPanel, SectionPanel } from "./panels";
 
 // The streamed desktop app (web/desktop, /mycad/desktop/). Switched off: set to true and turn on DESKTOP_ENABLED in the Worker.
 const FULL_APP = false;
@@ -66,6 +66,7 @@ const TABS: { id: string; label: string; icon: string }[] = [
   { id: "drawings", label: "Drawings", icon: "sheet" },
   { id: "measure", label: "Measure", icon: "ruler" },
   { id: "section", label: "Section", icon: "section" },
+  { id: "history", label: "History", icon: "history" },
   { id: "create", label: "Create", icon: "plus" },
   { id: "export", label: "Export", icon: "download" },
 ];
@@ -82,6 +83,8 @@ function Panel({ id }: { id: string }) {
       return <MeasurePanel />;
     case "section":
       return <SectionPanel />;
+    case "history":
+      return <HistoryPanel />;
     case "create":
       return <CreatePanel />;
     case "export":
@@ -614,7 +617,7 @@ export function App() {
           )}
           {s.toast && <div className={"toast" + (s.toast.bad ? " bad" : "")}>{s.toast.text}</div>}
         </div>
-        {!mobile && <Dock side="right" tabs={["measure", "section", "create", "export"]} />}
+        {!mobile && <Dock side="right" tabs={["measure", "section", "history", "create", "export"]} />}
       </div>
       {mobile && (
         <>

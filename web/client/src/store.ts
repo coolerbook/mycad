@@ -123,6 +123,10 @@ const SW_CONVERT_EXTS = new Set([
   ".jt", ".vda",
 ]);
 
+function isNativeSw(path: string): boolean {
+  return /\.(sldprt|sldasm)$/i.test(path);
+}
+
 function isSwConverted(path: string): boolean {
   const dot = path.lastIndexOf(".");
   return dot >= 0 && SW_CONVERT_EXTS.has(path.slice(dot).toLowerCase());
@@ -272,7 +276,20 @@ export const useStore = create<S>((set, get) => ({
     const name = path.split("/").pop() || path;
     set({ busy: "Opening " + name + "…" });
     try {
-      if (isSwConverted(path)) {
+      // .sldprt / .sldasm: MitCad's own reader first; SolidWorks conversion only if that fails.
+      let nativeSession: Awaited<ReturnType<typeof api.open>> | null = null;
+      if (isNativeSw(path)) {
+        try {
+          nativeSession = await api.open(path, { native: true });
+        } catch {
+          nativeSession = null;
+        }
+        if (seq !== openSeq) {
+          if (nativeSession) api.close(nativeSession.sessionId).catch(() => {});
+          return;
+        }
+      }
+      if (!nativeSession && isSwConverted(path)) {
         const c = await api.convert(path);
         if (seq !== openSeq) return;
         if (!c.cached && c.jobId) {
@@ -290,7 +307,7 @@ export const useStore = create<S>((set, get) => ({
         set({ busy: "Importing " + name + "…" });
       }
       const old = get().session;
-      const s = await api.open(path);
+      const s = nativeSession ?? (await api.open(path, isNativeSw(path) ? { native: false } : undefined));
       if (seq !== openSeq) {
         api.close(s.sessionId).catch(() => {});
         return;

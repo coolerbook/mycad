@@ -81,6 +81,11 @@ bool WorkspaceFS::is_sw_converted_file(const fs::path& p) {
   return kSwExts.count(lower_ext(p)) > 0;
 }
 
+bool WorkspaceFS::is_native_sw_file(const fs::path& p) {
+  const std::string e = lower_ext(p);
+  return e == ".sldprt" || e == ".sldasm";
+}
+
 bool WorkspaceFS::is_supported_cad_file(const fs::path& p) {
   static const std::unordered_set<std::string> kExts = {
       ".mitcad", ".step", ".stp", ".iges", ".igs", ".brep", ".brp",

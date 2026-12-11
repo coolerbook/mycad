@@ -48,6 +48,8 @@ public:
 
   static bool is_supported_cad_file(const std::filesystem::path& p);
   static bool is_sw_converted_file(const std::filesystem::path& p);
+  // .sldprt / .sldasm: read by MitCad itself since 0.87; the converter is only the fallback.
+  static bool is_native_sw_file(const std::filesystem::path& p);
   static std::int64_t file_mtime_ms(const std::filesystem::path& p);
 
 private:

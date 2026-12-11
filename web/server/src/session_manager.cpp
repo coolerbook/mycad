@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "session_manager.hpp"
 
+#include <optional>
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -184,7 +185,27 @@ std::shared_ptr<CadSession> SessionManager::open_file(const std::string& rel_pat
   fs::path open_path = abs;
   std::string orig_format;
 
-  if (WorkspaceFS::is_sw_converted_file(abs)) {
+  // .sldprt / .sldasm: MitCad's own reader first (no SolidWorks needed). With {"native": true} a failed
+  // native import is an error, so the client can run the async converter and open again with
+  // {"native": false}.
+  bool native_done = false;
+  std::optional<OpenResult> native_opened;
+  nlohmann::json engine_options = options.is_object() ? options : nlohmann::json::object();
+  const bool want_native = engine_options.value("native", true);
+  engine_options.erase("native");
+  if (WorkspaceFS::is_native_sw_file(abs) && want_native) {
+    try {
+      native_opened = EngineBridge::open_or_import(abs, engine_options);
+      native_opened->import_report["importPath"] = "native";
+      native_done = true;
+    } catch (const std::exception& e) {
+      if (options.is_object() && options.contains("native")) {
+        throw std::runtime_error(std::string("Native import failed: ") + e.what());
+      }
+    }
+  }
+
+  if (!native_done && WorkspaceFS::is_sw_converted_file(abs)) {
     orig_format = ext_no_dot(abs);
     fs::path cached;
     if (!check_sw_cache(abs, cached)) {
@@ -212,7 +233,10 @@ std::shared_ptr<CadSession> SessionManager::open_file(const std::string& rel_pat
     open_path = cached;
   }
 
-  OpenResult opened = EngineBridge::open_or_import(open_path, options);
+  OpenResult opened = native_done ? std::move(*native_opened) : EngineBridge::open_or_import(open_path, engine_options);
+  if (!native_done && !orig_format.empty() && opened.import_report.is_object()) {
+    opened.import_report["importPath"] = "solidworks-step";
+  }
 
   auto sess = std::shared_ptr<CadSession>(new CadSession{
       gen_id("s_"),

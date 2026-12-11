@@ -84,7 +84,7 @@ export function FilesPanel() {
       {!entries && !found && !err && <div className="note">Loading…</div>}
       <ul className="list">
         {shown.map((e) => (
-          <li key={e.path} className={e.kind === "file" && !e.cad ? "dim" : ""} onClick={() => (e.kind === "dir" ? load(e.path) : e.cad ? s.openFile(e.path) : null)}>
+          <li key={e.path} className={e.kind === "file" && !e.cad ? "dim" : ""} onClick={() => (e.kind === "dir" ? load(e.path) : e.cad || found ? s.openFile(e.path) : null)}>
             <span className={"ico" + (e.kind === "dir" ? " dir" : "")}><Icon n={e.kind === "dir" ? "folder" : e.cad ? "cube" : "file"} size={16} /></span>
             <span className="name">{found ? e.path : e.name}</span>
             <span className="meta">{e.kind === "file" ? size(e.size) : ""}</span>
@@ -742,6 +742,62 @@ export function ParamsPanel() {
           Add
         </button>
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- History (read-only view of an import's source history + the timeline)
+export function HistoryPanel() {
+  const s = useStore();
+  if (!s.session) return <div className="note">Open a design to see how it was built.</div>;
+  const r: any = s.session.importReport;
+  const h = r?.history;
+  const m = r?.mates;
+  const src: any[] = Array.isArray(h?.features) ? h.features : [];
+  const done = src.filter((f) => f.translated).length;
+  return (
+    <div>
+      {r?.importPath && (
+        <div className="note">
+          Opened with {r.importPath === "native" ? "MitCad's own reader (no SolidWorks)" : "SolidWorks conversion (STEP)"}.
+        </div>
+      )}
+      {h && (
+        <>
+          <div className={"note" + (h.replayed ? "" : " bad")}>
+            {h.replayed
+              ? "Source history replayed as live features."
+              : "Source history not used: " + (h.reason || "bodies come in as stored") + "."}
+          </div>
+          {src.length > 0 && (
+            <>
+              <div className="note">
+                Source features: {done} of {src.length} translated
+              </div>
+              <ul className="list tl">
+                {src.map((f, i) => (
+                  <li key={i} className={f.translated ? "" : "dim"}>
+                    <div className="line">
+                      <span className={"dot " + (f.translated ? "ok" : "error")} />
+                      <span className="name">{f.name}</span>
+                      <span className="meta">{f.kind}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+      {m && typeof m.read === "number" && (
+        <div className="note">
+          Mates: {m.read} read, {m.in_joints ?? 0} in {m.joints ?? 0} joints, {m.not_mapped ?? 0} not mapped.
+        </div>
+      )}
+      <div className="note">
+        <b>Timeline in MitCad</b>
+      </div>
+      <TimelinePanel />
     </div>
   );
 }
