@@ -44,6 +44,13 @@
 // mitcad#2229), and at exactly the body's width, the bottom and the back
 // beside the edge going whole, built at its size (mitcad#2329), as on a
 // ball swept over a square, whose bottom and back end in half circles.
+// A leg's tip 3 wide, its outer corner rounded with 2, rounded at its inner
+// corner with 2: the ball rolls over the tip's strip and the earlier
+// rounding onto the slanted side beyond, both consumed under the new
+// rounding although the earlier one reaches beyond its contact (mitcad#4029).
+// A boss as high as the radius it is rounded with at both its foot and its
+// top edge: the foot's rounding whole, the side gone under it, the top's
+// rounding rolling on it (mitcad#4082).
 
 #include <algorithm>
 #include <cmath>
@@ -1467,6 +1474,120 @@ void test_strip_between_a_parallel_plane_and_a_slope() {
   }
 }
 
+// A leg's tip (mitcad#4029): a prism 30 long over 0,0 / 3,0 / 3,8 / -3,8 /
+// -3,5, the tip y = 0 meeting the inner side x = 3 at 90 degrees and the
+// slanted side (from 0,0 to -3,5) at 121 degrees. The outer tip edge is
+// rounded with 2 first (its contact on the tip at x = 1.1324, a strip 1.87
+// wide left), then the inner tip edge with 2: the ball's contact on the tip
+// would lie past the strip, on the first rounding, which curves away as fast
+// as the ball and is touched at no point, so the ball touches the slanted
+// side (centre 1, 2.2206): the strip and the first rounding go, the first
+// rounding reaching 3.7 from the edge, beyond the contact of 2, but lying
+// outside the ball under the new rounding. The design's stored body has it
+// so. Valid, every face named, 7 faces, the volume the section's (the arc
+// from the slanted side to the inner side) within a millionth.
+void test_tip_rounded_over_its_strip_and_an_earlier_rounding() {
+  const ShapePtr body = extrude(
+      "F1", {polygon(1, {gp_Pnt2d(0, 0), gp_Pnt2d(3, 0), gp_Pnt2d(3, 8), gp_Pnt2d(-3, 8), gp_Pnt2d(-3, 5)})}, 0, 30);
+  const std::string outer = edge_at(*body, gp_Pnt(0, 0, 15));
+  CHECK(!outer.empty());
+  const ShapePtr first = fillet("F2", *body, {outer}, 2);
+  CHECK(valid(*first));
+  const std::string inner = edge_at(*first, gp_Pnt(3, 0, 15));
+  CHECK(!inner.empty());
+  ShapePtr rounded;
+  std::string error;
+  try {
+    rounded = fillet("F3", *first, {inner}, 2);
+  } catch (const std::runtime_error& failed) {
+    error = failed.what();
+  }
+  if (!rounded) {
+    std::fprintf(stderr, "tip rounded over its strip: %s\n", error_message(error).c_str());
+    CHECK(rounded != nullptr);
+    return;
+  }
+  CHECK(valid(*rounded));
+  CHECK(all_faces_named(*rounded));
+  CHECK(rounded->face_count() == 7);
+  // The ball: 2 from the inner side and from the slanted side (its outward
+  // normal n); the section from the inner side's contact round the walls to
+  // the slanted side's contact and along the arc back.
+  const double s = std::sqrt(34.0);
+  const double nx = -5.0 / s, ny = -3.0 / s;
+  const double cx = 1.0, cy = (-2.0 - nx * cx) / ny;
+  const double a1 = std::atan2(ny, nx);
+  std::vector<std::pair<double, double>> section{{3, cy}, {3, 8}, {-3, 8}, {-3, 5}};
+  const int n = 20000;
+  for (int i = 0; i < n; ++i) {
+    const double a = a1 - a1 * i / n;
+    section.emplace_back(cx + 2.0 * std::cos(a), cy + 2.0 * std::sin(a));
+  }
+  double area = 0;
+  for (std::size_t i = 0; i < section.size(); ++i) {
+    const auto& p = section[i];
+    const auto& q = section[(i + 1) % section.size()];
+    area += 0.5 * (p.first * q.second - q.first * p.second);
+  }
+  CHECK_NEAR_TOL(volume_of(*rounded), 30.0 * std::abs(area), 1e-6);
+  // Nothing of the tip or the first rounding is left below the ball.
+  CHECK(!inside(*rounded, gp_Pnt(1.1, 0.1, 15)));
+  CHECK(inside(*rounded, gp_Pnt(1.0, cy - 2.0 + 0.01, 15)));
+}
+
+// A boss 3 high on a plate (mitcad#4082): a plate 40 x 30 x 5 and on its
+// top a boss over x 15 to 25, y 10 to 19, z 5 to 8. The foot and the top
+// edge of both long sides (x = 15 and x = 25) are rounded together with 3,
+// listed as the design lists them (the left foot, the left top, the right
+// top, the right foot): each rounding alone takes the side away whole, its
+// contact on the exact far edge. The geometry kernel's single build fails
+// there; the concave rounding of the foot comes first, the side gone under
+// it, and the convex rounding of the top is built on that result, its ball
+// rolling on the boss's top and on the foot's rounding: at the left side
+// the foot's arc about (12, 8), the top's about (12 + 3 sqrt 3, 5), 6 from
+// it, the two meeting half-way (14.598, 6.5). The design's stored body has
+// it so (the convex rounding first would put the S 0.8 farther in, about
+// (18, 5) and (18 - 3 sqrt 3, 8)). Each side's section then holds
+// 3 * 3 (1 - sqrt 3 / 2) more than the sharp step (the S point-symmetric
+// about its middle, 3 (1 - sqrt 3 / 2) out of the side's place), 9 long.
+// Valid, every face named, 13 faces (the sides gone, four roundings), the
+// volume within a millionth, and the material at the side's old place
+// half-way up, in the S.
+void test_boss_rounded_at_foot_and_top_as_high_as_it_is() {
+  const ShapePtr plate = extrude("F1", {rectangle(1, 0, 0, 40, 30)}, 0, 5);
+  const ShapePtr boss = extrude("F2", {rectangle(5, 15, 10, 10, 9)}, 5, 8);
+  const ShapePtr body = boolean(BooleanOp::Join, {plate.get()}, *boss).pieces.at(0).shape;
+  const std::vector<std::string> edges{edge_at(*body, gp_Pnt(15, 14.5, 5)), edge_at(*body, gp_Pnt(15, 14.5, 8)),
+                                       edge_at(*body, gp_Pnt(25, 14.5, 8)), edge_at(*body, gp_Pnt(25, 14.5, 5))};
+  for (const std::string& name : edges) {
+    CHECK(!name.empty());
+  }
+  ShapePtr rounded;
+  std::string error;
+  try {
+    rounded = fillet("F3", *body, edges, 3);
+  } catch (const std::runtime_error& failed) {
+    error = failed.what();
+  }
+  if (!rounded) {
+    std::fprintf(stderr, "boss rounded at foot and top: %s\n", error_message(error).c_str());
+    CHECK(rounded != nullptr);
+    return;
+  }
+  CHECK(valid(*rounded));
+  CHECK(all_faces_named(*rounded));
+  CHECK(rounded->face_count() == 13);
+  const double per_side = 9.0 * 9.0 * (1.0 - std::sqrt(3.0) / 2.0);
+  CHECK_NEAR_TOL(volume_of(*rounded), 40.0 * 30.0 * 5.0 + 10.0 * 9.0 * 3.0 + 2.0 * per_side, 1e-6);
+  // At the sides' old places half-way up: material (the S's convex arc
+  // first would leave air there).
+  CHECK(inside(*rounded, gp_Pnt(15, 14.5, 6.5)));
+  CHECK(inside(*rounded, gp_Pnt(25, 14.5, 6.5)));
+  // Within the foot's ball and within the top's: air.
+  CHECK(!inside(*rounded, gp_Pnt(13, 14.5, 6.5)));
+  CHECK(!inside(*rounded, gp_Pnt(16, 14.5, 7.9)));
+}
+
 void dressup_takes_face_tests() {
   guarded("octagon on disc", test_octagon_on_disc);
   guarded("step", test_step);
@@ -1496,6 +1617,9 @@ void dressup_takes_face_tests() {
   guarded("strip between a parallel plane and a slope", test_strip_between_a_parallel_plane_and_a_slope);
   guarded("stepped block's back edge past its end faces", test_stepped_block_back_edge_past_its_end_faces);
   guarded("ball-swept square rounded as wide as both faces", test_ball_swept_square_rounded_as_wide_as_both_faces);
+  guarded("tip rounded over its strip and an earlier rounding",
+          test_tip_rounded_over_its_strip_and_an_earlier_rounding);
+  guarded("boss rounded at foot and top as high as it is", test_boss_rounded_at_foot_and_top_as_high_as_it_is);
 }
 
 } // namespace test

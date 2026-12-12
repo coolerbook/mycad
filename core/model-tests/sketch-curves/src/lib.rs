@@ -42,3 +42,20 @@ mod sketch_spline_seam_3402_tests;
 // Sketch Fillet at corners of a line and an elliptical arc, a trimmed
 // ellipse's chord (mitcad#3233).
 mod sketch_fillet_elliptical_arc_3233_tests;
+// Convert to Curve: a path of joined lines as one smooth spline, a closed
+// loop still a profile, refused when a later feature uses it (mitcad#3633).
+mod sketch_convert_curve_3633_tests;
+// Printable Circle: an arc and two tangent flanks to a tip, its Diameter
+// and Cap Angle driving (mitcad#3791).
+mod sketch_printable_circle_3791_tests;
+// Sketch Chamfer at several corners at once: lines or corner points, the
+// first corner's dimensions driving the others by expressions, Flip
+// (mitcad#3942).
+mod sketch_chamfer_corners_3942_tests;
+// Sketch Chamfer and Sketch Fillet keep a trimmed line's Midpoint, midpoint
+// references and Equal length on its full side between the kept corners
+// (mitcad#4086).
+mod sketch_chamfer_midpoints_4086_tests;
+// Convert to Curve's options: mixed paths, Keep Originals, Maximum Control
+// Points, sharp corners and end conditions (mitcad#4133).
+mod sketch_convert_curve_4133_tests;

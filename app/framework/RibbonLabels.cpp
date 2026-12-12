@@ -38,6 +38,7 @@ const std::pair<const char*, const char*> kShortLabels[] = {
     {"sheet.export_dxf", QT_TRANSLATE_NOOP("RibbonLabel", "Flat DXF")},
     {"make.export_face_dxf", QT_TRANSLATE_NOOP("RibbonLabel", "Face DXF")},
     {"make.split_for_bed", QT_TRANSLATE_NOOP("RibbonLabel", "Split")},
+    {"make.print_regions", QT_TRANSLATE_NOOP("RibbonLabel", "Regions")},
     // Manage
     {"solid.parameters", QT_TRANSLATE_NOOP("RibbonLabel", "Parameters")},
     {"solid.configurations", QT_TRANSLATE_NOOP("RibbonLabel", "Configs")},
@@ -73,6 +74,8 @@ const std::pair<const char*, const char*> kShortLabels[] = {
     // Weld symbols (mitcad#2350).
     {"drawing.weld", QT_TRANSLATE_NOOP("RibbonLabel", "Weld")},
     {"drawing.propose_welds", QT_TRANSLATE_NOOP("RibbonLabel", "Propose")},
+    // Edge break symbols (mitcad#3793).
+    {"drawing.edge_break", QT_TRANSLATE_NOOP("RibbonLabel", "Edge Break")},
     // Nesting and the cutting program (mitcad#2553).
     {"make.nest_flat_patterns", QT_TRANSLATE_NOOP("RibbonLabel", "Nest")},
     {"cut_sheet.nest", QT_TRANSLATE_NOOP("RibbonLabel", "Nest")},
@@ -83,6 +86,9 @@ const std::pair<const char*, const char*> kShortLabels[] = {
     {"tools.publish_library", QT_TRANSLATE_NOOP("RibbonLabel", "Publish")},
     // The Library Manager (mitcad#2776).
     {"tools.library_manager", QT_TRANSLATE_NOOP("RibbonLabel", "Manager")},
+    // CNC › Setup's Libraries button: the Libraries window (tools, machines,
+    // holders; ML1), opened on its Tools tab.
+    {"tools.cam_tool_library", QT_TRANSLATE_NOOP("RibbonLabel", "Libraries")},
     // Manage's Share (mitcad#2777): apart from Libraries' Publish.
     {"cloud.publish_design", QT_TRANSLATE_NOOP("RibbonLabel", "Cloud")},
     // The Manage and Laser tabs' long names, elided under their icons
@@ -98,6 +104,11 @@ const std::pair<const char*, const char*> kShortLabels[] = {
     {"assemble.drive_joint", QT_TRANSLATE_NOOP("RibbonLabel", "Drive")},
     {"assemble.animate_joint", QT_TRANSLATE_NOOP("RibbonLabel", "Animate")},
     {"insert.library_component", QT_TRANSLATE_NOOP("RibbonLabel", "Library")},
+    // The Surface tab's Curves group (mitcad#3532); Offset Curve keeps its
+    // name, Offset being Offset Plane's label on the same tab.
+    {"surface.curve_on_face", QT_TRANSLATE_NOOP("RibbonLabel", "On Face")},
+    {"solid.blend_curve", QT_TRANSLATE_NOOP("RibbonLabel", "Blend")},
+    {"solid.intersection_curve", QT_TRANSLATE_NOOP("RibbonLabel", "Intersect")},
 };
 
 } // namespace

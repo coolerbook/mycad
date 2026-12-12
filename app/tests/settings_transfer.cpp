@@ -66,6 +66,12 @@ void groupTests() {
   CHECK(settingsGroupOf(text("quickAccess/items")) == text("pins"));
   CHECK(settingsGroupOf(text("quickAccess/itemsMigrated")) == text("pins"));
   CHECK(settingsGroupOf(text("quickAccess/visible")) == text("preferences"));
+  // Recent Commands' pins and its Recent grid's order (mitcad#3803); its
+  // history and the starts counted stay on this computer.
+  CHECK(settingsGroupOf(text("recentCommandPins")) == text("pins"));
+  CHECK(settingsGroupOf(text("recentCommandOrder")) == text("preferences"));
+  CHECK(settingsGroupOf(text("recentCommands")).isEmpty());
+  CHECK(settingsGroupOf(text("recentCommandCounts/solid.extrude")).isEmpty());
   CHECK(settingsGroupOf(text("floating/leftSplit")) == text("layout"));
   CHECK(settingsGroupOf(text("libraries/sources")) == text("libraries"));
   CHECK(settingsGroupOf(text("recentFiles")) == text("recent"));
@@ -93,6 +99,11 @@ void roundTripTests(const QString& folder) {
   from.setValue(text("autosave/minutes"), 7);
   from.setValue(text("shortcuts/view.iso"), text("Shift+F8"));
   from.setValue(text("navigationBarPins"), text("solid.parameters,inspect.measure"));
+  // Recent Commands' pins in their order (mitcad#3803), not its history
+  // or its counts.
+  from.setValue(text("recentCommandPins"), text("solid.fillet,solid.extrude,solid.chamfer"));
+  from.setValue(text("recentCommands"), QStringList{text("solid.extrude"), text("solid.shell")});
+  from.setValue(text("recentCommandCounts/solid.extrude"), 3);
   from.setValue(text("textures/folders"), QStringList{text("/a"), text("/b")});
   from.setValue(text("recentFiles"), text("/designs/one.mitcad"));
   from.setValue(text("chat/always/test-agent"), text("edit"));
@@ -103,13 +114,15 @@ void roundTripTests(const QString& folder) {
   int count = 0;
   CHECK(writeSettingsFile(from, {text("preferences"), text("shortcuts"), text("pins")}, path, &error, &count));
   CHECK(error.isEmpty());
-  CHECK(count == 4);
+  CHECK(count == 5);
   const QByteArray bytes = readBytes(path);
   CHECK(!bytes.contains('\r'));
   CHECK(bytes.contains("[MitCadSettings]"));
   CHECK(!bytes.contains("recentFiles"));
   CHECK(!bytes.contains("always"));
   CHECK(!bytes.contains("textures"));
+  CHECK(!bytes.contains("solid.shell"));
+  CHECK(!bytes.contains("recentCommandCounts"));
 
   const SettingsFileContents read = readSettingsFile(path);
   CHECK(read.problem == SettingsFileContents::Problem::None);
@@ -120,8 +133,10 @@ void roundTripTests(const QString& folder) {
   CHECK(read.values.value(text("autosave/minutes")).toInt() == 7);
   CHECK(read.values.value(text("shortcuts/view.iso")).toString() == text("Shift+F8"));
   CHECK(read.values.value(text("navigationBarPins")).toString() == text("solid.parameters,inspect.measure"));
+  CHECK(read.values.value(text("recentCommandPins")).toString() == text("solid.fillet,solid.extrude,solid.chamfer"));
+  CHECK(!read.values.contains(text("recentCommands")));
   CHECK(read.count(text("preferences")) == 2);
-  CHECK(read.count(text("pins")) == 1);
+  CHECK(read.count(text("pins")) == 2);
 
   // Written again over the same file: replaced, not merged.
   CHECK(writeSettingsFile(from, {text("shortcuts")}, path, &error, &count));
@@ -238,6 +253,10 @@ void dockLayoutTests(const QString& folder) {
   CHECK(settingsGroupOf(text("projects/panelTopBar")) == text("layout"));
   CHECK(settingsGroupOf(text("projects/panel")) == text("layout"));
   CHECK(settingsGroupOf(text("dockLayout/browserDock/area")) == text("layout"));
+  // View › Panels › Timeline's choice (mitcad#3663).
+  CHECK(settingsGroupOf(text("view/timelineHidden")) == text("layout"));
+  // The command search's dragged width (mitcad#4112).
+  CHECK(settingsGroupOf(text("commandSearch/width")) == text("layout"));
   CHECK(settingsGroupOf(text("dockLayout/")).isEmpty());
   CHECK(settingsGroupOf(text("dockState/state")).isEmpty());
   CHECK(settingsGroupOf(text("dockState/floating/chatDock/screen")).isEmpty());
@@ -257,6 +276,7 @@ void dockLayoutTests(const QString& folder) {
   from.setValue(text("dockLayout/timelineDock/area"), text("bottom"));
   from.setValue(text("dockLayout/timelineDock/position"), 0);
   from.setValue(text("dockLayout/timelineDock/shown"), false);
+  from.setValue(text("view/timelineHidden"), true);
   from.setValue(text("dockState/state"), QByteArray("\x00\x00\x00\xff raw", 8));
   from.setValue(text("dockState/floating/chatDock/screen"), text("DISPLAY2"));
   from.setValue(text("mainWindow/geometry"), QByteArray("place"));
@@ -265,12 +285,12 @@ void dockLayoutTests(const QString& folder) {
   QString error;
   int count = 0;
   CHECK(writeSettingsFile(from, defaultSettingsGroups(), path, &error, &count));
-  CHECK(count == 10);
+  CHECK(count == 11);
   const QByteArray bytes = readBytes(path);
   CHECK(bytes.contains("[dockLayout]"));
   CHECK(!bytes.contains("dockState") && !bytes.contains("DISPLAY2") && !bytes.contains("mainWindow"));
   const SettingsFileContents read = readSettingsFile(path);
-  CHECK(read.count(text("layout")) == 9);
+  CHECK(read.count(text("layout")) == 10);
   CHECK(read.values.value(text("dockLayout/browserDock/area")).toString() == text("right"));
   CHECK(read.values.value(text("projects/panelTopBar")).toBool());
 
@@ -294,6 +314,7 @@ void dockLayoutTests(const QString& folder) {
   CHECK(to.value(text("projects/panel")).toBool());
   CHECK(to.value(text("dockLayout/browserDock/area")).toString() == text("right"));
   CHECK(!to.value(text("dockLayout/timelineDock/shown")).toBool());
+  CHECK(to.value(text("view/timelineHidden")).toBool());
   CHECK(!to.contains(text("dockLayout/chatDock/area")));
   // Taken by the next start's first window; the kept state as it was until
   // then.
@@ -315,11 +336,13 @@ void dockLayoutTests(const QString& folder) {
   kept.setValue(text("projects/cardWidth"), 300);
   kept.setValue(text("dockLayout/chatDock/area"), text("left"));
   kept.setValue(text("dockLayout/chatDock/shown"), true);
+  kept.setValue(text("view/timelineHidden"), true);
   const SettingsImportPlan olderPlan = planSettingsImport(fromOlder, fromOlder.groups, kept);
   CHECK(!settingsImportCarriesDockLayout(olderPlan));
   CHECK(!olderPlan.remove.contains(text("projects/panelTopBar")));
   CHECK(!olderPlan.remove.contains(text("dockLayout/chatDock/area")));
   CHECK(!olderPlan.remove.contains(text("dockLayout/chatDock/shown")));
+  CHECK(!olderPlan.remove.contains(text("view/timelineHidden")));
   // The group's other settings as before: back to their defaults.
   CHECK(olderPlan.remove.contains(text("projects/cardWidth")));
   applySettingsImport(kept, olderPlan);
@@ -328,6 +351,7 @@ void dockLayoutTests(const QString& folder) {
   CHECK(!kept.value(text("projects/panel")).toBool());
   CHECK(kept.value(text("projects/panelTopBar")).toBool());
   CHECK(kept.value(text("dockLayout/chatDock/area")).toString() == text("left"));
+  CHECK(kept.value(text("view/timelineHidden")).toBool());
   CHECK(!kept.contains(QLatin1String(kDockLayoutImportedKey)));
 }
 

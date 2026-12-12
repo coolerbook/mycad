@@ -76,7 +76,7 @@ const char* const kUsage = R"(usage:
       says why and the design is used as it was loaded.
   mitcad-cli run <script.json> [--open <file.mitcad>] [--save <out.mitcad>] [--json]
                  [--properties [--density G_PER_CM3]] [--timings]
-                 [--preview <command.json> <answer.json>]
+                 [--preview <command.json> <answer.json>] [--query <query.json> <answer.json>]
       Runs a script of JSON commands and expectations on a new document, or
       on an opened one, then prints the same report. A script is a JSON
       array of commands ({"cmd": ...}), expectations ({"expect": {...}}) and
@@ -90,6 +90,9 @@ const char* const kUsage = R"(usage:
       nothing committed, and writes its answer (status, bodies, a
       pattern's elements and element_points, ...) to <answer.json>; the
       preview is cleared before --save and the report.
+      --query asks the query in <query.json> (as the model's queries take
+      it, such as {"query": "profiles", "sketch": "F1"}) of the document
+      after the script and writes its answer to <answer.json>.
       --timings prints how long each step of the script took first,
       "Timing steps[i] <command>: <ms> ms", and adds the last recompute's
       times to the report.
@@ -371,6 +374,30 @@ const char* const kUsage = R"(usage:
       newer writes it as a format version newer than the reader knows.
       .serp files themselves are imported with import_file (run, or the
       application's File > Open and Import).
+  mitcad-cli import-sldprt <file.sldprt|file.sldasm> [--save <out.mitcad>] [--report <report.json>]
+                           [--configuration <name>] [--search <folder>] [--json] [--check]
+                           [--no-history]
+  mitcad-cli import-sldprt <file.sldasm> --list-files [--search <folder>]
+  mitcad-cli import-sldprt --write-test <folder>
+      Imports a .sldprt part's bodies (its active configuration, or the one
+      named) as a base feature with their colours, or a .sldasm assembly's
+      components: each part file in each configuration a component with its
+      bodies, sub-assemblies nested, each reference an occurrence placed as
+      the file places it (suppressed ones left out, hidden ones hidden).
+      Referenced files are found where the assembly saved them, beside it,
+      relative to it, by name in its folders and then in the --search
+      folder; a file not found is an empty component. No feature history.
+      Prints the import report: per part its configuration, where its
+      bodies are kept, each body built, valid, its volume and faces, and
+      the checks (every body built and valid, each body's box holding its
+      own geometry, each part within the box the assembly stores for it),
+      and the assembly's mates: one joint per pair of mated components
+      where their mates map, the others listed with why;
+      --check exits with 1 when a check fails. --list-files lists the
+      referenced files and how each is found, importing nothing.
+      --no-history imports the stored bodies only, without replaying a
+      part's feature history.
+      --write-test writes the reader's test files into a folder.
   mitcad-cli export <file.mitcad> <out> [--bodies <b>,...] [--schema ap214|ap242]
                     [--unit mm|cm|m|in|ft] [--refinement low|medium|high]
                     [--deviation MM --angle DEG] [--ascii]
@@ -408,14 +435,17 @@ const char* const kUsage = R"(usage:
       with a coordinate system's name or uid writes them in its frame
       (STEP, IGES, BRep, OBJ, STL, 3MF), --occurrence (Arm:1/Pin:2) only
       what that occurrence places.
-  mitcad-cli export-sketch <file.mitcad> <sketch> <out.dxf> [--unit mm|cm|m|in|ft] [--r12]
+  mitcad-cli export-sketch <file.mitcad> <sketch> <out.dxf|out.iges> [--unit mm|cm|m|in|ft] [--r12]
                            [--construction] [--no-points]
       Writes the geometry of a sketch (uid or name) to a DXF file (R2000,
       or R12 with --r12), in the design's length unit unless --unit says
       otherwise. Construction curves and center lines are left out unless
       --construction writes them, on the layer construction. The sketch's
       free-standing points are written as POINT entities on the layer
-      POINTS unless --no-points leaves them out.
+      POINTS unless --no-points leaves them out. An .igs or .iges file gets
+      the same curves as wire geometry in sketch coordinates (no points),
+      in the design's length unit (mm when it is none of mm, cm, m, in and
+      ft) unless --unit says otherwise.
   mitcad-cli export-flat <file.mitcad> <body> <out.dxf> [--unit mm|cm|m|in|ft]
                          [--back] [--tangents] [--r12]
       Writes the Flat Pattern of a sheet-metal body (uid or name) to a DXF
@@ -747,6 +777,10 @@ int info_or_run(const std::string& mode, const std::vector<std::string>& args) {
   // answer written to a file.
   std::string preview_command;
   std::string preview_answer;
+  // run --query (mitcad#3511): a query's answer after the script, written
+  // to a file (a sketch's regions, which a script's results do not print).
+  std::string query_request;
+  std::string query_answer;
   bool json = false;
   bool properties = false;
   bool timings = false;
@@ -778,6 +812,9 @@ int info_or_run(const std::string& mode, const std::vector<std::string>& args) {
     } else if (args[i] == "--preview" && i + 2 < args.size() && mode == "run") {
       preview_command = args[++i];
       preview_answer = args[++i];
+    } else if (args[i] == "--query" && i + 2 < args.size() && mode == "run") {
+      query_request = args[++i];
+      query_answer = args[++i];
     } else if (input.empty() && !args[i].empty() && args[i][0] != '-') {
       input = args[i];
     } else {
@@ -832,6 +869,21 @@ int info_or_run(const std::string& mode, const std::vector<std::string>& args) {
       out.close();
       if (!out) {
         return fail("cannot write " + preview_answer);
+      }
+    }
+    if (!query_request.empty()) {
+      // A query of the document after the script (and after the preview,
+      // which is cleared by then): its answer goes to the file.
+      std::string request;
+      if (!read_file(query_request, request)) {
+        return fail("cannot read " + query_request);
+      }
+      const std::string answer(document->query(request));
+      std::ofstream out(query_answer, std::ios::binary);
+      out << answer << "\n";
+      out.close();
+      if (!out) {
+        return fail("cannot write " + query_answer);
       }
     }
   }
@@ -1641,6 +1693,9 @@ int run(int argc, char* argv[]) {
     }
     if (mode == "serp-test-file") {
       return mitcad::cli::serp_test_file(args);
+    }
+    if (mode == "import-sldprt") {
+      return mitcad::cli::import_sldprt(args);
     }
     if (mode == "export") {
       return export_bodies(args);

@@ -35,13 +35,36 @@ QString label(const Choices& choices, const QString& value);
 // The same as the panel shows it, for a text the user reads (translated in
 // the context Choice, mitcad#2737: framework/Language.hpp, choiceText).
 QString shownLabel(const Choices& choices, const QString& value);
+// The choices with their labels as the panel shows a fixed list's
+// (choiceText), for a list of the command's own words that follows other
+// inputs (InputDef::withChoices): the panel shows such a list's labels as
+// they are given (mitcad#3938). Not for names the user gave.
+Choices shownChoices(Choices choices);
 QString number(double value);
 QString degrees(double radians);
 
 // --- References and selections
 
 QJsonArray refsOf(const Selection& items);
+// Items for a definition's profile references; a region of another
+// component's sketch at the occurrence its `link` saw it at (mitcad#3553).
 Selection profilesOf(const QJsonArray& refs);
+// Profile references for a definition (mitcad#3553): refsOf(), and for a
+// region of a sketch of another component than the feature's, the `link`
+// of the occurrence it was picked at (`source`; the sketch component's
+// first occurrence when the pick's does not place it) to where the
+// feature's component is seen (`target`: an edited feature's kept by
+// loadProfiles(); for an edited feature with its own component's profiles,
+// that sketch component's first occurrence; else, a new feature, the
+// active component's first occurrence).
+QJsonArray profileRefsOf(const Selection& items, const CommandState& state, const CommandContext& context);
+// Fills a profiles input from a definition's references (profilesOf()) and
+// keeps their links' target, or the sketch of unlinked ones, for
+// profileRefsOf().
+void loadProfiles(CommandState& state, const QString& key, const QJsonArray& refs);
+// The part of loadProfiles() that keeps the links' target, for an input
+// that holds other items beside the profiles.
+void keepProfileLinks(CommandState& state, const QJsonArray& refs);
 QJsonArray bodyUids(const Selection& items);
 Selection bodiesOf(const QJsonArray& uids);
 // Names of the items of one kind (faces, edges, sketch curves).
@@ -170,10 +193,13 @@ void linkObject(SelectionItem& item, const QJsonObject& links);
 // An edited feature's links: their target (where the links saw its
 // profiles) kept in the state for linksOccurrence(); nothing without links.
 void keepLinksTarget(CommandState& state, const QJsonObject& links);
-// Where the profiles are seen for a feature's links: an edited feature's
-// kept target while that occurrence places the profiles' sketch's
-// component (the session resets a profile's occurrence to the first one),
-// else profilesOccurrence().
+// Where the feature is seen for its objects' links: for profiles of another
+// component's sketch, where their links see the feature's component (the
+// active one's first occurrence for a new feature, an edited feature's kept
+// target; mitcad#3553, mitcad#3585); else an edited feature's kept target
+// while that occurrence places the profiles' sketch's component (the
+// session resets a profile's occurrence to the first one), else
+// profilesOccurrence().
 QString linksOccurrence(const Selection& profiles, const CommandState& state, const CommandContext& context);
 // The component an occurrence path ("O1/O4") places, "C0" for the root's
 // empty path; empty when the path leads nowhere.
@@ -185,11 +211,14 @@ QString occurrenceComponent(const QString& path, const CommandContext& context);
 // root's); empty for an origin plane, anything but a plane, or a plane the
 // model does not know.
 QString planeComponent(const SelectionItem& item, const CommandContext& context);
-// Why an extent's object or a start plane cannot be used by a feature of the
-// profiles' sketch's component: a construction plane of another component,
-// which the model reads only in its own component and no link carries (the
-// links carry bodies, `addObjectLink`); empty when it can be used.
-QString foreignPlane(const SelectionItem& item, const Selection& profiles, const CommandContext& context);
+// Why an extent's object or a start plane cannot be used by the feature: a
+// construction plane of another component than the feature's (its
+// profiles' sketch's, or, for profiles of another component's sketch, the
+// one their links lead to: mitcad#3553, mitcad#3585), which the model reads
+// only in its own component and no link carries (the links carry bodies,
+// `addObjectLink`); empty when it can be used.
+QString foreignPlane(const SelectionItem& item, const Selection& profiles, const CommandState& state,
+                     const CommandContext& context);
 // Why a point or a straight line picked as an extrusion's object or start
 // (mitcad#1329) cannot be used: it was picked in another occurrence than
 // `here`, where the profiles are seen, and no link carries one; empty when
@@ -471,5 +500,20 @@ SelectionItem axisItem(const QJsonValue& axis, const CommandContext& context);
 // Whether the panel can show a definition's axis (isShowable's, or one
 // single free edge).
 bool isShowableAxis(const QJsonValue& axis, const CommandContext& context);
+
+// --- Two-sided extents (mitcad#765, mitcad#3614)
+
+// Whether a stored extent side's distance is negative: a number, or a
+// parameter by its value (mm) in the `parameters` query. Extrude and
+// Surface Extrude keep a two-sided extent saved without `signed` that has
+// one unsigned on edit.
+bool negativeDistance(const QJsonObject& side, const CommandContext& context);
+
+// --- Saved Positions of an assembly (mitcad#3395)
+
+// The design's saved Positions as choices, in their order (the
+// `assembly_positions` query): each one's id as text and its name. None
+// when the design has none or cannot be read now.
+Choices savedPositionChoices(const CommandContext& context);
 
 } // namespace mitcad::cmd

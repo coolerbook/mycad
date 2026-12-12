@@ -12,7 +12,15 @@
 //!   captured positions, patterns of occurrences, BUILD's bound lengths
 //!   measured between them) and Component from
 //!   Bodies (whose component counts under `components`) are not
-//!   modelling features.
+//!   modelling features. Nor are patterns and mirrors of components
+//!   (Rectangular, Circular and Path Pattern and Mirror of occurrences,
+//!   mitcad#3657: the one way to repeat identical copies, in any owner)
+//!   and construction planes, axes and points (an assembly's datums,
+//!   mitcad#3657). The base feature that holds a linked design's bodies
+//!   (a linked component's, or a component of a design linked with its
+//!   components) is the link's, not a modelling feature of the owner: a
+//!   linked design whose root or sub-assembly has the Assembly policy
+//!   keeps that policy here.
 //! - Sketch attachment: a sketch whose plane is another owner's face or
 //!   plane (its `plane_link`) needs both its own owner's
 //!   `attach_to_others` and the other owner's `attachments_from_others`.
@@ -23,7 +31,8 @@
 //!   a side allows that side.
 //! - References: every other link to another owner's geometry (linked
 //!   projections, extrude objects, combine and split tools, sweep bodies,
-//!   construction planes on faces) needs the consumer owner's
+//!   construction planes on faces, sketch profiles of another owner's
+//!   sketch, mitcad#3553) needs the consumer owner's
 //!   `reference_others` and the source owner's `references_from_others`.
 //!   An unlinked projection keeps no link and is not a reference. Joints
 //!   and assembly constraints connect occurrences and are not governed by
@@ -40,7 +49,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::assembly::Assembly;
-use crate::features::{FeatureDef, FeatureEntry};
+use crate::features::{FeatureDef, FeatureEntry, PatternObjects};
 use crate::ids::{ComponentUid, FeatureUid, OccurrenceUid};
 use crate::links::{OccurrenceLink, OccurrenceLinkExt};
 
@@ -61,6 +70,81 @@ impl DesignPreset {
             "part" => Some(Self::Component),
             _ => None,
         }
+    }
+
+    /// Its id, as [`DesignPreset::from_id`] reads it (`part` for
+    /// Component).
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Hybrid => "hybrid",
+            Self::Assembly => "assembly",
+            Self::Component => "part",
+        }
+    }
+
+    /// The preset a design is, read from its root's policy and its
+    /// structure (mitcad#3547: the design lists' and the Browser Root's
+    /// icons), or None for a custom layout:
+    ///
+    /// - the root an Assembly: Assembly;
+    /// - the root a Component with no occurrence placed in it: Component
+    ///   (the Component preset's start since mitcad#3547);
+    /// - the root Hybrid with one component definition, a Component placed
+    ///   once directly in the root, and no feature of the root's own:
+    ///   Component (the layout new Component designs had before);
+    /// - else the root Hybrid: Hybrid.
+    ///
+    /// `components` are the definitions with their policies, `occurrences`
+    /// each occurrence's component and parent, `root_features` whether the
+    /// root owns a sketch or feature.
+    pub fn of_layout(
+        root: &Policy,
+        components: &[(ComponentUid, Policy)],
+        occurrences: &[(ComponentUid, ComponentUid)],
+        root_features: bool,
+    ) -> Option<Self> {
+        match root.preset_name()? {
+            "assembly" => Some(Self::Assembly),
+            "part" => occurrences
+                .iter()
+                .all(|(_, parent)| !parent.is_root())
+                .then_some(Self::Component),
+            _ => {
+                let legacy = !root_features
+                    && matches!((components, occurrences),
+                        ([(uid, policy)], [(component, parent)])
+                            if component == uid && parent.is_root() && *policy == Policy::PART);
+                Some(if legacy {
+                    Self::Component
+                } else {
+                    Self::Hybrid
+                })
+            }
+        }
+    }
+
+    /// [`DesignPreset::of_layout`] of a design's assembly and timeline.
+    pub fn of_design<'a>(
+        assembly: &Assembly,
+        features: impl IntoIterator<Item = &'a FeatureEntry>,
+    ) -> Option<Self> {
+        let components: Vec<(ComponentUid, Policy)> = assembly
+            .components
+            .iter()
+            .map(|c| (c.uid, c.policy))
+            .collect();
+        let occurrences: Vec<(ComponentUid, ComponentUid)> = assembly
+            .occurrences
+            .iter()
+            .map(|o| (o.component, o.parent))
+            .collect();
+        let root_features = features.into_iter().any(|f| f.component.is_root());
+        Self::of_layout(
+            &assembly.root_policy,
+            &components,
+            &occurrences,
+            root_features,
+        )
     }
 }
 
@@ -288,7 +372,51 @@ pub fn containment<P>(def: &FeatureDef<P>) -> Option<Setting> {
         | FeatureDef::PatternAtPoints(_)
         | FeatureDef::BoundLength(_)
         | FeatureDef::EdgeFrame(_) => None,
+        // An assembly's datums and its patterns of components (mitcad#3657),
+        // the base feature of a design linked with its components.
+        def if is_datum(def) || repeats_occurrences(def) => None,
+        FeatureDef::Base(base) if base.linked_tree => None,
         _ => Some(Setting::Features),
+    }
+}
+
+/// Whether a feature is a construction plane, axis or point: an assembly
+/// may hold them (mitcad#3657).
+pub(crate) fn is_datum<P>(def: &FeatureDef<P>) -> bool {
+    matches!(
+        def,
+        FeatureDef::ConstructionPlane(_)
+            | FeatureDef::ConstructionAxis(_)
+            | FeatureDef::ConstructionPoint(_)
+    )
+}
+
+/// Whether a feature is a Rectangular, Circular or Path Pattern or a
+/// Mirror of occurrences (mitcad#3111): it arranges components, as
+/// Pattern at Points does (mitcad#3657).
+fn repeats_occurrences<P>(def: &FeatureDef<P>) -> bool {
+    let objects = match def {
+        FeatureDef::RectangularPattern(d) => &d.objects,
+        FeatureDef::CircularPattern(d) => &d.objects,
+        FeatureDef::PathPattern(d) => &d.objects,
+        FeatureDef::Mirror(d) => &d.objects,
+        _ => return false,
+    };
+    matches!(objects, PatternObjects::Components { .. })
+}
+
+/// Whether a feature holds the bodies of a linked design in its owner: a
+/// linked component's base feature (its link's `feature`) or a base
+/// feature of a design linked with its components (mitcad#3657). It comes
+/// with the link, so the owner's containment does not govern it.
+fn holds_linked_bodies(assembly: &Assembly, entry: &FeatureEntry) -> bool {
+    match &entry.def {
+        FeatureDef::Base(base) if base.linked_tree => true,
+        FeatureDef::Base(_) => assembly
+            .component(entry.component)
+            .and_then(|c| c.link.as_ref())
+            .is_some_and(|link| link.feature == entry.uid),
+        _ => false,
     }
 }
 
@@ -303,6 +431,12 @@ enum LinkKind {
 /// workers leave it to the recompute, mitcad#842).
 pub(crate) fn links_other_components(def: &FeatureDef) -> bool {
     !links(def).is_empty()
+}
+
+/// Every link of a feature to other components' geometry, attachments and
+/// references alike (mitcad#3288: the Browser's geometry link markers).
+pub(crate) fn feature_links(def: &FeatureDef) -> Vec<&OccurrenceLink> {
+    links(def).into_iter().map(|(_, link)| link).collect()
 }
 
 /// The links of a feature to other components' geometry.
@@ -346,12 +480,17 @@ fn links(def: &FeatureDef) -> Vec<(LinkKind, &OccurrenceLink)> {
         FeatureDef::IsoparametricCurve(i) => i.links.values().collect(),
         // A Blend Curve from another component's edge (mitcad#3118).
         FeatureDef::BlendCurve(b) => b.links.values().collect(),
+        // A Curve on Face on another component's face, and its ends at what
+        // other components hold (mitcad#3532, mitcad#4183).
+        FeatureDef::CurveOnFace(c) => c.links.values().chain(c.datum_links.values()).collect(),
         // A Shaft Spline mating another component's spline (mitcad#2708).
         FeatureDef::ShaftSpline(s) => s.mate_link.iter().collect(),
         _ => Vec::new(),
     };
     let mut out: Vec<(LinkKind, &OccurrenceLink)> = references
         .into_iter()
+        // Sketch profiles of other components (mitcad#3553).
+        .chain(def.profile_links().into_iter().map(|(_, link)| link))
         .map(|link| (LinkKind::Reference, link))
         .collect();
     if let FeatureDef::Sketch(s) = def
@@ -365,10 +504,13 @@ fn links(def: &FeatureDef) -> Vec<(LinkKind, &OccurrenceLink)> {
 /// Whether a feature counts for an owner's first sketch: a sketch or a
 /// modelling feature before it makes a sketch not its first (mitcad#293).
 pub(crate) fn starts_owner<P>(def: &FeatureDef<P>) -> bool {
-    matches!(
-        containment(def),
-        Some(Setting::Sketches | Setting::Features)
-    )
+    // Construction geometry counts as before mitcad#3657, which only lets
+    // an assembly hold it.
+    is_datum(def)
+        || matches!(
+            containment(def),
+            Some(Setting::Sketches | Setting::Features)
+        )
 }
 
 /// The setting of `policy` that refuses one side of a link governed by
@@ -412,6 +554,7 @@ pub(crate) fn violations(
         }
         if let Some(setting) = containment(&f.def)
             && !own.allows(setting)
+            && !holds_linked_bodies(assembly, f)
         {
             out.push(Violation {
                 owner,

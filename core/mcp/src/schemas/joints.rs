@@ -168,6 +168,8 @@ pub(super) fn spec(name: &str) -> Option<Value> {
                 "slide_axis": slide_axis(),
                 "a": origin("The first origin (the occurrence that moves)"),
                 "b": origin("The second origin"),
+                "x_offset": value_input("An offset along the joint's x axis as angle turns it"),
+                "y_offset": value_input("An offset along the joint's y axis as angle turns it"),
                 "offset": value_input("An offset along the joint's z axis"),
                 "angle": value_input("An angle about the joint's z axis"),
                 "flip": flag(false, "Flips the joint's z axis"),
@@ -196,7 +198,9 @@ pub(super) fn spec(name: &str) -> Option<Value> {
                 "limits": limits(),
                 "position": position(),
                 "name": text("Its name"),
-                "component": component()
+                "component": component(),
+                "slide_direction": origin("A slider's line: a straight edge, a sketch line or an axis whose direction the slide_axis is turned along"),
+                "slide_reverse": flag(false, "Slides the other way along slide_direction")
             },
             "required": ["kind", "a", "b"],
             "examples": [{"cmd": "add_as_built_joint", "kind": "revolute", "a": "Arm:1", "b": "Base:1", "origin": {"occurrence": "Arm:1", "geometry": "z"}}]
@@ -204,7 +208,7 @@ pub(super) fn spec(name: &str) -> Option<Value> {
         "add_rigid_group" => json!({
             "description": "Adds a rigid group: occurrences that move as one. Result: uid, name.",
             "properties": {
-                "occurrences": ids("The occurrences (uids or names), placed in the group's component"),
+                "occurrences": ids("The occurrences (uids or names, or paths from the group's component): those placed in it, or parts of one Flexible placement in it"),
                 "name": text("Its name"),
                 "component": component()
             },
@@ -228,9 +232,12 @@ pub(super) fn spec(name: &str) -> Option<Value> {
                 "occurrence": text("The occurrence: a path from the root (\"O1/O3\", \"Hinge:1/Arm:1\") or a uid or name"),
                 "point": vec3("The point dragged, on the occurrence; its origin when left out"),
                 "from": vec3("Where the contact sets are checked from: the last joint_drag answer's reached of the same drag; the point when left out"),
-                "target": vec3("Where the point is dragged to")
+                "target": vec3("Where the point is dragged to; give target or ray, not both"),
+                "ray": {"type": "object", "description": "The pointer's ray instead of target, in the occurrence's parent's coordinates: the point goes where the joints let it lie nearest the ray",
+                        "properties": {"origin": vec3("A point of the ray"), "direction": vec3("Its direction")},
+                        "required": ["origin", "direction"], "additionalProperties": false}
             },
-            "required": ["occurrence", "target"],
+            "required": ["occurrence"],
             "examples": [{"cmd": "drag_occurrence", "occurrence": "Arm:1", "point": [50, 0, 0], "target": [40, 30, 0]}]
         }),
         "add_constraint_set" => json!({
@@ -278,14 +285,16 @@ pub(super) fn spec(name: &str) -> Option<Value> {
                 "first": pair_part("gear"),
                 "second": pair_part("gear"),
                 "component": component(),
-                "names": names()
+                "names": names(),
+                "mesh_angle": value_input("A crown gear pair's (the first a crown gear): the direction of its pinion along the crown's radius, the gear_pair candidate's mesh_angle")
             },
             "required": ["first", "second"],
             "examples": [{"cmd": "add_gear_pair",
                           "first": {"kind": "spur", "module": 1, "teeth": 20, "face_width": 8, "operation": "new_body"},
                           "second": {"kind": "spur", "module": 1, "teeth": 40, "face_width": 8, "operation": "new_body"},
                           "names": ["Pinion", "Wheel"]}],
-            "restrictions": ["The second gear must not have a mesh_with of its own: it gets the first's."]
+            "restrictions": ["The second gear must not have a mesh_with of its own: it gets the first's.",
+                             "mesh_angle only when the first is a crown gear; its pinion then has no at of its own."]
         }),
         "add_belt_drive" => json!({
             "description": "Adds two pulleys in one undo step; when either is refused, neither. Result: uids, names.",
@@ -293,12 +302,14 @@ pub(super) fn spec(name: &str) -> Option<Value> {
                 "first": pair_part("pulley"),
                 "second": pair_part("pulley"),
                 "component": component(),
-                "names": names()
+                "names": names(),
+                "mesh_angle": value_input("Not for pulleys (refused): a crown gear pair's field, shared with add_gear_pair")
             },
             "required": ["first", "second"],
             "examples": [{"cmd": "add_belt_drive",
                           "first": {"kind": "toothed", "profile": "gt2_2mm", "teeth": 20, "belt_width": 6, "operation": "new_body"},
-                          "second": {"kind": "toothed", "profile": "gt2_2mm", "teeth": 40, "belt_width": 6, "center": [60, 0], "operation": "new_body"}}]
+                          "second": {"kind": "toothed", "profile": "gt2_2mm", "teeth": 40, "belt_width": 6, "center": [60, 0], "operation": "new_body"}}],
+            "restrictions": ["mesh_angle is refused: a belt drive's pulleys take no mesh angle."]
         }),
         "add_motion_study" => json!({
             "description": "Adds a motion study: joints' motions keyed at steps. Result: name.",

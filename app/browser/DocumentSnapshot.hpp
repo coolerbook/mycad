@@ -14,6 +14,7 @@
 
 #include "../framework/Command.hpp"
 #include "../framework/NoticeLevel.hpp"
+#include "../sketch/SketchLengthText.hpp"
 
 namespace mitcad {
 
@@ -21,6 +22,17 @@ namespace mitcad {
 // structure, read once per change from the model's queries (timeline,
 // components, bodies, profiles, document).
 struct DocumentSnapshot {
+  // A feature's direct reference to another component's geometry
+  // (mitcad#3288: the timeline's `geometry_links`): the feature whose
+  // geometry it uses, the occurrence paths of that geometry (`source`) and
+  // of the using feature's component (`target`), "" for the root, and the
+  // body the geometry is on when the reference names it.
+  struct GeometryLink {
+    QString feature;
+    QString source;
+    QString target;
+    QString body;
+  };
   struct Feature {
     QString uid;
     QString name;
@@ -79,6 +91,9 @@ struct DocumentSnapshot {
     // `acknowledged`): still `warning` in status and level, but shown as
     // ok (not yellow, not in the badge's count) while it reads the same.
     bool acknowledged = false;
+    // Its direct references to other components' geometry (mitcad#3288):
+    // the Browser marks its rows and the used features' rows.
+    QVector<GeometryLink> geometryLinks;
 
     // Whether it has something to tell as information: an import note, or
     // infos of a feature that built (mitcad#1106: a fillet built 0.1 %
@@ -96,12 +111,14 @@ struct DocumentSnapshot {
     // A feature whose output is a 3D curve that paths, Project and the view
     // take: an Intersection Curve (mitcad#1405), a Helix Curve
     // (mitcad#1777), an Isoparametric Curve (mitcad#2522), a Blend Curve
-    // (mitcad#3116), a Reference Edges (mitcad#3200) or a 3D Equation
-    // Curve (mitcad#3222).
+    // (mitcad#3116), a Reference Edges (mitcad#3200), a 3D Equation
+    // Curve (mitcad#3222), a Composite Curve (mitcad#3866) or a Curve
+    // Through Points (mitcad#4130).
     static bool makesCurve(const QString& featureType) {
       return featureType == QStringLiteral("intersection_curve") || featureType == QStringLiteral("helix_curve") ||
              featureType == QStringLiteral("isoparametric_curve") || featureType == QStringLiteral("blend_curve") ||
-             featureType == QStringLiteral("reference_edges") || featureType == QStringLiteral("equation_curve");
+             featureType == QStringLiteral("reference_edges") || featureType == QStringLiteral("equation_curve") ||
+             featureType == QStringLiteral("composite_curve") || featureType == QStringLiteral("curve_through_points");
     }
     bool makesCurve() const { return makesCurve(type); }
     // Construction planes, axes and points, the curve features
@@ -161,10 +178,25 @@ struct DocumentSnapshot {
     // Machined by cuts made in an assembly (mitcad#2131): what the row and
     // the selection card say of it; empty when it is not.
     QString machinedNote;
+    // A copy a pattern of components made (mitcad#3657): the pattern's
+    // uid, for Release from Pattern; empty for any other occurrence.
+    QString pattern;
+    // Its Assembly Pose for this session (mitcad#3494, the tree's
+    // `assembly_pose`): on, posed (a pose is kept for it) and joined
+    // (joints, constraints or a rigid group hold it). Off, not posed and
+    // not joined when the model leaves it out.
+    bool assemblyPoseOn = false;
+    bool posed = false;
+    bool joined = false;
   };
   struct Component {
     QString uid;
     QString name;
+    // The text formula its name follows (mitcad#3861, the `components`
+    // query's `name_formula`), empty for a literal name, and why the name
+    // is not its value now (translated; empty: it is).
+    QString nameFormula;
+    QString nameProblem;
     QStringList bodies; // at the marker
     bool linked = false;
     // Inserted from a library (its record, mitcad#64): it may have options
@@ -214,10 +246,21 @@ struct DocumentSnapshot {
     // `components` query's `color`): 0 to 7, -1 for the automatic one
     // (ComponentColors.hpp).
     int color = -1;
+    // Its design policy (mitcad#4042, the `components` query's `policy`):
+    // whether the answer had one, its preset ("hybrid", "part",
+    // "assembly"; empty for settings that are no preset) and the settings
+    // it does not allow, by their keys in the model's order.
+    bool policyKnown = false;
+    QString policyPreset;
+    QStringList policyOff;
   };
   struct Body {
     QString uid;
     QString name;
+    // Its name's text formula and why the name is not its value now, as a
+    // component's (mitcad#3861).
+    QString nameFormula;
+    QString nameProblem;
     QString component;
     bool visible = true;
     bool transparent = false; // drawn see-through (mitcad#1093)
@@ -268,6 +311,10 @@ struct DocumentSnapshot {
   QVector<Group> groups;
   QVector<Component> components; // the root first
   QString activeComponent = QStringLiteral("C0");
+  // The preset the design is by its root's policy and structure
+  // (mitcad#3547: the `components` query's `design_preset`, the Browser
+  // Root's icon): hybrid, assembly, part, or "" for a custom layout.
+  QString designPreset;
   QVector<Occurrence> occurrences; // placed in the root
   QHash<QString, Body> bodies;
   QString lengthUnit = QStringLiteral("mm");
@@ -278,6 +325,11 @@ struct DocumentSnapshot {
   // Sketch length decimal places; 4 for a unit without a choice).
   int sketchLengthDecimals = 4;
   QHash<QString, int> sketchLengthDecimalsByUnit;
+  // How sketch readouts show lengths and angles (mitcad#3618: the places
+  // above with the trailing-zero choice, the angles' places and theirs),
+  // and the `units` answer they were read from.
+  sketch::SketchNumberStyles sketchNumbers;
+  QJsonObject units;
   // Shown sketches and construction features, by uid: the model's `visible`
   // (what the user set, else a sketch while no feature uses it and
   // construction geometry always).
@@ -298,6 +350,10 @@ struct DocumentSnapshot {
   // `contact_sets` queries' entries.
   QJsonArray motionStudies;
   QJsonArray contactSets;
+  // Saved Positions of the assembly (mitcad#3705, the Browser's Positions
+  // folder): the `assembly_positions` query's `positions` (id, name,
+  // joints, parameters, users), in the order they were captured.
+  QJsonArray assemblyPositions;
   // Measurement objects (mitcad#649): the `measurements` query's entries
   // (name, kind, colour, light bulb, picks, and their value and drawing at
   // the marker or why they cannot be measured there).
@@ -353,6 +409,11 @@ struct DocumentSnapshot {
   // operation's setup).
   QJsonArray camSetups;
   QJsonArray camMachines;
+  // The design's tools whose machine's crib has other values (Tool
+  // Library…'s "crib changed"), by machine id: set by the window, which
+  // reads the crib files only when the design's machines change or a
+  // library window closes, not on every edit.
+  QHash<QString, QList<int>> camCribChanged;
   QJsonObject camSetup(int id) const;
   QJsonObject camOperation(int id, QJsonObject* setup = nullptr) const;
   // Saved in the document (P9): the root's Origin folder shown, and what
@@ -370,6 +431,12 @@ struct DocumentSnapshot {
   // isolation, not only reached through a parent, a child or a body
   // (mitcad#3243: its Browser row's isolated marker). False for the root.
   static bool isolationTargets(const Selection& isolation, const QString& occurrence);
+  // Whether the body `body` (its uid) in `occurrence` ("" the root's) is
+  // itself an item of the isolation, by its exact uid and occurrence path
+  // (mitcad#3604: its Browser row's isolated marker): not a body shown only
+  // because its occurrence or one around it is isolated, nor the same body
+  // in another placement.
+  static bool isolationTargetsBody(const Selection& isolation, const QString& body, const QString& occurrence);
   // Saved in the document too (mitcad#3244, the `document` query's
   // display.unselectable): the bodies (kind Body, owner the body's uid) and
   // sketches (kind Sketch, owner the sketch's uid) whose Selectable is off,
@@ -383,6 +450,12 @@ struct DocumentSnapshot {
   static bool unselectableHas(const Selection& unselectable, const QString& owner, const QString& occurrence);
   // Whether the occurrence (a path, not the root) is one left out whole.
   static bool unselectableOccurrence(const Selection& unselectable, const QString& occurrence);
+  // The Browser's marker slots before every Classic eye (mitcad#3243,
+  // mitcad#3244, mitcad#3604): 0 while nothing is isolated or unselectable,
+  // 1 while anything is, 2 while an item of the isolation (a body in its
+  // occurrence, or an occurrence) is also unselectable, so that its row
+  // shows both markers and the eyes stay in line.
+  static int markerSlots(const Selection& isolation, const Selection& unselectable);
   // View › Show of the whole design (mitcad#1287): the kinds shown, from the
   // `document` query's display.show (everything while it has none). The
   // light bulbs (featureShown, originShown) stay as they are.
@@ -397,7 +470,9 @@ struct DocumentSnapshot {
   // leaves a hidden Bodies folder's bodies out of the `instances` query
   // itself, the application leaves a hidden Annotations folder's
   // annotations out of the view (annotationsShown).
-  enum class Folder { Bodies, Sketches, Construction, Annotations };
+  // Origins (mitcad#3997): a component's origin and joint origins (a
+  // library component's mount frames), hidden for it alone.
+  enum class Folder { Bodies, Sketches, Construction, Annotations, Origins };
   // The folders hidden, by component uid; a component with none hidden has
   // no entry.
   QHash<QString, QVector<Folder>> hiddenFolders;
@@ -406,7 +481,7 @@ struct DocumentSnapshot {
     return !hiddenFolders.value(component).contains(folder);
   }
   // The model's name of a folder: bodies, sketches, construction,
-  // annotations.
+  // annotations, origins.
   static QString folderKey(Folder folder);
   // Whether the root's Annotations folder is shown by its eye (mitcad#2041):
   // hidden, the view draws none of the design's annotations and none can be

@@ -67,7 +67,8 @@ int drawingToolsTests() {
                               QStringLiteral("Surface Finish"), QStringLiteral("Hole Table"),
                               QStringLiteral("Bill of Materials"), QStringLiteral("Bend Table"),
                               QStringLiteral("Balloon"),
-                              QStringLiteral("Weld Symbol"), QStringLiteral("Propose Welds")}));
+                              QStringLiteral("Weld Symbol"), QStringLiteral("Propose Welds"),
+                              QStringLiteral("Edge Break Symbol")}));
   // The annotations' and the tables' tools pick on views (the model says
   // what) or take a view, and show their icons only; the views' tools
   // their names too.
@@ -86,10 +87,11 @@ int drawingToolsTests() {
   // Symbols, Tables, each with its caption; Geometry with Line, Arc, Center
   // Pattern and Edge Extension (mitcad#729); Dimensions with Model Items
   // (mitcad#1406); Text with Hole Callout after Note (mitcad#2054); Symbols
-  // with Weld Symbol and Propose Welds (mitcad#2350); Tables with Bend
-  // Table (mitcad#3124); Geometry with Hatch (mitcad#3323).
+  // with Weld Symbol and Propose Welds (mitcad#2350) and Edge Break Symbol
+  // (mitcad#3793); Tables with Bend Table (mitcad#3124); Geometry with
+  // Hatch (mitcad#3323).
   CHECK(groups.count(0) == 6 && groups.count(1) == 7 && groups.count(2) == 4 && groups.count(3) == 3 &&
-        groups.count(4) == 5 && groups.count(5) == 4);
+        groups.count(4) == 6 && groups.count(5) == 4);
   CHECK(toolGroupName(0) == QStringLiteral("Create") && toolGroupName(1) == QStringLiteral("Geometry") &&
         toolGroupName(2) == QStringLiteral("Dimensions") && toolGroupName(3) == QStringLiteral("Text") &&
         toolGroupName(4) == QStringLiteral("Symbols") && toolGroupName(5) == QStringLiteral("Tables"));
@@ -410,7 +412,25 @@ int drawingToolsTests() {
   camera.camera = QJsonObject{{QStringLiteral("toward_eye"), QJsonArray{0.0, -1.0, 0.0}},
                               {QStringLiteral("up"), QJsonArray{0.0, 0.0, 1.0}}};
   command = base->command(QStringLiteral("D1"), 0, camera, current);
-  CHECK(command.value(QStringLiteral("direction")).toObject() == camera.camera);
+  // As the camera (mitcad#3661): the model turns it into the view's frame.
+  CHECK(command.value(QStringLiteral("camera")).toObject() == camera.camera);
+  CHECK(!command.contains(QStringLiteral("direction")));
+  // Orient In (mitcad#3661): a single component or subassembly in its own
+  // axes by default, or the assembly's; any other Shows sends no frame.
+  CHECK(!command.contains(QStringLiteral("frame")));
+  const QHash<QString, QString> one{{QStringLiteral("subject"), QStringLiteral("occurrence:O2")}};
+  command = base->command(QStringLiteral("D1"), 0, picks(0, {QPointF(10, 20)}), one);
+  CHECK(command.value(QStringLiteral("frame")).toString() == QStringLiteral("component"));
+  QHash<QString, QString> inAssembly = one;
+  inAssembly.insert(QStringLiteral("frame"), QStringLiteral("assembly"));
+  command = base->command(QStringLiteral("D1"), 0, picks(0, {QPointF(10, 20)}), inAssembly);
+  CHECK(command.value(QStringLiteral("frame")).toString() == QStringLiteral("assembly"));
+  QStringList optionIds;
+  for (const ToolOption& option : base->options) {
+    optionIds << option.id;
+  }
+  CHECK(optionIds.indexOf(QStringLiteral("frame")) == optionIds.indexOf(QStringLiteral("direction")) + 1);
+  CHECK(frameChoices().size() == 2 && frameChoices().first().first == QStringLiteral("component"));
   QStringList directions;
   for (const ToolOption& option : base->options) {
     if (option.id == QStringLiteral("direction")) {
@@ -441,6 +461,18 @@ int drawingToolsTests() {
                          {{QStringLiteral("bounded"), QStringLiteral("true")}})
             .value(QStringLiteral("bounded"))
             .toBool());
+  // A section view, removed, unless chosen otherwise (mitcad#3892); a
+  // revolved section is a cross-section.
+  CHECK(command.value(QStringLiteral("section_type")).toString() == QStringLiteral("view"));
+  CHECK(command.value(QStringLiteral("placement")).toString() == QStringLiteral("removed"));
+  command = section->command(QStringLiteral("D1"), 0, picks(1, {QPointF(85, 105), QPointF(85, 135)}),
+                             {{QStringLiteral("section_type"), QStringLiteral("cross_section")}});
+  CHECK(command.value(QStringLiteral("section_type")).toString() == QStringLiteral("cross_section"));
+  CHECK(command.value(QStringLiteral("placement")).toString() == QStringLiteral("removed"));
+  command = section->command(QStringLiteral("D1"), 0, picks(1, {QPointF(85, 105), QPointF(85, 135)}),
+                             {{QStringLiteral("placement"), QStringLiteral("revolved")}});
+  CHECK(command.value(QStringLiteral("section_type")).toString() == QStringLiteral("cross_section"));
+  CHECK(command.value(QStringLiteral("placement")).toString() == QStringLiteral("revolved"));
   CHECK(section->command(QStringLiteral("D1"), 0, picks(1, {QPointF(85, 105)}), none).isEmpty());
   command = section->command(QStringLiteral("D1"), 0, picks(1, {QPointF(0, 0), QPointF(0, 9), QPointF(200, 50)}),
                              {{QStringLiteral("letter"), QStringLiteral(" K ")}, {QStringLiteral("flip"), QStringLiteral("true")}});
@@ -483,6 +515,11 @@ int drawingToolsTests() {
   CHECK(command.value(QStringLiteral("hatch")) == QJsonValue(false));
   command = viewEdit(QStringLiteral("D1"), 3, QStringLiteral("flip"), QStringLiteral("true"), style);
   CHECK(command.value(QStringLiteral("flip")) == QJsonValue(true));
+  // Its type and placement (mitcad#3892), as the model's names.
+  command = viewEdit(QStringLiteral("D1"), 3, QStringLiteral("section_type"), QStringLiteral("cross_section"), style);
+  CHECK(command.value(QStringLiteral("section_type")).toString() == QStringLiteral("cross_section"));
+  command = viewEdit(QStringLiteral("D1"), 3, QStringLiteral("placement"), QStringLiteral("revolved"), style);
+  CHECK(command.value(QStringLiteral("placement")).toString() == QStringLiteral("revolved"));
   // A Flat Pattern view's bend notes (mitcad#2280).
   command = viewEdit(QStringLiteral("D1"), 5, QStringLiteral("bend_notes"), QStringLiteral("false"), style);
   CHECK(command.value(QStringLiteral("bend_notes")) == QJsonValue(false));
@@ -885,6 +922,13 @@ int drawingToolsTests() {
   command = drawingDefaultsEdit(QStringLiteral("D1"), QStringLiteral("standard"), QStringLiteral("asme"));
   CHECK(command.value(QStringLiteral("standard")).toString() == QStringLiteral("asme"));
   CHECK(drawingDefaultsEdit(QStringLiteral("D1"), QStringLiteral("standard"), QStringLiteral("din")).isEmpty());
+  // The drawing's Decimal Separator (mitcad#4118).
+  command = drawingDefaultsEdit(QStringLiteral("D1"), QStringLiteral("decimal_separator"), QStringLiteral("comma"));
+  CHECK(command.value(QStringLiteral("cmd")).toString() == QStringLiteral("edit_drawing"));
+  CHECK(command.value(QStringLiteral("decimal_separator")).toString() == QStringLiteral("comma"));
+  command = drawingDefaultsEdit(QStringLiteral("D1"), QStringLiteral("decimal_separator"), QStringLiteral("point"));
+  CHECK(command.value(QStringLiteral("decimal_separator")).toString() == QStringLiteral("point"));
+  CHECK(drawingDefaultsEdit(QStringLiteral("D1"), QStringLiteral("decimal_separator"), QStringLiteral("space")).isEmpty());
   // Width and Pattern, two choices that combine (mitcad#1447); Extra Thick
   // right after Thick (mitcad#1402).
   CHECK(widthChoices().size() == 3 && widthChoices().first().first == QStringLiteral("thin"));

@@ -19,6 +19,9 @@ use crate::features::OccurrencePath;
 use crate::ids::BodyUid;
 use crate::topo::{EdgeName, FaceName};
 
+// Edge break symbols (ISO 13715, mitcad#3793), with the annotations.
+pub use super::edge_break_def::{EdgeBreak, EdgeDeviation, MAX_EDGE_BREAK};
+
 /// The most circles a centre pattern marks (mitcad#729).
 pub const MAX_PATTERN: usize = 256;
 /// The largest letters a drawing takes, paper mm (mitcad#729).
@@ -85,10 +88,15 @@ pub enum AnnotationType {
     /// they are made in with their numbers, directions, angles and radii
     /// (mitcad#3124).
     BendTable,
+    /// An edge break symbol (ISO 13715, mitcad#3793): an arrow to an edge
+    /// or a corner, its reference line with the symbol on it and the
+    /// type and limits of the edge's undefined shape beside it
+    /// ([`EdgeBreak`]).
+    EdgeBreak,
 }
 
 impl AnnotationType {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::Linear,
         Self::Angle,
         Self::Radius,
@@ -108,6 +116,7 @@ impl AnnotationType {
         Self::HoleCallout,
         Self::Weld,
         Self::BendTable,
+        Self::EdgeBreak,
     ];
 
     /// Its name in commands and files.
@@ -132,6 +141,7 @@ impl AnnotationType {
             Self::HoleCallout => "hole_callout",
             Self::Weld => "weld",
             Self::BendTable => "bend_table",
+            Self::EdgeBreak => "edge_break",
         }
     }
 
@@ -170,6 +180,12 @@ impl AnnotationType {
                 self,
                 Self::HoleCallout | Self::CenterMark | Self::Centerline | Self::CenterPattern
             )
+    }
+
+    /// Whether its arrows go inside or outside by choice (mitcad#4120): a
+    /// linear (an aligned one too), a diameter or an angle dimension.
+    pub fn takes_arrows(self) -> bool {
+        matches!(self, Self::Linear | Self::Diameter | Self::Angle)
     }
 
     /// The kind of #702's dimensions whose words it takes: its prefix (Ø,
@@ -213,6 +229,7 @@ impl AnnotationType {
                 | Self::HoleCallout
                 | Self::Weld
                 | Self::BendTable
+                | Self::EdgeBreak
         )
     }
 }
@@ -274,6 +291,13 @@ pub enum Drawn {
     /// The line of the centreline annotation `centerline` of the same
     /// view; the pick its first.
     Centerline { centerline: u32 },
+    /// The point where the two lines of the edge extension annotation
+    /// `extension` of the same view cross (mitcad#4117): the theoretical
+    /// sharp corner of its two straight edges, a corner rounded or
+    /// chamfered away, picked as a point; the pick its first edge. Found
+    /// again on every draw from the extension's edges, so it follows the
+    /// model.
+    EdgeExtension { extension: u32 },
 }
 
 /// Which line of a centre mark, from the circle's centre: toward the
@@ -358,7 +382,11 @@ pub struct ViewPick {
     /// (mitcad#1361), in the face's own coordinates as `on_face`: the pick
     /// is then the piece of the cut line under it (the cut edges joined end
     /// to end that it lies on), not the line across the face's gaps; its
-    /// `point` that piece's start, end or middle.
+    /// `point` that piece's start, end or middle. On a round face the
+    /// section's plane cuts along its axis (mitcad#4047: a cross hole), a
+    /// point of one of its two cut lines in the face's own coordinates: mm
+    /// along its axis from its axis point, and its angle round the axis in
+    /// radians from the first of [`face_axes`]`(axis)` towards the second.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub on_cut: Option<[f64; 2]>,
     /// A centre line or a centre pattern's circle the view draws for this
@@ -435,6 +463,16 @@ impl ViewPick {
                 return Err("a bend line is picked alone: no edge or face with it".to_owned());
             }
             return Ok(());
+        }
+        // Where an edge extension's lines cross (mitcad#4117) is a point
+        // of its own, not of its first edge.
+        if matches!(self.drawn, Some(Drawn::EdgeExtension { .. }))
+            && (self.point.is_some() || self.on_face.is_some() || self.on_cut.is_some())
+        {
+            return Err(
+                "where an edge extension's lines cross is picked by its first edge alone"
+                    .to_owned(),
+            );
         }
         if self.drawn.is_some()
             && (self.point.is_some() || self.on_face.is_some() || self.on_cut.is_some())
@@ -558,7 +596,7 @@ pub enum FinishProcess {
 }
 
 /// A surface finish symbol's requirements: the process and the text over
-/// it (`Ra 1.6`).
+/// it (`Ra 1.6`); how it turns on the sheet (mitcad#4170).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SurfaceFinish {
@@ -566,10 +604,49 @@ pub struct SurfaceFinish {
     pub process: FinishProcess,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// Its turn on the sheet, degrees counter-clockwise from upright
+    /// (mitcad#4170): its own, over standing square to its pick (`stand`).
+    /// None: square to its pick where it stands so, else upright.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotation: Option<f64>,
+    /// The side of its pick it stands on, square to the pick at its tip
+    /// (mitcad#4170): set when it is added on a view (the side away from
+    /// the material), and when its pick changes. None (a finish of an
+    /// older file, one on the sheet, one on a point): upright.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stand: Option<FinishSide>,
 }
 
 fn is_any(process: &FinishProcess) -> bool {
     *process == FinishProcess::Any
+}
+
+/// Which side of its pick a surface finish symbol stands on, square to
+/// it (mitcad#4170): left or right of the pick's own direction at its tip
+/// (an edge's from its start to its end, a circle's counter-clockwise, a
+/// round face's outline along its axis), as its view shows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FinishSide {
+    Left,
+    Right,
+}
+
+impl SurfaceFinish {
+    /// Why it cannot be so, if it cannot: its rotation a number of
+    /// degrees, one turn either way at most.
+    pub fn check(&self) -> Result<(), String> {
+        if let Some(rotation) = self.rotation
+            && !(rotation.is_finite() && rotation.abs() <= 360.0)
+        {
+            return Err(
+                "a surface finish symbol turns by a number of degrees, at most a whole turn \
+                 either way"
+                    .to_owned(),
+            );
+        }
+        Ok(())
+    }
 }
 
 // --- Weld symbols (mitcad#2350) ---------------------------------------------
@@ -1024,16 +1101,19 @@ pub struct ViewAnnotation {
     /// rotated. None: along the view's x or y.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub turn: Option<f64>,
-    /// Where a datum label's triangle or a frame's arrow sits along its
-    /// pick (mitcad#1295), or a note's or a balloon's arrow once its tip
-    /// was dragged (mitcad#3186): the fraction of the way from the pick's start,
+    /// Where a datum label's triangle, a frame's arrow or a surface
+    /// finish's tip (mitcad#4109) sits along its pick (mitcad#1295), or a
+    /// note's or a balloon's arrow once its tip was dragged (mitcad#3186):
+    /// the fraction of the way from the pick's start,
     /// by its own direction (an edge from its start to its end, an arc
     /// from its first end to its second, a round face along its axis), 0
     /// to 1; so it keeps its place on the edge when the model or the view
     /// changes. None (older files, a point, a whole circle): the pick's
     /// point nearest `at`. A datum label on a straight edge may sit on the
     /// edge's line beyond its ends (below 0 or above 1, mitcad#1296): it
-    /// then draws its own extension line.
+    /// then draws its own extension line; so may a frame's arrow, a
+    /// surface finish symbol's tip and a weld symbol's arrow once slid
+    /// there (mitcad#4170).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tip_along: Option<f64>,
     /// A datum label's terminator (mitcad#1296); left out: a dot on a
@@ -1078,6 +1158,36 @@ pub struct ViewAnnotation {
     /// circle's cross continuous).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pattern: Option<PenPattern>,
+    /// An edge break symbol's type of edge and limits (ISO 13715,
+    /// mitcad#3793).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edge_break: Option<EdgeBreak>,
+    /// A linear (aligned too), a diameter's or an angle's arrows inside or
+    /// outside by choice (mitcad#4120, [`AnnotationType::takes_arrows`]).
+    /// None (Auto, older files): outside, pointing in, where the line is
+    /// too short for two arrows (a circle's diameter too), else inside.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arrows: Option<ArrowSide>,
+}
+
+/// Where a dimension's arrows are drawn (mitcad#4120): inside, between its
+/// extension lines or a circle's rim, pointing out, or outside them,
+/// pointing in, the dimension line run on beyond each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ArrowSide {
+    Inside,
+    Outside,
+}
+
+impl ArrowSide {
+    /// Its name in commands and files.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Inside => "inside",
+            Self::Outside => "outside",
+        }
+    }
 }
 
 fn is_false(value: &bool) -> bool {
@@ -1264,25 +1374,48 @@ impl AnnotationColor {
     }
 }
 
-/// A text note on the sheet, without a leader.
+/// A text note on the sheet, without a leader; or a surface finish symbol
+/// of the sheet (`finish`, mitcad#4170: a general requirement, a legend's
+/// symbol), its root at `at`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SheetNote {
     /// Unique among the drawing's annotations and text notes.
     pub id: u32,
-    /// Lines split at `\n`.
+    /// Lines split at `\n`; none for a surface finish symbol.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub text: String,
-    /// Where its first line starts on the sheet, mm.
+    /// Where its first line starts on the sheet, mm; a surface finish
+    /// symbol's root.
     pub at: P2,
     /// Its letters' height, mm (3.5 when left out).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height: Option<f64>,
+    /// A surface finish symbol of the sheet (mitcad#4170): upright, or
+    /// turned by its rotation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finish: Option<SurfaceFinish>,
 }
 
 impl SheetNote {
     pub fn check(&self) -> Result<(), String> {
         let at = format!("note {}", self.id);
-        if self.text.trim().is_empty() {
+        if let Some(finish) = &self.finish {
+            let at = format!("surface finish symbol {}", self.id);
+            if !self.text.is_empty() {
+                return Err(format!(
+                    "{at}: a surface finish symbol has no text of its own: its requirement is \
+                     written over it"
+                ));
+            }
+            if finish.stand.is_some() {
+                return Err(format!(
+                    "{at}: a surface finish symbol on the sheet stands upright or at its \
+                     rotation: it has no edge to stand square to"
+                ));
+            }
+            finish.check().map_err(|e| format!("{at}: {e}"))?;
+        } else if self.text.trim().is_empty() {
             return Err(format!("{at}: a note needs a text"));
         }
         if !self.at.iter().all(|v| v.is_finite()) {
@@ -1327,6 +1460,8 @@ impl ViewAnnotation {
             color: None,
             reach: CenterReach::default(),
             pattern: None,
+            edge_break: None,
+            arrows: None,
         }
     }
 
@@ -1356,6 +1491,17 @@ impl ViewAnnotation {
         drawn.reach = self.reach.run_on(more);
         drawn.pattern = pattern;
         std::borrow::Cow::Owned(drawn)
+    }
+
+    /// Whether its arrows go outside, pointing in (mitcad#4120): by its own
+    /// choice where its kind takes one, else as `auto` says (the layout's
+    /// rule: a line too short for two arrows).
+    pub fn outside_arrows(&self, auto: bool) -> bool {
+        match self.arrows.filter(|_| self.kind.takes_arrows()) {
+            Some(ArrowSide::Outside) => true,
+            Some(ArrowSide::Inside) => false,
+            None => auto,
+        }
     }
 
     /// A datum label's terminator: its own, else a dot on a face picked
@@ -1390,6 +1536,14 @@ impl ViewAnnotation {
                     .to_owned(),
             );
         }
+        // Its arrows inside or outside by choice (mitcad#4120).
+        if self.arrows.is_some() && !kind.takes_arrows() {
+            return Err(
+                "only a linear, a diameter or an angle dimension has its arrows inside or \
+                 outside by choice"
+                    .to_owned(),
+            );
+        }
         // Its own reach and pattern (mitcad#3466).
         if !self.takes_reach() && (!self.reach.is_default() || self.pattern.is_some()) {
             return Err(
@@ -1415,6 +1569,22 @@ impl ViewAnnotation {
             return Err(
                 "this kind of annotation is of the model's edges and faces, not of a \
                  center line or a center pattern's circle"
+                    .to_owned(),
+            );
+        }
+        // The crossing of an edge extension's lines is a point
+        // (mitcad#4117): what measures from or to points takes it.
+        if matches!(
+            kind,
+            AnnotationType::Angle | AnnotationType::Radius | AnnotationType::Diameter
+        ) && self
+            .picks
+            .iter()
+            .any(|p| matches!(p.drawn, Some(Drawn::EdgeExtension { .. })))
+        {
+            return Err(
+                "where an edge extension's lines cross is a point: an angle, a radius or a \
+                 diameter does not measure to it"
                     .to_owned(),
             );
         }
@@ -1444,19 +1614,28 @@ impl ViewAnnotation {
         }
         if let Some(t) = self.tip_along {
             match kind {
-                // On the edge's line beyond its ends too (mitcad#1296).
-                AnnotationType::Datum if !t.is_finite() => {
+                // On the edge's line beyond its ends too (mitcad#1296); a
+                // frame's arrow, a finish symbol's tip and a weld symbol's
+                // arrow as well (mitcad#4170).
+                AnnotationType::Datum
+                | AnnotationType::Frame
+                | AnnotationType::Finish
+                | AnnotationType::Weld
+                    if !t.is_finite() =>
+                {
                     return Err("a place along an edge is a number".to_owned());
                 }
-                AnnotationType::Datum => {}
+                AnnotationType::Datum
+                | AnnotationType::Frame
+                | AnnotationType::Finish
+                | AnnotationType::Weld => {}
                 // A note's and a balloon's arrow slid along its pick
-                // (mitcad#3186) stays on it, as a frame's.
-                AnnotationType::Frame | AnnotationType::Note | AnnotationType::Balloon
-                    if !(0.0..=1.0).contains(&t) =>
-                {
+                // (mitcad#3186) stays on it (a frame's and a surface
+                // finish's, kept since mitcad#4109, may run on: above).
+                AnnotationType::Note | AnnotationType::Balloon if !(0.0..=1.0).contains(&t) => {
                     return Err("a place along an edge is a fraction from 0 to 1".to_owned());
                 }
-                AnnotationType::Frame | AnnotationType::Note | AnnotationType::Balloon => {}
+                AnnotationType::Note | AnnotationType::Balloon => {}
                 _ => return Err("this kind of annotation has no place along its edge".to_owned()),
             }
         }
@@ -1527,12 +1706,26 @@ impl ViewAnnotation {
         if self.finish.is_some() && kind != AnnotationType::Finish {
             return Err("only a surface finish symbol has a finish".to_owned());
         }
+        if let Some(finish) = &self.finish {
+            finish.check()?;
+        }
         match (&self.weld, kind) {
             (Some(weld), AnnotationType::Weld) => weld.check()?,
             (None, AnnotationType::Weld) => {
                 return Err("a weld symbol needs its welds".to_owned());
             }
             (Some(_), _) => return Err("only a weld symbol has welds".to_owned()),
+            (None, _) => {}
+        }
+        // An edge break symbol's type of edge and limits (mitcad#3793).
+        match (&self.edge_break, kind) {
+            (Some(edge), AnnotationType::EdgeBreak) => edge.check()?,
+            (None, AnnotationType::EdgeBreak) => {
+                return Err("an edge break symbol needs its type of edge".to_owned());
+            }
+            (Some(_), _) => {
+                return Err("only an edge break symbol has a type of edge and limits".to_owned());
+            }
             (None, _) => {}
         }
         match (&self.table, kind.is_table()) {

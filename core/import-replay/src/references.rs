@@ -29,7 +29,7 @@ use mitcad_model::{
     BodyUid, ComponentCopy, ComponentUid, Document, FeatureDef, FeatureUid, Kernel, OccurrenceUid,
     Transform, ValueInput,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::captures::{INSIDE, NO_LONGER};
 use crate::components::InsertedComponent;
@@ -132,9 +132,42 @@ pub struct Linker {
     out: LinkOutcome,
     /// Where the captured positions inside put occurrences ([`Linker::plan`]).
     plan: Option<Plan>,
+    /// The captured positions whose positions inside came in at their
+    /// point of the timeline ([`Linker::place_at`]): the features made and
+    /// why others were left out, by timeline index.
+    placed_at: BTreeMap<i64, (Vec<FeatureUid>, Vec<String>)>,
+    /// Where the file places the design's own occurrences on the positions'
+    /// paths right after each item of the timeline ([`Linker::set_outer`]).
+    outer: Outer,
+}
+
+/// What the design's timeline does to the occurrences above the positions
+/// inside the filled components ([`Linker::set_outer`]).
+#[derive(Debug, Default, Clone)]
+pub struct Outer {
+    /// Where the file places the design's own occurrences in their parents
+    /// right after each item of the timeline, by occurrence and timeline
+    /// index.
+    pub placements: HashMap<OccurrenceUid, BTreeMap<i64, Transform>>,
+    /// The timeline indices of the design's joints (not its as-built
+    /// joints, rigid groups or relationships).
+    pub joints: std::collections::BTreeSet<i64>,
 }
 
 impl Linker {
+    /// Where the file places the design's own occurrences above the
+    /// positions inside right after each item of the timeline (in their
+    /// parents), and where its joints are. The positions inside are read
+    /// relative to those occurrences right after their captured position's
+    /// item, as they come in at that point of the timeline
+    /// ([`Linker::place_at`]), where the same captured position does not
+    /// list them itself; and one comes in there only while the file leaves
+    /// them where they are and no joint comes until the occurrence inside
+    /// is placed again ([`Plan::not_at_point`]).
+    pub fn set_outer(&mut self, outer: Outer) {
+        self.outer = outer;
+    }
+
     /// Fills the components standing for components of the document
     /// `document` (its URN) with copies of `source`.
     pub fn fill<K: Kernel>(
@@ -274,7 +307,8 @@ impl Linker {
     ) -> usize {
         let mut made = 0;
         for _ in 0..MAX_SEPARATIONS {
-            let Some(conflict) = plan_inside(doc, report, &self.inside, true).conflict else {
+            let Some(conflict) = plan_inside(doc, report, &self.inside, &self.outer, true).conflict
+            else {
                 break;
             };
             if crate::abandoned() {
@@ -319,7 +353,7 @@ impl Linker {
         doc: &Document<K>,
         report: &DesignReport,
     ) -> Vec<(i64, OccurrenceUid, Transform)> {
-        let plan = plan_inside(doc, report, &self.inside, false);
+        let plan = plan_inside(doc, report, &self.inside, &self.outer, false);
         let placed = plan
             .items
             .iter()
@@ -345,10 +379,68 @@ impl Linker {
             .unwrap_or_default()
     }
 
+    /// Places the occurrences inside the filled components that the
+    /// design's captured position at timeline index `index` places (not
+    /// the grounded ones, [`move_grounded`], nor those two paths put in
+    /// different places at the end): a `capture_position` feature in each
+    /// component, named `name`, where the replay is (the replay of that
+    /// captured position), also for the positions a later one replaces
+    /// ([`Plan::trail`]), except those the file moves an occurrence above
+    /// before they are placed again ([`Plan::not_at_point`]). The items
+    /// after it are then replayed with the
+    /// occurrences inside where the file has them there (mitcad#4025: a
+    /// threaded rod inside a frame document stayed where that document's
+    /// own captured positions put it, 20 mm from where the design's
+    /// positions have it, so the rows making parts concentric with it did
+    /// not hold). Returns the features made.
+    pub fn place_at<K: Kernel>(
+        &mut self,
+        doc: &mut Document<K>,
+        index: i64,
+        name: Option<&str>,
+    ) -> Vec<FeatureUid> {
+        let Some(plan) = self.plan.as_mut() else {
+            return Vec::new();
+        };
+        let mut placed: BTreeMap<ComponentUid, Vec<(OccurrenceUid, Transform)>> = BTreeMap::new();
+        for (at, occurrence, local) in &plan.trail {
+            if *at != index
+                || plan.unplaced.contains(occurrence)
+                || plan.not_at_point.contains(&(index, *occurrence))
+            {
+                continue;
+            }
+            let Some(o) = doc.assembly().occurrence(*occurrence) else {
+                continue;
+            };
+            if o.grounded {
+                continue;
+            }
+            let list = placed.entry(o.parent).or_default();
+            list.retain(|(x, _)| x != occurrence);
+            list.push((*occurrence, *local));
+        }
+        if placed.is_empty() {
+            return Vec::new();
+        }
+        // The trail has every placement of this position, its last ones
+        // too, which `finish` then need not place again.
+        if let Some(positions) = plan.items.get_mut(&index) {
+            for list in positions.placed.values_mut() {
+                list.retain(|(o, _)| !placed.values().flatten().any(|(x, _)| x == o));
+            }
+            positions.placed.retain(|_, list| !list.is_empty());
+        }
+        let (added, left_out) = capture_inside(doc, &placed, name, &mut self.out);
+        self.placed_at.insert(index, (added.clone(), left_out));
+        added
+    }
+
     /// Places the occurrences inside the filled components where the
     /// design's captured positions put them: a `capture_position` feature
     /// in each component per captured position, at the end of the
-    /// timeline; the captured position's report entry and timeline note no
+    /// timeline for those [`Linker::place_at`] did not place at their
+    /// point; the captured position's report entry and timeline note no
     /// longer say they were left out.
     pub fn finish<K: Kernel>(
         mut self,
@@ -359,9 +451,13 @@ impl Linker {
             self.plan(doc, report);
         }
         if let Some(plan) = self.plan.take() {
-            add_inside(doc, report, plan, &mut self.out);
+            add_inside(doc, report, plan, &self.placed_at, &mut self.out);
         }
         report.components.placed_inside += self.out.positions;
+        // What the design hides inside them (mitcad#2966).
+        let (hidden, missing) = hide_inside(doc, report, &self.inside);
+        report.components.hidden_inside_applied += hidden;
+        report.components.hidden_inside_left_out += missing;
         self.out
     }
 }
@@ -422,6 +518,27 @@ struct Plan {
     /// Every placement the positions gave an occurrence, in timeline order
     /// (the occurrence's placement then, for the items between).
     trail: Vec<(i64, OccurrenceUid, Transform)>,
+    /// The occurrences two paths put in different places at the end, left
+    /// where they are.
+    unplaced: std::collections::BTreeSet<OccurrenceUid>,
+    /// The placements of the trail, by timeline index and occurrence, that
+    /// a joint of the design comes after, or the file moves an occurrence
+    /// above, before the occurrence inside is placed again: in the file a
+    /// joint leaves the occurrences inside a component of another document
+    /// where that document has them, and the file tells nothing of where
+    /// the occurrence inside is once one above it moves; so
+    /// [`Linker::place_at`] leaves them, and the occurrence inside is where
+    /// its last placement puts it all through the timeline (mitcad#4025: a
+    /// captured position moved a circuit board inside a driver document,
+    /// and the joint right after it, which turns the driver by 90°, holds
+    /// in the file only with the board where the driver document has it;
+    /// another moved a cage inside a wheel's side assembly 1 mm, and a
+    /// joint three items later holds in the file only with the cage where
+    /// the side assembly has it; the design's paths have both there at the
+    /// end. Its relationships keep them: rows of a frame assembly hold with
+    /// a threaded rod inside the frame document where the captured
+    /// positions before them put it).
+    not_at_point: std::collections::BTreeSet<(i64, OccurrenceUid)>,
 }
 
 /// The captured positions inside filled components (see the module
@@ -433,6 +550,7 @@ fn plan_inside<K: Kernel>(
     doc: &Document<K>,
     report: &DesignReport,
     inside: &HashMap<ComponentUid, HashMap<String, Vec<OccurrenceUid>>>,
+    outer: &Outer,
     stop: bool,
 ) -> Plan {
     if report.components.positions_inside.is_empty() {
@@ -449,6 +567,8 @@ fn plan_inside<K: Kernel>(
     // not, whose placements it leaves).
     let mut planned: HashMap<OccurrenceUid, Transform> = HashMap::new();
     let mut trail: Vec<(i64, OccurrenceUid, Transform)> = Vec::new();
+    // The design's own occurrences above each placement of the trail.
+    let mut trail_above: Vec<Vec<OccurrenceUid>> = Vec::new();
     // The positions of grounded levels of the timeline's captured
     // positions: by timeline index, the level and its placement in its
     // parent.
@@ -532,21 +652,42 @@ fn plan_inside<K: Kernel>(
         let grounded = a.occurrence(last).is_some_and(|o| o.grounded);
         // Where the occurrences above it are: the design's own ones where
         // the same captured position lists them (mitcad#3057: the levels
-        // inside are placed relative to them as it has them), else as the
-        // positions before put them, else at the end of the timeline.
+        // inside are placed relative to them as it has them), else where
+        // the file places them right after the captured position's item
+        // (mitcad#4025: the positions inside come in at that point, and a
+        // board inside a driver document read relative to where its
+        // document's occurrence is at the end, turned by 90° from where
+        // it is there, came in 215 mm off the joint after it), else as
+        // the positions before put them, else at the end of the timeline.
         let (from, own) = match p.above.filter(|_| p.index != INSIDE_PLACEMENTS_INDEX) {
             Some(above) => (above, p.outer.len()),
             None => (Transform::IDENTITY, 0),
         };
-        let parent = parents.iter().skip(own).fold(from, |t, o| {
-            t.after(
-                &planned
-                    .get(o)
-                    .copied()
-                    .or_else(|| doc.placement(*o))
-                    .unwrap_or(Transform::IDENTITY),
-            )
-        });
+        let timeline = p.index != INSIDE_PLACEMENTS_INDEX;
+        let parent = parents
+            .iter()
+            .enumerate()
+            .skip(own)
+            .fold(from, |t, (level, o)| {
+                t.after(
+                    &planned
+                        .get(o)
+                        .copied()
+                        .or_else(|| {
+                            (timeline && level < p.outer.len())
+                                .then(|| {
+                                    outer
+                                        .placements
+                                        .get(o)
+                                        .and_then(|s| s.get(&p.index))
+                                        .copied()
+                                })
+                                .flatten()
+                        })
+                        .or_else(|| doc.placement(*o))
+                        .unwrap_or(Transform::IDENTITY),
+                )
+            });
         let local = inverse(&parent).after(&p.placement);
         if grounded && p.index != INSIDE_PLACEMENTS_INDEX {
             // Whether it moves the level is told once the design's paths'
@@ -602,6 +743,8 @@ fn plan_inside<K: Kernel>(
                         return Plan {
                             items,
                             trail,
+                            unplaced: Default::default(),
+                            not_at_point: Default::default(),
                             conflict: Some(Conflict {
                                 first: first.clone(),
                                 second: path,
@@ -622,6 +765,7 @@ fn plan_inside<K: Kernel>(
                 // (A grounded one is there all along: its stored transform.)
                 if !grounded {
                     trail.push((p.index, last, local));
+                    trail_above.push(p.outer.clone());
                 }
             }
             None => {
@@ -629,6 +773,7 @@ fn plan_inside<K: Kernel>(
                 planned.insert(last, local);
                 if !grounded {
                     trail.push((p.index, last, local));
+                    trail_above.push(p.outer.clone());
                 }
             }
         }
@@ -683,9 +828,11 @@ fn plan_inside<K: Kernel>(
             }
         }
     }
+    let mut unplaced = std::collections::BTreeSet::new();
     for (occurrence, (index, at, _)) in placed {
         let item = items.entry(index).or_default();
         let Some(at) = at else {
+            unplaced.insert(occurrence);
             item.left_out.push(
                 "occurrences of the other document's component put it in different places"
                     .to_owned(),
@@ -705,46 +852,110 @@ fn plan_inside<K: Kernel>(
             .or_default()
             .push((occurrence, at));
     }
+    // The placements of the trail that a joint comes after, or the file
+    // moves an occurrence above, before the occurrence inside is placed
+    // again (by a later captured position, or by the design's paths at the
+    // end).
+    let mut not_at_point = std::collections::BTreeSet::new();
+    for (k, ((index, occurrence, _), above)) in trail.iter().zip(&trail_above).enumerate() {
+        if *index == INSIDE_PLACEMENTS_INDEX {
+            continue;
+        }
+        let next = trail[k + 1..]
+            .iter()
+            .find(|(_, o, _)| o == occurrence)
+            .map_or(INSIDE_PLACEMENTS_INDEX, |(at, _, _)| *at)
+            .max(index + 1);
+        let joint = outer.joints.range(index + 1..next).next().copied();
+        let moved = above.iter().any(|o| {
+            let Some(steps) = outer.placements.get(o) else {
+                return false;
+            };
+            let Some(there) = steps.get(index) else {
+                return false;
+            };
+            steps
+                .range(index + 1..next)
+                .any(|(_, t)| !same_within(t, there))
+        });
+        if joint.is_some() || moved {
+            if crate::tracing() {
+                eprintln!(
+                    "import: the position at {index} of {} inside is not placed at its point: before it is placed again (at {next}), {}",
+                    doc.assembly().occurrence_name(*occurrence),
+                    match joint {
+                        Some(at) => format!("a joint at {at} comes"),
+                        None => "the file moves an occurrence above it".to_owned(),
+                    }
+                );
+            }
+            not_at_point.insert((*index, *occurrence));
+        }
+    }
     Plan {
         items,
         conflict: None,
         trail,
+        unplaced,
+        not_at_point,
     }
 }
 
 /// The `capture_position` features of the positions [`plan_inside`] placed,
 /// and the captured positions' report entries.
+/// A `capture_position` feature per component for the positions inside
+/// filled components of one captured position (named `name`), where the
+/// timeline's marker is: the features made, and why each position not
+/// placed was left out.
+fn capture_inside<K: Kernel>(
+    doc: &mut Document<K>,
+    placed: &BTreeMap<ComponentUid, Vec<(OccurrenceUid, Transform)>>,
+    name: Option<&str>,
+    out: &mut LinkOutcome,
+) -> (Vec<FeatureUid>, Vec<String>) {
+    let mut added = Vec::new();
+    let mut left_out = Vec::new();
+    for (component, list) in placed {
+        let def = json!({"type": "capture_position", "positions": list
+            .iter()
+            .map(|(o, t)| json!({"occurrence": o.to_string(), "transform": matrix_rows(t)}))
+            .collect::<Vec<_>>()});
+        let result = serde_json::from_value::<FeatureDef<ValueInput>>(def)
+            .map_err(|e| e.to_string())
+            .and_then(|def| {
+                doc.add_feature_to(&def, name, Some(*component))
+                    .or_else(|_| doc.add_feature_to(&def, None, Some(*component)))
+                    .map_err(|e| e.to_string())
+            });
+        match result {
+            Ok(feature) => {
+                out.positions += list.len();
+                added.push(feature.uid);
+            }
+            Err(e) => left_out.extend(list.iter().map(|_| e.clone())),
+        }
+    }
+    (added, left_out)
+}
+
 fn add_inside<K: Kernel>(
     doc: &mut Document<K>,
     report: &mut DesignReport,
     plan: Plan,
+    placed_at: &BTreeMap<i64, (Vec<FeatureUid>, Vec<String>)>,
     out: &mut LinkOutcome,
 ) {
     for (index, positions) in plan.items {
         let at = report.items.iter().position(|i| i.index == index);
         let name = at.map(|i| report.items[i].name.clone());
         let mut left_out = positions.left_out;
-        let mut added = Vec::new();
-        for (component, list) in positions.placed {
-            let def = json!({"type": "capture_position", "positions": list
-                .iter()
-                .map(|(o, t)| json!({"occurrence": o.to_string(), "transform": matrix_rows(t)}))
-                .collect::<Vec<_>>()});
-            let result = serde_json::from_value::<FeatureDef<ValueInput>>(def)
-                .map_err(|e| e.to_string())
-                .and_then(|def| {
-                    doc.add_feature_to(&def, name.as_deref(), Some(component))
-                        .or_else(|_| doc.add_feature_to(&def, None, Some(component)))
-                        .map_err(|e| e.to_string())
-                });
-            match result {
-                Ok(feature) => {
-                    out.positions += list.len();
-                    added.push(feature.uid);
-                }
-                Err(e) => left_out.extend(list.iter().map(|_| e.clone())),
-            }
-        }
+        // Those placed at the captured position's point of the timeline
+        // ([`Linker::place_at`]), then the rest here, at its end.
+        let (mut added, earlier) = placed_at.get(&index).cloned().unwrap_or_default();
+        left_out.extend(earlier);
+        let (more, not_placed) = capture_inside(doc, &positions.placed, name.as_deref(), out);
+        added.extend(more);
+        left_out.extend(not_placed);
         // The grounded levels, each moved by a feature of its own.
         let (moved, not_placed) = move_grounded(doc, &positions.grounded, name.as_deref());
         out.positions += positions.grounded.len() - not_placed.len();
@@ -1198,6 +1409,275 @@ pub(crate) fn outer_placements<K: Kernel>(
         }
     }
     out
+}
+
+/// Where the file has occurrences of components of other documents at the
+/// relationship items that pick faces or edges inside them (mitcad#3994),
+/// by the occurrence's object id, for those whose placements the file
+/// stores only as their insert's.
+///
+/// A relationship moves the occurrences it ties, and the file keeps no new
+/// placement for an occurrence of another document that only relationships
+/// move: its own placements stay its insert's, and no paths inside it are
+/// stored ([`outer_placements`]). What does record where it went is the
+/// placement each picked face or edge keeps of the occurrence it was picked
+/// in (`_f3d.context`, SCHEMA.md: where that occurrence is in the item's
+/// component before the item). With the other document's file, that
+/// placement with the inner levels' placement in the other document taken
+/// off (where its import leaves them) is the outer occurrence's own: the
+/// occurrence was there after the last earlier item that names it (the
+/// relationship that moved it there), else after the item before. In the
+/// reported cabinet's backup copy, two relationships pick faces inside an
+/// inserted assembly and an inserted housing kept where their inserts put
+/// them: those occurrences stood 347 mm and 145.1 mm from where the file's
+/// later relationships have them, so those rows (and the three earlier
+/// relationships that moved them) did not hold and were left out.
+///
+/// Only top-level occurrences of the design are worked out, from the rows
+/// of relationship items of the root component; an occurrence placed along
+/// paths inside it ([`outer_placements`], already in `outer`), one with
+/// placements of its own other than its stored transform, or one a
+/// captured position places levels inside (`captured`) keeps what the file
+/// stores. Where the placements of one step disagree (beyond the files'
+/// rounding) that step is not taken; where every step agrees with the
+/// stored transform nothing changes.
+pub(crate) fn context_placements<K: Kernel>(
+    dump: &Dump,
+    components: &crate::components::Components,
+    sources: &HashMap<String, Referenced<'_, K>>,
+    outer: &HashMap<u64, Steps>,
+    captured: &[crate::captures::InsidePosition],
+) -> HashMap<u64, Steps> {
+    // The candidates: top-level occurrences of linked documents whose
+    // placements the file stores only as their insert's.
+    struct Placed<'s, 'a, K: Kernel> {
+        source: &'s Referenced<'a, K>,
+        stored: Transform,
+        own: Steps,
+    }
+    let mut candidates: HashMap<u64, Placed<'_, '_, K>> = HashMap::new();
+    for node in dump.occurrences.iter().flatten() {
+        let Some(f3d) = node.f3d.as_ref() else {
+            continue;
+        };
+        let Some(id) = f3d.object_id else {
+            continue;
+        };
+        if outer.contains_key(&id) {
+            continue;
+        }
+        let Some(source) = f3d.external_document.as_ref().and_then(|d| sources.get(d)) else {
+            continue;
+        };
+        let Some(stored) = node
+            .transform
+            .as_ref()
+            .and_then(crate::components::transform)
+        else {
+            continue;
+        };
+        let own: Option<Steps> = f3d
+            .placements
+            .iter()
+            .flatten()
+            .map(|s| {
+                Some((
+                    s.index,
+                    crate::components::transform(s.transform.as_ref()?)?,
+                ))
+            })
+            .collect();
+        let Some(own) = own.filter(|o| o.iter().all(|(_, t)| same_within(t, &stored))) else {
+            continue;
+        };
+        let uid = components.occurrence(id);
+        if uid.is_some_and(|u| captured.iter().any(|p| p.outer.first() == Some(&u))) {
+            continue;
+        }
+        candidates.insert(
+            id,
+            Placed {
+                source,
+                stored,
+                own,
+            },
+        );
+    }
+    if candidates.is_empty() {
+        return HashMap::new();
+    }
+    // The items that name each candidate (their occurrence paths start at
+    // it), and the placements the relationship rows' contexts give it:
+    // (the item's timeline index, the placement).
+    let mut named: HashMap<u64, Vec<i64>> = HashMap::new();
+    let mut seen: HashMap<u64, Vec<(i64, Transform)>> = HashMap::new();
+    for (position, item) in dump.timeline_items().iter().enumerate() {
+        let index = item.index.unwrap_or(position as i64);
+        let detail = item
+            .detail
+            .as_ref()
+            .and_then(|d| serde_json::to_value(d).ok())
+            .unwrap_or(Value::Null);
+        if item.is_suppressed != Some(true) {
+            let mut firsts = Vec::new();
+            first_path_levels(&detail, &mut firsts);
+            for id in firsts {
+                if candidates.contains_key(&id) {
+                    named.entry(id).or_default().push(index);
+                }
+            }
+        }
+        if !matches!(
+            item.object_type(),
+            Some("GeometricRelationship" | "TangentRelationship")
+        ) {
+            continue;
+        }
+        let owner = item.f3d.as_ref().and_then(|f| f.component);
+        for row in detail["rows"].as_array().into_iter().flatten() {
+            for (key, entities) in [
+                ("occurrenceOne", "entitiesOne"),
+                ("occurrenceTwo", "entitiesTwo"),
+            ] {
+                let f3d = &row[key]["_f3d"];
+                // In the root component.
+                let component = f3d["context_component"]
+                    .as_u64()
+                    .or(owner)
+                    .and_then(|c| components.of_object(c));
+                if component.is_some_and(|c| !c.is_root()) {
+                    continue;
+                }
+                let Some(levels) = f3d["path"].as_array() else {
+                    continue;
+                };
+                let Some(id) = levels.first().and_then(Value::as_u64) else {
+                    continue;
+                };
+                let Some(candidate) = candidates.get(&id) else {
+                    continue;
+                };
+                if levels.len() < 2 || levels[1..].iter().any(|l| !l.is_null()) {
+                    continue;
+                }
+                let guids: Option<Vec<String>> = (1..levels.len())
+                    .map(|k| f3d["path_guids"][k].as_str().map(str::to_lowercase))
+                    .collect();
+                let Some(inner) = guids.and_then(|g| guid_path_placement(candidate.source, &g))
+                else {
+                    continue;
+                };
+                let Some(context) = row[entities].as_array().and_then(|list| {
+                    list.iter().find_map(|e| {
+                        let m = e.pointer("/_f3d/context")?;
+                        crate::components::transform(&serde_json::from_value(m.clone()).ok()?)
+                    })
+                }) else {
+                    continue;
+                };
+                seen.entry(id)
+                    .or_default()
+                    .push((index, context.after(&inverse(&inner))));
+            }
+        }
+    }
+    let mut out = HashMap::new();
+    for (id, list) in seen {
+        let candidate = &candidates[&id];
+        let names = named.get(&id).map(Vec::as_slice).unwrap_or_default();
+        // Each placement after the last earlier item naming the occurrence
+        // (else the item before); a step whose placements disagree is
+        // dropped.
+        let mut steps: BTreeMap<i64, Option<Transform>> = BTreeMap::new();
+        for (index, t) in list {
+            let after = names
+                .iter()
+                .copied()
+                .filter(|i| *i < index)
+                .max()
+                .unwrap_or(index - 1);
+            let slot = steps.entry(after).or_insert(Some(t));
+            if slot.is_some_and(|s| !same_within(&s, &t)) {
+                *slot = None;
+            }
+        }
+        let steps: Vec<(i64, Transform)> = steps
+            .into_iter()
+            .filter_map(|(i, t)| Some((i, t?)))
+            .collect();
+        if steps.iter().all(|(_, t)| same_within(t, &candidate.stored)) {
+            continue;
+        }
+        if crate::tracing() {
+            eprintln!(
+                "import: occurrence object {id}: placed by its relationships' contexts {:?} (stored {:?})",
+                steps
+                    .iter()
+                    .map(|(i, t)| (*i, t.translation))
+                    .collect::<Vec<_>>(),
+                candidate.stored.translation
+            );
+        }
+        let mut all: Steps = steps.into_iter().map(|(i, t)| (Some(i), t)).collect();
+        for (i, t) in &candidate.own {
+            if !all.iter().any(|(at, _)| at == i) {
+                all.push((*i, *t));
+            }
+        }
+        all.sort_by_key(|(i, _)| *i);
+        out.insert(id, all);
+    }
+    out
+}
+
+/// The first level of every occurrence path (`_f3d.path`) in an item's
+/// detail that is an object id of the design.
+fn first_path_levels(v: &Value, out: &mut Vec<u64>) {
+    match v {
+        Value::Object(map) => {
+            if let Some(id) = map
+                .get("_f3d")
+                .and_then(|f| f.get("path"))
+                .and_then(Value::as_array)
+                .and_then(|p| p.first())
+                .and_then(Value::as_u64)
+            {
+                out.push(id);
+            }
+            for x in map.values() {
+                first_path_levels(x, out);
+            }
+        }
+        Value::Array(list) => {
+            for x in list {
+                first_path_levels(x, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The placement, in the other document's root component, of the path its
+/// occurrences' GUIDs (lowercase) name, each level placed in the one before,
+/// where its import leaves them; None where a level is not there.
+fn guid_path_placement<K: Kernel>(
+    source: &Referenced<'_, K>,
+    guids: &[String],
+) -> Option<Transform> {
+    let assembly = source.document.assembly();
+    let mut placement = Transform::IDENTITY;
+    let mut parent = ComponentUid::ROOT;
+    for guid in guids {
+        let o = source
+            .occurrence_guids
+            .get(guid)?
+            .iter()
+            .filter_map(|u| assembly.occurrence(*u))
+            .find(|o| o.parent == parent)?;
+        placement = placement.after(&end_placement(source, o));
+        parent = o.component;
+    }
+    Some(placement)
 }
 
 /// The timeline index the positions [`inside_positions`] makes take: after
@@ -1690,6 +2170,117 @@ fn same_within(a: &Transform, b: &Transform) -> bool {
         (0..3).all(|c| (a.linear[r][c] - b.linear[r][c]).abs() <= 1e-5)
             && (a.translation[r] - b.translation[r]).abs() <= 5e-3
     })
+}
+
+/// An occurrence inside a component of another document that the design
+/// hides (mitcad#2966, `_f3d.hidden_inside`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct HiddenInside {
+    /// The path's occurrences in this design, from the root down to the
+    /// occurrence of the other document's component.
+    pub outer: Vec<OccurrenceUid>,
+    /// The GUIDs of the levels inside that component, from the outermost
+    /// down, as [`crate::captures::InsidePosition::inner`].
+    pub inner: Vec<String>,
+}
+
+/// The occurrences inside components of other documents that the design
+/// hides (`_f3d.hidden_inside` of its occurrences, mitcad#2966), with
+/// their levels named by the GUIDs the other documents' imports give them
+/// (as [`inside_positions`] names the levels of the paths it places). A
+/// design hides what is inside a component it places though the other
+/// document shows it (in a reported assembly package, test pads and
+/// jumpers of its electronics boards); before, those paths were left to
+/// the other documents' files, which do not hide them. The paths whose
+/// levels the other document's import does not have are counted in
+/// `left_out`.
+pub fn hidden_inside<K: Kernel>(
+    dump: &Dump,
+    components: &crate::components::Components,
+    sources: &HashMap<String, Referenced<'_, K>>,
+    left_out: &mut usize,
+) -> Vec<HiddenInside> {
+    let mut out = Vec::new();
+    let mut nodes: Vec<(&OccurrenceNode, Vec<OccurrenceUid>)> = dump
+        .occurrences
+        .iter()
+        .flatten()
+        .map(|n| (n, Vec::new()))
+        .collect();
+    while let Some((node, above)) = nodes.pop() {
+        let Some(f3d) = node.f3d.as_ref() else {
+            continue;
+        };
+        let Some(uid) = f3d.object_id.and_then(|id| components.occurrence(id)) else {
+            continue;
+        };
+        let mut path = above;
+        path.push(uid);
+        nodes.extend(node.children.iter().flatten().map(|c| (c, path.clone())));
+        let Some(hidden) = f3d.hidden_inside.as_ref() else {
+            continue;
+        };
+        let source = f3d.external_document.as_ref().and_then(|d| sources.get(d));
+        for inner in hidden {
+            match source.and_then(|s| inner_guids(s, inner)) {
+                Some(guids) => out.push(HiddenInside {
+                    outer: path.clone(),
+                    inner: guids,
+                }),
+                None => *left_out += 1,
+            }
+        }
+    }
+    out
+}
+
+/// Hides the occurrences inside the filled components that the design
+/// hides ([`hidden_inside`], `report.components.hidden_inside`): each
+/// path's last level in the copy, found by the levels' GUIDs as the
+/// captured positions inside find theirs. An occurrence inside a component
+/// placed several times in a copy is one occurrence for all of them, as
+/// for the design's own hidden paths. Returns how many it hid and how many
+/// paths it did not find in the copies.
+fn hide_inside<K: Kernel>(
+    doc: &mut Document<K>,
+    report: &DesignReport,
+    inside: &HashMap<ComponentUid, HashMap<String, Vec<OccurrenceUid>>>,
+) -> (usize, usize) {
+    let (mut hidden, mut missing) = (0, 0);
+    for h in &report.components.hidden_inside {
+        let a = doc.assembly();
+        let Some(mut component) = h
+            .outer
+            .last()
+            .and_then(|o| a.occurrence(*o))
+            .map(|o| o.component)
+        else {
+            missing += 1;
+            continue;
+        };
+        let Some(guids) = inside.get(&component) else {
+            missing += 1;
+            continue;
+        };
+        let mut last = None;
+        for g in &h.inner {
+            match inside_occurrence(a, guids, g, component) {
+                Some(o) => {
+                    component = o.component;
+                    last = Some(o.uid);
+                }
+                None => {
+                    last = None;
+                    break;
+                }
+            }
+        }
+        match last {
+            Some(o) if doc.set_occurrence_visible(o, false).is_ok() => hidden += 1,
+            _ => missing += 1,
+        }
+    }
+    (hidden, missing)
 }
 
 /// The placement in the other document's root component of the path of

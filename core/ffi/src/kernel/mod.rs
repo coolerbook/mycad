@@ -139,6 +139,18 @@ pub mod connected_pieces;
 pub mod profile_offset;
 // Copies of edges as free curves for Reference Geometry (mitcad#3360).
 pub mod edge_copies;
+// Free curves of given geometry: a sketch written to IGES (mitcad#3540).
+pub mod free_curves;
+// The order of a split face's pieces: patterns built once (mitcad#3751).
+pub mod piece_order;
+// Copies glued onto a body: patterns built once (mitcad#3815).
+pub mod glued_join;
+// Symmetry Check: faces by their mirror images in a plane (mitcad#3867).
+pub mod symmetry_check;
+// Vertex chamfers: corners of a solid cut off (mitcad#3943).
+pub mod vertex_chamfer;
+// Sketches on general cones and cylinders (mitcad#4290).
+pub mod face_rulings;
 
 use std::sync::Arc;
 
@@ -362,81 +374,7 @@ impl Kernel for OcctKernel {
         sets: &[FilletSet<'_>],
         rolling_ball_corners: bool,
     ) -> Result<Self::Shape, KernelError> {
-        let sets: Vec<dressup::ffi::FilletSet> = sets
-            .iter()
-            .map(|set| {
-                let mut out = dressup::ffi::FilletSet {
-                    edges: names(set.edges),
-                    faces: face_names(set.faces),
-                    kind: dressup::ffi::FilletKind::Constant,
-                    value: 0.0,
-                    value2: 0.0,
-                    start_vertex: String::new(),
-                    mid: Vec::new(),
-                    reference_face: String::new(),
-                    flip: false,
-                    curvature: set.curvature,
-                    weight: set.weight,
-                    tangent_chain: set.tangent_chain,
-                    knots: Vec::new(),
-                    radii: Vec::new(),
-                };
-                match set.size {
-                    FilletSize::Constant { radius } => out.value = radius,
-                    FilletSize::ChordLength { length } => {
-                        out.kind = dressup::ffi::FilletKind::ChordLength;
-                        out.value = length;
-                    }
-                    FilletSize::Variable {
-                        start,
-                        end,
-                        start_vertex,
-                        mid,
-                    } => {
-                        out.kind = dressup::ffi::FilletKind::Variable;
-                        out.value = start;
-                        out.value2 = end;
-                        out.start_vertex =
-                            start_vertex.map(ToString::to_string).unwrap_or_default();
-                        out.mid = mid.iter().flat_map(|&(p, r)| [p, r]).collect();
-                    }
-                    FilletSize::Asymmetric {
-                        distance1,
-                        distance2,
-                        reference,
-                        flip,
-                    } => {
-                        out.kind = dressup::ffi::FilletKind::Asymmetric;
-                        out.value = distance1;
-                        out.value2 = distance2;
-                        out.reference_face = reference.map(ToString::to_string).unwrap_or_default();
-                        out.flip = flip;
-                    }
-                    FilletSize::Spline {
-                        start_vertex,
-                        knots,
-                        radii,
-                    } => {
-                        out.kind = dressup::ffi::FilletKind::Spline;
-                        out.start_vertex =
-                            start_vertex.map(ToString::to_string).unwrap_or_default();
-                        out.knots = knots.to_vec();
-                        out.radii = radii.to_vec();
-                    }
-                    FilletSize::FullRound => out.kind = dressup::ffi::FilletKind::FullRound,
-                }
-                out
-            })
-            .collect();
-        // OCCT's fillet does not look at its progress range everywhere: a
-        // call that does not return is given up (mitcad#1917).
-        occt(body)?;
-        let body = body.clone();
-        let feature = feature.to_string();
-        abandon::abandonable(move || {
-            dressup::ffi::fillet(&feature, occt(&body)?, &sets, rolling_ball_corners)
-                .map_err(failed)
-        })
+        self.fillet_with_setbacks(feature, body, sets, rolling_ball_corners, &[])
     }
 
     fn chamfer(
@@ -446,50 +384,7 @@ impl Kernel for OcctKernel {
         sets: &[Chamfer<'_>],
         corner: mitcad_model::features::ChamferCorner,
     ) -> Result<Self::Shape, KernelError> {
-        let sets: Vec<dressup::ffi::ChamferSet> = sets
-            .iter()
-            .map(|set| {
-                let (kind, distance, value2) = match set.size {
-                    ChamferSize::EqualDistance { distance } => {
-                        (dressup::ffi::ChamferKind::EqualDistance, distance, 0.0)
-                    }
-                    ChamferSize::TwoDistances {
-                        distance1,
-                        distance2,
-                    } => (
-                        dressup::ffi::ChamferKind::TwoDistances,
-                        distance1,
-                        distance2,
-                    ),
-                    ChamferSize::DistanceAngle { distance, angle } => {
-                        (dressup::ffi::ChamferKind::DistanceAngle, distance, angle)
-                    }
-                };
-                dressup::ffi::ChamferSet {
-                    edges: names(set.edges),
-                    faces: face_names(set.faces),
-                    kind,
-                    distance,
-                    value2,
-                    reference_face: set.reference.map(ToString::to_string).unwrap_or_default(),
-                    flip: set.flip,
-                    tangent_chain: set.tangent_chain,
-                }
-            })
-            .collect();
-        use mitcad_model::features::ChamferCorner;
-        let corner = match corner {
-            ChamferCorner::Chamfer => dressup::ffi::ChamferCornerKind::Chamfer,
-            ChamferCorner::Miter => dressup::ffi::ChamferCornerKind::Miter,
-            ChamferCorner::Blend => dressup::ffi::ChamferCornerKind::Blend,
-        };
-        // As a fillet's (mitcad#1917).
-        occt(body)?;
-        let body = body.clone();
-        let feature = feature.to_string();
-        abandon::abandonable(move || {
-            dressup::ffi::chamfer(&feature, occt(&body)?, &sets, corner).map_err(failed)
-        })
+        self.chamfer_with_setbacks(feature, body, sets, corner, &[])
     }
 
     // Face operations (F2).
@@ -1256,6 +1151,38 @@ impl Kernel for OcctKernel {
         })
     }
 
+    fn threaded_shell(
+        &self,
+        shell: FeatureUid,
+        threaded: &Self::Shape,
+        plain: &Self::Shape,
+        hollow_plain: &Self::Shape,
+        spec: &ThreadSpec<'_>,
+        wall: f64,
+    ) -> Result<Self::Shape, KernelError> {
+        // (Given up on a cancel as the thread itself is, mitcad#2887.)
+        occt(threaded)?;
+        occt(plain)?;
+        occt(hollow_plain)?;
+        let (threaded, plain, hollow_plain) =
+            (threaded.clone(), plain.clone(), hollow_plain.clone());
+        let shell = shell.to_string();
+        let thread = spec.feature.to_string();
+        let input = profile_feature::thread_input(spec);
+        abandon::abandonable(move || {
+            profile_feature::ffi::threaded_shell(
+                &shell,
+                &thread,
+                occt(&threaded)?,
+                occt(&plain)?,
+                occt(&hollow_plain)?,
+                &input,
+                wall,
+            )
+            .map_err(failed)
+        })
+    }
+
     fn face_plane(&self, shape: &Self::Shape, face: &FaceName) -> Result<Plane, KernelError> {
         profile_feature::ffi::face_plane(occt(shape)?, &face.to_string())
             .map(profile_feature::plane)
@@ -1610,6 +1537,15 @@ impl Kernel for OcctKernel {
             area: props.area,
             center: props.center,
         })
+    }
+
+    fn signed_volume_about(&self, shape: &Self::Shape, at: [f64; 3]) -> Result<f64, KernelError> {
+        query::ffi::signed_volume_about(occt(shape)?, at).map_err(failed)
+    }
+
+    fn vertex_mean(&self, shape: &Self::Shape) -> Result<Option<[f64; 3]>, KernelError> {
+        let mean = query::ffi::vertex_mean(occt(shape)?).map_err(failed)?;
+        Ok((mean.count > 0).then_some(mean.point))
     }
 
     // Sweeps along guide surfaces (mitcad#157; sweeps.rs).
@@ -2149,7 +2085,7 @@ impl Kernel for OcctKernel {
         chains: &[Vec<mitcad_model::PathCurve>],
     ) -> Result<Self::Shape, KernelError> {
         let distance = |side: &mitcad_model::ExtrudeSide<Self::Shape>| match side.end {
-            mitcad_model::SideEnd::Distance(d) if side.taper == 0.0 => Ok(d),
+            mitcad_model::SideEnd::Distance(d) if !side.leans() => Ok(d),
             mitcad_model::SideEnd::Distance(_) => Err(KernelError::Unsupported(
                 "a taper on a surface extrusion of curves",
             )),
@@ -2655,6 +2591,11 @@ impl Kernel for OcctKernel {
             };
         let (side1, target1) = end(Some(&spec.side1))?;
         let (side2, target2) = end(spec.side2.as_ref())?;
+        // Taper Edges (mitcad#3910).
+        let (walls1_selected, wall_faces1, wall_tapers1) =
+            profile_feature::wall_tapers(spec.walls1.as_deref());
+        let (walls2_selected, wall_faces2, wall_tapers2) =
+            profile_feature::wall_tapers(spec.walls2.as_deref());
         let extrusion = face_extrude::ffi::FaceExtrusion {
             reversed: spec.reversed,
             start: spec.start,
@@ -2665,6 +2606,13 @@ impl Kernel for OcctKernel {
             direction: spec.direction.unwrap_or([0.0; 3]),
             taper1: spec.taper1,
             taper2: spec.taper2,
+            walls1_selected,
+            wall_faces1,
+            wall_tapers1,
+            walls2_selected,
+            wall_faces2,
+            wall_tapers2,
+            profile_offset: spec.profile_offset,
         };
         face_extrude::ffi::extrude_face(
             &spec.feature.to_string(),
@@ -3913,6 +3861,34 @@ impl Kernel for OcctKernel {
         })
     }
 
+    fn insertion_prism(
+        &self,
+        feature: FeatureUid,
+        part: &Self::Shape,
+        axis_at: [f64; 3],
+        direction: [f64; 3],
+        travel: f64,
+        from_back: bool,
+    ) -> Result<(Self::Shape, bool), KernelError> {
+        occt(part)?;
+        let part = part.clone();
+        let feature = feature.to_string();
+        abandon::abandonable(move || {
+            let mut axis_covers_silhouette = false;
+            let shape = solid_offset::ffi::insertion_prism(
+                &feature,
+                occt(&part)?,
+                axis_at,
+                direction,
+                travel,
+                from_back,
+                &mut axis_covers_silhouette,
+            )
+            .map_err(failed)?;
+            Ok((shape, axis_covers_silhouette))
+        })
+    }
+
     // What a shape's validity check finds (Convert Mesh's refusal of an
     // invalid solid, mitcad#3085).
     fn validity_problems(&self, shape: &Self::Shape) -> Result<Vec<String>, KernelError> {
@@ -4118,6 +4094,458 @@ impl Kernel for OcctKernel {
             .collect();
         edge_copies::ffi::with_free_curve_names(occt(shape)?, &curves).map_err(failed)
     }
+
+    // Curves on faces (mitcad#3532; intersection_curve.rs's bridge,
+    // `geometry::curve_on_face`).
+
+    fn curve_on_face(
+        &self,
+        shape: &Self::Shape,
+        face: &FaceName,
+        points: &[[f64; 3]],
+    ) -> Result<mitcad_model::Curve3, KernelError> {
+        let flat: Vec<f64> = points.iter().flatten().copied().collect();
+        let curve = intersection_curve::ffi::curve_on_face(occt(shape)?, &face.to_string(), &flat)
+            .map_err(failed)?;
+        Ok(intersection_curve::curve(&curve))
+    }
+
+    fn offset_curve_on_face(
+        &self,
+        shape: &Self::Shape,
+        face: &FaceName,
+        source: &[mitcad_model::PathCurve],
+        distance: f64,
+    ) -> Result<Vec<mitcad_model::Curve3>, KernelError> {
+        let source: Vec<sweeps::ffi::SweepCurve> = source.iter().map(sweeps::curve).collect();
+        let curves = intersection_curve::ffi::offset_curve_on_face(
+            occt(shape)?,
+            &face.to_string(),
+            &source,
+            distance,
+        )
+        .map_err(failed)?;
+        Ok(curves.iter().map(intersection_curve::curve).collect())
+    }
+
+    // Curves on faces with held ends (mitcad#4145; intersection_curve.rs's
+    // bridge, `geometry::curve_on_face` with its ends).
+
+    fn curve_on_face_with_ends(
+        &self,
+        shape: &Self::Shape,
+        face: &FaceName,
+        points: &[[f64; 3]],
+        ends: &[mitcad_model::kernel::FaceCurveEnd; 2],
+    ) -> Result<mitcad_model::Curve3, KernelError> {
+        let flat: Vec<f64> = points.iter().flatten().copied().collect();
+        let held: Vec<f64> = ends.iter().flat_map(intersection_curve::held_end).collect();
+        let curve = intersection_curve::ffi::curve_on_face_with_ends(
+            occt(shape)?,
+            &face.to_string(),
+            &flat,
+            &held,
+        )
+        .map_err(failed)?;
+        Ok(intersection_curve::curve(&curve))
+    }
+
+    // Free curves of given geometry: a sketch written to IGES (mitcad#3540;
+    // free_curves.rs).
+    fn free_curves(&self, curves: &[mitcad_model::Curve3]) -> Result<Self::Shape, KernelError> {
+        free_curves::free_curves(curves)
+    }
+
+    // Extend up to an object (mitcad#3666; surface_offsets.rs).
+    fn extend_surface_to(
+        &self,
+        body: &Self::Shape,
+        edges: &[EdgeName],
+        openings: &[mitcad_model::OpeningEdges<'_>],
+        target: &mitcad_model::surface_modelling::ExtendTarget<'_, Self::Shape>,
+        mode: mitcad_model::ExtendMode,
+    ) -> Result<Self::Shape, KernelError> {
+        use mitcad_model::surface_modelling::ExtendTarget;
+        let body = occt(body)?;
+        let edges = names(edges);
+        let openings = surface_offsets::openings(openings);
+        let mode = surface_offsets::extend_mode(mode);
+        match target {
+            ExtendTarget::Curves(curves) => {
+                let curves: Vec<sweeps::ffi::SweepCurve> =
+                    curves.iter().map(sweeps::curve).collect();
+                surface_offsets::ffi::extend_surface_to_curves(
+                    body, &edges, &openings, &curves, mode,
+                )
+            }
+            ExtendTarget::Faces { shape, faces } => {
+                let faces: Vec<String> = faces.iter().map(ToString::to_string).collect();
+                surface_offsets::ffi::extend_surface_to_faces(
+                    body,
+                    &edges,
+                    &openings,
+                    occt(shape)?,
+                    &faces,
+                    mode,
+                )
+            }
+            ExtendTarget::Plane { origin, normal } => {
+                surface_offsets::ffi::extend_surface_to_plane(
+                    body, &edges, &openings, *origin, *normal, mode,
+                )
+            }
+        }
+        .map_err(failed)
+    }
+
+    // The order of a split face's pieces: patterns built once (mitcad#3751;
+    // piece_order.rs).
+    fn piece_order(&self, shape: &Self::Shape, faces: &[usize]) -> Result<Vec<usize>, KernelError> {
+        let order = piece_order::ffi::face_piece_order(occt(shape)?, &item_indices(faces)?)
+            .map_err(failed)?;
+        Ok(order.into_iter().map(|k| k as usize).collect())
+    }
+
+    // Copies glued onto a body: patterns built once (mitcad#3815;
+    // glued_join.rs).
+    fn glued_join(
+        &self,
+        body: &Self::Shape,
+        tool: &Self::Shape,
+    ) -> Result<Option<Self::Shape>, KernelError> {
+        let joined = glued_join::ffi::glued_join(occt(body)?, occt(tool)?).map_err(failed)?;
+        Ok((!joined.is_null()).then_some(joined))
+    }
+
+    // Symmetry Check: faces by their mirror images in a plane (mitcad#3867;
+    // symmetry_check.rs).
+    fn symmetry_faces(
+        &self,
+        shape: &Self::Shape,
+        origin: [f64; 3],
+        normal: [f64; 3],
+        tolerance: f64,
+    ) -> Result<Vec<mitcad_model::kernel::FaceSymmetry>, KernelError> {
+        use mitcad_model::kernel::{FaceSymmetry, SymmetryClass};
+        let found = symmetry_check::ffi::symmetry_faces(occt(shape)?, origin, normal, tolerance)
+            .map_err(failed)?;
+        Ok(found
+            .into_iter()
+            .map(|f| FaceSymmetry {
+                face: f.face,
+                class: match f.symmetry {
+                    0 => SymmetryClass::Symmetric,
+                    1 => SymmetryClass::Asymmetric,
+                    _ => SymmetryClass::Unique,
+                },
+            })
+            .collect())
+    }
+
+    fn face_centroid(&self, shape: &Self::Shape, face: &FaceName) -> Result<[f64; 3], KernelError> {
+        let xyz =
+            symmetry_check::ffi::faces_centroid(occt(shape)?, &face.to_string()).map_err(failed)?;
+        match xyz.as_slice() {
+            [x, y, z] => Ok([*x, *y, *z]),
+            _ => Err(KernelError::failed(
+                "the face's centroid could not be measured",
+            )),
+        }
+    }
+
+    // Vertex chamfers: corners of a solid cut off (mitcad#3943;
+    // vertex_chamfer.rs).
+    fn vertex_chamfer(
+        &self,
+        feature: FeatureUid,
+        body: &Self::Shape,
+        corners: &[mitcad_model::kernel::VertexChamfer<'_>],
+    ) -> Result<Self::Shape, KernelError> {
+        use mitcad_model::kernel::VertexChamferDistances;
+        let corners: Vec<vertex_chamfer::ffi::VertexChamferCorner> = corners
+            .iter()
+            .map(|corner| {
+                let (distance, edges) = match corner.distances {
+                    VertexChamferDistances::Equal(distance) => (distance, Vec::new()),
+                    VertexChamferDistances::Edges(edges) => (
+                        0.0,
+                        edges
+                            .iter()
+                            .map(|(edge, distance)| vertex_chamfer::ffi::VertexChamferEdge {
+                                edge: edge.to_string(),
+                                distance: *distance,
+                            })
+                            .collect(),
+                    ),
+                };
+                vertex_chamfer::ffi::VertexChamferCorner {
+                    vertex: corner.vertex.to_string(),
+                    distance,
+                    edges,
+                }
+            })
+            .collect();
+        vertex_chamfer::ffi::vertex_chamfer(&feature.to_string(), occt(body)?, &corners)
+            .map_err(failed)
+    }
+
+    // Setback distances per corner of fillets and chamfers (mitcad#3952;
+    // dressup.rs).
+    fn fillet_with_setbacks(
+        &self,
+        feature: FeatureUid,
+        body: &Self::Shape,
+        sets: &[FilletSet<'_>],
+        rolling_ball_corners: bool,
+        setbacks: &[mitcad_model::kernel::CornerSetback],
+    ) -> Result<Self::Shape, KernelError> {
+        let sets = fillet_sets(sets);
+        let setbacks = corner_setbacks(setbacks);
+        // OCCT's fillet does not look at its progress range everywhere: a
+        // call that does not return is given up (mitcad#1917).
+        occt(body)?;
+        let body = body.clone();
+        let feature = feature.to_string();
+        abandon::abandonable(move || {
+            dressup::ffi::fillet(
+                &feature,
+                occt(&body)?,
+                &sets,
+                rolling_ball_corners,
+                &setbacks,
+            )
+            .map_err(failed)
+        })
+    }
+
+    fn chamfer_with_setbacks(
+        &self,
+        feature: FeatureUid,
+        body: &Self::Shape,
+        sets: &[Chamfer<'_>],
+        corner: mitcad_model::features::ChamferCorner,
+        setbacks: &[mitcad_model::kernel::CornerSetback],
+    ) -> Result<Self::Shape, KernelError> {
+        let sets = chamfer_sets(sets);
+        let corner = chamfer_corner(corner);
+        let setbacks = corner_setbacks(setbacks);
+        // As a fillet's (mitcad#1917).
+        occt(body)?;
+        let body = body.clone();
+        let feature = feature.to_string();
+        abandon::abandonable(move || {
+            dressup::ffi::chamfer(&feature, occt(&body)?, &sets, corner, &setbacks).map_err(failed)
+        })
+    }
+
+    fn fillet_setback_corners(
+        &self,
+        body: &Self::Shape,
+        sets: &[FilletSet<'_>],
+        rolling_ball_corners: bool,
+    ) -> Result<Vec<mitcad_model::kernel::CornerSetback>, KernelError> {
+        let found = dressup::ffi::fillet_setback_corners(
+            occt(body)?,
+            &fillet_sets(sets),
+            rolling_ball_corners,
+        )
+        .map_err(failed)?;
+        Ok(setbacks_from(found))
+    }
+
+    fn chamfer_setback_corners(
+        &self,
+        body: &Self::Shape,
+        sets: &[Chamfer<'_>],
+        corner: mitcad_model::features::ChamferCorner,
+    ) -> Result<Vec<mitcad_model::kernel::CornerSetback>, KernelError> {
+        let found = dressup::ffi::chamfer_setback_corners(
+            occt(body)?,
+            &chamfer_sets(sets),
+            chamfer_corner(corner),
+        )
+        .map_err(failed)?;
+        Ok(setbacks_from(found))
+    }
+
+    // Faces laid flat at their own size (mitcad#4131).
+    fn face_development(
+        &self,
+        shape: &Self::Shape,
+        face: &FaceName,
+    ) -> Result<mitcad_model::sheet::SheetFaceDevelopment, KernelError> {
+        sheet::own_face_development(shape, face)
+    }
+
+    // Sketches on general cones and cylinders (mitcad#4290;
+    // face_rulings.rs).
+    fn face_rulings(
+        &self,
+        shape: &Self::Shape,
+        face: &FaceName,
+    ) -> Result<mitcad_model::kernel::FaceRulings, KernelError> {
+        face_rulings::face_rulings(shape, face)
+    }
+
+    fn face_emboss(
+        &self,
+        spec: &mitcad_model::kernel::FaceEmbossSpec<'_, Self::Shape>,
+    ) -> Result<Self::Shape, KernelError> {
+        face_rulings::face_emboss(spec)
+    }
+
+    fn ruled_bands(
+        &self,
+        feature: FeatureUid,
+        bands: &[mitcad_model::kernel::RuledBand],
+    ) -> Result<Self::Shape, KernelError> {
+        face_rulings::ruled_bands(feature, bands)
+    }
+}
+
+/// A fillet's edge sets for the bridge.
+fn fillet_sets(sets: &[FilletSet<'_>]) -> Vec<dressup::ffi::FilletSet> {
+    sets.iter()
+        .map(|set| {
+            let mut out = dressup::ffi::FilletSet {
+                edges: names(set.edges),
+                faces: face_names(set.faces),
+                kind: dressup::ffi::FilletKind::Constant,
+                value: 0.0,
+                value2: 0.0,
+                start_vertex: String::new(),
+                mid: Vec::new(),
+                natural: false,
+                reference_face: String::new(),
+                flip: false,
+                curvature: set.curvature,
+                weight: set.weight,
+                two_span: set.two_span,
+                tangent_chain: set.tangent_chain,
+                knots: Vec::new(),
+                radii: Vec::new(),
+            };
+            match set.size {
+                FilletSize::Constant { radius } => out.value = radius,
+                FilletSize::ChordLength { length } => {
+                    out.kind = dressup::ffi::FilletKind::ChordLength;
+                    out.value = length;
+                }
+                FilletSize::Variable {
+                    start,
+                    end,
+                    start_vertex,
+                    mid,
+                    natural,
+                } => {
+                    out.kind = dressup::ffi::FilletKind::Variable;
+                    out.value = start;
+                    out.value2 = end;
+                    out.start_vertex = start_vertex.map(ToString::to_string).unwrap_or_default();
+                    out.mid = mid.iter().flat_map(|&(p, r)| [p, r]).collect();
+                    out.natural = natural;
+                }
+                FilletSize::Asymmetric {
+                    distance1,
+                    distance2,
+                    reference,
+                    flip,
+                } => {
+                    out.kind = dressup::ffi::FilletKind::Asymmetric;
+                    out.value = distance1;
+                    out.value2 = distance2;
+                    out.reference_face = reference.map(ToString::to_string).unwrap_or_default();
+                    out.flip = flip;
+                }
+                FilletSize::Spline {
+                    start_vertex,
+                    knots,
+                    radii,
+                } => {
+                    out.kind = dressup::ffi::FilletKind::Spline;
+                    out.start_vertex = start_vertex.map(ToString::to_string).unwrap_or_default();
+                    out.knots = knots.to_vec();
+                    out.radii = radii.to_vec();
+                }
+                FilletSize::FullRound => out.kind = dressup::ffi::FilletKind::FullRound,
+            }
+            out
+        })
+        .collect()
+}
+
+/// A chamfer's edge sets for the bridge.
+fn chamfer_sets(sets: &[Chamfer<'_>]) -> Vec<dressup::ffi::ChamferSet> {
+    sets.iter()
+        .map(|set| {
+            let (kind, distance, value2) = match set.size {
+                ChamferSize::EqualDistance { distance } => {
+                    (dressup::ffi::ChamferKind::EqualDistance, distance, 0.0)
+                }
+                ChamferSize::TwoDistances {
+                    distance1,
+                    distance2,
+                } => (
+                    dressup::ffi::ChamferKind::TwoDistances,
+                    distance1,
+                    distance2,
+                ),
+                ChamferSize::DistanceAngle { distance, angle } => {
+                    (dressup::ffi::ChamferKind::DistanceAngle, distance, angle)
+                }
+            };
+            dressup::ffi::ChamferSet {
+                edges: names(set.edges),
+                faces: face_names(set.faces),
+                kind,
+                distance,
+                value2,
+                reference_face: set.reference.map(ToString::to_string).unwrap_or_default(),
+                flip: set.flip,
+                tangent_chain: set.tangent_chain,
+            }
+        })
+        .collect()
+}
+
+fn chamfer_corner(
+    corner: mitcad_model::features::ChamferCorner,
+) -> dressup::ffi::ChamferCornerKind {
+    use mitcad_model::features::ChamferCorner;
+    match corner {
+        ChamferCorner::Chamfer => dressup::ffi::ChamferCornerKind::Chamfer,
+        ChamferCorner::Miter => dressup::ffi::ChamferCornerKind::Miter,
+        ChamferCorner::Blend => dressup::ffi::ChamferCornerKind::Blend,
+    }
+}
+
+/// Setbacks asked for at listed corners for the bridge (mitcad#3952).
+fn corner_setbacks(
+    setbacks: &[mitcad_model::kernel::CornerSetback],
+) -> Vec<dressup::ffi::CornerSetback> {
+    setbacks
+        .iter()
+        .map(|s| dressup::ffi::CornerSetback {
+            vertex: s.vertex.to_string(),
+            distance: s.distance,
+        })
+        .collect()
+}
+
+/// The bridge's corners with their setbacks, by vertex name; a name that
+/// does not read as one is left out.
+fn setbacks_from(
+    found: Vec<dressup::ffi::CornerSetback>,
+) -> Vec<mitcad_model::kernel::CornerSetback> {
+    found
+        .into_iter()
+        .filter_map(|s| {
+            Some(mitcad_model::kernel::CornerSetback {
+                vertex: s.vertex.parse::<VertexName>().ok()?,
+                distance: s.distance,
+            })
+        })
+        .collect()
 }
 
 /// Face or edge indices for the bridge (mitcad#714).

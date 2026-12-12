@@ -53,6 +53,7 @@ class CommandRegistry;
 
 namespace sketch {
 
+class CurvatureCombFields;
 class Sketch3dController;
 
 class Sketch3dPalette : public QWidget {
@@ -135,11 +136,15 @@ private:
   bool rotateFieldEvent(QLineEdit* edit, const QString& axis, QEvent* event);
 
   Sketch3dController& m_c;
+  CommandRegistry& m_registry;
   QLabel* m_title = nullptr;
   // Checked; unchecking it turns the sketch back into 2D (mitcad#1544,
   // mitcad#1550).
   QCheckBox* m_kind = nullptr;
   QString m_loggedKind; // its state last logged
+  // Curvature Comb and its Density and Scale (mitcad#3636).
+  QCheckBox* m_comb = nullptr;
+  CurvatureCombFields* m_combFields = nullptr;
   QLabel* m_status = nullptr;
   QLabel* m_details = nullptr;
   QLabel* m_selection = nullptr;

@@ -18,6 +18,7 @@
 #include "../framework/TestSync.hpp"
 #include "../framework/UiSizes.hpp"
 #include "../view/ViewPaintLayer.hpp"
+#include "../view/ViewToolTip.hpp"
 
 namespace mitcad::sketch {
 
@@ -41,12 +42,14 @@ ShownDimensions::ShownDimensions(OcctViewer& viewer) : QObject(&viewer), m_viewe
 }
 
 void ShownDimensions::setSketches(std::vector<ShownSketch> sketches, double lengthScale, const QString& lengthUnit,
-                                  int textMode, int decimals, LengthDisplay display) {
+                                  int textMode, NumberStyle decimals, LengthDisplay display,
+                                  NumberStyle angleStyle) {
   m_sketches = std::move(sketches);
   m_lengthScale = lengthScale > 0.0 ? lengthScale : 1.0;
   m_lengthUnit = lengthUnit;
   m_textMode = textMode;
   m_lengthDecimals = decimals;
+  m_angleStyle = angleStyle;
   m_lengthDisplay = display;
   QStringList shown;
   for (const ShownSketch& sketch : m_sketches) {
@@ -88,18 +91,29 @@ std::vector<ShownDimensions::Layout> ShownDimensions::layouts() const {
   for (std::size_t s = 0; s < m_sketches.size(); ++s) {
     const SketchModel& model = m_sketches[s].model;
     const Projection proj = projection(model);
+    std::vector<Layout> laid;
+    std::vector<bool> drawable(model.dimensions.size(), false);
     for (std::size_t i = 0; i < model.dimensions.size(); ++i) {
       const DimensionData& d = model.dimensions[i];
       Layout layout;
       layout.sketch = s;
       layout.dimension = i;
       layout.shape = dimensionShape(
-          d, model, proj, SketchOverlay::dimensionText(d, m_lengthScale, m_textMode, m_lengthDecimals, m_lengthDisplay));
+          d, model, proj, SketchOverlay::dimensionText(d, m_lengthScale, m_textMode, m_lengthDecimals, m_lengthDisplay,
+                                                       m_angleStyle));
       if (!layout.shape.valid) {
         continue;
       }
+      drawable[i] = true;
       layout.textRect = SketchOverlay::dimensionTextRect(metrics, layout.shape.textAt, layout.shape.text);
-      result.push_back(std::move(layout));
+      laid.push_back(std::move(layout));
+    }
+    // One label per offset distance (mitcad#3468).
+    const std::vector<bool> drawn = model.drawnDimensions(drawable);
+    for (Layout& layout : laid) {
+      if (drawn[layout.dimension]) {
+        result.push_back(std::move(layout));
+      }
     }
   }
   return result;
@@ -110,14 +124,18 @@ QString ShownDimensions::key(const Layout& layout) const {
                                      m_sketches[layout.sketch].model.dimensions[layout.dimension].id);
 }
 
-QString ShownDimensions::valueAt(const QPointF& position) const {
+QString ShownDimensions::valueAt(const QPointF& position, QRectF* area) const {
   if (m_sketches.empty()) {
     return QString();
   }
   // The last drawn is on top.
   const std::vector<Layout> all = layouts();
   for (auto it = all.rbegin(); it != all.rend(); ++it) {
-    if (it->textRect.adjusted(-2, -2, 2, 2).contains(position)) {
+    const QRectF reach = it->textRect.adjusted(-2, -2, 2, 2);
+    if (reach.contains(position)) {
+      if (area != nullptr) {
+        *area = reach;
+      }
       return key(*it);
     }
   }
@@ -146,7 +164,8 @@ void ShownDimensions::paint(QPainter& painter) {
 }
 
 void ShownDimensions::hover(const QPointF& position, const QPoint& global) {
-  const QString now = valueAt(position);
+  QRectF area;
+  const QString now = valueAt(position, &area);
   if (now == m_hovered) {
     return;
   }
@@ -163,8 +182,11 @@ void ShownDimensions::hover(const QPointF& position, const QPoint& global) {
     }
     if (const DimensionData* d = sketch.model.dimension(parts.value(1))) {
       const QString tip =
-          SketchOverlay::dimensionTooltip(*d, m_lengthScale, m_lengthUnit, m_lengthDecimals, m_lengthDisplay);
-      QToolTip::showText(global, tip, &m_viewer);
+          SketchOverlay::dimensionTooltip(*d, m_lengthScale, m_lengthUnit, m_lengthDecimals, m_lengthDisplay,
+                                          m_angleStyle);
+      // Closed once the pointer leaves the value, never in the way of a
+      // click (mitcad#4105).
+      showViewToolTip(global, tip, &m_viewer, area.toAlignedRect());
       qDebug().noquote() << QStringLiteral("Shown dimension hover: %1 %2: %3").arg(sketch.name, d->id, tip);
     }
   }

@@ -850,6 +850,15 @@ fn sub_chunk_light_bulb_after(seg: &Segment, s: &Object, flag: u8) -> Option<Lig
     })
 }
 
+/// The light bulb of each component's Sketches folder (mitcad#2966), by
+/// the component's object id: the [`SKETCH_NAME_ANCHOR`] object a sketch
+/// refers to before its name is its component's Sketches folder
+/// ([`super::folders`], where the Bodies and Construction folders are read
+/// too).
+pub fn sketch_folder_light_bulbs(seg: &Segment) -> HashMap<u64, LightBulb> {
+    super::folders::folder_light_bulbs(seg, super::folders::FolderKind::Sketches)
+}
+
 /// The name a user gave a sketch: the `str16` after the reference to the
 /// [`SKETCH_NAME_ANCHOR`] object (`ref | str16 name | u8 0 | u32 n | ref[n]`,
 /// see [`light_bulb`]). It is empty while the sketch has its default name
@@ -1069,14 +1078,20 @@ fn attributes_end(d: &[u8], p: usize) -> Option<usize> {
 
 /// A circular pattern constraint's part (class `8269E861`, mitcad#36):
 /// `ref angle holder | ref quantity holder | f64 angle | u32 quantity`,
-/// then bytes not decoded (zero in every file seen).
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// then `u32` (not decoded, zero in every file seen) `| u32 n | n × u32`:
+/// the instances left out (suppressed), by their number, the originals 0
+/// (mitcad#3768: a dial's six instances over a full turn, three of them
+/// suppressed, `3 | 2 3 4`; zero in the other files seen).
+#[derive(Clone, Debug, PartialEq)]
 pub struct CircularPatternRaw {
     /// Total angle, radians.
     pub angle: f64,
     pub angle_holder: u64,
     pub quantity: u32,
     pub quantity_holder: u64,
+    /// The suppressed instances, sorted; empty where the list does not
+    /// read as one (each between 1 and the quantity less one, once).
+    pub suppressed: Vec<u32>,
 }
 
 pub fn circular_pattern(
@@ -1089,12 +1104,35 @@ pub fn circular_pattern(
     if seg.guid_of(a.id) != Some(PARAMETER_HOLDER) || seg.guid_of(q.id) != Some(INT_HOLDER) {
         return None;
     }
+    let quantity = u32_at(d, q.end + 8)?;
     Some(CircularPatternRaw {
         angle: f64_at(d, q.end)?,
         angle_holder: a.id,
-        quantity: u32_at(d, q.end + 8)?,
+        quantity,
         quantity_holder: q.id,
+        suppressed: suppressed_instances(d, q.end + 16, tail.1, quantity),
     })
+}
+
+/// A pattern's suppressed instances: `u32 n | n × u32` from `at`, ending
+/// before `end`; each between 1 and `quantity - 1`, once, and fewer than
+/// the copies; else none.
+fn suppressed_instances(d: &[u8], at: usize, end: usize, quantity: u32) -> Vec<u32> {
+    let Some(n) = u32_at(d, at) else {
+        return Vec::new();
+    };
+    if n == 0 || n >= quantity.saturating_sub(1) || at + 4 + 4 * n as usize > end {
+        return Vec::new();
+    }
+    let mut list: Vec<u32> = (0..n as usize)
+        .map_while(|k| u32_at(d, at + 4 + 4 * k))
+        .collect();
+    list.sort_unstable();
+    list.dedup();
+    if list.len() != n as usize || list.iter().any(|k| *k == 0 || *k >= quantity) {
+        return Vec::new();
+    }
+    list
 }
 
 /// One direction of a rectangular pattern: `u32 quantity | ref quantity
@@ -1628,8 +1666,8 @@ pub fn constraint_type(mask: u64) -> Option<&'static str> {
         // The frame of a sketch text in a box (the reference model
         // `sk_text`: the four construction lines of its rectangle, which
         // the API gives as the definition's `rectangleLines`, with the
-        // box's corner point in some files). Not a constraint of the
-        // geometry.
+        // box's corner point in some files). It keeps the four lines a
+        // rectangle (mitcad#3819: the import reads it so).
         0x100_0000_0000 => "TextBoxConstraint",
         // A text along a path: its record (class `9D30FCDC`, mitcad#1177)
         // names the text and the curve and keeps each character's
@@ -2177,7 +2215,8 @@ pub fn sketch_details(seg: &Segment) -> (Vec<SketchInfo>, HashMap<u64, (u64, Str
 /// property names: an offset's `distance` (cm, signed), `dimension`,
 /// `parentCurves` and `childCurves`; a pattern's `createdEntities` (the
 /// copies, after the originals in the entity list), a circular pattern's
-/// `centerPoint` (its last entity), `quantity` and `totalAngle`, a
+/// `centerPoint` (its last entity), `quantity`, `totalAngle` and its
+/// `suppressedInstances` (mitcad#3768; left out where there are none), a
 /// rectangular one's `quantityOne`/`Two`, `distanceOne`/`Two`,
 /// `directionOne`/`Two`, `directionOneEntity` and its undecoded `flags`.
 /// Parameter values are references, completed by the builder (`holders`).
@@ -2240,7 +2279,10 @@ fn constraint_props(
                 if let Some(center) = local(center) {
                     v.insert("centerPoint".into(), json!(center));
                 }
-                if let Some(made) = created(rest, p.quantity) {
+                // The copies of the instances present (mitcad#3768: the
+                // suppressed ones have none).
+                let present = p.quantity - p.suppressed.len() as u32;
+                if let Some(made) = created(rest, present) {
                     v.insert("createdEntities".into(), made);
                 }
             }
@@ -2248,6 +2290,9 @@ fn constraint_props(
             v.insert("totalAngle".into(), value_ref(p.angle, "rad"));
             out.holders.push(("quantity", p.quantity_holder));
             out.holders.push(("totalAngle", p.angle_holder));
+            if !p.suppressed.is_empty() {
+                v.insert("suppressedInstances".into(), json!(p.suppressed));
+            }
         }
         0x2000_0000 => {
             let Some(p) = c.tail.and_then(|t| rectangular_pattern(seg, d, t)) else {
@@ -2310,6 +2355,39 @@ mod tests {
         assert_eq!(constraint_type(0x40), Some("HorizontalConstraint"));
         // Two bits at once are no type.
         assert_eq!(constraint_type(0x200 | 0x40), None);
+    }
+
+    /// A circular pattern's suppressed instances (mitcad#3768): `u32 n |
+    /// n × u32` after the undecoded `u32`; none where they do not read as
+    /// such a list.
+    #[test]
+    fn circular_pattern_suppressed_instances() {
+        let bytes =
+            |words: &[u32]| -> Vec<u8> { words.iter().flat_map(|w| w.to_le_bytes()).collect() };
+        // The dial's: six instances, 2 to 4 suppressed (stored 2 3 4).
+        let d = bytes(&[0, 3, 2, 3, 4, 7]);
+        assert_eq!(suppressed_instances(&d, 4, d.len(), 6), vec![2, 3, 4]);
+        // Out of order, sorted.
+        let d = bytes(&[0, 2, 4, 1]);
+        assert_eq!(suppressed_instances(&d, 4, d.len(), 6), vec![1, 4]);
+        // None suppressed (every other file seen).
+        let d = bytes(&[0, 0, 0, 0]);
+        assert!(suppressed_instances(&d, 4, d.len(), 6).is_empty());
+        // The originals, an instance past the count, one twice, every copy,
+        // or a list past the end: no list.
+        for words in [
+            &[0, 1, 0][..],
+            &[0, 1, 6],
+            &[0, 2, 3, 3],
+            &[0, 5, 1, 2, 3, 4, 5],
+            &[0, 3, 2, 3],
+        ] {
+            let d = bytes(words);
+            assert!(
+                suppressed_instances(&d, 4, d.len(), 6).is_empty(),
+                "{words:?}"
+            );
+        }
     }
 
     fn counted(out: &mut Vec<u8>, values: &[f64], count: usize) {
@@ -2591,5 +2669,108 @@ mod tests {
         };
         assert_eq!(e.normal(), [0.0, 0.0, -1.0]);
         assert!(e.is_closed());
+    }
+
+    /// A segment of one component (id 30) with two sketches (ids 20, 21)
+    /// in its Sketches folder (id 10) of class `version` whose light bulb
+    /// byte is `bulb`; the folder's last reference goes to `last` (the
+    /// component, or another object to break the layout). Id 40 is the
+    /// object version 4 refers to after the light bulb.
+    fn sketch_folder_segment(version: u32, bulb: u8, last: u64) -> crate::stream::Segment {
+        use crate::stream::{ClassRecord, MetaStream, Segment};
+        let sketches = |out: &mut Vec<u8>| {
+            out.extend(2u32.to_le_bytes());
+            reference(out, 20);
+            reference(out, 21);
+        };
+        let mut bulk = Vec::new();
+        object_header(&mut bulk, 10);
+        // The root part: no references, one attribute.
+        bulk.extend([0, 1]);
+        bulk.extend(1u32.to_le_bytes());
+        for text in [&b"crv_tag_id_idx"[..], &b"IntrinsicMetaTypeuint64"[..]] {
+            bulk.extend((text.len() as u32).to_le_bytes());
+            bulk.extend(text);
+        }
+        bulk.extend(100u64.to_le_bytes());
+        if version == 4 {
+            sketches(&mut bulk);
+        }
+        bulk.extend(2u32.to_le_bytes());
+        bulk.push(bulb);
+        if version == 4 {
+            // (Round 4 left this byte out and read no file's folder of
+            // version 4.)
+            bulk.push(1);
+            reference(&mut bulk, 40);
+        }
+        bulk.push(0);
+        sketches(&mut bulk);
+        bulk.extend(2u32.to_le_bytes());
+        for sketch in [20, 21] {
+            reference(&mut bulk, sketch);
+            bulk.extend(1u32.to_le_bytes());
+        }
+        reference(&mut bulk, last);
+        let mut index = vec![(10, 0)];
+        for id in [20, 21, 30, 40] {
+            index.push((id, bulk.len() as u64));
+            object_header(&mut bulk, id);
+        }
+        let class = |guid: &str, version: u32, ids: Vec<u64>| ClassRecord {
+            guid: guid.to_owned(),
+            parent: String::new(),
+            version,
+            module: String::new(),
+            ids,
+        };
+        let meta = MetaStream {
+            segment: "Design".to_owned(),
+            h0: 0,
+            guid: String::new(),
+            magic: 0x0800_1d0e,
+            version: vec![0],
+            segment2: String::new(),
+            module: String::new(),
+            h1: [0, 0],
+            classes: vec![
+                class(SKETCH_NAME_ANCHOR, version, vec![10]),
+                class(SKETCH, 16, vec![20, 21]),
+                class(COMPONENT, 15, vec![30]),
+                class(SKETCH_LINE, 1, vec![40]),
+            ],
+            named_roots: Vec::new(),
+            index,
+            subchunks: Vec::new(),
+            next_id: None,
+            external: Vec::new(),
+            feature_versions: Vec::new(),
+            tail_ok: false,
+        };
+        Segment::new(meta, bulk)
+    }
+
+    /// The Sketches folder's light bulb of class versions 3 and 4, by its
+    /// component (mitcad#2966); anything but 0 or 1, or a folder that
+    /// does not end with its component, gives none.
+    #[test]
+    fn reads_the_light_bulb_of_a_components_sketches_folder() {
+        for version in [3, 4] {
+            for bulb in [0u8, 1] {
+                let seg = sketch_folder_segment(version, bulb, 30);
+                let bulbs = sketch_folder_light_bulbs(&seg);
+                assert_eq!(bulbs.len(), 1, "version {version}");
+                let read = &bulbs[&30];
+                assert_eq!(read.on, bulb == 1, "version {version}");
+                assert_eq!(read.raw, [bulb]);
+            }
+            let seg = sketch_folder_segment(version, 2, 30);
+            assert!(sketch_folder_light_bulbs(&seg).is_empty());
+            let seg = sketch_folder_segment(version, 0, 40);
+            assert!(sketch_folder_light_bulbs(&seg).is_empty());
+        }
+        // Another class version is laid out otherwise.
+        let seg = sketch_folder_segment(5, 0, 30);
+        assert!(sketch_folder_light_bulbs(&seg).is_empty());
     }
 }

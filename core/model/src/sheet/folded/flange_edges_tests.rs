@@ -92,6 +92,7 @@ fn tray_corner(gap: bool) -> SheetState {
         bends: Vec::new(),
         joins: Vec::new(),
         opened: Vec::new(),
+        opened_panels: Vec::new(),
         lineage: Vec::new(),
         overlays: Vec::new(),
         gaps: if gap {
@@ -116,6 +117,7 @@ fn rim(slot: u32) -> BoundaryRef {
         curve: curve(slot, 3),
         piece: None,
         range: None,
+        at: None,
     }
 }
 
@@ -137,24 +139,34 @@ fn rim_edges_across_a_rip_are_one_corner_at_the_rips_corner() {
     assert!(close(found[0].1, [40.0, 0.0, 20.0]), "{found:?}");
 }
 
+/// Whether the edges `edges` of `state` make several groups apart.
+fn edges_apart(state: &SheetState, edges: &[BoundaryRef]) -> bool {
+    let ends: Vec<EdgeEnds> = edges
+        .iter()
+        .map(|edge| EdgeEnds::of(state, edge).unwrap())
+        .collect();
+    let refs: Vec<&BoundaryRef> = edges.iter().collect();
+    apart(edges.len(), &corners(state, 1.0, &ends, &refs).unwrap())
+}
+
 #[test]
-fn without_a_recorded_gap_or_across_panels_that_are_no_neighbours_edges_are_refused() {
+fn without_a_recorded_gap_or_across_panels_that_are_no_neighbours_edges_are_apart() {
     // A sheet from before the gaps were recorded: the ends are 1.4 mm
-    // apart, which is never read as a gap.
-    let refusal = edge_corners(&tray_corner(false), 1.0, &[rim(0), rim(1)]).unwrap_err();
+    // apart, which is never read as a gap. Edges that meet none of the
+    // others are no corner, and not refused (mitcad#4051): each gets its
+    // own wall.
+    let old = tray_corner(false);
     assert!(
-        refusal.contains("must be connected at their ends"),
-        "{refusal}"
+        edge_corners(&old, 1.0, &[rim(0), rim(1)])
+            .unwrap()
+            .is_empty()
     );
+    assert!(edges_apart(&old, &[rim(0), rim(1)]));
     // Panels 0 and 2 have no gap between them; 1 and 2 neither.
     let state = tray_corner(true);
     for edges in [[rim(0), rim(2)], [rim(1), rim(2)]] {
-        let refusal = edge_corners(&state, 1.0, &edges).unwrap_err();
-        assert!(
-            refusal.contains("must be connected at their ends"),
-            "{refusal}"
-        );
-        assert!(!refusal.contains("F3"), "{refusal}");
+        assert!(edge_corners(&state, 1.0, &edges).unwrap().is_empty());
+        assert!(edges_apart(&state, &edges));
     }
     // The gap's panels, but ends at different places along it: the bottom
     // of one wall and the rim of the other do not meet.
@@ -162,7 +174,65 @@ fn without_a_recorded_gap_or_across_panels_that_are_no_neighbours_edges_are_refu
         curve: curve(0, 1),
         ..rim(0)
     };
-    assert!(edge_corners(&state, 1.0, &[bottom, rim(1)]).is_err());
+    assert!(
+        edge_corners(&state, 1.0, &[bottom.clone(), rim(1)])
+            .unwrap()
+            .is_empty()
+    );
+    assert!(edges_apart(&state, &[bottom, rim(1)]));
+    // Rims across the rip are one corner; with the rim of wall 2 beside
+    // neither, two groups: the corner and the lone edge.
+    assert!(!edges_apart(&state, &[rim(0), rim(1)]));
+    assert!(edges_apart(&state, &[rim(0), rim(1), rim(2)]));
+    assert_eq!(
+        edge_corners(&state, 1.0, &[rim(0), rim(1), rim(2)])
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn three_edges_at_one_corner_are_refused_with_their_walls_and_the_corner() {
+    // Wall 3 in the plane x = 39 from y = 0 to -10: its bottom starts where
+    // wall 0's bottom ends and its right side starts.
+    let mut state = tray_corner(false);
+    state.charts.push(rectangle(
+        3,
+        SketchFrame {
+            origin: [39.0, 0.0, 0.0],
+            x_axis: [0.0, -1.0, 0.0],
+            y_axis: [0.0, 0.0, 1.0],
+        },
+        (0.0, 10.0),
+    ));
+    let side = |slot: u32, s: u32| BoundaryRef {
+        panel: panel(slot),
+        curve: curve(slot, s),
+        piece: None,
+        range: None,
+        at: None,
+    };
+    let edges = [side(0, 1), side(0, 2), side(3, 1)];
+    let refusal = edge_corners(&state, 1.0, &edges).unwrap_err();
+    let error = FeatureError::from_text(&refusal);
+    assert!(
+        error
+            .message
+            .contains("More than two of the flange's edges meet at one corner"),
+        "{refusal}"
+    );
+    assert!(!error.message.contains("F3"), "{refusal}");
+    // The three walls and the corner are painted.
+    for edge in &edges {
+        assert!(error.places.contains(&edge_place(edge)), "{refusal}");
+    }
+    assert!(
+        error.places.iter().any(
+            |place| matches!(place, NoticePlace::Point { at } if close(*at, [39.0, 0.0, 0.0]))
+        ),
+        "{refusal}"
+    );
 }
 
 #[test]
@@ -180,7 +250,7 @@ fn walls_across_a_rip_are_mitred_on_the_rips_bisecting_plane() {
             let geometry = [rim(0), rim(1)]
                 .map(|edge| EdgeGeometry::new(&state, &edge, tangent, &metrics).unwrap());
             let ends = [rim(0), rim(1)].map(|edge| EdgeEnds::of(&state, &edge).unwrap());
-            let found = corners(&state, 1.0, &ends).unwrap();
+            let found = corners(&state, 1.0, &ends, &[&rim(0), &rim(1)]).unwrap();
             assert_eq!(found.len(), 1);
             let c = &found[0];
             assert!(c.gap);
@@ -491,4 +561,155 @@ fn a_sections_later_bend_starts_at_the_far_end_of_the_wall_before_it() {
         near(front_frame.x_axis, [0.0, -1.0, 0.0]),
         "{front_frame:?}"
     );
+}
+
+/// The value of an upper limit, else a failure naming the case.
+fn upper(limit: Limit, what: &str) -> f64 {
+    match limit {
+        Limit::Upper(v) => v,
+        _ => panic!("{what}: not an upper limit"),
+    }
+}
+
+/// A Diagonal corner (mitcad#3520) of the reported tray, t 2.5, a 100 x 100
+/// face with its corner at x = y = 50, the flange Inside (setback 5), Corner
+/// Gap 0.2: the wall on the edge y = 50 (outer surface y = 50, inner 47.5,
+/// rising along z from its root) ends square where its inner surface is
+/// half the gap off the bisecting plane x = y, at x = 47.5 - 0.2 / sqrt 2,
+/// whatever its length; the bend's tangent line on the face (y = 45) ends at
+/// the other bend's tangent line, x = 45.
+#[test]
+fn a_diagonal_corners_wall_ends_square_half_the_gap_off_and_its_bend_at_the_tangent_lines() {
+    let s = std::f64::consts::FRAC_1_SQRT_2;
+    // The bisecting plane's keep of this wall: the side y - x >= 0.2 / sqrt 2.
+    let mitre = Keep {
+        normal: [-s, s, 0.0],
+        offset: 0.1,
+    };
+    // The wall's front frame where it starts at the edge's start (x = 0 is
+    // axial 0): its front the outer surface, its back along -(x × y).
+    let front = SketchFrame {
+        origin: [0.0, 50.0, 5.0],
+        x_axis: [0.0, 0.0, 1.0],
+        y_axis: [1.0, 0.0, 0.0],
+    };
+    let e = [1.0, 0.0, 0.0];
+    let expected = 47.5 - 0.2 * s;
+    for length in [20.0, 5.0] {
+        let v = upper(square_limit(&front, e, length, 2.5, &mitre), "the wall");
+        assert!((v - expected).abs() < 1e-9, "{v} for a wall {length} long");
+    }
+    // The other bend's tangent line, x = 45 on the face, its panel's side
+    // x <= 45.
+    let tangent = Keep {
+        normal: [-1.0, 0.0, 0.0],
+        offset: -45.0,
+    };
+    let frame = PortFrame {
+        origin: [-50.0, 50.0, 2.5],
+        m: [0.0, -1.0, 0.0],
+        e,
+        n: [0.0, 0.0, 1.0],
+        to_operation: Isometry2::IDENTITY,
+        width: 100.0,
+    };
+    let v = upper(tangent_line_limit(&frame, 5.0, &tangent), "the bend");
+    assert!((v - 95.0).abs() < 1e-9, "{v}");
+    // A keep along the line itself limits nothing.
+    let along = Keep {
+        normal: [0.0, 0.0, -1.0],
+        offset: -2.5,
+    };
+    assert!(matches!(
+        tangent_line_limit(&frame, 5.0, &along),
+        Limit::Free
+    ));
+}
+
+/// A lip's bend (t 2.5, r 2.5, K 0.47) on the top edge of the reported
+/// tray's wall y = 50, its tangent line on the wall at z = 20 and its axis
+/// at y = 52.5, z = 20; turned outward (`inward` false: the bend's outer
+/// surface, r + t = 5, faces the tray at the start) or inward (its axis at y
+/// = 45, the inner surface on the wall's inside, y = 47.5).
+fn lip_bend(inward: bool) -> CylinderEmbedding {
+    CylinderEmbedding {
+        centre: [0.0, if inward { 45.0 } else { 52.5 }, 20.0],
+        axis: [1.0, 0.0, 0.0],
+        radial_start: [0.0, if inward { 1.0 } else { -1.0 }, 0.0],
+        angular_direction: [0.0, 0.0, 1.0],
+        inside_radius: 2.5,
+        neutral_radius: 2.5 + 0.47 * 2.5,
+        angle_extent: FRAC_PI_2,
+        inner_is_front: false,
+    }
+}
+
+/// A Diagonal corner across a corner gap (mitcad#3560), the reported tray's
+/// lips at its corner x = y = 50, Corner Gap 0.2 (h = 0.2 / sqrt 2 off the
+/// bisecting plane x = y): an outward lip's bend starts where the wall's top
+/// edge ends (its cross-section there, y 47.5 to 50, keeps to the plane up
+/// to x = 47.5 - h), ends on its wall's root at x = 52.5 - h, and between
+/// them ends, at each angle, where its whole cross-section clears the plane:
+/// x = 52.5 - 5 cos(angle) - h, short of the straight developed line (which
+/// would pass into the other lip's bend). An inward lip's straight line
+/// keeps clear of the plane: its end stays the line.
+#[test]
+fn a_lips_bend_across_a_gap_ends_where_each_angle_clears_the_bisecting_plane() {
+    use crate::sheet::BoundedCurve2Ext;
+    let s = std::f64::consts::FRAC_1_SQRT_2;
+    let h = 0.2 * s;
+    let mitre = Keep {
+        normal: [-s, s, 0.0],
+        offset: 0.1,
+    };
+    let outward = lip_bend(false);
+    let neutral = outward.neutral_radius;
+    let allowance = neutral * FRAC_PI_2;
+    let start = upper(angle_limit(&outward, 2.5, &mitre, 0.0), "the start");
+    assert!((start - (47.5 - h)).abs() < 1e-9, "{start}");
+    let root = upper(root_limit(&outward, 2.5, &mitre), "the root");
+    assert!((root - (52.5 - h)).abs() < 1e-9, "{root}");
+    let end = diagonal_end(&outward, 2.5, &mitre, allowance, [start, root], false, 0.0);
+    assert!(matches!(end, SegmentGeometry::BSpline { .. }), "{end:?}");
+    let curve = crate::sheet::BoundedCurve2::from_geometry(end).unwrap();
+    let (a, b) = curve.ends().unwrap();
+    assert!(a[0].abs() < 1e-12 && (a[1] - start).abs() < 1e-12, "{a:?}");
+    assert!(
+        (b[0] - allowance).abs() < 1e-12 && (b[1] - root).abs() < 1e-12,
+        "{b:?}"
+    );
+    let (t0, t1) = (curve.range.first, curve.range.last);
+    for i in 0..=200 {
+        let [u, v] = curve.point(t0 + (t1 - t0) * f64::from(i) / 200.0).unwrap();
+        assert!((-1e-12..=allowance + 1e-12).contains(&u), "{u}");
+        let expected = 52.5 - 5.0 * (u / neutral).cos() - h;
+        assert!((v - expected).abs() < 1e-5, "{v} against {expected} at {u}");
+        assert!(
+            v <= start + 5.0 * u / allowance + 1e-9,
+            "{v} past the line at {u}"
+        );
+    }
+    // Shifted, the same curve less the shift.
+    let shifted = diagonal_end(&outward, 2.5, &mitre, allowance, [start, root], false, 40.0);
+    let shifted = crate::sheet::BoundedCurve2::from_geometry(shifted).unwrap();
+    let (a, _) = shifted.ends().unwrap();
+    assert!((a[1] - (start - 40.0)).abs() < 1e-12, "{a:?}");
+    // The inward lip: from x = 47.5 - h on the wall to 45 - h on the root,
+    // the plane's limit 45 + 2.5 cos(angle) - h never short of the line.
+    let inward = lip_bend(true);
+    let start = upper(angle_limit(&inward, 2.5, &mitre, 0.0), "the inward start");
+    let root = upper(root_limit(&inward, 2.5, &mitre), "the inward root");
+    assert!((start - (47.5 - h)).abs() < 1e-9 && (root - (45.0 - h)).abs() < 1e-9);
+    let end = diagonal_end(&inward, 2.5, &mitre, allowance, [start, root], false, 0.0);
+    assert_eq!(
+        end,
+        SegmentGeometry::Line {
+            start: [0.0, start],
+            end: [allowance, root],
+        }
+    );
+    // The keep limits the bend from above only: as the end below, the
+    // straight line.
+    let end = diagonal_end(&outward, 2.5, &mitre, allowance, [10.0, 12.0], true, 0.0);
+    assert!(matches!(end, SegmentGeometry::Line { .. }), "{end:?}");
 }

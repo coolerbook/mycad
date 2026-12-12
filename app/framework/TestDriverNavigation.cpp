@@ -3,6 +3,7 @@
 
 #include "../MainWindow.hpp"
 #include "../view/MouseGestureGuide.hpp"
+#include "../platform/PrecisionTouchpad.hpp"
 #include "../view/NavigationPreferences.hpp"
 #include "GlassCard.hpp"
 #include "MenuBarReveal.hpp"
@@ -10,8 +11,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include <QApplication>
 #include <QGuiApplication>
@@ -19,6 +22,7 @@
 #include <QComboBox>
 #include <QMouseEvent>
 #include <QKeyEvent>
+#include <QNativeGestureEvent>
 #include <QMenu>
 #include <QMenuBar>
 #include <QPointer>
@@ -87,6 +91,12 @@ void TestDriver::testNavigationControls(const QString& mode) {
                  spaceMode->findData(int(SpaceMouseMode::Camera)) >= 0 &&
                  spaceMode->findData(int(SpaceMouseMode::Fly)) >= 0,
              QStringLiteral("the 3D Mouse tab has no Navigation mode or Lock horizon"))) return;
+  // Its Orbit center (mitcad#4007): Model and Selection.
+  auto* spaceCenter = controls->findChild<QComboBox*>(QStringLiteral("navigationSpaceMouseOrbitCenter"));
+  if (!check(spaceCenter && spaceCenter->count() == 2 &&
+                 spaceCenter->findData(int(SpaceMouseOrbitCenter::Model)) >= 0 &&
+                 spaceCenter->findData(int(SpaceMouseOrbitCenter::Selection)) >= 0,
+             QStringLiteral("the 3D Mouse tab has no Orbit center"))) return;
   if (mode == QStringLiteral("mouse-gestures")) {
     // The Mouse Gestures tab (mitcad#3225): off and unassigned at first,
     // turned on, Top View to the right and Front View up, the others left
@@ -131,8 +141,8 @@ void TestDriver::testNavigationControls(const QString& mode) {
                              .arg(spaceMouseLockRotationCommand(), button->currentText());
     return;
   }
-  // The named presets (mitcad#3138): each listed by its abbreviation with a
-  // tooltip, chosen applies its scheme at once to the page and the view;
+  // The named presets (mitcad#3138): each listed by its abbreviation and
+  // its summary (mitcad#3610) with a tooltip, chosen applies its scheme at once to the page and the view;
   // the entry chosen before comes back by its own name with its scheme; CA
   // stays chosen for the restart (`presets`), and after it the list shows
   // CA again (`preset-restored`).
@@ -140,7 +150,7 @@ void TestDriver::testNavigationControls(const QString& mode) {
     const auto shows = [controls, scheme, window](const NavigationPresetSpec& spec) {
       const NavigationSettings chosen = controls->chosen();
       const NavigationSettings& live = window->viewer().navigation();
-      return scheme->currentText() == QLatin1String(spec.label) && chosen.scheme == spec.scheme &&
+      return scheme->currentText() == navigationPresetChoiceText(spec) && chosen.scheme == spec.scheme &&
              chosen.preset == spec.preset && live.scheme == spec.scheme && live.preset == spec.preset;
     };
     const NavigationPresetSpec* ca = navigationPresetSpec(NavigationPreset::Ca);
@@ -149,12 +159,15 @@ void TestDriver::testNavigationControls(const QString& mode) {
       qInfo().noquote() << QStringLiteral("Navigation controls: preset CA restored");
       return;
     }
+    // The list is called Mouse mapping (mitcad#3610).
+    if (!check(scheme->accessibleName() == QStringLiteral("Mouse mapping"),
+               QStringLiteral("the navigation list is not called Mouse mapping"))) return;
     const int previous = scheme->currentIndex();
     const QString previousName = scheme->currentText();
     const NavigationScheme previousScheme = controls->chosen().scheme;
     for (const NavigationPresetSpec& spec : kNavigationPresets) {
       const QString label = QLatin1String(spec.label);
-      const int index = scheme->findText(label);
+      const int index = scheme->findText(navigationPresetChoiceText(spec));
       if (!check(index >= 0 && !scheme->itemData(index, Qt::ToolTipRole).toString().isEmpty(),
                  QStringLiteral("the preset %1 is not listed with a tooltip").arg(label))) return;
       scheme->setCurrentIndex(index);
@@ -167,7 +180,7 @@ void TestDriver::testNavigationControls(const QString& mode) {
                    back.preset == NavigationPreset::None && window->viewer().navigation().scheme == previousScheme &&
                    window->viewer().navigation().preset == NavigationPreset::None,
                QStringLiteral("choosing '%1' again did not restore its scheme").arg(previousName))) return;
-    scheme->setCurrentIndex(scheme->findText(QStringLiteral("CA")));
+    scheme->setCurrentIndex(ca != nullptr ? scheme->findText(navigationPresetChoiceText(*ca)) : -1);
     if (!check(ca != nullptr && shows(*ca), QStringLiteral("the CA preset was not chosen"))) return;
     qInfo().noquote() << QStringLiteral("Navigation controls: presets SW, I, F, FC, BL, CA applied with tooltips, "
                                         "'%1' restored, CA chosen")
@@ -181,6 +194,10 @@ void TestDriver::testNavigationControls(const QString& mode) {
     if (!check(scheme->currentData().toInt() == int(NavigationScheme::Custom),
                QStringLiteral("editing a preset did not select Custom"))) return;
     for (std::size_t i = 0; i < sliders.size(); ++i) sliders[i]->setValue(125 + int(i) * 25);
+    // Orbit center Selection while Object is chosen (mitcad#4007), kept
+    // when Camera then makes it wait.
+    if (!check(spaceCenter->isEnabled(), QStringLiteral("the 3D mouse's Orbit center is unavailable in Object mode"))) return;
+    spaceCenter->setCurrentIndex(spaceCenter->findData(int(SpaceMouseOrbitCenter::Selection)));
     spaceMode->setCurrentIndex(spaceMode->findData(int(SpaceMouseMode::Camera)));
     lockHorizon->setChecked(true);
   } else if (mode == QStringLiteral("reset")) {
@@ -219,6 +236,12 @@ void TestDriver::testNavigationControls(const QString& mode) {
                  chosen.spaceMouse.mode == expectedMode && live.spaceMouse.mode == expectedMode &&
                  chosen.spaceMouse.lockHorizon == chosenSpace && live.spaceMouse.lockHorizon == chosenSpace,
              QStringLiteral("the 3D mouse's Navigation mode or Lock horizon was not applied or restored"))) return;
+  const SpaceMouseOrbitCenter expectedCenter =
+      chosenSpace ? SpaceMouseOrbitCenter::Selection : SpaceMouseOrbitCenter::Model;
+  if (!check(spaceCenter->currentData().toInt() == int(expectedCenter) &&
+                 chosen.spaceMouse.orbitCenter == expectedCenter && live.spaceMouse.orbitCenter == expectedCenter &&
+                 spaceCenter->isEnabled() == (expectedMode == SpaceMouseMode::Object),
+             QStringLiteral("the 3D mouse's Orbit center was not applied or restored"))) return;
   const std::array<double, 4> actual{{live.orbitSpeed, live.panSpeed, live.zoomSpeed, live.trackpadSpeed}};
   for (std::size_t i = 0; i < sliders.size(); ++i) {
     const int expected = mode == QStringLiteral("configure") || mode == QStringLiteral("restored")
@@ -893,7 +916,7 @@ void TestDriver::testDragZoom() {
   const auto zoom = std::find_if(bindings.cbegin(), bindings.cend(), [](const NavigationBinding& binding) {
     return binding.action == NavigationAction::Zoom && !binding.f4 && !navigationInputIsChord(binding.input) &&
            binding.input != NavigationInput::TrackpadScroll && binding.input != NavigationInput::PointerMove &&
-           navigationBindingAllowed(binding);
+           binding.input != NavigationInput::ThreeFingerScroll && navigationBindingAllowed(binding);
   });
   if (zoom == bindings.cend()) {
     fail(m_line, QStringLiteral("drag zoom: the view's navigation binds no drag to Zoom"));
@@ -2050,6 +2073,17 @@ const TestDriver::StepSpec kStepSpecs[] = {
     {"expect-middle-right-navigation", 1, 1, TestDriver::kIdle},
     // Mouse gestures in the view (mitcad#3225).
     {"expect-mouse-gestures", 0, 0, TestDriver::kIdle},
+    // Three fingers slid on a trackpad (mitcad#3398).
+    {"expect-three-finger-navigation", 0, 0, TestDriver::kIdle},
+    // A Windows precision touchpad's three-finger slide from its reports
+    // (mitcad#3624).
+    {"expect-touchpad-three-finger-navigation", 0, 0, TestDriver::kIdle},
+    // The left and the right button together (mitcad#3864).
+    {"expect-left-right-navigation", 0, 0, TestDriver::kIdle},
+    // The orientation cube's Pan and Zoom controls, and the default
+    // mapping's two-finger pan (mitcad#3794).
+    {"expect-cube-navigate-controls", 0, 0, TestDriver::kIdle},
+    {"expect-default-touchpad-pan", 0, 0, TestDriver::kIdle},
 };
 
 } // namespace
@@ -2102,7 +2136,957 @@ void TestDriver::runNavigationStep(const QString& name, const QStringList& a, in
           return false;
         },
         6, QStringLiteral("no visible Navigation page with the tab '%1'").arg(title));
+  } else if (name == QLatin1String("expect-three-finger-navigation")) {
+    testThreeFingerNavigation(); // mitcad#3398
+  } else if (name == QLatin1String("expect-touchpad-three-finger-navigation")) {
+    testTouchpadThreeFingerNavigation(); // mitcad#3624
+  } else if (name == QLatin1String("expect-left-right-navigation")) {
+    testLeftRightNavigation(); // mitcad#3864
+  } else if (name == QLatin1String("expect-cube-navigate-controls")) {
+    testCubeNavigateControls(); // mitcad#3794
+  } else if (name == QLatin1String("expect-default-touchpad-pan")) {
+    testDefaultTouchpadPan(); // mitcad#3794
   }
+}
+
+// expect-three-finger-navigation (mitcad#3398, GitHub mitcad/Mitcad#1084):
+// three fingers slid on a trackpad as Linux's platforms give them (pan
+// gestures with a finger count of three, an end that counts none) in the
+// view. Unassigned, every scheme's default, they leave the camera; with a
+// Custom table from the Trackpad scheme whose Three-finger scroll row
+// orbits, they orbit while the drag's button is down and let it up at
+// their end, four fingers leave the camera (the desktop's), the two-finger
+// scroll still pans and the pinch still zooms. Application events, a frame
+// after each step.
+void TestDriver::testThreeFingerNavigation() {
+  auto* window = qobject_cast<MainWindow*>(m_main.data());
+  if (!window || window->modelBusy()) {
+    fail(m_line, QStringLiteral("three-finger navigation requires an idle document"));
+    return;
+  }
+  struct State {
+    QPointer<OcctViewer> view;
+    NavigationSettings original;
+    CameraState camera;
+    CameraState before;
+    QPointF at;
+  };
+  auto state = std::make_shared<State>();
+  state->view = &window->viewer();
+  state->view->settleCamera();
+  state->original = state->view->navigation();
+  state->camera = state->view->camera();
+  // The Trackpad scheme, or a Custom table from it with the three-finger
+  // row set to `threeFingers`.
+  const auto use = [state](bool custom, NavigationAction threeFingers) {
+    auto settings = state->original;
+    settings.animate = false;
+    settings.scheme = custom ? NavigationScheme::Custom : NavigationScheme::Trackpad;
+    settings.customBindings = navigationBindings(NavigationScheme::Trackpad);
+    for (auto& row : settings.customBindings) {
+      if (row.input == NavigationInput::ThreeFingerScroll) {
+        row.action = threeFingers;
+      }
+    }
+    state->view->setNavigation(settings);
+    state->view->setCamera(state->camera);
+    state->view->settleCamera();
+    state->view->setFocus(Qt::OtherFocusReason);
+    state->at = QPointF(state->view->width() * 0.48, state->view->height() * 0.50);
+    state->before = state->view->camera();
+  };
+  const auto gesture = [state](Qt::NativeGestureType type, int fingers, QPointF delta, double value) {
+    const QPoint at = state->at.toPoint();
+    QNativeGestureEvent event(type, QPointingDevice::primaryPointingDevice(), fingers, state->at,
+                              QPointF(state->view->mapTo(state->view->window(), at)),
+                              QPointF(state->view->mapToGlobal(at)), value, delta);
+    QCoreApplication::sendEvent(state->view, &event);
+  };
+  const auto frame = [state] { state->view->grabFramebuffer(); };
+  // A slide of `fingers` by `delta` pixels in four steps, a frame after
+  // each; its end (counting no fingers, as xcb's) only with `end`.
+  const auto slide = [gesture, frame](int fingers, QPointF delta, bool end) {
+    gesture(Qt::BeginNativeGesture, fingers, QPointF(), 0.0);
+    for (int step = 0; step < 4; ++step) {
+      gesture(Qt::PanNativeGesture, fingers, delta / 4.0, 0.0);
+      frame();
+    }
+    if (end) {
+      gesture(Qt::EndNativeGesture, 0, QPointF(), 0.0);
+      frame();
+    }
+  };
+  const auto sameCamera = [](const CameraState& a, const CameraState& b) {
+    return a.eye.Distance(b.eye) < 1e-6 && a.target.Distance(b.target) < 1e-6 &&
+           a.up.Angle(b.up) < 1e-9 && std::abs(a.height - b.height) < 1e-6;
+  };
+  const auto turned = [](const CameraState& a, const CameraState& b) {
+    return gp_Vec(a.eye, a.target).Angle(gp_Vec(b.eye, b.target)) > 1e-4;
+  };
+  const auto held = [state](Aspect_VKeyMouse buttons) { return state->view->PressedMouseButtons() == buttons; };
+  const auto check = [this](bool ok, const QString& why) {
+    if (!ok) fail(m_line, why);
+    return ok;
+  };
+  // Unassigned: the Trackpad scheme, and a Custom table that leaves the row.
+  for (const bool custom : {false, true}) {
+    queue([state, use, slide, sameCamera, held, check, custom] {
+      use(custom, NavigationAction::None);
+      slide(3, QPointF(80, 30), true);
+      check(sameCamera(state->before, state->view->camera()) && held(Aspect_VKeyMouse_NONE),
+            QStringLiteral("an unassigned three-finger slide moved the view (%1)")
+                .arg(custom ? QStringLiteral("Custom") : QStringLiteral("Trackpad")));
+    });
+  }
+  // Bound to Orbit: the drag is down while the fingers slide, up at the
+  // end, and the view turned.
+  queue([state, use, slide, gesture, frame, sameCamera, turned, held, check] {
+    use(true, NavigationAction::Orbit);
+    slide(3, QPointF(80, 30), false);
+    if (!check(held(Aspect_VKeyMouse_LeftButton),
+               QStringLiteral("a three-finger slide bound to Orbit did not begin the view's drag"))) {
+      return;
+    }
+    gesture(Qt::EndNativeGesture, 0, QPointF(), 0.0);
+    frame();
+    const CameraState orbited = state->view->camera();
+    if (!check(held(Aspect_VKeyMouse_NONE) && turned(state->before, orbited),
+               QStringLiteral("a three-finger slide bound to Orbit did not orbit the view and end its drag"))) {
+      return;
+    }
+    // Four fingers are the desktop's: the camera stays.
+    state->before = orbited;
+    slide(4, QPointF(80, 30), true);
+    check(sameCamera(state->before, state->view->camera()) && held(Aspect_VKeyMouse_NONE),
+          QStringLiteral("a four-finger slide moved the view"));
+  });
+  // The two-finger scroll still pans and the pinch still zooms.
+  queue([state, use, gesture, frame, sameCamera, turned, held, check] {
+    use(true, NavigationAction::Orbit);
+    const QPointF global(state->view->mapToGlobal(state->at.toPoint()));
+    for (const Qt::ScrollPhase phase : {Qt::ScrollBegin, Qt::ScrollUpdate, Qt::ScrollUpdate, Qt::ScrollEnd}) {
+      const QPoint pixels = phase == Qt::ScrollUpdate ? QPoint(0, 60) : QPoint();
+      QWheelEvent event(state->at, global, pixels, QPoint(), Qt::NoButton, Qt::NoModifier, phase, false);
+      QCoreApplication::sendEvent(state->view, &event);
+      frame();
+    }
+    const CameraState panned = state->view->camera();
+    if (!check(!sameCamera(state->before, panned) && !turned(state->before, panned) && held(Aspect_VKeyMouse_NONE),
+               QStringLiteral("the two-finger scroll did not pan beside a three-finger orbit"))) {
+      return;
+    }
+    gesture(Qt::BeginNativeGesture, 2, QPointF(), 0.0);
+    gesture(Qt::ZoomNativeGesture, 2, QPointF(), 0.2);
+    gesture(Qt::EndNativeGesture, 2, QPointF(), 0.0);
+    frame();
+    check(state->view->camera().height < panned.height * 0.97,
+          QStringLiteral("the pinch did not zoom beside a three-finger orbit"));
+  });
+  queue([state] {
+    state->view->setNavigation(state->original);
+    state->view->setCamera(state->camera);
+    state->view->settleCamera();
+    qInfo() << "Three-finger navigation: unassigned it left the camera; bound to Orbit it orbited and let its "
+               "drag up at its end; four fingers left the camera; the two-finger scroll panned and the pinch zoomed";
+  });
+}
+
+// expect-touchpad-three-finger-navigation (mitcad#3624, GitHub
+// mitcad/Mitcad#1084): a Windows precision touchpad's three-finger slide
+// without a touchpad. Synthesized contact reports, as a hybrid touchpad
+// sends them (a scan's contact count in its first report, two finger slots
+// a report), go through the frames and the slide
+// (platform/PrecisionTouchpadReports.hpp) and are handed to the view as the
+// Windows backend hands them (deliverThreeFingerStep). With a Custom table
+// from the Trackpad scheme whose Three-finger scroll row orbits, the slide
+// holds the view's drag and orbits, and a finger lifting lets the drag up;
+// two fingers sliding and three resting fingers' jitter leave the camera,
+// and so does a slide while the row is unassigned. Application events, a
+// frame after each scan; the decoding is plain C++, so every platform runs
+// it.
+void TestDriver::testTouchpadThreeFingerNavigation() {
+  auto* window = qobject_cast<MainWindow*>(m_main.data());
+  if (!window || window->modelBusy()) {
+    fail(m_line, QStringLiteral("touchpad three-finger navigation requires an idle document"));
+    return;
+  }
+  struct State {
+    QPointer<OcctViewer> view;
+    NavigationSettings original;
+    CameraState camera;
+    CameraState before;
+    QPointF at;
+    TouchpadFrameAssembler frames;
+    ThreeFingerTracker tracker;
+    quint64 stamp = 0;
+  };
+  auto state = std::make_shared<State>();
+  state->view = &window->viewer();
+  state->view->settleCamera();
+  state->original = state->view->navigation();
+  state->camera = state->view->camera();
+  // A Custom table from the Trackpad scheme, its three-finger row set to
+  // `threeFingers`.
+  const auto use = [state](NavigationAction threeFingers) {
+    auto settings = state->original;
+    settings.animate = false;
+    settings.scheme = NavigationScheme::Custom;
+    settings.customBindings = navigationBindings(NavigationScheme::Trackpad);
+    for (auto& row : settings.customBindings) {
+      if (row.input == NavigationInput::ThreeFingerScroll) {
+        row.action = threeFingers;
+      }
+    }
+    state->view->setNavigation(settings);
+    state->view->setCamera(state->camera);
+    state->view->settleCamera();
+    state->view->setFocus(Qt::OtherFocusReason);
+    state->at = QPointF(state->view->width() * 0.48, state->view->height() * 0.50);
+    state->before = state->view->camera();
+    state->frames.reset();
+    state->tracker.reset();
+  };
+  const auto finger = [](int id, double x, double y, bool tip) {
+    TouchpadContact contact;
+    contact.id = id;
+    contact.tip = tip;
+    contact.x = x;
+    contact.y = y;
+    return contact;
+  };
+  // Three fingers moved by (dx, dy) millimeters, the third lifted without
+  // `thirdDown`.
+  const auto three = [finger](double dx, double dy, bool thirdDown) {
+    return std::vector<TouchpadContact>{finger(11, 20.0 + dx, 30.0 + dy, true), finger(12, 35.0 + dx, 28.0 + dy, true),
+                                        finger(13, 50.0 + dx, 31.0 + dy, thirdDown)};
+  };
+  // One scan of `contacts` in reports of two slots, a frame after it.
+  const auto scan = [state, finger](const std::vector<TouchpadContact>& contacts) {
+    std::size_t first = 0;
+    do {
+      TouchpadReport report;
+      report.contactCount = first == 0 ? static_cast<int>(contacts.size()) : 0;
+      for (std::size_t slot = first; slot < first + 2; ++slot) {
+        report.contacts.push_back(slot < contacts.size() ? contacts[slot] : finger(99, 0.0, 0.0, false));
+      }
+      std::vector<TouchpadContact> frame;
+      if (state->frames.add(report, frame)) {
+        deliverThreeFingerStep(state->view, state->at, state->tracker.frame(frame), ++state->stamp);
+      }
+      first += 2;
+    } while (first < contacts.size());
+    state->view->grabFramebuffer();
+  };
+  const auto sameCamera = [](const CameraState& a, const CameraState& b) {
+    return a.eye.Distance(b.eye) < 1e-6 && a.target.Distance(b.target) < 1e-6 && a.up.Angle(b.up) < 1e-9 &&
+           std::abs(a.height - b.height) < 1e-6;
+  };
+  const auto turned = [](const CameraState& a, const CameraState& b) {
+    return gp_Vec(a.eye, a.target).Angle(gp_Vec(b.eye, b.target)) > 1e-4;
+  };
+  const auto held = [state](Aspect_VKeyMouse buttons) { return state->view->PressedMouseButtons() == buttons; };
+  const auto check = [this](bool ok, const QString& why) {
+    if (!ok) fail(m_line, why);
+    return ok;
+  };
+  // Bound to Orbit: three fingers slide 2 mm across and 0.8 mm down a scan,
+  // the drag down while they slide; then the third finger lifts.
+  queue([state, use, three, scan, turned, held, check] {
+    use(NavigationAction::Orbit);
+    for (int step = 0; step <= 8; ++step) {
+      scan(three(2.0 * step, 0.8 * step, true));
+    }
+    if (!check(held(Aspect_VKeyMouse_LeftButton),
+               QStringLiteral("a touchpad three-finger slide bound to Orbit did not begin the view's drag"))) {
+      return;
+    }
+    scan(three(16.0, 6.4, false));
+    check(held(Aspect_VKeyMouse_NONE) && turned(state->before, state->view->camera()),
+          QStringLiteral("a touchpad three-finger slide bound to Orbit did not orbit the view and end its drag "
+                         "as a finger lifted"));
+    scan({});
+  });
+  // Two fingers sliding and three resting fingers' jitter: the camera stays.
+  queue([state, use, finger, three, scan, sameCamera, held, check] {
+    use(NavigationAction::Orbit);
+    for (int step = 0; step <= 8; ++step) {
+      scan({finger(11, 20.0 + 2.0 * step, 30.0, true), finger(12, 35.0 + 2.0 * step, 28.0, true)});
+    }
+    scan({});
+    for (int step = 0; step < 12; ++step) {
+      const double shake = step % 2 == 0 ? 0.4 : -0.4;
+      scan(three(shake, -shake, true));
+    }
+    scan({});
+    check(sameCamera(state->before, state->view->camera()) && held(Aspect_VKeyMouse_NONE),
+          QStringLiteral("two fingers or resting fingers' jitter on the touchpad moved the view"));
+  });
+  // Unassigned: the slide leaves the camera.
+  queue([state, use, three, scan, sameCamera, held, check] {
+    use(NavigationAction::None);
+    for (int step = 0; step <= 8; ++step) {
+      scan(three(2.0 * step, 0.8 * step, true));
+    }
+    scan({});
+    check(sameCamera(state->before, state->view->camera()) && held(Aspect_VKeyMouse_NONE),
+          QStringLiteral("an unassigned touchpad three-finger slide moved the view"));
+  });
+  queue([state] {
+    state->view->setNavigation(state->original);
+    state->view->setCamera(state->camera);
+    state->view->settleCamera();
+    qInfo() << "Touchpad three-finger navigation: decoded reports orbited with Orbit bound and let the drag up as "
+               "a finger lifted; two fingers, resting fingers' jitter and the unassigned row left the camera";
+  });
+}
+
+// expect-left-right-navigation (mitcad#3864): the left and the right button
+// held together and dragged in the view, with a Custom table from Middle
+// pan whose Left + right drag row is set (application events on the view,
+// a frame after each, at its middle, on the demo block):
+//   - Orbit: pressed in either order and released in either order, the
+//     drag turns the view, picks nothing (no click, no window selection),
+//     asks for no context menu and leaves the view's buttons up; the button
+//     still held after the other went up moves nothing and goes up without a
+//     click; the next plain left click picks once, a plain right click asks
+//     for the menu;
+//   - a release that went elsewhere ends the drag at the next move, and a
+//     cut-off drag (as a dialog or another window does) ends at once; the
+//     buttons' later releases pick nothing, the next click picks;
+//   - a left drag already begun when the right button comes stays the left
+//     drag's: the view does not turn;
+//   - Pan slides the view without turning it, Zoom comes closer as the drag
+//     goes up;
+//   - None: the same presses leave the view's direction as it was.
+// The view's navigation and camera are put back at the end.
+void TestDriver::testLeftRightNavigation() {
+  auto* window = qobject_cast<MainWindow*>(m_main.data());
+  if (!window || window->modelBusy()) {
+    fail(m_line, QStringLiteral("expect-left-right-navigation requires an idle document"));
+    return;
+  }
+  struct State {
+    QPointer<OcctViewer> view;
+    NavigationSettings original;
+    CameraState camera; // as the step began
+    CameraState before; // as the gesture checked began
+    QPointF at;
+    int picks = 0; // clicks and window selections the view reported
+    int menus = 0; // context menus the view asked for
+    QMetaObject::Connection pick;
+    QMetaObject::Connection menu;
+  };
+  auto state = std::make_shared<State>();
+  state->view = &window->viewer();
+  state->view->settleCamera();
+  state->original = state->view->navigation();
+  state->camera = state->view->camera();
+  const std::weak_ptr<State> weak = state;
+  state->pick = QObject::connect(state->view.data(), &OcctViewer::picked, state->view.data(),
+                                 [weak](const Selection&, Qt::KeyboardModifiers, bool, quint64) {
+                                   if (const auto alive = weak.lock()) ++alive->picks;
+                                 });
+  // MainWindow opens the menu later (a queued connection); the count is
+  // taken as the view asks.
+  state->menu = QObject::connect(state->view.data(), &OcctViewer::contextMenuRequested, state->view.data(),
+                                 [weak](const QPoint&, const SelectionItem&) {
+                                   if (const auto alive = weak.lock()) ++alive->menus;
+                                 });
+  const auto check = [this](bool value, const QString& why) {
+    if (!value) fail(m_line, why);
+    return value;
+  };
+  const auto mouse = [state](QEvent::Type type, Qt::MouseButton button, Qt::MouseButtons buttons, QPointF offset) {
+    if (!state->view) return;
+    const QPointF point = state->at + offset;
+    QMouseEvent event(type, point, QPointF(state->view->mapToGlobal(point.toPoint())), button, buttons,
+                      Qt::NoModifier);
+    QCoreApplication::sendEvent(state->view, &event);
+    state->view->grabFramebuffer(); // a frame: OCCT applies what the event asked for
+  };
+  const auto both = Qt::MouseButtons(Qt::LeftButton | Qt::RightButton);
+  const auto direction = [](const CameraState& camera) { return gp_Vec(camera.eye, camera.target); };
+  const auto turned = [direction](const CameraState& a, const CameraState& b) {
+    return direction(a).Angle(direction(b)) > 1e-3;
+  };
+  const auto sameCamera = [](const CameraState& a, const CameraState& b) {
+    return a.eye.Distance(b.eye) < 1e-6 && a.target.Distance(b.target) < 1e-6 && a.up.Angle(b.up) < 1e-9 &&
+           std::abs(a.height - b.height) < 1e-6;
+  };
+  const auto buttonsUp = [state] { return state->view && state->view->PressedMouseButtons() == Aspect_VKeyMouse_NONE; };
+  // The navigation: a Custom table from Middle pan, its Left + right drag
+  // row set to `action`.
+  const auto use = [state](NavigationAction action) {
+    if (!state->view) return false;
+    NavigationSettings settings = state->original;
+    settings.animate = false;
+    settings.scheme = NavigationScheme::Custom;
+    settings.preset = NavigationPreset::None;
+    settings.customBindings = navigationBindings(NavigationScheme::MiddlePan);
+    for (auto& row : settings.customBindings) {
+      if (row.input == NavigationInput::LeftRightButtons) row.action = action;
+    }
+    state->view->setNavigation(settings);
+    state->view->setCamera(state->camera);
+    state->view->settleCamera();
+    state->at = QPointF(state->view->width() * 0.5, state->view->height() * 0.5);
+    state->before = state->view->camera();
+    state->picks = 0;
+    state->menus = 0;
+    return true;
+  };
+  // A plain left click at the press's place: it picks once, as before.
+  const auto clickPicks = [state, mouse, check](const QString& after) {
+    const int picks = state->picks;
+    mouse(QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton, {});
+    mouse(QEvent::MouseButtonRelease, Qt::LeftButton, Qt::NoButton, {});
+    check(state->picks == picks + 1, QStringLiteral("a left click after %1 did not pick").arg(after));
+  };
+  // A menu that opened anyway (or the plain right click's) is closed.
+  const auto closeMenus = [] {
+    for (int i = 0; i < 8 && QApplication::activePopupWidget() != nullptr; ++i) {
+      QApplication::activePopupWidget()->close();
+    }
+  };
+  // Orbit, the left button first, the right one up first: the left one
+  // still held moves nothing and goes up without a click.
+  queue([state, use, mouse, check, turned, sameCamera, buttonsUp, clickPicks, both] {
+    if (!use(NavigationAction::Orbit)) return;
+    mouse(QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton, {});
+    mouse(QEvent::MouseButtonPress, Qt::RightButton, both, {1, 1});
+    mouse(QEvent::MouseMove, Qt::NoButton, both, {20, 0});
+    mouse(QEvent::MouseMove, Qt::NoButton, both, {40, 10});
+    mouse(QEvent::MouseButtonRelease, Qt::RightButton, Qt::LeftButton, {40, 10});
+    state->view->settleCamera();
+    const CameraState ended = state->view->camera();
+    check(turned(state->before, ended), QStringLiteral("a left + right drag (left first) did not orbit"));
+    mouse(QEvent::MouseMove, Qt::NoButton, Qt::LeftButton, {80, 30});
+    mouse(QEvent::MouseButtonRelease, Qt::LeftButton, Qt::NoButton, {80, 30});
+    state->view->settleCamera();
+    check(sameCamera(ended, state->view->camera()),
+          QStringLiteral("the left button still held after a left + right drag moved the view"));
+    check(state->picks == 0, QStringLiteral("a left + right drag (left first) picked or selected"));
+    check(state->menus == 0, QStringLiteral("a left + right drag (left first) asked for the context menu"));
+    check(buttonsUp(), QStringLiteral("a left + right drag (left first) left a button down in the view"));
+    clickPicks(QStringLiteral("a left + right drag"));
+  });
+  // The right button first, the left one up first: no menu as the right one
+  // goes up; then a plain right click asks for it.
+  queue([state, use, mouse, check, turned, buttonsUp, both] {
+    if (!use(NavigationAction::Orbit)) return;
+    mouse(QEvent::MouseButtonPress, Qt::RightButton, Qt::RightButton, {});
+    mouse(QEvent::MouseButtonPress, Qt::LeftButton, both, {});
+    mouse(QEvent::MouseMove, Qt::NoButton, both, {0, 20});
+    mouse(QEvent::MouseMove, Qt::NoButton, both, {10, 40});
+    mouse(QEvent::MouseButtonRelease, Qt::LeftButton, Qt::RightButton, {10, 40});
+    mouse(QEvent::MouseButtonRelease, Qt::RightButton, Qt::NoButton, {10, 40});
+    state->view->settleCamera();
+    check(turned(state->before, state->view->camera()),
+          QStringLiteral("a left + right drag (right first) did not orbit"));
+    check(state->picks == 0, QStringLiteral("a left + right drag (right first) picked or selected"));
+    check(state->menus == 0, QStringLiteral("a left + right drag (right first) asked for the context menu"));
+    check(buttonsUp(), QStringLiteral("a left + right drag (right first) left a button down in the view"));
+    mouse(QEvent::MouseButtonPress, Qt::RightButton, Qt::RightButton, {});
+    mouse(QEvent::MouseButtonRelease, Qt::RightButton, Qt::NoButton, {});
+    check(state->menus == 1, QStringLiteral("a right click after a left + right drag did not ask for the menu"));
+  });
+  queue([closeMenus] { closeMenus(); });
+  // A release that went elsewhere: the next move shows it; the left one's
+  // too; then a click picks.
+  queue([state, use, mouse, check, turned, sameCamera, buttonsUp, clickPicks, both] {
+    if (!use(NavigationAction::Orbit)) return;
+    mouse(QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton, {});
+    mouse(QEvent::MouseButtonPress, Qt::RightButton, both, {});
+    mouse(QEvent::MouseMove, Qt::NoButton, both, {30, 0});
+    mouse(QEvent::MouseMove, Qt::NoButton, Qt::LeftButton, {40, 0}); // the right release went elsewhere
+    state->view->settleCamera();
+    const CameraState ended = state->view->camera();
+    check(turned(state->before, ended), QStringLiteral("a left + right drag did not orbit before a lost release"));
+    mouse(QEvent::MouseMove, Qt::NoButton, Qt::LeftButton, {80, 0});
+    mouse(QEvent::MouseMove, Qt::NoButton, Qt::NoButton, {80, 0}); // the left one's too
+    state->view->settleCamera();
+    check(sameCamera(ended, state->view->camera()),
+          QStringLiteral("a left + right drag went on after a release that went elsewhere"));
+    check(state->picks == 0 && state->menus == 0,
+          QStringLiteral("a left + right drag with a lost release picked or asked for the menu"));
+    check(buttonsUp(), QStringLiteral("a left + right drag with a lost release left a button down in the view"));
+    clickPicks(QStringLiteral("a left + right drag whose releases went elsewhere"));
+  });
+  // Cut off (a dialog, another window): the drag ends at once; the
+  // buttons' releases afterwards pick nothing.
+  queue([state, use, mouse, check, sameCamera, buttonsUp, clickPicks, both] {
+    if (!use(NavigationAction::Orbit)) return;
+    mouse(QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton, {});
+    mouse(QEvent::MouseButtonPress, Qt::RightButton, both, {});
+    mouse(QEvent::MouseMove, Qt::NoButton, both, {30, 0});
+    state->view->cancelPointerInteraction();
+    state->view->settleCamera();
+    const CameraState cut = state->view->camera();
+    mouse(QEvent::MouseMove, Qt::NoButton, both, {80, 20});
+    mouse(QEvent::MouseButtonRelease, Qt::RightButton, Qt::LeftButton, {80, 20});
+    mouse(QEvent::MouseButtonRelease, Qt::LeftButton, Qt::NoButton, {80, 20});
+    state->view->settleCamera();
+    check(sameCamera(cut, state->view->camera()), QStringLiteral("a cut-off left + right drag went on"));
+    check(state->picks == 0 && state->menus == 0,
+          QStringLiteral("the releases after a cut-off left + right drag picked or asked for the menu"));
+    check(buttonsUp(), QStringLiteral("a cut-off left + right drag left a button down in the view"));
+    clickPicks(QStringLiteral("a cut-off left + right drag"));
+  });
+  // A left drag already begun: the right button does not make it an orbit.
+  queue([state, use, mouse, check, direction, both] {
+    if (!use(NavigationAction::Orbit)) return;
+    mouse(QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton, {});
+    mouse(QEvent::MouseMove, Qt::NoButton, Qt::LeftButton, {-30, -20});
+    mouse(QEvent::MouseButtonPress, Qt::RightButton, both, {-30, -20});
+    mouse(QEvent::MouseMove, Qt::NoButton, both, {-60, -30});
+    mouse(QEvent::MouseButtonRelease, Qt::RightButton, Qt::LeftButton, {-60, -30});
+    mouse(QEvent::MouseButtonRelease, Qt::LeftButton, Qt::NoButton, {-60, -30});
+    state->view->settleCamera();
+    check(direction(state->view->camera()).Angle(direction(state->before)) < 1e-6,
+          QStringLiteral("a left drag turned the view when the right button joined it"));
+  });
+  queue([closeMenus] { closeMenus(); });
+  // Pan and Zoom.
+  queue([state, use, mouse, check, direction, both] {
+    if (!use(NavigationAction::Pan)) return;
+    mouse(QEvent::MouseButtonPress, Qt::RightButton, Qt::RightButton, {});
+    mouse(QEvent::MouseButtonPress, Qt::LeftButton, both, {});
+    mouse(QEvent::MouseMove, Qt::NoButton, both, {20, 0});
+    mouse(QEvent::MouseMove, Qt::NoButton, both, {40, 10});
+    mouse(QEvent::MouseButtonRelease, Qt::RightButton, Qt::LeftButton, {40, 10});
+    mouse(QEvent::MouseButtonRelease, Qt::LeftButton, Qt::NoButton, {40, 10});
+    state->view->settleCamera();
+    const CameraState after = state->view->camera();
+    check(after.target.Distance(state->before.target) > 1e-6 &&
+              direction(after).Angle(direction(state->before)) < 1e-6,
+          QStringLiteral("a left + right drag set to Pan did not pan"));
+    check(state->picks == 0 && state->menus == 0,
+          QStringLiteral("a left + right pan picked or asked for the menu"));
+  });
+  queue([state, use, mouse, check, direction, both] {
+    if (!use(NavigationAction::Zoom)) return;
+    mouse(QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton, {});
+    mouse(QEvent::MouseButtonPress, Qt::RightButton, both, {});
+    for (int step = 1; step <= 5; ++step) {
+      mouse(QEvent::MouseMove, Qt::NoButton, both, {0, -8.0 * step});
+    }
+    mouse(QEvent::MouseButtonRelease, Qt::LeftButton, Qt::RightButton, {0, -40});
+    mouse(QEvent::MouseButtonRelease, Qt::RightButton, Qt::NoButton, {0, -40});
+    state->view->settleCamera();
+    const CameraState after = state->view->camera();
+    check(after.height < state->before.height && direction(after).Angle(direction(state->before)) < 1e-6,
+          QStringLiteral("a left + right drag up set to Zoom did not come closer (height %1 from %2)")
+              .arg(after.height)
+              .arg(state->before.height));
+    check(state->picks == 0 && state->menus == 0,
+          QStringLiteral("a left + right zoom picked or asked for the menu"));
+  });
+  // None: the view does not turn.
+  queue([state, use, mouse, check, direction, both] {
+    if (!use(NavigationAction::None)) return;
+    mouse(QEvent::MouseButtonPress, Qt::LeftButton, Qt::LeftButton, {});
+    mouse(QEvent::MouseButtonPress, Qt::RightButton, both, {});
+    mouse(QEvent::MouseMove, Qt::NoButton, both, {20, 0});
+    mouse(QEvent::MouseMove, Qt::NoButton, both, {40, 10});
+    mouse(QEvent::MouseButtonRelease, Qt::RightButton, Qt::LeftButton, {40, 10});
+    mouse(QEvent::MouseButtonRelease, Qt::LeftButton, Qt::NoButton, {40, 10});
+    state->view->settleCamera();
+    check(direction(state->view->camera()).Angle(direction(state->before)) < 1e-6,
+          QStringLiteral("a left + right drag turned the view with its row at None"));
+  });
+  queue([closeMenus] { closeMenus(); });
+  queue([state] {
+    QObject::disconnect(state->pick);
+    QObject::disconnect(state->menu);
+    if (!state->view) return;
+    state->view->setNavigation(state->original);
+    state->view->setCamera(state->camera);
+    state->view->settleCamera();
+    qInfo() << "Left and right navigation: either press and release order orbited without a pick or a menu, "
+               "a lost or cut-off release ended it, Pan and Zoom moved the view, None left it";
+  });
+}
+
+// expect-cube-navigate-controls (mitcad#3794, GitHub mitcad/Mitcad#1307):
+// the orientation cube's Pan and Zoom controls through application events
+// sent to them, a frame after each step, on the demo block. A drag of Pan
+// moves the view without turning or zooming it, twice as far at pan speed
+// 200 %, in Middle pan, Trackpad and a Custom table that binds nothing; a
+// drag of Zoom up zooms in, down out, twice as much at zoom speed 200 %. A
+// click, a release far from the control, a drag cut off by the view
+// (setNavigation cancels the view's input) and a release the control never
+// got leave no button held; the click and the moves after a cut-off leave
+// the camera. No drag picks, orbits or moves the cube's corner.
+void TestDriver::testCubeNavigateControls() {
+  auto* window = qobject_cast<MainWindow*>(m_main.data());
+  if (!window || window->modelBusy()) {
+    fail(m_line, QStringLiteral("the cube's navigation controls require an idle document"));
+    return;
+  }
+  struct State {
+    QPointer<OcctViewer> view;
+    QPointer<QWidget> pan;
+    QPointer<QWidget> zoom;
+    NavigationSettings original;
+    CameraState camera;
+    CameraState before;
+    CubePlace place;
+    QMetaObject::Connection picked;
+    int picks = 0;
+    double panOne = 0.0;
+    double zoomOne = 0.0;
+  };
+  auto state = std::make_shared<State>();
+  state->view = &window->viewer();
+  state->pan = state->view->findChild<QWidget*>(QStringLiteral("orientationCubePan"));
+  state->zoom = state->view->findChild<QWidget*>(QStringLiteral("orientationCubeZoom"));
+  if (!state->pan || !state->zoom || !state->pan->isVisible() || !state->zoom->isVisible()) {
+    fail(m_line, QStringLiteral("the orientation cube shows no Pan and Zoom controls"));
+    return;
+  }
+  state->view->settleCamera();
+  state->original = state->view->navigation();
+  state->camera = state->view->camera();
+  state->place = state->view->cubePlace();
+  const std::weak_ptr<State> weak = state;
+  state->picked = QObject::connect(state->view.data(), &OcctViewer::picked, state->view.data(),
+                                   [weak](const Selection&, Qt::KeyboardModifiers, bool) {
+                                     if (const auto alive = weak.lock()) {
+                                       ++alive->picks;
+                                     }
+                                   });
+  const auto use = [state](NavigationScheme scheme, double panSpeed, double zoomSpeed) {
+    NavigationSettings settings = state->original;
+    settings.scheme = scheme;
+    settings.animate = false;
+    settings.reverseZoom = false;
+    settings.panSpeed = panSpeed;
+    settings.zoomSpeed = zoomSpeed;
+    if (scheme == NavigationScheme::Custom) {
+      settings.customBindings = navigationBindings(NavigationScheme::Custom);
+      for (NavigationBinding& row : settings.customBindings) {
+        row.action = NavigationAction::None; // nothing bound: the controls still work
+      }
+    }
+    state->view->setNavigation(settings);
+    CameraState camera = state->camera;
+    camera.eye = gp_Pnt(200, -300, 200);
+    camera.target = gp_Pnt(0, 0, 0);
+    camera.up = gp_Dir(0, 0, 1);
+    camera.height = 200;
+    state->view->setCamera(camera);
+    state->view->settleCamera();
+    state->before = state->view->camera();
+    state->picks = 0;
+  };
+  const auto frame = [state] {
+    state->view->grabFramebuffer();
+    state->view->settleCamera();
+  };
+  // A mouse event on a control, `offset` from its middle.
+  const auto send = [](QWidget* control, QEvent::Type type, QPointF offset, Qt::MouseButton button,
+                       Qt::MouseButtons buttons) {
+    const QPointF local = QRectF(control->rect()).center() + offset;
+    QMouseEvent event(type, local, QPointF(control->mapTo(control->window(), local.toPoint())),
+                      QPointF(control->mapToGlobal(local.toPoint())), button, buttons, Qt::NoModifier);
+    QCoreApplication::sendEvent(control, &event);
+  };
+  // Pressed on the control, moved to `to` in five steps (a frame after
+  // each), and let go there with `release`.
+  const auto drag = [send, frame](QWidget* control, QPointF to, bool release) {
+    send(control, QEvent::MouseButtonPress, {}, Qt::LeftButton, Qt::LeftButton);
+    for (int step = 1; step <= 5; ++step) {
+      send(control, QEvent::MouseMove, to * (step / 5.0), Qt::NoButton, Qt::LeftButton);
+      frame();
+    }
+    if (release) {
+      send(control, QEvent::MouseButtonRelease, to, Qt::LeftButton, Qt::NoButton);
+      frame();
+    }
+  };
+  const auto direction = [](const CameraState& camera) { return gp_Vec(camera.eye, camera.target); };
+  const auto sameCamera = [](const CameraState& a, const CameraState& b) {
+    return a.eye.Distance(b.eye) < 1e-6 && a.target.Distance(b.target) < 1e-6 && a.up.Angle(b.up) < 1e-9 &&
+           std::abs(a.height - b.height) < 1e-6;
+  };
+  const auto check = [this](bool ok, const QString& why) {
+    if (!ok) fail(m_line, why);
+    return ok;
+  };
+  // What every drag leaves: no button held, nothing picked, the corner where it was.
+  const auto clean = [state, check](const QString& what) {
+    return check(state->view->PressedMouseButtons() == Aspect_VKeyMouse_NONE && state->picks == 0 &&
+                     state->view->cubePlace() == state->place,
+                 QStringLiteral("%1 left a button held, picked or moved the cube's corner (%2 picks)")
+                     .arg(what)
+                     .arg(state->picks));
+  };
+  // Pan, in three mappings, and twice as far at pan speed 200 %.
+  for (const NavigationScheme scheme :
+       {NavigationScheme::MiddlePan, NavigationScheme::Trackpad, NavigationScheme::Custom}) {
+    for (const double speed : {1.0, 2.0}) {
+      if (speed == 2.0 && scheme != NavigationScheme::MiddlePan) {
+        continue;
+      }
+      queue([state, use, drag, direction, check, clean, scheme, speed] {
+        if (!state->view || !state->pan) return;
+        use(scheme, speed, 1.0);
+        drag(state->pan, QPointF(40, 24), true);
+        const CameraState after = state->view->camera();
+        const double moved = state->before.target.Distance(after.target);
+        const QString which = QStringLiteral("scheme %1, pan speed %2").arg(int(scheme)).arg(speed);
+        if (!check(moved > 1e-3 && direction(state->before).Angle(direction(after)) < 1e-6 &&
+                       std::abs(std::log(after.height / state->before.height)) < 1e-6,
+                   QStringLiteral("a drag of the cube's Pan did not pan alone (%1: moved %2 mm, height %3 to %4)")
+                       .arg(which)
+                       .arg(moved)
+                       .arg(state->before.height)
+                       .arg(after.height))) {
+          return;
+        }
+        if (!clean(QStringLiteral("a drag of the cube's Pan (%1)").arg(which))) return;
+        if (scheme == NavigationScheme::MiddlePan && speed == 1.0) {
+          state->panOne = moved;
+        } else if (speed == 2.0 && state->panOne > 0.0) {
+          const double ratio = moved / state->panOne;
+          check(ratio > 1.6 && ratio < 2.4,
+                QStringLiteral("the cube's Pan did not follow the pan speed (200 %: %1 times as far)").arg(ratio));
+        }
+      });
+    }
+  }
+  // Zoom: up in, down out, twice as much at zoom speed 200 %.
+  for (const int way : {-1, 1}) {
+    for (const double speed : {1.0, 2.0}) {
+      if (speed == 2.0 && way == 1) {
+        continue;
+      }
+      queue([state, use, drag, direction, check, clean, way, speed] {
+        if (!state->view || !state->zoom) return;
+        use(NavigationScheme::MiddlePan, 1.0, speed);
+        drag(state->zoom, QPointF(0, 40 * way), true);
+        const CameraState after = state->view->camera();
+        const double change = std::log(after.height / state->before.height);
+        const bool closer = way < 0;
+        if (!check(direction(state->before).Angle(direction(after)) < 1e-6 &&
+                       (closer ? change < -1e-4 : change > 1e-4),
+                   QStringLiteral("a drag of the cube's Zoom %1 did not zoom %2 (height %3 to %4)")
+                       .arg(closer ? QStringLiteral("up") : QStringLiteral("down"),
+                            closer ? QStringLiteral("in") : QStringLiteral("out"))
+                       .arg(state->before.height)
+                       .arg(after.height))) {
+          return;
+        }
+        if (!clean(QStringLiteral("a drag of the cube's Zoom"))) return;
+        if (closer && speed == 1.0) {
+          state->zoomOne = std::abs(change);
+        } else if (speed == 2.0 && state->zoomOne > 0.0) {
+          const double ratio = std::abs(change) / state->zoomOne;
+          check(ratio > 1.5 && ratio < 2.5,
+                QStringLiteral("the cube's Zoom did not follow the zoom speed (200 %: %1 times as much)").arg(ratio));
+        }
+      });
+    }
+  }
+  // A click of either: the camera stays.
+  queue([state, use, send, frame, sameCamera, check, clean] {
+    if (!state->view || !state->pan || !state->zoom) return;
+    use(NavigationScheme::MiddlePan, 1.0, 1.0);
+    for (QWidget* control : {state->pan.data(), state->zoom.data()}) {
+      send(control, QEvent::MouseButtonPress, {}, Qt::LeftButton, Qt::LeftButton);
+      send(control, QEvent::MouseMove, QPointF(1, 1), Qt::NoButton, Qt::LeftButton);
+      send(control, QEvent::MouseButtonRelease, QPointF(1, 1), Qt::LeftButton, Qt::NoButton);
+      frame();
+    }
+    check(sameCamera(state->before, state->view->camera()), QStringLiteral("a click of the cube's Pan or Zoom moved the view"));
+    clean(QStringLiteral("a click of the cube's Pan or Zoom"));
+  });
+  // Let go far from the control, over the view: the drag ends there.
+  queue([state, use, send, frame, drag, sameCamera, check, clean] {
+    if (!state->view || !state->pan) return;
+    use(NavigationScheme::MiddlePan, 1.0, 1.0);
+    drag(state->pan, QPointF(-300, 200), true);
+    clean(QStringLiteral("a release of the cube's Pan away from it"));
+    const CameraState ended = state->view->camera();
+    send(state->pan, QEvent::MouseMove, QPointF(-200, 100), Qt::NoButton, Qt::NoButton);
+    frame();
+    check(sameCamera(ended, state->view->camera()), QStringLiteral("a move after the cube's Pan was let go still panned"));
+  });
+  // Cut off by the view (as a dialog or another window does): nothing held,
+  // and the next moves of the still pressed button move nothing.
+  queue([state, use, send, frame, drag, sameCamera, check] {
+    if (!state->view || !state->zoom) return;
+    use(NavigationScheme::MiddlePan, 1.0, 1.0);
+    drag(state->zoom, QPointF(0, -30), false);
+    state->view->setNavigation(state->view->navigation()); // cancels the view's input
+    frame();
+    const CameraState cut = state->view->camera();
+    send(state->zoom, QEvent::MouseMove, QPointF(0, -80), Qt::NoButton, Qt::LeftButton);
+    frame();
+    send(state->zoom, QEvent::MouseButtonRelease, QPointF(0, -80), Qt::LeftButton, Qt::NoButton);
+    frame();
+    check(state->view->PressedMouseButtons() == Aspect_VKeyMouse_NONE && sameCamera(cut, state->view->camera()),
+          QStringLiteral("a drag of the cube's Zoom went on after the view's input was cut off"));
+  });
+  // A release the control never got: the next move without the button ends it.
+  queue([state, use, send, frame, drag, check] {
+    if (!state->view || !state->pan) return;
+    use(NavigationScheme::MiddlePan, 1.0, 1.0);
+    drag(state->pan, QPointF(30, 0), false);
+    send(state->pan, QEvent::MouseMove, QPointF(32, 0), Qt::NoButton, Qt::NoButton);
+    frame();
+    check(state->view->PressedMouseButtons() == Aspect_VKeyMouse_NONE,
+          QStringLiteral("the cube's Pan held its drag after a release it never got"));
+  });
+  queue([state] {
+    QObject::disconnect(state->picked);
+    if (state->view) {
+      state->view->setNavigation(state->original);
+      state->view->setCamera(state->camera);
+      state->view->settleCamera();
+    }
+    qInfo() << "Cube navigate controls: Pan panned in three mappings by the pan speed, Zoom zoomed up in and down "
+               "out by the zoom speed; clicks, releases away, cut-off and lost releases left nothing held";
+  });
+}
+
+// expect-default-touchpad-pan (mitcad#3794, GitHub mitcad/Mitcad#1312):
+// the default mapping (Middle pan) through application events on the demo
+// block. On Windows and Linux a two-finger scroll without keys that is
+// recognized as a touchpad's (a scroll phase, or a touchpad device) pans
+// without zooming; with Ctrl it zooms; a mouse wheel's notch, and a scroll
+// with pixel deltas alone (not to be told from a smooth wheel's), zoom as
+// before. On macOS Middle pan zooms with every scroll, as before.
+void TestDriver::testDefaultTouchpadPan() {
+  auto* window = qobject_cast<MainWindow*>(m_main.data());
+  if (!window || window->modelBusy()) {
+    fail(m_line, QStringLiteral("the default touchpad pan requires an idle document"));
+    return;
+  }
+  struct State {
+    QPointer<OcctViewer> view;
+    NavigationSettings original;
+    CameraState camera;
+    CameraState before;
+    QPointer<QPointingDevice> touchpad;
+    QPointer<QPointingDevice> mouse;
+  };
+  auto state = std::make_shared<State>();
+  state->view = &window->viewer();
+  state->view->settleCamera();
+  state->original = state->view->navigation();
+  state->camera = state->view->camera();
+  const QInputDevice::Capabilities caps = QInputDevice::Capability::Position | QInputDevice::Capability::Scroll;
+  state->touchpad = new QPointingDevice(QStringLiteral("Test touchpad"), 9391, QInputDevice::DeviceType::TouchPad,
+                                        QPointingDevice::PointerType::Finger, caps, 2, 0, QString(),
+                                        QPointingDeviceUniqueId(), window);
+  state->mouse = new QPointingDevice(QStringLiteral("Test mouse"), 9392, QInputDevice::DeviceType::Mouse,
+                                     QPointingDevice::PointerType::Generic, caps, 1, 3, QString(),
+                                     QPointingDeviceUniqueId(), window);
+  const auto use = [state] {
+    NavigationSettings settings = state->original;
+    settings.scheme = NavigationScheme::MiddlePan;
+    settings.animate = false; // the wheel zooms at once
+    settings.zoomToCursor = false;
+    settings.reverseZoom = false;
+    settings.reversePanHorizontal = false;
+    settings.reversePanVertical = false;
+    settings.panSpeed = 1.0;
+    settings.zoomSpeed = 1.0;
+    settings.trackpadSpeed = 1.0;
+    state->view->setNavigation(settings); // ends the last case's scroll drag
+    CameraState camera = state->camera;
+    camera.eye = gp_Pnt(200, -300, 200);
+    camera.target = gp_Pnt(0, 0, 0);
+    camera.up = gp_Dir(0, 0, 1);
+    camera.height = 200;
+    state->view->setCamera(camera);
+    state->view->settleCamera();
+    state->before = state->view->camera();
+  };
+  // A scroll's events at the view's middle, then a frame.
+  const auto scroll = [state](const QPointingDevice* device, Qt::ScrollPhase phase, QPoint pixels, QPoint angle,
+                              Qt::KeyboardModifiers keys) {
+    const QPointF at(state->view->width() * 0.5, state->view->height() * 0.5);
+    QWheelEvent event(at, QPointF(state->view->mapToGlobal(at.toPoint())), pixels, angle, Qt::NoButton, keys, phase,
+                      false, Qt::MouseEventNotSynthesized,
+                      device != nullptr ? device : QPointingDevice::primaryPointingDevice());
+    QCoreApplication::sendEvent(state->view, &event);
+  };
+  const auto frame = [state] {
+    state->view->grabFramebuffer();
+    state->view->settleCamera();
+  };
+  const auto panned = [state] {
+    const CameraState after = state->view->camera();
+    return state->before.target.Distance(after.target) > 1e-3 &&
+           std::abs(std::log(after.height / state->before.height)) < 1e-6;
+  };
+  const auto zoomed = [state] {
+    const CameraState after = state->view->camera();
+    return std::abs(std::log(after.height / state->before.height)) > 1e-4;
+  };
+  const auto check = [this](bool ok, const QString& why) {
+    if (!ok) fail(m_line, why);
+    return ok;
+  };
+  // Off macOS; there Middle pan is a choice the user made, and every scroll
+  // zooms in it.
+  const bool pans = navigationPansRecognizedTouchpad(NavigationScheme::MiddlePan);
+  // A phase scroll without keys (Wayland's finger scroll).
+  queue([state, use, scroll, frame, panned, zoomed, check, pans] {
+    if (!state->view) return;
+    use();
+    scroll(nullptr, Qt::ScrollBegin, {}, {}, Qt::NoModifier);
+    scroll(nullptr, Qt::ScrollUpdate, QPoint(12, 18), QPoint(16, 24), Qt::NoModifier);
+    frame();
+    scroll(nullptr, Qt::ScrollEnd, {}, {}, Qt::NoModifier);
+    frame();
+    check(pans ? panned() : zoomed(),
+          pans ? QStringLiteral("the default mapping's two-finger scroll with a phase did not pan")
+               : QStringLiteral("on macOS Middle pan's two-finger scroll did not zoom"));
+  });
+  // A touchpad device's wheel steps without keys (xcb's): pan; with Ctrl: zoom.
+  for (const bool ctrl : {false, true}) {
+    queue([state, use, scroll, frame, panned, zoomed, check, pans, ctrl] {
+      if (!state->view || !state->touchpad) return;
+      use();
+      for (int step = 0; step < 2; ++step) {
+        scroll(state->touchpad, Qt::NoScrollPhase, {}, QPoint(0, 120), ctrl ? Qt::ControlModifier : Qt::NoModifier);
+      }
+      frame();
+      if (ctrl) {
+        check(zoomed(), QStringLiteral("Ctrl and a touchpad's scroll did not zoom in the default mapping"));
+      } else {
+        check(pans ? panned() : zoomed(), QStringLiteral("a touchpad device's scroll in the default mapping did "
+                                                          "not %1").arg(pans ? QStringLiteral("pan") : QStringLiteral("zoom")));
+      }
+    });
+  }
+  // A mouse wheel's notch, and pixel deltas alone from a generic device:
+  // the wheel's zoom.
+  for (const bool pixels : {false, true}) {
+    queue([state, use, scroll, frame, zoomed, check, pixels] {
+      if (!state->view || !state->mouse) return;
+      use();
+      scroll(state->mouse, Qt::NoScrollPhase, pixels ? QPoint(0, 20) : QPoint(), QPoint(0, 120), Qt::NoModifier);
+      frame();
+      check(zoomed(), pixels ? QStringLiteral("a scroll with pixel deltas alone did not zoom in the default mapping")
+                             : QStringLiteral("a mouse wheel's notch did not zoom in the default mapping"));
+    });
+  }
+  queue([state, pans] {
+    if (state->view) {
+      state->view->setNavigation(state->original);
+      state->view->setCamera(state->camera);
+      state->view->settleCamera();
+    }
+    delete state->touchpad.data();
+    delete state->mouse.data();
+    qInfo().noquote() << (pans ? QStringLiteral("Default touchpad pan: a recognized two-finger scroll panned, Ctrl, "
+                                                "a mouse wheel and pixel deltas alone zoomed")
+                               : QStringLiteral("Default touchpad pan: macOS Middle pan zoomed with every scroll"));
+  });
 }
 
 } // namespace mitcad

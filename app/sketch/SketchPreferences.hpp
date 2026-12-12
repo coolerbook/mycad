@@ -11,6 +11,8 @@
 #include <QJsonObject>
 #include <QObject>
 
+#include "UsedSketchHiding.hpp"
+
 namespace mitcad::sketch {
 
 // The preference (settings "sketch/scaleToFirstDimension"). Never saved:
@@ -63,17 +65,13 @@ void saveProjectFaceOnCreate(bool on);
 // No saved value (Restore Defaults): the default above applies again.
 void resetProjectFaceOnCreate();
 
-// "Hide a sketch when a feature uses it" (mitcad#2393, GitHub
-// mitcad/Mitcad#652, settings "sketch/hideUsedSketches"), on by default
-// (the model's rule of mitcad#7). Off: a shown planar sketch that a feature
-// starts to use keeps its light bulb on, set by the model in that feature's
-// undo step; sketches already hidden stay hidden. The model reads it for
-// the whole process (set_hide_used_sketches in the bridge), which
-// applyHideUsedSketches tells it: at start, and whenever the setting is
-// saved, reset or imported.
-bool hideUsedSketches();
-void saveHideUsedSketches(bool on);
-void applyHideUsedSketches();
+// "Hide a sketch when a feature uses it" (mitcad#2393, mitcad#3414): the
+// choice and its setting in UsedSketchHiding.hpp. The model reads it for
+// the whole process (set_used_sketch_hiding in the bridge), which
+// applyUsedSketchHiding tells it: at start, and whenever the setting is
+// saved (saveUsedSketchHiding), reset or imported.
+void saveUsedSketchHiding(UsedSketchHiding choice);
+void applyUsedSketchHiding();
 
 // "Apply Fit on sketch edit" (mitcad#3214, GitHub mitcad/Mitcad#793,
 // settings "sketch/fitOnEdit"), off by default: while it is on, Edit Sketch
@@ -155,6 +153,13 @@ signals:
   // saveHidePlanesWhileSketching or resetHidePlanesWhileSketching changed
   // it (mitcad#3315): the main window draws the datums again.
   void hidePlanesChanged(bool on);
+  // saveShowSketchPoints changed it, or an import set it
+  // (followShowSketchPoints, mitcad#3625): every window's view and Sketch
+  // Palette take it as their Show points.
+  void sketchPointsChanged(bool on);
+  // saveShowAutoselectAfterSketching changed it, or an import set it
+  // (mitcad#3797): every window shows or hides its idle Autoselect.
+  void autoselectChanged(bool on);
 };
 
 // "Hide planes while sketching" (mitcad#3315, GitHub mitcad/Mitcad#1118,
@@ -170,5 +175,48 @@ bool hidePlanesWhileSketching();
 void saveHidePlanesWhileSketching(bool on);
 // No saved value (Restore Defaults): the default above applies again.
 void resetHidePlanesWhileSketching();
+
+// "Show sketch points" (mitcad#3625, settings "sketch/showSketchPoints"),
+// off by default: whether the end, center and lone points of sketches get
+// markers, the edited 2D sketch's, the finished 2D sketches' shown in the
+// 3D view and 3D sketches'. Hidden markers still pick, hover, drag and snap
+// (OcctViewer::setSketchPointsHidden). The Sketch Palette's Show points
+// starts from it and changes it for the rest of the session only
+// (sessionShowPoints); this is what is saved. It replaces the palette's
+// saved "sketch/showPoints" of before, which is no longer read: its false
+// meant what the default now is, and its true does not turn this on.
+bool showSketchPoints();
+// Saves it; a change resets the session's Show points to it and tells
+// every window (SketchPreferenceNotifier::sketchPointsChanged).
+void saveShowSketchPoints(bool on);
+// The session's Show points to the saved preference, and every window told
+// (an import of preferences, which writes the setting itself).
+void followShowSketchPoints();
+// Show points for this session: as the palette last set it, in any window,
+// else the preference.
+bool sessionShowPoints();
+void setSessionShowPoints(bool on);
+
+// "Show Autoselect after sketching" (mitcad#3797, settings
+// "sketch/showAutoselectAfterSketching"), on by default: whether the idle
+// selection card of the Floating layout and the Docked Command panel (and
+// the native macOS inspector) shows Autoselect's profile groups of the last
+// unused sketch. Off, the card leaves them out; profiles picked in the view
+// and every command's own start (Extrude's Manual Profile Selection
+// included) are as they were. Read each time the window sets its idle page
+// (MainWindow::updateAutoselect); a change saved here reaches every window
+// at once through SketchPreferenceNotifier::autoselectChanged.
+bool showAutoselectAfterSketching();
+// Saves it; a change tells every window.
+void saveShowAutoselectAfterSketching(bool on);
+
+// "Link projected geometry by default" (mitcad#3836, GitHub
+// mitcad/Mitcad#1337, settings "sketch/linkProjectedGeometry"), on by
+// default: whether Project's picks follow their sources (Projection Link);
+// off, they keep their place with their sources remembered, so that the
+// geometry's Projection Link can link them later. Project with Options…'s
+// Projection Link starts from it and changes it for that time only.
+bool linkProjectionsByDefault();
+void saveLinkProjectionsByDefault(bool on);
 
 } // namespace mitcad::sketch

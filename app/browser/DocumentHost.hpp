@@ -2,6 +2,8 @@
 #pragma once
 
 #include <functional>
+#include <memory>
+#include <optional>
 
 #include <QJsonArray>
 #include <QJsonObject>
@@ -17,6 +19,12 @@
 #include "../framework/Selection.hpp"
 
 namespace mitcad {
+
+namespace build {
+struct ProjectBomHost;
+} // namespace build
+
+class LibraryTextures;
 
 // What the browser, the timeline and the parameters dialog (U3) ask of the
 // main window, which owns the document and the modes.
@@ -100,6 +108,10 @@ public:
   // Why the design cannot be changed at all (a read-only window whose edit
   // lock someone else holds, mitcad#89); empty when it can.
   virtual QString readOnlyReason() const { return {}; }
+  // Whether the window is read-only (a lock someone else holds, a MitCad
+  // Cloud design with the Reader right, a Community publication): no Edit in
+  // Place is offered for its linked components (mitcad#3617).
+  virtual bool designReadOnly() const { return !readOnlyReason().isEmpty(); }
   // Which design is open: an id that changes whenever another design is
   // opened or a new one started (mitcad#452: BUILD's part placed last does
   // not carry over to the next design); empty when the host has none.
@@ -116,6 +128,11 @@ public:
   // Edits a feature as its timeline double-click does (a sketch in sketch
   // mode, other features in their command's panel).
   virtual void editFeature(const QString& uid) = 0;
+  // Re-attach (mitcad#3643): a feature whose picks name geometry a linked
+  // design no longer has (a joint's origin) takes the proposed geometry,
+  // highlighted, or is edited in its panel to pick it again, its other
+  // settings kept.
+  virtual void reattachFeature(const QString& uid) { editFeature(uid); }
   // Starts a feature command with what it takes selected (P9: Paste opens
   // Move/Copy on the pasted component); `finished` gets whether it was
   // committed, also when it could not start (false).
@@ -218,6 +235,11 @@ public:
   // The folder of the project the document is in (its library of
   // materials and print profiles, mitcad#640); empty outside a project.
   virtual QString projectFolder() const { return {}; }
+  // The design's project for editing the Bill of Materials (mitcad#3538,
+  // build/ProjectBom.hpp): its designs, read and changed in their own
+  // design, and its part numbering; null without one (its `root` is empty
+  // outside a project).
+  virtual std::shared_ptr<build::ProjectBomHost> projectBom() { return nullptr; }
   // Whether the window holds a design of the user's (mitcad#1135): one
   // opened or saved, or one changed since the window opened. False for
   // the empty Untitled design a window starts with: the print managers
@@ -246,6 +268,8 @@ public:
   // body among them), empty when it can.
   virtual void saveAsMesh(const Selection& /*items*/) {}
   virtual QString saveAsMeshBlocked(const Selection& /*items*/) const { return {}; }
+  // Save as Holder… (TL6b): a body saved as a holder of the user's own.
+  virtual void saveBodyAsHolder(const QString& /*body*/) {}
   // Export… (mitcad#2298): File › Export's dialog with the bodies of the
   // items (as Save As Mesh takes them) as its selected bodies; why it
   // cannot (they stand for no body), empty when it can.
@@ -254,6 +278,10 @@ public:
   // Save Component as Design (mitcad#1057): a component (uid, its name)
   // written as a design file the user chooses.
   virtual void saveComponentAsDesign(const QString& /*component*/, const QString& /*name*/) {}
+  // Save as Single Body (mitcad#3421): the solids the root (`occurrence`
+  // empty) or an occurrence (its path, "O1/O4") shows, written as one body
+  // of a design file the user chooses; `name` is the row's.
+  virtual void saveAsSingleBody(const QString& /*occurrence*/, const QString& /*name*/) {}
 
   // Drawings kept in the design (mitcad#707): a drawing (`D1`) opened in
   // its own view over the 3D view; a new one in a component's Drawings
@@ -361,6 +389,10 @@ public:
   // Post Process… of some of a setup's operations (their Browser rows,
   // mitcad#2806).
   virtual void postCamOperations(int /*setup*/, const QList<int>& /*operations*/) {}
+  // Simulate of some of a setup's operations (their Browser rows): from the
+  // stock the operations left out before the last of them leave, or from
+  // the raw stock (`raw`).
+  virtual void simulateCamOperations(int /*setup*/, const QList<int>& /*operations*/, bool /*raw*/) {}
   virtual void setCurrentCamOperation(int /*operation*/) {}
 
   // Forms (mitcad#1757, MainWindowForm.cpp): whether a body carries a
@@ -413,6 +445,31 @@ public:
   // The design's file (mitcad#3255: Edit Parameters keeps its grouping per
   // design across restarts by it); empty while the design has none.
   virtual QString designFile() const { return {}; }
+
+  // Point Cloud Display (mitcad#3533, MainWindowPointCloudDisplay.cpp): a
+  // cloud's panel of point size, colors, opacity and clip, from its Browser
+  // row, also in a 2D sketch; whether its clip is on (none while it has no
+  // clip given, or its panel is open), and the clip turned on or off. The
+  // view alone for the window's session: the design, its points and Undo
+  // as they are.
+  virtual void editPointCloudDisplay(const QString& /*name*/) {}
+  virtual std::optional<bool> pointCloudClipping(const QString& /*name*/) const { return std::nullopt; }
+  virtual void setPointCloudClipping(const QString& /*name*/, bool /*on*/) {}
+
+  // A dialog that previews a model command (mitcad#3715: Reorient Design):
+  // as runModelCommand, but a refusal is left to the dialog to show (its
+  // details; lastError()), not the message band, and a success puts no
+  // earlier refusal right; the dialog's OK says it was applied
+  // (commandApplied), which puts right the same command's earlier refusal
+  // on the same target (docs/ui-conventions.md "The message band").
+  virtual bool runPreviewCommand(const QJsonObject& command, QJsonObject* result = nullptr) {
+    return runModelCommand(command, result);
+  }
+  virtual void commandApplied(const QJsonObject& /*command*/) {}
+  // The library looks' texture sets on the internet (mitcad#4092): Edit
+  // Appearances shows whether a look's is fetched and offers Fetch; null
+  // where there are none (tests' hosts).
+  virtual LibraryTextures* libraryTextures() { return nullptr; }
 };
 
 } // namespace mitcad

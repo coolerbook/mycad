@@ -223,13 +223,27 @@ each document's file (`reference_folder.rs`: a file given for it; the
 reference folder next to the design or one given, by `references.json`,
 else another version of the same document there with a note; another
 design of an `.f3z` package, see below; a `.f3d` of those folders whose
-manifest lists the document's GUID, never the design's own file) and
-imports it. A design opened from another design's reference folder (an
+manifest lists the document's GUID, never the design's own file; last,
+mitcad#3539, a `.f3d` of the design's own folder that is the document
+itself: its manifest lists the GUID and its own design refers to no
+document of that GUID, of several the one named for the version the
+design uses, and none that lists all of another one's GUIDs and more;
+several left are no match, and the design's own file and those being
+imported around it are never taken) and imports it. An assembly and its
+documents side by side in one ordinary folder (no reference folder, no
+`references.json`) come in without a folder given, and the listing
+before the import (`reference_folder::list`) follows the same rules per
+design, so it asks for exactly the documents the import misses. A design opened from another design's reference folder (an
 inserted sub-assembly's file) has no reference folder of its own: the
 folder it is in is searched as one when it holds a `references.json` of
 the reference format, whose tree lists the sub-assembly's documents too
 (mitcad#3120; before, all of them were missing and every position inside
-them left out). It imports each found document on its own with the
+them left out). The design that folder was made for (its tree's root,
+which names no file) is the file beside the folder, `<design> vN.f3d`
+next to `<design> vN.refs`, of the version the tree gives it: a derive of
+the design opened from the folder that was made in that design finds its
+placement in that design's occurrence tree (mitcad#4004; before, the
+derive had no placement and took the file's bodies). It imports each found document on its own with the
 same options and its own references (the same folders; a document that
 refers back to one being imported is not imported again; 16 levels at
 most), before the design is replayed. Each document (file and design) is
@@ -285,8 +299,36 @@ out from the placements the earlier positions gave the levels above it
 (a position names the levels it moves and leaves those it does not), the
 last one where the paths agree, and every placement kept for the items
 between (`Captures::placement_at`). The captured positions come in as
-`capture_position` features at the end. It is all one undo step with the
-import.
+`capture_position` features at their own points of the timeline, with
+the design's captured position that lists them (`Linker::place_at`,
+mitcad#4025: before, they came in at the end, and the items between were
+replayed with the occurrences inside where their own documents leave
+them: a threaded rod inside a frame document stayed 20 mm from where the
+design's positions have it, and the relationship rows making parts
+concentric with it were left out); those of no captured position of the
+timeline (the design's own paths through the copies) come in at the end.
+A position's placement in its parent is read relative to where the file
+has the design's own occurrences above it right after the captured
+position's item (`Captures::placement_after`, `Linker::set_outer`),
+where the same captured position does not list them itself. A position
+comes in at its point only while the file leaves those occurrences where
+they are and no joint of the design comes until the occurrence inside
+is placed again (by a later captured position, or by the design's paths
+at the end; `Plan::not_at_point`): in the file a joint leaves the
+occurrences inside a component of another document where that document
+has them, and the file tells nothing of where the occurrence inside is
+once the one above it moves; the position then comes in as before, the
+occurrence inside where its last placement puts it all through the
+timeline. Relationships, as-built joints and rigid groups keep the
+positions inside (a frame assembly's rows hold with a threaded rod
+inside the frame document where the captured positions before them put
+it). A board inside a driver document came in 215 mm off the joint right
+after its position (read where the driver is at the end, turned by 90°,
+and placed at its point although that joint moves the driver), and a
+cage inside a wheel's side assembly 1 mm off a joint three items after
+its position; both joints hold in the file only with them where their
+documents have them, as the design's paths have them at the end. It is
+all one undo step with the import.
 
 **Occurrences moved by a part inside them (mitcad#1892).** A joint whose
 side is on a part inside an inserted design (the valve servo design: the
@@ -327,7 +369,10 @@ copies find them as they find those of any other component:
   where it does not), else on the copy's origin (a joint) or fixed
   geometry (a relationship) as before, counted as sides on a component of
   another document. A rigid group whose members are all inside one
-  occurrence has nothing to join (it says so).
+  occurrence has nothing to join (it says so); without the document, a
+  member inside it counts as in the occurrence of its component in this
+  design (mitcad#3923), so a group of members all inside one such
+  occurrence says that too, and one inside several joins those.
 - **Bodies, faces and edges of another document named by an item**
   (decoder: *Entities of other documents* in SCHEMA.md). A body is the
   body of the copy that matches the stored body the decoder found in the
@@ -367,7 +412,18 @@ copies find them as they find those of any other component:
   Documents that share a GUID are told apart by the decoder the same way
   (`resolve_external`). A reference that no occurrence is at (the
   occurrence is inside a document the design does not name, or the file
-  has it moved since) is found as before.
+  has it moved since) is found as before. A construction plane whose face
+  reference carries no such placement, on a face of a component placed
+  more than once, is tried with its links through each of the
+  component's occurrence paths (at most 16) and kept in the one where it
+  lies where the file has the plane; an offset plane's face is also
+  looked for among the planar faces of every placed body of the other
+  components (the copies of other documents too, as for sketches on their
+  faces), where the design places them, within the import's geometric
+  tolerance (mitcad#3988: a plane offset 205 mm from a face of a frame
+  placed twice came in as a fixed plane, its links refused because the
+  frame is not placed once, and the face looked for in the frame's own
+  coordinates).
 - **A plane between faces of components.** A construction plane's
   definition takes faces, edges and vertices of other components' bodies
   through `links` (`commands.md`, *construction_plane*; one link per body,
@@ -411,7 +467,11 @@ share a GUID, `core.model` the import scopes, the operations that give an
 occurrence a component, make it unique, or place another one, and a
 construction plane between faces of components, and
 `cli.import_f3d_references*` the import from the folder, without it (the
-documents missing) and from a folder given (found by their GUIDs), and
+documents missing), from a folder given (found by their GUIDs) and
+with the documents beside the assembly (mitcad#3539,
+`cli.import_f3d_references_beside`; `app.import_f3d_references_beside_worker`
+the application's listing and import of it agreeing on the files;
+`core.import` the files of the folder that are not the document), and
 `app.ui-windows-references` the application's dialogs (skipped, then a
 file chosen whose folder holds the other), `app.import_f3d_package_worker`
 the application's import worker on a package (its linked documents and
@@ -961,7 +1021,9 @@ rule changes none of the stored bodies the imports compare.
   the slow definition ran (20 s, cut at its share), that one is tried again,
   runs to the end of the item's time, and the close definition, built again
   after it, is cut at once ("the item's time was over"). Not the rules: the
-  replay's second round (`Turns`, `core/import-replay`), timing only.
+  replay's second round (`Turns`, `core/import-replay`), timing only. (Since
+  mitcad#3765 the close definition is built again within a time of its own,
+  `loose_retake_seconds`.)
 - The two designs without a report run out of the lab's 8 GB per import in
   both states (one of them came in once with the rules, in 44 s).
 
@@ -1053,23 +1115,52 @@ them):
 | sketches on a derived body's face (were on fixed planes) | 4 / 6 |
 | linked curves of the sketches after them as projections (were kept fixed) | 144 / 229 |
 
-The two derives that stay fallbacks: one design's derived body is its
-source part's body of an earlier state (59 faces: the part's history state
-five items before its end), not the referenced version's final body
-(3.0 % more volume, its centre 4.9 mm away), so the file keeps a derive that
-was not updated to the version it refers to; the other's source version
+The two derives that stayed fallbacks then: one design's derived body is
+not the referenced version's final body (3.0 % more volume, its centre
+4.9 mm away; mitcad#4185 below); the other's source version
 is not in the reference folders (another version of the document stands
-in, a different body). Their sketches stay on fixed planes with their 77
+in, a different body; since mitcad#4035 such a derive, whose result is
+not the file's, is a base feature of the bodies the file stores for it,
+parametric and read: the version it derived is not at hand). Their sketches stay on fixed planes with their 77
 linked curves fixed, as before. The other 8 linked curves still fixed are
 in a design that derives the same body twice to the same place: each
 follows two coincident edges.
+
+**A derive made in a version of its source design that is not at hand
+(mitcad#4185).** The first of those two derives is in no state of the
+part's file at all: it has the 59 faces of the part's state after its
+tenth item, but the part 10 mm longer (2.6 % more volume, 1532 mm² more
+area, its centre 5 mm along the length), so the derive is of another
+version of the part. The derive was made in version 3 of the assembly
+(its source design's URN; the design's `Manifest.dat` names version 4),
+and the reference folder it is kept in holds version 6 of that assembly,
+which places the part's version the folder has; the version the derive
+took its body from is not at hand. The
+reference lookup finds the assembly (the derive's source design, read for
+its placements) only at another version than the one the derive names
+(`Found::note`); it marks such a derive's source in the dump
+(`_f3d.found_other_version`, `mark_sources_of_other_versions` in
+`core/import-replay/src/derive.rs`, called from
+`core/ffi/src/f3d_import.rs`). A marked derive whose derive of the bodies
+at hand is not the file's state comes in as a base feature of the bodies
+the file stores for it (parametric, read), as a derive whose documents are
+not found or are found only at another version does
+(`source_of_other_version`): those bodies are what it brought. A marked
+derive whose result is the file's state stays MitCad's `derive`. The items
+after it (sketches on the derived body's faces, extrusions, a modelled
+thread, fillets and a chamfer) are drawn on those bodies as the file's are.
 
 **Tests.** `core.f3d`: a synthetic derive record (source, placements,
 one body, the linked properties) and one that lists nothing; the
 placement of an occurrence path in a source tree. `core.import`: a part
 deriving the block of another document from an assembly (the hidden
 filled component, its placement, the derive's link and copy), a derive
-that brings nothing, and one whose document is not found.
+that brings nothing, and one whose document is not found
+(`fallback_tests.rs`: with the file's history, such a derive is the base
+feature of its stored bodies, mitcad#4016; so is one whose document is
+found only at another version than the design used and whose result is
+not the file's, mitcad#4035, while at the version used it stays a
+fallback).
 `core.model` (`link_tests.rs`): the derive feature, its link, following
 the source, the design file, and Paste New of a component holding its
 hidden source.
@@ -1112,8 +1203,24 @@ uses them (`linked.rs`):
   the only one against it. It comes in on that face with a `plane_link`
   (the occurrence path from the root to the face's component, and the one
   the sketch's component is seen at: its first path) instead of a fixed
-  plane; the note names the component and occurrence. Two such faces
-  (two parts' faces at one height) leave the fixed plane. The faces are
+  plane; the note names the component and occurrence. Of several such
+  faces, those through the point of the file's record of the face the
+  sketch is drawn on are taken where any is, within the import's
+  geometric tolerance (mitcad#4081: a knob's top split in two by a
+  groove, a sketch on the inner half whose points lie on both). The
+  `.f3d` streams name that face by its recipe (`face_input` in
+  `core/f3d-design/src/build.rs`; before, a face without names), and the
+  history finds it at the sketch's point of the timeline in every
+  component's history, as a construction plane's face
+  (`core/f3d-design/src/inputs.rs`): its point, inside the face, is in
+  the coordinates of the face's body; an external dump's point is moved
+  as the sketch's frame is. The same point orders the planar faces of the
+  sketch's own component. Two faces left (two parts' faces at one height)
+  leave the fixed plane. A sketch drawn on a profile of another sketch (a
+  `referencePlane` of kind `profile`) takes that sketch's `plane` and
+  `plane_link` where both are sketches of one component in one plane
+  facing one way: MitCad has no plane of a profile of its own, and a
+  profile lies in its sketch's plane, so the two move together. The faces are
   each placed body's (`planes::body_planar_faces`), not the replay's body
   view, which leaves the copies of other documents out while the design is
   replayed: before mitcad#3120 a sketch on a face of an inserted part came
@@ -1138,6 +1245,31 @@ uses them (`linked.rs`):
   (mitcad#389), with the same preference: where several edges start a
   piece of it, the edges in the sketch's plane, then of coincident copies
   in place the copy in the body the sketch lies on (mitcad#2712).
+- **Curves of earlier sketches** (mitcad#3767, mitcad#3768). A linked
+  curve no edge takes that lies where one curve of an earlier sketch of its
+  component projects becomes MitCad's projection of that sketch's curve
+  ([*Signed horizontal and vertical distances; linked curves on an earlier
+  sketch's curves*](f3d.md#signed-horizontal-and-vertical-distances-linked-curves-on-an-earlier-sketchs-curves-mitcad3767)):
+  also a shaft's outline drawn in the first sketch and projected into the
+  second before any body exists, which then follows the shaft's size, and
+  a revolution's profile linked to the radius line of the sketch its wings
+  are drawn in, which follows the radius when a parameter changes it
+  (mitcad#3765).
+- **Sections of earlier sketches' curves at lone points** (mitcad#3765). A
+  lone point of the sketch (no curve of it names it, not fixed, not
+  reference geometry) that lies within 1e-6 mm of where one line, circle
+  or arc of an earlier sketch of the same component crosses the sketch's
+  plane becomes a linked section of that curve (`sketch.project` with
+  `"section": true`, mitcad#998), its points following the fresh
+  crossings. The file keeps no link on points, so this is inferred from
+  where they lie, and the note says so ("n points where curves of earlier
+  sketches cross its plane as their linked sections (inferred from where
+  they lie)"): a curve that crosses the plane is taken before a line lying
+  in it, and a point where several of either cross stays as it is (the
+  revolution's profile ends its outer line on the wings' tip arc's
+  crossing and its bore's line on the hole circle's, so the cap follows
+  the wings' radius and the hole). The earlier sketches' curves are
+  gathered only for a sketch that has such points.
 - **Kept fixed.** A linked curve no edge or several edges project onto
   (a wall's top and bottom edges seen along it), a spline, or one whose
   point the snap could not move (shared with a curve put elsewhere) stays
@@ -1146,6 +1278,16 @@ uses them (`linked.rs`):
   fixed reference geometry (no single edge of the replay they follow)".
   A copy of a sketch in another component (*Components*) keeps its linked
   curves fixed.
+- **Fixed copies of linked curves** (mitcad#3771). A curve the file keeps
+  fixed but not linked that lies exactly where a linked curve made a
+  projection lies, on the projection of the same one edge, follows that
+  edge too: it is the file's copy of an earlier projection whose link was
+  lost (a sketch placed on its face anew projects the face's outline
+  again; the earlier projections stay as fixed curves, and what was drawn
+  on them still hangs on them). The note counts them apart: "n fixed
+  curves lying on linked curves follow the same edges (copies of earlier
+  projections whose link the file lost)". A fixed curve with no such
+  linked twin, or on edges of several, stays fixed (`linked::lost_links`).
 
 A linked circle keeps where the file starts it (its `start_angle`, the
 seam of what is made from it) when it follows its edge (`commands.md`).
@@ -1540,7 +1682,8 @@ back and the next one tried.
   only such positions is left out as the file has it (mitcad#3003: the
   reported assembly package's top design names occurrences of deleted
   inserts so). The positions inside components of other documents come in
-  after the timeline (`references::plan_inside`), each occurrence at the
+  with their captured position (since mitcad#4025; before, after the
+  timeline; `references::plan_inside`), each occurrence at the
   last position that places it, the earlier ones honoured for the items
   between: a position a later captured position (or the design's own
   path through the copy) replaces is told in the note without making the
@@ -1632,7 +1775,10 @@ higher. Where the file places the occurrences, two planes hold `(o2 −
 o1)·z1 = offset` (side two's plane that far along side one's normal), a
 point or an axis on a plane `(o1 − o2)·z2 = offset`, two axes are
 collinear, two circles share their axis with their planes `offset` apart,
-a centring's two pairs of faces share their middle plane, and an angle's
+a centring's two pairs of faces share their middle plane (for two faces
+across each other, a wedge's, the plane that halves their angle: a
+frame assembly centres a profile on a part's two slanted faces, whose
+`center` row MitCad refused until mitcad#4256), and an angle's
 axes are at its angle. Of the 282 rows of the corpora (75 in the 37 items
 of `MITCAD_F3D_CORPUS`, 207 in 109 items of a second corpus, a backup of
 designs), 183 have both sides in the occurrence tree: 125 hold where the
@@ -1649,30 +1795,226 @@ constraint (side two `a`, side one `b`; a point or an axis on a plane is
 or an axis on a plane `align` with the offset above it, two axes (or an
 axis and a circle) `align` (concentric), two circles `insert`, a
 centring `center` (`a`, `a2` side one's faces, `b`, `b2` side two's), an
-angle `angle`. Each frame goes on geometry of the side's component at the
+angle `angle`; a point or an axis on a plane is that whichever side the
+plane is on (mitcad#3674: a row picking side one's face and side two's
+point). Each frame goes on geometry of the side's component at the
 item's point of the timeline that gives its plane, axis, circle or point
 (planar faces through its origin across z, cylindrical and conical faces
 about z, circular edges centred on it, spheres centred on it; the one
-nearest the point picked on it first), else on fixed geometry with the
+nearest the point picked on it first; exactly there, else within the
+import's geometric tolerance and 1e-5 rad, mitcad#4256: the faces of a
+mirrored component were 3.5e-6 mm and 3e-7 rad from the file's frames,
+the noise of the placements the mirror is seen through, and two items
+had a side on fixed geometry), else on fixed geometry with the
 frame (the item `partial`). A side on a component of another document
 (an empty component here) is fixed geometry of it with the file's frame;
-a circle there has no edge to go on and the row is left out, as is a
-side inside a component of another document. `flip` and the sign of the
+a circle there has no edge to go on and the row is left out. A side
+inside a component of another document whose occurrences are not here
+(its document not linked, mitcad#3923) goes on the occurrence of that
+component in this design: the placement the file keeps with the side's
+faces and edges (SCHEMA.md, `_f3d.context`: where the occurrence they
+were picked in is, before the item) gives where the side's own
+occurrence is inside it, and the frame and the picked point are taken
+there; the side is then fixed geometry of that component, or its geometry
+where the document is linked; a side with no such placement is left out.
+`flip` and the sign of the
 offset come from the references as MitCad resolves them where the file
-places the occurrences (the `constraint_row` query's measures): planes,
+places the occurrences right after the item (the `constraint_row` query's
+frames, moved from where the replay has their paths' occurrences before
+the item to where the file places them after it, then measured;
+mitcad#3937: before the item an occurrence an earlier captured position
+holds is where that position puts it and the others where the file places
+them at its end, so the two sides of a row could be measured in different
+states, every row between a rail held by a captured position and a part
+inside a sub-assembly 254 mm off): planes,
 circles and axes must be parallel there (within 1e-5 rad) and the offset
-the parameter or its negative (within 1e-4 mm); the offset stays the
-file's parameter.
+the parameter or its negative (within the import's geometric tolerance,
+0.01 mm unless given otherwise, the nearer of the two where both are; until
+mitcad#3988 within 1e-4 mm, and an assembly whose own solve leaves its
+rows 1.1e-4 to 2.5e-4 mm from holding had them all left out); the offset
+stays the file's parameter. Where the file places the occurrences is read from
+their placement objects (SCHEMA.md, `_f3d.placements`): the copies an
+occurrence pattern made and the paths on inside a component of another
+document have objects of their own that name no path, which until
+mitcad#3674 could replace the copied or placing occurrence's own (a
+profile then shown where its last copy is, a sub-assembly where one of
+its parts is) and made rows look as if they did not hold. Relationships
+whose sides are parts inside an inserted design move that design's
+occurrence, but the file may keep the move only in the objects of the
+paths on inside it, the occurrence's own object keeping its insert
+(mitcad#3964: a cabinet assembly whose relationships put a device and a
+driver on a rail; the rows were 78, 145 and 347 mm off where the import
+had the occurrences, each side's frame where the file had picked its face
+before the item). Those paths' objects give the occurrence its placement
+after the item where they all move it alike, and a pattern's copies of
+it where their paths inside are (SCHEMA.md, `_f3d.placements`). One path
+inside that moves may also be a part's move inside the occurrence alone
+(mitcad#4041: a relationship between a profile and a T-nut inside an
+inserted belt idler moved the T-nut alone; read as the idler's move, it
+placed the idler 43 mm off and turned over). The paths inside do not tell
+the two apart: the file also leaves the paths of parts inside at their
+first item where the whole occurrence moved, so a part inside that stays
+is no evidence, and such a move is still read as the occurrence's.
+
+**Parts moved inside a copy (mitcad#4041).** A relationship may move a
+part inside a component of another document rather than the occurrence
+placing it; the file then keeps the move only on the path to the part,
+which the import's copies do not read. Where a row does not hold with the
+part where the replay has it inside the copy (where the last captured
+position put it) but holds where the design's next captured position
+places it inside (`Captures::next_in_copy`), the row is measured there, and
+the occurrence placing the copy (each level of the path above the part)
+is made flexible before the set is added ([Flexible
+subassemblies](../../model-api/src/commands.md#flexible-subassemblies-mitcad1793)):
+the set's solve moves the part inside it, as the file's relationship
+does, not the whole occurrence, and the item's note says so. Before, such a
+row was measured with the part where the earlier captured position had it
+(a T-nut inside a belt idler 32.24 mm off: "the offset is 102.24 mm there,
+the file's 70 mm") and left out; with the part there, the rigid copy's set
+would have moved the whole idler.
 
 **Checked when added.** The set is added; every occurrence must stay
 where it was, where the file places it after the item, or where it ends
-(within 1e-4 mm and 1e-5 in rotation: the file's placements and frames
-agree to a few 1e-5 mm), else the rows are added one by one and those
+(within the import's geometric tolerance and 1e-5 in rotation: the
+file's placements and frames agree to a few 1e-5 mm in most designs, to
+a few 1e-4 mm in some), else the rows are added one by one and those
 that move an occurrence, or that the joint solver cannot hold together
-with the earlier ones, are left out with the reason. The report counts
+with the earlier ones, are left out with the reason. The set's solve
+starts where the replay has the occurrences before the item; rows of
+earlier sets that a captured position after them moved off are not
+solved again by it (`core/model-api/src/commands.md`, "Later solves
+leave rows moved off where the Move put them"), so an occurrence the
+captured position placed stays there. Until mitcad#4006 they were, and
+every set after the captured position pulled a frame and its profiles
+4 to 11 mm back toward where those rows held (an assembly with nut
+housings put on threaded rods: 16 rows left out). Axes, circles' centres
+and points of a row must also meet where the file places the occurrences
+(within the geometric tolerance): until mitcad#4006 only their directions
+were checked, and a hole made concentric with a rod 20 mm from it there
+came in and pulled the part over.
+
+**Where the rows' occurrences start (mitcad#4040).** The occurrences
+start the replay at their end placements, which is the file's state at an
+item only for those nothing moves after it. Where a relationship's (or
+tangent relationship's) set does not hold where the replay has the
+occurrences, an occurrence of its rows that nothing earlier
+in the timeline placed (it is still at its own placement, its end one),
+that the file did not move before the item (every placement it records
+for it before the item is one and the same) and that a later captured
+position places (so that its end placement comes from there, not from
+where it starts) is put where the file places it right after the item
+(where the item records no placement of it, where the file has it before
+the item; `Captures::start_at`), and the set is tried again. Not where
+the file has it before an item that moves it: a part the file inserts
+away from the assembly and its relationship puts in place is moved by
+the file's own solve along directions the rows leave free too, and the
+replay's solve from the insert placement ended 12 to 600 mm elsewhere
+along them (nine sets of that assembly were left out when tried so). Its
+own placement is set there, where it moves alone (a member of a rigid
+group, or an occurrence an earlier row holds, would move others with it:
+it then stays where it was); where the set does not hold there either,
+the occurrences go back where they were (the sets that came in with the
+occurrences at their end placements keep coming in so). An occurrence no
+later captured position places keeps its end placement, so that its
+bodies end where the file has them also where the relationships that
+move it are left out. Until then a nut housing of the frame assembly of
+mitcad#3988 sat 7.64 mm along a profile and 25 mm higher than the file
+has it at the relationship that places it, and a belt idler sub-assembly
+turned over and 220 mm away, where a later captured position puts them:
+the sets' solves moved them from there to where their rows hold, off the
+file's placements along the directions the rows leave free, and the sets
+were left out.
+
+An occurrence a row names that the file records no placement for at the
+item and places next by a captured position may also end wherever the
+set's rows all hold (the check above): the file keeps nothing of the
+item's own move to compare with, and the captured position puts the
+occurrence where the file next has it. In that assembly a relationship
+moves a magazine 231.36 mm back along a profile; the file's next
+placement of it, a captured position's, also lifts it 56.34 mm, so the
+solve's place matched neither the placement before the item nor the next
+one, though the row's direction is exactly the file's.
+
+**Sets whose rows hold where the file places the occurrences
+(mitcad#4233).** Each row is measured where the file places the
+occurrences right after the item and also where it places them at the end
+of its timeline (each at its last captured placement, else its own). Where
+every row of a set holds at both places, the same way (the same flip and
+sense of the offset), an occurrence a row names whose next placement in
+the file is a captured position's may also end wherever the set's solve
+leaves it with the rows holding. The solve starts where the replay has the
+occurrence, which is not where the file has it when an earlier item that
+moved it is left out: in a room assembly a tangent relationship moved an
+occurrence 713 mm and turned it, and it is left out because later captured
+positions move the occurrence off it (MitCad's row would pull it back
+there at the end). The next relationship's row, two planes coinciding,
+holds where the file places the occurrence after it and at the end; its
+solve, from where the captured position before the tangent left the
+occurrence, moved it 2.33 mm onto the plane, near neither of the file's
+placements, and the set was left out. Its place differs from the file's
+only along directions the rows leave free, and the captured position after
+it puts the occurrence where the file has it, so the set comes in. A
+tangent relationship is held so where its faces touch outside at both
+places; one that does not hold at the end stays left out.
+
+The report counts
 the sets, rows, rows translated, their sides on fixed geometry and on
 components of other documents, the tangent relationships and the rows
 left out by reason (`relationships`).
+
+**Occurrences of other documents that relationships move
+(mitcad#3994).** A relationship moves the occurrences it ties, and for an
+occurrence of a component of another document that only relationships
+move the file keeps no new placement: its own placements stay its
+insert's and it stores no paths inside it (*Occurrences moved by a part
+inside them* above). Where it went is recorded by the placement each
+picked face or edge keeps of the occurrence it was picked in
+(`_f3d.context`): with the document linked, that placement with the
+inner levels' placement in the document taken off (where its import
+leaves them) is the occurrence's own, and it was there after the last
+earlier item that names it (the relationship that moved it), else after
+the item before (`references::context_placements`). These placements
+become the occurrence's steps (as the paths inside one do) where they
+differ from its stored transform, for top-level occurrences of linked
+documents named by relationship rows of the root component; an
+occurrence with placements of its own other than its stored transform,
+one placed along paths inside it, or one a captured position places
+levels inside keeps what the file stores, and a step whose placements
+disagree is not taken. In the reported cabinet's backup copy (its five
+documents linked from its reference folder) an inserted housing and an
+inserted assembly stayed where their inserts put them, 145.1 mm and
+347 mm (along x) from where the later relationships picked faces inside
+them: row 3 of two relationships did not hold, nor did the three
+earlier relationships that moved them (8 of 15 rows left out). Now the
+housing is placed 145.1, 153.6 and 78 mm from its insert after the
+relationship that moved it, and the assembly first 283.0, 169.4 and
+15.5 mm, then 347 mm along x from its insert, inside the box: all six
+relationships are parametric, 15 of 15 rows (narrow test
+`cli.f3d_relationship_contexts`). Without the documents (the cabinet's
+cache copy) the inner levels' placement is unknown, nothing is worked
+out, and those three stay skipped as before.
+
+**Which occurrence a set moves (mitcad#4245).** A set's rows between two
+occurrences that nothing grounds are placed by the joint solver's rules
+(`core/solver/README.md`, *Assembly constraints*): where earlier
+constraints relate both sides, the side whose move takes fewer of them
+off moves, and the iteration after it moves what the placing moved
+first. In an end cap assembly (three versions of one design; nothing
+grounded) a tube holder held on a plane of a strain relief part by one
+relationship, and the strain relief part held on the end cap by two,
+were made concentric (the end cap the row's `a`), and then a face of the
+holder put on a plane of the end cap. The file moves only the holder,
+from where a captured position left it. The solver kept the holder
+(related first) and moved the end cap off its two relationships, then
+moved all three part of the way: the end cap and the strain relief part
+1.417 mm, the holder 0.74 mm (the second relationship: 6.35 mm and a
+quarter turn). Near none of the poses the import accepts, both were left
+out ("it moves …"). Now the holder slides along its plane onto the axis,
+then turns a quarter turn about it, the end cap and the strain relief
+part staying where the file keeps them (synthetic test
+`relationship_side_4245_tests`). The import itself is unchanged: the
+side order of the rows stays as above, as with both sides related before
+the solver's choice does not depend on it.
 
 **Tangent relationships** (the decoder's `TangentRelationship`, a contact
 between two bodies). A `tangent` row between the faces of the sides'
@@ -1816,11 +2158,29 @@ their class (`core/f3d-decode/src/classes.rs`, `ITEM_TYPES` and
   sunk) are parametric and verified against the history.
   Bodies derived from other designs (`DerivedContext`) come in as MitCad's
   derives where the documents they come from are found (*Derived designs*
-  below), else the history states stand in. Bodies derived from another
+  below); where they are not found among the references (mitcad#4016: a
+  design copied away from the designs it was drawn in), a base feature
+  of the bodies the file stores for the derive is its translation, as for
+  `ExternalDerived` below (parametric, read, where those bodies alone come
+  in from its history state; nothing is there to derive from). So is a
+  derive whose documents are found only in a file of another version
+  than the one the design used (mitcad#4035: a design drawn in an early
+  version of another design, kept beside that design's later file) where
+  the derive of that version's bodies is not the file's history state:
+  the version it derived is not at hand either (`derive_other_version` in
+  `core/import-replay/src/derive.rs`; the reference lookup passes those
+  documents as `Options::other_versions`). A derive whose documents are
+  not found often has no placement for its bodies either (the design the
+  derive was made in, which places them, is not at hand); no warning is
+  given for it, as the derive needs none (mitcad#4243). Bodies derived from another
   design by the derive's base class (`ExternalDerived`, mitcad#641: its
   record is not `DerivedContext`'s) are static in the source too, as the
-  design they follow is not in the file: the history state of their base
-  feature stands in, with that reason. Copies and cuts of bodies
+  design they follow is not in the file: like the file's own base feature,
+  they come in as a base feature of the bodies the file stores for them,
+  which is their translation (mitcad#3993: parametric, its inputs read,
+  no import note), where those bodies alone come in from their history
+  state; a state that brings more (an earlier item off the file's) is a
+  fallback with that reason. Copies and cuts of bodies
   (`CopyPasteBodies`) come in as MitCad's except a cut whose body the file
   lost. Bodies aligned by geometry (`AlignFeature`, mitcad#641) come in as
   moves by the motion they made ([*Grid-unit designs*](f3d-history.md#grid-unit-designs-pastes-aligns-counts-and-start-faces-mitcad641)). Bodies moved into a new component
@@ -2618,7 +2978,7 @@ file's bodies. Each now comes in parametric, measured in the import lab
 |---|---|---|
 | the base's mirror (Mirror4) | its object, a cut that changed nothing in the file, is held by an earlier cut's tool (mitcad#2711); the file keeps the mirror's join flag set, and the held-tool candidates passed it on, which MitCad's mirror of features refuses ("combine applies to bodies and patterns of bodies only") | the held-tool candidates join no body (their objects are features): Identical reproduces the file's state after it (6.6e-9) |
 | a circular pattern of faces (C-Pattern3) | the three walls of a notch in the side of a ring: their opening runs over the ring's top, its bottom and its round side, and the pattern of faces capped openings with planes only | an opening on one curved face of the body is capped with that face's surface; one over several faces takes the body with the faces removed (its neighbours extended over the gap, as Delete Face does) less the body (`commands.md`, *Patterns of faces whose openings lie on a curved face*): verified |
-| an electronics board (Item1) | the board item has no item tail and was not translated | its record names the board's own extrusion first (an extrusion record no timeline item lists, with the tail the history numbers the board by, named `Board`: the outline sketch's profile by the board's 1.20 mm); the decoder gives the item as that extrusion at its place, its outline sketch as a sketch item before it (`build/boards.rs`): verified. The packages on the board, which no item makes, come from the stored design as before |
+| an electronics board (Item1) | the board item has no item tail and was not translated | its record names the board's own extrusion first (an extrusion record no timeline item lists, with the tail the history numbers the board by, named `Board`: the outline sketch's profile by the board's 1.20 mm); the decoder gives the item as that extrusion at its place, its outline sketch as a sketch item before it (`build/boards.rs`), on the plane its own sketch feature's plane input names (mitcad#3162; before, on a fixed plane in its place): verified. The packages on the board come as their own extrusions (each in its package's component, the board item's parts in the table of item parts, with its outline sketch before it; mitcad#3516; before, from the stored design) |
 | a component mirror (MirrorComponent1) | not translated | below |
 
 **Component mirrors.** The item mirrors occurrences of one component into
@@ -2642,6 +3002,28 @@ file's at the end (volumes within 1e-8 mm³, centres within 1e-7 mm). One
 of them has 15 faces against the file's 13, as the mirrored part's own
 body has in its own document's import (the same volume): a difference of
 that document's replay, not of the mirror.
+
+**A mirrored assembly (mitcad#4256).** In a frame assembly of the backup
+corpus the item mirrors two occurrences of an inserted bearing assembly
+(another document: a housing component, and a bearing sub-assembly of a
+ring, balls, a retainer, seals and two set screws) across a plane 500 mm
+above them. The file names only the new top component; the occurrence
+tree places a mirrored component for each component inside, at the
+images of their occurrences. The import had made the two mirrored
+occurrences occurrences of two components (the copies made for
+occurrences arranged differently inside), and the item fell back to the
+stored bodies ("it mirrors occurrences of several components"). Now the
+mirrored tree and the new one are walked together from the pair of top
+occurrences: the occurrences inside each pair where the plane reflects
+the mirrored one's origin onto the new one's (the first in order where
+several do, as the four parts at the sub-assembly's origin), and each new
+component whose mirrored one has bodies gets the derive, the mirror and
+the copies taken out, its copies seen through the paired paths: six new
+components here. Occurrences of several components are taken when each
+has an image among the new component's occurrences (copies of one
+component of the file); otherwise the item falls back as before
+(`core/import-replay/src/mirror_component.rs`; unit test
+`a_mirrored_assembly_s_occurrences_pair_by_their_reflected_origins`).
 
 Tests: `geometry.transform` (`test_tools_of_faces_on_a_round_body`: a
 slot capped by the bar's cylinder, a notch along the bar's length by its
@@ -2772,3 +3154,318 @@ The narrow test `cli.f3d_reported_context_texts`
 replace the replay, each body within 1e-6 of the file's volume, the
 screw's text sketches and the groove with every linked curve a
 projection, and the jaw's height and clearance changes rebuilding.
+
+### The vise's box texts laid out as the file lays them out (mitcad#3554)
+
+The base's text cut (item 44) removed the file's volume exactly, but its
+faces lay up to 0.4 mm from the file's, so `Base1` brought the base to the
+file's state after it. Measuring every new face of the four text cuts
+against the file's states (both sides, all faces) placed the file's
+letters: the layout differed in two ways, and in nothing else (the
+letters' shapes, their advances with the font's kerning, the lines'
+heights and spacing were the file's to 0.01 mm).
+
+- **Where a line breaks.** The base's box is 25.0 mm wide; its second
+  paragraph "To hold or not to hold" (capitals 5 mm) wraps in the file as
+  "To hold / or not to / hold", although the outlines of "or not to" are
+  25.136 mm wide; MitCad wrapped by the advances (25.63 mm) and made "or
+  not / to hold". The screw's "8 mm" (outlines 6.692 mm, advances
+  6.985 mm) stands on one line in its box of 6.646 mm. A text in a box that
+  aligns by its outlines (`cap_height` without `pen_align`, the `.f3d`
+  import) now wraps by its outlines, a line kept whole while they overrun
+  the box by at most a twentieth of the em (`FRAME_OVERRUN`; the file's two
+  cases overrun by 0.020 and 0.017 em, the next word by far more).
+- **How the lines align.** Each line was centred in the box by its own
+  outlines. In the file the lines centre on each other by their advances
+  (the four lines of the base on one point to 0.001 mm), and the block
+  centres by the outlines of the lines that fit the box: on the base that
+  is "To hold" alone ("or not to" overruns the box and does not count), so
+  the lines' common centre lies 0.1705 mm right of the box's centre; on
+  the jaw all four lines fit, the widest ("Or...was it the other") sets
+  it, 0.104 mm left of the centre, and the first line comes 0.013 mm from
+  where centring by its own outlines put it, as the faces measured. A
+  single line is centred by its outlines as before
+  (`sketch::text::block_starts`).
+
+Tried and not the cause: the line gap of the font between the lines (the
+font's own line spacing instead of its ascender and descender: the base's
+text then lay 0.4 mm off); a layout width stored with the text (the
+record's tail after its placement holds two 1.0 values and nothing else).
+
+With these the four text cuts lie on the file's faces, the base needs no
+stored-body step, and the vise imports with every body the file's
+(volumes within 6e-8 relative; the base's faces 433 against the file's
+419, as the screw's and the jaw's already differed in count).
+
+| the vise | achieved / target |
+|---|---|
+| placements correct | 3 / 3 |
+| features parametric (of the items with geometry) | 53 / 53 |
+| feature inputs read | 34 read, 2 inferred, 1 unknown (unchanged) |
+| sketches on the right plane | 16 / 16 |
+| linked curves as projections | T groove 8 / 8, Sketch2 26 / 26, Sketch3 6 / 6, Sketch5 14 / 17, Sketch1 5 / 8 (unchanged) |
+| stored-body steps in the timeline | 0 / 0 (before: 1, `Base1`) |
+| parameter changes rebuilding without a failed feature | jaw_h 1 / 1; clr, base_t, base_l, jaw_t: open; screw_d: decided (below) |
+
+Parameter changes (`--set`), with the base now parametric to the end:
+
+- **jaw_h 25 -> 30 mm** rebuilds; the jaw grows.
+- **screw_d 12 -> 14 mm**: the holes in the base and the jaw grow and the
+  screw's face is Ø14 mm; the two internal M12 threads fail with their
+  misfit in words ("the thread's size M12x1.75 does not fit its hole: …
+  the size does not follow the hole, so choose one that fits"). Decided
+  from the file: the thread record keeps its size as its own (a
+  designation and its diameters, no parameter or expression behind them),
+  so the size does not follow the hole; the failure in words is the
+  answer. The screw's own modelled thread sizes its face to the M12 crest
+  and warns.
+- **clr 0.3 -> 0.5 mm** (open; before, `Base1` overwrote the base after
+  the text cut and hid it): the base's hole (`screw_d + 2 * clr`, made
+  narrower by OffsetFace1 by a fixed amount) is then 0.4 mm wider than the
+  thread's minor diameter, so the modelled thread fuses a ring (its band)
+  between the hole and the crest. The ring's flat end lies on the base's
+  end face; the thread names it after its piece (`low_thread(…)#0`), and
+  the next rounding joins the two coplanar faces into one whose edges are
+  named after the thread's piece. Chamfer1 and Fillet3 then find no edge
+  of `F2:side(c7…)`. Needed: the joined end face keeps the body face's
+  name for its edges (or the band's end is no piece of the thread where it
+  lies on a face of the body). Ordering the joined face's names in
+  `join_same_surfaces` did not reach it (the rounding names its result's
+  faces again from its input afterwards); not settled here.
+- **base_t 8 -> 10 mm** (open, as in mitcad#3358): the jaw's Extrude1 finds
+  both regions of the groove sketch it names as one region bounded by the
+  offset lines and the jaw's top, and the face the Jaw sketch lies on
+  (`F14:side(c39[c38,c40])`) has no counterpart: no side face of `c39` is
+  left on the body, so the renamed-face rule (mitcad#272) finds nothing.
+- **base_l 120 -> 144 mm, jaw_t 12 -> 14 mm** (open, as in mitcad#3358):
+  the Jaw sketch's region is found again in pieces, and Fillet3 and
+  Fillet4 (and As-built1 for jaw_t) lose their edges.
+
+The narrow test `cli.f3d_reported_context_texts` now also checks that no
+stored-body step is left, the screw's diameter change failing exactly the
+two threads with the misfit in words, and the clearance change failing
+exactly Chamfer1 and Fillet3 (to be updated when they rebuild). Unit tests
+of the layout: `core/sketch/src/text_wrap_ink_3554_tests.rs`.
+
+### The vise's clearance and base thickness (mitcad#3554, second round)
+
+- **clr 0.3 -> 0.5 mm** (the regression once `Base1` was gone): the
+  rounding after the base's thread (Fillet1) joins coplanar faces
+  (`join_same_surfaces`), and it joined the base's end face with the flat
+  end of the thread's band into one face holding both their names:
+  `[F11:low_thread(F9:side(c13))#0, F11:thread(F9:side(c13))#33, …,
+  F2:side(c7[c6,c8]), …]`. A face's names sort and its edges are named
+  after the first, so the end face's edges became the thread's. A joined
+  plane that holds both a thread's piece and a face of the body now keeps
+  the body face's names only (`body_face_over_thread_end`,
+  `geometry/src/face_join.cpp`); with clr 0.3 the band does not exist, so
+  nothing the file names is lost. Chamfer1 and Fillet3 find their edges,
+  and the base comes out as with clr 0.3 (the thread's crest and roots
+  decide the hole). Test: `geometry.join_thread_band_end`.
+- **base_t 8 -> 10 mm**: the groove sketch's neck rectangle (c37–c40,
+  1 mm high) shares only its corner p17 with the clearance offset, its
+  height a point distance from that corner. The seed (mitcad#641) moved
+  the offset 2 mm up with the channel, p17 with it, but not the rectangle:
+  its stored top then lay 1 mm below p17, the distance held, and the solve
+  kept the rectangle there, below the offset. The jaw's Extrude1 took the
+  groove's two regions as one, and the face the Jaw sketch lies on was
+  gone. The seed now moves the sketch's own geometry that hangs on a moved
+  point of the results (through shared curve ends, none of it fixed or a
+  reference, every result point it reaches moved alike) by the same shift
+  (`offset::carry_attached`); the solve keeps it on its side. base_t 10
+  rebuilds without a failed feature, the base 86 999.96 mm³. Unit test:
+  `a_post_on_an_offsets_corner_stays_on_its_side_when_the_source_moves_past_it`
+  (`core/sketch/src/offset_carry_3554_tests.rs`).
+- **base_l 120 -> 144 mm and jaw_t 12 -> 14 mm** (open, the file's own):
+  the Jaw sketch's outline hangs on c18–c21, four lines on the face's
+  outline that the file keeps fixed (its fixed flag set, its linked flag
+  not: not projections; their linked twins c31–c34 follow the face), the
+  jaw's anchor p6 the middle of c20. The groove's length is
+  `base_l - jaw_t - 15 mm`, so its end moves while the jaw stays where the
+  fixed lines put it: the edges Fillet3 names between the groove's end and
+  the end of the jaw's Extrude3 are no longer edges of the body (not a
+  renaming: the faces no longer meet), and Fillet4 follows Fillet3; with
+  jaw_t the groove's end (c33) also cuts the jaw's region in two, Extrude2
+  takes both pieces, and As-built1's origin, a piece of the region's start
+  face, is gone. Making the jaw follow would need the fixed lines to be
+  linked to the face, which the file does not say.
+
+| the vise's parameter changes | rebuilds without a failed feature |
+|---|---|
+| jaw_h 25 -> 30, clr 0.3 -> 0.5, base_t 8 -> 10 | 3 / 3 |
+| screw_d 12 -> 14 | decided: the two M12 threads fail with the misfit in words |
+| base_l 120 -> 144, jaw_t 12 -> 14 | 0 / 2 (the file's fixed jaw outline, above) |
+
+`cli.f3d_reported_context_texts` checks clr and base_t with no failed
+feature and the expected size change, and base_l and jaw_t failing exactly
+Fillet3 and Fillet4 (and As-built1), with their size changes.
+
+### The vise's base length and jaw thickness: the file's own (mitcad#3554, third round)
+
+The jaw outline's anchor lines stay as the file stores them: fixed and not
+linked (the import adds no link). With base_l 120 -> 144 mm or jaw_t
+12 -> 14 mm the groove's end (`base_l - jaw_t - 15 mm`) moves away from the
+jaw's end, which the fixed lines keep in place, and the import finds by
+their names what is still there:
+
+- **As-built1** (jaw_t) is placed on a piece (`#0`) of the jaw's start
+  face; the thicker jaw makes that face whole again, and the body has it
+  under the same name without the piece number. A face reference of a
+  joint, constraint, mount or other geometry reference (`renamed::face_for`)
+  to a piece of a face that is whole again now finds the whole face, when no
+  face is a numbered piece of that name any more (`renamed::whole_again`,
+  `core/model/src/features/renamed.rs`), as a sketch on such a piece already
+  lies on the whole face (`sketch::whole_face`); As-built1 warns "found as"
+  and places the joint. Edges and the faces of edges keep their lost pieces
+  lost, with their candidates (mitcad#1794: a projection of an edge of a
+  piece the shape no longer has stays as it was and offers the pieces).
+- **Fillet3** names two edges between the groove's end and the end of the
+  jaw's Extrude3. Both faces are still on the body, but they no longer
+  meet: the edges are gone, not renamed, and the source design cannot
+  round them either (its fixed lines keep the jaw where they keep it here).
+  This is the file's own behaviour. Fillet3 is refused saying why (mitcad#3673):
+  "an edge is gone: the two faces it ran between no longer meet", the edge
+  and its two faces painted; agents read "edge E{…} is gone: its faces …
+  and … are on the body but no longer meet" with the edges of its faces as
+  suggestions. The timeline as it is now has no trace of the edges; what
+  tells them apart from an edge between two faces that never met (a name
+  that was never an edge, which keeps "the body has no such edge") is that
+  Fillet3 found them in the recompute before the change: each evaluation
+  records the edges it found by their names, and the document's result
+  cache keeps them per feature for the session (`Cache::found_edges`,
+  `core/model/src/recompute.rs`; [the refusal](../../model-api/src/commands.md#an-edge-gone-because-its-faces-no-longer-meet-mitcad3673)).
+  The change runs on the opened design, whose first recompute finds them.
+  **Fillet4** rounds edges of Fillet3's faces and fails with it ("an edge
+  does not exist because Fillet3 failed").
+
+| the vise's parameter changes | rebuilds without a failed feature |
+|---|---|
+| jaw_h 25 -> 30, clr 0.3 -> 0.5, base_t 8 -> 10 | 3 / 3 |
+| screw_d 12 -> 14 | decided: the two M12 threads fail with the misfit in words (the file's own size) |
+| base_l 120 -> 144, jaw_t 12 -> 14 | decided, the file's own: Fillet3 refused (its edges are gone, their faces no longer meet), Fillet4 with it; every other feature, As-built1 among them, finds its references |
+
+Tests: `cli.f3d_reported_context_texts` (base_l and jaw_t failing exactly
+Fillet3, its edges gone because their faces no longer meet (mitcad#3673),
+and Fillet4; As-built1 no longer among the failures),
+`a_piece_of_a_face_whole_again_finds_the_whole_face`
+(`core/model/src/features/renamed.rs`), and
+`an_edge_whose_faces_no_longer_meet_is_refused_as_gone` with
+`an_edge_between_faces_that_never_met_keeps_the_general_refusal`
+(`core/model-tests/features-patterns/src/edge_faces_apart_3673_tests.rs`).
+
+### The vise's base length, width and jaw thickness rebuild (mitcad#3771)
+
+Retested with each named size +20 %: base_l 120 -> 144 mm and jaw_t
+12 -> 14.4 mm failed Fillet3 and Fillet4 of the jaw (jaw_t also As-built1
+on the 0.83.0 release), and base_w 60 -> 72 mm failed Chamfer1 and
+Fillet3 of the base. Two causes:
+
+- **The jaw's outline on fixed copies of the face's outline.** The Jaw
+  sketch lies on the top of the jaw's slider (the groove extruded
+  `base_l - jaw_t - 15 mm`). It holds the face's outline twice: four
+  linked lines, which come in as projections of the face's edges and
+  follow them, and four lines the file keeps fixed and not linked at
+  exactly the same places, created before the sketch's own curves (the
+  linked ones after them). The jaw's outline hangs on the fixed ones: its
+  anchor point is the middle of the one at the slider's end, its width
+  `base_w` about it. So the earlier rounds read the fixed copies as the
+  file's own geometry, and the jaw stayed where they were while the
+  slider's end moved (base_l, jaw_t) or the slider moved sideways
+  (base_w: the jaw then stood 6 mm off the base's middle, which failed
+  nothing but was wrong). The copies are earlier projections of the same
+  edges whose link was lost when the face's outline was projected again.
+  They now follow the edges their linked twins follow (`linked::lost_links`,
+  *Fixed copies of linked curves* above). Tried first and ruled out: the
+  sketch's frame following the face. The file's frame on the face has its
+  origin at the component origin's projection, as the import's own face
+  frame does, so the frame does not carry the fixed lines along.
+- **A renumbered piece of the base's end face.** The text cut into the
+  base's end face leaves the island inside a letter as a second piece of
+  that face. Pieces are numbered by their centres. With the base 12 mm
+  wider, the main piece's centre moved past the island's, the two swapped
+  `#0` and `#1`, and the bottom edges Chamfer1 and Fillet3 saved on `#0`
+  were no longer edges of `#0`. An edge between a piece and another face
+  that finds no edge finds the one edge between another piece of the
+  same split and that face, where only one piece meets it (`piece_edge`,
+  `core/model/src/features/renamed.rs`; the same rule mitcad#3768 added
+  for a hole's wall, which this branch's own version of it was merged
+  into, keeping its check that the named piece is still on the body).
+  Both features warn that they found the edge under the other number.
+
+| the vise's parameter changes (`--set`, each +20 % where named) | rebuilds without a failed feature |
+|---|---|
+| base_w 60 -> 72 (the jaw 12 mm wider and centred on the base: its box's y the base's, -5 to 72 mm) | 1 / 1 (before: Chamfer1, Fillet3) |
+| base_l 120 -> 144 (the jaw at the slider's end: its centre 13.947 -> 31.088 mm along x) | 1 / 1 (before: Fillet3, Fillet4) |
+| jaw_t 12 -> 14.4 (the jaw ends where the 2.4 mm shorter slider ends: 33.705 -> 31.305 mm) | 1 / 1 (before: Fillet3, Fillet4, on 0.83.0 also As-built1) |
+| jaw_h 25 -> 30, clr 0.3 -> 0.5, base_t 8 -> 10 | 3 / 3 (unchanged) |
+| screw_d 12 -> 14 | decided as before: the two M12 threads fail with the misfit in words |
+
+| the vise | achieved / target |
+|---|---|
+| features parametric (of the items with geometry) | 53 / 53 (unchanged) |
+| linked curves as projections | Jaw 4 / 4, and its 4 fixed copies follow the same edges |
+| final bodies against the file's volume | 3 / 3 within 6e-8 (unchanged) |
+
+Left as warnings (no failure, already there before): with base_t 10 mm,
+clr 0.5 mm or jaw_t 14.4 mm, Sketch5 (and Sketch1 for the last two) keep the last geometry of a projected
+edge of a thread's end piece whose curves no longer match the source's.
+
+Tests: `cli.f3d_reported_context_texts` (the Jaw sketch's note, base_l,
+jaw_t and base_w with no failed feature and the jaw at the slider's end
+and as wide as the base),
+`a_fixed_copy_of_a_projected_linked_curve_follows_its_edge`
+(`core/import-replay/src/linked.rs`),
+`an_edge_of_a_renumbered_piece_is_found_on_the_piece_that_meets_the_face`
+and `a_renumbered_piece_finds_no_edge_where_it_could_be_several`
+(`core/model/src/features/renamed.rs`).
+
+## A profile face of a part placed several times in another document (mitcad#4212)
+
+A suppressed cut of an enclosure's lid takes as its profile the round top
+face of a switch inside the circuit board document the enclosure places
+(the switch placed several times in the board, each part of the board
+stored as a body of its own, the board document without history). Its
+definition did not come in ("the extrusion does not cut into any
+participant body": the last sketch's regions stood in for the face). Four
+causes, each in the real route:
+
+1. The face's names (its own number and its neighbour's) fit faces of three
+   of the board's stored bodies: each body numbers its faces from its own
+   start, so `find_in_stored` (mitcad#332) left the face unfound. Where the
+   reference names its occurrence (`_f3d.context`), the place each body
+   gives the face is kept now (`_f3d.candidates`, SCHEMA.md), and the
+   replay takes the one face of the bodies of that occurrence's component
+   that one of them finds (`resolve_face_candidate` in
+   `core/import-replay/src/refs.rs`); other places that find another face
+   leave it unfound.
+2. The switch's top face is flat but stored as a spline surface: a profile
+   face is a plane or a face the kernel gives a plane (`face_plane`, as for
+   sheet walls).
+3. The bodies of other documents' components are outside
+   `Document::bodies` (their import scope): the profile face's body is
+   looked up by its shape (`body_scope::shape`).
+4. The switch's component is placed several times (once per switch), so
+   "its one occurrence" did not exist: the sketch on the face, its
+   projection and the regions on it take the occurrence the reference
+   found the face in (`hint_path` / `hinted_path`), else the component's
+   only one.
+
+The face lies 5.45 mm below the last sketch's plane, so the face-profile
+route makes a sketch on the face itself (linked through the occurrence),
+its outline projected, and cuts 20 mm from it. The item is suppressed, so
+the file's history has no state to check the side against; the side that
+cuts into the lid is taken, and the inputs count as inferred.
+
+In the two later versions of the design (`c3e08097`, `bd57969c`) the same
+cut is active. It took the last sketch before it (the file's sketch on the
+switch face, which the import puts on the neighbouring switch: its plane's
+names fit both) and came within 1.4e-4 of its history state, after which
+the lid was brought to the file's state. By the face route it comes within
+1.3e-10, nothing is brought to the file's state, and the lid ends with 68
+faces against the file's 66: the rounded corners of the corner holders and
+of the lid's rim stay two cylinder faces each where the file merges them
+into one (the same as the rank 81 design's 122 against 120). Tests:
+`a_face_whose_names_fit_several_stored_bodies_keeps_their_places_for_its_occurrence`
+(`core/f3d-design/src/inputs.rs`) and the design in
+`tools/cli/f3d-designs/` (both saves of it, `8ab68f93.txt` and
+`64c09d06.txt`).

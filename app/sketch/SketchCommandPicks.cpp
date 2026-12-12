@@ -20,6 +20,7 @@
 #include <QCoreApplication>
 #include <QDebug>
 #include <QJsonObject>
+#include <QKeyEvent>
 #include <QMouseEvent>
 #include <QtLogging>
 
@@ -196,7 +197,7 @@ std::optional<SketchController::HandleShape> SketchController::handleShape() con
   shape.xTip = tip[0];
   shape.yTip = tip[1];
   shape.square = handle->square;
-  shape.faint = handle->faint;
+  shape.hidden = handle->hidden;
   shape.dragged = m_handleDrag ? m_handlePart : '\0';
   return shape;
 }
@@ -210,10 +211,11 @@ char SketchController::handlePartAt(const QPointF& screen) const {
       std::abs(screen.y() - shape->center.y()) <= kSquarePixels) {
     return 'b';
   }
-  // A faint arrow is a hint only (mitcad#1640): it takes no press.
+  // An arrow that drags nothing is not drawn and takes no press
+  // (mitcad#1640, mitcad#3895).
   constexpr double kFar = std::numeric_limits<double>::infinity();
-  const double toX = shape->faint[0] ? kFar : segmentDistance(screen, shape->xFrom, shape->xTip);
-  const double toY = shape->faint[1] ? kFar : segmentDistance(screen, shape->yFrom, shape->yTip);
+  const double toX = shape->hidden[0] ? kFar : segmentDistance(screen, shape->xFrom, shape->xTip);
+  const double toY = shape->hidden[1] ? kFar : segmentDistance(screen, shape->yFrom, shape->yTip);
   if (std::min(toX, toY) > kArrowNear) {
     return 0;
   }
@@ -376,9 +378,18 @@ bool SketchController::handleEvent(QEvent* event) {
     m_cursor = e->position();
     m_cursorValid = true;
     qDebug().noquote() << QStringLiteral("Sketch handle drag started on its %1").arg(partName(*handle, part));
-    hint(handle->dragHint.isEmpty()
-             ? tr("Drag: the objects follow, snapping to points and curves (Shift or Alt: no snap).")
-             : handle->dragHint);
+    // An arrow's own hint (mitcad#4021: a pattern's arrow names the row it
+    // drags), else the handle's, else Move/Copy's.
+    QString dragHint = part == 'x' ? handle->arrowHints[0] : part == 'y' ? handle->arrowHints[1] : QString();
+    if (dragHint.isEmpty()) {
+      dragHint = handle->dragHint;
+    }
+    if (dragHint.isEmpty()) {
+      dragHint = tr("Drag: the objects follow, snapping to points and curves (Shift or Alt: no snap).");
+    }
+    // For UI tests: the hint the drag shows.
+    qDebug().noquote() << QStringLiteral("Sketch handle drag hint: %1").arg(dragHint);
+    hint(dragHint);
     m_overlay->update();
     return true;
   }
@@ -502,6 +513,7 @@ void SketchController::endCommandPicks() {
   const bool snapped = m_snapPicking || m_handleDrag.has_value();
   m_snapPicking = false;
   m_snapPressed = false;
+  m_pointerPressed = false;
   m_handleDrag.reset();
   m_handlePart = 0;
   m_loggedHandle.clear();
@@ -531,7 +543,7 @@ void SketchController::logHandle() {
       const V2 axis = handleAxis(*handle, k);
       arrows << QStringLiteral("%1 from (%2, %3) along (%4, %5)%6")
                     .arg(k == 0 ? handle->x : handle->y, logged(start.x), logged(start.y), logged(axis.x),
-                         logged(axis.y), handle->faint[k] ? QStringLiteral(" faint") : QString());
+                         logged(axis.y), handle->hidden[k] ? QStringLiteral(" hidden") : QString());
     }
     place += QStringLiteral(", arrows ") + arrows.join(QStringLiteral(", "));
   }
@@ -581,6 +593,116 @@ std::vector<QJsonObject> SketchController::pickHold(const QStringList& objects, 
     return {};
   }
   return snapHold(m_model, from, snap);
+}
+
+// The command's own use of the pointer (CommandDef::sketchPointer,
+// mitcad#2674: Trace Image). Moves go to it always, and are its own only
+// while it holds a left press it took (the view keeps its hover, its pans
+// and orbits otherwise); a left press, its release and a double-click are
+// its own when it takes them; a key pressed while the view has the
+// keyboard too (Backspace takes back the last piece), Backspace before the
+// shortcuts.
+bool SketchController::commandPointerEvent(QEvent* event) {
+  if (!m_host.sketchPointerTaken()) {
+    m_pointerPressed = false;
+    return false;
+  }
+  const QEvent::Type type = event->type();
+  SketchPointerEvent pointer;
+  pointer.pixel = pixel();
+  if (type == QEvent::ShortcutOverride) {
+    // Backspace reaches the view as a key, not as a shortcut, while the
+    // command takes the pointer.
+    const auto* key = static_cast<const QKeyEvent*>(event);
+    if (key->key() == Qt::Key_Backspace) {
+      event->accept();
+      return true;
+    }
+    return false;
+  }
+  if (type == QEvent::KeyPress) {
+    const auto* key = static_cast<const QKeyEvent*>(event);
+    pointer.type = SketchPointerEvent::Type::Key;
+    pointer.key = key->key();
+    pointer.modifiers = key->modifiers();
+    pointer.at = m_pointerAt;
+    const bool taken = m_host.sketchPointerEvent(pointer) != SketchPointerAnswer::Ignored;
+    m_overlay->update();
+    return taken;
+  }
+  if (type == QEvent::Leave) {
+    pointer.type = SketchPointerEvent::Type::Leave;
+    pointer.at = m_pointerAt;
+    m_host.sketchPointerEvent(pointer);
+    m_overlay->update();
+    return false;
+  }
+  if (type != QEvent::MouseMove && type != QEvent::MouseButtonPress && type != QEvent::MouseButtonRelease &&
+      type != QEvent::MouseButtonDblClick) {
+    return false;
+  }
+  const auto* e = static_cast<const QMouseEvent*>(event);
+  if (type != QEvent::MouseMove && e->button() != Qt::LeftButton) {
+    return false;
+  }
+  if (type == QEvent::MouseButtonPress && m_viewer.isOnOrientationCube(e->position())) {
+    return false;
+  }
+  if (type == QEvent::MouseButtonRelease && !m_pointerPressed) {
+    return false;
+  }
+  const std::optional<V2> at = sketchAt(e->position());
+  pointer.onPlane = at.has_value();
+  if (at) {
+    m_pointerAt = {at->x, at->y};
+  }
+  pointer.at = m_pointerAt;
+  pointer.modifiers = e->modifiers();
+  switch (type) {
+  case QEvent::MouseMove:
+    pointer.type = SketchPointerEvent::Type::Move;
+    pointer.leftHeld = m_pointerPressed && (e->buttons() & Qt::LeftButton) != 0;
+    break;
+  case QEvent::MouseButtonPress:
+    if (!at) {
+      return false;
+    }
+    pointer.type = SketchPointerEvent::Type::Press;
+    break;
+  case QEvent::MouseButtonRelease:
+    pointer.type = SketchPointerEvent::Type::Release;
+    break;
+  default:
+    pointer.type = SketchPointerEvent::Type::DoubleClick;
+    break;
+  }
+  const SketchPointerAnswer answer = m_host.sketchPointerEvent(pointer);
+  const bool taken = answer != SketchPointerAnswer::Ignored;
+  bool own = taken;
+  if (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonDblClick) {
+    // A double-click's second release is the command's too.
+    m_pointerPressed = taken;
+    // The keys that take back what the pointer gave (Backspace) are the
+    // view's from then on, also when a panel's field had the keyboard
+    // and the press did not move it (Qt moves it only for the system's
+    // own clicks).
+    if (taken && !m_viewer.hasFocus()) {
+      m_viewer.setFocus(Qt::MouseFocusReason);
+    }
+  } else if (type == QEvent::MouseButtonRelease) {
+    m_pointerPressed = false;
+    own = true; // the release of a press it took
+  } else if (type == QEvent::MouseMove) {
+    own = pointer.leftHeld;
+  }
+  m_overlay->update();
+  return own;
+}
+
+void SketchController::commandGuidesChanged() {
+  if (isActive()) {
+    m_overlay->update();
+  }
 }
 
 } // namespace mitcad::sketch

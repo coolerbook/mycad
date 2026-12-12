@@ -170,6 +170,12 @@ pub mod datum_project;
 // Projections of the assembly around a design edited in place, linked to
 // the assembly's file, and Freeze Projection (mitcad#3496).
 pub mod assembly_projection;
+// Projection Link of projected geometry turned off and on (mitcad#3836).
+pub mod projection_link;
+#[cfg(test)]
+mod projection_link_3836_tests;
+// A free edge of a surface body as a projection's source (mitcad#4138).
+pub mod free_edge_source;
 
 /// A refusal or note of a sketch edit that names the sketch's ids
 /// (mitcad#1612, `docs/ui-conventions.md` "What a message says"): `said`
@@ -262,6 +268,10 @@ mod trace_fit_2674_tests;
 // a circle drawn inside the face is no hole (mitcad#2903).
 #[cfg(test)]
 mod outline_set_2903_tests;
+// A text's stored edges: several pieces of a glyph contour one profile
+// segment (mitcad#2930).
+#[cfg(test)]
+mod text_edges_2930_tests;
 // A projection of a part of its source curve (mitcad#2921).
 #[cfg(test)]
 mod curve_part_2921_tests;
@@ -299,10 +309,120 @@ mod symmetry_center_3394_tests;
 mod text_overlap;
 #[cfg(test)]
 mod text_overlap_3465_tests;
+// Mirror holds each point's symmetry once; Auto Fix rewrites what it wrote
+// before (mitcad#3491, GitHub mitcad/Mitcad#1180).
+pub mod mirror_holds;
+#[cfg(test)]
+mod mirror_holds_3491_tests;
 // Projected curves far from the sketch's origin stay distinct and new
 // edges there come in (mitcad#3422, GitHub mitcad/Mitcad#1155).
 #[cfg(test)]
 mod project_far_3422_tests;
+// A text in a frame that aligns by its outlines wraps by them too: the
+// `.f3d` file's frame fitted to its letters keeps them on one line
+// (mitcad#3554).
+#[cfg(test)]
+mod text_wrap_ink_3554_tests;
+// A text drawn with the design's own outlines in place of the installed
+// font's (mitcad#3875).
+#[cfg(test)]
+mod text_own_3875_tests;
+// Geometry hanging on an offset's corner moves with it in the seed
+// (mitcad#3554).
+#[cfg(test)]
+mod offset_carry_3554_tests;
+// One sketch dimension label per independent exact-offset distance
+// (mitcad#3468, GitHub mitcad/Mitcad#1179).
+pub mod offset_labels;
+#[cfg(test)]
+mod offset_labels_3468_tests;
+// Convert to Curve: a path of joined pieces replaced by one smooth
+// spline within a tolerance (mitcad#3633).
+pub mod to_curve;
+#[cfg(test)]
+mod to_curve_3633_tests;
+// Its options: mixed paths, Keep Originals, Maximum Control Points, sharp
+// corners and end conditions (mitcad#4133).
+#[cfg(test)]
+mod to_curve_4133_tests;
+// Constraints and dimensions on fit point spline handles (mitcad#3619,
+// cloud report #1259).
+pub mod spline_handles;
+#[cfg(test)]
+mod spline_handles_3619_tests;
+// Trim and Break cut at the sketch points lying on a curve, as their
+// preview does (mitcad#3681, cloud report #1325).
+#[cfg(test)]
+mod trim_pieces_3681_tests;
+// A profile's exact area and centre agree with the arrangement's
+// (mitcad#3714, GitHub mitcad/Mitcad#1288).
+#[cfg(test)]
+mod profile_area_3714_tests;
+// Printable Circle: a circle with a pointed cap for holes printed lying
+// down, its Diameter and Cap Angle driving (mitcad#3791, GitHub
+// mitcad/Mitcad#1305).
+pub mod printable_circle;
+// Offset joins a curve end to another one an active Coincident holds when
+// the two keep a point each, as at a linked projection's end (mitcad#3832,
+// GitHub mitcad/Mitcad#1336).
+pub mod offset_joins;
+#[cfg(test)]
+mod offset_joins_3832_tests;
+// A point held at a distance from a projected line's end keeps its side
+// when the line moves far (mitcad#3766).
+#[cfg(test)]
+mod followed_point_distance_3766_tests;
+// Circles and arcs tangent to derived offsets of splines and ellipses
+// (mitcad#3847, GitHub mitcad/Mitcad#1339).
+#[cfg(test)]
+mod offset_tangent_3847_tests;
+// Offset's Maintain Source Construction Mode: construction curves offset
+// as construction curves (mitcad#3835, GitHub mitcad/Mitcad#1335).
+pub(crate) mod offset_construction;
+#[cfg(test)]
+mod offset_construction_3835_tests;
+// A full circle's inside tangent distance stores the side of the line its
+// cap is on (mitcad#3971).
+#[cfg(test)]
+mod tangent_circle_cap_3971_tests;
+// A spline leaving a line tangentially at their shared end meets it once,
+// and the profile regions keep the spline whole (mitcad#3888).
+#[cfg(test)]
+mod tangent_touch_3888_tests;
+// Profile regions where a circle touches an ellipse, crosses it shallowly
+// or keeps apart (mitcad#3744, GitHub mitcad/Mitcad#1304).
+#[cfg(test)]
+mod ellipse_contact_3744_tests;
+// Derived offsets with sharp outer corners, a spline's offset run on along
+// its end tangent, as imported offsets of chains with a spline have them
+// (mitcad#3977).
+#[cfg(test)]
+mod offset_sharp_3977_tests;
+// Rectangular Pattern's Distance Type: Spacing, Extent and Fit to Extent
+// with a Minimum Gap (mitcad#3957, GitHub mitcad/Mitcad#1360).
+pub mod pattern_fit;
+#[cfg(test)]
+mod pattern_fit_3957_tests;
+// Sharp derived offsets of a chain with an elliptical arc (mitcad#4014).
+#[cfg(test)]
+mod offset_sharp_4014_tests;
+// A dragged ellipse rim changes the radius its held points leave free
+// (mitcad#3899, GitHub mitcad/Mitcad#1348).
+#[cfg(test)]
+mod ellipse_rim_drag_3899_tests;
+// Derived offsets with sharp outer corners that stay round where the
+// offsets on either side do not cross (mitcad#4016).
+#[cfg(test)]
+mod offset_sharp_round_4016_tests;
+// A followed projection is solved in the steps of the sketch's size first;
+// the finer steps of a short aligned distance only where those turn it
+// round (mitcad#4248, GitHub mitcad/Mitcad#1475).
+#[cfg(test)]
+mod followed_steps_4248_tests;
+// A point a projection made for itself stays when curves joined to it go
+// (mitcad#4128).
+#[cfg(test)]
+mod remove_own_point_4128_tests;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -980,11 +1100,22 @@ pub enum ConstraintKind {
         #[serde(with = "curve_serde")]
         b: EntityUid,
     },
+    /// `at` (mitcad#3946): with a spline or a curve a derived offset
+    /// computes, the parameter on that curve of the place where it was
+    /// picked. Where the line and the curve share no point (an end, a fit
+    /// point, a point held on both), the right angle is kept where the line
+    /// crosses the curve nearest the curve's point at `at`, or at that point
+    /// when the line crosses the curve nowhere. Without it (older designs
+    /// and a pick from the selection) where the curve comes nearest to
+    /// crossing the line at right angles (mitcad#3902). Ignored for other
+    /// curves.
     Perpendicular {
         #[serde(with = "curve_serde")]
         a: EntityUid,
         #[serde(with = "curve_serde")]
         b: EntityUid,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<f64>,
     },
     Collinear {
         #[serde(with = "curve_serde")]
@@ -1056,6 +1187,13 @@ pub enum ConstraintKind {
     /// centre the middle of the two points (of each pair of the curves'
     /// defining points: a line's ends as they are nearest, an arc's start
     /// with the other's start).
+    ///
+    /// `centres` (two arcs about a line; default true): false leaves the
+    /// arcs' centres to other constraints (mitcad#3491): the end of `a` and
+    /// the start of `b` mirrored, and the end of `b` in the mirrored
+    /// direction of `a`'s start, as the whole Symmetry holds them. Mirror
+    /// writes it for a copied arc whose centre the copy of another arc
+    /// holds already (an offset's arc shares its source's centre).
     Symmetric {
         #[serde(with = "entity_ref_serde")]
         a: Ref,
@@ -1065,6 +1203,8 @@ pub enum ConstraintKind {
         axis: Ref,
         #[serde(default = "yes", skip_serializing_if = "is_true")]
         radii: bool,
+        #[serde(default = "yes", skip_serializing_if = "is_true")]
+        centres: bool,
     },
     /// Equal spacing (mitcad#221): the successive intervals between the
     /// anchors, in their stored order, are equal, measured as `mode` says.
@@ -1081,6 +1221,28 @@ pub enum ConstraintKind {
             with = "curve_opt_serde"
         )]
         direction: Option<EntityUid>,
+    },
+    // Tangent handles of fit point splines (mitcad#3619): each handle is
+    // the line from its fit point to its tip.
+    /// A handle level.
+    HandleHorizontal { handle: spline_handles::HandleRef },
+    /// A handle plumb.
+    HandleVertical { handle: spline_handles::HandleRef },
+    /// A handle along a line (or a sketch axis) or another handle.
+    HandleParallel {
+        handle: spline_handles::HandleRef,
+        to: spline_handles::HandleTo,
+    },
+    /// A handle at right angles to a line or another handle.
+    HandlePerpendicular {
+        handle: spline_handles::HandleRef,
+        to: spline_handles::HandleTo,
+    },
+    /// Two handles of the same length (not the two sides of one fit
+    /// point, which share its tangent).
+    HandleEqual {
+        a: spline_handles::HandleRef,
+        b: spline_handles::HandleRef,
     },
 }
 
@@ -1161,6 +1323,11 @@ impl ConstraintKind {
         Self::Tangent { a, b, at: None }
     }
 
+    /// A Perpendicular without a picked place (mitcad#3946).
+    pub fn perpendicular(a: EntityUid, b: EntityUid) -> Self {
+        Self::Perpendicular { a, b, at: None }
+    }
+
     /// A point at another point or on a curve.
     pub fn coincident(point: EntityUid, entity: Ref) -> Self {
         Self::Coincident {
@@ -1210,7 +1377,7 @@ impl ConstraintKind {
             Horizontal { line } | Vertical { line } => vec![c(*line)],
             HorizontalPoints { a, b } | VerticalPoints { a, b } => vec![*a, *b],
             Parallel { a, b }
-            | Perpendicular { a, b }
+            | Perpendicular { a, b, .. }
             | Collinear { a, b }
             | Equal { a, b }
             | Concentric { a, b } => vec![c(*a), c(*b)],
@@ -1232,6 +1399,31 @@ impl ConstraintKind {
                 .copied()
                 .chain(direction.map(Ref::Curve))
                 .collect(),
+            // A handle names its spline and its fit point (mitcad#3619).
+            HandleHorizontal { handle } | HandleVertical { handle } => handle_refs(*handle),
+            HandleParallel { handle, to } | HandlePerpendicular { handle, to } => {
+                let mut refs = handle_refs(*handle);
+                refs.extend(handle_to_refs(*to));
+                refs
+            }
+            HandleEqual { a, b } => {
+                let mut refs = handle_refs(*a);
+                refs.extend(handle_refs(*b));
+                refs
+            }
+        }
+    }
+
+    /// The handles it names (mitcad#3619).
+    pub fn handles(&self) -> Vec<spline_handles::HandleRef> {
+        use ConstraintKind::*;
+        match self {
+            HandleHorizontal { handle } | HandleVertical { handle } => vec![*handle],
+            HandleParallel { handle, to } | HandlePerpendicular { handle, to } => {
+                std::iter::once(*handle).chain(to.handle()).collect()
+            }
+            HandleEqual { a, b } => vec![*a, *b],
+            _ => Vec::new(),
         }
     }
 
@@ -1389,7 +1581,9 @@ pub enum DimensionKind {
     /// The gap between a circle or arc and a line it does not cross: the
     /// distance of its centre from the line (its infinite extension) minus
     /// its radius; with `side` far (mitcad#2451), to the circle's far side:
-    /// that distance plus the radius.
+    /// that distance plus the radius; with `side` inside (mitcad#3901), for
+    /// a line that cuts the circle: the radius minus that distance, the
+    /// depth of the circle's near side across the line from its centre.
     TangentDistance {
         #[serde(with = "curve_serde")]
         circle: EntityUid,
@@ -1397,6 +1591,14 @@ pub enum DimensionKind {
         line: EntityUid,
         #[serde(default, skip_serializing_if = "TangentSide::is_outside")]
         side: TangentSide,
+        /// With `side` inside on a full circle (mitcad#3971): the side of
+        /// the line its cap is on, kept when a depth past the radius takes
+        /// the centre across the line too. Written when the dimension is
+        /// placed or its value is set; None for an arc (its middle tells)
+        /// and in a sketch stored without it (the cap away from the
+        /// centre, as before).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cap: Option<LineSide>,
     },
     /// The gap between two concentric circles or arcs (mitcad#445): the
     /// difference of their radii, on the side `b` is when it is added.
@@ -1493,6 +1695,31 @@ pub enum DimensionKind {
         #[serde(with = "curve_serde")]
         arc: EntityUid,
     },
+    // Tangent handles of fit point splines (mitcad#3619).
+    /// A handle's length from its fit point to its tip.
+    HandleLength { handle: spline_handles::HandleRef },
+    /// The angle from a handle (fit point to tip) to a line's direction
+    /// (start to end, reversed with `reverse`; a sketch axis is a line) or
+    /// to another handle, 0 to 180 degrees.
+    HandleAngle {
+        handle: spline_handles::HandleRef,
+        to: spline_handles::HandleTo,
+        #[serde(default, skip_serializing_if = "is_false")]
+        reverse: bool,
+    },
+}
+
+/// The spline and the fit point a handle names (mitcad#3619).
+fn handle_refs(h: spline_handles::HandleRef) -> Vec<Ref> {
+    vec![Ref::Curve(h.curve), Ref::Point(h.point)]
+}
+
+/// What a handle relation refers to, as references (mitcad#3619).
+fn handle_to_refs(to: spline_handles::HandleTo) -> Vec<Ref> {
+    match to {
+        spline_handles::HandleTo::Line(line) => vec![Ref::Curve(line)],
+        spline_handles::HandleTo::Handle(h) => handle_refs(h),
+    }
 }
 
 /// Which gap a tangent dimension measures (mitcad#1540): between things
@@ -1539,6 +1766,37 @@ impl TangentSide {
     }
 }
 
+/// A side of a line, looking along it from its start to its end
+/// (mitcad#3971): where the cap of an inside tangent distance on a full
+/// circle is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LineSide {
+    Left,
+    Right,
+}
+
+impl LineSide {
+    /// The side `q` is on of the line from `a` to `b`; None on the line.
+    pub fn of(q: [f64; 2], a: [f64; 2], b: [f64; 2]) -> Option<Self> {
+        let across = (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
+        if across > 0.0 {
+            Some(Self::Left)
+        } else if across < 0.0 {
+            Some(Self::Right)
+        } else {
+            None
+        }
+    }
+
+    pub fn other(self) -> Self {
+        match self {
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+        }
+    }
+}
+
 /// How a dimension value must be: positive, not negative, an angle, or any
 /// finite number (a signed distance).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1574,6 +1832,24 @@ impl DimensionKind {
             Spacing { .. } => Vec::new(),
             TangentCircleDistance { a, b, .. } => vec![c(*a), c(*b)],
             TangentPointDistance { circle, point, .. } => vec![c(*circle), p(*point)],
+            // Tangent handles (mitcad#3619).
+            HandleLength { handle } => handle_refs(*handle),
+            HandleAngle { handle, to, .. } => {
+                let mut refs = handle_refs(*handle);
+                refs.extend(handle_to_refs(*to));
+                refs
+            }
+        }
+    }
+
+    /// The handles it names (mitcad#3619).
+    pub fn handles(&self) -> Vec<spline_handles::HandleRef> {
+        match self {
+            Self::HandleLength { handle } => vec![*handle],
+            Self::HandleAngle { handle, to, .. } => {
+                std::iter::once(*handle).chain(to.handle()).collect()
+            }
+            _ => Vec::new(),
         }
     }
 
@@ -1601,13 +1877,18 @@ impl DimensionKind {
             TangentCircleDistance { .. } => "tangent_circle_distance",
             TangentPointDistance { .. } => "tangent_point_distance",
             ArcAngle { .. } => "arc_angle",
+            HandleLength { .. } => "handle_length",
+            HandleAngle { .. } => "handle_angle",
         }
     }
 
     /// Whether its value is an angle (an angle between lines, an arc's
     /// sweep), which scaling the sketch leaves as it is.
     pub fn is_angular(&self) -> bool {
-        matches!(self, Self::Angle { .. } | Self::ArcAngle { .. })
+        matches!(
+            self,
+            Self::Angle { .. } | Self::ArcAngle { .. } | Self::HandleAngle { .. }
+        )
     }
 
     /// An angle dimension's side (mitcad#296): whether it measures from
@@ -1641,7 +1922,7 @@ impl DimensionKind {
             | ConcentricDistance { .. }
             | TangentCircleDistance { .. }
             | TangentPointDistance { .. } => ValueRange::NotNegative,
-            Angle { .. } => ValueRange::Angle,
+            Angle { .. } | HandleAngle { .. } => ValueRange::Angle,
             ArcAngle { .. } => ValueRange::Sweep,
             _ => ValueRange::Positive,
         }
@@ -1924,6 +2205,10 @@ pub enum ProjectionSource {
     /// point ([`datum_project::datum_curves`]); in text `F5/datum` or
     /// `xy/datum`.
     Datum(datum_project::DatumSource),
+    /// A free edge of a surface body (mitcad#4138), which has no name: by
+    /// its opening and a point on it, `{"free_edges": {"opening", "at"}}`
+    /// with the projection's `body` ([`free_edge_source`]).
+    FreeEdge(Box<free_edge_source::FreeEdgeSource>),
 }
 
 impl ProjectionSource {
@@ -1931,14 +2216,14 @@ impl ProjectionSource {
     pub fn topo(&self) -> Option<&TopoName> {
         match self {
             Self::Topo(name) => Some(name),
-            Self::Sketch(_) | Self::Curve(_) | Self::Datum(_) => None,
+            Self::Sketch(_) | Self::Curve(_) | Self::Datum(_) | Self::FreeEdge(_) => None,
         }
     }
 
     /// The sketch's entity; None for model geometry.
     pub fn sketch(&self) -> Option<&SketchEntityRef> {
         match self {
-            Self::Topo(_) | Self::Curve(_) | Self::Datum(_) => None,
+            Self::Topo(_) | Self::Curve(_) | Self::Datum(_) | Self::FreeEdge(_) => None,
             Self::Sketch(entity) => Some(entity),
         }
     }
@@ -1948,7 +2233,7 @@ impl ProjectionSource {
     pub fn curve(&self) -> Option<crate::ids::FeatureUid> {
         match self {
             Self::Curve(feature) => Some(*feature),
-            Self::Topo(_) | Self::Sketch(_) | Self::Datum(_) => None,
+            Self::Topo(_) | Self::Sketch(_) | Self::Datum(_) | Self::FreeEdge(_) => None,
         }
     }
 
@@ -1957,7 +2242,16 @@ impl ProjectionSource {
     pub fn datum(&self) -> Option<datum_project::DatumSource> {
         match self {
             Self::Datum(datum) => Some(*datum),
-            Self::Topo(_) | Self::Sketch(_) | Self::Curve(_) => None,
+            Self::Topo(_) | Self::Sketch(_) | Self::Curve(_) | Self::FreeEdge(_) => None,
+        }
+    }
+
+    /// The free edge of a surface body (mitcad#4138); None for other
+    /// sources.
+    pub fn free_edge(&self) -> Option<&free_edge_source::FreeEdgeSource> {
+        match self {
+            Self::FreeEdge(free) => Some(free),
+            Self::Topo(_) | Self::Sketch(_) | Self::Curve(_) | Self::Datum(_) => None,
         }
     }
 }
@@ -1987,6 +2281,7 @@ impl fmt::Display for ProjectionSource {
             Self::Sketch(entity) => entity.fmt(f),
             Self::Curve(feature) => write!(f, "{feature}/curve"),
             Self::Datum(datum) => write!(f, "{datum}/datum"),
+            Self::FreeEdge(free) => free.fmt(f),
         }
     }
 }
@@ -2033,6 +2328,12 @@ impl Serialize for ProjectionSource {
                 map.insert("datum".to_owned(), Value::String(datum.to_string()));
                 Value::Object(map).serialize(s)
             }
+            // A free edge of a surface body (mitcad#4138).
+            Self::FreeEdge(free) => {
+                let mut map = Map::new();
+                map.insert("free_edges".to_owned(), free.to_value());
+                Value::Object(map).serialize(s)
+            }
         }
     }
 }
@@ -2062,6 +2363,13 @@ impl<'de> Deserialize<'de> for ProjectionSource {
                          datum like \"xy\"",
                     )
                 }),
+            // A free edge of a surface body (mitcad#4138).
+            Value::Object(mut map) if map.len() == 1 && map.contains_key("free_edges") => {
+                let free = map.remove("free_edges").unwrap_or_default();
+                free_edge_source::FreeEdgeSource::from_value(free)
+                    .map(|free| Self::FreeEdge(Box::new(free)))
+                    .map_err(D::Error::custom)
+            }
             other => SketchEntityRef::from_json(&other)
                 .map(Self::Sketch)
                 .map_err(D::Error::custom),
@@ -2282,12 +2590,17 @@ pub struct SketchText {
     /// `height` is the height of the capital letters (the font's
     /// em is that height over the font's capital height) and a text in a
     /// frame aligns vertically by them: its top is the capitals' top, its
-    /// bottom the last baseline. The `.f3d` import sets it.
+    /// bottom the last baseline. Lines align by their outlines; several
+    /// lines in a frame (without `pen_align`) align with each other by
+    /// their advances and the block by the outlines of the lines that fit
+    /// the frame (mitcad#3554). The `.f3d` import sets it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub cap_height: bool,
     /// A text in a frame breaks its lines at spaces to fit the frame's
-    /// width (a word wider than the frame stays whole). The `.f3d` import
-    /// sets it.
+    /// width (a word wider than the frame stays whole); with `cap_height`
+    /// and without `pen_align` a line is measured by its outlines, which
+    /// may overrun the frame by a twentieth of the em (mitcad#3554). The
+    /// `.f3d` import sets it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub wrap: bool,
     /// The distance from one line's baseline to the next, mm; 0 for the
@@ -2427,6 +2740,20 @@ pub struct StoredGlyphs {
     pub descender: f64,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub line_spacing: f64,
+    /// The design's own outlines (mitcad#3875): the letters the design
+    /// file was made with, which the installed version of the font draws
+    /// otherwise (a `.f3d` file's text, its outlines read from the file's
+    /// bodies). Used whether the font is installed or not, while they fit
+    /// the text; otherwise stored outlines stand in only for a font that is
+    /// not installed.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub own: bool,
+    /// The outlines the file drew the text with, its own widths and
+    /// spacing (mitcad#2930: an imported text whose file lays it out
+    /// otherwise than the font would): they stand for the font even where
+    /// it is installed, while they fit the text.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub as_drawn: bool,
 }
 
 /// One character's stored outline (see [`StoredGlyphs`]).
@@ -2441,6 +2768,20 @@ pub struct StoredGlyph {
     /// where the one before it ends.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub contours: Vec<Vec<Vec<[f64; 2]>>>,
+    /// Per contour, how many of its pieces in a row make one curve
+    /// (mitcad#3875): a design's own outlines keep each of the file's
+    /// edges, a B-spline of several spans, as one curve of the text (one
+    /// face where it is extruded), its pieces joined. Empty, or a contour's
+    /// runs that do not add up to its pieces: each piece a curve.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub runs: Vec<Vec<u32>>,
+    /// Per contour, how many of its pieces make each edge of a profile
+    /// face, in order (mitcad#2930: an imported text whose file made a
+    /// letter's side face of several pieces): those pieces become one
+    /// curve, smooth where they meet tangentially. Empty, or a contour's
+    /// list empty: an edge per piece.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub edges: Vec<Vec<usize>>,
 }
 
 impl StoredGlyphs {

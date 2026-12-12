@@ -63,10 +63,12 @@ MaterialData materialOf(const Appearance& a) {
     const auto fileOf = [](const QString& file) { return QDir::toNativeSeparators(file).toStdString(); };
     // The images that were found (mitcad#314): a missing one is left out.
     m.texture = a.texture.file.isEmpty() ? std::string() : fileOf(a.texture.file);
-    std::string* const maps[kTextureMapCount] = {&m.normalMap, &m.roughnessMap, &m.metalnessMap, &m.occlusionMap};
+    std::string* const maps[kTextureMapCount] = {&m.normalMap, &m.roughnessMap, &m.metalnessMap, &m.occlusionMap,
+                                                 &m.displacementMap};
     // The channel of each grey map in an image that packs several
-    // (mitcad#1862); the normal map has none.
-    int* const channels[kTextureMapCount] = {nullptr, &m.roughnessChannel, &m.metalnessChannel, &m.occlusionChannel};
+    // (mitcad#1862); the normal and displacement maps have none.
+    int* const channels[kTextureMapCount] = {nullptr, &m.roughnessChannel, &m.metalnessChannel, &m.occlusionChannel,
+                                             nullptr};
     for (std::size_t i = 0; i < a.texture.maps.size(); ++i) {
       const AppearanceMap& map = a.texture.maps[i];
       if (map.present && !map.file.isEmpty()) {
@@ -82,6 +84,14 @@ MaterialData materialOf(const Appearance& a) {
     }
     if (!m.metalnessMap.empty()) {
       m.metalnessFactor = static_cast<float>(a.texture.maps[2].factor);
+    }
+    // The displacement's height (mitcad#4093).
+    if (!m.displacementMap.empty()) {
+      m.displacementAmount = static_cast<float>(a.texture.maps[kDisplacementMap].amount);
+    }
+    // The base colour image's tint (mitcad#3712).
+    if (!m.texture.empty()) {
+      m.textureTint = linear(a.texture.tint);
     }
     if (!m.texture.empty() || m.hasMaps()) {
       m.textureSize = {static_cast<float>(a.texture.width), static_cast<float>(a.texture.height)};
@@ -129,7 +139,8 @@ QStringList missingTextures(const std::vector<const Appearance*>& appearances) {
     if (a == nullptr || !a->hasTexture) {
       continue;
     }
-    if (a->texture.file.isEmpty()) {
+    // A set without a base colour image (mitcad#4093) misses none.
+    if (a->texture.hasBase() && a->texture.file.isEmpty()) {
       add(QObject::tr("%1: %2, its base color is shown").arg(a->name, a->texture.missing));
     }
     // The other maps of the set (mitcad#314): each left out alone.
@@ -162,6 +173,7 @@ SceneUpdate sceneOf(const std::vector<SceneBody>& bodies) {
     }
     entry.material = materialOf(body.appearance);
     entry.faces = faceMaterialsOf(body.faces);
+    entry.grain = body.grain; // a Build panel's own grain (mitcad#2604)
     if (body.transparent) {
       seeThrough(entry);
     }

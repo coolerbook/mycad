@@ -22,7 +22,10 @@ use mitcad_model::sketch::geometry::Curve2;
 use mitcad_model::sketch::inputs::{DrawnInputs, InputPoints};
 use mitcad_model::sketch::modify::{DragTarget, Item, Map2, point_input};
 use mitcad_model::sketch::offset::derived_entities;
-use mitcad_model::sketch::pattern::{CircularOptions, PatternChange, PatternKind};
+use mitcad_model::sketch::pattern::{
+    CircularOptions, PatternChange, PatternDistance, PatternGuide, PatternKind, RectangularOptions,
+    SizeIncrement,
+};
 use mitcad_model::sketch::regions::Region;
 use mitcad_model::sketch::scale::{ScaleDimensions, ScaleMap};
 use mitcad_model::sketch::solve::{SketchStatus, SolverItem};
@@ -346,6 +349,12 @@ named_enum! {
             /// which direction it can add.
             #[serde(default)]
             check: bool,
+            /// Where the curves were picked, sketch coordinates
+            /// (mitcad#3946): a Perpendicular of a line and a spline (or a
+            /// curve a derived offset computes) keeps its right angle at
+            /// the crossing nearest that place when the two share no point.
+            #[serde(default)]
+            near: Option<[f64; 2]>,
         },
         "sketch.add_dimension" => AddDimension {
             sketch: FeatureUid,
@@ -424,6 +433,12 @@ named_enum! {
             by: Option<[f64; 2]>,
             #[serde(default)]
             radius: Option<f64>,
+            /// The point of the curve that was grabbed, with `to` the
+            /// position it goes toward (mitcad#3899): the curve's points
+            /// move by `to` - `from`; an ellipse or elliptical arc then
+            /// changes its radii where its points are held.
+            #[serde(default)]
+            from: Option<[f64; 2]>,
         },
         "sketch.move" => Move {
             sketch: FeatureUid,
@@ -479,10 +494,20 @@ named_enum! {
         },
         "sketch.chamfer" => Chamfer {
             sketch: FeatureUid,
-            #[serde(with = "mitcad_model::internal::ids::curve_serde")]
-            a: EntityUid,
-            #[serde(with = "mitcad_model::internal::ids::curve_serde")]
-            b: EntityUid,
+            #[serde(default, with = "mitcad_model::sketch::internal::curve_opt_serde")]
+            a: Option<EntityUid>,
+            #[serde(default, with = "mitcad_model::sketch::internal::curve_opt_serde")]
+            b: Option<EntityUid>,
+            /// Several corners at once (mitcad#3942): where two of these
+            /// lines end together, and at these corner points.
+            #[serde(default, with = "curves_opt")]
+            curves: Option<Vec<EntityUid>>,
+            #[serde(default, with = "points_opt")]
+            points: Option<Vec<EntityUid>>,
+            /// Corners of `curves` and `points` whose two lines swap, each
+            /// by its two lines: `[["c3", "c4"]]` (mitcad#3942).
+            #[serde(default, with = "curve_pairs_opt")]
+            flip: Option<Vec<(EntityUid, EntityUid)>>,
             distance: ValueInput,
             #[serde(default)]
             distance2: Option<ValueInput>,
@@ -505,6 +530,20 @@ named_enum! {
             direction: OffsetDirection,
             #[serde(default)]
             distance2: Option<ValueInput>,
+            /// Maintain Source Construction Mode (mitcad#3835): the results
+            /// of construction curves are construction curves; left out,
+            /// false: every result an ordinary curve.
+            #[serde(default)]
+            keep_construction: bool,
+            /// Constrain to Source (mitcad#3860): true (default) keeps the
+            /// curves an offset of the source; false makes the same curves
+            /// plain, freely editable sketch geometry in the same step.
+            #[serde(default = "yes")]
+            constrained: bool,
+            /// Geometry Type: Construction (mitcad#3860): the curves made
+            /// are construction geometry; false (default) Normal.
+            #[serde(default)]
+            construction: bool,
         },
         "sketch.mirror" => Mirror {
             sketch: FeatureUid,
@@ -544,6 +583,17 @@ named_enum! {
             // Per direction: the originals in the middle (an odd count).
             #[serde(default)]
             symmetric: [bool; 2],
+            // A guide curve and a size increment (mitcad#3525).
+            #[serde(default)]
+            guide: Option<PatternGuide>,
+            #[serde(default)]
+            size_increment: Option<SizeIncrement<ValueInput>>,
+            // Per direction: Spacing, Extent or Fit to Extent, and the
+            // Minimum Gaps of Fit to Extent (mitcad#3957).
+            #[serde(default)]
+            distance_type: [PatternDistance; 2],
+            #[serde(default)]
+            gap: Option<[ValueInput; 2]>,
         },
         // Sketch patterns and offsets edited afterwards (P4).
         "sketch.edit_pattern" => EditPattern {
@@ -573,6 +623,18 @@ named_enum! {
             radial_count: Option<u32>,
             #[serde(default)]
             radial_spacing: Option<ValueInput>,
+            // A rectangular pattern's guide curve and size increment;
+            // `null` takes them away (mitcad#3525).
+            #[serde(default, deserialize_with = "crate::annotations::present")]
+            guide: Option<Option<PatternGuide>>,
+            #[serde(default, deserialize_with = "crate::annotations::present")]
+            size_increment: Option<Option<SizeIncrement<ValueInput>>>,
+            // A rectangular pattern's Distance Types and Minimum Gaps
+            // (mitcad#3957).
+            #[serde(default)]
+            distance_type: Option<[PatternDistance; 2]>,
+            #[serde(default)]
+            gap: Option<[ValueInput; 2]>,
         },
         "sketch.edit_offset" => EditOffset {
             sketch: FeatureUid,
@@ -621,11 +683,25 @@ named_enum! {
             #[serde(default)]
             construction: bool,
             /// Link to Assembly (mitcad#3496): while the design is edited
-            /// in place, an edge or face of the assembly around it stays
-            /// linked to the assembly's file instead of being fixed where
-            /// it is; implies `linked`.
+            /// in place, an edge, face or vertex (mitcad#3557) of the
+            /// assembly around it stays linked to the assembly's file
+            /// instead of being fixed where it is; implies `linked`.
             #[serde(default)]
             assembly_link: bool,
+            /// A saved assembly Position (mitcad#3395), by name or id: the
+            /// source, an edge, a face or a vertex of another component's
+            /// body picked with `occurrence`, is seen where the Position
+            /// puts it, and stays there; implies `linked`.
+            #[serde(default)]
+            position: Option<String>,
+            /// Projection Link off with the source remembered (mitcad#3836):
+            /// without `linked`, the projection keeps its geometry where it
+            /// is but records its source in the sketch's
+            /// `unlinked_projections`, so that `sketch.set_projection_link`
+            /// can link it later. Not for a section; left out, nothing is
+            /// recorded, as before.
+            #[serde(default)]
+            keep_source: bool,
         },
         // Sketch mode (U2): a dimension's value dragged to another place.
         "sketch.set_dimension_text" => SetDimensionText {
@@ -873,14 +949,27 @@ named_enum! {
         // `curve2` nearest `at2`, tangent or curvature-continuous.
         "sketch.blend_curve" => BlendCurve {
             sketch: FeatureUid,
-            #[serde(with = "mitcad_model::internal::ids::curve_serde")]
-            curve1: EntityUid,
-            at1: [f64; 2],
-            #[serde(with = "mitcad_model::internal::ids::curve_serde")]
-            curve2: EntityUid,
-            at2: [f64; 2],
+            /// A curve of the sketch, `"c3"`, or a model edge (mitcad#4138),
+            /// `{"body", "edge"}` or an open edge of a surface `{"body",
+            /// "free_edges"}`, projected into the sketch first.
+            curve1: super::sketch_blend_edges::BlendPick,
+            /// `[x, y]` in sketch coordinates; of a model edge `[x, y, z]`
+            /// where it was picked, in its component's coordinates.
+            at1: Vec<f64>,
+            curve2: super::sketch_blend_edges::BlendPick,
+            at2: Vec<f64>,
             #[serde(default)]
             continuity: mitcad_model::sketch::blend::Continuity,
+            /// Where a model edge was picked: another component's through
+            /// the occurrence that shows it (mitcad#4138), as Project's.
+            #[serde(default)]
+            occurrence1: Option<OccurrencePath>,
+            #[serde(default)]
+            occurrence2: Option<OccurrencePath>,
+            /// A model edge's projection follows the edge (the default) or,
+            /// false, is a fixed copy whose source is remembered.
+            #[serde(default = "yes")]
+            linked: bool,
         },
         // Explode Text (mitcad#2163, `sketch_explode_text.rs` of the
         // model): a text or QR code as plain lines and splines.
@@ -1056,6 +1145,51 @@ named_enum! {
         "sketch.freeze_projection" => FreezeProjection {
             sketch: FeatureUid,
             entities: Vec<Ref>,
+        },
+        // Convert to Curve (mitcad#3633, `sketch_convert_curve.rs`): a path
+        // of joined pieces replaced by one smooth spline within `tolerance`
+        // (mm; 5 % of the median piece length when left out). mitcad#4133:
+        // Keep Originals, Maximum Control Points (4 to 60), Keep Sharp
+        // Corners with their angle (degrees) and the end conditions.
+        "sketch.convert_to_curve" => ConvertToCurve {
+            sketch: FeatureUid,
+            #[serde(with = "curves")]
+            curves: Vec<EntityUid>,
+            #[serde(default)]
+            tolerance: Option<f64>,
+            #[serde(default)]
+            keep_originals: bool,
+            #[serde(default)]
+            max_control_points: Option<f64>,
+            #[serde(default)]
+            keep_corners: bool,
+            #[serde(default)]
+            corner_angle: Option<f64>,
+            #[serde(default)]
+            endpoint_conditions: Vec<super::sketch_convert_curve::EndpointConditionInput>,
+        },
+        // Printable Circle (mitcad#3791, `printable_circle.rs` of the
+        // sketch crate): a major arc around `center` (a point input) and
+        // two flanks tangent to it meeting at a tip along +Y; `diameter`
+        // and `cap_angle` (90 degrees by default) become its driving
+        // dimensions.
+        "sketch.printable_circle" => PrintableCircle {
+            sketch: FeatureUid,
+            center: Value,
+            diameter: ValueInput,
+            #[serde(default)]
+            cap_angle: Option<ValueInput>,
+            #[serde(default)]
+            construction: bool,
+        },
+        // Projection Link (mitcad#3836, `projection_link.rs` of the sketch
+        // crate and of the document): the Project results that list any of
+        // these entities follow their sources again (`linked`) or keep their
+        // geometry where it is, their sources remembered; one undo step.
+        "sketch.set_projection_link" => SetProjectionLink {
+            sketch: FeatureUid,
+            entities: Vec<Ref>,
+            linked: bool,
         },
     }
 }
@@ -1324,6 +1458,13 @@ pub(super) enum ProjectSource {
     /// A construction plane, axis or point (mitcad#3238): `{"datum": "F5"}`
     /// or an origin datum, `{"datum": "xy"}`.
     Datum(mitcad_model::sketch::datum_project::DatumSource),
+    /// An open edge of a surface body (mitcad#4138): `{"body": "F2.b0",
+    /// "free_edges": {"opening": {...}, "at": [[x, y, z]]}}`, the body
+    /// there or as the command's `body`.
+    FreeEdge {
+        body: Option<BodyUid>,
+        free: mitcad_model::sketch::free_edge_source::FreeEdgeSource,
+    },
 }
 
 impl<'de> Deserialize<'de> for ProjectSource {
@@ -1334,6 +1475,26 @@ impl<'de> Deserialize<'de> for ProjectSource {
                 .parse::<TopoName>()
                 .map(Self::Topo)
                 .map_err(D::Error::custom),
+            // An open edge of a surface body (mitcad#4138).
+            Value::Object(mut map)
+                if map.contains_key("free_edges")
+                    && map.keys().all(|k| k == "free_edges" || k == "body") =>
+            {
+                let body = match map.remove("body") {
+                    Some(Value::String(text)) => {
+                        Some(text.parse::<BodyUid>().map_err(D::Error::custom)?)
+                    }
+                    None => None,
+                    Some(_) => {
+                        return Err(D::Error::custom("\"body\" is a body's uid like \"F2.b0\""));
+                    }
+                };
+                let free = mitcad_model::sketch::free_edge_source::FreeEdgeSource::from_value(
+                    map.remove("free_edges").unwrap_or_default(),
+                )
+                .map_err(D::Error::custom)?;
+                Ok(Self::FreeEdge { body, free })
+            }
             Value::Object(map) if map.len() == 1 && map.contains_key("sketch") => {
                 let sketch: FeatureUid = map["sketch"]
                     .as_str()
@@ -1487,6 +1648,25 @@ mod curves_opt {
     }
 }
 
+/// An optional list of pairs of curve ids: `[["c3", "c4"]]` (Sketch
+/// Chamfer's `flip`, mitcad#3942).
+mod curve_pairs_opt {
+    use serde::Deserialize;
+
+    use mitcad_model::ids::EntityUid;
+
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(
+        d: D,
+    ) -> Result<Option<Vec<(EntityUid, EntityUid)>>, D::Error> {
+        let parse = |n: &str| EntityUid::parse_curve(n).map_err(serde::de::Error::custom);
+        Vec::<[String; 2]>::deserialize(d)?
+            .iter()
+            .map(|[a, b]| Ok((parse(a)?, parse(b)?)))
+            .collect::<Result<Vec<_>, _>>()
+            .map(Some)
+    }
+}
+
 /// An optional list of point ids: `["p3", "p4"]`.
 mod points_opt {
     use serde::Deserialize;
@@ -1544,8 +1724,15 @@ fn add_constraint_edit(
     edit: &mut SketchEdit<'_>,
     constraint: ConstraintKind,
     auto: bool,
+    near: Option<[f64; 2]>,
     joined: &mut Option<Value>,
 ) -> Result<(), String> {
+    // Where a Perpendicular with a spline was picked (mitcad#3946): the
+    // place on the spline it keeps its contact by.
+    let constraint = match near {
+        Some(near) => edit.picked_place(constraint, near),
+        None => constraint,
+    };
     if auto {
         // Added automatically by a drawing tool, only when safe
         // (mitcad#1024): nothing else changes.
@@ -1920,6 +2107,11 @@ pub(super) fn report_json(report: &EditReport, def: Option<&SketchDef>) -> Value
     if !report.notes.is_empty() {
         value["notes"] = json!(report.notes);
     }
+    // The sketch's entities a projection used instead of new ones
+    // (mitcad#3836): Project's picks keep them when another is taken back.
+    if !report.reused.is_empty() {
+        value["reused"] = names(&report.reused);
+    }
     // Own parameters kept as user parameters (mitcad#1535).
     if !report.kept.is_empty() {
         let kept: Vec<Value> = report
@@ -2090,57 +2282,150 @@ impl<K: Kernel> SketchOps<K> for Document<K> {
                 section,
                 construction,
                 assembly_link,
+                position,
+                keep_source,
             } => {
                 // Link to Assembly is a linked projection kept linked to the
                 // assembly's file (mitcad#3496).
                 let linked = linked || assembly_link;
                 let occurrence = occurrence.as_ref().map(|o| &o.0[..]);
                 let context = context.as_ref().map(|c| &c.0[..]);
+                // In a saved assembly Position (mitcad#3395): an edge, a
+                // face or a vertex of another component's body, or the
+                // section of one, always linked.
+                if let Some(position) = position {
+                    if assembly_link {
+                        return Err(ApiError(
+                            "sketch.project takes a position or assembly_link, not both".to_owned(),
+                        ));
+                    }
+                    let topo = match &source {
+                        Some(ProjectSource::Topo(name)) => Some(name),
+                        None if section => None,
+                        _ => {
+                            return Err(ApiError(
+                                "only an edge, a face or a vertex of another component's body \
+                                 can be projected in a saved position"
+                                    .to_owned(),
+                            ));
+                        }
+                    };
+                    let report = self.project_in_position(
+                        sketch,
+                        topo,
+                        body,
+                        occurrence,
+                        context,
+                        section,
+                        construction,
+                        &position,
+                    )?;
+                    return Ok(report_json(&report, self.sketch_def(sketch)));
+                }
                 let topo = match &source {
                     Some(ProjectSource::Topo(name)) => Some(name),
                     _ => None,
                 };
-                let report = match (&source, section) {
-                    // An Intersection Curve's curve (mitcad#1405); as a section,
-                    // where the plane crosses it. Another component's through
-                    // the occurrence that shows it (mitcad#1417).
-                    (Some(ProjectSource::Curve(from)), _) => {
-                        if body.is_some() {
+                // The sources that take no body, and a projection without
+                // a source, refused before anything is projected.
+                if body.is_some() {
+                    match &source {
+                        Some(ProjectSource::Curve(_)) => {
                             return Err(ApiError(
                                 "sketch.project of an intersection curve takes no body".to_owned(),
                             ));
                         }
-                        self.project_feature_curve(
-                            sketch,
-                            *from,
-                            linked,
-                            section,
-                            occurrence,
-                            context,
-                            construction,
-                        )?
-                    }
-                    // A construction plane, axis or point (mitcad#3238):
-                    // Project of a point or an axis, Intersect of a plane
-                    // or an axis.
-                    (Some(ProjectSource::Datum(datum)), _) => {
-                        if body.is_some() {
+                        Some(ProjectSource::Datum(_)) => {
                             return Err(ApiError(
                                 "sketch.project of a construction plane, axis or point takes no \
                                  body"
                                     .to_owned(),
                             ));
                         }
-                        self.project_datum(
+                        Some(ProjectSource::Sketch { .. }) => {
+                            return Err(ApiError(
+                                "sketch.project of a sketch's geometry takes no body".to_owned(),
+                            ));
+                        }
+                        Some(ProjectSource::FreeEdge {
+                            body: Some(own), ..
+                        }) if Some(*own) != body => {
+                            return Err(ApiError(
+                                "sketch.project of an open edge names its body once: the \
+                                 source's body and the command's are not the same"
+                                    .to_owned(),
+                            ));
+                        }
+                        Some(ProjectSource::Topo(_) | ProjectSource::FreeEdge { .. }) | None => {}
+                    }
+                }
+                if source.is_none() && !section {
+                    return Err(ApiError(
+                        "sketch.project needs a source (only a section takes a whole body)"
+                            .to_owned(),
+                    ));
+                }
+                // An open edge of a surface body (mitcad#4138): Project only,
+                // of the body named in the source or by the command.
+                let free_edge = match &source {
+                    Some(ProjectSource::FreeEdge { body: own, free }) => {
+                        if section {
+                            return Err(ApiError(
+                                "sketch.project of an open edge of a surface projects it; a \
+                                 section of it is not made"
+                                    .to_owned(),
+                            ));
+                        }
+                        let Some(owner) = own.or(body) else {
+                            return Err(ApiError(
+                                "sketch.project of an open edge needs its body, \"body\": \
+                                 \"F2.b0\""
+                                    .to_owned(),
+                            ));
+                        };
+                        Some((owner, free.clone()))
+                    }
+                    _ => None,
+                };
+                let project = |doc: &mut Document<K>| match (&source, section) {
+                    (Some(ProjectSource::FreeEdge { .. }), _) => match &free_edge {
+                        Some((owner, free)) => doc.project_free_edge(
                             sketch,
-                            *datum,
+                            *owner,
+                            free,
                             linked,
-                            section,
                             occurrence,
                             context,
                             construction,
-                        )?
-                    }
+                        ),
+                        None => Err(mitcad_model::ModelError::Invalid(
+                            "sketch.project of an open edge needs its body".to_owned(),
+                        )),
+                    },
+                    // An Intersection Curve's curve (mitcad#1405); as a section,
+                    // where the plane crosses it. Another component's through
+                    // the occurrence that shows it (mitcad#1417).
+                    (Some(ProjectSource::Curve(from)), _) => doc.project_feature_curve(
+                        sketch,
+                        *from,
+                        linked,
+                        section,
+                        occurrence,
+                        context,
+                        construction,
+                    ),
+                    // A construction plane, axis or point (mitcad#3238):
+                    // Project of a point or an axis, Intersect of a plane
+                    // or an axis.
+                    (Some(ProjectSource::Datum(datum)), _) => doc.project_datum(
+                        sketch,
+                        *datum,
+                        linked,
+                        section,
+                        occurrence,
+                        context,
+                        construction,
+                    ),
                     // Another sketch's geometry (mitcad#904); as a section,
                     // where the plane crosses it (mitcad#998).
                     (
@@ -2150,13 +2435,8 @@ impl<K: Kernel> SketchOps<K> for Document<K> {
                         }),
                         _,
                     ) => {
-                        if body.is_some() {
-                            return Err(ApiError(
-                                "sketch.project of a sketch's geometry takes no body".to_owned(),
-                            ));
-                        }
                         let entities = entity.map(|e| vec![e]);
-                        self.project_sketch_geometry(
+                        doc.project_sketch_geometry(
                             sketch,
                             *from,
                             entities.as_deref(),
@@ -2165,9 +2445,9 @@ impl<K: Kernel> SketchOps<K> for Document<K> {
                             context,
                             section,
                             construction,
-                        )?
+                        )
                     }
-                    (_, true) => self.section_from(
+                    (_, true) => doc.section_from(
                         sketch,
                         topo,
                         body,
@@ -2175,8 +2455,8 @@ impl<K: Kernel> SketchOps<K> for Document<K> {
                         occurrence,
                         context,
                         construction,
-                    )?,
-                    (Some(ProjectSource::Topo(source)), false) => self.project_from(
+                    ),
+                    (Some(ProjectSource::Topo(source)), false) => doc.project_from(
                         sketch,
                         source,
                         body,
@@ -2184,13 +2464,18 @@ impl<K: Kernel> SketchOps<K> for Document<K> {
                         occurrence,
                         context,
                         construction,
-                    )?,
-                    (None, false) => {
-                        return Err(ApiError(
-                            "sketch.project needs a source (only a section takes a whole body)"
-                                .to_owned(),
-                        ));
-                    }
+                    ),
+                    (None, false) => Err(mitcad_model::ModelError::Invalid(
+                        "sketch.project needs a source (only a section takes a whole body)"
+                            .to_owned(),
+                    )),
+                };
+                // Projection Link off with the source remembered
+                // (mitcad#3836): Project's own; a section keeps none.
+                let report = if keep_source && !linked && !section {
+                    self.keeping_unlinked_sources(project)?
+                } else {
+                    project(self)?
                 };
                 // The projection of the assembly stays linked to its file
                 // instead of being fixed after the command (mitcad#3496).
@@ -2386,6 +2671,64 @@ impl<K: Kernel> SketchOps<K> for Document<K> {
                     angle_tolerance,
                 )?,
             )?,
+            SketchCommand::ConvertToCurve {
+                sketch,
+                curves,
+                tolerance,
+                keep_originals,
+                max_control_points,
+                keep_corners,
+                corner_angle,
+                endpoint_conditions,
+            } => super::sketch_convert_curve::convert_to_curve(
+                self,
+                sketch,
+                &curves,
+                super::sketch_convert_curve::options(
+                    tolerance,
+                    keep_originals,
+                    max_control_points,
+                    keep_corners,
+                    corner_angle,
+                    &endpoint_conditions,
+                )?,
+            )?,
+            // Projection Link (mitcad#3836): one undo step; turned on, a
+            // source that is gone is refused and nothing changes.
+            SketchCommand::SetProjectionLink {
+                sketch,
+                entities,
+                linked,
+            } => {
+                let (change, report) = self.set_projection_link(sketch, &entities, linked)?;
+                let mut value = report_json(&report, self.sketch_def(sketch));
+                value["changed"] = names(&change.entities);
+                value["projections"] = json!(change.projections);
+                value["linked"] = json!(linked);
+                value
+            }
+            // Blend Curve from a model edge (mitcad#4138): the edge projected
+            // into the sketch first, as Project makes it; the projection and
+            // the blend one undo step, nothing kept when either is refused.
+            command @ SketchCommand::BlendCurve { .. }
+                if super::sketch_blend_edges::has_edge(&command) =>
+            {
+                let SketchCommand::BlendCurve { sketch, .. } = &command else {
+                    return self.edit_command(command);
+                };
+                let sketch = *sketch;
+                let depth = self.undo_depth();
+                self.all_or_nothing(|doc| -> Result<Value, ApiError> {
+                    let command = super::sketch_blend_edges::project_edges(doc, command)?;
+                    let value = doc.edit_command(command)?;
+                    let name = doc
+                        .state()
+                        .entry(sketch)
+                        .map_or_else(|| sketch.to_string(), |e| e.name.clone());
+                    doc.merge_undo(depth, &format!("Blend Curve in {name}"));
+                    Ok(value)
+                })?
+            }
             command => self.edit_command(command)?,
         })
     }
@@ -2586,6 +2929,7 @@ impl<K: Kernel> SketchApi<K> for Document<K> {
                 value
             })
             .collect();
+        let offset_labels = mitcad_model::sketch::offset_labels::offset_labels(def);
         let dimensions: Vec<Value> = def
             .dimensions
             .iter()
@@ -2623,6 +2967,16 @@ impl<K: Kernel> SketchApi<K> for Document<K> {
                         value["limited"] = json!(limited.as_str());
                         value["limit_message"] = json!(super::limits::message(param));
                     }
+                }
+                // A distance dimension of an offset (mitcad#3468): the
+                // offset whose distance it shows and its rank there; a view
+                // draws one label per offset distance, the first of its
+                // ranks it can draw.
+                if let Some(label) = offset_labels.get(&d.id) {
+                    value["offset_label"] = json!({
+                        "offset": label.offset.to_string(),
+                        "rank": label.rank,
+                    });
                 }
                 value
             })
@@ -2887,6 +3241,10 @@ impl<K: Kernel> SketchApi<K> for Document<K> {
         // What each warning is about (mitcad#264): a linked projection's
         // warning carries its entities, the others none.
         let mut warnings = self.warnings(uid).to_vec();
+        // The sketch feature's own warnings come first (mitcad#3956): the
+        // Sketch Palette acknowledges them together, as the timeline does;
+        // what the query adds after them is the query's own.
+        let feature_warnings = warnings.len();
         let collapsed = status.degenerate_warning();
         // Line distances between lines that are not parallel (mitcad#1774):
         // the warning, also where the query solved the sketch itself, about
@@ -2993,6 +3351,11 @@ impl<K: Kernel> SketchApi<K> for Document<K> {
             "warnings": warnings,
             "warning_messages": warning_messages,
             "warning_entities": warning_entities,
+            // How many of `warnings`, from the first, are the feature's own
+            // (the timeline's), and whether the user acknowledged them
+            // (mitcad#3956, Acknowledged warnings).
+            "feature_warnings": feature_warnings,
+            "warnings_acknowledged": self.warning_acknowledged(uid),
             "entities": entities,
             "offset_point_aliases": offset_point_aliases,
             "constraints": def.constraints,
@@ -3015,6 +3378,12 @@ impl<K: Kernel> SketchApi<K> for Document<K> {
         // Projections for their entities.
         if !def.assembly_projections.is_empty() {
             result["assembly_projections"] = json!(def.assembly_projections);
+        }
+        // Project results with Projection Link off whose sources are
+        // remembered (mitcad#3836): sketch mode's Projection Link turns
+        // them on again.
+        if !def.unlinked_projections.is_empty() {
+            result["unlinked_projections"] = json!(def.unlinked_projections);
         }
         // Drawn as in conflict by the application (mitcad#1774).
         result["not_parallel"] = not_parallel_ids(&status);
@@ -3821,6 +4190,7 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
             C::EditEquationCurve { sketch, .. } => (*sketch, "Edit Equation Curve in {sketch}"),
             C::SetProfileBoundary { sketch, .. } => (*sketch, "Profile Boundary in {sketch}"),
             C::SetSplineTangent { sketch, .. } => (*sketch, "Change Spline Tangent in {sketch}"),
+            C::PrintableCircle { sketch, .. } => (*sketch, "Add Printable Circle to {sketch}"),
             C::Create { .. }
             | C::AddRectangle { .. }
             | C::AddCircle { .. }
@@ -3839,7 +4209,9 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
             | C::AutoConstrain { .. }
             | C::RedefinePlane(_)
             | C::ExplodeText { .. }
-            | C::ImportPoints { .. } => {
+            | C::ImportPoints { .. }
+            | C::ConvertToCurve { .. }
+            | C::SetProjectionLink { .. } => {
                 unreachable!("handled above")
             }
         };
@@ -3854,13 +4226,14 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
             constraint,
             auto,
             check: true,
+            near,
             ..
         } = command
         {
             let mut joined = None;
             self.check_sketch_edit(sketch, label, |edit| {
                 edit.change = change;
-                add_constraint_edit(edit, constraint, auto, &mut joined)
+                add_constraint_edit(edit, constraint, auto, near, &mut joined)
             })?;
             let mut value = json!({"check": true});
             if let Some(Value::Object(fields)) = joined {
@@ -4080,6 +4453,15 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                         }
                     };
                     let id = edit.arc(mode, construction)?;
+                    // Centre mode's `end` is a direction: the arc's end
+                    // point is its `inputs.end`, at the end as written
+                    // also for a clockwise arc, stored from it (mitcad#3713).
+                    if let ArcMode::Center { clockwise, .. } = mode
+                        && let Some(EntityKind::Arc { start, end, .. }) =
+                            edit.def.entity(id).map(|e| &e.kind)
+                    {
+                        drawn.made("end", if clockwise { *start } else { *end });
+                    }
                     made_ref.push(Ref::Curve(id).to_string());
                 }
                 C::Polygon {
@@ -4168,6 +4550,13 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                     // Fit points' own tangents (mitcad#2627).
                     if let Some(tangents) = tangents.filter(|t| t.iter().any(Option::is_some)) {
                         edit.set_spline_tangents(id, &tangents)?;
+                    }
+                    // An open spline's own two ends are its `inputs.start`
+                    // and `inputs.end` (mitcad#4247), a control-point
+                    // spline's too; a closed one has none.
+                    if let Some((start, end)) = edit.def.entity(id).and_then(|e| e.kind.ends()) {
+                        drawn.made("start", start);
+                        drawn.made("end", end);
                     }
                     made_ref.push(Ref::Curve(id).to_string());
                 }
@@ -4366,8 +4755,11 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                     made_ref.push(id);
                 }
                 C::AddConstraint {
-                    constraint, auto, ..
-                } => add_constraint_edit(edit, constraint, auto, joined_ref)?,
+                    constraint,
+                    auto,
+                    near,
+                    ..
+                } => add_constraint_edit(edit, constraint, auto, near, joined_ref)?,
                 C::AddDimension {
                     dimension,
                     value,
@@ -4467,6 +4859,7 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                     to,
                     by,
                     radius,
+                    from,
                     ..
                 } => {
                     let single = match (entity, entities) {
@@ -4481,14 +4874,18 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                             return Err("give \"entity\" or \"entities\"".to_owned());
                         }
                     };
-                    let target = match (single, to, by, radius) {
-                        (Ref::Point(p), Some(to), None, None) => DragTarget::Point(p, to),
-                        (Ref::Curve(c), None, Some(by), None) => DragTarget::By(c, by),
-                        (Ref::Curve(c), None, None, Some(r)) => DragTarget::Radius(c, r),
+                    let target = match (single, to, by, radius, from) {
+                        (Ref::Point(p), Some(to), None, None, None) => DragTarget::Point(p, to),
+                        (Ref::Curve(c), None, Some(by), None, None) => DragTarget::By(c, by),
+                        (Ref::Curve(c), None, None, Some(r), None) => DragTarget::Radius(c, r),
+                        // A curve grabbed at a point of it (mitcad#3899).
+                        (Ref::Curve(c), Some(to), None, None, Some(from)) => {
+                            DragTarget::Grab(c, from, to)
+                        }
                         _ => {
                             return Err(
-                                "drag a point \"to\" a position, or a curve \"by\" an offset or \
-                                 to a \"radius\""
+                                "drag a point \"to\" a position, or a curve \"by\" an offset, \
+                                 to a \"radius\" or \"from\" a point of it \"to\" a position"
                                     .to_owned(),
                             );
                         }
@@ -4663,13 +5060,49 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                 C::Chamfer {
                     a,
                     b,
+                    curves,
+                    points,
+                    flip,
                     distance,
                     distance2,
                     angle,
                     ..
                 } => {
-                    let line = edit.chamfer(a, b, &distance, distance2.as_ref(), angle.as_ref())?;
-                    made_ref.push(Ref::Curve(line).to_string());
+                    let some = |list: &Option<Vec<EntityUid>>| {
+                        list.as_ref().is_some_and(|l| !l.is_empty())
+                    };
+                    let corners = some(&curves) || some(&points);
+                    match (a, b, curves.is_some() || points.is_some()) {
+                        (Some(a), Some(b), false) => {
+                            if flip.is_some() {
+                                return Err("\"flip\" goes with \"curves\" and \"points\": with \
+                                            \"a\" and \"b\", their order decides which line \
+                                            takes the distance"
+                                    .to_owned());
+                            }
+                            let line =
+                                edit.chamfer(a, b, &distance, distance2.as_ref(), angle.as_ref())?;
+                            made_ref.push(Ref::Curve(line).to_string());
+                        }
+                        (None, None, true) if corners => {
+                            let lines = edit.chamfer_corners(
+                                &curves.unwrap_or_default(),
+                                &points.unwrap_or_default(),
+                                &flip.unwrap_or_default(),
+                                &distance,
+                                distance2.as_ref(),
+                                angle.as_ref(),
+                            )?;
+                            *made_ref = curve_list(lines);
+                        }
+                        _ => {
+                            return Err(
+                                "a chamfer takes \"a\" and \"b\", or \"curves\" and/or \"points\" \
+                                 (not empty)"
+                                    .to_owned(),
+                            );
+                        }
+                    }
                 }
                 C::Offset {
                     curves,
@@ -4677,20 +5110,49 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                     corners,
                     direction,
                     distance2,
+                    keep_construction,
+                    constrained,
+                    construction,
                     ..
                 } => {
-                    // Both sides at once (mitcad#3215).
-                    let made = match (direction, &distance2) {
+                    // Both sides at once (mitcad#3215), the sources'
+                    // construction mode kept when asked (mitcad#3835);
+                    // construction geometry, and unlinked from the source
+                    // in the same step (mitcad#3860).
+                    let round = corners.round();
+                    let keep = keep_construction;
+                    let (ids, made) = match (direction, &distance2) {
                         (OffsetDirection::OneSide, None) => {
-                            edit.offset_cornered(&curves, &distance, corners.round())?.1
+                            let (id, made) = edit.offset_cornered_as(
+                                &curves,
+                                &distance,
+                                round,
+                                keep,
+                                construction,
+                            )?;
+                            (vec![id], made)
                         }
                         (OffsetDirection::TwoSides, Some(d2)) => {
-                            edit.offset_both_sides(&curves, &distance, Some(d2), corners.round())?
-                                .1
+                            let (ids, made) = edit.offset_both_sides_as(
+                                &curves,
+                                &distance,
+                                Some(d2),
+                                round,
+                                keep,
+                                construction,
+                            )?;
+                            (ids.to_vec(), made)
                         }
                         (OffsetDirection::Symmetric, None) => {
-                            edit.offset_both_sides(&curves, &distance, None, corners.round())?
-                                .1
+                            let (ids, made) = edit.offset_both_sides_as(
+                                &curves,
+                                &distance,
+                                None,
+                                round,
+                                keep,
+                                construction,
+                            )?;
+                            (ids.to_vec(), made)
                         }
                         (OffsetDirection::TwoSides, None) => {
                             return Err(
@@ -4702,6 +5164,9 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                                 .to_owned());
                         }
                     };
+                    if !constrained {
+                        edit.unlink_new_offsets(&ids)?;
+                    }
                     *made_ref = curve_list(made);
                 }
                 C::Mirror { entities, axis, .. } => {
@@ -4749,15 +5214,26 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                     count,
                     spacing,
                     symmetric,
+                    guide,
+                    size_increment,
+                    distance_type,
+                    gap,
                     ..
                 } => {
-                    let id = edit.rectangular_pattern(
+                    let options = RectangularOptions {
+                        guide,
+                        size_increment: size_increment.as_ref().map(|s| (s.dimension, &s.step)),
+                        distance_type,
+                        gap: gap.as_ref().map(|[a, b]| [a, b]),
+                    };
+                    let id = edit.rectangular_pattern_with(
                         &entities,
                         direction,
                         direction2,
                         count,
                         [&spacing[0], &spacing[1]],
                         symmetric,
+                        options,
                     )?;
                     *made_ref = pattern_made(&edit.def, id);
                 }
@@ -4773,6 +5249,10 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                     symmetric,
                     radial_count,
                     radial_spacing,
+                    guide,
+                    size_increment,
+                    distance_type,
+                    gap,
                     ..
                 } => {
                     let held = center.as_ref().is_some_and(written_as_text);
@@ -4792,6 +5272,10 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                         symmetric: symmetric.as_ref().map(pattern_symmetric).transpose()?,
                         radial_count,
                         radial_spacing,
+                        guide,
+                        size_increment,
+                        distance_type,
+                        gap,
                     };
                     edit.edit_pattern(pattern, &change)?;
                     if held {
@@ -5012,6 +5496,10 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                     continuity,
                     ..
                 } => {
+                    // Model edges were projected into the sketch before
+                    // (mitcad#4138, `sketch_blend_edges.rs`): curves here.
+                    let (curve1, at1) = super::sketch_blend_edges::sketch_end(&curve1, &at1, "1")?;
+                    let (curve2, at2) = super::sketch_blend_edges::sketch_end(&curve2, &at2, "2")?;
                     let blend = edit.blend_curve(curve1, at1, curve2, at2, continuity)?;
                     made_ref.push(Ref::Curve(blend.spline).to_string());
                 }
@@ -5126,6 +5614,18 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                     };
                     edit.set_spline_tangent(curve, point, change)?;
                 }
+                C::PrintableCircle {
+                    center,
+                    diameter,
+                    cap_angle,
+                    construction,
+                    ..
+                } => {
+                    let center = drawn.read(edit, "center", &center)?;
+                    let made =
+                        edit.printable_circle(center, &diameter, cap_angle.as_ref(), construction)?;
+                    *made_ref = curve_list(made.outline());
+                }
                 C::Create { .. }
                 | C::AddRectangle { .. }
                 | C::AddCircle { .. }
@@ -5144,7 +5644,9 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                 | C::AutoConstrain { .. }
                 | C::RedefinePlane(_)
                 | C::ExplodeText { .. }
-                | C::ImportPoints { .. } => {
+                | C::ImportPoints { .. }
+                | C::ConvertToCurve { .. }
+                | C::SetProjectionLink { .. } => {
                     unreachable!("handled above")
                 }
             }
@@ -6073,9 +6575,11 @@ mod notice_tests {
             helpers: Vec::new(),
             derived: false,
             round: false,
+            sharp: false,
             shifts: Vec::new(),
             pair: None,
             symmetric: false,
+            keep_construction: false,
             point_aliases: Default::default(),
         });
         def.constraints.push(Constraint::new(

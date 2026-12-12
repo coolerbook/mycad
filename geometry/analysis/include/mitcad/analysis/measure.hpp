@@ -35,6 +35,19 @@ struct Distance {
 Distance min_distance(const TopoDS_Shape& a, const TopoDS_Shape& b,
                       const Message_ProgressRange& range = Message_ProgressRange());
 
+// Throws Error "<measurement> cannot be measured: <what is wrong>" when a
+// curve or surface the shape stores has a definition the geometry kernel
+// cannot evaluate (mitcad#4095): an edge's parameter range that is not
+// finite, or a spline (an edge's curve, its curve on a face, a face's
+// surface or the curve a swept surface is made of) whose knots are not
+// finite and increasing, whose number of knots does not fit its degree and
+// control points, or whose control points or weights are not finite (or
+// not positive). The evaluation searches the knots for every point it
+// computes; the distance between two bodies checks both before
+// min_distance. Reads the stored definitions only (nothing is computed),
+// so it costs one pass over the control points.
+void require_evaluable(const TopoDS_Shape& shape, const char* measurement);
+
 // Angle between two planar faces (between their outward normals, in
 // [0, pi]), two linear edges (in [0, pi/2]; edges with a common vertex are
 // measured from it, in [0, pi]) or a linear edge and a planar face (in
@@ -47,6 +60,28 @@ double length(const TopoDS_Shape& shape);
 
 // Total area of the faces of a shape, each shared face counted once.
 double area(const TopoDS_Shape& shape);
+
+// A face's total boundary length (mitcad#3551, Measure's "Total boundary
+// length"): the lengths of its outer boundary and of every hole's boundary
+// added together, each edge counted once; a seam (the edge where a closed
+// surface such as a cylinder's meets itself) and a degenerated edge (a
+// cone's apex) bound nothing and are left out. Throws Error for a shape
+// that is not a face.
+double boundary_length(const TopoDS_Shape& face);
+
+// A planar face's boundary length split into its outer boundary and its
+// holes (mitcad#4132, Measure's "Outer" and "Inner" under "Total boundary
+// length"): `outer` the outer wire's length, `inner` every other wire's
+// added together, by boundary_length's rules (each edge once, seams and
+// degenerated edges left out; an edge of the outer wire counts as outer),
+// so that outer + inner is boundary_length. A face that is not planar (a
+// flat spline face counts as planar) or has no hole with a length gives
+// none. Throws Error for a shape that is not a face.
+struct BoundarySplit {
+  double outer = 0.0;
+  double inner = 0.0;
+};
+std::optional<BoundarySplit> boundary_split(const TopoDS_Shape& face);
 
 // A circular edge or arc, or a cylindrical or spherical face.
 struct Circle {

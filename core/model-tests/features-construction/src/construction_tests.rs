@@ -2730,3 +2730,107 @@ fn a_perpendicular_plane_without_angle_or_reference_is_saved_without_them() {
     loaded.recompute();
     assert_eq!(loaded.to_json(), saved);
 }
+
+/// Point at the Average of Points (mitcad#3969): the centroid of the
+/// points, whatever their order, following them; fewer than two points are
+/// refused.
+#[test]
+fn a_point_at_the_average_of_points_follows_them() {
+    let mut doc = block();
+    let corner_uid = construct(
+        &mut doc,
+        "construction_point",
+        json!({"type": "two_edges", "line1": edge(&top(), &side(FRONT)),
+               "line2": edge(&side(LEFT), &side(FRONT))}),
+    );
+    let corner = query(&doc, json!({"query": "datum", "uid": corner_uid}));
+    assert_near(&corner["point"], [0.0, 0.0, 20.0]);
+    let average = point(
+        &mut doc,
+        json!({"type": "average", "points": [
+            {"point": [6.0, 0.0, 0.0]}, "origin", corner_uid]}),
+    );
+    assert_near(&average["point"], [2.0, 0.0, 20.0 / 3.0]);
+    let saved = doc.to_json();
+    assert!(saved.contains("\"average\""), "{saved}");
+    let mut loaded = Document::from_json(&saved, GeoKernel::default()).unwrap();
+    loaded.recompute();
+    assert_eq!(loaded.to_json(), saved);
+    let error = command_error(
+        &mut doc,
+        json!({"cmd": "add_feature", "def": {"type": "construction_point",
+               "definition": {"type": "average", "points": ["origin"]}}}),
+    );
+    assert!(error.contains("two or more points"), "{error}");
+}
+
+/// Plane Lying Along Path (mitcad#3981): along a sketch's arch (a clamped
+/// cubic spline, which a sketch's path now runs along) it holds the
+/// tangent halfway along, stands square to the sketch and faces up, out of
+/// the arch's clockwise turn; along a cylinder's top rim it faces out of
+/// the material; a straight path is refused. Plane Normal to Line: through
+/// the point, square to a face of revolution's or a circular edge's axis.
+#[test]
+fn a_plane_lying_along_a_path_faces_out_of_its_turn() {
+    let mut doc = Document::new(GeoKernel::default());
+    let at = |id: &str, x: f64, y: f64| json!({"id": id, "type": "point", "at": [x, y]});
+    command(
+        &mut doc,
+        json!({"cmd": "add_feature", "def": {"type": "sketch", "plane": "xy", "entities": [
+            at("p1", 0.0, 0.0), at("p2", 0.0, 10.0), at("p3", 20.0, 10.0), at("p4", 20.0, 0.0),
+            {"id": "c5", "type": "spline", "degree": 3, "control": ["p1", "p2", "p3", "p4"],
+             "knots": [0, 0, 0, 0, 1, 1, 1, 1]},
+            {"id": "c6", "type": "line", "start": "p1", "end": "p4"}]}}),
+    );
+    let arch = plane(
+        &mut doc,
+        json!({"type": "lying_along_path", "path": {"sketch": "F1", "curve": "c5"},
+               "distance": 0.5}),
+    );
+    assert_near(&arch["origin"], [10.0, 7.5, 0.0]);
+    assert_near(&arch["x_axis"], [1.0, 0.0, 0.0]);
+    assert_near(&arch["normal"], [0.0, 1.0, 0.0]);
+    // Plane Along Path runs along the spline too.
+    let across = plane(
+        &mut doc,
+        json!({"type": "along_path", "path": {"sketch": "F1", "curve": "c5"},
+               "distance": 0.5}),
+    );
+    assert_near(&across["origin"], [10.0, 7.5, 0.0]);
+    assert_near(&across["normal"], [1.0, 0.0, 0.0]);
+    let error = failure(
+        &mut doc,
+        "construction_plane",
+        json!({"type": "lying_along_path", "path": {"sketch": "F1", "curve": "c6"},
+               "distance": 0.5}),
+    );
+    assert!(error.contains("straight path"), "{error}");
+    let saved = doc.to_json();
+    assert!(saved.contains("\"lying_along_path\""), "{saved}");
+    let mut loaded = Document::from_json(&saved, GeoKernel::default()).unwrap();
+    loaded.recompute();
+    assert_eq!(loaded.to_json(), saved);
+
+    let mut doc = cylinder();
+    let top_rim = json!({"body": "F2.b0", "edges": [EdgeName::new(
+        "F2:end(r{c1})".parse().unwrap(), "F2:side(c1)".parse().unwrap()).to_string()]});
+    let rim = plane(
+        &mut doc,
+        json!({"type": "lying_along_path", "path": top_rim, "distance": 0.25}),
+    );
+    assert_near(&rim["origin"], [0.0, 10.0, 40.0]);
+    assert_near(&rim["x_axis"], [-1.0, 0.0, 0.0]);
+    assert_near(&rim["normal"], [0.0, 1.0, 0.0]);
+    for line in [
+        json!({"body": "F2.b0", "face": "F2:side(c1)"}),
+        json!({"body": "F2.b0", "edge": top_rim["edges"][0]}),
+    ] {
+        let square = plane(
+            &mut doc,
+            json!({"type": "normal_to_line", "line": line, "point": {"point": [3.0, 4.0, 6.0]}}),
+        );
+        assert_near(&square["origin"], [3.0, 4.0, 6.0]);
+        let n: Vec3 = std::array::from_fn(|i| square["normal"][i].as_f64().unwrap());
+        assert!((n[2].abs() - 1.0).abs() < 1e-9, "{square}");
+    }
+}

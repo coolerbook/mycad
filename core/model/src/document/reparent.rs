@@ -194,6 +194,12 @@ struct Rewritten {
     inserted: Vec<(usize, FeatureEntry)>,
     /// Parameters of the parts that went into a new feature.
     owners: Vec<(ParamId, FeatureUid)>,
+    /// Curvature Combs (mitcad#3636) whose curves' occurrence paths follow
+    /// it: the analysis and its definition with the new paths.
+    curvature_combs: Vec<(usize, crate::document::CurvatureCombAnalysis)>,
+    /// Symmetry Checks (mitcad#3867) whose references' occurrence paths
+    /// follow it: the analysis and its definition with the new paths.
+    symmetries: Vec<(usize, crate::document::SymmetryAnalysis)>,
 }
 
 /// How occurrence paths through the moved occurrence follow it.
@@ -335,14 +341,30 @@ impl Rewrite<'_> {
     /// blocker when they cannot follow.
     fn feature(&self, def: &mut FeatureDef) -> Result<bool, String> {
         let o = self.occurrence;
-        let other = crate::joints::referenced_occurrences(def).contains(&o);
+        // The links of sketch profiles of other components (mitcad#3553)
+        // follow it in every feature that takes profiles (mitcad#3585), as
+        // a sketch's plane link does; what else the feature refers to it
+        // by is matched below.
+        let other = crate::joints::referenced_occurrences_but_profiles(def).contains(&o);
         let mut changed = false;
+        for slot in def.profile_slots_mut() {
+            if let Some(link) = slot.link {
+                changed |= self.link(link)?;
+            }
+        }
         match def {
             FeatureDef::Sketch(s) => {
                 for link in s
                     .plane_link
                     .iter_mut()
                     .chain(s.projections.iter_mut().filter_map(|p| p.link.as_mut()))
+                    // Remembered sources of Projection Link off
+                    // (mitcad#3836).
+                    .chain(
+                        s.unlinked_projections
+                            .iter_mut()
+                            .filter_map(|p| p.link.as_mut()),
+                    )
                 {
                     changed |= self.link(link)?;
                 }
@@ -381,6 +403,13 @@ impl Rewrite<'_> {
             // A Blend Curve from another component's edge (mitcad#3118).
             FeatureDef::BlendCurve(b) => {
                 for link in b.links.values_mut() {
+                    changed |= self.link(link)?;
+                }
+            }
+            // A Curve on Face on another component's face (mitcad#3532).
+            // And its ends at what other components hold (mitcad#4183).
+            FeatureDef::CurveOnFace(c) => {
+                for link in c.links.values_mut().chain(c.datum_links.values_mut()) {
                     changed |= self.link(link)?;
                 }
             }
@@ -465,7 +494,8 @@ impl Rewrite<'_> {
             FeatureDef::AsBuiltJoint(j) => {
                 changed |= self.unit(&mut j.a.0)?;
                 changed |= self.unit(&mut j.b.0)?;
-                if let Some(origin) = &mut j.origin {
+                // With the slide's line (mitcad#3856).
+                for origin in j.origins_mut() {
                     changed |= self.unit(&mut origin.occurrence.0)?;
                 }
             }
@@ -496,7 +526,8 @@ impl Rewrite<'_> {
                     changed |= self.relative(&mut path.0)?;
                 }
             }
-            FeatureDef::RigidGroup(g) if g.occurrences.contains(&o) => {
+            // Also a member through Flexible placements (mitcad#4009).
+            FeatureDef::RigidGroup(g) if g.occurrences.iter().any(|p| p.0.contains(&o)) => {
                 return Err(format!(
                     "it holds {} rigidly to other occurrences of its component",
                     self.name()
@@ -720,6 +751,33 @@ fn rewrite_references(
             }
             // Bodies by uid (mitcad#2639): no occurrence path.
             AnalysisDef::Thickness(_) => {}
+            // Each curve's occurrence path (mitcad#3636), rewritten whole.
+            AnalysisDef::CurvatureComb(comb) => {
+                let mut moved = comb.clone();
+                let mut changed = false;
+                for pick in &mut moved.curves {
+                    if let Some(path) = &mut pick.occurrence {
+                        changed |= absolute_all(rewrites, &mut path.0);
+                    }
+                }
+                if changed {
+                    out.curvature_combs.push((i, moved));
+                    updates.push(analysis.name.clone());
+                }
+            }
+            // Each plane reference's occurrence path (mitcad#3867),
+            // rewritten whole.
+            AnalysisDef::Symmetry(symmetry) => {
+                let mut moved = symmetry.clone();
+                let mut changed = false;
+                for path in moved.occurrences.iter_mut().flatten() {
+                    changed |= absolute_all(rewrites, &mut path.0);
+                }
+                if changed {
+                    out.symmetries.push((i, moved));
+                    updates.push(analysis.name.clone());
+                }
+            }
         }
     }
     for (i, item) in state.display.isolated.iter().enumerate() {
@@ -929,7 +987,9 @@ fn places(def: &FeatureDef, uid: OccurrenceUid) -> bool {
         FeatureDef::CapturePosition(c) => c.positions.iter().any(|p| p.occurrence == uid),
         FeatureDef::Joint(j) => first(&j.a.occurrence) || first(&j.b.occurrence),
         FeatureDef::AsBuiltJoint(j) => first(&j.a) || first(&j.b),
-        FeatureDef::RigidGroup(g) => g.occurrences.contains(&uid),
+        // A member through Flexible placements (mitcad#4009) by the first
+        // of its path, as a joint's side.
+        FeatureDef::RigidGroup(g) => g.occurrences.iter().any(first),
         FeatureDef::ConstraintSet(set) => set
             .rows
             .iter()
@@ -1257,7 +1317,8 @@ impl Carry<'_> {
             FeatureDef::AsBuiltJoint(j) => {
                 let mut j = j.clone();
                 let mut paths = vec![&mut j.a.0, &mut j.b.0];
-                if let Some(origin) = &mut j.origin {
+                // With the slide's line (mitcad#3856): fields of their own.
+                for origin in j.origin.iter_mut().chain(j.slide_direction.iter_mut()) {
                     paths.push(&mut origin.occurrence.0);
                 }
                 self.sides(paths, index)?;
@@ -1291,8 +1352,16 @@ impl Carry<'_> {
                 })
             }
             FeatureDef::RigidGroup(g) => {
-                let (mine, others): (Vec<OccurrenceUid>, Vec<OccurrenceUid>) =
-                    g.occurrences.iter().copied().partition(|x| self.mine(*x));
+                // Each member by the first of its path: the members through
+                // Flexible placements (mitcad#4009) share it, and go whole
+                // with it.
+                let ours = |p: &OccurrencePath| p.0.first().is_some_and(|x| self.mine(*x));
+                let (mine_paths, other_paths): (Vec<OccurrencePath>, Vec<OccurrencePath>) =
+                    g.occurrences.iter().cloned().partition(ours);
+                let firsts = |paths: &[OccurrencePath]| -> Vec<OccurrenceUid> {
+                    paths.iter().filter_map(|p| p.0.first().copied()).collect()
+                };
+                let (mine, others) = (firsts(&mine_paths), firsts(&other_paths));
                 let subject = mine.first().copied().unwrap_or(self.moved[0]);
                 if others.is_empty() {
                     // All its members move (mitcad#1847): it goes whole and
@@ -1335,14 +1404,20 @@ impl Carry<'_> {
                     let members = g
                         .occurrences
                         .iter()
-                        .map(|x| if self.mine(*x) { *x } else { top })
+                        .map(|p| {
+                            if ours(p) {
+                                p.clone()
+                            } else {
+                                OccurrencePath(vec![top])
+                            }
+                        })
                         .collect();
                     return Ok(whole(FeatureDef::RigidGroup(RigidGroupDef::new(members))));
                 }
-                let mut held = mine;
-                held.push(top);
+                let mut held = mine_paths;
+                held.push(OccurrencePath(vec![top]));
                 Ok(CarriedChange {
-                    def: FeatureDef::RigidGroup(g.of_members(others)),
+                    def: FeatureDef::RigidGroup(g.of_members(other_paths)),
                     component: None,
                     split: Some(FeatureDef::RigidGroup(RigidGroupDef::new(held))),
                     params: Vec::new(),
@@ -1506,6 +1581,10 @@ fn take_changes(state: &mut DocState, changes: &Rewritten) {
             // Rewritten whole below (mitcad#2685).
             AnalysisDef::Interference(_) => {}
             AnalysisDef::Thickness(_) => {}
+            // Rewritten whole below (mitcad#3636).
+            AnalysisDef::CurvatureComb(_) => {}
+            // Rewritten whole below (mitcad#3867).
+            AnalysisDef::Symmetry(_) => {}
         }
     }
     for (i, moved) in &changes.minimum_distances {
@@ -1521,6 +1600,16 @@ fn take_changes(state: &mut DocState, changes: &Rewritten) {
     for (i, moved) in &changes.interferences {
         if let AnalysisDef::Interference(interference) = &mut state.analyses[*i].def {
             interference.clone_from(moved);
+        }
+    }
+    for (i, moved) in &changes.curvature_combs {
+        if let AnalysisDef::CurvatureComb(comb) = &mut state.analyses[*i].def {
+            comb.clone_from(moved);
+        }
+    }
+    for (i, moved) in &changes.symmetries {
+        if let AnalysisDef::Symmetry(symmetry) = &mut state.analyses[*i].def {
+            symmetry.clone_from(moved);
         }
     }
     for (i, text) in &changes.isolated {
@@ -1700,16 +1789,27 @@ impl<K: Kernel> Document<K> {
         loop {
             let mut grew = false;
             for f in &self.state.features {
+                // Each member by the first of its path, the occurrence
+                // placed in the parent, as a carried group takes it: the
+                // parts of a Flexible placement (mitcad#4009) go with
+                // their placement, and a group across levels (mitcad#4012)
+                // offers the placement with the other members.
                 let FeatureDef::RigidGroup(g) = &f.def else {
                     continue;
                 };
+                let mut members: Vec<OccurrenceUid> = Vec::new();
+                for x in g.occurrences.iter().filter_map(|p| p.0.first()) {
+                    if !members.contains(x) {
+                        members.push(*x);
+                    }
+                }
                 if f.component != parent
                     || f.suppressed
-                    || !g.occurrences.iter().any(|x| held.contains(x))
+                    || !members.iter().any(|x| held.contains(x))
                 {
                     continue;
                 }
-                for x in &g.occurrences {
+                for x in &members {
                     if !held.contains(x) {
                         held.push(*x);
                         grew = true;

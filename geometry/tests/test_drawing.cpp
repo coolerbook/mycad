@@ -323,6 +323,264 @@ void test_bounded_section_view() {
   CHECK(has_line(beyond, 150.0, 0.0, 20.0, true) && has_line(beyond, -150.0, 0.0, 20.0, true));
 }
 
+// Points along a drawn curve: a line's ends and three points between, a
+// polyline's or a spline's points and the middles between them, an arc's
+// ends and seven points between.
+std::vector<Point2> points_along(const DrawnCurve& c) {
+  std::vector<Point2> out;
+  if (c.type == DrawnCurve::Type::Arc) {
+    for (int i = 0; i <= 8; ++i) {
+      const double a = c.start + (c.end - c.start) * i / 8.0;
+      out.push_back({c.center[0] + c.radius * std::cos(a), c.center[1] + c.radius * std::sin(a)});
+    }
+    return out;
+  }
+  const int between = c.type == DrawnCurve::Type::Line ? 4 : 2;
+  for (std::size_t i = 0; i < c.points.size(); ++i) {
+    out.push_back(c.points[i]);
+    if (i + 1 < c.points.size()) {
+      for (int k = 1; k < between; ++k) {
+        const double t = static_cast<double>(k) / between;
+        out.push_back({c.points[i][0] + t * (c.points[i + 1][0] - c.points[i][0]),
+                       c.points[i][1] + t * (c.points[i + 1][1] - c.points[i][1])});
+      }
+    }
+  }
+  return out;
+}
+
+// How far a point lies from the sides of the view's cut faces.
+double from_cut_sides(const DrawnView& drawn, const Point2& p) {
+  double best = 1e300;
+  for (const CutFace& face : drawn.cuts) {
+    for (const std::vector<Point2>& loop : face) {
+      for (std::size_t i = 0; i < loop.size(); ++i) {
+        const Point2& a = loop[i];
+        const Point2& b = loop[(i + 1) % loop.size()];
+        const double dx = b[0] - a[0];
+        const double dy = b[1] - a[1];
+        const double length2 = dx * dx + dy * dy;
+        double t = length2 > 0.0 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2 : 0.0;
+        t = std::clamp(t, 0.0, 1.0);
+        best = std::min(best, std::hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy)));
+      }
+    }
+  }
+  return best;
+}
+
+// How many of the points along a view's curves lie off its cut faces'
+// sides.
+int points_off_the_cut(const DrawnView& drawn) {
+  int off = 0;
+  for (const DrawnCurve& c : drawn.curves) {
+    for (const Point2& p : points_along(c)) {
+      off += from_cut_sides(drawn, p) > 1e-3 ? 1 : 0;
+    }
+  }
+  return off;
+}
+
+// A cross-section (mitcad#3892): the stepped flange cut by the plane x = 0
+// and seen from +x, as a section view and as a cross-section. The section
+// view also draws what lies behind the plane (the bore's far rims at z 0
+// and 50 between y -80 and 80, off the cut faces); the cross-section only
+// the cut faces' sides, seen, with the same cut faces.
+void test_cross_section_view() {
+  const ShapePtr flange = stepped_flange();
+  DrawingViewSpec spec = view(gp_Dir(1, 0, 0), gp_Dir(0, 1, 0), false);
+  spec.section = DrawingSection{gp_Pnt(0.0, 160.0, 0.0), gp_Dir(1, 0, 0)};
+  const DrawnView full = project_view({flange}, spec);
+  spec.cross_section = true;
+  const DrawnView cross = project_view({flange}, spec);
+
+  const auto [full_area, full_lowest] = cut_extent(full);
+  const auto [cross_area, cross_lowest] = cut_extent(cross);
+  CHECK(cross.cuts.size() == full.cuts.size());
+  CHECK_NEAR_TOL(cross_area, full_area, 1e-6);
+  CHECK_NEAR_TOL(cross_lowest, full_lowest, 1e-6);
+
+  // Behind the plane in the section view, nothing of it in the
+  // cross-section.
+  CHECK(points_off_the_cut(full) > 0);
+  CHECK(points_off_the_cut(cross) == 0);
+  CHECK(!cross.curves.empty());
+  for (const DrawnCurve& c : cross.curves) {
+    CHECK(c.visible && c.kind == DrawnKind::Sharp && c.source == 0);
+  }
+  // The rim's sides as lines, on both sides of the bore.
+  CHECK(has_line(cross, 150.0, 0.0, 20.0, true) && has_line(cross, -150.0, 0.0, 20.0, true));
+  CHECK(!cross.polygonal);
+
+  // Limited to its line: the upper profile alone, as the section view's.
+  DrawingSectionBound bound;
+  bound.along = gp_Dir(0, -1, 0);
+  bound.from = 0.0;
+  bound.to = 155.0;
+  spec.section_bound = bound;
+  const DrawnView bounded = project_view({flange}, spec);
+  CHECK(bounded.cuts.size() == 2);
+  CHECK(points_off_the_cut(bounded) == 0);
+  CHECK(has_line(bounded, 150.0, 0.0, 20.0, true) && !has_line(bounded, -150.0, 0.0, 20.0, true));
+
+  // A shape the section leaves whole: its outline in the plane, no cut
+  // faces.
+  spec.section_bound.reset();
+  spec.uncut = {0};
+  const DrawnView whole = project_view({flange}, spec);
+  CHECK(whole.cuts.empty());
+  CHECK(has_line(whole, 150.0, 0.0, 20.0, true));
+}
+
+// A local section (mitcad#3519): the counterbored block from the front
+// (the view's x the model's x, its y the model's z, its front y = 0), cut
+// within the square from (12, 2) to (28, 18) of the view 15 deep, to the
+// hole's axis: the hole inside the boundary is opened and seen, the block's
+// outline outside it stays, and only the plane's faces within the
+// boundary are cut faces.
+double seen_along(const DrawnView& drawn, double x, double y0, double y1, double tolerance);
+
+void test_local_section_view() {
+  const ShapePtr block = counterbored_block();
+  DrawingViewSpec spec = view(gp_Dir(0, -1, 0), gp_Dir(1, 0, 0), false);
+  const DrawnView whole = project_view({block}, spec);
+  // Without it the hole is not seen.
+  CHECK(seen_along(whole, 16.7, 2.0, 13.2, 1e-6) < 1e-6);
+  CHECK(whole.cuts.empty());
+
+  DrawingLocalCut local;
+  local.boundary = {{12.0, 2.0}, {28.0, 2.0}, {28.0, 18.0}, {12.0, 18.0}};
+  local.depth = 15.0;
+  spec.local_cuts.push_back(local);
+  const DrawnView cut = project_view({block}, spec);
+
+  // The plane y = 15 within the square, the hole and its counterbore left
+  // out.
+  const auto [cut_area, lowest] = cut_extent(cut);
+  CHECK_NEAR_TOL(cut_area, 16.0 * 16.0 - 6.6 * 11.2 - 11.0 * 4.8, 1e-6);
+  CHECK(lowest > 12.0 - 1e-6);
+  for (const CutFace& face : cut.cuts) {
+    for (const std::vector<Point2>& loop : face) {
+      for (const Point2& p : loop) {
+        CHECK(p[0] > 12.0 - 1e-6 && p[0] < 28.0 + 1e-6 && p[1] > 2.0 - 1e-6 && p[1] < 18.0 + 1e-6);
+      }
+    }
+  }
+  // The hole's walls inside the boundary, seen all along (the cut's edge
+  // there and the wall's outline lie on each other: covered at least
+  // once).
+  CHECK(seen_along(cut, 16.7, 2.0, 13.2, 1e-6) >= 11.2 - 1e-6);
+  CHECK(seen_along(cut, 23.3, 2.0, 13.2, 1e-6) >= 11.2 - 1e-6);
+  CHECK(seen_along(cut, 14.5, 13.2, 18.0, 1e-6) >= 4.8 - 1e-6);
+  // None of it outside the boundary: below it the block's front hides it.
+  CHECK(seen_along(cut, 16.7, 0.0, 2.0 - 1e-3, 1e-6) < 1e-6);
+  // The block's outline outside it, as without the cut.
+  CHECK(has_line(cut, 0.0, 0.0, 20.0, true) && has_line(cut, 40.0, 0.0, 20.0, true));
+
+  // Deeper than the block: through it, no cut faces; the hole's walls
+  // inside the boundary are gone with it, the outline stays.
+  spec.local_cuts.front().depth = 40.0;
+  const DrawnView through = project_view({block}, spec);
+  CHECK(through.cuts.empty());
+  CHECK(has_line(through, 0.0, 0.0, 20.0, true) && has_line(through, 40.0, 0.0, 20.0, true));
+
+  // Its plane set by a model reference (mitcad#3854): through the hole's
+  // axis at y = 15, its level -15 along the eye (0, -1, 0), whatever the
+  // depth says; the same cut as 15 deep.
+  spec.local_cuts.front().level = -15.0;
+  const DrawnView referenced = project_view({block}, spec);
+  const auto [referenced_area, referenced_lowest] = cut_extent(referenced);
+  CHECK_NEAR_TOL(referenced_area, cut_area, 1e-6);
+  CHECK(referenced_lowest > 12.0 - 1e-6);
+  CHECK(seen_along(referenced, 16.7, 2.0, 13.2, 1e-6) >= 11.2 - 1e-6);
+  // In front of the block: nothing is cut.
+  spec.local_cuts.front().level = 5.0;
+  CHECK(project_view({block}, spec).cuts.empty());
+  spec.local_cuts.front().level.reset();
+
+  // A boundary crossing itself is refused.
+  spec.local_cuts.front().depth = 15.0;
+  spec.local_cuts.front().boundary = {{12.0, 2.0}, {28.0, 18.0}, {28.0, 2.0}, {12.0, 18.0}};
+  bool refused = false;
+  try {
+    (void)project_view({block}, spec);
+  } catch (const std::exception&) {
+    refused = true;
+  }
+  CHECK(refused);
+}
+
+// A local section along its boundary's own sides (mitcad#3589): the
+// counterbored block from the front cut 15 deep beside the hole, first
+// within a rectangle whose lower side bulges down as a cubic Bézier curve
+// (the area under it L h / 2), then within a whole circle given as one arc
+// whose corners are only the square inside it: the cut follows the sides
+// exactly, not the corners.
+void test_local_section_curved_boundary() {
+  const ShapePtr block = counterbored_block();
+  DrawingViewSpec spec = view(gp_Dir(0, -1, 0), gp_Dir(1, 0, 0), false);
+  DrawingLocalCut local;
+  local.depth = 15.0;
+  local.boundary = {{2.0, 4.0}, {12.0, 4.0}, {12.0, 16.0}, {2.0, 16.0}};
+  DrawingBoundarySide bulge;
+  bulge.kind = DrawingBoundarySide::Kind::Bezier;
+  bulge.values = {2.0, 4.0, 2.0 + 10.0 / 3.0, 2.0, 2.0 + 20.0 / 3.0, 2.0, 12.0, 4.0};
+  const auto line = [](double x0, double y0, double x1, double y1) {
+    DrawingBoundarySide side;
+    side.kind = DrawingBoundarySide::Kind::Line;
+    side.values = {x0, y0, x1, y1};
+    return side;
+  };
+  local.sides = {bulge, line(12.0, 4.0, 12.0, 16.0), line(12.0, 16.0, 2.0, 16.0), line(2.0, 16.0, 2.0, 4.0)};
+  spec.local_cuts.push_back(local);
+  const DrawnView bulged = project_view({block}, spec);
+  const auto [bulged_area, bulged_left] = cut_extent(bulged);
+  CHECK_NEAR_TOL(bulged_area, 10.0 * 12.0 + 10.0 * 2.0 / 2.0, 1e-3);
+  CHECK(bulged_left > 2.0 - 1e-6);
+  double bulged_low = 1e9;
+  for (const CutFace& face : bulged.cuts) {
+    for (const std::vector<Point2>& loop : face) {
+      for (const Point2& p : loop) {
+        bulged_low = std::min(bulged_low, p[1]);
+      }
+    }
+  }
+  // Down to the curve's lowest point, 4 - 3 h / 4.
+  CHECK_NEAR_TOL(bulged_low, 2.5, 0.01);
+
+  // A whole circle about (8, 10), radius 5, its corners the square in it.
+  DrawingBoundarySide circle;
+  circle.kind = DrawingBoundarySide::Kind::Arc;
+  circle.values = {8.0, 10.0, 5.0, 0.0, 2.0 * test::kPi};
+  const double r = 5.0 / std::sqrt(2.0);
+  spec.local_cuts.front().boundary = {{8.0 + r, 10.0 + r}, {8.0 - r, 10.0 + r}, {8.0 - r, 10.0 - r}, {8.0 + r, 10.0 - r}};
+  spec.local_cuts.front().sides = {circle};
+  const DrawnView round = project_view({block}, spec);
+  const auto [round_area, round_left] = cut_extent(round);
+  CHECK(round_area <= 25.0 * test::kPi + 1e-6);
+  CHECK(round_area > 25.0 * test::kPi - 0.3);
+  CHECK_NEAR_TOL(round_left, 3.0, 0.005);
+  for (const CutFace& face : round.cuts) {
+    for (const std::vector<Point2>& loop : face) {
+      for (const Point2& p : loop) {
+        CHECK(std::hypot(p[0] - 8.0, p[1] - 10.0) < 5.0 + 1e-6);
+      }
+    }
+  }
+
+  // Sides that do not join are refused.
+  spec.local_cuts.front().sides = {line(2.0, 4.0, 12.0, 4.0), line(12.0, 4.0, 12.0, 16.0), line(12.0, 16.0, 3.0, 16.0),
+                                   line(2.0, 16.0, 2.0, 4.0)};
+  spec.local_cuts.front().boundary = {{2.0, 4.0}, {12.0, 4.0}, {12.0, 16.0}, {2.0, 16.0}};
+  bool refused = false;
+  try {
+    (void)project_view({block}, spec);
+  } catch (const std::exception&) {
+    refused = true;
+  }
+  CHECK(refused);
+}
+
 void test_round_holes() {
   const std::vector<RoundHole> holes = round_holes(*counterbored_block());
   CHECK(holes.size() == 1);
@@ -3305,6 +3563,9 @@ MITCAD_BUNDLED_TEST_ARGS(drawing) {
   test::guarded("three views", test_three_views);
   test::guarded("a section view", test_section_view);
   test::guarded("a section limited to its line", test_bounded_section_view);
+  test::guarded("a cross-section", test_cross_section_view);
+  test::guarded("a local section", test_local_section_view);
+  test::guarded("a local section along curved sides", test_local_section_curved_boundary);
   test::guarded("round holes", test_round_holes);
   test::guarded("lines and arcs from segments", test_fit_segments);
   test::guarded("a line into an arc", test_fit_a_line_into_an_arc);

@@ -3,6 +3,7 @@
 
 #include <functional>
 
+#include <QByteArray>
 #include <QObject>
 #include <QPoint>
 #include <QHash>
@@ -14,6 +15,7 @@
 #include <QVector>
 
 #include "../framework/HybridAssembly.hpp"
+#include "ActivationFollow.hpp"
 #include "BindingList.hpp"
 #include "BrowserPanel.hpp"
 #include "DocumentSnapshot.hpp"
@@ -22,6 +24,7 @@
 #include "../print/OwnSettingsDialog.hpp"
 #include "../print/ProfilesDialog.hpp"
 #include "../print/PurgeVolumesDialog.hpp"
+#include "../files/LinkedSource.hpp"
 #include "PropertySetsDialog.hpp"
 
 class QAction;
@@ -101,6 +104,19 @@ public:
   // rebuilt with the rows' default states, folded when they would not fit
   // (BrowserPanel::designOpened).
   void designOpened();
+  // Component activation action (mitcad#3417, Preferences > Assembly): an
+  // activation of `component` from the row or pick in `occurrence` (its
+  // occurrence path, "" for the root or none known) is about to run; an
+  // empty `component`: Undo or Redo, any change of the active component.
+  // The refresh that shows the active component changed to it applies the
+  // saved action (BrowserPanel::foldForActivation) once; a refresh without
+  // such an expectation (New Component, a deletion, an opened design) does
+  // not. dropActivation forgets it: the activation failed, or Undo or Redo
+  // is shown.
+  void expectActivation(const QString& component, const QString& occurrence) {
+    m_activationFollow.expect(component, occurrence);
+  }
+  void dropActivation() { m_activationFollow.drop(); }
   // Whether the row's light bulb works in every mode, during commands and
   // while Create Sketch asks for a plane too (mitcad#295); the others only
   // when the model can change.
@@ -131,7 +147,10 @@ public:
   void openAppearances(const Selection& targets);
   // Design Policy (mitcad#220) of a component (C0 the root): its seven
   // settings, presets and violations; OK sets it as one undo step.
-  void openPolicy(const QString& component);
+  // `presetChecks` (mitcad#3547: from the Browser Root's preset icon): the
+  // presets the owner's present contents would break are unavailable, with
+  // the reason.
+  void openPolicy(const QString& component, bool presetChecks = false);
   // Edit Options… (mitcad#810) of an inserted component (its uid): its
   // options chosen or bound to the design's parameters; OK keeps them as
   // one undo step (`set_component_parameters`). `occurrence` is the
@@ -351,6 +370,21 @@ public:
   void deleteFeatures(const QStringList& uids);
   // An unhandled Delete in the view/window uses the same feature selection.
   void deleteSelection(const Selection& items);
+  // Copy and Paste of bodies between designs (mitcad#4094, commands.md
+  // "Copy and Paste of bodies between designs"). copyItems copies the
+  // bodies (each where it is shown) and the occurrences among the items
+  // (other kinds left out) with the model's `copy_bodies` onto the system
+  // clipboard, so that the Paste of any design window of the application
+  // takes them; one occurrence alone is also Paste's and Paste New's
+  // occurrence in this design, as before (mitcad#3658). offersCopy: the
+  // items have a body or an occurrence. offersPaste: Paste has something
+  // here (copied bodies, or an occurrence copied in this design);
+  // pasteHere pastes it into the active component (the view's menu over
+  // empty space), as the active component's Browser row's Paste does.
+  static bool offersCopy(const Selection& items);
+  void copyItems(const Selection& items);
+  bool offersPaste() const { return pasteKind() != PasteKind::None; }
+  void pasteHere();
   // Find in Design (mitcad#350): the window that finds components and
   // bodies by name and shows, hides, selects or gives them an appearance
   // all at once; opened by the magnifier button (on the browser's title
@@ -457,6 +491,11 @@ private:
   // the selected items of the row's kind when the row is one of them, else
   // the row's item alone.
   Selection menuMoveItems(const BrowserNode& node) const;
+  // What a body row's Move to Component… starts with (mitcad#3824): the
+  // selected bodies of the row's component placed by the row's occurrence,
+  // the rows a drag of it would take (mitcad#3413), when the row is one of
+  // them; else the row's body alone. The row's body first.
+  QStringList menuMoveBodies(const BrowserNode& node) const;
   // Folders in the Browser (mitcad#2103, BrowserOrder.hpp). What a
   // component row's Move to Folder is for: the occurrences (paths) of the
   // selected component rows placed where the row's occurrence is, when the
@@ -533,6 +572,21 @@ private:
   // the interface language; every parent refused while the design cannot
   // be changed.
   browser_order::ParentVerdicts parentVerdicts(const QStringList& occurrences);
+  // Body, sketch and construction rows of one occurrence dropped onto a
+  // component's row or the root's (mitcad#3413, GitHub mitcad/Mitcad#1143):
+  // Move to Component into that component, checked by the model again
+  // first; a refusal changes nothing and says why in the status line. When
+  // more goes with them than was dragged (the features that use a sketch
+  // or a plane, bodies a feature ties), the Move to Component dialog asks,
+  // on that destination; else the one `move_to_component` (one undo step),
+  // logged "Moved Plane1 to Root/Child:1".
+  void moveDropped(const QVector<BrowserNode>& sources, const BrowserNode& target);
+  // What the model says of each component the dragged body, sketch or
+  // construction rows could move into (BrowserPanel::setMoveCheck): Move to
+  // Component's destinations for them, by occurrence path, the reasons in
+  // the interface language; every one refused while the design cannot be
+  // changed or the move has a problem of its own.
+  browser_order::ParentVerdicts moveVerdicts(const QVector<BrowserNode>& sources);
   // The order of components among their siblings (mitcad#2104,
   // BrowserOrder.hpp): occurrences (paths, of one parent) put into the
   // group `folder` of their siblings (empty: no folder) before `anchor`
@@ -601,6 +655,10 @@ private:
   // Its Delete (the menu's and the Delete key's) is deleteNodes'.
   void moveCamManualCode(const BrowserNode& node, const BrowserNode& target, BrowserDrop place);
   void toggleVisibility(const BrowserNode& node);
+  // Assembly Pose (mitcad#3494): a placed component's turned off or on for
+  // the session (`set_assembly_pose`), from its row's marker or its menu;
+  // logged "Assembly Pose on Arm:1" ("off"). No undo step.
+  void toggleAssemblyPose(const BrowserNode& node);
   // Hide/Show (mitcad#2356): what a light bulb shows or hides, the body
   // (uid), the occurrence (path) or the sketch or construction feature
   // (uid), with its name, its light bulb and its Show When condition.
@@ -685,10 +743,29 @@ private:
   // the status bar.
   void keptByConditions(const QString& label, const QString& where, const QStringList& kept);
   void activate(const BrowserNode& node);
+  // A linked component's row (mitcad#3617, app/COMMANDS.md "Linked
+  // component editing from the Browser"): the linked design it stands for
+  // (linkedSourceOwner; empty for any other row), the source commands
+  // offered for it (no Edit in Place in a read-only window, nothing for a
+  // MitCad Cloud file the user cannot read), the control its row shows in
+  // the Activate radio button's place (BrowserPanel::setLinkedRows), and
+  // Edit in Place started from the row, logged "Browser linked Edit in
+  // Place <component> (<how>)": the row's component, the linked design or a
+  // component inside a design linked with its components, which that design
+  // is then edited with as its active component (mitcad#3894).
+  QString linkedOwnerOf(const BrowserNode& node) const;
+  LinkedSourceCommands linkedCommandsOf(const QString& owner) const;
+  BrowserPanel::LinkedRowControl linkedRowControl(const QString& component) const;
+  void editLinkedInPlace(const QString& component, const QString& how);
   // The gear of a configurable component's row (mitcad#2778): its options'
   // card, as Edit Options… opens it. Logged "Browser gear click <path>".
   void optionsClicked(const BrowserNode& node);
   void rename(const BrowserNode& node, const QString& name);
+  // Rename's fx on a component's or a body's row (mitcad#3861): the Formula
+  // Editor on the name's formula (a new one starts with the name quoted);
+  // OK names the row by it, and a formula the model refuses keeps the
+  // editor open with the reason.
+  void editNameFormula(const BrowserNode& node);
   void renameFeature(const QString& uid, const QString& name);
   void deleteNode(const BrowserNode& node);
   // A body row deletes only its body (mitcad#1287): Delete Body's
@@ -710,6 +787,11 @@ private:
   // Opens Flat Pattern on a sheet-metal body: its settings, or a new one
   // (mitcad#210).
   void editFlatPattern(const QString& body);
+  // A saved Position's row (mitcad#3705): the design's joints driven there
+  // (Show Position), and the Position captured again where they are now;
+  // one undo step each, logged.
+  void showPosition(const BrowserNode& node);
+  void capturePositionAgain(const BrowserNode& node);
   void featuresClicked(const QStringList& uids);
   void reorder(const QString& uid, int index);
   void setMarker(int position);
@@ -725,7 +807,26 @@ private:
   // Move to... on an occurrence: another parent for it (mitcad#219).
   void moveOccurrence(const BrowserNode& node);
   void moveHistory(const QString& uid);
-  void paste(bool asNew);
+  // Paste and Paste New from a component's Browser row: `target` is that
+  // row's component, `targetName` its text; the copy goes into the active
+  // component, so another row is refused with guidance (mitcad#3658).
+  void paste(bool asNew, const QString& target, const QString& targetName);
+  // What Paste takes (mitcad#4094): the occurrence copied in this design
+  // (m_clipboard, Paste and Paste New as before) while the clipboard holds
+  // this window's own copy of it, or nothing of ours (text copied since);
+  // copied bodies of this or another design otherwise.
+  enum class PasteKind { None, Occurrence, Bodies };
+  PasteKind pasteKind() const;
+  // The bodies on the system clipboard (`copy_bodies`' answer with the
+  // design and the copy it came from); empty when there are none.
+  static QJsonObject bodyClip();
+  // Paste of copied bodies into the active component as the bodies of one
+  // base feature (`paste_bodies`), then Move/Copy on them; one undo step,
+  // Cancel takes it back. `target` as paste's (empty: the active one).
+  void pasteBodies(const QString& target, const QString& targetName);
+  // The occurrence path the active component is shown through (empty for
+  // the root): where pasted bodies are selected for Move/Copy.
+  QString activeOccurrencePath() const;
   // Copy and Paste of a planar sketch as a sketch of its own (mitcad#2904):
   // Copy keeps the sketch, Paste adds its copy at the marker.
   void copySketch(const QString& uid);
@@ -778,10 +879,17 @@ private:
   DocumentSnapshot m_snapshot;
   bool m_shown = false;      // something was shown
   bool m_originShown = false; // as the browser shows it
+  // Component activation action (mitcad#3417): the switch asked for and
+  // not yet shown (expectActivation), and the occurrence of the active
+  // component's row it went to.
+  ActivationFollow m_activationFollow;
   QString m_clipboard;        // a copied occurrence's path
   QString m_clipboardName;
   QString m_sketchClipboard; // a copied sketch's uid (mitcad#2904)
   QString m_sketchClipboardName;
+  // The id of this window's last Copy put on the system clipboard
+  // (mitcad#4094): its own copy there is told from another window's.
+  QString m_ownCopy;
   int m_markerDepth = -1; // undo depth when a marker drag began
   int m_markerStart = 0;
   // While a pick of features runs: the features whose browser rows show it.
@@ -796,6 +904,14 @@ private:
   // first shown; and the marks for a selection.
   bool m_shownFromRows = false;
   void showOwners(const Selection& items, bool scroll);
+  // The features that insert, move or join picked bodies and occurrences
+  // (mitcad#3536: the model's `placement_features` query, each pick
+  // {occurrence, body}), in timeline order; the last answer kept for the
+  // same picks of the same snapshot.
+  QStringList placementFeatures(const QJsonArray& picks);
+  QJsonArray m_placementPicks;
+  QByteArray m_placementKey;
+  QStringList m_placementFeatures;
   // What was selected when the timeline's search began (mitcad#179).
   Selection m_searchItems;
   QStringList m_searchFeatures;
@@ -837,6 +953,44 @@ private:
   // that hides it opened, as Find in Timeline does), and a component by
   // its timeline filter (Show in Timeline Only).
   void setParameterNavigation();
+
+  // Invert Visibility (mitcad#3857): the light bulbs it changed, each with
+  // the state it had before, and the isolation before it; empty while no
+  // inversion is remembered.
+  QVector<VisibilityTarget> m_invertedBefore;
+  Selection m_invertedIsolation;
+  // The bodies of the active component and the occurrences placed directly
+  // in it (every placement of it), each once.
+  QVector<VisibilityTarget> inversionTargets() const;
+  // Whether one of the remembered light bulbs is still as the inversion
+  // set it (not undone or set back by hand).
+  bool inversionStillApplied() const;
+
+public:
+  // Invert Visibility (`view.invert_visibility`; mitcad#3857, GitHub
+  // mitcad/Mitcad#1292), a command Keyboard Shortcuts binds. The first use
+  // swaps the light bulbs of the active component's bodies and of the
+  // occurrences placed directly in it: the shown ones are hidden, the
+  // hidden ones shown (one placed in several occurrences once), those that
+  // follow Show When left to it; an isolation ends with it, so that what
+  // it shows is seen. One undo step "Invert Visibility" (runVisibility-
+  // Commands, also during a command outside its undo range), logged
+  // "Visibility inverted: shown Body2; hidden Body1, Component1:1". The
+  // second use, while one of those light bulbs is still as the inversion
+  // set it, puts every one of them back as it was and the isolation too,
+  // one undo step "Restore Visibility", logged "Visibility restored: ...";
+  // once the inversion was undone or set back by hand, the next use inverts
+  // again. Nothing: no body or occurrence to swap (or all follow Show
+  // When).
+  enum class Inversion { Nothing, Inverted, Restored, Refused };
+  Inversion invertVisibility();
+  // Whether a second use restores (the command's checked state).
+  bool visibilityInverted() const { return !m_invertedBefore.isEmpty() && inversionStillApplied(); }
+  // Another design replaced this one in the window: nothing to restore.
+  void forgetVisibilityInversion() {
+    m_invertedBefore.clear();
+    m_invertedIsolation.clear();
+  }
 };
 
 } // namespace mitcad

@@ -5,6 +5,7 @@
 #include <utility>
 
 #include <QAction>
+#include <QCheckBox>
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QEvent>
@@ -25,8 +26,11 @@
 
 #include "../framework/Dialogs.hpp"
 #include "../framework/GlassCard.hpp"
+#include "../framework/LengthUnits.hpp"
+#include "../framework/MeasureReadout.hpp"
 #include "../framework/TestSync.hpp"
 #include "../platform/NativeDialogs.hpp"
+#include "../view/MeasureReadoutOverlay.hpp"
 #include "MeasureHistory.hpp"
 
 namespace mitcad {
@@ -90,6 +94,42 @@ MeasureHistoryView::MeasureHistoryView(const MeasureHistory& history, QWidget* p
   // Measure measures (mitcad#1049): what kept a measurement as an
   // annotation (Keep as Dimension, Annotate ▾) is the Make tab's Annotate
   // group now.
+
+  // Show Δx Δy Δz in the View (mitcad#3551): after the result, before the
+  // history; on unless turned off, kept across runs and starts. The main
+  // distance, the last pick's callout and the panel's rows stay either way.
+  m_components = new QCheckBox(tr("Show Δx Δy Δz in the View"), this);
+  m_components->setObjectName(QStringLiteral("measureShowComponents"));
+  m_components->setToolTip(tr("The distance's X, Y and Z parts as colored lines with their values in the view"));
+  m_components->setFocusPolicy(Qt::NoFocus);
+  m_components->setChecked(measureComponentsSetting());
+  layout->addWidget(m_components);
+  connect(m_components, &QCheckBox::toggled, this, [this](bool on) {
+    setMeasureComponentsSetting(on);
+    qDebug().noquote() << QStringLiteral("Measure Show Δx Δy Δz in the View %1")
+                              .arg(on ? QStringLiteral("on") : QStringLiteral("off"));
+    if (m_actions.componentsShown) {
+      m_actions.componentsShown(on);
+    }
+  });
+
+  // Also show in inches|millimeters (mitcad#4288): under Show Δx Δy Δz in
+  // the View; off until turned on, kept across runs and starts. Its text
+  // follows the design's unit (setLengthUnit).
+  m_otherUnit = new QCheckBox(this);
+  m_otherUnit->setObjectName(QStringLiteral("measureShowOtherUnit"));
+  m_otherUnit->setFocusPolicy(Qt::NoFocus);
+  m_otherUnit->setChecked(measureOtherUnitSetting());
+  setLengthUnit(QStringLiteral("mm"));
+  layout->addWidget(m_otherUnit);
+  connect(m_otherUnit, &QCheckBox::toggled, this, [this](bool on) {
+    setMeasureOtherUnitSetting(on);
+    qDebug().noquote() << QStringLiteral("Measure Also show in other unit %1")
+                              .arg(on ? QStringLiteral("on") : QStringLiteral("off"));
+    if (m_actions.otherUnitShown) {
+      m_actions.otherUnitShown(on);
+    }
+  });
 
   // The history, folded: its header unfolds it, ⋯ has Copy All and Clear.
   auto* header = new QHBoxLayout;
@@ -194,6 +234,13 @@ void MeasureHistoryView::refresh() {
   TestSync::singleShot(0, this, [this] { logPlaces(); });
 }
 
+void MeasureHistoryView::setLengthUnit(const QString& unit) {
+  const bool inches = otherLengthUnit(unit) == QLatin1String("in");
+  m_otherUnit->setText(inches ? tr("Also show in inches") : tr("Also show in millimeters"));
+  m_otherUnit->setToolTip(inches ? tr("Every length, area and volume also in inches, in the panel and in the view")
+                                 : tr("Every length, area and volume also in millimeters, in the panel and in the view"));
+}
+
 void MeasureHistoryView::setOpen(bool open) {
   m_open = open;
   m_toggle->setChecked(open);
@@ -280,6 +327,12 @@ QStringList MeasureHistoryView::places() const {
   const auto disabled = [](const QWidget* widget) {
     return widget->isEnabled() ? QString() : QStringLiteral(" (disabled)");
   };
+  lines << QStringLiteral("Measure show components at %1 (%2)")
+               .arg(at(m_components, m_components->rect().center()),
+                    m_components->isChecked() ? QStringLiteral("on") : QStringLiteral("off"));
+  lines << QStringLiteral("Measure show other unit at %1 (%2)")
+               .arg(at(m_otherUnit, m_otherUnit->rect().center()),
+                    m_otherUnit->isChecked() ? QStringLiteral("on") : QStringLiteral("off"));
   lines << QStringLiteral("Measure history at %1 (%2)")
                .arg(at(m_toggle, m_toggle->rect().center()), m_open ? QStringLiteral("open") : QStringLiteral("folded"));
   lines << QStringLiteral("Measure history menu at %1%2").arg(at(m_more, m_more->rect().center()), disabled(m_more));
@@ -301,7 +354,10 @@ QStringList MeasureHistoryView::places() const {
   // Each control's text whole at the panel's width (mitcad#1010).
   QStringList clipped;
   const std::pair<const char*, const QWidget*> controls[] = {
-      {"History", m_toggle}, {"History menu", m_more}};
+      {"History", m_toggle},
+      {"History menu", m_more},
+      {"Show components", m_components},
+      {"Show other unit", m_otherUnit}};
   for (const auto& [name, control] : controls) {
     const int needed = control->sizeHint().width();
     if (control->width() < needed) {

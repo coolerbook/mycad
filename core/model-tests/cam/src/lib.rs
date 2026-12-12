@@ -14,6 +14,10 @@
 // crate instead of being compiled again here (mitcad#2867).
 use mitcad_model_tests_support as _;
 
+/// Held by a test while it sets the user's CAM library folder (one
+/// folder for the whole process).
+pub(crate) static USER_LIBRARY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 mod cam_tests;
 
 // The stock simulation (mitcad#1013, phase 3).
@@ -53,6 +57,12 @@ mod plunge_tests;
 
 // A turning tool's and a boring bar's insert and holder (mitcad#2502).
 mod insert_tests;
+
+// The holder library: milling tools' holders by name (TL6a).
+mod holder_library_tests;
+
+// What Simulate's player draws for each operation's tool (S4a).
+mod tool_bodies_tests;
 
 // Turn Roughing into undercuts: its Plunge choice, the G71 kept for the
 // roughing without one, the finish after it (mitcad#2549).
@@ -146,3 +156,33 @@ mod open_contour_part_3079_tests;
 // The ramp down the contour and flipped outlines beside open outlines
 // (mitcad#3045).
 mod open_contour_3045_tests;
+// Router Edge milling: a Router Edge's cut run with its own router bit
+// (mitcad#2604, step 7).
+mod router_edge_2604_tests;
+// Insert Tip Radius on Turn Threading and the partial-profile depth
+// without a standard; old operations keep their programs (mitcad#3641,
+// GitHub mitcad/Mitcad#1253).
+mod threading_3641_tests;
+// Parts nested on stock sheets, a setup and a PDF page per sheet
+// (mitcad#3362).
+mod nest_3362_tests;
+// What Simulate reads beside the drawn moves: the work offset, each drawn
+// move's source move, the sub-spindle's program moves, a mill's tool
+// stick-out and spindle nose (mitcad#3629, GitHub mitcad/Mitcad#1210).
+mod simulate_readout_3629_tests;
+// Router Edge milling on each nested copy, and parts linked from two
+// projects nested together (mitcad#3698).
+mod nest_3698_tests;
+// 2D Chamfer: a chamfer mill's cone on the top edge, checked against the
+// setup's bodies.
+mod chamfer_2d_tests;
+// More milling tool kinds: kept, put, and refused by the operations
+// that do not use them yet.
+mod milling_tool_kinds_tests;
+// The speeds and feeds calculator: stock material, a tool's speeds per
+// material, and `cam_cutting_calculate`.
+mod cutting_calculator_tests;
+mod playback_tests;
+// A Contour's Entry Positions, lead kinds and Lead-Out (LK5a).
+mod entry_positions_tests;
+mod timeline_tests;

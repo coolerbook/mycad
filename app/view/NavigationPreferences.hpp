@@ -6,6 +6,7 @@
 #include "../framework/TestSync.hpp"
 #include "../framework/UiSizes.hpp"
 #include "../platform/MacDialogs.hpp"
+#include "../platform/PrecisionTouchpad.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -73,6 +74,10 @@ inline QString navigationInputText(const NavigationBinding& binding) {
   // The middle and the right button together (mitcad#3138).
   case NavigationInput::MiddleRightButtons: keys << QObject::tr("Middle + right drag"); break;
   case NavigationInput::MiddleRightTap: keys << QObject::tr("Middle drag after a right tap"); break;
+  // Three fingers slid on a trackpad (mitcad#3398).
+  case NavigationInput::ThreeFingerScroll: keys << QObject::tr("Three-finger scroll"); break;
+  // The left and the right button together (mitcad#3864).
+  case NavigationInput::LeftRightButtons: keys << QObject::tr("Left + right drag"); break;
   }
   return keys.join(QStringLiteral(" + "));
 }
@@ -100,6 +105,29 @@ inline QString navigationPresetTip(NavigationPreset preset) {
   return {};
 }
 
+// A named preset's entry in the Mouse mapping and Start from lists
+// (mitcad#3610, GitHub mitcad/Mitcad#1209): its abbreviation and its pan,
+// orbit and zoom in a few words, so that a preset is recognized by
+// keyboard as well as by its tooltip; the keys as the table names them. A
+// key alone goes with the middle drag, as in the Move without a click
+// scheme's name; the wheel zooms in every preset and is not named.
+inline QString navigationPresetChoiceText(const NavigationPresetSpec& spec) {
+  QString text;
+  switch (spec.preset) {
+  case NavigationPreset::Sw: text = QObject::tr("SW (middle orbits, Ctrl pans, Shift zooms)"); break;
+  case NavigationPreset::I: text = QObject::tr("I (middle pans, Shift orbits, F4 + left orbits)"); break;
+  case NavigationPreset::F: text = QObject::tr("F (middle pans, Shift orbits, Ctrl + Shift zooms)"); break;
+  case NavigationPreset::Fc: text = QObject::tr("FC (middle pans, middle + right orbits)"); break;
+  case NavigationPreset::Bl: text = QObject::tr("BL (middle orbits, Shift pans, Ctrl zooms)"); break;
+  case NavigationPreset::Ca: text = QObject::tr("CA (middle pans, middle + right orbits, right tap zooms)"); break;
+  case NavigationPreset::None: text = QLatin1String(spec.label); break;
+  }
+#ifdef Q_OS_MACOS
+  text.replace(QStringLiteral("Ctrl"), QStringLiteral("Command"));
+#endif
+  return text;
+}
+
 // Pure artwork shared by the Qt guide and its native AppKit image view.
 // The caller supplies font, palette and logical size; no QWidget is drawn.
 inline void paintNavigationGuide(QPainter& p, const QSizeF& size, const NavigationSettings& settings,
@@ -117,12 +145,19 @@ inline void paintNavigationGuide(QPainter& p, const QSizeF& size, const Navigati
                             ? settings.customBindings : navigationBindings(settings.scheme);
   QStringList mouse, scroll;
   QString pointerMove;
+  // The three-finger slide (mitcad#3398) only where it reaches the view
+  // (on Windows from a precision touchpad, mitcad#3624).
+  const bool threeFingers = currentThreeFingerScrollOffer() == ThreeFingerOffer::Offered;
   // A primary mapping for each physical input fits the drawing at every
   // scale. The scrollable table below always lists every modifier binding.
+  // The left and the right button together (mitcad#3864) come after the
+  // single buttons, unassigned unless a Custom table sets them.
   for (const auto input : {NavigationInput::LeftButton, NavigationInput::MiddleButton,
-                           NavigationInput::RightButton, NavigationInput::MiddleRightButtons,
+                           NavigationInput::RightButton, NavigationInput::LeftRightButtons,
+                           NavigationInput::MiddleRightButtons,
                            NavigationInput::MiddleRightTap, NavigationInput::TrackpadScroll,
-                           NavigationInput::PointerMove}) {
+                           NavigationInput::ThreeFingerScroll, NavigationInput::PointerMove}) {
+    if (input == NavigationInput::ThreeFingerScroll && !threeFingers) continue;
     const NavigationBinding* primary = nullptr;
     for (const auto& binding : bindings) {
       if (binding.input != input || binding.action == NavigationAction::None || !navigationBindingAllowed(binding)) continue;
@@ -134,7 +169,8 @@ inline void paintNavigationGuide(QPainter& p, const QSizeF& size, const Navigati
       if (input == NavigationInput::PointerMove) {
         pointerMove = text;
       } else {
-        (input == NavigationInput::TrackpadScroll ? scroll : mouse) << text;
+        (input == NavigationInput::TrackpadScroll || input == NavigationInput::ThreeFingerScroll ? scroll : mouse)
+            << text;
       }
     }
   }
@@ -146,6 +182,11 @@ inline void paintNavigationGuide(QPainter& p, const QSizeF& size, const Navigati
   // (a Custom table with the middle and right button's rows too, mitcad#3138).
   while (mouse.size() > 3) {
     mouse.removeLast();
+  }
+  // So do the trackpad's: a bound three-finger slide (mitcad#3398) takes
+  // the last one.
+  while (scroll.size() > 3) {
+    scroll.removeLast();
   }
   QFont smaller = p.font();
   smaller.setPointSizeF(std::max(8.0 * uiTextScale(), smaller.pointSizeF() - 1.0));
@@ -281,7 +322,8 @@ public:
     m_seed = new QComboBox;
     m_seed->setObjectName(QStringLiteral("navigationStartFrom"));
     // The named presets (mitcad#3138) after the schemes, before Custom, by
-    // their abbreviations, each with a tooltip of what its buttons do.
+    // their abbreviations and a summary of their pan, orbit and zoom
+    // (mitcad#3610), each with a tooltip of what its buttons do.
     bool presetsAdded = false;
     const auto addPresets = [this, &presetsAdded](bool beforeCustom) {
       presetsAdded = true;
@@ -292,9 +334,10 @@ public:
         tip.replace(QStringLiteral("Ctrl"), QStringLiteral("Command")); // as the table names the keys
 #endif
         const int choice = kPresetChoice + int(spec.preset);
-        m_scheme->addItem(QLatin1String(spec.label), choice);
+        const QString text = navigationPresetChoiceText(spec);
+        m_scheme->addItem(text, choice);
         m_scheme->setItemData(m_scheme->count() - 1, tip, Qt::ToolTipRole);
-        m_seed->addItem(QLatin1String(spec.label), choice);
+        m_seed->addItem(text, choice);
         m_seed->setItemData(m_seed->count() - 1, tip, Qt::ToolTipRole);
       }
       if (beforeCustom) m_scheme->insertSeparator(m_scheme->count());
@@ -308,7 +351,27 @@ public:
     m_scheme->setCurrentIndex(m_scheme->findData(choiceOf(settings)));
     m_seed->setCurrentIndex(m_seed->findData(settings.scheme == NavigationScheme::Custom
                                                  ? int(NavigationScheme::MiddlePan) : choiceOf(settings)));
-    top->addRow(tr("Pan, zoom, orbit shortcuts:"), m_scheme);
+    // Mouse mapping (mitcad#3610, GitHub mitcad/Mitcad#1209): the list of
+    // ready-made mappings, the named presets among them, and Custom.
+    m_scheme->setAccessibleName(tr("Mouse mapping"));
+    m_scheme->setToolTip(tr("How the mouse and the trackpad pan, orbit and zoom: a ready-made mapping or Custom"));
+    // Middle click accepts (mitcad#4136, GitHub mitcad/Mitcad#1374): beside
+    // the mapping, as it is about what the middle button does, so that the
+    // page grows no taller (mitcad#1751's limit). Off by default.
+    auto* mappingRow = new QHBoxLayout;
+    mappingRow->addWidget(m_scheme, 1);
+    auto* middleAccepts = new QCheckBox(tr("Middle click accepts"));
+    middleAccepts->setObjectName(QStringLiteral("navigationMiddleClickAccepts"));
+    middleAccepts->setToolTip(tr("A still middle click in the 3D view is OK in a command and Enter in a sketch tool"));
+    middleAccepts->setChecked(m_settings.middleClickAccepts);
+    connect(middleAccepts, &QCheckBox::toggled, this, [this](bool value) {
+      m_settings.middleClickAccepts = value;
+      notify();
+    });
+    mappingRow->addWidget(middleAccepts);
+    auto* mappingLabel = new QLabel(tr("Mouse mapping:"));
+    mappingLabel->setBuddy(m_scheme);
+    top->addRow(mappingLabel, mappingRow);
     auto* seedRow = new QHBoxLayout;
     seedRow->addWidget(m_seed, 1);
     auto* seed = new QPushButton(tr("Start from"));
@@ -603,7 +666,9 @@ private:
     int firstEditable = -1;
     for (int row = 0; row < m_bindings.size(); ++row) {
       const auto& binding = m_bindings[row];
-      if (!navigationBindingAllowed(binding)) continue;
+      if (!navigationBindingAllowed(binding) || m_table->isRowHidden(row)) continue;
+      // A Three-finger scroll row the system keeps (mitcad#3624).
+      if (auto* editor = m_table->cellWidget(row, 1); editor && !editor->isEnabled()) continue;
       if (firstEditable < 0) firstEditable = row;
       if (binding.action != NavigationAction::None) {
         m_table->scrollToItem(m_table->item(row, 0), QAbstractItemView::PositionAtTop);
@@ -739,6 +804,8 @@ private:
                      ? m_settings.customBindings : navigationBindings(m_settings.scheme);
     m_table->setRowCount(0);
     m_table->setRowCount(m_bindings.size());
+    // The Three-finger scroll row's offer (mitcad#3398, mitcad#3624).
+    const ThreeFingerOffer threeFingers = currentThreeFingerScrollOffer();
     for (int row = 0; row < m_bindings.size(); ++row) {
       const auto binding = m_bindings.at(row);
       const bool allowed = navigationBindingAllowed(binding);
@@ -760,8 +827,25 @@ private:
                                : tr("Reserved for selection and component movement"));
       } else if (binding.input == NavigationInput::PointerMove) {
         action->setToolTip(tr("Moves the view while the keys are held and every pointer button is up"));
+      } else if (binding.input == NavigationInput::ThreeFingerScroll &&
+                 threeFingers == ThreeFingerOffer::SystemKeepsIt) {
+        // Windows' own three-finger swipes are on (mitcad#3624): the system
+        // acts on them and the view leaves them, so the row cannot be set.
+        action->setEnabled(false);
+        label->setText(label->text() + tr(" (used by Windows)"));
+        label->setForeground(palette().color(QPalette::Disabled, QPalette::Text));
+        action->setToolTip(tr("Windows keeps three-finger swipes on the touchpad for its own gestures"));
+      } else if (binding.input == NavigationInput::ThreeFingerScroll) {
+        // Shown only where the slide reaches the view (mitcad#3398).
+        action->setToolTip(tr("What three fingers slid on the trackpad do in the view"));
+      } else if (binding.input == NavigationInput::LeftRightButtons) {
+        // Both buttons held together (mitcad#3864): a left drag alone keeps
+        // selecting.
+        action->setToolTip(tr("Hold both buttons and drag; a left drag alone still selects"));
       }
       m_table->setCellWidget(row, 1, action);
+      m_table->setRowHidden(row, binding.input == NavigationInput::ThreeFingerScroll &&
+                                     threeFingers == ThreeFingerOffer::Hidden);
       connect(action, &QComboBox::currentIndexChanged, this, [this, row, action] {
         if (m_settings.scheme != NavigationScheme::Custom) m_settings.customBindings = m_bindings;
         chooseCustom();
@@ -867,10 +951,34 @@ private:
     mode->addItem(tr("Fly"), int(SpaceMouseMode::Fly));
     mode->setCurrentIndex(std::max(0, mode->findData(int(m_settings.spaceMouse.mode))));
     mode->setToolTip(tr("What follows the cap: the model (Object) or the camera (Camera, Fly)"));
-    speedForm->addRow(tr("Navigation mode:"), mode);
+    // What Object mode turns the model about (mitcad#4007): the middle of
+    // what is shown, or the selection. In the Navigation mode's row, so
+    // that the tab grows no taller (mitcad#1751's limit); Camera and Fly
+    // keep their own center, so it waits while they are chosen.
+    auto* orbitCenter = new QComboBox;
+    orbitCenter->setObjectName(QStringLiteral("navigationSpaceMouseOrbitCenter"));
+    orbitCenter->addItem(tr("Model"), int(SpaceMouseOrbitCenter::Model));
+    orbitCenter->addItem(tr("Selection"), int(SpaceMouseOrbitCenter::Selection));
+    orbitCenter->setCurrentIndex(std::max(0, orbitCenter->findData(int(m_settings.spaceMouse.orbitCenter))));
+    orbitCenter->setToolTip(tr("What the model turns about in Object mode: its middle, or the selection"));
+    orbitCenter->setEnabled(m_settings.spaceMouse.mode == SpaceMouseMode::Object);
+    auto* modeRow = new QHBoxLayout;
+    modeRow->addWidget(mode);
+    modeRow->addSpacing(12);
+    auto* orbitCenterLabel = new QLabel(tr("Orbit center:"));
+    orbitCenterLabel->setBuddy(orbitCenter);
+    modeRow->addWidget(orbitCenterLabel);
+    modeRow->addWidget(orbitCenter);
+    modeRow->addStretch(1);
+    speedForm->addRow(tr("Navigation mode:"), modeRow);
     box->addLayout(speedForm);
-    connect(mode, &QComboBox::currentIndexChanged, this, [this, mode] {
+    connect(mode, &QComboBox::currentIndexChanged, this, [this, mode, orbitCenter] {
       m_settings.spaceMouse.mode = static_cast<SpaceMouseMode>(mode->currentData().toInt());
+      orbitCenter->setEnabled(m_settings.spaceMouse.mode == SpaceMouseMode::Object);
+      notify();
+    });
+    connect(orbitCenter, &QComboBox::currentIndexChanged, this, [this, orbitCenter] {
+      m_settings.spaceMouse.orbitCenter = static_cast<SpaceMouseOrbitCenter>(orbitCenter->currentData().toInt());
       notify();
     });
     connect(slider, &QSlider::valueChanged, this, [this, speedValue](int position) {

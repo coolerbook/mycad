@@ -5,6 +5,8 @@
 #include <QString>
 
 #include <algorithm>
+#include <optional>
+#include <string>
 
 #include "mitcad_bridge/lib.h"
 
@@ -90,21 +92,17 @@ void saveProjectFaceOnCreate(bool on) { QSettings().setValue(QLatin1String(kProj
 
 void resetProjectFaceOnCreate() { QSettings().remove(QLatin1String(kProjectFaceSetting)); }
 
-// Hide a sketch when a feature uses it (mitcad#2393).
-namespace {
-
-const char* const kHideUsedSketchesSetting = "sketch/hideUsedSketches";
-
-} // namespace
-
-bool hideUsedSketches() { return QSettings().value(QLatin1String(kHideUsedSketchesSetting), true).toBool(); }
-
-void saveHideUsedSketches(bool on) {
-  QSettings().setValue(QLatin1String(kHideUsedSketchesSetting), on);
-  applyHideUsedSketches();
+// Hide a sketch when a feature uses it (mitcad#2393, mitcad#3414; the
+// setting itself in UsedSketchHiding.cpp).
+void saveUsedSketchHiding(UsedSketchHiding choice) {
+  storeUsedSketchHiding(choice);
+  applyUsedSketchHiding();
 }
 
-void applyHideUsedSketches() { ::mitcad::set_hide_used_sketches(hideUsedSketches()); }
+void applyUsedSketchHiding() {
+  const std::string id = usedSketchHidingId(usedSketchHiding()).toStdString();
+  ::mitcad::set_used_sketch_hiding(id);
+}
 
 // Apply Fit on sketch edit and its zoom (mitcad#3214).
 namespace {
@@ -259,5 +257,76 @@ void resetHidePlanesWhileSketching() {
     emit SketchPreferenceNotifier::instance().hidePlanesChanged(after);
   }
 }
+
+} // namespace mitcad::sketch
+
+// Show sketch points (mitcad#3625).
+namespace mitcad::sketch {
+
+namespace {
+
+const char* const kShowSketchPointsSetting = "sketch/showSketchPoints";
+
+// The palette's Show points since the start, when it was changed: for the
+// session only, in every document window.
+std::optional<bool>& sessionPoints() {
+  static std::optional<bool> points;
+  return points;
+}
+
+} // namespace
+
+bool showSketchPoints() { return QSettings().value(QLatin1String(kShowSketchPointsSetting), false).toBool(); }
+
+void saveShowSketchPoints(bool on) {
+  const bool before = showSketchPoints();
+  QSettings().setValue(QLatin1String(kShowSketchPointsSetting), on);
+  if (on != before) {
+    followShowSketchPoints();
+  }
+}
+
+void followShowSketchPoints() {
+  sessionPoints().reset();
+  emit SketchPreferenceNotifier::instance().sketchPointsChanged(showSketchPoints());
+}
+
+bool sessionShowPoints() { return sessionPoints().value_or(showSketchPoints()); }
+
+void setSessionShowPoints(bool on) { sessionPoints() = on; }
+
+} // namespace mitcad::sketch
+
+// Show Autoselect after sketching (mitcad#3797).
+namespace mitcad::sketch {
+
+namespace {
+
+const char* const kShowAutoselectSetting = "sketch/showAutoselectAfterSketching";
+
+} // namespace
+
+bool showAutoselectAfterSketching() {
+  return QSettings().value(QLatin1String(kShowAutoselectSetting), true).toBool();
+}
+
+void saveShowAutoselectAfterSketching(bool on) {
+  const bool before = showAutoselectAfterSketching();
+  QSettings().setValue(QLatin1String(kShowAutoselectSetting), on);
+  if (on != before) {
+    emit SketchPreferenceNotifier::instance().autoselectChanged(on);
+  }
+}
+
+// Link projected geometry by default (mitcad#3836).
+namespace {
+
+const char* const kLinkProjectedSetting = "sketch/linkProjectedGeometry";
+
+} // namespace
+
+bool linkProjectionsByDefault() { return QSettings().value(QLatin1String(kLinkProjectedSetting), true).toBool(); }
+
+void saveLinkProjectionsByDefault(bool on) { QSettings().setValue(QLatin1String(kLinkProjectedSetting), on); }
 
 } // namespace mitcad::sketch

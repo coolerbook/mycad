@@ -81,6 +81,7 @@
 #include "Print3d.hpp"
 #include "RecentDesigns.hpp"
 #include "RecentEntries.hpp"
+#include "SaveAsMesh.hpp"
 #include "StartPage.hpp"
 #include "mitcad/io/mesh.hpp"
 
@@ -727,6 +728,7 @@ bool MainWindow::openFile(const QString& path, QString& error) {
   case FileKind::Solidcraft:
   case FileKind::Dwg:
   case FileKind::ThreeDm:
+  case FileKind::Sldprt:
     // After the window shows: the import has a progress dialog. (Opened by
     // openPath, it asks its choices, mitcad#507.)
     afterEventWhenIdle(*this, this,
@@ -937,7 +939,7 @@ void MainWindow::closeDocument() {
     return;
   }
   qInfo() << "Document closed";
-  showHint(tr("Create a sketch to start modeling. S searches for commands."));
+  showSketchHint(tr("Create a sketch to start modeling. S searches for commands."));
 }
 
 namespace {
@@ -1297,6 +1299,7 @@ bool MainWindow::importPath(const QString& path, bool interactive, QString* erro
   case FileKind::Solidcraft:
   case FileKind::Dwg:
   case FileKind::ThreeDm:
+  case FileKind::Sldprt:
     // A .sc file of another program is refused before the import starts
     // (mitcad#1622).
     if (fileKind(path) == FileKind::Solidcraft) {
@@ -1894,6 +1897,38 @@ void MainWindow::insertComponent(const QString& given, const QJsonValue& at) {
   // the project (mitcad#2137).
   bool chooseParts = false;
   QString copyFolder;
+  // The file's occurrences, bodies and configuration rows (the `link_parts`
+  // query), read once: for the row a design is linked in (mitcad#2695) and
+  // for Choose parts….
+  const auto linkParts = [this, &absolute, &base] {
+    QJsonObject request{{QStringLiteral("query"), QStringLiteral("link_parts")}, {QStringLiteral("path"), absolute}};
+    if (!base.isEmpty()) {
+      request.insert(QStringLiteral("base"), base);
+    }
+    return queryObject(request);
+  };
+  QJsonObject tree;
+  // The configuration row it is linked in (`config`); empty: none.
+  QString row;
+  // The rows a design linked whole is offered in (mitcad#2695): one with
+  // components, or one with bodies of its own and no components, which then
+  // comes in with options in the row, as a derived part of the file, and
+  // follows the row as a linked subassembly does (mitcad#4254). A design
+  // without bodies or rows: none.
+  QStringList rows;
+  QString defaultRow;
+  bool presets = false; // an open table's rows (mitcad#2691)
+  const auto readRows = [&tree, &rows, &defaultRow, &presets] {
+    if (tree.value(QStringLiteral("occurrences")).toArray().isEmpty() &&
+        tree.value(QStringLiteral("bodies")).toArray().isEmpty()) {
+      return;
+    }
+    for (const QJsonValue& value : tree.value(QStringLiteral("rows")).toArray()) {
+      rows << value.toString();
+    }
+    defaultRow = tree.value(QStringLiteral("default_row")).toString();
+    presets = !tree.value(QStringLiteral("closed")).toBool();
+  };
   if (!base.isEmpty()) {
     QJsonObject check;
     try {
@@ -1911,39 +1946,43 @@ void MainWindow::insertComponent(const QString& given, const QJsonValue& at) {
       if (!choice) {
         return;
       }
-      chooseParts = *choice == OutsideLinkChoice::CopyIntoProjectChooseParts;
-      copyIntoProject = *choice == OutsideLinkChoice::CopyIntoProject || chooseParts;
+      // Chosen parts linked from the copy in the project, or copied with
+      // their features (mitcad#4094).
+      chooseParts = *choice == OutsideLinkChoice::CopyIntoProjectChooseParts ||
+                    *choice == OutsideLinkChoice::CopyChooseParts;
+      copyIntoProject = *choice == OutsideLinkChoice::CopyIntoProject ||
+                        *choice == OutsideLinkChoice::CopyIntoProjectChooseParts;
       linked = copyIntoProject;
+      // The copy linked whole: in one of its rows, as a file in the project
+      // is (mitcad#4254), with the same dialog asking only the row. The
+      // copy supplies later updates; the rows are read from the file asked
+      // for, before anything is copied: the copy is that file's text, with
+      // the same rows, and Cancel leaves no copy behind (as Choose parts…
+      // does, mitcad#2137). Chosen parts offer their rows under their list
+      // (mitcad#3958).
+      if (copyIntoProject && !chooseParts) {
+        try {
+          tree = linkParts();
+          readRows();
+        } catch (const std::exception& e) {
+          qWarning().noquote() << QStringLiteral("Insert Component: the rows not read: %1").arg(errorText(e));
+        }
+        if (!rows.isEmpty()) {
+          const std::optional<InsertLinkChoice> how = askLinked(this, path, rows, defaultRow, presets, true);
+          if (!how) {
+            return;
+          }
+          row = how->row;
+        }
+      }
     }
   }
-  // The file's occurrences, bodies and configuration rows (the `link_parts`
-  // query), read once: for the row a design with components is linked in
-  // (mitcad#2695) and for Choose parts….
-  const auto linkParts = [this, &absolute, &base] {
-    QJsonObject request{{QStringLiteral("query"), QStringLiteral("link_parts")}, {QStringLiteral("path"), absolute}};
-    if (!base.isEmpty()) {
-      request.insert(QStringLiteral("base"), base);
-    }
-    return queryObject(request);
-  };
-  QJsonObject tree;
-  // The configuration row it is linked in (`config`); empty: none.
-  QString row;
   if (!linked) {
     // Not asked yet: a file in the project, or a design not saved. A design
-    // with components and rows is linked whole in one of them.
-    QStringList rows;
-    QString defaultRow;
-    bool presets = false; // an open table's rows (mitcad#2691)
+    // with rows is linked whole in one of them.
     try {
       tree = linkParts();
-      if (!tree.value(QStringLiteral("occurrences")).toArray().isEmpty()) {
-        for (const QJsonValue& value : tree.value(QStringLiteral("rows")).toArray()) {
-          rows << value.toString();
-        }
-        defaultRow = tree.value(QStringLiteral("default_row")).toString();
-        presets = !tree.value(QStringLiteral("closed")).toBool();
-      }
+      readRows();
     } catch (const std::exception& e) {
       // Asked without rows; Choose parts… says why it cannot list the parts.
       qWarning().noquote() << QStringLiteral("Insert Component: the rows not read: %1").arg(errorText(e));
@@ -1952,8 +1991,8 @@ void MainWindow::insertComponent(const QString& given, const QJsonValue& at) {
     if (!how) {
       return;
     }
-    linked = how->how != InsertLink::Copy;
-    chooseParts = how->how == InsertLink::ChooseParts;
+    linked = how->how == InsertLink::Whole || how->how == InsertLink::ChooseParts;
+    chooseParts = how->how == InsertLink::ChooseParts || how->how == InsertLink::CopyChooseParts;
     row = how->row;
   }
   QJsonObject command = cmd("insert_component", {{QStringLiteral("path"), absolute}, {QStringLiteral("link"), *linked}});
@@ -1985,11 +2024,34 @@ void MainWindow::insertComponent(const QString& given, const QJsonValue& at) {
         return;
       }
     }
-    const std::optional<LinkPartsChoice> choice = chooseLinkParts(this, tr("Choose Parts"), tree, false);
+    // A design with rows: the parts linked in one of them, the rows that
+    // change a ticked part offered (the `link_part_rows` query,
+    // mitcad#3958).
+    const LinkPartRowsQuery rowsFor = [this, &absolute, &base](const QJsonObject& parts) {
+      QJsonObject request{{QStringLiteral("query"), QStringLiteral("link_part_rows")},
+                          {QStringLiteral("path"), absolute},
+                          {QStringLiteral("parts"), parts}};
+      if (!base.isEmpty()) {
+        request.insert(QStringLiteral("base"), base);
+      }
+      try {
+        return queryObject(request);
+      } catch (const std::exception& e) {
+        qWarning().noquote() << QStringLiteral("Choose Parts: the rows not read: %1").arg(errorText(e));
+        return QJsonObject();
+      }
+    };
+    // A copy brings the design's whole table of rows: no row to choose
+    // (mitcad#4094).
+    const std::optional<LinkPartsChoice> choice =
+        chooseLinkParts(this, tr("Choose Parts"), tree, false, *linked ? rowsFor : LinkPartRowsQuery());
     if (!choice) {
       return;
     }
     command.insert(QStringLiteral("parts"), choice->parts);
+    if (!choice->row.isEmpty()) {
+      command.insert(QStringLiteral("config"), choice->row);
+    }
   }
   QJsonObject result;
   if (runModelCommand(command, &result)) {
@@ -2000,6 +2062,14 @@ void MainWindow::insertComponent(const QString& given, const QJsonValue& at) {
       }
       qInfo().noquote() << QStringLiteral("Linked parts of %1: %2")
                                .arg(result.value(QStringLiteral("name")).toString(), names.join(QStringLiteral(", ")));
+    }
+    // A copy of chosen parts (mitcad#4094).
+    if (!*linked && chooseParts) {
+      const QJsonObject parts = command.value(QStringLiteral("parts")).toObject();
+      qInfo().noquote() << QStringLiteral("Copied chosen parts of %1: %2 occurrences, %3 root bodies")
+                               .arg(QFileInfo(path).fileName())
+                               .arg(parts.value(QStringLiteral("occurrences")).toArray().size())
+                               .arg(parts.value(QStringLiteral("bodies")).toArray().size());
     }
     for (const QJsonValue& value : result.value(QStringLiteral("copied")).toArray()) {
       const QJsonObject copied = value.toObject();
@@ -2662,6 +2732,15 @@ void MainWindow::exportFileOf(const QString& given, const Selection& items) {
     options.designFolder = documentFolder();
     if (choice->selectedOnly) {
       options.bodies = selected;
+      // Only the occurrences picked (mitcad#4107).
+      const QJsonObject picked = selectionExportOccurrences(items);
+      for (auto body = picked.begin(); body != picked.end(); ++body) {
+        QStringList paths;
+        for (const QJsonValue& path : body.value().toArray()) {
+          paths << path.toString();
+        }
+        options.occurrences.insert(body.key(), paths);
+      }
     }
     web::GltfResult written;
     {
@@ -2694,17 +2773,24 @@ void MainWindow::exportFileOf(const QString& given, const Selection& items) {
     return;
   }
   QJsonObject command;
+  // A sketch's curves as wire geometry in an IGES file (mitcad#3540), in
+  // the unit chosen; construction geometry left out.
+  const bool sketchIges = choice->format == QStringLiteral("iges") && choice->source == QStringLiteral("sketch");
   if (choice->format == QStringLiteral("dxf")) {
     command = cmd("export_sketch", {{QStringLiteral("sketch"), choice->sketch},
                                     {QStringLiteral("path"), choice->path},
                                     {QStringLiteral("units"), choice->dxfUnit},
                                     {QStringLiteral("construction"), choice->dxfConstruction},
                                     {QStringLiteral("points"), choice->dxfPoints}});
+  } else if (sketchIges) {
+    command = cmd("export_sketch", {{QStringLiteral("sketch"), choice->sketch},
+                                    {QStringLiteral("path"), choice->path},
+                                    {QStringLiteral("units"), choice->unit}});
   } else {
     command = cmd("export", {{QStringLiteral("path"), choice->path}, {QStringLiteral("format"), choice->format}});
-    if (choice->selectedOnly) {
-      command.insert(QStringLiteral("bodies"), QJsonArray::fromStringList(selected));
-    } else if (choice->visibleOnly) {
+    // Selected bodies are added at the end, once the coordinates and the
+    // plates are in the command (mitcad#4107).
+    if (!choice->selectedOnly && choice->visibleOnly) {
       // Only the bodies the design shows (mitcad#3191): the hidden ones
       // left out of an STL or a 3MF file.
       command.insert(QStringLiteral("visible"), true);
@@ -2765,6 +2851,18 @@ void MainWindow::exportFileOf(const QString& given, const Selection& items) {
       // components' coordinates (mitcad#19).
       command.insert(QStringLiteral("coordinates"), choice->coordinates);
     }
+    if (choice->selectedOnly) {
+      // Selected bodies (mitcad#2298): each body only where the items were
+      // picked (mitcad#4107), not at every occurrence of its component; on
+      // the print bed the components picked as assembled.
+      QStringList components;
+      for (const SelectionItem& item : items) {
+        if (item.kind == SelectKind::Component) {
+          components << item.occurrence;
+        }
+      }
+      insertSelectedBodies(command, selected, selectionExportOccurrences(items), components);
+    }
   }
   QJsonObject result;
   if (!runCommand(command, &result)) {
@@ -2789,8 +2887,9 @@ void MainWindow::exportFileOf(const QString& given, const Selection& items) {
   }
   QString what = choice->format == QStringLiteral("dxf")
                      ? tr("%1 entities").arg(result.value(QStringLiteral("entities")).toInt())
-                     : tr("%n body(ies)", nullptr,
-                          static_cast<int>(result.value(QStringLiteral("bodies")).toArray().size()));
+                 : sketchIges ? tr("%n curve(s)", nullptr, result.value(QStringLiteral("curves")).toInt())
+                              : tr("%n body(ies)", nullptr,
+                                   static_cast<int>(result.value(QStringLiteral("bodies")).toArray().size()));
   if (choice->format == QStringLiteral("step") || choice->format == QStringLiteral("iges")) {
     what += QStringLiteral(", ") + choice->unit;
   }

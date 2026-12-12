@@ -127,14 +127,19 @@ read-only, without a Finder window. The helper checks the identifier,
 the version and the code signature of the new app. Then it copies
 `Mitcad.app` beside the current installation, into a staging folder.
 
-The helper exchanges the installed bundle and the staged bundle in one
-atomic step on the same filesystem. The old bundle stays in the staging
-folder until the helper detaches the disk image and macOS Launch
-Services accepts the relaunch. If a step fails, the helper reverses the
-exchange and starts the old version again. If the rollback itself fails,
-the log gives the path of the old bundle that the helper kept. If the
-filesystem does not support an atomic exchange, the update fails and the
-installed bundle does not move.
+If you reopen MitCad during the installation, it shows that the update is
+in progress and closes that start. The helper waits for processes using
+the installed bundle to quit. If the bundle stays in use for five minutes,
+the update stops and leaves the installed bundle in place.
+
+The helper detaches the disk image before exchanging the bundles in one
+atomic step on the same filesystem. It keeps the old bundle until macOS
+Launch Services accepts the relaunch. If the relaunch fails, the helper
+reverses the exchange and starts the old version again. If the rollback
+fails, the log gives the path of the old bundle that the helper kept. If
+the filesystem does not support an atomic exchange, the installed bundle
+does not move. An interrupted or failed update is reported on the next
+start, where *Try Again* checks for the update again.
 
 **Announce only:** some installations get the notice without *Install*:
 
@@ -251,6 +256,27 @@ MitCad stores the settings under these keys:
 
 With the setting off, MitCad makes no request at start-up. *Check for
 Updates* still asks when you select it.
+
+The page also has the button *Check for Updates…* (mitcad#3838). It
+makes the same manual check as *Help › Check for Updates…*
+(`UpdateController::checkNow`, with the administrator's switch), on the
+channel the page shows: in the dialog a channel changed and not yet
+accepted is used for that check alone, and nothing is saved by it
+(Cancel keeps the saved settings; only `updates/lastCheck` is written,
+as by any check). In the macOS Settings window the channel is saved as
+it changes anyway. A check or a download under way is shown instead of a
+new check. Preferences stays open, and the page has a notice of its own
+that shows the application's update row as the windows' bars do
+(`UpdateRow::attachNotice`): the progress, up to date, an offer with
+*Install* where the installation can install, a failure. The notice logs
+`Update notice in Preferences (<state>): …`; the button logs
+`Preferences: Check for Updates on the channel <stable|prerelease>`, and
+a check on another channel than the saved one `Update check: on the
+channel <channel>, not the saved one`. A verified update waits while a
+modal dialog is open (Install clicked in the Preferences dialog): the
+row says `MitCad <version> installs once the open dialog is closed.`
+(logged `Update: MitCad <version> installs once the open dialog is
+closed`), and the windows close to install once it has been closed.
 
 An administrator can set update checks to off for every user, for
 example for offline or managed installations. Then MitCad makes no
@@ -852,7 +878,12 @@ the updates offer MitCad 999.0.0 without a request, installable whatever
 the installation, "downloaded" in steps over that time and then neither
 verified nor installed (*MitCad 999.0.0 is downloaded. A test's fake
 update is not installed.*). It answers *Check for Updates* also with
-`MITCAD_NO_UPDATE_CHECK` set, which the tests keep. No environment
+`MITCAD_NO_UPDATE_CHECK` set, which the tests keep. The tests of
+*Check for Updates…* on the Updates page of Preferences
+(`tools/ui-preferences-check-updates-test.sh` and its Windows and macOS
+wrappers, mitcad#3838) unset it, because the switch disables the page's
+Channel choice, and set `updates/automatic=false` in their own settings
+instead: no start-up check, and the fake offer answers the button. No environment
 variable turns it on: only a script the driver runs (`MITCAD_TEST_INPUT`)
 does, and a driver can already do anything a user can; nothing it offers
 is installed.

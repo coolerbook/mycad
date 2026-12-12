@@ -66,3 +66,58 @@ mod view_sketch_follow_tests;
 // A center mark's and a centerline's ends and pattern set by hand, and the
 // drawing's settings for them (mitcad#3466).
 mod center_reach_tests;
+// A title block's {release} field: the release of the version history the
+// saved design is (mitcad#3548).
+mod release_field_3548_tests;
+// A drawing dimension's own texts on lines of their own, on the sheet and
+// in the exported files (mitcad#3664).
+mod dimension_lines_3664_tests;
+
+// A parts list's missing balloons, added once (mitcad#3646).
+mod missing_balloons_3646_tests;
+
+// Base views out of date with what they stand for: new placements, gone
+// ones, Update from Model, the sheets' summaries and review marks in
+// exports (mitcad#3649).
+mod stale_view_3649_tests;
+
+// Default sheet names numbered again in the sheets' order (mitcad#3650).
+mod renumber_sheets_tests;
+// Drawing sheets duplicated, and groups of a sheet's items copied and
+// pasted (mitcad#3651).
+mod duplicate_sheet_tests;
+
+// A view of a linked design's own drawing placed on an assembly sheet
+// (mitcad#3661).
+mod linked_view_tests;
+
+// Edge break symbols (ISO 13715) in the exported files (mitcad#3793).
+mod edge_break_export_tests;
+
+// Copied drawing items pasted into another drawing and another design
+// (mitcad#3893).
+mod paste_elsewhere_3893_tests;
+
+// Import Template…: a title block drawn in a DXF drawing or held in a
+// template file made into a library's template (mitcad#3855).
+mod template_import_3855_tests;
+
+// A dimension's arrows inside or outside, by their room or by choice
+// (mitcad#4120).
+mod arrow_side_4120_tests;
+
+// A drawing's Decimal Separator, point or comma, on the sheet and in its
+// files (mitcad#4118).
+mod decimal_separator_4118_tests;
+
+// Hidden Edges in isometric views, off by default; read off in older
+// design files (mitcad#4116).
+mod isometric_hidden_4116_tests;
+
+// The Decimal Separator in edge break and weld symbols, on the sheet and in
+// the PDF, SVG, DXF and DWG (mitcad#4149).
+mod decimal_separator_4149_tests;
+
+// Export Face as DXF of cylindrical and conical faces laid flat
+// (mitcad#4131).
+mod face_dxf_curved_4131_tests;

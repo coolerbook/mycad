@@ -24,6 +24,7 @@
 #include <QPainter>
 #include <QPalette>
 #include <QPen>
+#include <QPersistentModelIndex>
 #include <QScrollBar>
 #include <QSet>
 #include <QSignalBlocker>
@@ -131,6 +132,12 @@ TimelineHistoryList::TimelineHistoryList(TimelineWidget& owner) : QTreeWidget(&o
     viewport()->update();
     TestSync::singleShot(0, &m_owner, [owner = &m_owner] { owner->logLayout(); });
   });
+  // The rows' height as Preferences › Display › History list row spacing
+  // has it (mitcad#4121), every window's list at once on a change.
+  m_spacing = historyRowSpacing();
+  browserRows::setSpacing(m_delegate, m_spacing);
+  connect(&BrowserPreferencesNotifier::instance(), &BrowserPreferencesNotifier::historyRowSpacingChanged, this,
+          [this] { setRowSpacing(historyRowSpacing()); });
   // A name typed into a row's editor: the feature renamed as the strip's
   // editor does (after the edit has ended: the rows are made again).
   connect(this, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem* row, int column) {
@@ -245,7 +252,8 @@ void TimelineHistoryList::rebuild() {
     if (!feature.suppressedWhen.isEmpty()) {
       row->setData(0, browserRows::kBindingsRole, 1);
     }
-    if (const int colour = m_owner.itemColour(i); colour >= 0) {
+    // No bar while None is chosen in Component colors (mitcad#4122).
+    if (const int colour = m_owner.itemColour(i); colour >= 0 && componentColorsShown()) {
       row->setData(0, browserRows::kComponentColorRole,
                    QVariant::fromValue(componentColor(colour, isDarkPalette(palette()))));
     }
@@ -464,8 +472,43 @@ int TimelineHistoryList::contentHeight() const {
     const QTreeWidgetItem* top = topLevelItem(t);
     rows += 1 + (top->isExpanded() ? top->childCount() : 0);
   }
-  const int row = std::max(sizeHintForRow(0), fontMetrics().height() + 8);
+  // Standard as it always was; Compact and Comfortable (mitcad#4121) the
+  // rows' own height, which keeps the icon and the name whole.
+  const int hinted = sizeHintForRow(0);
+  const int row = m_spacing == BrowserRowSpacing::Standard || hinted <= 0
+                      ? std::max(hinted, fontMetrics().height() + 8)
+                      : hinted;
   return std::max(1, rows) * row + 2 * frameWidth() + 4;
+}
+
+void TimelineHistoryList::setRowSpacing(BrowserRowSpacing spacing) {
+  if (spacing == m_spacing) {
+    return;
+  }
+  m_spacing = spacing;
+  // The row at the top of a scrolled list stays at the top (scrolled per
+  // pixel, the same scroll value would show other rows); the selection,
+  // the current row and the groups' folding are the items' own and stay.
+  const QPersistentModelIndex top =
+      verticalScrollBar()->value() > 0 ? QPersistentModelIndex(indexAt(QPoint(1, 1))) : QPersistentModelIndex();
+  browserRows::setSpacing(m_delegate, spacing);
+  doItemsLayout();
+  if (top.isValid()) {
+    scrollTo(top, QAbstractItemView::PositionAtTop);
+  }
+  viewport()->update();
+  updateGeometry();
+  // The card's height for the rows, and the places logged again.
+  emit m_owner.listHeightChanged();
+  TestSync::singleShot(0, &m_owner, [owner = &m_owner] { owner->logLayout(); });
+}
+
+int TimelineHistoryList::shownRowHeight() const {
+  if (topLevelItemCount() == 0) {
+    return 0;
+  }
+  const int laid = rowHeight(indexFromItem(topLevelItem(0), 0));
+  return laid > 0 ? laid : std::max(0, sizeHintForRow(0));
 }
 
 QTreeWidgetItem* TimelineHistoryList::lastShownRow() const {
@@ -594,6 +637,13 @@ QStringList TimelineHistoryList::layoutLines() const {
     const QPoint host = place(at);
     lines << QStringLiteral("%1 at %2,%3").arg(what).arg(host.x()).arg(host.y());
   };
+  // The rows' spacing and the height it gives them (mitcad#4121), as the
+  // Browser logs its own.
+  if (const int height = shownRowHeight(); height > 0) {
+    lines << QStringLiteral("History list row spacing %1: rows %2 px high")
+                 .arg(browserRowSpacingId(m_spacing))
+                 .arg(height);
+  }
   for (QTreeWidgetItemIterator it(const_cast<TimelineHistoryList*>(this)); *it != nullptr; ++it) {
     QTreeWidgetItem* row = *it;
     if (row->parent() != nullptr && !row->parent()->isExpanded()) {
@@ -631,6 +681,15 @@ QStringList TimelineHistoryList::layoutLines() const {
   const QRect handle = markerHandle();
   if (shown.contains(QPoint(shown.center().x(), handle.center().y()))) {
     line(QStringLiteral("History marker"), handle.center());
+  }
+  // Where the rows are scrolled to, and a place just inside each edge,
+  // where a drag scrolls them (mitcad#3842: the edges still scroll while
+  // the Floating left column is held).
+  const QScrollBar* bar = verticalScrollBar();
+  lines << QStringLiteral("History list scroll %1 of %2").arg(bar->value()).arg(bar->maximum());
+  if (shown.height() > 8) {
+    line(QStringLiteral("History list top edge"), QPoint(shown.center().x(), shown.top() + 2));
+    line(QStringLiteral("History list bottom edge"), QPoint(shown.center().x(), shown.bottom() - 2));
   }
   return lines;
 }
@@ -736,8 +795,15 @@ void TimelineHistoryList::mousePressEvent(QMouseEvent* event) {
   if (onMarker(at)) {
     m_dragMarker = true;
     m_dragPosition = m_owner.markerPosition();
+    m_dragMoves = 0;
+    m_dragTurns = 0;
+    m_dragDirection = 0;
     setCursor(Qt::SizeVerCursor);
     emit m_owner.markerDragStarted();
+    // The list's place held until the drag ends (mitcad#3799): the rows
+    // the rollback adds to or takes from the Browser do not move the list
+    // under the pointer.
+    emit m_owner.listMarkerHeld(true);
     return;
   }
   QTreeWidgetItem* row = itemAt(at);
@@ -786,8 +852,17 @@ void TimelineHistoryList::mouseMoveEvent(QMouseEvent* event) {
   if (m_dragMarker) {
     const int position = nearestBoundary(at.y());
     if (position >= 0 && position != m_dragPosition) {
+      // A boundary against the drag's direction so far: the list moved
+      // under a pointer that went on (mitcad#3842, GitHub mitcad/Mitcad#1310).
+      const int direction = position > m_dragPosition ? 1 : -1;
+      if (m_dragDirection != 0 && direction != m_dragDirection) {
+        ++m_dragTurns;
+      }
+      m_dragDirection = direction;
+      ++m_dragMoves;
       m_dragPosition = position;
       viewport()->update();
+      qDebug().noquote() << QStringLiteral("History marker dragged to %1").arg(position);
       emit m_owner.markerDragged(position);
     }
     return;
@@ -833,7 +908,9 @@ void TimelineHistoryList::mouseReleaseEvent(QMouseEvent* event) {
   if (m_dragMarker) {
     m_dragMarker = false;
     viewport()->update();
+    logMarkerDragEnd(QStringLiteral("released"));
     emit m_owner.markerDragFinished(m_dragPosition);
+    emit m_owner.listMarkerHeld(false);
     return;
   }
   const int pressed = m_press;
@@ -996,8 +1073,18 @@ void TimelineHistoryList::endGestures() {
   endItemGesture();
   if (m_dragMarker) {
     m_dragMarker = false;
+    logMarkerDragEnd(QStringLiteral("interrupted"));
     emit m_owner.markerDragFinished(m_dragPosition);
+    emit m_owner.listMarkerHeld(false);
   }
+}
+
+void TimelineHistoryList::logMarkerDragEnd(const QString& how) const {
+  qDebug().noquote() << QStringLiteral("History marker drag %1 at %2: %3 boundaries, %4 back")
+                            .arg(how)
+                            .arg(m_dragPosition)
+                            .arg(m_dragMoves)
+                            .arg(m_dragTurns);
 }
 
 bool TimelineHistoryList::event(QEvent* event) {
@@ -1010,6 +1097,14 @@ bool TimelineHistoryList::event(QEvent* event) {
   // it the release: the marker stays where it was dragged to, as the
   // strip's.
   if (event->type() == QEvent::WindowBlocked) {
+    endGestures();
+  }
+  // Hidden while the marker is dragged (its place taken by a sketch's items
+  // that a command opened): the release will not come to it. The drag ends
+  // there as by a modal dialog, and the window's held column with it
+  // (mitcad#3799).
+  if (event->type() == QEvent::Hide && m_dragMarker) {
+    unsetCursor();
     endGestures();
   }
   return QTreeWidget::event(event);

@@ -275,11 +275,23 @@ pub fn export_script<K: Kernel>(
     // With the decimal places of sketch lengths the units have of their own
     // (mitcad#3401).
     let decimals = doc.saved_sketch_length_decimals();
+    // With the trailing zeros and the angles' places when not as before
+    // (mitcad#3618).
+    let mut units = json!({"cmd": "set_units", "length": length.symbol()});
     if !decimals.is_empty() {
-        script.push(json!({"cmd": "set_units", "length": length.symbol(),
-                           "sketch_length_decimals": decimals}));
-    } else if length.symbol() != "mm" {
-        script.push(json!({"cmd": "set_units", "length": length.symbol()}));
+        units["sketch_length_decimals"] = json!(decimals);
+    }
+    if doc.sketch_length_trim() {
+        units["sketch_length_trim"] = json!(true);
+    }
+    if doc.sketch_angle_decimals() != 4 {
+        units["sketch_angle_decimals"] = json!(doc.sketch_angle_decimals());
+    }
+    if doc.sketch_angle_trim() {
+        units["sketch_angle_trim"] = json!(true);
+    }
+    if units.as_object().is_some_and(|fields| fields.len() > 2) || length.symbol() != "mm" {
+        script.push(units);
     }
     // How the design shows lengths (mitcad#3252), when not as decimals.
     if !doc.length_display().is_decimal() {
@@ -464,6 +476,23 @@ pub fn export_script<K: Kernel>(
         {
             script.push(json!({"cmd": "set_component_color",
                                "component": c.uid.to_string(), "color": color}));
+        }
+    }
+    // Names given by text formulas (mitcad#3861), once every parameter they
+    // may read is there.
+    let formulas = doc.name_formulas();
+    for (uid, formula) in &formulas.components {
+        if uid.is_root() || placing.made.contains(uid) {
+            script.push(
+                json!({"cmd": "rename_component", "component": uid.to_string(),
+                               "formula": formula}),
+            );
+        }
+    }
+    for (uid, formula) in &formulas.bodies {
+        if kept.contains(&uid.feature) {
+            script.push(json!({"cmd": "rename_body", "uid": uid.to_string(),
+                               "formula": formula}));
         }
     }
     if assembly.active != active {

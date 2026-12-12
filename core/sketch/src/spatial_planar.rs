@@ -488,6 +488,8 @@ impl SpatialSketchDef {
         }
         let entities = self.planar_entities();
         let index = EntityIndex::new(&entities);
+        // A size increment's dimension (mitcad#3525).
+        let dimensions = self.planar_dimensions();
         let mut bindings = Vec::new();
         for pattern in &records.patterns {
             let mut values = Vec::new();
@@ -497,7 +499,12 @@ impl SpatialSketchDef {
                     .map_err(|e| said_after("", &format!("{} ", pattern.id), &e))?;
                 values.push(v);
             }
-            bindings.extend(pattern.bindings(&values, &index));
+            if let (Some(k), Some(step)) = (pattern.size_dimension(), values.get(2))
+                && let Some(base) = dimensions.iter().find(|d| d.id == k).and_then(|d| d.value)
+            {
+                pattern.check_increment(value(base)?, *step)?;
+            }
+            bindings.extend(pattern.bindings(&values, &index, &dimensions));
         }
         let patterns = bindings.len();
         let constraints = self.planar_constraints();
@@ -506,7 +513,6 @@ impl SpatialSketchDef {
             &entities,
             &constraints,
         ));
-        let dimensions = self.planar_dimensions();
         let (anchors, left_out) = crate::offset::independent(
             &records.offsets,
             &entities,
@@ -758,6 +764,13 @@ fn projection_of(source: &SpatialSource, entities: Vec<Ref>) -> Option<Projectio
         SpatialSource::Face { body, face, link } => (
             ProjectionSource::Topo(TopoName::Face((**face).clone())),
             Some(*body),
+            link.clone(),
+        ),
+        // A construction point (mitcad#3953): projected as a planar
+        // sketch projects one (mitcad#3238).
+        SpatialSource::Datum { feature, link } => (
+            ProjectionSource::Datum(crate::datum_project::DatumSource::Feature(*feature)),
+            None,
             link.clone(),
         ),
     };
@@ -1328,7 +1341,7 @@ fn flatten<P: Clone>(
             }
             SpatialConstraintKind::Perpendicular { a, b } => {
                 if lines(def, &[*a, *b]) {
-                    ConstraintKind::Perpendicular { a: *a, b: *b }
+                    ConstraintKind::perpendicular(*a, *b)
                 } else {
                     flat.dropped.push(c.id);
                     continue;

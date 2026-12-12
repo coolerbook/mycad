@@ -27,7 +27,9 @@ namespace mitcad::geometry::detail {
 //     the wall, cut off the body before the offset (its faces stay solid);
 //   - a curved or tapered part thinner than twice the wall (a kept face
 //     near enough to another across the body under at least half of it, and
-//     the faces it turns away from convexly), taken away before the offset
+//     the faces no wider than twice the wall it turns away from convexly: a
+//     fin's top and ends, a modelled thread's crests and flanks, not the
+//     body's faces beyond them, mitcad#2968), taken away before the offset
 //     with the faces round it extended over its root (mitcad#1237); where
 //     no face round it can be extended so (a fin whose ends continue the
 //     body's sides) and the offset fails, cut off at its root by the
@@ -53,6 +55,20 @@ namespace mitcad::geometry::detail {
 // or a crash inside it, counts as that offset failing: the next of the steps
 // above is tried (mitcad#2968).
 //
+// Where no cavity comes of those steps, the body's cuts along cylinders (a
+// bore, a blind hole with a flat floor, a notch: faces on one cylinder with
+// the material outside it, at least half round) are filled, and the cavity
+// is that of the filled body less each cut's cylinder grown by the wall (its
+// floors moved out by the wall; with rounded joins their rims rounded):
+// exactly the wall the body's own offset would give, without the geometry
+// kernel having to intersect a cut's offset with the offsets of faces it
+// shares no edge with (a hole biting into a pad beside it, a notch next to a
+// corner, a bore passing near a face: their offsets cross away from any
+// common edge, mitcad#2968). Only cuts the filled body less their cylinders
+// (running past the body where no floor closes them) gives back exactly are
+// filled; the faces of the grown cylinders are named as the inside of the
+// wall of the cut's faces.
+//
 // Returns null when the geometry kernel cannot build the cavity; throws
 // std::runtime_error when the wall fits under no face (the cavity hollows
 // nothing and the body has no point further than twice the wall from every
@@ -72,7 +88,10 @@ ShapePtr shell_by_cavity(const std::string& feature, const Shape& body, const st
 // inside thickness, mitcad#2443) is measured against that thickness, every
 // other face against `thickness` (mitcad#2698: a flange's side whose
 // inside a thicker wall of the flange's top fills is not thinner than that
-// wall, but left solid).
+// wall). Faces whose part is no more than the walls asked for, ending on an
+// opening, are not named (mitcad#3891): a face whose wall reaches exactly to
+// a removed face, and a face whose inside would lie within such a wall (the
+// flange's side under a flange top whose wall is the flange's height).
 void note_missing_walls(const std::string& feature, const Shape& body, const std::set<int>& removed,
                         double thickness, Shape& result, const std::map<int, double>& own = {});
 
@@ -93,15 +112,39 @@ struct WallThroughOpening {
 std::optional<WallThroughOpening> wall_through_opening(const Shape& body, int face, const std::set<int>& removed,
                                                        double wall);
 
-// Whether the faces of the geometry kernel's closed offset `offset` (one
-// shell) cross each other in several places (mitcad#2968): made into
+// Refusal with the source faces as places if the faces of the geometry
+// kernel's closed inward offset (one shell) cross each other in several places
+// (mitcad#2968): made into
 // volumes where they cross, they make at least three, which together hold
 // other than the offset's own volume (which counts the overlaps against it).
 // A single fold (a rounding's offset where it vanishes) is left alone. The kernel's
 // offset of a drum with a ring of radial bores nearer to each other than
 // twice the wall comes out so (a tube of wall round each bore, the tubes
 // crossing), valid by the shape check, and a shell made of it is wrong.
-bool offset_crosses_itself(const TopoDS_Shape& offset);
+// Empty where no fault is found or the kernel cannot tell.
+std::string offset_crossing_error(const std::string& feature, const Shape& offset);
+
+// Refusal with the source faces as places if the kernel's wall of the body
+// (inside, `thickness` thick, the faces `removed` open) has an inside that
+// crosses itself (mitcad#2968): where a kept face has another face across
+// the material nearer than twice the wall, the point halfway between them is
+// nearer than the wall to both and belongs to the wall once: a wall that
+// leaves it out, or encloses it twice (the walls of holes nearer to each
+// other than twice the wall, each its own tube, the tubes crossing: the
+// overlap inside both tubes, which a point classification takes as inside
+// the wall and the volume counts twice), is wrong. Cheap: rays from each
+// kept face's samples into the material, and at most a few hundred of those
+// points counted (how many times the wall's faces wind round each, along a
+// ray). Empty where no fault is found or the kernel cannot tell.
+std::string open_wall_crossing_error(const Shape& body, const std::set<int>& removed, double thickness,
+                                    const TopoDS_Shape& wall);
+
+// Whether the geometry kernel's inward offset of a body (the inside of a
+// closed shell's wall) meets the body's own faces anywhere (mitcad#2968): the
+// kernel's offset of a block with a hole biting into a pad on its top came
+// back valid by the shape check but without the hole's wall, the hole
+// running through the void. False where the kernel cannot tell.
+bool offset_meets_body(const TopoDS_Shape& body, const TopoDS_Shape& offset);
 
 // Whether MITCAD_SHELL_TRACE is set (mitcad#2050): the shell then writes to
 // stderr why the geometry kernel's offset failed and where the cavity
@@ -129,5 +172,17 @@ bool wall_thinner(double distance, double wall);
 // many more (up to six) as the shortfall needs to show (mitcad#3070: never
 // "(0.00 mm less)").
 std::string thinning_amounts(double thinnest, double shortfall);
+
+// The refusal in words of a wall `thickness` thick (the largest where faces
+// have their own) that holds a point under a removed face farther than that
+// from every face kept (mitcad#4257): the wall lies within its thickness of
+// the faces kept, so such a point belongs to the opening or the hollow, never
+// to the wall. The geometry kernel's wall of a prism whose side is a surface
+// of extrusion, notched at its removed top, came back valid with the top
+// rebuilt across the opening and no inside wall along the notch. The points:
+// a grid over each removed face, a quarter of the thickness inside the body.
+// Empty where no such point is found.
+std::string closed_opening_error(const Shape& body, const std::set<int>& removed, double thickness,
+                                 const TopoDS_Shape& wall);
 
 } // namespace mitcad::geometry::detail

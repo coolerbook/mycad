@@ -526,6 +526,9 @@ pub(super) struct Units {
     /// the unit after them and without a leading zero. The model's own
     /// annotations keep ISO 129-1.
     standard: mitcad_model_drawing::Standard,
+    /// A drawing's decimal separator (mitcad#4118): its values written
+    /// with a point or a comma. The model's own annotations keep a point.
+    separator: mitcad_model_drawing::DecimalSeparator,
 }
 
 impl Units {
@@ -534,6 +537,7 @@ impl Units {
         symbol: "mm",
         millimetres: 1.0,
         standard: mitcad_model_drawing::Standard::Iso,
+        separator: mitcad_model_drawing::DecimalSeparator::Point,
     };
 
     /// A unit by its symbol and its millimetres (a drawing sheet's).
@@ -542,15 +546,18 @@ impl Units {
             symbol,
             millimetres,
             standard: mitcad_model_drawing::Standard::Iso,
+            separator: mitcad_model_drawing::DecimalSeparator::Point,
         }
     }
 
-    /// A drawing sheet's unit with its drawing's standard (mitcad#2047).
+    /// A drawing sheet's unit with its drawing's standard (mitcad#2047)
+    /// and decimal separator (mitcad#4118).
     pub(super) fn of_sheet(units: mitcad_model_drawing::Units) -> Self {
         Self {
             symbol: units.symbol,
             millimetres: units.mm,
             standard: units.standard,
+            separator: units.separator,
         }
     }
 
@@ -571,6 +578,7 @@ impl Units {
                 1.0
             },
             standard: self.standard,
+            separator: self.separator,
         }
     }
 }
@@ -589,18 +597,27 @@ pub(super) fn value_text(
     let mut annotation = Annotation::new("", kind, "#000000", MeasurePick::default());
     annotation.format = format.clone();
     annotation.tolerance = tolerance.cloned();
-    let label = dimension_label(&annotation, value, units);
-    (
-        mitcad_model_drawing::annotate::ValueText {
-            text: label.text,
-            main: label.main,
-            upper: label.upper,
-            lower: label.lower,
-            brackets: label.brackets,
-            after: label.after,
-        },
-        label.warning,
-    )
+    // A drawing's dimension keeps its own texts' line breaks (mitcad#3664):
+    // the sheet writes it on several lines.
+    let label = dimension_label_with(&annotation, value, units, true);
+    let mut words = mitcad_model_drawing::annotate::ValueText {
+        text: label.text,
+        main: label.main,
+        upper: label.upper,
+        lower: label.lower,
+        brackets: label.brackets,
+        after: label.after,
+    };
+    if words.main.contains('\n') || words.after.contains('\n') {
+        // Its words line by line, as the sheet writes them.
+        words.text = words
+            .lines()
+            .iter()
+            .map(|l| l.text.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+    }
+    (words, label.warning)
 }
 
 /// A feature control frame's cells (the symbol's text first) and all of
@@ -1030,6 +1047,7 @@ impl<K: Kernel> AnnotationsOps<K> for Document<K> {
             symbol: unit.symbol(),
             millimetres: unit.millimetres(),
             standard: mitcad_model_drawing::Standard::Iso,
+            separator: mitcad_model_drawing::DecimalSeparator::Point,
         };
         // Each uses at most two keys, its picks' and its plane's pick's
         // (mitcad#758); all of them stay measured.
@@ -1319,6 +1337,7 @@ impl<K: Kernel> AnnotationsLocal<K> for Document<K> {
             symbol: unit_of.symbol(),
             millimetres: unit_of.millimetres(),
             standard: mitcad_model_drawing::Standard::Iso,
+            separator: mitcad_model_drawing::DecimalSeparator::Point,
         };
         let taken = match shape {
             Shape::Ends(_) => self.laid_out(units, false, None).1,
@@ -2988,9 +3007,44 @@ fn joined(before: &str, rest: &str) -> String {
     }
 }
 
+/// `before` and `rest` as [`joined`], on lines of their own when `before`
+/// ends with a line break (mitcad#3664).
+fn joined_keeping_break(before: &str, rest: &str) -> String {
+    let spaces = |c: char| c.is_whitespace() && c != '\n' && c != '\r';
+    if !before.trim_end_matches(spaces).ends_with(['\n', '\r']) {
+        return joined(before, rest);
+    }
+    match (before.trim(), rest) {
+        ("", rest) => rest.to_owned(),
+        (before, "") => before.to_owned(),
+        (before, rest) => format!("{before}\n{rest}"),
+    }
+}
+
+/// A text after a value trimmed, a line break at its start kept
+/// (mitcad#3664): its lines then stand below the value's.
+fn after_keeping_break(after: &str) -> String {
+    let spaces = |c: char| c.is_whitespace() && c != '\n' && c != '\r';
+    let trimmed = after.trim();
+    if !trimmed.is_empty() && after.trim_start_matches(spaces).starts_with(['\n', '\r']) {
+        format!("\n{trimmed}")
+    } else {
+        trimmed.to_owned()
+    }
+}
+
 /// A dimension's value (mm or radians) in words, in the document's length
 /// unit (none written for millimetres) or degrees.
 fn dimension_label(annotation: &Annotation, value: f64, units: Units) -> Label {
+    dimension_label_with(annotation, value, units, false)
+}
+
+/// [`dimension_label`], with `breaks` the line break at the end of its
+/// text before and at the start of its text after kept (a drawing's
+/// dimension's, mitcad#3664: its texts on lines of their own above and
+/// below the value); without, they are trimmed, as the 3D view's
+/// annotations have them. Breaks inside its texts are kept either way.
+fn dimension_label_with(annotation: &Annotation, value: f64, units: Units, breaks: bool) -> Label {
     let format = &annotation.format;
     let angle = annotation.kind.is_angle();
     let millimetres = if units.millimetres > 0.0 {
@@ -3009,12 +3063,15 @@ fn dimension_label(annotation: &Annotation, value: f64, units: Units) -> Label {
     // A drawing to ASME in inches (mitcad#2047): no unit after the values
     // (the title block names it) and no zero before their decimal point.
     let asme = !angle && units.asme_inches();
+    // Every number written with the drawing's decimal separator
+    // (mitcad#4118); the texts typed around it as typed.
     let lead = |text: String| {
-        if asme {
+        let text = if asme {
             mitcad_model_drawing::without_leading_zero(&text)
         } else {
             text
-        }
+        };
+        units.separator.write(&text)
     };
     let unit_text = if angle {
         "°".to_owned()
@@ -3128,8 +3185,13 @@ fn dimension_label(annotation: &Annotation, value: f64, units: Units) -> Label {
             }
         }
     }
-    label.main = joined(&format.before, &label.main);
-    format.after.trim().clone_into(&mut label.after);
+    if breaks {
+        label.main = joined_keeping_break(&format.before, &label.main);
+        label.after = after_keeping_break(&format.after);
+    } else {
+        label.main = joined(&format.before, &label.main);
+        format.after.trim().clone_into(&mut label.after);
+    }
     let stack = match (&label.upper, &label.lower) {
         (Some(upper), Some(lower)) => {
             let pair = format!("{upper}/{lower}");
@@ -3187,10 +3249,13 @@ fn frame_label(frame: &GeometricTolerance, units: Units, datums: &[&str]) -> Lab
     } else {
         1.0
     };
+    // With a drawing's decimal separator (mitcad#4118).
     let mut tolerance = format!(
         "{}{}",
         if frame.diameter { "Ø" } else { "" },
-        fixed(frame.value / per, None, DEVIATION_DECIMALS)
+        units
+            .separator
+            .write(&fixed(frame.value / per, None, DEVIATION_DECIMALS))
     );
     if let Some(modifier) = frame.modifier {
         tolerance.push(' ');
@@ -3324,6 +3389,7 @@ mod tests {
             symbol: "cm",
             millimetres: 10.0,
             standard: mitcad_model_drawing::Standard::Iso,
+            separator: mitcad_model_drawing::DecimalSeparator::Point,
         };
         assert_eq!(dimension_label(&r, 25.0, cm).text, "R2.5 cm");
         // Angles in degrees.
@@ -3415,6 +3481,7 @@ mod tests {
             symbol: "in",
             millimetres: 25.4,
             standard: mitcad_model_drawing::Standard::Iso,
+            separator: mitcad_model_drawing::DecimalSeparator::Point,
         };
         let label = dimension_label(&inch_hole, 10.0, inches);
         assert_eq!(label.text, "Ø0.394 in H7");
@@ -3461,6 +3528,7 @@ mod tests {
             symbol: "in",
             millimetres: 25.4,
             standard: mitcad_model_drawing::Standard::Iso,
+            separator: mitcad_model_drawing::DecimalSeparator::Point,
         };
         let label = frame_label(&frame, inches, &["A"]);
         assert_eq!(label.text, "⌖ | Ø0.01 Ⓜ | A | C");
@@ -3470,11 +3538,77 @@ mod tests {
             symbol: "mm",
             millimetres: 1.0,
             standard: mitcad_model_drawing::Standard::Iso,
+            separator: mitcad_model_drawing::DecimalSeparator::Point,
         };
         assert_eq!(
             frame_label(&frame, millimetres, &["A", "C"]).tolerance,
             "Ø0.254 Ⓜ"
         );
+    }
+
+    /// A drawing's Decimal Separator, Comma (mitcad#4118): every number of
+    /// a dimension (its value, a symmetric tolerance, deviations, limits,
+    /// an angle, a frame's zone) with a comma; its own texts as typed.
+    #[test]
+    fn a_drawing_with_a_decimal_comma_writes_its_numbers_with_it() {
+        let comma = Units {
+            separator: mitcad_model_drawing::DecimalSeparator::Comma,
+            ..Units::MM
+        };
+        let mut d = dimension(MeasureKind::Distance);
+        d.tolerance = Some(Tolerance::Symmetric { value: 0.05 });
+        let label = dimension_label(&d, 12.5, comma);
+        assert_eq!(label.text, "12,5 ±0,05");
+        assert_eq!(label.tolerance, "±0,05");
+        // A point drawing as before.
+        assert_eq!(dimension_label(&d, 12.5, Units::MM).text, "12.5 ±0.05");
+        d.tolerance = Some(Tolerance::Deviations {
+            upper: 0.1,
+            lower: -0.05,
+        });
+        let label = dimension_label(&d, 12.5, comma);
+        assert_eq!(label.upper.as_deref(), Some("+0,10"));
+        assert_eq!(label.lower.as_deref(), Some("-0,05"));
+        assert_eq!(label.text, "12,5 +0,10/-0,05");
+        d.tolerance = Some(Tolerance::Limits {
+            upper: 0.1,
+            lower: -0.1,
+        });
+        assert_eq!(dimension_label(&d, 10.0, comma).text, "10,1/9,9");
+        // Its own texts before and after, typed with points, stay.
+        d.tolerance = None;
+        d.format.before = "2 x 1.5".to_owned();
+        d.format.after = "REF. 0.5".to_owned();
+        d.format.decimals = Some(2);
+        assert_eq!(
+            dimension_label(&d, 12.5, comma).text,
+            "2 x 1.5 12,50 REF. 0.5"
+        );
+        // An angle in degrees.
+        let mut a = dimension(MeasureKind::Angle);
+        a.tolerance = Some(Tolerance::Symmetric { value: 0.5 });
+        assert_eq!(
+            dimension_label(&a, 22.5_f64.to_radians(), comma).text,
+            "22,5° ±0,5°"
+        );
+        // A feature control frame's zone.
+        let frame = GeometricTolerance {
+            characteristic: mitcad_model::Characteristic::Position,
+            value: 0.05,
+            diameter: true,
+            modifier: None,
+            datums: vec!["A".to_owned()],
+        };
+        assert_eq!(frame_label(&frame, comma, &["A"]).tolerance, "Ø0,05");
+        // The value text a drawing's view writes, one engine with these.
+        let (words, _) = value_text(
+            MeasureKind::Distance,
+            &AnnotationFormat::default(),
+            Some(&Tolerance::Symmetric { value: 0.05 }),
+            12.5,
+            comma,
+        );
+        assert_eq!(words.text, "12,5 ±0,05");
     }
 
     #[test]
@@ -3996,5 +4130,68 @@ mod tests {
             value: 0.002 * 25.4,
         };
         assert_eq!(words(asme, 1.5 * 25.4, Some(symmetric)).text, "1.5 ±.002");
+    }
+
+    /// A drawing's dimension keeps its own texts' line breaks (mitcad#3664,
+    /// GitHub #1249): `2x` before the value, a line break and `THRU ALL`
+    /// after it put `THRU ALL` on a line of its own; a line break at the end
+    /// of the text before puts that text above; Replace Value keeps its
+    /// own. The 3D view's annotations write them on one line as before.
+    #[test]
+    fn a_drawing_dimension_keeps_the_line_breaks_of_its_own_texts() {
+        use mitcad_model_drawing::{Standard, Units as Sheet};
+        let asme = Units::of_sheet(Sheet::by_symbol("in").unwrap().under(Standard::Asme));
+        let edited = |edit: Value| {
+            let edit: FormatEdit = serde_json::from_value(edit).unwrap();
+            let mut format = AnnotationFormat::default();
+            edit.apply(&mut format);
+            format
+        };
+        // The reporter's case: a hole of .5 in.
+        let format = edited(json!({"before": "2x", "after": "\nTHRU ALL"}));
+        let (words, _) = value_text(MeasureKind::Diameter, &format, None, 12.7, asme);
+        assert_eq!(words.main, "2x Ø.5");
+        assert_eq!(words.after, "\nTHRU ALL");
+        assert_eq!(words.text, "2x Ø.5\nTHRU ALL");
+        // Its value follows the hole while Replace Value is clear.
+        let (words, _) = value_text(MeasureKind::Diameter, &format, None, 25.4, asme);
+        assert_eq!(words.text, "2x Ø1\nTHRU ALL");
+        // A break at the end of the text before, a tolerance on the
+        // value's line.
+        let format = edited(json!({"before": " TYP \n", "after": " \n THRU ALL "}));
+        let symmetric = Tolerance::Symmetric { value: 0.1 };
+        let (words, _) = value_text(
+            MeasureKind::Diameter,
+            &format,
+            Some(&symmetric),
+            20.0,
+            Units::MM,
+        );
+        assert_eq!(words.main, "TYP\nØ20 ±0.1");
+        assert_eq!(words.text, "TYP\nØ20 ±0.1\nTHRU ALL");
+        let deviations = Tolerance::Deviations {
+            upper: 0.1,
+            lower: -0.05,
+        };
+        let (words, _) = value_text(
+            MeasureKind::Diameter,
+            &format,
+            Some(&deviations),
+            20.0,
+            Units::MM,
+        );
+        assert_eq!(words.text, "TYP\nØ20 +0.10/-0.05\nTHRU ALL");
+        // Replace Value with a break of its own.
+        let format = edited(json!({"before": "2x", "replace": " SEE NOTE\n4 PLACES "}));
+        let (words, _) = value_text(MeasureKind::Diameter, &format, None, 20.0, Units::MM);
+        assert_eq!(words.text, "2x SEE NOTE\n4 PLACES");
+        // One line as before.
+        let format = edited(json!({"before": "2x", "after": "THRU ALL"}));
+        let (words, _) = value_text(MeasureKind::Diameter, &format, None, 20.0, Units::MM);
+        assert_eq!(words.text, "2x Ø20 THRU ALL");
+        // The 3D view's annotation: on one line.
+        let mut d = dimension(MeasureKind::Diameter);
+        d.format = edited(json!({"before": "TYP\n", "after": "\nTHRU ALL"}));
+        assert_eq!(text_of(&d, 20.0), "TYP Ø20 THRU ALL");
     }
 }

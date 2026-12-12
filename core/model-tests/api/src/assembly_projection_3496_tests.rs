@@ -248,11 +248,13 @@ fn linked_hole(pair: &Pair, holder: &mut Document<MockKernel>) -> FeatureUid {
     let feature = begun["feature"].as_str().unwrap();
     let occurrence = begun["occurrence"].as_str().unwrap().to_owned();
     let face = format!("{feature}:import(0)");
-    linked
-        .kernel()
-        .named_curves
-        .borrow_mut()
-        .insert(face.clone(), circle([-97.0, 3.0, 5.0]));
+    {
+        // The holder's face is found by its geometry moved into the part
+        // (mitcad#3557): the holder's circle at x = 3 is the copy's at -97.
+        let mut curves = linked.kernel().named_curves.borrow_mut();
+        curves.insert(face.clone(), circle([-97.0, 3.0, 5.0]));
+        curves.insert(plate_face(holder, pair.component), circle([3.0, 3.0, 5.0]));
+    }
     let made = command(&mut linked, json!({"cmd": "sketch.create"}));
     let sketch: FeatureUid = made["uid"].as_str().unwrap().parse().unwrap();
     let projected = command(
@@ -549,5 +551,56 @@ fn a_circular_reference_is_refused_and_unlinked_picks_stay_fixed() {
     assert!(notices.contains("fixed where it is now"), "{fixed}");
     let uid: FeatureUid = sketch.parse().unwrap();
     assert_eq!(assembly_projections(&linked, uid), 0);
+    let _ = std::fs::remove_dir_all(&pair.dir);
+}
+
+/// Projection Link off while the part is edited in place (mitcad#3928, the
+/// per-pick Project with Preferences › Sketch's "Link projected geometry by
+/// default" off): a pick of the assembly around it asked to keep its source
+/// is fixed where it is, as without the flag, and remembers no source that
+/// the part, which opens on its own, could not follow later.
+#[test]
+fn an_unlinked_pick_of_the_assembly_keeps_no_source() {
+    let pair = pair("3928-unlinked");
+    let holder = open(&pair.holder);
+    let mut linked = open(&pair.part);
+    let begun = pair.begin(&mut linked, &holder);
+    let body = begun["bodies"][0].as_str().unwrap().to_owned();
+    let feature = begun["feature"].as_str().unwrap();
+    let occurrence = begun["occurrence"].as_str().unwrap().to_owned();
+    let face = format!("{feature}:import(0)");
+    linked
+        .kernel()
+        .named_curves
+        .borrow_mut()
+        .insert(face.clone(), circle([-97.0, 3.0, 5.0]));
+    let made = command(&mut linked, json!({"cmd": "sketch.create"}));
+    let sketch: FeatureUid = made["uid"].as_str().unwrap().parse().unwrap();
+    let projected = command(
+        &mut linked,
+        json!({"cmd": "sketch.project", "sketch": sketch, "source": face, "body": body,
+               "linked": false, "keep_source": true, "occurrence": occurrence}),
+    );
+    assert!(
+        projected["entities"]
+            .as_array()
+            .is_some_and(|e| !e.is_empty()),
+        "{projected}"
+    );
+    let FeatureDef::Sketch(def) = sketch_entities(&linked, sketch) else {
+        panic!("not a sketch");
+    };
+    assert!(def.unlinked_projections.is_empty(), "{def:?}");
+    assert!(def.projections.is_empty(), "{def:?}");
+    assert!(def.assembly_projections.is_empty(), "{def:?}");
+    // The circle stays where the plate's face is now.
+    assert!(near(the_circle(&linked, sketch).1, [-97.0, 3.0]));
+    let s = query(&linked, json!({"query": "sketch", "uid": sketch}));
+    assert!(
+        s["unlinked_projections"]
+            .as_array()
+            .is_none_or(Vec::is_empty),
+        "{s}"
+    );
     let _ = std::fs::remove_dir_all(&pair.dir);
 }

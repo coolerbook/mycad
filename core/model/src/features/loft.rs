@@ -17,7 +17,7 @@ use super::extrude::{
     Operation, apply_operation, check_participants, participant_bodies, profile_regions,
 };
 use super::geom_ref::{GeomRef, Want};
-use super::path::{CurvePath, SketchCurves};
+use super::path::{CrossingUse, CurvePath, SketchCurves, refuse_crossing};
 // Free edges of surface bodies as a section (mitcad#2395).
 use super::sheet_edges::{self, OpeningEdgesRef};
 use super::surface_sweeps;
@@ -27,6 +27,7 @@ use super::{
 };
 use crate::ids::{BodyUid, EntityUid, FeatureUid};
 use crate::kernel::Kernel;
+use crate::links::OccurrenceLink;
 use crate::parameters::ParamId;
 use crate::profile::ProfileRegion;
 use crate::sweeps::{LoftEnd, LoftEndKind, LoftFace, LoftSection, LoftSpec, PathCurve};
@@ -48,16 +49,22 @@ pub enum LoftSectionDef {
     Profile {
         sketch: FeatureUid,
         region: RegionKey,
+        /// The occurrence the region was picked at, for a sketch of
+        /// another component (mitcad#3553), as [`ProfileRef::link`].
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        link: Option<OccurrenceLink>,
     },
     /// A face of a body (its outer boundary).
     Face { body: BodyUid, face: FaceName },
     /// A point at the start or the end: the origin, a construction point, a
     /// vertex, a sketch point (`{"sketch": "F3", "point": "p5"}`) or a
-    /// fixed point.
+    /// fixed point. Beside profiles and faces, or in a surface loft beside
+    /// curves and chains of edges (mitcad#4290).
     Point { point: GeomRef },
     /// Curves of a sketch making one chain, open or closed (mitcad#455):
-    /// only in a surface loft whose sections are all curves. Rails guide
-    /// closed chains (mitcad#3051).
+    /// only in a surface loft whose sections are all curves, or points as
+    /// its first or last section (mitcad#4290). Rails guide closed chains
+    /// (mitcad#3051).
     Curves {
         sketch: FeatureUid,
         #[serde(with = "super::path::curves_serde")]
@@ -69,7 +76,8 @@ pub enum LoftSectionDef {
     /// A loose chain of a body's or surface body's edges (mitcad#2377):
     /// named edges joined end to end, open or closed, that need not be a
     /// whole face's boundary. A curve section, as `Curves`: only in a
-    /// surface loft whose sections are all curves or edges.
+    /// surface loft whose sections are all curves or edges, points first
+    /// or last (mitcad#4290).
     Edges {
         body: BodyUid,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -572,8 +580,17 @@ impl FeatureInfo for LoftDef {
             if !self.surface {
                 return Err("only a surface loft has sections of curves".to_owned());
             }
-            if !self.sections.iter().all(LoftSectionDef::is_curves) {
-                return Err("a loft of curve sections has only curve sections".to_owned());
+            // A point beside them as the first or last section
+            // (mitcad#4290): checked with the other points below.
+            if !self
+                .sections
+                .iter()
+                .all(|section| section.is_curves() || section.is_point())
+            {
+                return Err(
+                    "a loft of curve sections has only curve sections, and points first or last"
+                        .to_owned(),
+                );
             }
             // End conditions, since mitcad#2345; rails, since mitcad#3051;
             // a center line not.
@@ -750,10 +767,17 @@ impl<K: Kernel> Evaluate<K> for LoftDef {
         for (i, section) in self.sections.iter().enumerate() {
             let at = |e: String| format!("section {}: {e}", i + 1);
             found.push(match section {
-                LoftSectionDef::Profile { sketch, region } => {
+                LoftSectionDef::Profile {
+                    sketch,
+                    region,
+                    link,
+                } => {
+                    // A section of another component's sketch through the
+                    // occurrence it was picked at (mitcad#3553).
                     let profile = ProfileRef {
                         sketch: *sketch,
                         region: region.clone(),
+                        link: link.clone(),
                     };
                     let (output, mut regions) =
                         profile_regions(ctx, std::slice::from_ref(&profile)).map_err(at)?;
@@ -811,16 +835,15 @@ impl<K: Kernel> Evaluate<K> for LoftDef {
         }
         self.check_hollow(&found)?;
         let centerline: Option<Vec<PathCurve>> = match &self.centerline {
-            Some(path) => Some(path.resolve(ctx).map_err(|e| format!("center line: {e}"))?),
+            Some(path) => {
+                let pieces = path.resolve(ctx).map_err(|e| format!("center line: {e}"))?;
+                // A 3D Equation Curve that crosses itself (mitcad#3513).
+                refuse_crossing(ctx, path, &pieces, CrossingUse::LoftCenterLine)?;
+                Some(pieces)
+            }
             None => None,
         };
-        let mut rails: Vec<Vec<PathCurve>> = Vec::new();
-        for (i, path) in self.rails.iter().enumerate() {
-            rails.push(
-                path.resolve(ctx)
-                    .map_err(|e| format!("rail {}: {e}", i + 1))?,
-            );
-        }
+        let rails = self.resolve_rails(ctx)?;
         // A frame along the centre line (mitcad#543).
         let auxiliary: Option<Vec<PathCurve>> = match &self.frame {
             Some(SweepFrame::Auxiliary { curve, .. }) => Some(
@@ -1034,6 +1057,24 @@ impl LoftDef {
         Ok(ends)
     }
 
+    /// The rails' curves (mitcad#3051), each in order along it; a rail
+    /// along a 3D Equation Curve that crosses itself is refused
+    /// (mitcad#3513).
+    fn resolve_rails<K: Kernel>(
+        &self,
+        ctx: &mut EvalContext<'_, K>,
+    ) -> Result<Vec<Vec<PathCurve>>, String> {
+        let mut rails: Vec<Vec<PathCurve>> = Vec::with_capacity(self.rails.len());
+        for (i, path) in self.rails.iter().enumerate() {
+            let pieces = path
+                .resolve(ctx)
+                .map_err(|e| format!("rail {}: {e}", i + 1))?;
+            refuse_crossing(ctx, path, &pieces, CrossingUse::LoftRail)?;
+            rails.push(pieces);
+        }
+        Ok(rails)
+    }
+
     /// The faces the Perpendicular ends leave at right angles (mitcad#2345),
     /// each with its body's shape and its name now: the condition's face,
     /// or at curves of a sketch on a curved face that face. `None` where
@@ -1106,15 +1147,23 @@ impl LoftDef {
     /// A surface loft through sections of curves (mitcad#455): each
     /// section's curves one chain, lofted by the kernel's `loft_sheet`;
     /// with end conditions (mitcad#2345) or rails (mitcad#3051) by its
-    /// `loft`, the chains as sections, a planar sketch's with its plane.
+    /// `loft`, the chains as sections, a planar sketch's with its plane. A
+    /// point as the first or last section (mitcad#4290) goes to the kernel's
+    /// `loft` too, as a point section: the sheet ends in it.
     fn curve_loft<K: Kernel>(
         &self,
         ctx: &mut EvalContext<'_, K>,
     ) -> Result<FeatureOutput<K::Shape>, String> {
         let mut sections = Vec::new();
         let mut normals = Vec::new();
+        // The point sections by their index (mitcad#4290).
+        let mut points: Vec<(usize, [f64; 3])> = Vec::new();
         for (i, section) in self.sections.iter().enumerate() {
             let at = |e: String| format!("section {}: {e}", i + 1);
+            if let LoftSectionDef::Point { point } = section {
+                points.push((i, ctx.point(point).map_err(at)?));
+                continue;
+            }
             // A chain of a body's edges (mitcad#2377): its curves joined in
             // order as a path's, named after the edges, free edges after
             // the faces they bound (mitcad#2395); no plane of its own.
@@ -1159,14 +1208,8 @@ impl LoftDef {
             .any(|condition| condition.imposes());
         // Rails (mitcad#3051): the kernel's loft, which splits the chains
         // where the rails meet them and bends the surface through them.
-        let mut rails: Vec<Vec<PathCurve>> = Vec::new();
-        for (i, path) in self.rails.iter().enumerate() {
-            rails.push(
-                path.resolve(ctx)
-                    .map_err(|e| format!("rail {}: {e}", i + 1))?,
-            );
-        }
-        if !conditioned && rails.is_empty() {
+        let rails = self.resolve_rails(ctx)?;
+        if !conditioned && rails.is_empty() && points.is_empty() {
             let sheet = ctx
                 .kernel
                 .loft_sheet(
@@ -1181,16 +1224,23 @@ impl LoftDef {
         }
         let ends = self.ends(ctx)?;
         let faces = self.perpendicular_faces(ctx)?;
-        let spec = LoftSpec {
-            feature: ctx.uid,
-            sections: sections
-                .iter()
-                .zip(&normals)
-                .map(|(chain, normal)| LoftSection::Chain {
+        // The chains in order, a point where the definition has one
+        // (mitcad#4290).
+        let mut chains = sections.iter().zip(&normals);
+        let mut lofted = Vec::with_capacity(self.sections.len());
+        for i in 0..self.sections.len() {
+            if let Some((_, point)) = points.iter().find(|(at, _)| *at == i) {
+                lofted.push(LoftSection::Point(*point));
+            } else if let Some((chain, normal)) = chains.next() {
+                lofted.push(LoftSection::Chain {
                     curves: chain,
                     normal: *normal,
-                })
-                .collect(),
+                });
+            }
+        }
+        let spec = LoftSpec {
+            feature: ctx.uid,
+            sections: lofted,
             ruled: self.ruled,
             closed: self.closed,
             solid: false,

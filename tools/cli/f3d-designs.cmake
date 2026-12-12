@@ -4,7 +4,9 @@
 # MITCAD_F3D_CORPUS and MITCAD_F3D_BACKUP (each one folder or several
 # separated by ':' or ';') and the folders beside them whose names end in
 # `-reported` (files reported with import faults, kept apart; mitcad#1175),
-# imported with mitcad-cli import-f3d with the import trace on. Per design:
+# imported with mitcad-cli import-f3d with the import trace on. Each design
+# has a row file of its own, f3d-designs/<id>.txt (mitcad#4252; the keys in
+# f3d-design-rows.cmake). Per design:
 #
 # - the items named parametric come in parametric, and no item falls back
 #   (comes in as the file's stored bodies; the file's own base features
@@ -16,19 +18,19 @@
 #   mitcad#3318);
 # - no parametric item went through a retry on the file's exact state,
 #   and every modelling input was read, none inferred from the history
-#   (but those of the items a design names as inferred, a third field);
+#   (but those of the items its row names `inferred:`);
 # - reading the file and applying its appearances take less time than
 #   replaying its items (the appearances made a design of hundreds of face
 #   appearances 16 times slower to open: 25 s reading them and 159 s
 #   applying them against 8 s of replay);
-# - where a design gives a time limit (a fourth field, seconds in a release
-#   build, SLOWER times that in a debug build), the import takes no longer
+# - where a row gives a `time limit:` (seconds in a release build, SLOWER
+#   times that in a debug build), the import takes no longer
 #   (mitcad#642): about ten times its usual time, so that only a large
 #   regression fails, as the recompute speed tests do;
-# - where a design gives a volume tolerance (a fifth field, relative), every
-#   body stored in the file has a body in the import whose volume is within
-#   it, and every body the file hides is hidden (mitcad#1175).
-# - where a design names items in a sixth field, those items may be
+# - where a row gives a `volume tolerance:` (relative), every body stored in
+#   the file has a body in the import whose volume is within it, and every
+#   body the file hides is hidden (mitcad#1175).
+# - where a row names items `retried:`, those items may be
 #   parametric after a retry on the file's exact state (an item whose
 #   replay deviates within the tolerance but whose operation builds only on
 #   the file's state; mitcad#1336): they must come in parametric, as any
@@ -44,7 +46,11 @@
 # each of them in full, and with all of them scaled a sweep that passes
 # over itself took 362 s instead of 95 s.
 #
-# Skipped when none of the designs is found.
+# Skipped when MITCAD_F3D_CORPUS and MITCAD_F3D_BACKUP name no folder, or
+# none of the designs is found and every row file reads. A row file that
+# cannot be read fails the test with its file named; the other designs are
+# still checked. A row `out of the test:` is not checked (one line names
+# it).
 #
 # With RUNNER (mitcad_run_parallel) each design is checked in a child
 # process of its own, several at once (MITCAD_CORPUS_JOBS, not 1; the
@@ -64,230 +70,35 @@
 # (mitcad#2683): the designs' limits and their own-start time alike.
 #
 #   cmake -DCLI=<mitcad-cli> -DWORK=<dir> [-DSLOWER=<factor>] [-DRUNNER=<mitcad_run_parallel>]
-#         -P f3d-designs.cmake
+#         [-DROWS=<folder of row files>] -P f3d-designs.cmake
 
 cmake_minimum_required(VERSION 3.24)
 
-# <id>|<items parametric, comma separated>[|<items whose inputs may be
-# inferred>[|<time limit, seconds in a release build>[|<volume tolerance of
-# the final bodies, relative>[|<items that may be parametric after a retry on
-# the file's exact state>]]]] (the field of the items allowed to fall back
-# went with mitcad#2739: no item may); an item may be named by its place on the timeline, `#<index>` (in every list
-# since mitcad#719: names a user gave items stay out of this file).
-set(designs
-    # A circuit board with a pole round it (150 items, 78 occurrences):
-    # its fillet between the pole's chamfer and a band 0.3 mm high where
-    # flats cut the pole runs over the flats: built with them filled and cut
-    # out again (mitcad#311). Nothing falls back.
-    "e3c34193|Revolve1,Revolve2,Revolve3,Fillet5,Extrude8,Extrude11,Sketch12,Plane1,Fillet9,Fillet10"
-    # An assembly of a housing, a plug screwed into it, a nut and a tool
-    # (145 items, 7 components; mitcad#379): the plug's thread found its
-    # angle in the plug's own bodies, not in the housing's internal thread
-    # round it. The revolution cut into the threaded bore is parametric: the
-    # bore's cylinders, which the file keeps as cones of 1e-13 rad, are read
-    # as cylinders (mitcad#389). A rounding along the thread (item 109) is
-    # parametric since the walk past a seam of mitcad#235. The housing's
-    # corner rounded with 20 (item 74) and the rounding at the thread's
-    # chamfer (item 142) are parametric since the port's patches 0720 and
-    # 0721 (mitcad#343). The foot of a post under a block (item 120)
-    # takes its circle's arcs from the one edge the file names, its tangent
-    # chain no longer running on into the block's convex long edges where
-    # they touch the circle (mitcad#439). The thread's rounding up to the
-    # groove's floor (item 27) is parametric with port patch 0803 and the
-    # faster measurement against the flanks' splines (mitcad#442). The
-    # rounding of a key's two lens ends (item 137) is parametric since the
-    # port's patches 0821 and 0822 (mitcad#343); its inputs count as
-    # inferred, as the file lost one of its four edge references, which is
-    # left out. The rounding of the thread's chamfer cone down to the root
-    # (item 143) is parametric since the port's patches 0860 and 0861
-    # (mitcad#441). The rounding along the tetracore's closed chain of 36
-    # edges (item 88) is parametric since the port's patch 0870 (mitcad#343).
-    # The rounding of the thread's crest on the tetracore (item 133) is
-    # parametric since the thread lies on screw surfaces and a rounding
-    # walks its pieces as one face; item 143 keeps its corner with port
-    # patch 0910 (mitcad#343). The nut's thread swept along the crest of the
-    # plug's thread (item 9), a profile taller than the pitch passing over
-    # itself six times, is parametric since mitcad#2836: the profile at the
-    # crossing of its plane nearest to it, the first of two equally near,
-    # and the screw motion built in exact pieces (3.5 s; before, its
-    # definitions ran out of the item's time). The cut after the sweep (item
-    # 17) builds the file's new faces; the body it leaves is 1.1e-3 off its
-    # state by volume (17.5 mm³: the sweep's faces lie up to 8.3 um off the
-    # stored ones) but on it within the geometric tolerance, and is
-    # parametric since mitcad#2879, the body carrying its difference on. The
-    # join on the outline the sweep leaves on the nut's top (item 19) is
-    # parametric with no base feature after it since mitcad#2921 (its
-    # linked curves projections of the replay's edges); f3d.sweep_carried
-    # checks it while the design is queued. In the lab queue (mitcad#2739):
-    # an extrusion whose profile's curve the sketch no longer has falls
-    # back, and a rounding of a bump on the nut's rim (item 137) falls back
-    # on the replay's body, read on the file's exact state (mitcad#3056).
-    "db73863f|Thread1,Revolve4,Fillet6,#9,#17,#19|Axis1,C-Pattern1,Extrude3,Extrude6,Fillet4,Fillet5,GeometricRelationship1,Plane1,Plane2,Plane3,Thread1,Thread2"
-    # A grid-unit chute (27 items; mitcad#641): a base, a frame, a chute of
-    # stacked rings and a catch, every size a count of grid cells. The
-    # pastes and the derive keep their bodies in base features of their
-    # own, the frame's slots are patterned from a paste, an align places
-    # the derived slot, the rings' count is a parameter's and their pattern
-    # runs against its axis, and an extrusion starts on a face. In the lab
-    # queue (mitcad#2739): the derive (item 2) of a design the file does not
-    # hold, static in the source too, falls back. Inferred: the align's motion (its geometry
-    # is not decoded), the slot's thin cut (its profile's sketch is not
-    # decoded: the last sketch before it) and a cut of faces up to an
-    # object (the side the history settles).
-    "b35176e6|Extrude3,Align1,CopyPasteBodies1,R-Pattern4,Combine2,Fillet7,Extrude4,Extrude5,Chamfer2,Extrude8,Sweep4,R-Pattern3,Extrude9,Extrude10,Extrude11,CopyPasteBodies2,Move5,Extrude14,Extrude15,Chamfer3|Align1,Extrude4,Extrude11"
-    # A bin with a pattern of 372 ribs along a path (21 items, mitcad#642):
-    # a stored body was healed from its base, the states of all the
-    # pattern's copies built in a chain (4 359 s to open); the face merge of
-    # its cut by an extrusion going down was invalid (port patch 1040, then
-    # Extrude9 and the rounding Fillet4 after it come in parametric); healing
-    # its large stored bodies searched their long wires' edges by number
-    # (port patch 1050). The extrusion before the pattern looks ahead no
-    # further than its own state (it built two of the copies' states), the
-    # faces' measures skip the faces far from a change, a cut down the wall
-    # that lies on its state by its faces tries no other definitions, and
-    # the pattern, which does not translate, is not tried again from its
-    # last copy but one (mitcad#658). The last cut keeps the combined body's
-    # 18 lumps together and is parametric. Reading it converts only the
-    # bodies of the states the replay asks for, not those of the copies'
-    # 372 states (mitcad#675). It opens in about 44 s in a release build
-    # (37 s while the pattern fell back);
-    # the limit catches the chain of states coming back.
-    # Combine2 omits 31 stale selections of copies the file no longer has,
-    # with inferred inputs; the other 17 are kept as its tools and their
-    # consumed history bodies are retired (mitcad#674). The pattern is
-    # parametric (mitcad#673): its path decoded at the right place, the
-    # original placed on the closed outline by its ribs' centre, the copies
-    # turned along it and joined to the body as the file keeps one.
-    # Nothing falls back.
-    "b832916a|Extrude8,Fillet3,PathPattern3,Extrude9,Extrude10,Extrude11,Extrude12,Chamfer1,Fillet4,Extrude18,Extrude19,Fillet5,Chamfer6,R-Pattern3,Combine2,Extrude20|Extrude7,Combine2|375"
-    # A drum of six components written by a 2026 writer (68 items,
-    # mitcad#719): its parameters (class version 10) give the sizes, the
-    # tapped holes' modelled threads come in on their own states and are
-    # repeated by the pattern of the holes, holes are placed at their
-    # distances from two edges or on a shaft at a distance from its end, a
-    # pattern of faces (#24) takes the rounding added after its faces were
-    # selected (inferred inputs), and
-    # patterns about arcs and edges go the stored axis' way round. The
-    # shaft's and the lid's holes tapped with taper pipe threads (NPT, ISO
-    # 7-1 Rc) come in with their tapered bores, and the patterns of the
-    # shaft's are parametric: the row pattern (#32) copies plain bores, as
-    # the file does, the holes' threads left out (inferred), the circular
-    # pattern (C-Pattern8) tapered copies (mitcad#733). The modelled
-    # threads take the angles their states show, and the patterns' copies
-    # turn with them. Nothing falls back.
-    # The holes whose inputs are not all read (unknown) are named with the
-    # inferred ones; the items the user named are given by their places.
-    "3282222f|Extrude1,Extrude2,Extrude3,Extrude4,Extrude5,Extrude9,Extrude10,Hole1,Hole2,Hole3,Hole5,Hole6,Hole7,Hole8,C-Pattern2,C-Pattern6,#24,#32,C-Pattern8,#38,#39,#41,#42,#43,#44,#46,#48,#49,#50,#51,#53,#54,#55,#56,#57|Plane2,Plane3,Hole2,Hole3,Hole5,Hole6,Hole7,Hole8,#24,#32,#41,#43,#49"
-    # A reported drill index (27 items, mitcad#1175): a blank cut and pasted
-    # into its own component, which the file keeps as the blank (hidden)
-    # and a copy of it, then 15 holes in the copy's flange, a boss with
-    # embossed sizes and holes. The paste comes in as a copy in place (no
-    # base feature before the holes), the holes parametric, the hidden blank
-    # hidden, and both bodies have the stored volumes. The holes' places
-    # are where the history removes material (inferred). The sizes run
-    # round a circle below it (the text-path constraint's placements,
-    # mitcad#1177): the sketch (#6) gives the text along its path, and the
-    # emboss (#24) selects the text's 59 letters (read), with no base
-    # feature after it.
-    "528e5029|#5,#6,#7,#8,#9,#10,#11,#12,#13,#14,#15,#16,#17,#18,#19,#20,#21,#24,#25,#26|#7,#8,#9,#10,#11,#12,#13,#14,#15,#16,#17,#18,#19,#20,#21,#25,#26||1e-6"
-    # A bracket of three components with its reference designs (98 items,
-    # mitcad#343, mitcad#1336, mitcad#1341, mitcad#1345). The pin's foot
-    # (#51) is rounded where the sides of the plate's rounded end, tangent to
-    # the pin, end it (port patch 0911): parametric on the replay, the pin
-    # and the plate's end one face (the join of a closed face with an open
-    # piece of its surface) and the rounding's ends cut by the corner (port
-    # patch 1290). The fin's top (#87, port patches 0980, 1020 and 1300 to
-    # 1302) is rounded on the replay's body, its edges read by their names,
-    # and runs on past the vertices at the fin's end face, which goes on
-    # from the top tangentially, cut by that face (port patch 1310). The
-    # fin's end (#89, radius 1) is rounded on the replay's body: its sides'
-    # roundings walk on past the top over the end face's surface beyond the
-    # profile stretch it is made of (port patch 1311). The rounding of the
-    # plate's side outlines (#91, radius 0.3) is rounded on the replay's
-    # body: its walk along an earlier rounding of the plate's top edge ends
-    # in a point where that rounding vanishes into the side, and that end
-    # keeps the walk's parameter (port patch 1320). A cut in another
-    # component (#66), an extrusion of a face of that component's body, goes
-    # on 0.0043 mm into the plate's face at y = 11.75 (its part in the
-    # plate's component, #97): the part's profile is that face as #66 found
-    # it, a sketch made before #66's cut (mitcad#1347), so the plate gets the
-    # file's shallow step there. The step ends the tangent chain of the
-    # rounding after #91 (#92, radius 0.3) at the step's edge, as the
-    # file's does: without it the rounding ran on round the corner below,
-    # up to 0.12 mm off the file's, and #95, which rounds the step's edges,
-    # had no edge there to round. #92's edges are read by their names and
-    # #95 builds on the replay's body.
-    # The rounding of #30 (radius 3 along a wall's foot on a rod, past the
-    # wall's concave arcs of 1.25) closes each corner with the arc's own
-    # rolling ball, as the file does (port patch 1380, mitcad#1371);
-    # parametric and verified, its edges and #31's inferred from the
-    # history (the file's edge along the rod is two edges at x = 0, the
-    # replay's one). With #30 built, the replay reaches #38 on its own body,
-    # whose torus face lies on a trimmed surface (port patch 1381), and #92
-    # on its own body: the same faces as the file's within 1e-6 mm, on
-    # surfaces parametrized otherwise. There #92's rounding (0.3) ends over
-    # the sloped face and a groove's cylinder of 13.5 at x = 7, z = 20,
-    # whose edge's ellipse runs past the end of its first period: the end
-    # takes its crossing in the edge's period (port patch 1460,
-    # mitcad#1395), and #92 builds on the replay's body without the retry
-    # on the file's state 62.
-    "5ef2dbd5|#30,#51,#87,#89,#91,#92,#95,#97|#5,#11,#24,#30,#31,#39,#85,#86,#90"
-    # A ring with fins at eight mouths (45 items). Its outer rim's rounding
-    # (#35) runs over the mouths, the fins' crests touching the top (port
-    # patch 1210, mitcad#1204); the inner rim's (#36) rolls on the top's far
-    # edges before #35's blend, over slivers of a few micrometres at the
-    # crests (port patch 1230, mitcad#1215). Since the faces on one surface
-    # are joined after each feature (mitcad#1261), the inner cylinder is one
-    # face whose seam lies under a crest, and #36's turn over the sliver
-    # there carries its contact past the seam (port patch 1370, mitcad#1370).
-    # A rounding of three edges (#30) and the circular pattern after it (#31)
-    # fell back until the port patches of mitcad#2038 and mitcad#2031 (1805
-    # rounds corners, so most likely 1805): both are parametric now.
-    "49ccc315|#30,#31,#34,#35,#36"
-    # A segment of a ring with a manifold and a lid on it (38 items, three
-    # components placed by occurrences, mitcad#2094). Holes drill up from
-    # the segment's flat face into passages along it: a hole of the
-    # passage's diameter ends 0.000015 mm short of the passage's axis, 0.0097
-    # mm beside it (#22), where OCCT's exact cut lost the section and cut
-    # the whole hole; the cut is retried with a fuzzy value. A rectangular
-    # pattern of a circular pattern of the dimples (#17) comes in from its
-    # own start where it has the time, else on the file's state before it.
-    # The dimples' drill dent is placed where the history removes material
-    # (#15, inferred). Nothing falls back. The final bodies are within 1e-4
-    # of the stored volumes (a tolerance that stood in the field of retried
-    # items, where it checked nothing, until mitcad#2739).
-    "f43a378e|#1,#2,#3,#4,#5,#6,#7,#8,#9,#10,#11,#12,#13,#14,#15,#16,#17,#18,#19,#20,#21,#22,#23,#25,#26,#27,#28,#29,#30,#31,#33,#34,#35,#36,#37|#15||1e-4"
-    # A turned foot (12 items, mitcad#3106): a disc with a tapered ring on
-    # it, the ring's inner rim rounded with 1, a groove revolved into its
-    # outer side, then the edge between the groove and the strip 0.28 wide
-    # left of the ring's top rounded with 1 (#11). The ball rolls off the
-    # strip, over the earlier rounding, and comes to rest on the ring's
-    # inner wall (rolled_past.hpp); before, the strip's plane was continued
-    # and the rounding took 2 mm³ away where the file takes 53, and the
-    # item fell back. Nothing falls back; the final body is the stored
-    # volume within 1e-6.
-    "bd357d92|#0,#1,#2,#3,#4,#5,#6,#7,#8,#9,#10,#11|||1e-6"
-    # A sub-assembly kept in its parent's reference folder (17 items,
-    # mitcad#3120): five documents of its own beside it (a terminal block
-    # of eight parts all named alike, a circuit board of 250 parts, three
-    # plates), a ground, captured positions, four joints from the plates
-    # and the board to the block's parts, a sketch on a face of a block
-    # part and a rigid group. Its documents were not found (the folder it
-    # is in was not searched), the block's eight parts came in as one
-    # component, and 201 positions of board parts the board document no
-    # longer has were left out: one item partial, the joints on fixed
-    # frames. All parametric now; the file stores no bodies of its own.
-    "c344e751|#1,#3,#4,#5,#8,#10,#11,#13,#14,#16"
-    # A rail with a row of slots (4 items, mitcad#3327): the slots' sketch
-    # lies on the rail's face, its row held centred on a projected edge by
-    # a midpoint the file's own sketch does not meet (the row stays centred
-    # on a longer rail than the extrusion now makes). The midpoint comes in
-    # inactive, the sketch whole and parametric; the cut through the slots
-    # matches the stored body. The cut's profile records (#3) are those of
-    # the longer rail too (its end edge splits the last slot's sides), so
-    # they match the sketch's regions only in part: its inputs are not all
-    # read.
-    "912faa9d|#0,#1,#2,#3|#3||1e-6")
+# The designs, one row file each in f3d-designs/ (mitcad#4252; ROWS names
+# another folder, as the unit test f3d-design-rows-test.cmake does), read
+# when the test runs: f3d-design-rows.cmake says what a row file holds. A
+# row file that cannot be read fails the test with its file named, and the
+# other designs are still checked.
+if(NOT DEFINED ROWS)
+  set(ROWS "${CMAKE_CURRENT_LIST_DIR}/f3d-designs")
+endif()
+include("${CMAKE_CURRENT_LIST_DIR}/f3d-design-rows.cmake")
+if(DEFINED DESIGN)
+  f3d_design_rows_read("${ROWS}" "${DESIGN}")
+else()
+  f3d_design_rows_read("${ROWS}")
+endif()
+set(designs "${f3d_designs}")
+set(in_reference_folder "${f3d_in_reference_folder}")
+set(problems "${f3d_row_problems}")
+
+# Fails the test with the problems found so far, if any.
+function(fail_on_problems)
+  if(problems)
+    string(REPLACE ";" "\n  " shown "${problems}")
+    message(FATAL_ERROR "f3d designs:\n  ${shown}")
+  endif()
+endfunction()
 
 # Seconds as the trace gives them (two decimals) in hundredths.
 function(hundredths seconds out)
@@ -359,7 +170,9 @@ if(NOT DEFINED DESIGN)
   foreach(design IN LISTS designs)
     string(REPLACE "|" ";" fields "${design}")
     list(GET fields 0 id)
-    list(FIND queued "${id}" at)
+    # (An `-outside` entry is queued with its content id.)
+    string(REGEX REPLACE "-outside$" "" content "${id}")
+    list(FIND queued "${content}" at)
     if(at GREATER -1)
       list(APPEND left_out "${id}")
     else()
@@ -368,7 +181,14 @@ if(NOT DEFINED DESIGN)
   endforeach()
   set(designs "${checked}")
   lab_queue_line("f3d designs" ${left_out})
+  # The rows out of the test (mitcad#4252: what the list kept as commented
+  # out rows).
+  if(f3d_out_of_test)
+    list(JOIN f3d_out_of_test ", " names)
+    message("f3d designs: out of the test by their row files, not checked: ${names}")
+  endif()
   if(NOT designs)
+    fail_on_problems()
     message("f3d designs: no design to check")
     return()
   endif()
@@ -396,15 +216,40 @@ foreach(folder IN LISTS folders)
     endif()
     file(SHA256 "${f}" sum)
     string(SUBSTRING "${sum}" 0 8 id)
-    list(FIND wanted "${id}" at)
-    list(FIND found_ids "${id}" seen)
-    if(at GREATER -1 AND seen EQUAL -1)
-      list(APPEND found_ids "${id}")
-      set(path_${id} "${f}")
+    get_filename_component(dir "${f}" DIRECTORY)
+    set(in_refs FALSE)
+    if(dir MATCHES "\\.refs$")
+      set(in_refs TRUE)
     endif()
+    # The design's own entry and its `-outside` entry (mitcad#4243).
+    foreach(entry "${id}" "${id}-outside")
+      list(FIND wanted "${entry}" at)
+      list(FIND found_ids "${entry}" seen)
+      if(at EQUAL -1 OR seen GREATER -1)
+        continue()
+      endif()
+      if(entry MATCHES "-outside$")
+        # (Its copy outside a reference folder only.)
+        if(in_refs)
+          continue()
+        endif()
+      else()
+        # (A design checked from its reference folder's copy: another copy
+        # is not it.)
+        list(FIND in_reference_folder "${id}" in_folder)
+        if(in_folder GREATER -1 AND NOT in_refs)
+          continue()
+        endif()
+      endif()
+      list(APPEND found_ids "${entry}")
+      set(path_${entry} "${f}")
+    endforeach()
   endforeach()
 endforeach()
 if(NOT found_ids)
+  # (A row file that cannot be read fails the test here too: skipped, it
+  # would hide that.)
+  fail_on_problems()
   message("f3d designs: skipped (none of ${wanted} under ${folders})")
   return()
 endif()
@@ -452,7 +297,7 @@ if(DEFINED RUNNER AND NOT DEFINED DESIGN AND NOT jobs STREQUAL "1")
       set(slower "\t-DSLOWER=${SLOWER}")
     endif()
     file(APPEND "${list}" "${id}\t${CMAKE_COMMAND}\t-DCLI=${CLI}\t-DWORK=${WORK}${slower}\t-DDESIGN=${id}\t"
-                          "-DDESIGN_FILE=${path_${id}}\t-P\t${CMAKE_CURRENT_LIST_FILE}\n")
+                          "-DDESIGN_FILE=${path_${id}}\t-DROWS=${ROWS}\t-P\t${CMAKE_CURRENT_LIST_FILE}\n")
   endforeach()
   foreach(id IN LISTS not_found)
     message("f3d designs: ${id} not found, not checked")
@@ -462,12 +307,11 @@ if(DEFINED RUNNER AND NOT DEFINED DESIGN AND NOT jobs STREQUAL "1")
   string(REGEX REPLACE "\n$" "" shown "${out}")
   message("${shown}")
   if(NOT status EQUAL 0)
-    message(FATAL_ERROR "f3d designs: a design failed (FAILED lines above), or ${RUNNER} could not run them "
-                        "(exit ${status})")
+    list(APPEND problems "a design failed (FAILED lines above), or ${RUNNER} could not run them (exit ${status})")
   endif()
+  fail_on_problems()
   return()
 endif()
-set(problems "")
 foreach(design IN LISTS designs)
   string(REPLACE "|" ";" fields "${design}")
   list(GET fields 0 id)
@@ -508,7 +352,7 @@ foreach(design IN LISTS designs)
   endif()
   string(TIMESTAMP started "%s")
   execute_process(
-    COMMAND "${CMAKE_COMMAND}" -E env MITCAD_IMPORT_TRACE=1
+    COMMAND "${CMAKE_COMMAND}" -E env MITCAD_IMPORT_TRACE=1 MITCAD_DRESSUP_TRACE=1
             "${CLI}" import-f3d "${path_${id}}" --report "${WORK}/${id}.json" ${own_start}
     OUTPUT_FILE "${WORK}/${id}.txt" ERROR_FILE "${WORK}/${id}.trace" RESULT_VARIABLE status)
   string(TIMESTAMP ended "%s")
@@ -617,8 +461,26 @@ foreach(design IN LISTS designs)
   endif()
   list(GET reading 0 reading)
   string(REGEX REPLACE ".* in ([0-9.]+) s.*" "\\1" reading "${reading}")
-  list(GET items -1 replay)
-  string(REGEX REPLACE "^import: \\[([0-9.]+)\\].*" "\\1" replay "${replay}")
+  # The replay's time is the trace's last time stamp, where the last item
+  # ends: the last item's own line is where it starts, 0.00 s in a design
+  # of three items whose last one, its only body, took 0.06 s (its reading,
+  # 0.01 s under load, then counted as longer than the replay).
+  # The largest stamp: workers' lines may come out of order. Only the stamps
+  # themselves are listed: whole lines hold unbalanced brackets (an item's
+  # inputs as JSON), inside which CMake does not split a list, so lines ran
+  # together and most stamps were lost.
+  file(READ "${WORK}/${id}.trace" trace_text)
+  string(REGEX MATCHALL "\nimport: \\[[0-9.]+\\]" stamps "${trace_text}")
+  set(replay "0.00")
+  set(replay_max 0)
+  foreach(line IN LISTS stamps)
+    string(REGEX REPLACE "^\nimport: \\[([0-9.]+)\\]$" "\\1" stamp "${line}")
+    hundredths("${stamp}" stamp_cs)
+    if(stamp_cs GREATER replay_max)
+      set(replay_max ${stamp_cs})
+      set(replay "${stamp}")
+    endif()
+  endforeach()
   set(applying 0)
   foreach(line IN LISTS faces)
     string(REGEX REPLACE ".* in ([0-9.]+) s$" "\\1" s "${line}")
@@ -634,7 +496,4 @@ foreach(design IN LISTS designs)
     list(APPEND problems "${id}: reading (${reading} s) and the appearances (${applying} cs) took longer than the replay (${replay} s)")
   endif()
 endforeach()
-if(problems)
-  string(REPLACE ";" "\n  " problems "${problems}")
-  message(FATAL_ERROR "f3d designs:\n  ${problems}")
-endif()
+fail_on_problems()

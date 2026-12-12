@@ -19,7 +19,12 @@
 //     (tool_along_seam): OCCT takes the seam for an edge lying on the
 //     tool's face and builds the faces on both sides of it wrong, where the
 //     same cut with the seam turned away is right (looked at before the
-//     widened edges below, which it leaves where it does);
+//     widened edges below, which it leaves where it does; the boolean
+//     first makes such an operation again with the seam of a face that
+//     goes round an axis moved away from the tool, moved_seams.hpp,
+//     mitcad#3678, and says this only where that fails too; a notch
+//     crossing a spline plate's side 1e-6 mm past its closing point,
+//     refused so since mitcad#3620, is built since port patch 3638);
 //   - the face it is about closes on itself (a cylinder, a torus, the side
 //     of a closed outline's extrusion) and the tool body meets its seam or
 //     comes within kNearSeam of it: the crossing lies on or right beside
@@ -67,5 +72,22 @@ inline constexpr int kSeamSteps = 32;
 // the fuzzy value `fuzzy` (0 for an exact one).
 InvalidCause invalid_boolean_cause(const CheckFinding& finding, const TopoDS_Shape& result,
                                    const std::vector<TopoDS_Shape>& inputs, double fuzzy = 0.0);
+
+// (mitcad#4249) The share of the smallest operand's size (the diagonal of
+// its box) above which a vertex tolerance of a boolean's result is out of
+// all proportion to the bodies.
+inline constexpr double kStretchedShare = 0.1;
+
+// The largest vertex tolerance of a boolean's result `result` of
+// `operands` made with the fuzzy value `fuzzy` (0 for an exact one) where
+// it is out of all proportion to them, else 0: above kStretchedShare of the
+// smallest operand's size and above kWidenedTolerance, ten times the
+// operands' largest vertex and edge tolerances and ten times the fuzzy
+// value. Such a vertex joins corners that lie far apart into one, and the
+// checker passes it (mitcad#4249: a box notch flush with the top of an
+// extruded spline merged its four top corners into one vertex of 150 mm
+// tolerance, the top face left with two edges; the shell of it then did
+// not close up).
+double stretched_vertex(const TopoDS_Shape& result, const std::vector<TopoDS_Shape>& operands, double fuzzy = 0.0);
 
 } // namespace mitcad::geometry::detail

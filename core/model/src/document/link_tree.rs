@@ -325,10 +325,13 @@ fn mechanism_joints(source: &DocState, failing: &BTreeSet<FeatureUid>) -> BTreeS
         .map(|o| o.uid)
         .collect();
     for f in active() {
+        // Groups of occurrences placed in their component (not of the parts
+        // of a Flexible placement, mitcad#4009).
         if let FeatureDef::RigidGroup(g) = &f.def
-            && g.occurrences.iter().any(|o| fixed.contains(o))
+            && let Some(members) = g.joined_in_component()
+            && members.iter().any(|o| fixed.contains(o))
         {
-            fixed.extend(g.occurrences.iter().copied());
+            fixed.extend(members);
         }
     }
     for f in active() {
@@ -346,11 +349,7 @@ fn mechanism_joints(source: &DocState, failing: &BTreeSet<FeatureUid>) -> BTreeS
             FeatureDef::AsBuiltJoint(j) => {
                 [top(&j.a.0), top(&j.b.0)].into_iter().flatten().collect()
             }
-            FeatureDef::RigidGroup(g) => g
-                .occurrences
-                .iter()
-                .filter_map(|o| top(std::slice::from_ref(o)))
-                .collect(),
+            FeatureDef::RigidGroup(g) => g.occurrences.iter().filter_map(|p| top(&p.0)).collect(),
             FeatureDef::ConstraintSet(set) => set
                 .rows
                 .iter()
@@ -780,6 +779,43 @@ fn fixed_origin(origin: &JointOrigin, frame: &Transform) -> JointOrigin {
     }
 }
 
+/// An as-built slider's line (mitcad#3856) at its direction frame (z along
+/// it): a fixed axis along it on the same path.
+fn fixed_line(line: &JointOrigin, frame: &Transform) -> JointOrigin {
+    let [origin, _, _, z] = crate::joints::frame_parts(frame);
+    JointOrigin {
+        occurrence: line.occurrence.clone(),
+        geometry: GeomRef::FixedAxis {
+            origin,
+            direction: z,
+        },
+        direction: None,
+        frame_override: None,
+    }
+}
+
+/// A fixed frame or an origin plane, axis or point: geometry of any
+/// component, which goes along with the path it is seen through.
+fn fixed_frame(geometry: &GeomRef) -> bool {
+    matches!(
+        geometry,
+        GeomRef::Origin(_)
+            | GeomRef::FixedPlane { .. }
+            | GeomRef::FixedAxis { .. }
+            | GeomRef::FixedPoint(_)
+    )
+}
+
+/// The geometry a joint origin's direction takes when it cannot go along
+/// with its point (mitcad#3480): on `body`, a face no face is, as Replace
+/// Component marks a direction it finds no match for (mitcad#3388).
+fn lost_direction(body: BodyUid) -> GeomRef {
+    GeomRef::Face {
+        body,
+        face: crate::topo::FaceName::new(body.feature, crate::topo::REPLACED_ROLE, None),
+    }
+}
+
 fn flexible_components(assembly: &Assembly, root: ComponentUid) -> BTreeSet<ComponentUid> {
     let mut components = BTreeSet::from([root]);
     let mut todo = vec![root];
@@ -975,13 +1011,14 @@ fn tree_feature_def(f: &ReadFeature, placed: &PlacedTree) -> Option<FeatureDef<V
         FeatureDef::AsBuiltJoint(j) => {
             map(&mut j.a.0)?;
             map(&mut j.b.0)?;
-            if let Some(origin) = &mut j.origin {
+            // With the slide's line (mitcad#3856).
+            for origin in j.origins_mut() {
                 map(&mut origin.occurrence.0)?;
             }
         }
         FeatureDef::RigidGroup(g) => {
-            for uid in &mut g.occurrences {
-                map(std::slice::from_mut(uid))?;
+            for member in &mut g.occurrences {
+                map(&mut member.0)?;
             }
         }
         FeatureDef::ConstraintSet(set) => {
@@ -1061,6 +1098,8 @@ impl<K: Kernel> Document<K> {
             mounts = mounts_in_top(top, mounts);
         }
         let names = super::display_names(source, &result);
+        // What its copies were made from, for their looks (mitcad#3623).
+        let made = super::made_from::made_from_map(&result);
         let a = source.assembly.at_placements(&result.placements);
         let root_bodies: Vec<_> = result
             .owners
@@ -1086,6 +1125,25 @@ impl<K: Kernel> Document<K> {
                 .or_default()
                 .push(Variant(index));
         }
+        // The chosen root bodies the link holds now, each with its number
+        // and first face (mitcad#3958).
+        let before_root: Vec<BaseBody> = match existing {
+            Some((component, _)) if parts.is_some() => self
+                .state
+                .assembly
+                .component(component)
+                .and_then(|c| c.link.as_ref())
+                .and_then(
+                    |link| match self.state.entry(link.feature).map(|e| &e.def) {
+                        Some(FeatureDef::Base(base)) => {
+                            Some(self.numbered_bodies(link.feature, &base.bodies))
+                        }
+                        _ => None,
+                    },
+                )
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        };
         // A component's own visible bodies, in its coordinates.
         let own =
             |selected: &SelectedComponent| -> Result<(Vec<BaseBody>, Vec<SourceLook>), ModelError> {
@@ -1093,6 +1151,7 @@ impl<K: Kernel> Document<K> {
                 let mut bodies = Vec::new();
                 let mut looks = Vec::new();
                 let mut numbers = Vec::new();
+                let mut sources = Vec::new();
                 let mut number = 0;
                 let mut first_face = Some(0u32);
                 for (body, owner) in &result.owners {
@@ -1110,15 +1169,18 @@ impl<K: Kernel> Document<K> {
                     } else {
                         selected.own
                     };
-                    let index = (number, first_face);
+                    let place = number;
+                    let place_face = first_face;
                     number += 1;
+                    let mut faces = None;
                     if c.is_root() && parts.is_some() {
-                        first_face = first_face.and_then(|first| {
-                            first.checked_add(
-                                u32::try_from(kernel.face_count(&shape.value).ok()?).ok()?,
-                            )
-                        });
+                        faces = kernel
+                            .face_count(&shape.value)
+                            .ok()
+                            .and_then(|count| u32::try_from(count).ok());
+                        first_face = first_face.zip(faces).and_then(|(f, n)| f.checked_add(n));
                     }
+                    let index = (place, place_face, faces);
                     if !take_body {
                         continue;
                     }
@@ -1135,7 +1197,8 @@ impl<K: Kernel> Document<K> {
                         transform: Transform::IDENTITY,
                         visible: true,
                     };
-                    let mut look = super::linked_looks::source_look(source, &instance, origin);
+                    let mut look =
+                        super::linked_looks::source_look(source, &made, &instance, origin);
                     // Its painted faces (mitcad#2926).
                     super::linked_looks::add_face_looks(
                         kernel,
@@ -1146,14 +1209,22 @@ impl<K: Kernel> Document<K> {
                         &mut look,
                     );
                     looks.push(look);
+                    // Its faces' names there (mitcad#3643).
+                    sources.push(super::linked_faces::linked_source(
+                        kernel,
+                        body.to_string(),
+                        &shape.value,
+                    ));
                     numbers.push(index);
                 }
                 let mut bodies = self.base_bodies(&bodies)?;
+                // Each records where its faces come from (mitcad#3643).
+                super::linked_faces::give_sources(&mut bodies, sources);
                 if c.is_root() && parts.is_some() {
-                    for (body, (index, first_face)) in bodies.iter_mut().zip(numbers) {
-                        body.number = Some(index);
-                        body.first_face = first_face;
-                    }
+                    // By their places, a body the link held keeping its
+                    // number (mitcad#3958: a preset that hides or
+                    // suppresses another body renumbers nothing).
+                    super::linked_numbers::keep_chosen_numbers(&before_root, &mut bodies, &numbers);
                 }
                 Ok((bodies, looks))
             };
@@ -1180,7 +1251,10 @@ impl<K: Kernel> Document<K> {
                 });
             }
         }
-        if root.is_empty() && components.iter().all(|c| c.bodies.is_empty()) {
+        // A new link whose chosen part the design does not have (in its
+        // preset, mitcad#3958) is refused by its caller, which names it.
+        let chosen_gone = existing.is_none() && parts.iter().flatten().any(|part| part.gone);
+        if root.is_empty() && components.iter().all(|c| c.bodies.is_empty()) && !chosen_gone {
             return Err(invalid(format!("{path} has no bodies to show")));
         }
         let mut selected_occurrences = selection.occurrences;
@@ -1256,13 +1330,32 @@ impl<K: Kernel> Document<K> {
                     }
                     _ => false,
                 },
-                (FeatureDef::AsBuiltJoint(j), FeatureDef::AsBuiltJoint(d)) => match &j.origin {
-                    None => true,
-                    Some(o) => {
-                        d.origin = fixed(o);
-                        d.origin.is_some()
-                    }
-                },
+                (FeatureDef::AsBuiltJoint(j), FeatureDef::AsBuiltJoint(d)) => {
+                    let origin = match &j.origin {
+                        None => true,
+                        Some(o) => {
+                            d.origin = fixed(o);
+                            d.origin.is_some()
+                        }
+                    };
+                    // The slide's line (mitcad#3856): a fixed axis along it.
+                    let line = match &j.slide_direction {
+                        None => true,
+                        Some(o) => {
+                            d.slide_direction = crate::joints::resolved_direction_frame(
+                                kernel,
+                                source,
+                                &result,
+                                entry.component,
+                                o,
+                            )
+                            .ok()
+                            .map(|frame| fixed_line(o, &frame));
+                            d.slide_direction.is_some()
+                        }
+                    };
+                    origin && line
+                }
                 (_, FeatureDef::ConstraintSet(set)) => set.rows.iter_mut().all(|row| {
                     [&mut row.a, &mut row.b]
                         .into_iter()
@@ -1362,7 +1455,8 @@ impl DocState {
                 FeatureDef::AsBuiltJoint(joint) => {
                     path(&mut joint.a.0)
                         && path(&mut joint.b.0)
-                        && joint.origin.as_mut().is_none_or(origin)
+                        // With the slide's line (mitcad#3856).
+                        && joint.origins_mut().all(origin)
                 }
                 FeatureDef::ConstraintSet(set) => set.rows.iter_mut().all(|row| {
                     [&mut row.a, &mut row.b]
@@ -1459,6 +1553,8 @@ impl DocState {
         self.assembly.set_policy(component, c.policy);
         let added = self.add_feature_in(&tree_base(c.bodies.clone(), file), None, component)?;
         self.give_new_link_looks(added.uid, &c.looks)?;
+        // Its bodies' names in the design (mitcad#3623).
+        self.give_new_link_names(added.uid);
         self.follow_board_properties(component, &c.properties);
         // Its purchased items in the design (mitcad#2941).
         if let Some(def) = self.assembly.component_mut(component) {
@@ -1569,7 +1665,8 @@ impl DocState {
     }
 
     /// A base feature of the tree takes new bodies, with what the design
-    /// gives them (mitcad#1921).
+    /// gives them (mitcad#1921) and their names there (mitcad#3623; not an
+    /// envelope's, read without looks).
     fn set_tree_bodies(
         &mut self,
         feature: FeatureUid,
@@ -1579,7 +1676,17 @@ impl DocState {
         let position = self.require(feature)?;
         let mut entry = (*self.features[position]).clone();
         if let FeatureDef::Base(base) = &mut entry.def {
+            // Keeping their numbers by where they come from (mitcad#3800;
+            // not an envelope's, which records nothing).
+            let mut looks = looks.to_vec();
+            if !looks.is_empty() {
+                super::linked_numbers::keep_source_numbers(&base.bodies, &mut bodies, &mut looks);
+            }
+            let looks = looks.as_slice();
             self.give_linked_looks(feature, &base.bodies, &mut bodies, looks);
+            if !looks.is_empty() {
+                self.give_linked_names(feature, &base.bodies, &bodies);
+            }
             base.bodies = bodies;
             base.linked_tree = true;
         }
@@ -1735,6 +1842,7 @@ impl DocState {
         // The linked component's own bodies are the root's now.
         let added = self.add_feature_in(&tree_base(read.root.clone(), file), None, made)?;
         self.give_new_link_looks(added.uid, &read.root_looks)?;
+        self.give_new_link_names(added.uid);
         link.feature = added.uid;
         if let Some(l) = self
             .assembly
@@ -1762,7 +1870,10 @@ impl DocState {
             &bodies,
             !read.root.is_empty(),
         );
-        self.deepen_fixed_origins(made, occurrence, &skip);
+        // A direction that cannot go along with its fixed point is marked
+        // on a body of the one component (mitcad#3480).
+        let marker = bodies.first().copied().unwrap_or(BodyUid::new(old, 0));
+        let lost = self.deepen_fixed_origins(made, occurrence, marker, &skip);
         self.deepen_picked_points(made, occurrence, &BTreeSet::from([old]), &skip);
         // The parts placed in it, one level down: those made for them
         // before, placed in the linked component (`tree_selection` looks
@@ -1788,7 +1899,8 @@ impl DocState {
                 moves.push((old, new));
             }
         }
-        let stuck = super::reparent::follow_moved_down(self, &moves, &skip);
+        let mut stuck = super::reparent::follow_moved_down(self, &moves, &skip);
+        stuck.extend(lost);
         for part in &inside {
             if let Some(x) = self.assembly.occurrence_mut(*part) {
                 x.parent = component;
@@ -1905,35 +2017,56 @@ impl DocState {
     /// fixed or origin axis with its point here, the bodies' geometry in
     /// `follow_into` before (`move_features::follow_origin` reads the
     /// direction's references too), whose path then no longer ends at
-    /// `made`.
+    /// `made`. A direction on geometry that stays with `made` while its
+    /// point goes on (one of its mount frames, mitcad#3480) cannot follow:
+    /// it is marked on `marker`, a body of the one component, on a face no
+    /// face is ([`crate::topo::FaceName`]'s `replaced` role), so that the
+    /// joint keeps its direction field and fails saying in words that its
+    /// direction is gone (`OriginDirection::kept`). Returns a line for each
+    /// joint whose direction was lost, as `name: why`, for the update's
+    /// line.
     fn deepen_fixed_origins(
         &mut self,
         made: ComponentUid,
         occurrence: OccurrenceUid,
+        marker: BodyUid,
         skip: &BTreeSet<FeatureUid>,
-    ) {
+    ) -> Vec<String> {
         let assembly = self.assembly.clone();
+        let made_name = assembly.name(made);
+        let inner_name = assembly
+            .occurrence(occurrence)
+            .map(|o| assembly.name(o.component))
+            .unwrap_or_default();
+        let mut lost_lines = Vec::new();
         for f in &mut self.features {
             if skip.contains(&f.uid) {
                 continue;
             }
             let component = f.component;
             let deepen = |path: &mut OccurrencePath, geometry: &GeomRef| -> bool {
-                let fixed = matches!(
-                    geometry,
-                    GeomRef::Origin(_)
-                        | GeomRef::FixedPlane { .. }
-                        | GeomRef::FixedAxis { .. }
-                        | GeomRef::FixedPoint(_)
-                );
-                if fixed && crate::joints::path_component(&assembly, component, &path.0) == Ok(made)
+                if fixed_frame(geometry)
+                    && crate::joints::path_component(&assembly, component, &path.0) == Ok(made)
                 {
                     path.0.push(occurrence);
                     return true;
                 }
                 false
             };
-            let origin = |o: &mut JointOrigin| deepen(&mut o.occurrence, &o.geometry);
+            let mut lost = false;
+            let mut origin = |o: &mut JointOrigin| {
+                let deepened = deepen(&mut o.occurrence, &o.geometry);
+                // A fixed or origin axis goes along on the same path; any
+                // other direction names geometry that stays with `made`.
+                if deepened
+                    && let Some(d) = o.direction.as_mut()
+                    && !fixed_frame(&d.geometry)
+                {
+                    d.geometry = lost_direction(marker);
+                    lost = true;
+                }
+                deepened
+            };
             let mut def = f.def.clone();
             let mut changed = false;
             match &mut def {
@@ -1942,7 +2075,8 @@ impl DocState {
                     changed |= origin(&mut j.b);
                 }
                 FeatureDef::AsBuiltJoint(j) => {
-                    if let Some(o) = j.origin.as_mut() {
+                    // With the slide's line (mitcad#3856).
+                    for o in j.origins_mut() {
                         changed |= origin(o);
                     }
                 }
@@ -1968,10 +2102,19 @@ impl DocState {
                 }
                 _ => {}
             }
+            if lost {
+                lost_lines.push(format!(
+                    "{}: its point goes on into {inner_name}, but the geometry its direction is \
+                     along stays with {made_name}; the direction is lost, and the joint fails \
+                     until it is given a new one",
+                    f.name
+                ));
+            }
             if changed {
                 Arc::make_mut(f).def = def;
             }
         }
+        lost_lines
     }
 
     /// A linked design kept with its components read again: everything

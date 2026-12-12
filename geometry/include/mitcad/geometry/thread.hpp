@@ -18,7 +18,8 @@ namespace mitcad::geometry {
 // degrees to the radial direction (`flank_angle`; 15 degrees for the
 // trapezoidal profile of ISO 2901, mitcad#893), the thread exactly half a
 // pitch wide at the pitch diameter, cut off by flat crests and roots at the
-// major and minor diameters (no rounding). An external thread has its crests on the
+// major and minor diameters (no rounding; `rounding` rounds them, the
+// Whitworth profile's, mitcad#4160). An external thread has its crests on the
 // major diameter and its roots on the minor one, an internal thread the
 // other way round. The basic diameters (D, D1 = D - 5H/4, D2 = D - 3H/4,
 // H = 0.866025 P) give the basic profile; a tolerance class's diameters
@@ -205,6 +206,19 @@ struct ThreadSpec {
   double undercut_radius = 0.0;
   double undercut_angle = 0.0;
   std::vector<UndercutEnds> undercut_ends;
+  // Rounded crests and roots (mitcad#4160; the Whitworth profile's, r =
+  // 0.137329 P): above 0 the radius of the arcs. Each crest is one arc
+  // tangent to both flanks whose top touches the crest diameter (an
+  // external thread's major one, an internal thread's minor one), each
+  // root two arcs tangent to the flanks that touch the root diameter, with
+  // a flat between them where the diameters leave room for one. The flanks
+  // follow from the arcs (`pitch_diameter` is not used); the diameters must
+  // leave the flanks a length and the roots' arcs room. The grooves and
+  // what lies beyond the crest are one tool whose turns meet at the crests'
+  // tops (as the bodies stored in files keep such threads). 0: flat crests
+  // and roots. A modelled straight thread of one start without extra
+  // clearance only, not through a thin wall (`threaded_shell`).
+  double rounding = 0.0;
 };
 
 // The body with the threads. The thread's new faces (flanks, crests and
@@ -222,5 +236,25 @@ struct ThreadSpec {
 // length beyond its result: the faces and names are those of the grooves
 // in one piece, the volume within the sweeps' accuracy (1e-6 mm).
 ShapePtr modeled_thread(const Shape& body, const ThreadSpec& spec);
+
+// The shell (a closed void) of `threaded`, the body `plain` with the
+// modelled thread `spec` on it, whose wall `wall` thick is thinner than
+// the thread is deep (mitcad#3733): the inside of the wall follows the
+// thread, the offset of the threaded body `wall` into it with its corners
+// sharp. `hollow_plain` is `plain` with the same shell (its void the offset
+// of the plain body). The void is the plain body's void less the offsets
+// of the thread's grooves: along the thread the offsets of each groove's
+// flanks (the normal of a flank's screw surface leaves its axial plane, so
+// each flank's offset is screwed back into that plane), root and crest
+// swept by the screw motion a turn at a time, built as faces directly (a
+// thread of thousands of turns takes seconds), and at the ends of the
+// thread and wherever the plain body's void has other faces, local
+// booleans with the plain body's void. Its faces are named
+// <feature>:offset(<thread's faces' name>)#k along the thread and as the
+// plain body's void names them elsewhere; the body's faces keep their
+// names. Only an external straight modelled thread on one face, without
+// end chamfers, fades or undercuts, is taken; others are refused in words.
+ShapePtr threaded_shell(const std::string& feature, const Shape& threaded, const Shape& plain,
+                        const Shape& hollow_plain, const ThreadSpec& spec, double wall);
 
 } // namespace mitcad::geometry

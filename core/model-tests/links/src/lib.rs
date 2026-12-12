@@ -102,3 +102,65 @@ mod origin_direction_3388_tests;
 // Reference Geometry: its curves' names kept through Detach from Source
 // (mitcad#3475).
 mod reference_curves_detached_3475_tests;
+// Sketch profiles of another component taken through the occurrence
+// they were picked at: Extrude, a loft section, Sheet Face (mitcad#3553).
+mod foreign_profiles_3553_tests;
+// A one-component link with a mount frame that comes back whole: its
+// joints' directions (mitcad#3480).
+mod origin_direction_3480_tests;
+// A component's own Supplier over its library's in the Bill of Materials
+// (mitcad#3538).
+mod bom_supplier_3538_tests;
+// Designs without bodies linked for their sketches and construction
+// geometry: skeleton designs driving part and assembly designs
+// (mitcad#3537).
+mod skeleton_links_3537_tests;
+// The timeline's direct references to other components' geometry, for the
+// Browser's markers on both ends (mitcad#3288).
+mod geometry_links_3288_tests;
+// Sketch profiles of another component kept through copies, moves into
+// other components, Move Features into a Component, Save Component as
+// Design and Replace Component (mitcad#3585).
+mod profile_links_3585_tests;
+// A new linked subassembly starts Flexible when its mechanism can move
+// (mitcad#3608).
+mod linked_flexible_default_3608_tests;
+
+// A linked design's copies keep the look of the body they were made from,
+// and its bodies their names (mitcad#3623).
+mod linked_names_looks_3623_tests;
+// The faces of a linked design followed by their names there, Re-attach's
+// proposal and Update Link's hold (mitcad#3643).
+mod linked_face_names_3643_tests;
+// Skeleton designs with bodies linked whole: their bodies' names and ids,
+// and their sketches and construction geometry (mitcad#3800).
+mod skeleton_mixed_3800_tests;
+// A plain link of a skeleton with bodies that starts to show sketches or
+// construction geometry takes them on Update Link and on open; the line
+// for such a link whose file cannot be read (mitcad#3874).
+mod skeleton_switch_3874_tests;
+// Old plain links of a skeleton showing sketches, chosen parts linked whole
+// again, and the not-a-design line in words (mitcad#3920).
+mod skeleton_switch_3920_tests;
+// Chosen parts of a design linked in one of its presets: the rows offered,
+// ids through Edit Options, Choose Linked Parts, Update Link and reopening
+// (mitcad#3958).
+mod link_part_rows_3958_tests;
+// Replace Component with a STEP, IGES or .kicad_pcb file: a STEP copy
+// moved in its file, a board whose file moved (mitcad#4113).
+mod replace_component_files_4113_tests;
+// Replace Component: the components inside a replaced board or linked
+// design keep their names and what joins to them (mitcad#4154).
+mod replace_component_inner_4154_tests;
+// Insert Component's row in every linked route: a design without
+// components in a row, the copy into the project in a row, Update Link
+// from the copy (mitcad#4254).
+mod insert_rows_4254_tests;
+// Presets and save targets with a shared source: holder operations on a
+// slide shared by two assemblies, machining one placement after the
+// Assembly preset allows it, Edit in Place on configured links refused,
+// Save Component as Design with a link bound to a parameter (mitcad#2781).
+mod save_targets_2781_tests;
+// A design without components linked in a row keeps its sketches: Insert
+// Component, Update Link, Edit Options and a bound value (mitcad#4271).
+mod insert_row_sketches_4271_tests;

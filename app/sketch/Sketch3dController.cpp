@@ -20,6 +20,7 @@
 #include <QPolygonF>
 #include <QRectF>
 #include <QResizeEvent>
+#include <QSettings>
 #include <QSizeF>
 #include <QStringList>
 #include <QWidget>
@@ -29,6 +30,8 @@
 #include "../framework/NoticePlaces.hpp"
 #include "../framework/Theme.hpp"
 #include "../framework/UiSizes.hpp"
+#include "../view/SelectionLook.hpp"
+#include "PointMarkers.hpp"
 #include "SketchController.hpp"
 
 namespace mitcad::sketch {
@@ -350,7 +353,8 @@ public:
     }
     const QFontMetricsF metrics(font());
     constexpr double kGap = 8.0;
-    for (const DimensionLabel& label : dimensionLabels(model, m_c.unit(), m_c.millimetres(), m_c.lengthDecimals())) {
+    for (const DimensionLabel& label :
+         dimensionLabels(model, m_c.unit(), m_c.millimetres(), m_c.lengthStyle(), m_c.angleStyle())) {
       const QPointF at = onScreen(label.at);
       const QSizeF size = metrics.boundingRect(label.text).adjusted(-4.0, -2.0, 4.0, 2.0).size();
       const QRectF area = badgeArea(size);
@@ -470,6 +474,8 @@ protected:
     for (const QPolygonF& polygon : controlPolygons()) {
       painter.drawPolyline(polygon);
     }
+    // The curvature comb (mitcad#3636), also during a drag.
+    paintComb(painter, halo, dark);
     // End tangent handles: a line with a round grip.
     painter.setPen(QPen(ink, 1.5));
     for (const Handle& handle : handles()) {
@@ -535,6 +541,14 @@ protected:
       paintSource(painter, ink, halo);
       return;
     }
+    // A point under the pointer whose marker the view does not draw (Show
+    // points off, mitcad#3625): its ball, as the 2D sketch's overlay draws
+    // it, so that the hover shows where it is.
+    if (m_c.viewer().sketchPointsHidden() && m_c.pointerInView()) {
+      if (const Sketch3dPoint* point = m_c.model().point(m_c.hoverPoint())) {
+        paintPointBall(painter, onScreen(point->at), hoverColor());
+      }
+    }
     // What is under the pointer, beside it.
     if (!m_c.hoverText().isEmpty() && m_c.pointerInView()) {
       const QRectF box = badgeBox(m_c.pointer(), m_c.hoverText(), QPointF(16.0, 18.0));
@@ -546,6 +560,34 @@ protected:
   }
 
 private:
+  // The curvature comb (mitcad#3636) as the 2D sketch's overlay draws it
+  // (SketchOverlay::paintCurvatureComb): the teeth, the envelope and a ring
+  // at each inflection, in what an inspection points at.
+  void paintComb(QPainter& painter, const QColor& halo, bool dark) {
+    const CurvatureCombDrawing& comb = m_c.curvatureComb();
+    if (!m_c.showCurvatureComb() || comb.empty()) {
+      return;
+    }
+    const QColor color = viewColor(ColorRole::PreviewTarget, dark);
+    const auto at = [this](const CombPoint& p) { return onScreen(Xyz{p[0], p[1], p[2]}); };
+    painter.save();
+    painter.setBrush(Qt::NoBrush);
+    painter.setPen(QPen(color, 1.0));
+    for (const auto& [from, to] : comb.teethLines()) {
+      painter.drawLine(at(from), at(to));
+    }
+    painter.setPen(QPen(color, 1.6));
+    for (const auto& [from, to] : comb.envelopeLines()) {
+      painter.drawLine(at(from), at(to));
+    }
+    painter.setPen(QPen(color, 2.0));
+    painter.setBrush(halo);
+    for (const CombPoint& p : comb.inflections) {
+      painter.drawEllipse(at(p), 5.0, 5.0);
+    }
+    painter.restore();
+  }
+
   // A text box beside a place, as the tools' badge.
   void paintBadge(QPainter& painter, const QColor& ink, const QColor& halo, const QPointF& at, const QString& text,
                   const QColor& border) {
@@ -706,6 +748,8 @@ Sketch3dController::Sketch3dController(SketchHost& host, OcctViewer& viewer, QOb
   m_overlay = new Sketch3dOverlay(*this, &viewer);
   m_overlay->hide();
   viewer.installEventFilter(this);
+  // A UI preference, as the 2D sketch's (mitcad#3636).
+  m_showComb = QSettings().value(QStringLiteral("sketch3d/curvatureComb"), false).toBool();
   // The overlay follows the camera; the places are logged once it rests.
   connect(&viewer, &OcctViewer::viewChanged, m_overlay, [this] {
     if (isActive()) {
@@ -742,6 +786,7 @@ void Sketch3dController::enter(const QString& uid) {
   m_loggedPlaces.clear();
   m_loggedHover.clear();
   m_hoverText.clear();
+  m_hoverPoint.clear();
   // The manipulator starts at the origin with XY, each time (mitcad#1525):
   // it is not part of the design.
   m_place = Placement(); // not rotated (mitcad#1661)
@@ -769,11 +814,15 @@ void Sketch3dController::enter(const QString& uid) {
   m_overlay->resize(m_viewer.size());
   m_overlay->show();
   m_overlay->raise();
+  // The idle pointer is the sketch pen while the sketch is edited
+  // (mitcad#3609), as in a 2D sketch.
+  m_viewer.setSketchEditing(true);
   refreshView();
 }
 
 void Sketch3dController::leave() {
   stopTool();
+  m_viewer.setSketchEditing(false); // the usual pointer again (mitcad#3609)
   m_pickingNormal = false; // never carried into the next sketch (mitcad#1835)
   cancelDrag();
   cancelSourcePick();
@@ -787,6 +836,7 @@ void Sketch3dController::leave() {
   m_uid.clear();
   m_model = Sketch3dModel();
   m_hoverText.clear();
+  m_hoverPoint.clear();
   m_pointerInView = false;
   emit changed();
 }
@@ -876,6 +926,8 @@ void Sketch3dController::reload() {
     }
     updateHover();
   }
+  // The curvature comb of the curves read again (mitcad#3636).
+  updateCurvatureComb();
   emit changed();
   refreshView();
 }
@@ -888,6 +940,15 @@ void Sketch3dController::setHover(const SelectionItem& item) {
     // In words; the ids and coordinates are the log's (mitcad#1652).
     text = describeEntity(m_model, item.name, m_hooks.names);
     detail = entityDetail(m_model, item.name, unit(), millimetres());
+  }
+  // Its ball while the view draws no markers (mitcad#3625).
+  const QString point = !text.isEmpty() && item.kind == SelectKind::SketchPoint ? item.name : QString();
+  if (point != m_hoverPoint) {
+    m_hoverPoint = point;
+    if (!point.isEmpty() && m_viewer.sketchPointsHidden()) {
+      qDebug().noquote() << QStringLiteral("3D sketch hover ball: %1").arg(point); // for UI tests
+    }
+    m_overlay->update();
   }
   if (text == m_hoverText) {
     return;
@@ -995,7 +1056,13 @@ QString Sketch3dController::unit() const { return m_host.lengthUnit(); }
 
 double Sketch3dController::millimetres() const { return m_host.unitMillimetres(); }
 
-int Sketch3dController::lengthDecimals() const { return m_host.sketchLengthDecimals(); }
+NumberStyle Sketch3dController::lengthStyle() const {
+  return SketchNumberStyles::fromUnits(m_host.documentUnits()).length;
+}
+
+NumberStyle Sketch3dController::angleStyle() const {
+  return SketchNumberStyles::fromUnits(m_host.documentUnits()).angle;
+}
 
 gp_Pnt Sketch3dController::designPoint(const Xyz& local) const {
   const Sketch3dModel& m = m_model;

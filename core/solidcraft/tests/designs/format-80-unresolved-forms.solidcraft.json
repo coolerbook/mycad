@@ -1,0 +1,40 @@
+{
+  "format": "solidcraft/80",
+  "name": "Format 80 unresolved forms",
+  "units": "mm",
+  "params": [],
+  "features": [
+    {
+      "id": 1, "name": "Path", "type": "sketch",
+      "plane": {"type": "origin", "name": "XY"},
+      "sketch": {
+        "points": [
+          {"id": "origin", "pos": [0.0, 0.0], "fixed": true},
+          {"id": "p1", "pos": [0.0, 0.0]},
+          {"id": "p2", "pos": [10.0, 0.0]},
+          {"id": "p3", "pos": [20.0, 0.0]},
+          {"id": "p4", "pos": [20.0, 0.0]}
+        ],
+        "curves": [
+          {"id": "l1", "type": "line", "a": 1, "b": 2},
+          {"id": "l2", "type": "line", "a": 2, "b": 3},
+          {"id": "l3", "type": "line", "a": 2, "b": 4}
+        ],
+        "constraints": []
+      }
+    },
+    {
+      "id": 2, "name": "Flat", "type": "construction_plane",
+      "param_names": ["d1"],
+      "plane": {"type": "along_path", "t": "0.5", "lie_along": true,
+        "path": {"type": "sketch_curve", "sketch": 1, "curve": "l1"}}
+    },
+    {
+      "id": 3, "name": "Branch", "type": "construction_plane",
+      "param_names": ["d2"],
+      "plane": {"type": "along_path", "t": "0.5", "chain": true,
+        "path": {"type": "sketch_curve", "sketch": 1, "curve": "l1"}}
+    }
+  ],
+  "next_id": 4
+}

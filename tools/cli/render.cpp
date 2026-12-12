@@ -11,11 +11,14 @@
 #include "render-scene.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
+#include <initializer_list>
 #include <iostream>
 #include <string>
 #include <map>
+#include <optional>
 #include <vector>
 
 #include <QCoreApplication>
@@ -30,12 +33,12 @@
 #include <QSet>
 #include <QTemporaryDir>
 
-#include <BRepBndLib.hxx>
 #include <Bnd_Box.hxx>
-#include <TopLoc_Location.hxx>
 #include <gp_Dir.hxx>
+#include <gp_Pnt.hxx>
 
 #include "framework/Appearances.hpp"
+#include "mitcad/geometry/query.hpp"
 #include "mitcad_bridge/lib.h"
 #include "render/RenderBatch.hpp"
 #include "render/RenderDevice.hpp"
@@ -148,12 +151,17 @@ DocumentScene documentScene(const mitcad::Document& document, const QString& fol
   }
   QHash<QString, Appearance> looks;
   QHash<QString, QVector<QPair<QStringList, QString>>> faceAppearances;
+  // The way a Build panel's own grain runs (mitcad#2604), by body.
+  QHash<QString, std::array<double, 3>> grains;
   for (const QJsonValue& value : bodiesListed) {
     const QJsonObject body = value.toObject();
     const QString uid = body.value(QStringLiteral("uid")).toString();
     const auto appearance = known.constFind(body.value(QStringLiteral("appearance")).toString());
     if (appearance != known.cend()) {
       looks.insert(uid, appearance.value());
+    }
+    if (const std::optional<std::array<double, 3>> grain = bodyGrainOf(body)) {
+      grains.insert(uid, *grain);
     }
     for (const QJsonValue& face : body.value(QStringLiteral("face_appearances")).toArray()) {
       QStringList names;
@@ -177,6 +185,9 @@ DocumentScene documentScene(const mitcad::Document& document, const QString& fol
     body.shape = shape->occt();
     body.placement = trsfOf(instance.value(QStringLiteral("transform")).toArray());
     body.appearance = looks.value(uid);
+    if (const auto grain = grains.constFind(uid); grain != grains.cend()) {
+      body.grain = grain.value();
+    }
     // The body's or an occurrence's on its path (mitcad#1093).
     body.transparent = instance.value(QStringLiteral("transparent")).toBool();
     // The faces by their names, grouped by appearance (a face named twice
@@ -196,7 +207,22 @@ DocumentScene documentScene(const mitcad::Document& document, const QString& fol
     for (const auto& [id, faces] : byAppearance) {
       body.faces.push_back({faces, known.value(id)});
     }
-    BRepBndLib::Add(body.shape.Moved(TopLoc_Location(body.placement)), scene.box);
+    // The box the views are fitted to: the body's as the model measures it
+    // (its trimmed faces', geometry::bounding_box, mitcad#2020), placed.
+    // OCCT's BRepBndLib::Add boxes a face without a mesh by its surface's
+    // control points over the face's parameters: a supplier's spline faces
+    // reached half a metre from a castor 70 mm across, which the iso view
+    // then framed as a speck (mitcad#4275).
+    const mitcad::geometry::BoundingBox bounds = mitcad::geometry::bounding_box(*shape);
+    if (!bounds.empty) {
+      for (const double x : {bounds.min.X(), bounds.max.X()}) {
+        for (const double y : {bounds.min.Y(), bounds.max.Y()}) {
+          for (const double z : {bounds.min.Z(), bounds.max.Z()}) {
+            scene.box.Add(gp_Pnt(x, y, z).Transformed(body.placement));
+          }
+        }
+      }
+    }
     scene.bodies.push_back(std::move(body));
   }
   // Textures whose base colour images are missing show their base colour;

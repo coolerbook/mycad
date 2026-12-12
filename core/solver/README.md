@@ -77,7 +77,7 @@ on the curve would slide along it (mitcad#396).
 | `Coincident(p, q)` | `p - q` (2) |
 | `PointOnCurve(p, e)` | line: signed distance; circle/arc: `|p-c| - r`; ellipse, elliptical arc, spline: `p - C(t)` with internal `t` (2) |
 | `Horizontal(l)`, `Vertical(l)`, `HorizontalPoints`, `VerticalPoints` | `dy`, `dx` |
-| `Parallel(a, b)`, `Perpendicular(a, b)` | `unit(a) x b`, `unit(a) . b`; `Perpendicular` of a line and a circle/arc (mitcad#2114): the center's signed distance from the line `= 0`; of two circles/arcs: `|c1-c2| - sqrt(r1^2 + r2^2)` (they cross at right angles) |
+| `Parallel(a, b)`, `Perpendicular(a, b)` | `unit(a) x b`, `unit(a) . b`; `Perpendicular` of a line and a circle/arc (mitcad#2114): the center's signed distance from the line `= 0`; of two circles/arcs: `|c1-c2| - sqrt(r1^2 + r2^2)` (they cross at right angles); of a line and a spline (mitcad#3902): `unit(l) . unit(C'(t))` (1) at a place the line meets already (a clamped spline end or a fit point the line meets: `t` a constant; a point of the line held on the spline by `PointOnCurve`: that constraint's `t`), else `C(t)` on the line and `unit(l) . unit(C'(t))` (2, an internal `t` started where the spline is nearest to crossing the line at right angles, or by `System::seat_perpendicular_contact` at the crossing nearest a picked parameter, mitcad#3946, that `t` then weighted 100 times a point's coordinate for the same distance along the spline) |
 | `Tangent(a, b)` | line-circle/arc: signed centre distance `= side * r`; circle/arc-circle/arc: `|c1-c2| = r1 + r2` or `side (r1 - r2)`; at a shared/coincident/point-on-curve/midpoint/collinear-end contact point (mitcad#2006): line perpendicular to the radius, or centres collinear with the point (G1 join); line, arc or spline at a spline end: end leg parallel/perpendicular; line or circular arc at an end of an elliptical arc (mitcad#3233, a Sketch Fillet's join): the line along `E'(t)`, the arc's radius to the join perpendicular to it, `t` the end's parameter; a spline at an end of an elliptical arc: its end leg along `E'(t)` (mitcad#2107); line or circle/arc inside a spline: contact point `C(t)` on the curve and `C'(t)` tangent (2, internal `t`); ellipse or elliptical arc and circle/arc (mitcad#3235): at a point on both, the ellipse's normal there (the gradient of its implicit equation) through the centre (1), elsewhere `|E(t) - c| = r` and `E'(t) . (E(t) - c) = 0` (2, internal `t` on the ellipse, started where the curves come nearest to touching); a circular arc sharing an end with an elliptical arc is held as the end join above |
 | `Smooth(a, b)` (G2) | spline end joined to a line, arc or spline: G1 plus equal signed curvature |
 | `TangentAt { a, b, at }`, `SmoothAt { a, b, at }` (mitcad#783) | as `Tangent` and `Smooth`, at the end of each curve at the point `at` (joined to it, else the nearer end): a curve can be tangent at both ends; `a == b`: an open spline whose ends meet at `at`, its two end legs joined (G1, G2) |
@@ -90,9 +90,11 @@ on the curve would slide along it (mitcad#396).
 | `Translated`, `Rotated` (pattern copies) | `b - a - by`, `b - c - R(angle)(a - c)` (2) |
 | `TurnedDirection` (arc ends of copies) | `unit(b - cb) x R(angle)(a - ca)` (1) |
 | `EqualSize` (circle and ellipse copies) | equal radius / equal minor radius |
+| `Slid { a, b, by, direction }` (guided copies, mitcad#3525) | `(b - a - by) x direction` (1): `b` is `a` moved by `by`, then any distance along the unit `direction` |
+| `RadiusStep { a, b, by }` (size increments, mitcad#3525) | `r_b - r_a - by` (1), two circles |
 | `Distance`, `Length`, `MajorRadius` | `|q - p| - d` |
 | `PointLineDistance`, `LineDistance` | signed distance `- side * d` |
-| `TangentDistance(circle, line)` | signed distance of the centre `- side * (r + d)`; `far` (mitcad#2451): `- side * (d - r)`, to the far side |
+| `TangentDistance(circle, line)` | signed distance of the centre `- side * (r + d)`; `far` (mitcad#2451): `- side * (d - r)`, to the far side; `inside` (mitcad#3901), a line that cuts the circle: `- side * (r - d)`, the depth `r - side * dist` of the cap on the side away from `side` (an arc: the side of its middle when the constraint is added; a circle: across the line from its centre); `left` (mitcad#3971) gives that cap's side of the line instead (left or right of its direction), so that a full circle keeps it when a depth past the radius takes its centre across |
 | `RadiusGap(a, b)` (mitcad#445) | `r_b - r_a - side * d`: the gap between concentric circles or arcs |
 | `HorizontalDistance`, `VerticalDistance` | `dx - side * d`, `dy - side * d`; `signed` (mitcad#404): `side` is 1 and `d` may be negative |
 | `Angle(a, b)` | oriented angle from `a` to `flip * b` minus `sigma * value` (wrapped) |
@@ -103,6 +105,8 @@ on the curve would slide along it (mitcad#396).
 | `PointOnOffset { point, curve, left, at }` (mitcad#2278) | `p - S(t) - left n(t)` (2): the point on the exact offset of a line, circle, arc, ellipse, elliptical arc or spline, `n` its unit left normal, `left` a known value (a negative one is the right); `t` the curve's own parameter (a line's 0..1, an angle on a circle or arc, the ellipse parameter, the spline parameter): `OffsetAt::Along` an internal unknown kept in its range (or free all round a closed curve), `At` a constant, `Start`/`End` the curve's end (an arc's end point, an elliptical arc's end parameter) |
 | `SymmetricAbout { a, b, center, radii }` (mitcad#3394) | two lines, circles or arcs a half turn apart about a point: `q - c + (p - c)` (2) for each pair (a line's ends as they are nearest when added, an arc's start with start); circles: centres + equal radius; arcs: centres, starts, turned end direction (the oriented angle from `e_a - c_a` to `-(e_b - c_b)`, wrapped, zero: no root at the opposite direction, so a large drag does not flip an end, mitcad#3455); without `radii` the centres and both turned end directions only. Two points: `Rotated` by pi |
 | `PointOnOffsetCorner { point, corner, a, b, .. }` (mitcad#2278) | `p - corner - |a_left| unit((1 - s) a_left n_a + s b_left n_b)` (2) with an internal `s` kept in 0..1: the point on a round corner of an offset, between the offset directions of `a` and `b` at their places (`At`, `Start` or `End`) |
+| `TangentToOffset { circle, curve, left, side, at }` (mitcad#3847) | `c - S(t) - (left + side r) n(t)` (2): the circle or arc (centre `c`, radius `r`) tangent to the exact offset of `curve` by `left`, as `PointOnOffset` for its centre with the offset `left + side r`; `side` (1 or -1, along `n`) is the side of the offset the circle is on, `t` the contact's parameter (`OffsetAt::Along` an internal unknown kept in the part of the curve the offset keeps) |
+| `OffsetPerpendicular { line, curve, left, at }` (mitcad#3902) | the line at right angles to the offset of `curve` by `left` where they meet: `unit(l) x n(t)` (1, the line along the curve's normal, so across the offset's tangent) at the place of a `PointOnOffset` of the same curve and side whose point the line meets (its `t`), else also `S(t) + left n(t)` on the line (2, `t` as `PointOnOffset`'s `at` gives it) |
 
 `side`, `flip` and `sigma` (and internal vs external tangency) are chosen from
 the geometry when the constraint is added and stored, so later dimension
@@ -319,6 +323,24 @@ let a = s.analyze();                           // a.dof, a.body_dof, a.redundant
   joint of a set reported with the joints (and targets) involved. A
   failed solve reports the conflicts at the least-squares point and
   leaves the bodies where they were.
+- **Redundant rows that nearly agree** (mitcad#3988). Dependent rows
+  whose inconsistency is within the conflict tolerance (1e-6 of the
+  system's size) are redundant, not conflicts; they hold only as well as
+  they agree, so the iteration cannot bring every residual within
+  `tolerance` (1e-10 of the size). A run that ends there, with redundant
+  rows, no conflicts and every residual within the conflict tolerance,
+  is `Converged` at that least-squares place: three faces of a part
+  5e-8 rad from square, each on one of three square planes, hold
+  (`tests/rigid/rigid_constraints.rs`), as the parts of an imported
+  assembly whose faces are square only to the file's precision do.
+  The bodies then end at the first place, from where the iteration
+  started, where every residual is within the conflict tolerance (the
+  start itself when the rows already agree that well there), not at the
+  least-squares place: rows that disagree a little along nearly parallel
+  faces have that place far along what they leave nearly free, and the
+  iteration walked there (mitcad#4025: an imported assembly whose every
+  row held where its parts were turned 2.9e-4 rad and its frames and
+  profiles slid 10 mm apart in one solve).
 - **Drag.** `drag(body, point, target)` turns the body about `point`,
   so the point's motion is the body's translation, a goal of the sketch
   solver's drag iteration; targets are let go (read the values to drive
@@ -353,12 +375,35 @@ angle), an unknown within its limits and driven to its target like a
 joint's motion; its target is a target row, named in dependencies.
 
 - **Placing first.** Before iterating, a constraint between a fixed side
-  and a free one moves the free side's bodies (a's between two free
-  sides) by the smallest motion that makes each part hold on its own:
+  and a free one moves the free side's bodies by the smallest motion
+  that makes each part hold on its own. Between two free sides the side
+  that a joint or constraint before it (in order) relates first stays and
+  the other moves; a's side when neither is related before
+  (mitcad#4006: a constraint between a frame that earlier constraints
+  place and a part not yet placed moved the frame off them, and the
+  iteration then moved both part of the way). Where both are related
+  before, the side whose move takes fewer of the joints and constraints
+  before it off (leaves them farther from holding than they are) moves,
+  the one related first staying when they take as many off (mitcad#4245:
+  a holder held on a plane by an earlier constraint and an end cap held
+  to a third part by two, made concentric; the holder, related first,
+  stayed and the end cap moved off its constraints, where the holder
+  slides along its plane and keeps everything). The motion:
   the z axis turned onto b's (or across it, or to the angle) about a's
   origin, then x turned to the twist, then a's origin moved to the
   coordinates the parts ask for. It joins nothing: what it leaves free
   is left to the iteration.
+- **What the placing moved moves first** (mitcad#4245). Where a
+  constraint placed a side, the bodies no placing of that solve moved
+  cost `STAY_WEIGHT` (10⁶) times as much to move in the iteration
+  (`RigidSystem::solve` only; drags and the rank analysis weigh as
+  before): the rows that placing left off are taken up by the bodies it
+  moved, along what their constraints leave free, and the others move by
+  a millionth of that; they still move where the rows cannot hold
+  otherwise. Before, every body of the loop moved part of the way (the
+  end cap above: made concentric, then a face of the holder on a plane of
+  the end cap, which turns the holder about a point off the axis; the
+  iteration moved the end cap 6.3 mm to put the axes back together).
 - **Turning over.** `Parallel` and `Twist` hold both ways; a run that
   ends with z (or x) the wrong way turns the side's body half a turn about
   b's x axis (z for a twist) through a's origin and iterates again.
@@ -520,6 +565,15 @@ about its diameter) is that curve's geometry and no relation's
 redundancy. A curve is determined when its points and own unknowns are;
 curve parameters are auxiliary. `drag_with` takes fitted spline end
 tangents (`SpatialTangentGoal`) as soft goals.
+
+### Splines through points outside a sketch
+
+`fit_spline_through(points, start, end)` (mitcad#4130, `fit_spline.rs`)
+gives the open cubic B-spline (`FitSpline`: degree, knots, poles) through
+points in space with the fitted splines' interpolation: chord length
+parameters, a knot at each inner point, C2 throughout, each end natural or
+leaving along a given direction. The model's Curve Through Points makes
+its spline with it, so that it runs as the same points sketched would.
 
 ## Performance
 

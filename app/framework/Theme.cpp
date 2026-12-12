@@ -472,6 +472,36 @@ const std::vector<RoleEntry>& roleTable() {
       // Edges whatever the background (the faces are light), its dark value
       // on the dark paper of Wireframe with Hidden Edges.
       MITCAD_ROLE(HiddenEdgeSolid, hex(0x5f58a8), hex(0x9f95ea), View, HiddenEdgeSolid),
+      // The designs' tag colors (mitcad#3634): teal, orange, violet, sea
+      // green, magenta, indigo, brown and orchid, in the order designs take
+      // them, far apart in hue one after another; away from the error's red
+      // and the warning's yellow and from the accent's blue (the chosen
+      // tab's block), darker on a light theme and lighter on a dark one, at
+      // least 3:1 on the chrome's surfaces. Each is named beside its swatch
+      // (Tab Color) and the design's name stands beside it everywhere.
+      MITCAD_ROLE(DesignTag0, hex(0x158993), hex(0x19a4b0), Indicator, DesignTag0),
+      MITCAD_ROLE(DesignTag1, hex(0xc16310), hex(0xe77613), Indicator, DesignTag1),
+      MITCAD_ROLE(DesignTag2, hex(0x7a33cc), hex(0xad81df), Indicator, DesignTag2),
+      MITCAD_ROLE(DesignTag3, hex(0x198d66), hex(0x1ea97b), Indicator, DesignTag3),
+      MITCAD_ROLE(DesignTag4, hex(0xd22da1), hex(0xdf6abc), Indicator, DesignTag4),
+      MITCAD_ROLE(DesignTag5, hex(0x3939c6), hex(0x8c8cde), Indicator, DesignTag5),
+      MITCAD_ROLE(DesignTag6, hex(0xb56a4a), hex(0xc3866c), Indicator, DesignTag6),
+      MITCAD_ROLE(DesignTag7, hex(0xb339c6), hex(0xca75d7), Indicator, DesignTag7),
+      // Symmetry Check's classes (mitcad#3867): teal where a face's mirror
+      // image lies on the body everywhere, violet where only in part,
+      // raspberry where nowhere; none of the status hues (the teal at least
+      // 30° from the success's green), each at least 60° in hue from the
+      // others, lighter on a dark view background.
+      MITCAD_ROLE(SymmetrySymmetric, hex(0x128c7e), hex(0x4ccbbd), View, SymmetrySymmetric),
+      MITCAD_ROLE(SymmetryAsymmetric, hex(0x7b4fd0), hex(0xb398f2), View, SymmetryAsymmetric),
+      MITCAD_ROLE(SymmetryUnique, hex(0xad1457), hex(0xf06292), View, SymmetryUnique),
+      // Simulate's tool as solids (S4a): lit steel greys stepping darker from
+      // the shank to the holder to the spindle nose, and a carbide gold for a
+      // lathe insert; the same on either background (lit solids, not lines).
+      MITCAD_SAME(CamToolShank, hex(0xb4bac2), View),
+      MITCAD_SAME(CamToolHolder, hex(0x7d8590), View),
+      MITCAD_SAME(CamToolSpindle, hex(0x5f6670), View),
+      MITCAD_SAME(CamToolInsert, hex(0xd4a017), View),
   };
   return table;
 }
@@ -573,6 +603,8 @@ QString componentPaletteId(ComponentPalette palette) {
     return QStringLiteral("monochrome");
   case ComponentPalette::Custom:
     return QStringLiteral("custom");
+  case ComponentPalette::None:
+    return QStringLiteral("none");
   case ComponentPalette::Default:
     break;
   }
@@ -591,7 +623,8 @@ ComponentPalette componentPaletteFromId(const QString& id) {
 const std::vector<ComponentPalette>& allComponentPalettes() {
   static const std::vector<ComponentPalette> palettes = {
       ComponentPalette::Default,    ComponentPalette::Deuteranopia, ComponentPalette::Protanopia,
-      ComponentPalette::Tritanopia, ComponentPalette::Monochrome,   ComponentPalette::Custom};
+      ComponentPalette::Tritanopia, ComponentPalette::Monochrome,   ComponentPalette::Custom,
+      ComponentPalette::None};
   return palettes;
 }
 
@@ -616,6 +649,7 @@ QColor componentPaletteColor(ComponentPalette palette, int index, bool dark) {
     const std::size_t at = static_cast<std::size_t>(slot);
     return at < custom.size() && custom[at].isValid() ? custom[at] : defaultComponentColor(slot);
   }
+  case ComponentPalette::None: // Default's where a color is still drawn
   case ComponentPalette::Default:
     break;
   }
@@ -641,6 +675,8 @@ void setComponentPalette(ComponentPalette palette, const std::vector<QColor>& cu
 }
 
 ComponentPalette componentPalette() { return paletteState().palette; }
+
+bool componentColorsShown() { return paletteState().palette != ComponentPalette::None; }
 
 std::vector<QColor> customComponentColors() {
   std::vector<QColor> colors = paletteState().custom;

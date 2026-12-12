@@ -433,7 +433,26 @@ fn turn_fields(
         }
     };
     match out {
-        FeatureDef::Sketch(sketch) => turn_sketch_plane(sketch, turn),
+        FeatureDef::Sketch(sketch) => {
+            turn_sketch_plane(sketch, turn);
+            // The points that pick projected open edges of surfaces
+            // (mitcad#4138), in the coordinates of the edge's body, as a
+            // Blend Curve's free edge ends.
+            for projection in sketch
+                .projections
+                .iter_mut()
+                .chain(sketch.unlinked_projections.iter_mut())
+            {
+                let crate::sketch::ProjectionSource::FreeEdge(free) = &mut projection.source else {
+                    continue;
+                };
+                let turn = match &projection.link {
+                    Some(link) => ctx.of(link.source_component(ctx.assembly)?),
+                    None => turn,
+                };
+                free.at = turn.vector(free.at);
+            }
+        }
         // A 3D sketch's support keeps its placed frame the same way
         // (mitcad#2465): turned, it is carried onto the turned face as the
         // turned frame.
@@ -481,9 +500,9 @@ fn turn_fields(
             if let (Some(relative), Some((first, rest))) =
                 (&mut group.relative, group.occurrences.split_first())
             {
-                let b = ctx.end(component, &OccurrencePath(vec![*first]))?;
+                let b = ctx.end(component, first)?;
                 for (t, member) in relative.iter_mut().zip(rest) {
-                    let a = ctx.end(component, &OccurrencePath(vec![*member]))?;
+                    let a = ctx.end(component, member)?;
                     *t = ctx.between(a, b, t);
                 }
             }
@@ -517,11 +536,32 @@ fn turn_fields(
                 v(direction);
             }
         }
-        FeatureDef::ConstructionPoint(point) => {
-            if let PointDefinition::Fixed { point } = &mut point.definition {
-                v(point);
+        FeatureDef::ConstructionPoint(point) => match &mut point.definition {
+            PointDefinition::Fixed { point } => v(point),
+            // A point offset from a face (mitcad#3953): the picked point
+            // and the placement's sides.
+            PointDefinition::FaceOffset { at, near, .. } => {
+                some(near);
+                if let Some(at) = at {
+                    some(&mut at.near);
+                    some(&mut at.align_side);
+                }
             }
-        }
+            // Coordinates along the component's own axes go with them, as
+            // a Move's X, Y and Z (`turn_move`).
+            PointDefinition::Coordinates {
+                frame: GeomRef::Origin(OriginDatum::Origin),
+                x,
+                y,
+                z,
+            } => {
+                let old = [*x, *y, *z];
+                let new: [ParamId; 3] = std::array::from_fn(|r| old[turn.from[r]]);
+                negated.extend((0..3).filter(|&r| turn.sign[r]).map(|r| new[r]));
+                (*x, *y, *z) = (new[0], new[1], new[2]);
+            }
+            _ => {}
+        },
         FeatureDef::Hole(hole) => match &mut hole.placement {
             HolePlacement::Face { points, .. } | HolePlacement::Plane { points, .. } => {
                 points.iter_mut().for_each(v);
@@ -648,6 +688,38 @@ fn turn_fields(
                     None => turn,
                 };
                 *point = turn.vector(*point);
+            }
+        }
+        // A Curve on Face's fit points (mitcad#3532), in the coordinates of
+        // its face's body: the feature's component, or with a link the
+        // linked component, which turns unless it is linked from another
+        // file (as an Isoparametric Curve's point).
+        FeatureDef::CurveOnFace(curve) => {
+            let link = match &curve.face {
+                GeomRef::Face { body, .. } => curve.links.get(body),
+                _ => None,
+            };
+            let turn = match link {
+                Some(link) => ctx.of(link.source_component(ctx.assembly)?),
+                None => turn,
+            };
+            for point in &mut curve.points {
+                *point = turn.vector(*point);
+            }
+        }
+        // The points that pick a Blend Curve's free edge ends (mitcad#4096),
+        // in the coordinates of the edge's body, as a Curve on Face's.
+        FeatureDef::BlendCurve(blend) => {
+            for end in [&mut blend.first, &mut blend.second] {
+                let crate::features::EndCurve::FreeEdge { body, free_edges } = &mut end.curve
+                else {
+                    continue;
+                };
+                let turn = match blend.links.get(body) {
+                    Some(link) => ctx.of(link.source_component(ctx.assembly)?),
+                    None => turn,
+                };
+                free_edges.at.iter_mut().for_each(|p| *p = turn.vector(*p));
             }
         }
         _ => {}
@@ -820,7 +892,8 @@ fn joint_origins(def: &FeatureDef) -> Vec<JointOrigin> {
 fn joint_origins_mut(def: &mut FeatureDef) -> Vec<&mut JointOrigin> {
     match def {
         FeatureDef::Joint(joint) => vec![&mut joint.a, &mut joint.b],
-        FeatureDef::AsBuiltJoint(joint) => joint.origin.iter_mut().collect(),
+        // With the slide's line (mitcad#3856).
+        FeatureDef::AsBuiltJoint(joint) => joint.origins_mut().collect(),
         FeatureDef::ConstraintSet(set) => set
             .rows
             .iter_mut()
@@ -968,6 +1041,26 @@ pub(crate) fn turn_analysis(def: &mut AnalysisDef, ctx: &Turned<'_>) -> bool {
         AnalysisDef::Interference(_) => false,
         // Bodies by their uids (mitcad#2639): nothing turns.
         AnalysisDef::Thickness(_) => false,
+        // Sketch curves and edges by their ids and names (mitcad#3636): a
+        // turn keeps them.
+        AnalysisDef::CurvatureComb(_) => false,
+        // A Symmetry Check's plane references (mitcad#3867) turn as Draft
+        // Analysis' pull, each in its occurrence's component.
+        AnalysisDef::Symmetry(symmetry) => {
+            let mut changed = false;
+            for (i, reference) in symmetry.references.iter_mut().enumerate() {
+                let component = match symmetry.occurrences.get(i).and_then(Option::as_ref) {
+                    Some(path) => ctx
+                        .end(ComponentUid::ROOT, path)
+                        .unwrap_or(ComponentUid::ROOT),
+                    None => ComponentUid::ROOT,
+                };
+                let turned = ctx.of(component).reference(reference);
+                changed |= turned != *reference;
+                *reference = turned;
+            }
+            changed
+        }
     }
 }
 

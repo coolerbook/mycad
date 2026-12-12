@@ -326,6 +326,10 @@ pub(crate) fn corner_relief<K: Kernel>(
     let [first, second] = d.bends[..] else {
         return Err("a corner relief names exactly two bends".into());
     };
+    // A bend relief's Tear (mitcad#4052) does not relieve a corner.
+    if relief.kind == ReliefKind::Slit {
+        return Err(crate::features::sheet::CORNER_SLIT.into());
+    }
     if relief.kind != ReliefKind::Tear && (!relief.width.is_finite() || relief.width <= TOLERANCE) {
         return Err("a corner relief requires a positive width".into());
     }
@@ -439,6 +443,7 @@ fn relieve<K: Kernel>(
         let tool = match relief.kind {
             // The two bends meet at J0 already.
             ReliefKind::Tear => return Ok(untouched()),
+            ReliefKind::Slit => return Err(crate::features::sheet::CORNER_SLIT.into()),
             ReliefKind::Round => region(
                 ctx.uid,
                 slot,
@@ -468,6 +473,7 @@ fn relieve<K: Kernel>(
             slot,
             &ccw(rectangular(&a, &b, centre, relief.width)),
         )?,
+        ReliefKind::Slit => return Err(crate::features::sheet::CORNER_SLIT.into()),
         ReliefKind::Tear => polygon(
             ctx.uid,
             slot,
@@ -575,8 +581,9 @@ pub(crate) fn corner_reliefs_key(
 }
 
 /// Whether the feature that made `bend` has a relief of its own (a
-/// Flange's, a Bend's or a Fold's `relief`): its corners keep it.
-fn own_relief<K: Kernel>(ctx: &EvalContext<'_, K>, bend: BendId) -> bool {
+/// Flange's, a Bend's or a Fold's `relief`): its corners keep it (a Corner
+/// Seam's corners too, mitcad#3378).
+pub(super) fn own_relief<K: Kernel>(ctx: &EvalContext<'_, K>, bend: BendId) -> bool {
     ctx.feature_entry(bend.feature)
         .is_ok_and(|entry| match &entry.def {
             FeatureDef::SheetFlange(f) => f.relief.is_some(),
@@ -917,6 +924,7 @@ mod tests {
                 port(6, SheetDomainRef::Bend(b3), SheetDomainRef::Panel(p_mid)),
             ],
             opened: Vec::new(),
+            opened_panels: Vec::new(),
             lineage: Vec::new(),
             overlays: Vec::new(),
             gaps: Vec::new(),

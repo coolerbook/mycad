@@ -5,9 +5,9 @@
 //! A library is a git repository with a manifest at its root
 //! (`mitcad-library.json`, [`manifest`]): its components are ordinary
 //! Mitcad designs, often with a configuration table of sizes, and preview
-//! images. A community index is a git repository too
-//! (`mitcad-index.json` and an entry per library in `libraries/`); no
-//! server is needed.
+//! images. No server is needed. (The git community index of
+//! `mitcad-index.json` files is gone, mitcad#4070: MitCad Cloud's
+//! Community library took its place.)
 //!
 //! - **Cache** ([`LibraryCache`]): bare clones in the user's data folder
 //!   (`MITCAD_LIBRARIES_DIR`), one per repository ([`sources`]), made and
@@ -53,10 +53,13 @@ pub mod edit;
 // A Community library's version from MitCad Cloud kept as a clone
 // (mitcad#2776).
 pub mod snapshot;
-pub use snapshot::KeptSnapshot;
+pub use snapshot::{CachedVersion, KeptSnapshot};
 // Designs of several parts: the manifest's `parts` and their checks
 // (mitcad#2909).
 pub mod parts;
+// The openings of a profile's section and whether they hold a slot of its
+// system (mitcad#3656).
+pub mod slots;
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -75,20 +78,23 @@ use serde::Serialize;
 
 use crate::VcsError;
 use crate::remote::{Control, ErrorClass, GitCli, RemoteError, check_url, https, redact};
-use manifest::{
-    INDEX_ENTRIES, INDEX_FORMAT, INDEX_MANIFEST, IndexEntry, IndexManifest, LIBRARY_MANIFEST,
-    MAX_COMPONENT, MAX_MANIFEST, Manifest, read_json,
-};
+use manifest::{LIBRARY_MANIFEST, MAX_COMPONENT, MAX_MANIFEST, Manifest, read_json};
 
-/// The largest library a fetch keeps (its bare clone on disk).
-pub const MAX_LIBRARY_SIZE: u64 = 200 << 20;
+/// The largest library a fetch keeps (its bare clone on disk, every
+/// version's history). It stops a fetch of a repository that is no
+/// library-sized one (an address given by mistake, a history of gigabytes)
+/// before it fills the cache's disk. 500 MB since mitcad#4270: the parts
+/// library's history was 181 MB at 2.13.0 (of the 200 MB before), and a
+/// version that changes every part's picture adds about 35 MB; the
+/// generator reports the packed size against this value
+/// (`tools/libraries/library_size.py` reads it from here).
+pub const MAX_LIBRARY_SIZE: u64 = 500 << 20;
 
 /// What a repository is by its root.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RepoKind {
     Library,
-    Index,
     /// In-app tutorials (mitcad#2012, [`tutorials`]).
     Tutorials,
     Unknown,
@@ -120,7 +126,7 @@ impl LibraryVersion {
     }
 }
 
-/// A library or index repository: a bare clone in the cache, or a folder
+/// A library or tutorials repository: a bare clone in the cache, or a folder
 /// with a repository (a library being made).
 pub struct LibraryRepo {
     repo: gix::Repository,
@@ -335,8 +341,6 @@ impl LibraryRepo {
     pub fn kind(&self, commit: ObjectId) -> RepoKind {
         if matches!(self.read(commit, LIBRARY_MANIFEST), Ok(Some(_))) {
             RepoKind::Library
-        } else if matches!(self.read(commit, INDEX_MANIFEST), Ok(Some(_))) {
-            RepoKind::Index
         } else if matches!(
             self.read(commit, tutorials::TUTORIALS_MANIFEST),
             Ok(Some(_))
@@ -356,55 +360,6 @@ impl LibraryRepo {
             ))
         })?;
         read_json(&data, LIBRARY_MANIFEST).map_err(VcsError::File)
-    }
-
-    /// The index's manifest and entries at `commit`; entries that cannot
-    /// be read are reported apart.
-    pub fn index(
-        &self,
-        commit: ObjectId,
-    ) -> Result<(IndexManifest, Vec<IndexEntry>, Vec<String>), VcsError> {
-        let data = self
-            .read(commit, INDEX_MANIFEST)?
-            .ok_or_else(|| not_found(format!("there is no {INDEX_MANIFEST}: not an index")))?;
-        let index: IndexManifest = read_json(&data, INDEX_MANIFEST).map_err(VcsError::File)?;
-        if index.format != INDEX_FORMAT || index.version != 1 {
-            return Err(VcsError::File(format!(
-                "{INDEX_MANIFEST} is not of a format this MitCad reads ({INDEX_FORMAT}, version 1)"
-            )));
-        }
-        let mut entries = Vec::new();
-        let mut problems = Vec::new();
-        let tree = self.repo.find_commit(commit)?.tree()?;
-        if let Some(folder) = tree.lookup_entry([INDEX_ENTRIES])?
-            && folder.mode().is_tree()
-        {
-            let folder = self.repo.find_tree(folder.object_id())?;
-            for entry in folder.iter() {
-                let entry = entry.map_err(|e| VcsError::Git(e.to_string()))?;
-                let name = entry.filename().to_str_lossy().into_owned();
-                if !name.ends_with(".json") || !entry.mode().is_blob() {
-                    continue;
-                }
-                let data = self.repo.find_blob(entry.object_id())?.take_data();
-                match read_json::<IndexEntry>(&data, &format!("{INDEX_ENTRIES}/{name}")) {
-                    Ok(item) => {
-                        let checked = item.problems();
-                        if checked.is_ok() {
-                            entries.push(item);
-                        } else {
-                            problems.push(format!(
-                                "{INDEX_ENTRIES}/{name}: {}",
-                                checked.errors.join("; ")
-                            ));
-                        }
-                    }
-                    Err(e) => problems.push(e),
-                }
-            }
-        }
-        entries.sort_by_key(|e| e.name.to_lowercase());
-        Ok((index, entries, problems))
     }
 
     /// The B-rep data a design's text refers to, from the same commit.
@@ -879,7 +834,7 @@ impl LibraryCache {
 
     /// Clones `url` into the cache, or updates its clone: the branches and
     /// tags, without removing anything, so versions designs use stay. A
-    /// new clone that is not a library or an index, or is too large, is
+    /// new clone that is not a library or tutorials, or is too large, is
     /// removed again; an update that would make a clone too large is not
     /// taken ([`LibraryCache::max_size`], mitcad#938). `https://` and
     /// `http://` addresses are fetched without the git program unless
@@ -964,8 +919,8 @@ impl LibraryCache {
                 return Err(RemoteError::new(
                     ErrorClass::NotAProject,
                     format!(
-                        "{shown} is not a MitCad library, index or tutorials repository \
-                         ({LIBRARY_MANIFEST}, {INDEX_MANIFEST} or {} at its root)",
+                        "{shown} is not a MitCad library or tutorials repository \
+                         ({LIBRARY_MANIFEST} or {} at its root)",
                         tutorials::TUTORIALS_MANIFEST
                     ),
                 )
@@ -990,17 +945,6 @@ impl LibraryCache {
                 let manifest = repo.manifest(head)?;
                 let problems = manifest.problems();
                 (manifest.id, manifest.name, problems)
-            }
-            (RepoKind::Index, Some(head)) => {
-                let (index, _, problems) = repo.index(head)?;
-                (
-                    String::new(),
-                    index.name,
-                    manifest::Problems {
-                        errors: Vec::new(),
-                        warnings: problems,
-                    },
-                )
             }
             (RepoKind::Tutorials, Some(head)) => {
                 let (tutorials, _, problems) = repo.tutorials(head)?;

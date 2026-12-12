@@ -10,6 +10,7 @@
 #include <QEventLoop>
 #include <QFormLayout>
 #include <QGroupBox>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QMargins>
 #include <QPoint>
@@ -73,6 +74,23 @@ int navigationPreferencesTests() {
     if (binding.input == NavigationInput::MiddleButton && binding.modifiers == Qt::NoModifier) middle = row;
   }
   CHECK(middle >= 0);
+  // Three fingers slid (mitcad#3398): the table's last row, unassigned, and
+  // hidden where the slide does not reach the view (mitcad#3624; the tests'
+  // offscreen platform among them).
+  {
+    int three = -1;
+    for (int row = 0; row < bindings.size(); ++row) {
+      if (bindings[row].input == NavigationInput::ThreeFingerScroll) three = row;
+    }
+    CHECK(three == bindings.size() - 1);
+    if (three >= 0) {
+      CHECK(table->item(three, 0) && table->item(three, 0)->text() == QStringLiteral("Three-finger scroll"));
+      CHECK(table->isRowHidden(three) == (currentThreeFingerScrollOffer() == ThreeFingerOffer::Hidden));
+      auto* editor = qobject_cast<QComboBox*>(table->cellWidget(three, 1));
+      CHECK(editor && editor->isEnabled() &&
+            editor->currentData().toInt() == int(NavigationAction::None));
+    }
+  }
   // A short binding table initially reveals a useful gesture, rather than
   // spending its whole viewport on disabled reserved left-button rows. The
   // page at its natural height: the table at about its minimum.
@@ -205,6 +223,20 @@ int navigationPreferencesTests() {
   }
   CHECK(form.chosen().keepZoomOnFaces);
 
+  // Middle click accepts (mitcad#4136): off by default, beside the mouse
+  // mapping, its tooltip one short line.
+  auto* middleAccepts = form.findChild<QCheckBox*>(QStringLiteral("navigationMiddleClickAccepts"));
+  CHECK(middleAccepts);
+  if (middleAccepts) {
+    CHECK(!middleAccepts->isChecked() && middleAccepts->text() == QStringLiteral("Middle click accepts"));
+    CHECK(middleAccepts->toolTip().contains(QStringLiteral("sketch tool")) && middleAccepts->toolTip().size() <= 100);
+    CHECK(!form.chosen().middleClickAccepts);
+    const int before = changes;
+    middleAccepts->setChecked(true);
+    CHECK(changes > before);
+  }
+  CHECK(form.chosen().middleClickAccepts);
+
   // The 3D mouse's tab (mitcad#951): its speed, a reversed axis, an axis
   // off, a lock and a button's command go into the settings.
   auto* spaceSpeed = form.findChild<QSlider*>(QStringLiteral("navigationSpaceMouseSpeed"));
@@ -253,7 +285,24 @@ int navigationPreferencesTests() {
     CHECK(spaceMode->itemText(0) == QStringLiteral("Object") && spaceMode->itemText(1) == QStringLiteral("Camera") &&
           spaceMode->itemText(2) == QStringLiteral("Fly"));
     CHECK(!lockHorizon->isChecked() && lockHorizon->text() == QStringLiteral("Lock horizon"));
+    // Its Orbit center (mitcad#4007): Model by default, Selection chosen,
+    // in the Navigation mode's row, waiting while Camera or Fly is chosen.
+    auto* spaceCenter = form.findChild<QComboBox*>(QStringLiteral("navigationSpaceMouseOrbitCenter"));
+    CHECK(spaceCenter != nullptr);
+    if (spaceCenter != nullptr) {
+      CHECK(spaceCenter->count() == 2 && spaceCenter->itemText(0) == QStringLiteral("Model") &&
+            spaceCenter->itemText(1) == QStringLiteral("Selection"));
+      CHECK(spaceCenter->currentData().toInt() == int(SpaceMouseOrbitCenter::Model) && spaceCenter->isEnabled());
+      CHECK(form.chosen().spaceMouse.orbitCenter == SpaceMouseOrbitCenter::Model);
+      spaceCenter->setCurrentIndex(spaceCenter->findData(int(SpaceMouseOrbitCenter::Selection)));
+      CHECK(form.chosen().spaceMouse.orbitCenter == SpaceMouseOrbitCenter::Selection);
+      spaceMode->setCurrentIndex(spaceMode->findData(int(SpaceMouseMode::Fly)));
+      CHECK(!spaceCenter->isEnabled());
+      spaceMode->setCurrentIndex(spaceMode->findData(int(SpaceMouseMode::Object)));
+      CHECK(spaceCenter->isEnabled());
+    }
     spaceMode->setCurrentIndex(spaceMode->findData(int(SpaceMouseMode::Camera)));
+    CHECK(spaceCenter == nullptr || !spaceCenter->isEnabled());
     lockHorizon->setChecked(true);
     if (constrained) constrained->setChecked(false);
   }
@@ -295,6 +344,8 @@ int navigationPreferencesTests() {
     CHECK(reopenedY && reopenedY->isChecked() && reopenedX && !reopenedX->isChecked());
     auto* reopenedKeepZoom = reopened.findChild<QCheckBox*>(QStringLiteral("navigationKeepZoomOnFaces"));
     CHECK(reopened.chosen().keepZoomOnFaces && reopenedKeepZoom && reopenedKeepZoom->isChecked());
+    auto* reopenedAccepts = reopened.findChild<QCheckBox*>(QStringLiteral("navigationMiddleClickAccepts"));
+    CHECK(reopened.chosen().middleClickAccepts && reopenedAccepts && reopenedAccepts->isChecked()); // mitcad#4136
     CHECK(reopened.chosen().spaceMouse.speed == 2.0 && reopened.chosen().spaceMouse.reversed[0] &&
           !reopened.chosen().spaceMouse.axisOn[5] && reopened.chosen().spaceMouse.lockRotation);
     CHECK(reopened.chosen().spaceMouse.buttons == (QStringList{QStringLiteral("view.home"), QString()}));
@@ -305,6 +356,12 @@ int navigationPreferencesTests() {
     auto* reopenedHorizon = reopened.findChild<QCheckBox*>(QStringLiteral("navigationSpaceMouseLockHorizon"));
     CHECK(reopenedMode && reopenedMode->currentData().toInt() == int(SpaceMouseMode::Camera));
     CHECK(reopenedHorizon && reopenedHorizon->isChecked());
+    // Orbit center Selection kept (mitcad#4007), shown waiting in Camera.
+    CHECK(reopened.chosen().spaceMouse.orbitCenter == SpaceMouseOrbitCenter::Selection);
+    auto* reopenedSpaceCenter = reopened.findChild<QComboBox*>(QStringLiteral("navigationSpaceMouseOrbitCenter"));
+    CHECK(reopenedSpaceCenter &&
+          reopenedSpaceCenter->currentData().toInt() == int(SpaceMouseOrbitCenter::Selection) &&
+          !reopenedSpaceCenter->isEnabled());
     auto* reopenedSecond = reopened.findChild<QComboBox*>(QStringLiteral("navigationSpaceMouseButton1"));
     CHECK(reopenedSecond && reopenedSecond->currentIndex() == 0);
     CHECK(navigationAction(reopened.chosen(), NavigationInput::TrackpadScroll, Qt::ShiftModifier) == NavigationAction::Orbit);
@@ -481,9 +538,10 @@ int navigationPreferencesTests() {
   }
 
   // The named presets (mitcad#3138): listed after the schemes and before
-  // Custom by their abbreviations, each with a tooltip and in Start from
-  // too; one chosen applies its scheme, the table and the guide show its
-  // rows (CA's middle and right button's); the scheme chosen before comes
+  // Custom by their abbreviations and summaries (mitcad#3610), each with a
+  // tooltip and in Start from too; one chosen (also by keyboard) applies
+  // its scheme, the table and the guide show its rows (CA's middle and
+  // right button's); the scheme chosen before comes
   // back by its name; editing a preset's row makes Custom without a preset;
   // a preset survives a restart and a scheme chosen by its name forgets it.
   {
@@ -496,15 +554,36 @@ int navigationPreferencesTests() {
     auto* presetGuide = page.findChild<QWidget*>(QStringLiteral("navigationVisualGuide"));
     CHECK(list && from && rowsTable && presetGuide);
     if (list && from && rowsTable && presetGuide) {
+      // The list is called Mouse mapping (mitcad#3610, GitHub
+      // mitcad/Mitcad#1209), its label and its accessible name; Custom
+      // bindings and Start from stay.
+      bool labelled = false;
+      bool customLabel = false;
+      for (const QLabel* label : page.findChildren<QLabel*>()) {
+        if (label->buddy() == list) labelled = label->text() == QStringLiteral("Mouse mapping:");
+        if (label->text() == QStringLiteral("Custom bindings:")) customLabel = true;
+        CHECK(label->text() != QStringLiteral("Pan, zoom, orbit shortcuts:"));
+      }
+      CHECK(labelled && customLabel);
+      CHECK(list->accessibleName() == QStringLiteral("Mouse mapping"));
+      CHECK(!list->toolTip().isEmpty() && list->toolTip().size() <= 100);
       int last = -1;
       for (const NavigationPresetSpec& spec : kNavigationPresets) {
         const QString label = QLatin1String(spec.label);
-        const int index = list->findText(label);
+        // Its abbreviation and a short summary of its pan, orbit and zoom,
+        // readable by keyboard; no wider than the longest scheme name
+        // (Trackpad's, 60 characters), so that the list grows no wider.
+        const QString text = navigationPresetChoiceText(spec);
+        CHECK(text.startsWith(label + QStringLiteral(" (")) && text.endsWith(QStringLiteral(")")));
+        CHECK(text.contains(QStringLiteral("pans")) && text.contains(QStringLiteral("orbits")));
+        CHECK(text.size() <= 60);
+        const int index = list->findText(text);
         CHECK(index > last); // in their order
         CHECK(index < list->findText(QStringLiteral("Custom")));
+        CHECK(list->findText(label) < 0); // not by the abbreviation alone
         CHECK(!list->itemData(index, Qt::ToolTipRole).toString().isEmpty());
         CHECK(navigationPresetTip(spec.preset).size() <= 100);
-        CHECK(from->findText(label) >= 0);
+        CHECK(from->findText(text) >= 0);
         last = index;
         list->setCurrentIndex(index);
         const NavigationSettings chosen = page.chosen();
@@ -516,14 +595,38 @@ int navigationPreferencesTests() {
       // SW and I are earlier schemes; the others have their own.
       CHECK(navigationPresetSpec(NavigationPreset::Sw)->scheme == NavigationScheme::MiddleOrbit);
       CHECK(navigationPresetSpec(NavigationPreset::I)->scheme == NavigationScheme::MiddlePanF4);
-      list->setCurrentIndex(list->findText(QStringLiteral("CA")));
+      // The summaries tell the presets apart.
+      for (const NavigationPresetSpec& a : kNavigationPresets) {
+        for (const NavigationPresetSpec& b : kNavigationPresets) {
+          const QString summaryA = navigationPresetChoiceText(a).mid(int(qstrlen(a.label)));
+          const QString summaryB = navigationPresetChoiceText(b).mid(int(qstrlen(b.label)));
+          if (a.preset != b.preset) CHECK(summaryA != summaryB);
+        }
+      }
+      // SW as the reporter's example reads it.
+#ifndef Q_OS_MACOS
+      CHECK(navigationPresetChoiceText(*navigationPresetSpec(NavigationPreset::Sw)) ==
+            QStringLiteral("SW (middle orbits, Ctrl pans, Shift zooms)"));
+#endif
+      list->setCurrentIndex(list->findText(navigationPresetChoiceText(*navigationPresetSpec(NavigationPreset::Ca))));
       CHECK(presetGuide->accessibleDescription().contains(QStringLiteral("Middle + right drag: Orbit")));
       CHECK(presetGuide->accessibleDescription().contains(QStringLiteral("Middle drag after a right tap: Zoom")));
       list->setCurrentIndex(list->findText(QStringLiteral("Middle pan")));
       CHECK(page.chosen().scheme == NavigationScheme::MiddlePan && page.chosen().preset == NavigationPreset::None);
       CHECK(rowsTable->rowCount() == navigationBindings(NavigationScheme::MiddlePan).size());
+      // By keyboard (mitcad#3610): typing a preset's first letter in the
+      // closed list chooses it in one step, the table showing its rows.
+      {
+        QKeyEvent press(QEvent::KeyPress, Qt::Key_B, Qt::NoModifier, QStringLiteral("b"));
+        QCoreApplication::sendEvent(list, &press);
+        CHECK(list->currentText() == navigationPresetChoiceText(*navigationPresetSpec(NavigationPreset::Bl)));
+        CHECK(page.chosen().scheme == NavigationScheme::MiddleOrbitShiftPan &&
+              page.chosen().preset == NavigationPreset::Bl);
+        CHECK(rowsTable->rowCount() == navigationBindings(NavigationScheme::MiddleOrbitShiftPan).size());
+        CHECK(presetGuide->accessibleDescription().contains(QStringLiteral("Middle drag: Orbit")));
+      }
+      list->setCurrentIndex(list->findText(navigationPresetChoiceText(*navigationPresetSpec(NavigationPreset::Bl))));
       // A preset's row edited: Custom, its other rows kept.
-      list->setCurrentIndex(list->findText(QStringLiteral("BL")));
       const auto blRows = navigationBindings(NavigationScheme::MiddleOrbitShiftPan);
       for (int row = 0; row < blRows.size(); ++row) {
         if (blRows[row].input == NavigationInput::RightButton && blRows[row].modifiers == Qt::NoModifier) {
@@ -545,13 +648,27 @@ int navigationPreferencesTests() {
     NavigationPreferences reopened(withPreset, schemes);
     auto* reopenedList = reopened.findChild<QComboBox*>(QStringLiteral("navigationScheme"));
     auto* reopenedFrom = reopened.findChild<QComboBox*>(QStringLiteral("navigationStartFrom"));
-    CHECK(reopenedList && reopenedList->currentText() == QStringLiteral("SW"));
-    CHECK(reopenedFrom && reopenedFrom->currentText() == QStringLiteral("SW"));
+    const QString swText = navigationPresetChoiceText(*navigationPresetSpec(NavigationPreset::Sw));
+    CHECK(reopenedList && reopenedList->currentText() == swText);
+    CHECK(reopenedFrom && reopenedFrom->currentText() == swText);
+    CHECK(reopened.chosen().scheme == NavigationScheme::MiddleOrbit &&
+          reopened.chosen().preset == NavigationPreset::Sw);
     // The same scheme by its own name.
     withPreset.preset = NavigationPreset::None;
     NavigationPreferences byName(withPreset, schemes);
     auto* byNameList = byName.findChild<QComboBox*>(QStringLiteral("navigationScheme"));
     CHECK(byNameList && byNameList->currentText() == QStringLiteral("Middle orbit"));
+    // A saved Custom table reopens as Custom with its rows (mitcad#3610).
+    NavigationSettings custom;
+    custom.scheme = NavigationScheme::Custom;
+    custom.customBindings = navigationBindings(NavigationScheme::MiddleOrbitShiftPan);
+    NavigationPreferences customPage(custom, schemes);
+    auto* customList = customPage.findChild<QComboBox*>(QStringLiteral("navigationScheme"));
+    auto* customTable = customPage.findChild<QTableWidget*>(QStringLiteral("navigationBindings"));
+    CHECK(customList && customList->currentText() == QStringLiteral("Custom"));
+    CHECK(customPage.chosen().scheme == NavigationScheme::Custom &&
+          customPage.chosen().preset == NavigationPreset::None);
+    CHECK(customTable && customTable->rowCount() == custom.customBindings.size());
   }
   return failures;
 }

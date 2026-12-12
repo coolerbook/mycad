@@ -63,6 +63,16 @@ pub struct FlatLine {
     pub end: [f64; 2],
 }
 
+/// A Tear bend relief's slit (mitcad#4052, `flat_tears`) as one cut line:
+/// from the middle of its mouth on the outline to the middle of its bottom,
+/// in flat coordinates, and its length.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct FlatTear {
+    pub start: [f64; 2],
+    pub end: [f64; 2],
+    pub length: f64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct FlatBend {
     pub bend: BendId,
@@ -141,6 +151,9 @@ pub struct FlatPattern<S> {
     pub beads: Vec<FlatBead>,
     /// The sheet's punched forms (mitcad#3121), drawn on their own layer.
     pub forms: Vec<FlatForm>,
+    /// Its Tear bend reliefs' slits (mitcad#4052), each one cut line; the
+    /// outline keeps their notches.
+    pub tears: Vec<FlatTear>,
     pub domains: Vec<FlatDomain>,
     /// The developed configuration the outline came from.
     pub developed: SheetState,
@@ -219,13 +232,15 @@ impl FlatFailure {
 }
 
 /// The cache key of an evaluation: everything the result depends on.
-/// `name` gives a feature's name, which the reason of a sheet that is not
-/// valid says (a renamed feature changes it).
+/// `name` gives a feature's name and `noted` an import's note on it, which
+/// the reason of a sheet that is not valid says (a renamed feature changes
+/// it).
 pub(crate) fn fingerprint<S>(
     result: &Recomputed<S>,
     body: BodyUid,
     def: &FlatPatternDef,
     name: &dyn Fn(FeatureUid) -> String,
+    noted: &dyn Fn(FeatureUid) -> Option<String>,
 ) -> u128 {
     // Showing the pattern or its bend order changes nothing it is made
     // of.
@@ -248,7 +263,7 @@ pub(crate) fn fingerprint<S>(
         "rules": rules.map(|r| format!("{:032x}", r.version)),
         "reason": state
             .filter(|s| s.value.status() != "valid")
-            .map(|s| refusal(&s.value, name)),
+            .map(|s| refusal_noted(&s.value, name, noted)),
         // The names a failed development's reasons give its walls and
         // overlays (mitcad#1639).
         "names": state.map(|s| {
@@ -273,8 +288,9 @@ pub(crate) fn fingerprint<S>(
 fn current<S>(
     result: &Recomputed<S>,
     body: BodyUid,
-    name: &dyn Fn(FeatureUid) -> String,
+    words: &FeatureWords<'_>,
 ) -> Result<(SheetState, f64, String), FlatFailure> {
+    let name = words.name;
     // In words for a person, the body's id for agents (mitcad#1639).
     let unavailable =
         |shown: &str, detail: String| FlatFailure::told("unavailable", shown.to_owned(), detail);
@@ -307,7 +323,9 @@ fn current<S>(
                 "invalid"
             },
             // The one text a sheet feature's refusal says too (mitcad#1636).
-            diagnostics: vec![refusal(&state.value, name)],
+            // An import's fallback names the import's own reason
+            // (mitcad#3560).
+            diagnostics: vec![refusal_noted(&state.value, name, words.noted)],
             causes: state
                 .value
                 .invalidated
@@ -396,7 +414,7 @@ pub(crate) fn evaluate<K: Kernel>(
     words: &FeatureWords<'_>,
 ) -> Result<FlatPattern<K::Shape>, FlatFailure> {
     let name = words.name;
-    let (state, thickness, sheet_version) = current(result, body, name)?;
+    let (state, thickness, sheet_version) = current(result, body, words)?;
     let def = &settled(&state, def);
     let invalid = |m: String| FlatFailure::named("invalid", &m, name);
     overlay_refusal(&state, words)?;
@@ -544,6 +562,8 @@ pub(crate) fn evaluate<K: Kernel>(
         SheetReferenceSide::Front => outline,
         SheetReferenceSide::Back => super::folded::mapped_regions(&outline, mirror),
     };
+    // Each Tear's slit as one cut line (mitcad#4052).
+    let tears = super::flat_tears::tears(&regions);
     let mut bends = Vec::new();
     for b in &state.bends {
         let record = bend_record(&state, b.id, thickness).map_err(invalid)?;
@@ -881,6 +901,7 @@ pub(crate) fn evaluate<K: Kernel>(
         facet_lines,
         beads,
         forms,
+        tears,
         domains: domains
             .into_iter()
             .map(|d| FlatDomain {
@@ -928,6 +949,7 @@ impl<S> FlatPattern<S> {
             "facet_lines": self.facet_lines,
             "beads": self.beads,
             "forms": self.forms,
+            "tears": self.tears,
             "domains": self.domains,
             "diagnostics": [],
         });

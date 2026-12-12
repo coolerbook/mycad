@@ -228,7 +228,15 @@ pub struct SheetMiterCorner {
 /// - `weld_gap`: each wall ends the corner gap short of the other wall's
 ///   inner surface, leaving the outer corner open for a weld; the miter is
 ///   not used. Needs a Corner Gap above 0 and walls that do not run side
-///   by side.
+///   by side;
+/// - `diagonal` (mitcad#3520): each wall ends square to its edge where all
+///   of it clears the bisecting plane half the corner gap off it (at a
+///   square corner its inner corner `gap / sqrt 2` short of the other
+///   wall's inner surface), and each bend ends on the straight line, in the
+///   flat pattern, from where its tangent line on the face ends (the inner
+///   corner of the two bends' tangent lines, or the end of the edge across
+///   a recorded gap) to the end of its wall; the miter is not used. Needs a
+///   Corner Gap above 0 and one bend on each edge.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SheetCornerShape {
@@ -236,6 +244,7 @@ pub enum SheetCornerShape {
     Miter,
     TrimToBend,
     WeldGap,
+    Diagonal,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -297,9 +306,11 @@ pub struct SheetFlangeDef<P = ParamId> {
     pub profile: Option<FeatureUid>,
     /// Further straight boundaries after `boundary` (mitcad#1872): one
     /// wall on each, all of the flange's angle, length, position and
-    /// radius. The edges are connected at their ends (at a common vertex,
-    /// or across the side of a bend between their faces); where two of
-    /// them meet, their walls are mitred ([`SheetMiter`]).
+    /// radius. Edges connected at their ends (at a common vertex, or
+    /// across the side of a bend between their faces) make chains or
+    /// loops, and where two of them meet their walls are mitred
+    /// ([`SheetMiter`]); an edge that meets none of the others gets a wall
+    /// with free ends (mitcad#4051).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub boundaries: Vec<BoundaryRef>,
     /// The gap between the walls at a corner of a flange on several edges
@@ -1000,4 +1011,54 @@ impl<K: Kernel> Evaluate<K> for SheetCornerChamferDef {
         crate::sheet::folded::corner_chamfer(&d, ctx)
             .map_err(|e| crate::sheet::folded::worded(ctx, &e))
     }
+}
+
+/// A length a flange's panel draws in the view (mitcad#3717): from
+/// `origin` along `direction` (a unit vector) by the value the panel shows
+/// (mm, the flange's component's coordinates).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SizeArrow {
+    pub origin: [f64; 3],
+    pub direction: [f64; 3],
+}
+
+/// An angle a flange's panel draws in the view (mitcad#3717): about `axis`
+/// through `origin`, right-handed, from `reference` (unit vectors at right
+/// angles); the value turns `reference` onto the wall's direction.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SizeRing {
+    pub origin: [f64; 3],
+    pub axis: [f64; 3],
+    pub reference: [f64; 3],
+}
+
+/// Where a flange's sizes are drawn in the view while its panel is open
+/// (mitcad#3717; `crate::sheet::folded::flange_sizes` works them out), each
+/// named as the Flange panel's input it shows.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct FlangeSizes {
+    /// About the bend's axis at the middle of the bend, from the panel's
+    /// flat continuation (or from the picked Angle From plane's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub angle: Option<SizeRing>,
+    /// Along the wall's side, from where Measured puts the length (the
+    /// tangent line, a virtual sharp, the plane touching the bend's outer
+    /// surface) to the wall's end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub length: Option<SizeArrow>,
+    /// Along the edge, from its start to where the flange starts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<SizeArrow>,
+    /// Along the edge, from its end back to where the flange ends.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end: Option<SizeArrow>,
+    /// Across the relief on the bend's start line, from the bend's end
+    /// away from the flange.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relief_width: Option<SizeArrow>,
+    /// Along the relief's middle, from the bend's start line on the face
+    /// (where the bend starts) to the relief's tip; a Round relief's half
+    /// circle lies inside it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relief_depth: Option<SizeArrow>,
 }

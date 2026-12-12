@@ -18,7 +18,7 @@
 //! | align | axes (axes, cylinders, circles) | concentric (`offset` apart, parallel) |
 //! | align | point and plane, point and axis, axis and plane | on it (`offset` off it) |
 //! | angle | planes or axes | the angle between the normals or axes (`flip` turns a over) |
-//! | center | a (and a2); b and b2 | a's point (the middle of a and a2) on the plane midway between b and b2; with b alone on b's normal through its middle (on its axis); `parallel`: a held parallel to b (planar faces' normals along each other, an axis along the planes or along b's axis) |
+//! | center | a (and a2); b and b2 | a's point (the middle of a and a2) on the plane midway between b and b2 (faces across each other: the plane that halves their angle, mitcad#4256); with b alone on b's normal through its middle (on its axis); `parallel`: a held parallel to b (planar faces' normals along each other, an axis along the planes or along b's axis) |
 //! | tangent | plane, cylinder or sphere pairs | touching outside (`flip`: inside) |
 //! | insert | circle, circle | centres together, `offset` along b's normal, planes facing (`flip`: the same way); `lock_rotation`: a's x axis at `angle` about b's |
 //! | insert_axis | circle, circle or cylinder | a's centre on b's axis, depth free; `lock_rotation` as insert |
@@ -46,6 +46,7 @@ use crate::sketch::geometry::Curve2;
 use crate::transform::Transform;
 use mitcad_vec3::dot;
 use mitcad_vec3::unit;
+use mitcad_vec3::{cross, norm, sub};
 
 /// What a reference of a constraint is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -256,6 +257,46 @@ fn middle(a: &Transform, b: &Transform) -> Transform {
     }
 }
 
+/// The plane midway between two planar faces across each other
+/// (mitcad#4256: a profile centred on a wedge, its middle plane on the
+/// plane that halves the wedge's angle): of the two planes that halve the
+/// angles between them, the one with the faces' origins on its two sides
+/// (the one along the difference of their normals where both or neither
+/// are), through the line they meet in, its origin there nearest the
+/// middle of their origins and its x axis along that line. None for
+/// faces along each other.
+fn bisector(b: &Transform, b2: &Transform) -> Option<Transform> {
+    let [o1, _, _, n1] = frame_parts(b);
+    let [o2, _, _, n2] = frame_parts(b2);
+    let c = dot(n1, n2);
+    let det = 1.0 - c * c;
+    if det <= 1e-12 {
+        return None;
+    }
+    // The point of the line the planes meet in nearest the origins'
+    // middle: the middle moved across the line (along the normals) onto
+    // both planes.
+    let mid: Vec3 = std::array::from_fn(|i| 0.5 * (o1[i] + o2[i]));
+    let r1 = dot(n1, sub(o1, mid));
+    let r2 = dot(n2, sub(o2, mid));
+    let (s, t) = ((r1 - c * r2) / det, (r2 - c * r1) / det);
+    let p: Vec3 = std::array::from_fn(|i| mid[i] + s * n1[i] + t * n2[i]);
+    let apart = |m: Vec3| dot(m, sub(o1, p)) * dot(m, sub(o2, p)) < 0.0;
+    let minus = unit(sub(n1, n2))?;
+    let plus = unit(mitcad_vec3::add(n1, n2))?;
+    let z = if !apart(minus) && apart(plus) {
+        plus
+    } else {
+        minus
+    };
+    let x = unit(cross(n1, n2))?;
+    let y = cross(z, x);
+    Some(Transform {
+        linear: std::array::from_fn(|r| [x[r], y[r], z[r]]),
+        translation: p,
+    })
+}
+
 /// Why a row's references do not fit its type, and the reference that does
 /// not fit (`a`, `a2`, `b` or `b2`) when it is one of them: the panels show
 /// the message at that reference's field (mitcad#3495).
@@ -281,7 +322,9 @@ impl std::fmt::Display for RowMisfit {
 }
 
 /// A center row: a's point (the middle of a and a2) on the plane midway
-/// between b and b2, else on b's normal (axis) through its middle. With
+/// between b and b2 (two faces across each other: the plane that halves
+/// their angle, [`bisector`]), else on b's normal (axis) through its
+/// middle. With
 /// `parallel` (mitcad#3495: a width between two faces that also holds the
 /// direction) a is held parallel to b: two planar faces' normals along each
 /// other (one plane and the planes: two turns), an axis along the planes, a
@@ -316,12 +359,15 @@ fn center_spec(
                         "held parallel, the two moving faces of a center are both planar or both cylindrical",
                     ));
                 }
-                if !along(a, a2) {
-                    return Err(RowMisfit::at(
-                        "a2",
-                        "the two moving faces of a center are not parallel",
-                    ));
-                }
+            }
+            // Two planar moving faces across each other have no middle
+            // between them, held parallel or not (mitcad#3530).
+            let planar = a.kind == K::Plane && a2.kind == K::Plane;
+            if (parallel || planar) && !along(a, a2) {
+                return Err(RowMisfit::at(
+                    "a2",
+                    "the two moving faces of a center are not parallel",
+                ));
             }
             middle(&a.frame, &a2.frame)
         }
@@ -336,16 +382,31 @@ fn center_spec(
             if b2.kind != K::Plane {
                 return Err(RowMisfit::at("b2", PLANAR));
             }
-            if !along(b, b2) {
-                return Err(RowMisfit::at(
-                    "b2",
-                    "the two faces of a center are not parallel",
-                ));
-            }
-            (
-                middle(&b.frame, &b2.frame),
-                vec![P::OriginZ(Amount::Fixed(0.0))],
-            )
+            let plane = if along(b, b2) {
+                // The same face twice, or two faces in one plane, have no
+                // width to center in (mitcad#3530).
+                let apart = dot(sub(b2.frame.translation, b.frame.translation), z(b)).abs();
+                let size = b
+                    .frame
+                    .translation
+                    .iter()
+                    .chain(&b2.frame.translation)
+                    .fold(1.0_f64, |m, v| m.max(v.abs()));
+                if apart <= LINEAR * size {
+                    return Err(RowMisfit::at(
+                        "b2",
+                        "the two faces of a center lie in one plane, so there is no width between them",
+                    ));
+                }
+                middle(&b.frame, &b2.frame)
+            } else {
+                // Faces across each other: the plane that halves their
+                // angle (mitcad#4256).
+                bisector(&b.frame, &b2.frame).ok_or_else(|| {
+                    RowMisfit::at("b2", "the two faces of a center are not parallel")
+                })?
+            };
+            (plane, vec![P::OriginZ(Amount::Fixed(0.0))])
         }
         None => (b.frame, vec![P::OriginX, P::OriginY]),
     };
@@ -370,6 +431,71 @@ fn center_spec(
         parts,
         value: None,
     })
+}
+
+/// The directions a row's equations hold along each other: the z axes of
+/// its frames (the solver's a first) when it has a `Parallel` part, in the
+/// components its sides' paths end in (mitcad#3530).
+pub(crate) fn parallel_directions(spec: &RowSpec) -> Option<[Vec3; 2]> {
+    spec.parts
+        .iter()
+        .any(|p| matches!(p, ConstraintPart::Parallel(_)))
+        .then(|| [frame_parts(&spec.local_a)[3], frame_parts(&spec.local_b)[3]])
+}
+
+/// A center held parallel whose turns rows before it on the same two sides
+/// already hold (mitcad#3530). A row holding a's direction along b's takes
+/// two turns, about the two directions across b's; two width centers at
+/// right angles (a box centred in a box) both take the turn about their
+/// common direction, which the degrees of freedom would count twice and
+/// report as redundant. `earlier` are the direction pairs those rows hold
+/// along each other (the side of this row's a first, in the same
+/// components). Each pair across this row's (a's direction across this a's
+/// and b's across this b's) holds the turn about b's direction across both:
+/// one such pair leaves this row the turn about the pair's own direction,
+/// held by one equation (a's direction across the common one, which with
+/// the earlier row holds it along b's again); two in different directions
+/// hold every turn, and the row keeps its position only. The position's
+/// equations stay what they were, in a frame turned about b's origin.
+pub(crate) fn share_turns(spec: &mut RowSpec, earlier: &[[Vec3; 2]]) {
+    use ConstraintPart as P;
+    let Some([za, zb]) = parallel_directions(spec) else {
+        return;
+    };
+    if !spec.parts.contains(&P::Parallel(Sense::Either)) {
+        return;
+    }
+    let across: Vec<[Vec3; 2]> = earlier
+        .iter()
+        .copied()
+        .filter(|[da, db]| dot(*da, za).abs() <= ANGULAR && dot(*db, zb).abs() <= ANGULAR)
+        .collect();
+    let Some(&[first_a, first_b]) = across.first() else {
+        return;
+    };
+    let apart = |u: Vec3, v: Vec3| norm(cross(u, v)) > ANGULAR;
+    let every_turn = across
+        .iter()
+        .any(|[da, db]| apart(first_a, *da) && apart(first_b, *db));
+    let Some(common) = unit(cross(first_b, zb)) else {
+        return;
+    };
+    // x along b's direction, z along the common one: d·x is the old d·z, d·y
+    // and d·z the old d·x and d·y (the same line through b's origin).
+    let mut parts = Vec::with_capacity(spec.parts.len());
+    for part in &spec.parts {
+        match *part {
+            P::OriginZ(Amount::Fixed(v)) if v.abs() < 1e-12 => parts.push(P::OriginX),
+            P::OriginX => parts.push(P::OriginY),
+            P::OriginY => parts.push(P::OriginZ(Amount::Fixed(0.0))),
+            P::Parallel(Sense::Either) if every_turn => {}
+            P::Parallel(Sense::Either) => parts.push(P::Perpendicular),
+            // Nothing else is a center's: left as it is.
+            _ => return,
+        }
+    }
+    spec.local_b = crate::joints::frame(spec.local_b.translation, zb, common);
+    spec.parts = parts;
 }
 
 /// The equations of a row of `kind` between `a` (with `a2`) and `b` (with
@@ -655,6 +781,10 @@ pub struct RowResult {
     pub holds: bool,
     /// Its value at the marker (an offset or angle between limits).
     pub value: Option<f64>,
+    /// When it held where its set is in the timeline and does not hold at
+    /// the marker: the later feature that moved a side of it off it
+    /// (mitcad#3727, a Move of an occurrence or a captured position).
+    pub moved_off_by: Option<crate::ids::FeatureUid>,
 }
 
 /// A constraint set after recompute.

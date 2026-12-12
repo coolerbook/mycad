@@ -64,6 +64,19 @@ void registerCreateCommands(CommandRegistry& registry, const CommandContext& con
   // 3D Equation Curve (mitcad#3222): its place is the layout's (the Curves
   // submenu, after Helix Curve).
   registry.add(equationCurve3dCommand(context));
+  // Curve on Face and Offset Curve (mitcad#3532): their places are the
+  // layout's (the Surface tab's Curves group).
+  registry.add(curveOnFaceCommand(context));
+  registry.add(offsetCurveCommand(context));
+  // Composite Curve (mitcad#3866): its place is the layout's (the Curves
+  // submenu, after Blend Curve).
+  registry.add(compositeCurveCommand(context));
+  // Print Regions (mitcad#3837): its place is the layout's (3D Print's
+  // Prepare group, after Split for Print Bed).
+  registry.add(printRegionsCommand(context));
+  // Curve Through Points (mitcad#4130): its place is the layout's (the
+  // Curves submenu, after Composite Curve).
+  registry.add(curveThroughPointsCommand(context));
 }
 
 } // namespace mitcad

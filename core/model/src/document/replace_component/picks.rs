@@ -36,7 +36,12 @@
 //! module matches its face, edge or vertex by name, else by place, and
 //! maps its body and feature by the feature map); one without a
 //! counterpart is marked ([`Marker`]); one through an occurrence that
-//! keeps the old component (This one) stays as it is.
+//! keeps the old component (This one) stays as it is. A pick through a
+//! replaced occurrence into a component inside the old one (a board's
+//! footprint: mitcad#4178) goes the same way to the replacement's component
+//! paired with that one, its path then through the counterpart
+//! ([`Outcomes::tails`]); without a counterpart its path is cut at the
+//! replaced occurrence and it is marked on the replacement.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -123,13 +128,20 @@ pub(super) fn links_of(def: &FeatureDef) -> Links {
                 ..Places::default()
             })
         }
-        D::ConstructionPlane(_) | D::ConstructionAxis(_) | D::ConstructionPoint(_) | D::Flex(_) => {
+        D::ConstructionPlane(_) | D::ConstructionAxis(_) | D::ConstructionPoint(_) => {
             Links::At(Places {
                 bodies: LINKS,
                 features: DATUM_LINKS,
                 ..Places::default()
             })
         }
+        // And a Flex item's custom profile's own link (mitcad#3585).
+        D::Flex(_) => Links::At(Places {
+            own: LINK,
+            bodies: LINKS,
+            features: DATUM_LINKS,
+            ..Places::default()
+        }),
         // A tool in an occurrence carries its own; plain ids `tool_links`.
         D::Combine(_) => Links::At(Places {
             own: &["link", "occurrence"],
@@ -140,14 +152,31 @@ pub(super) fn links_of(def: &FeatureDef) -> Links {
             bodies: &["tool_links"],
             ..Places::default()
         }),
+        // Each profile's own link (mitcad#3585), as below.
         D::Sweep(_) => Links::At(Places {
+            own: LINK,
             bodies: &["body_links"],
             ..Places::default()
         }),
-        // The objects' links, and a cut scope's places with their paths.
+        // The objects' links, and a cut scope's places with their paths;
+        // each profile's own link, a region of another component's sketch
+        // where it was picked (mitcad#3553, mitcad#3585).
         D::Extrude(_) | D::Revolve(_) => Links::At(Places {
-            own: OCCURRENCE,
+            own: &["occurrence", "link"],
             bodies: &["object_links"],
+            ..Places::default()
+        }),
+        // Each profile's (a Loft's profile section's) own link
+        // (mitcad#3553, mitcad#3585).
+        D::Patch(_)
+        | D::Emboss(_)
+        | D::Helix(_)
+        | D::CellGrid(_)
+        | D::Loft(_)
+        | D::SheetFace(_)
+        | D::SheetCut(_)
+        | D::SheetPerforate(_) => Links::At(Places {
+            own: LINK,
             ..Places::default()
         }),
         // A cut scope's places; a pattern's points; the whole definition's
@@ -207,19 +236,16 @@ pub(super) fn links_of(def: &FeatureDef) -> Links {
         | D::Cylinder(_)
         | D::Sphere(_)
         | D::Torus(_)
-        | D::Loft(_)
         | D::Pipe(_)
         | D::Coil(_)
         | D::Rib(_)
         | D::Web(_)
         | D::ComponentFromBodies(_)
         | D::CapturePosition(_)
-        | D::Helix(_)
         | D::JointOrigin(_)
         | D::RigidGroup(_)
         | D::Placeholder(_)
         | D::SheetRules(_)
-        | D::SheetFace(_)
         | D::SheetFlange(_)
         | D::SheetBend(_)
         | D::SheetFold(_)
@@ -227,18 +253,14 @@ pub(super) fn links_of(def: &FeatureDef) -> Links {
         | D::SheetCornerChamfer(_)
         | D::SheetUnfold(_)
         | D::SheetRefold(_)
-        | D::SheetCut(_)
         | D::RemoveBody(_)
         | D::SheetCornerRelief(_)
         | D::DerivedPart(_)
         | D::SheetContour(_)
-        | D::SheetPerforate(_)
         | D::SheetConvert(_)
-        | D::Emboss(_)
         | D::BoundingSolid(_)
         | D::BoundaryFill(_)
         | D::MeshConvert(_)
-        | D::Patch(_)
         | D::Stitch(_)
         | D::Thicken(_)
         | D::OffsetSurface(_)
@@ -276,7 +298,6 @@ pub(super) fn links_of(def: &FeatureDef) -> Links {
         | D::MeshRemove(_)
         | D::MeshSegment(_)
         | D::MeshFitSurface(_)
-        | D::CellGrid(_)
         | D::Cone(_)
         | D::EndCap(_)
         | D::SheetLoftedFlange(_)
@@ -307,7 +328,25 @@ pub(super) fn links_of(def: &FeatureDef) -> Links {
         }),
         // Router Edge's body, face, edges and path are its component's
         // (mitcad#2604).
-        D::RouterEdge(_) => Links::None,
+        D::RouterEdge(_) | D::PocketInsert(_) => Links::None,
+        // A Curve on Face's face on another component's body, as an
+        // Isoparametric Curve's (mitcad#3532), and its ends at what other
+        // components hold, as a construction point's (mitcad#4183).
+        D::CurveOnFace(_) => Links::At(Places {
+            bodies: LINKS,
+            features: DATUM_LINKS,
+            ..Places::default()
+        }),
+        // An Offset Curve's source and face are its component's
+        // (mitcad#3532).
+        D::OffsetCurve(_) => Links::None,
+        // A Composite Curve's sources are its component's (mitcad#3866).
+        D::CompositeCurve(_) => Links::None,
+        // Print Regions' body is its component's (mitcad#3837).
+        D::PrintRegions(_) => Links::None,
+        // A Curve Through Points' points and supports are its component's
+        // (mitcad#4130).
+        D::CurveThroughPoints(_) => Links::None,
     }
 }
 
@@ -316,9 +355,11 @@ pub(super) fn links_of(def: &FeatureDef) -> Links {
 pub(super) enum Through {
     /// Through a replaced occurrence: the replacement's geometry now.
     Replaced,
-    /// Through a replaced occurrence into a component inside the old one,
-    /// which the replacement does not have.
-    Inside,
+    /// Through a replaced occurrence into a component inside the old one:
+    /// the index of its path inside the replaced occurrence among
+    /// [`Scope::tails`] (mitcad#4178), None when the path is no path inside
+    /// it (or ends at the replaced occurrence).
+    Inside(Option<u32>),
 }
 
 /// What a pick names.
@@ -352,6 +393,9 @@ pub(super) struct Scope<'a> {
     pub own: &'a BTreeSet<FeatureUid>,
     /// The features of the components inside it.
     pub inside: &'a BTreeSet<FeatureUid>,
+    /// The paths inside the old component (`O7`, `O7/O9`), each with its
+    /// index (mitcad#4178).
+    pub tails: &'a HashMap<Vec<OccurrenceUid>, u32>,
 }
 
 impl Scope<'_> {
@@ -365,8 +409,9 @@ impl Scope<'_> {
 enum Path {
     /// It ends at a replaced occurrence.
     Replaced,
-    /// It goes through one, deeper.
-    Inside,
+    /// It goes through one, deeper: its path inside it by its index among
+    /// [`Scope::tails`] (None: none of them).
+    Inside(Option<u32>),
     /// Elsewhere: through an occurrence that keeps the old component, or
     /// to another component.
     Other,
@@ -428,6 +473,11 @@ pub(super) struct Outcomes {
     pub features: HashMap<(FeatureUid, Through), FeatureUid>,
     /// The sketches and construction geometry without a counterpart.
     pub marked: HashMap<(FeatureUid, Through), Marker>,
+    /// The paths inside a replaced occurrence whose picks went to the
+    /// replacement's component paired with theirs (mitcad#4178), each with
+    /// the replacement's path that takes its place; the others are cut at
+    /// the replaced occurrence.
+    pub tails: HashMap<Vec<OccurrenceUid>, Vec<OccurrenceUid>>,
 }
 
 /// Fields that are texts, not references (as `save_component`'s).
@@ -518,7 +568,7 @@ impl<'a> Picks<'a> {
     fn path(&self, path: &[OccurrenceUid]) -> Path {
         match path.iter().position(|o| self.scope.replaced.contains(o)) {
             Some(at) if at + 1 == path.len() => Path::Replaced,
-            Some(_) => Path::Inside,
+            Some(at) => Path::Inside(self.scope.tails.get(&path[at + 1..]).copied()),
             None => Path::Other,
         }
     }
@@ -624,9 +674,9 @@ impl<'a> Picks<'a> {
 
     fn seen(&self, path: Path, picked: &Picked) -> Option<Through> {
         match path {
-            Path::Replaced if self.is_inside(picked) => Some(Through::Inside),
+            Path::Replaced if self.is_inside(picked) => Some(Through::Inside(None)),
             Path::Replaced => Some(Through::Replaced),
-            Path::Inside => Some(Through::Inside),
+            Path::Inside(tail) => Some(Through::Inside(tail)),
             Path::Other => None,
         }
     }
@@ -1027,8 +1077,10 @@ impl<'a> Picks<'a> {
                     }
                     if self.places.is_path(key) {
                         changed |= match item {
-                            Value::String(text) => self.shorten(text),
-                            Value::Object(link) if is_link(link) => self.shorten_link(link),
+                            Value::String(text) => self.shorten(text, outcomes),
+                            Value::Object(link) if is_link(link) => {
+                                self.shorten_link(link, outcomes)
+                            }
                             _ => false,
                         };
                         continue;
@@ -1090,7 +1142,7 @@ impl<'a> Picks<'a> {
             if let Value::Object(links) = target {
                 for (body, mut link) in moved {
                     if let Value::Object(fields) = &mut link {
-                        self.shorten_link(fields);
+                        self.shorten_link(fields, outcomes);
                     }
                     links.entry(body.to_string()).or_insert(link);
                 }
@@ -1099,9 +1151,11 @@ impl<'a> Picks<'a> {
         changed
     }
 
-    /// An occurrence path into a component inside a replaced occurrence,
-    /// cut at the replaced occurrence.
-    fn shorten(&self, text: &mut String) -> bool {
+    /// An occurrence path into a component inside a replaced occurrence:
+    /// through the replacement's component paired with it when its picks
+    /// went there (mitcad#4178, [`Outcomes::tails`]), else cut at the
+    /// replaced occurrence.
+    fn shorten(&self, text: &mut String, outcomes: &Outcomes) -> bool {
         let Some(path) = path_of(text) else {
             return false;
         };
@@ -1111,17 +1165,26 @@ impl<'a> Picks<'a> {
         if at + 1 == path.len() {
             return false;
         }
-        *text = path[..=at]
+        let tail = outcomes
+            .tails
+            .get(&path[at + 1..])
+            .map_or(&[][..], Vec::as_slice);
+        let new = path[..=at]
             .iter()
+            .chain(tail)
             .map(ToString::to_string)
             .collect::<Vec<_>>()
             .join("/");
+        if new == *text {
+            return false;
+        }
+        *text = new;
         true
     }
 
-    fn shorten_link(&self, map: &mut Map<String, Value>) -> bool {
+    fn shorten_link(&self, map: &mut Map<String, Value>, outcomes: &Outcomes) -> bool {
         match map.get_mut("source") {
-            Some(Value::String(text)) => self.shorten(text),
+            Some(Value::String(text)) => self.shorten(text, outcomes),
             _ => false,
         }
     }
@@ -1133,7 +1196,7 @@ impl<'a> Picks<'a> {
         let mut out = Map::new();
         for (key, mut link) in std::mem::take(map) {
             if let Value::Object(fields) = &mut link {
-                changed |= self.shorten_link(fields);
+                changed |= self.shorten_link(fields, outcomes);
             }
             let new: Vec<String> = if let Ok(old) = key.parse::<BodyUid>() {
                 let through = self

@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <map>
 #include <optional>
 #include <stdexcept>
@@ -228,7 +229,45 @@ std::optional<TopoDS_Shape> side_of(const TopoDS_Face& face, bool outer, const B
     if (!(angle > 1.0e-6 && angle < kHalfPi - 1.0e-6)) {
       return std::nullopt;
     }
-    primitive = BRepPrimAPI_MakeCone(gp_Ax2(apex, dir), 0.0, height * std::tan(angle), height).Shape();
+    // On the face's own surface where it can be: its origin, reference
+    // radius, axis, seam and angle, the parameter along the cone (v) running
+    // over the box's reach on the face's nappe. A face of the body grown
+    // along the region's wall then merges with the pieces of the face
+    // without its curves moved along the cone: the faces' merge
+    // (ShapeUpgrade_UnifySameDomain) moves them by the distance between the
+    // surfaces' origins along the axis, which on a cone is not the distance
+    // along it (mitcad#3959: a rib's side, tapered by 1 degree, grown up to a
+    // rounding on a cone made from its apex 870 away had its curves left
+    // 0.13 off the merged faces, each merged face invalid).
+    const gp_Ax3& frame = c.Position();
+    const double radius0 = c.RefRadius();
+    const double sine = std::sin(c.SemiAngle());
+    const double cosine = std::cos(c.SemiAngle());
+    double low = Precision::Infinite();
+    double high = -Precision::Infinite();
+    for (int k = 0; k < 8; ++k) {
+      const gp_Pnt corner(box[(k & 1) != 0 ? 3 : 0], box[(k & 2) != 0 ? 4 : 1], box[(k & 4) != 0 ? 5 : 2]);
+      const double v = gp_Vec(frame.Location(), corner).Dot(gp_Vec(frame.Direction())) / cosine;
+      low = std::min(low, v - d);
+      high = std::max(high, v + d);
+    }
+    // (Up to the apex, where the radius on the face's nappe runs out.)
+    const double at_apex = -radius0 / sine;
+    if (sine > 0.0) {
+      low = std::max(low, at_apex);
+    } else {
+      high = std::min(high, at_apex);
+    }
+    if (radius0 > Precision::Confusion() && high - low > Precision::Confusion()) {
+      const double span = 0.5 * radius0 / std::abs(std::tan(c.SemiAngle()));
+      BRepPrimAPI_MakeCone own(gp_Ax2(frame.Location(), frame.Direction(), frame.XDirection()), radius0,
+                               radius0 + span * std::tan(c.SemiAngle()), span);
+      own.Cone().VMin(low);
+      own.Cone().VMax(high);
+      primitive = own.Shape();
+    } else {
+      primitive = BRepPrimAPI_MakeCone(gp_Ax2(apex, dir), 0.0, height * std::tan(angle), height).Shape();
+    }
     step = std::min(step, 1.0e-3 * std::max(Precision::Confusion(), apex.Distance(p) * std::sin(angle)));
     break;
   }
@@ -544,6 +583,52 @@ std::vector<Region> regions_at(const Shape& body, int n, const ShapeSet& selecte
   // the faces (with a margin); their tools as far as it changes the body.
   const Box near = grown(bounds_of(edges), 1.25 * contact + tolerance);
   const Box reached = grown(bounds_of(edges), contact + tolerance);
+  // A region's faces: on the face's surface (where it meets it: `meets`),
+  // on the box's sides, on the surface of one of the walls `beyond` (a part
+  // of a region past them, mitcad#3959), or on a face of the body (its
+  // walls, into `walls`). False where a face is none of these.
+  const auto faces_of_region = [&](const TopoDS_Shape& region, const std::vector<int>& beyond, bool& meets,
+                                   std::vector<int>& walls) {
+    meets = false;
+    for (TopExp_Explorer fx(region, TopAbs_FACE); fx.More(); fx.Next()) {
+      const std::vector<gp_Pnt> points = samples(TopoDS::Face(fx.Current()));
+      if (on_surface(points, surface, tolerance)) {
+        meets = true;
+        continue;
+      }
+      bool on_side = false;
+      for (std::size_t k = 0; k < 6 && !on_side; ++k) {
+        on_side = std::all_of(points.begin(), points.end(), [&](const gp_Pnt& p) {
+          return std::abs(p.Coord(static_cast<int>(k % 3) + 1) - near[k]) <= tolerance;
+        });
+      }
+      if (on_side || std::any_of(beyond.begin(), beyond.end(), [&](int w) {
+            return on_surface(points, BRep_Tool::Surface(body.face(w)), tolerance);
+          })) {
+        continue;
+      }
+      int wall = -1;
+      const TopoDS_Shape at = BRepBuilderAPI_MakeVertex(points.front()).Vertex();
+      const gp_Pnt& q = points.front();
+      for (int f = 0; f < body.face_count() && wall < 0; ++f) {
+        const Box& b = face_boxes[static_cast<std::size_t>(f)];
+        if (q.X() < b[0] || q.Y() < b[1] || q.Z() < b[2] || q.X() > b[3] || q.Y() > b[4] || q.Z() > b[5]) {
+          continue;
+        }
+        if (f != n && on_surface(points, BRep_Tool::Surface(body.face(f)), tolerance) &&
+            within_distance(at, body.face(f), tolerance)) {
+          wall = f;
+        }
+      }
+      if (wall < 0) {
+        return false;
+      }
+      if (std::find(walls.begin(), walls.end(), wall) == walls.end()) {
+        walls.push_back(wall);
+      }
+    }
+    return true;
+  };
   for (const bool protrusion : {false, true}) {
     const std::optional<TopoDS_Shape> side = side_of(face, protrusion, near);
     if (!side) {
@@ -551,6 +636,83 @@ std::vector<Region> regions_at(const Shape& body, int n, const ShapeSet& selecte
     }
     const TopoDS_Shape candidates =
         protrusion ? boolean<BRepAlgoAPI_Common>(*side, solid) : boolean<BRepAlgoAPI_Cut>(*side, solid);
+    // The region (of `volume`) taken, within `around`, with its walls
+    // `sides` and, for a protrusion's part past walls (mitcad#3959), the
+    // walls `beyond` it lies past on their outer sides: its tool, the region
+    // on the side of every wall it is on, holds all of it; a cut-out's none
+    // of the body, a protrusion's no other part of the body past the face's
+    // surface. None where it is not so.
+    const auto taken = [&](const TopoDS_Shape& region, double volume, const std::vector<int>& sides,
+                           const std::vector<int>& beyond, const Box& around) -> std::optional<Region> {
+      // The region's corners, which lie on the side of every wall the
+      // region is on (a test of points before the booleans below).
+      std::vector<gp_Pnt> corners_of_region;
+      for (TopExp_Explorer vx(region, TopAbs_VERTEX); vx.More(); vx.Next()) {
+        corners_of_region.push_back(BRep_Tool::Pnt(TopoDS::Vertex(vx.Current())));
+      }
+      // (First the plane walls, by the corners' sides of their planes.)
+      const bool past_a_plane = std::any_of(sides.begin(), sides.end(), [&](int w) {
+        const BRepAdaptor_Surface wall(body.face(w), false);
+        if (wall.GetType() != GeomAbs_Plane) {
+          return false;
+        }
+        const std::pair<gp_Pnt, gp_Dir> at = point_and_normal(body.face(w));
+        return std::any_of(corners_of_region.begin(), corners_of_region.end(), [&](const gp_Pnt& q) {
+          const double on = gp_Vec(at.first, q).Dot(gp_Vec(at.second));
+          return protrusion ? on > tolerance : on < -tolerance;
+        });
+      });
+      if (past_a_plane) {
+        return std::nullopt;
+      }
+      std::optional<TopoDS_Shape> tool = solid_of(around);
+      for (const int w : sides) {
+        // Out of a cut-out's walls' material, into a protrusion's.
+        const std::optional<TopoDS_Shape> beyond_wall = side_of(body.face(w), !protrusion, around);
+        // (A corner on the wall's own surface is on the wall, whatever the
+        // classifier tells of the solid side_of made of it: the corners of
+        // the parts of a patterned rib lie 2e-8 from its wall's cone, and
+        // the classifier put them outside that cone's solid, mitcad#3959.)
+        const occ::handle<Geom_Surface> wall_surface = BRep_Tool::Surface(body.face(w));
+        const bool outside = beyond_wall && std::any_of(corners_of_region.begin(), corners_of_region.end(),
+                                                        [&](const gp_Pnt& p) {
+                                                          BRepClass3d_SolidClassifier classifier(*beyond_wall, p,
+                                                                                                 tolerance);
+                                                          return classifier.State() == TopAbs_OUT &&
+                                                                 !on_surface({p}, wall_surface, tolerance);
+                                                        });
+        if (!beyond_wall || outside) {
+          return std::nullopt;
+        }
+        tool = boolean<BRepAlgoAPI_Common>(*tool, *beyond_wall);
+      }
+      // (A part past walls: on their outer sides, out of the material
+      // behind them.)
+      for (const int w : beyond) {
+        const std::optional<TopoDS_Shape> past = side_of(body.face(w), true, around);
+        if (!past) {
+          return std::nullopt;
+        }
+        tool = boolean<BRepAlgoAPI_Common>(*tool, *past);
+      }
+      const double eps = 1.0e-6 * volume + 1.0e-12;
+      if (absolute_volume_of(boolean<BRepAlgoAPI_Cut>(region, *tool)) > eps) {
+        return std::nullopt;
+      }
+      if (!protrusion && absolute_volume_of(boolean<BRepAlgoAPI_Common>(*tool, solid)) > eps) {
+        return std::nullopt;
+      }
+      if (protrusion) {
+        const TopoDS_Shape kept = boolean<BRepAlgoAPI_Common>(*tool, solid);
+        if (absolute_volume_of(boolean<BRepAlgoAPI_Common>(kept, *side)) > volume + eps) {
+          return std::nullopt;
+        }
+        tool = kept;
+      }
+      std::vector<int> all = sides;
+      all.insert(all.end(), beyond.begin(), beyond.end());
+      return Region{region, protrusion, *tool, all};
+    };
     for (TopExp_Explorer cx(candidates, TopAbs_SOLID); cx.More(); cx.Next()) {
       try {
         OCC_CATCH_SIGNALS
@@ -570,50 +732,16 @@ std::vector<Region> regions_at(const Shape& body, int n, const ShapeSet& selecte
         if (region_volume <= 1.0e-9 * std::max(1.0, body_volume)) {
           continue;
         }
-        // Its faces: on the face's surface (where it meets it), on the box's
-        // sides, or on a face of the body (its walls).
         bool meets = false;
-        bool known = true;
         std::vector<int> walls;
-        for (TopExp_Explorer fx(region, TopAbs_FACE); fx.More() && known; fx.Next()) {
-          const std::vector<gp_Pnt> points = samples(TopoDS::Face(fx.Current()));
-          if (on_surface(points, surface, tolerance)) {
-            meets = true;
-            continue;
-          }
-          bool on_side = false;
-          for (std::size_t k = 0; k < 6 && !on_side; ++k) {
-            on_side = std::all_of(points.begin(), points.end(), [&](const gp_Pnt& p) {
-              return std::abs(p.Coord(static_cast<int>(k % 3) + 1) - near[k]) <= tolerance;
-            });
-          }
-          if (on_side) {
-            continue;
-          }
-          int wall = -1;
-          const TopoDS_Shape at = BRepBuilderAPI_MakeVertex(points.front()).Vertex();
-          const gp_Pnt& q = points.front();
-          for (int f = 0; f < body.face_count() && wall < 0; ++f) {
-            const Box& b = face_boxes[static_cast<std::size_t>(f)];
-            if (q.X() < b[0] || q.Y() < b[1] || q.Z() < b[2] || q.X() > b[3] || q.Y() > b[4] || q.Z() > b[5]) {
-              continue;
-            }
-            if (f != n && on_surface(points, BRep_Tool::Surface(body.face(f)), tolerance) &&
-                within_distance(at, body.face(f), tolerance)) {
-              wall = f;
-            }
-          }
-          if (wall < 0) {
-            known = false;
-          } else if (std::find(walls.begin(), walls.end(), wall) == walls.end()) {
-            walls.push_back(wall);
-          }
-        }
+        const bool known = faces_of_region(region, {}, meets, walls);
         // (A region bounded by the other face of an edge lies past the edge.)
-        const bool past = std::any_of(walls.begin(), walls.end(), [&](int w) {
-          return std::find(spine.begin(), spine.end(), w) != spine.end();
-        });
-        if (!meets || !known || walls.empty() || past) {
+        const auto past = [&](const std::vector<int>& sides) {
+          return std::any_of(sides.begin(), sides.end(), [&](int w) {
+            return std::find(spine.begin(), spine.end(), w) != spine.end();
+          });
+        };
+        if (!meets || !known || walls.empty() || past(walls)) {
           continue;
         }
         // Near the region, as far as the rounding there can change the
@@ -622,62 +750,66 @@ std::vector<Region> regions_at(const Shape& body, int n, const ShapeSet& selecte
         if (empty(around)) {
           continue;
         }
-        // The region's corners, which lie on the side of every wall the
-        // region is on (a test of points before the booleans below).
-        std::vector<gp_Pnt> corners_of_region;
-        for (TopExp_Explorer vx(region, TopAbs_VERTEX); vx.More(); vx.Next()) {
-          corners_of_region.push_back(BRep_Tool::Pnt(TopoDS::Vertex(vx.Current())));
-        }
-        // (First the plane walls, by the corners' sides of their planes.)
-        const bool past_a_plane = std::any_of(walls.begin(), walls.end(), [&](int w) {
-          const BRepAdaptor_Surface wall(body.face(w), false);
-          if (wall.GetType() != GeomAbs_Plane) {
-            return false;
-          }
-          const std::pair<gp_Pnt, gp_Dir> at = point_and_normal(body.face(w));
-          return std::any_of(corners_of_region.begin(), corners_of_region.end(), [&](const gp_Pnt& q) {
-            const double side = gp_Vec(at.first, q).Dot(gp_Vec(at.second));
-            return protrusion ? side > tolerance : side < -tolerance;
-          });
-        });
-        if (past_a_plane) {
+        if (const std::optional<Region> whole = taken(region, region_volume, walls, {}, around)) {
+          found.push_back(*whole);
           continue;
         }
-        std::optional<TopoDS_Shape> tool = solid_of(around);
+        // Material on the face's outer side that runs on, past walls the
+        // rounding does not come near, into more of the body there
+        // (mitcad#3959: ribs on a post's side standing in the band of a
+        // rounding of the rim of a cap on the post, the post's side farther
+        // from the rim than the rounding touches): the post and the ribs
+        // are one region, on the side of no set of its walls. Its parts past
+        // those far walls (the ribs, standing out of the post's surface) are
+        // each a protrusion of their own, bounded there by the far walls'
+        // surfaces; the material behind those, which the rounding does not
+        // reach, stays as it is.
+        if (!protrusion) {
+          continue;
+        }
+        std::vector<int> far;
         for (const int w : walls) {
-          // Out of a cut-out's walls' material, into a protrusion's.
-          const std::optional<TopoDS_Shape> beyond = side_of(body.face(w), !protrusion, around);
-          const bool outside = beyond && std::any_of(corners_of_region.begin(), corners_of_region.end(),
-                                                      [&](const gp_Pnt& p) {
-                                                        BRepClass3d_SolidClassifier classifier(*beyond, p, tolerance);
-                                                        return classifier.State() == TopAbs_OUT;
-                                                      });
-          if (!beyond || outside) {
-            tool.reset();
+          if (!within_distance(body.face(w), edges, contact + tolerance)) {
+            far.push_back(w);
+          }
+        }
+        if (far.empty() || far.size() == walls.size()) {
+          continue;
+        }
+        std::optional<TopoDS_Shape> behind = solid_of(around);
+        for (const int w : far) {
+          const std::optional<TopoDS_Shape> past_wall = side_of(body.face(w), true, around);
+          if (!past_wall) {
+            behind.reset();
             break;
           }
-          tool = boolean<BRepAlgoAPI_Common>(*tool, *beyond);
+          behind = boolean<BRepAlgoAPI_Common>(*behind, *past_wall);
         }
-        if (!tool) {
+        if (!behind) {
           continue;
         }
-        // The tool holds all of the region; a cut-out's none of the body, a
-        // protrusion's no other part of the body past the face's surface.
-        const double eps = 1.0e-6 * region_volume + 1.0e-12;
-        if (absolute_volume_of(boolean<BRepAlgoAPI_Cut>(region, *tool)) > eps) {
-          continue;
-        }
-        if (!protrusion && absolute_volume_of(boolean<BRepAlgoAPI_Common>(*tool, solid)) > eps) {
-          continue;
-        }
-        if (protrusion) {
-          const TopoDS_Shape kept = boolean<BRepAlgoAPI_Common>(*tool, solid);
-          if (absolute_volume_of(boolean<BRepAlgoAPI_Common>(kept, *side)) > region_volume + eps) {
+        const TopoDS_Shape parts = boolean<BRepAlgoAPI_Common>(region, *behind);
+        for (TopExp_Explorer px(parts, TopAbs_SOLID); px.More(); px.Next()) {
+          const TopoDS_Shape part = BRepBuilderAPI_Copy(px.Current()).Shape();
+          const double part_volume = absolute_volume_of(part);
+          if (part_volume <= 1.0e-9 * std::max(1.0, body_volume) ||
+              !within_distance(part, edges, contact + tolerance)) {
             continue;
           }
-          tool = kept;
+          bool part_meets = false;
+          std::vector<int> part_walls;
+          if (!faces_of_region(part, far, part_meets, part_walls) || !part_meets || part_walls.empty() ||
+              past(part_walls)) {
+            continue;
+          }
+          const Box part_around = meet(grown(bounds_of(part), 2.0 * contact + tolerance), within);
+          if (empty(part_around)) {
+            continue;
+          }
+          if (const std::optional<Region> one = taken(part, part_volume, part_walls, far, part_around)) {
+            found.push_back(*one);
+          }
         }
-        found.push_back({region, protrusion, *tool, walls});
       } catch (const Standard_Failure&) {
         // (A candidate the geometry kernel fails on is not taken.)
       }
@@ -1412,11 +1544,127 @@ std::optional<TopoDS_Shape> sector_of(const TopoDS_Face& face, const ShapeSet& s
   return sector;
 }
 
+// The planes of the faces at the chains' ends carried over the narrow
+// faces' continuations under the walls taken away past their far edges
+// (mitcad#4033). `ends` are the faces at the chains' ends, each with a
+// point of its edge; `spine` the selected edges' faces of `body`; `rising`
+// the walls found. A ridge on a bar whose sides slant, its slopes going on
+// concavely into earlier roundings of the bar's ends: the slopes continued
+// past their far edges run on between the bar's slanted sides, not between
+// the ridge's end planes, so that the rounding's contacts past the far
+// edges end on the slanted sides while its section ends on the end planes,
+// and the geometry kernel ended the whole rounding on the slanted sides
+// (the ridge's ends sheared by up to 2.3 mm, the material taken away the
+// same). In the box round the walls and their narrow faces, under the
+// surfaces of the selected edges' faces: the space on the edges' side of
+// every end plane that the body leaves empty is filled (and cut out again
+// after the dressup: `fills`, `recut`), and the body's material past an
+// end plane is taken off (and put back whole: `removes`, `rising`), so that
+// the end planes bound the continuations as they bound the narrow faces.
+// Only pieces touching a wall; nothing where a face at an end is no plane
+// or passes through its edge's point, or a face of the edges is none
+// side_of takes. Throws the kernel's failures before it changes anything.
+void carry_end_planes(const Shape& body, const std::vector<int>& spine,
+                      const std::vector<std::pair<int, gp_Pnt>>& ends, double tolerance, double body_volume,
+                      ShapeList& fills, TopoDS_Compound& recut, ShapeList& removes,
+                      std::vector<Cutouts::Wall>& rising) {
+  if (ends.empty() || rising.empty()) {
+    return;
+  }
+  const TopoDS_Shape& solid = body.occt();
+  // The walls and the narrow faces they rise beyond, and the box round them.
+  BRep_Builder builder;
+  TopoDS_Compound walls;
+  builder.MakeCompound(walls);
+  Box at_walls = bounds_of(rising.front().solid);
+  for (const Cutouts::Wall& wall : rising) {
+    builder.Add(walls, wall.solid);
+    for (const TopoDS_Shape& part : {wall.solid, static_cast<const TopoDS_Shape&>(body.face(wall.face))}) {
+      const Box b = bounds_of(part);
+      for (std::size_t i = 0; i < 3; ++i) {
+        at_walls[i] = std::min(at_walls[i], b[i]);
+        at_walls[i + 3] = std::max(at_walls[i + 3], b[i + 3]);
+      }
+    }
+  }
+  at_walls = grown(at_walls, 10.0 * tolerance);
+  // (Under the surfaces of the selected edges' faces.)
+  std::optional<TopoDS_Shape> under;
+  for (const int s : spine) {
+    const std::optional<TopoDS_Shape> side = side_of(body.face(s), false, at_walls);
+    if (!side) {
+      return;
+    }
+    under = under ? boolean<BRepAlgoAPI_Common>(*under, *side) : *side;
+  }
+  if (!under) {
+    return;
+  }
+  std::optional<TopoDS_Shape> within = under;
+  bool any = false;
+  for (const auto& [f, p] : ends) {
+    if (std::find(spine.begin(), spine.end(), f) != spine.end()) {
+      continue;
+    }
+    if (BRepAdaptor_Surface(body.face(f), false).GetType() != GeomAbs_Plane) {
+      return;
+    }
+    // (The plane's side holding the edge's point, which lies outside the
+    // wall's box: by the plane's normal out of the face's material.)
+    const std::pair<gp_Pnt, gp_Dir> on_plane = point_and_normal(body.face(f));
+    const double ahead = gp_Vec(on_plane.first, p).Dot(gp_Vec(on_plane.second));
+    if (std::abs(ahead) <= 10.0 * tolerance) {
+      return;
+    }
+    const std::optional<TopoDS_Shape> inner = side_of(body.face(f), ahead > 0.0, at_walls);
+    if (!inner) {
+      return;
+    }
+    within = boolean<BRepAlgoAPI_Common>(*within, *inner);
+    any = true;
+  }
+  if (!any) {
+    return;
+  }
+  const double least = 1.0e-9 * std::max(1.0, body_volume);
+  const Proximity at(walls);
+  const Cutouts::Wall first = rising.front();
+  // The pieces touching the walls, larger than `least`, of `found`.
+  const auto touching = [&](const TopoDS_Shape& found) {
+    std::vector<TopoDS_Shape> pieces;
+    for (TopExp_Explorer px(found, TopAbs_SOLID); px.More(); px.Next()) {
+      if (absolute_volume_of(px.Current()) > least && within_distance(Proximity(px.Current()), at, tolerance)) {
+        pieces.push_back(BRepBuilderAPI_Copy(px.Current()).Shape());
+      }
+    }
+    return pieces;
+  };
+  // (The space the body leaves empty within the end planes, and the
+  // material past them; all found before any is taken.)
+  const std::vector<TopoDS_Shape> gaps = touching(boolean<BRepAlgoAPI_Cut>(*within, solid));
+  const std::vector<TopoDS_Shape> pasts =
+      touching(boolean<BRepAlgoAPI_Cut>(boolean<BRepAlgoAPI_Common>(*under, solid), *within));
+  for (const TopoDS_Shape& gap : gaps) {
+    fills.Append(gap);
+    builder.Add(recut, gap);
+  }
+  for (const TopoDS_Shape& piece : pasts) {
+    Cutouts::Wall past;
+    past.solid = piece;
+    past.continued = piece;
+    past.face = first.face;
+    past.within = first.within;
+    past.whole = true;
+    removes.Append(piece);
+    rising.push_back(past);
+  }
+}
+
 } // namespace
 
 std::optional<Cutouts> fill_overflow(const Shape& body, const std::vector<int>& owner, double contact,
                                      double steepness, bool walls_too, bool at_corners, const OverflowReach* reach,
-                                     bool sectors) {
+                                     bool sectors, bool short_ends) {
   if (!(contact > 0.0) || !(steepness > 0.0)) {
     return std::nullopt;
   }
@@ -1506,6 +1754,8 @@ std::optional<Cutouts> fill_overflow(const Shape& body, const std::vector<int>& 
       face_boxes.push_back(grown(bounds_of(body.face(f)), tolerance));
     }
     ShapeList fills, removes;
+    // (Whether a region past a pointed end is among them, mitcad#4124.)
+    bool past_pointed_ends = false;
     TopoDS_Compound recut, rejoin;
     builder.MakeCompound(recut);
     builder.MakeCompound(rejoin);
@@ -1548,6 +1798,10 @@ std::optional<Cutouts> fill_overflow(const Shape& body, const std::vector<int>& 
       builder.MakeCompound(rims);
       bool any_rim = false;
       std::vector<gp_Pnt> tips;
+      // (The rims the face ends in a point with at the selected edges' ends.)
+      ShapeSet pointed_rims;
+      // (The face's edges that meet none of them: its far edges.)
+      std::vector<TopoDS_Shape> apart;
       for (TopExp_Explorer ex(face, TopAbs_EDGE); ex.More(); ex.Next()) {
         if (selected.Contains(ex.Current())) {
           if (single.IsNull() || single.IsSame(ex.Current())) {
@@ -1580,6 +1834,23 @@ std::optional<Cutouts> fill_overflow(const Shape& body, const std::vector<int>& 
           any_rim = true;
           tips.insert(tips.end(), at.begin(), at.end());
         }
+        if (meets && pointed) {
+          pointed_rims.Add(ex.Current());
+        }
+        if (!meets) {
+          apart.push_back(ex.Current());
+        }
+      }
+      // (Only where the dressup reaches no far edge of the face, one that
+      // does not meet the chain: the face narrow only because it ends in
+      // points at the chain's ends, a tooth's tip. A dressup that runs past
+      // a far edge onto the face beyond, an edge ending on an oblique face
+      // (geometry.dressup_consumes_face's third chain past the next face),
+      // is the other tries' case, mitcad#4124.)
+      for (std::size_t i = 0; i < apart.size() && !pointed_rims.IsEmpty(); ++i) {
+        if (distance(apart[i], own) < contact + tolerance) {
+          pointed_rims.Clear();
+        }
       }
       // The rims a chain of the face's selected edges ends on (GitHub #353:
       // a rounding of the edges round a side face, as large as the face is
@@ -1592,6 +1863,7 @@ std::optional<Cutouts> fill_overflow(const Shape& body, const std::vector<int>& 
       TopoDS_Compound end_rims;
       builder.MakeCompound(end_rims);
       bool any_end_rim = false;
+      bool pointed_end_rims = false;
       std::vector<std::size_t> on_rim;
       std::vector<gp_Pnt> end_tips;
       if (single.IsNull()) {
@@ -1635,7 +1907,17 @@ std::optional<Cutouts> fill_overflow(const Shape& body, const std::vector<int>& 
             }
             far_for_another = !meets && distance(ex.Current(), other.Current()) < contact + tolerance;
           }
-          if (taken && far_for_another) {
+          // (Or a rim the face ends in a point with at the chain's end,
+          // ends_in_point, on the face at that end (mitcad#4124: a tooth's
+          // tip cut by a slanted facet, the facet and the tooth's top
+          // narrowing to the edge between them, each ending on a side of the
+          // tooth; the space past those sides is where the rounding runs on
+          // before the sides cut it). Such a rounding runs on along the
+          // edge past its end, as far as the oblique side lets it: the space
+          // past the rim is looked for as far out as a wall's.)
+          const bool pointed_end = !far_for_another && pointed_rims.Contains(ex.Current());
+          if (taken && (far_for_another || pointed_end)) {
+            pointed_end_rims = pointed_end_rims || pointed_end;
             builder.Add(end_rims, ex.Current());
             any_end_rim = true;
             for (const std::size_t k : ending) {
@@ -1779,13 +2061,15 @@ std::optional<Cutouts> fill_overflow(const Shape& body, const std::vector<int>& 
           TopoDS_Shape near_to;
           bool by_edge;
           bool past_ends;
+          // (The clip is the whole region, within a box of its own.)
+          bool whole;
         };
         std::vector<Try> tries;
         if (narrow && (single.IsNull() || !clip)) {
-          tries.push_back({std::nullopt, own, false, false});
+          tries.push_back({std::nullopt, own, false, false, false});
         }
         if (narrow && clip) {
-          tries.push_back({clip, own, false, false});
+          tries.push_back({clip, own, false, false, false});
         }
         if (narrow && single.IsNull() && clip) {
           for (TopExp_Explorer ex(own, TopAbs_EDGE); ex.More(); ex.Next()) {
@@ -1801,7 +2085,7 @@ std::optional<Cutouts> fill_overflow(const Shape& body, const std::vector<int>& 
               }
             }
             if (at_its_ends) {
-              tries.push_back({at_its_ends, ex.Current(), true, false});
+              tries.push_back({at_its_ends, ex.Current(), true, false, false});
             }
           }
         }
@@ -1810,26 +2094,104 @@ std::optional<Cutouts> fill_overflow(const Shape& body, const std::vector<int>& 
         // edge's other faces, together; on the edges' side of the faces at
         // the other ends.
         if (ends_on_rims && !protrusion) {
+          // (Past rims the face ends in a point with: each end's part within
+          // the same reach of its own end, under the face's surface, so that
+          // the parts keep off the chain's other edges, mitcad#4124.)
+          const double out = 1.25 * contact + tolerance;
           const gp_Pnt inside = point_and_normal(face).first;
           std::optional<TopoDS_Shape> past;
+          bool sided = true;
           for (const std::size_t k : on_rim) {
             const gp_Pnt at = BRep_Tool::Pnt(end_vertices[k]);
             const gp_Pnt beyond(2.0 * at.X() - ends[k].second.X(), 2.0 * at.Y() - ends[k].second.Y(),
                                 2.0 * at.Z() - ends[k].second.Z());
-            std::optional<TopoDS_Shape> part = side_holding(body.face(ends[k].first), beyond, near, tolerance);
+            const Box box = pointed_end_rims ? grown(bounds_of(end_vertices[k]), out) : near;
+            std::optional<TopoDS_Shape> part = side_holding(body.face(ends[k].first), beyond, box, tolerance);
             for (const int f : edge_faces.at(end_edges[k])) {
               if (!part || f == n) {
                 continue;
               }
-              if (const std::optional<TopoDS_Shape> within = side_holding(body.face(f), inside, near, tolerance)) {
+              if (const std::optional<TopoDS_Shape> within = side_holding(body.face(f), inside, box, tolerance)) {
                 part = boolean<BRepAlgoAPI_Common>(*part, *within);
+              }
+            }
+            if (part && pointed_end_rims) {
+              std::optional<TopoDS_Shape> under = side_of(face, false, box);
+              if (under && sector) {
+                under = boolean<BRepAlgoAPI_Common>(*under, *sector);
+              }
+              sided = sided && under.has_value();
+              if (under) {
+                part = boolean<BRepAlgoAPI_Common>(*part, *under);
+              }
+              // (Only the wedge between the end edge's two faces near its
+              // line, where the dressup runs on: cut square to the wedge's
+              // bisector where the faces lie the reach from the edge, not the
+              // space far under the faces, which fused apart from the body.)
+              const std::vector<int> pair = edge_faces.at(end_edges[k]);
+              if (part && !concave && pair.size() == 2 &&
+                  BRepAdaptor_Surface(body.face(pair[0]), false).GetType() == GeomAbs_Plane &&
+                  BRepAdaptor_Surface(body.face(pair[1]), false).GetType() == GeomAbs_Plane) {
+                const gp_Vec sum = gp_Vec(point_and_normal(body.face(pair[0])).second) +
+                                   gp_Vec(point_and_normal(body.face(pair[1])).second);
+                if (sum.Magnitude() > 1.0e-6) {
+                  const gp_Dir into(sum.Reversed());
+                  const double half = std::min(1.0, 0.5 * sum.Magnitude());
+                  const double depth = out * std::sqrt(std::max(0.0, 1.0 - half * half)) + tolerance;
+                  const TopoDS_Face cap =
+                      BRepBuilderAPI_MakeFace(gp_Pln(at.Translated(gp_Vec(into) * depth), into)).Face();
+                  part = boolean<BRepAlgoAPI_Common>(*part, BRepPrimAPI_MakeHalfSpace(cap, at).Solid());
+                }
+                // (With `short_ends`: along the edge only as far past its end
+                // as the face at the end, a plane, leaves the dressup's
+                // contact lines on the two faces, `contact` from the edge (a
+                // bound on how far it touches them), where the dressup run on
+                // as far as the box would reach over other parts of the body.)
+                const TopoDS_Face& wall = body.face(ends[k].first);
+                if (part && short_ends && BRepAdaptor_Surface(wall, false).GetType() == GeomAbs_Plane &&
+                    at.Distance(ends[k].second) > tolerance) {
+                  const gp_Dir away(gp_Vec(ends[k].second, at));
+                  const gp_Dir across = point_and_normal(wall).second;
+                  double run = 0.0;
+                  for (std::size_t i = 0; i < pair.size(); ++i) {
+                    // (Into the face, square to the edge: under the other
+                    // face's plane, the edge being convex.)
+                    const gp_Vec other(point_and_normal(body.face(pair[1 - i])).second);
+                    gp_Vec in = gp_Vec(away).Crossed(gp_Vec(point_and_normal(body.face(pair[i])).second));
+                    if (in.Magnitude() <= 1.0e-9 || std::abs(gp_Vec(away).Dot(gp_Vec(across))) <= 1.0e-9) {
+                      continue;
+                    }
+                    in.Normalize();
+                    if (in.Dot(other) > 0.0) {
+                      in.Reverse();
+                    }
+                    run = std::max(run, -contact * in.Dot(gp_Vec(across)) / gp_Vec(away).Dot(gp_Vec(across)));
+                  }
+                  const double length = run + 10.0 * tolerance;
+                  const TopoDS_Face stop =
+                      BRepBuilderAPI_MakeFace(gp_Pln(at.Translated(gp_Vec(away) * length), away)).Face();
+                  part = boolean<BRepAlgoAPI_Common>(*part, BRepPrimAPI_MakeHalfSpace(stop, at).Solid());
+                }
+              }
+              // (On the edges' side of the faces at the other chain ends
+              // within its box only: not of a chain elsewhere on the face,
+              // another tooth's sides.)
+              for (std::size_t j = 0; j < ends.size() && part; ++j) {
+                if (ends[j].first == n || std::find(on_rim.begin(), on_rim.end(), j) != on_rim.end() ||
+                    empty(meet(box, grown(bounds_of(end_vertices[j]), tolerance)))) {
+                  continue;
+                }
+                if (const std::optional<TopoDS_Shape> at_end =
+                        side_holding(body.face(ends[j].first), ends[j].second, box, tolerance)) {
+                  part = boolean<BRepAlgoAPI_Common>(*part, *at_end);
+                }
               }
             }
             if (part) {
               past = past ? boolean<BRepAlgoAPI_Fuse>(*past, *part) : *part;
             }
           }
-          for (std::size_t k = 0; k < ends.size() && past; ++k) {
+          for (std::size_t k = 0; k < ends.size() && past && !pointed_end_rims; ++k) {
             if (ends[k].first == n || std::find(on_rim.begin(), on_rim.end(), k) != on_rim.end()) {
               continue;
             }
@@ -1838,8 +2200,14 @@ std::optional<Cutouts> fill_overflow(const Shape& body, const std::vector<int>& 
               past = boolean<BRepAlgoAPI_Common>(*past, *at_end);
             }
           }
-          if (past) {
-            tries.push_back({past, own, false, true});
+          if (past && sided) {
+            // (Past rims the face ends in a point with, first: that space is
+            // where the dressup runs on past the chain's ends, mitcad#4124.)
+            if (pointed_end_rims) {
+              tries.insert(tries.begin(), Try{past, own, false, true, true});
+            } else {
+              tries.push_back({past, own, false, true, false});
+            }
           }
         }
         bool any = false;
@@ -1850,7 +2218,9 @@ std::optional<Cutouts> fill_overflow(const Shape& body, const std::vector<int>& 
           }
           const TopoDS_Compound& rims_here = attempt.past_ends ? all_rims : rims;
           const std::vector<gp_Pnt>& tips_here = attempt.past_ends ? all_tips : tips;
-          const TopoDS_Shape region = attempt.clip ? boolean<BRepAlgoAPI_Common>(*side, *attempt.clip) : *side;
+          const TopoDS_Shape region = attempt.whole && attempt.clip ? *attempt.clip
+                                      : attempt.clip ? boolean<BRepAlgoAPI_Common>(*side, *attempt.clip)
+                                                     : *side;
           const TopoDS_Shape candidates =
               protrusion ? boolean<BRepAlgoAPI_Common>(region, solid) : boolean<BRepAlgoAPI_Cut>(region, solid);
           for (TopExp_Explorer cx(candidates, TopAbs_SOLID); cx.More(); cx.Next()) {
@@ -1896,6 +2266,7 @@ std::optional<Cutouts> fill_overflow(const Shape& body, const std::vector<int>& 
                 rising.push_back(wall);
               } else {
                 fills.Append(found);
+                past_pointed_ends = past_pointed_ends || attempt.whole;
                 builder.Add(recut, found);
                 if (concave) {
                   add_overhang(body, n, found, rims_here, single.IsNull() ? TopoDS_Shape(edges) : single, tips_here,
@@ -1921,6 +2292,17 @@ std::optional<Cutouts> fill_overflow(const Shape& body, const std::vector<int>& 
             }
           }
         }
+      }
+    }
+    // The end planes carried over the narrow faces' continuations under the
+    // walls taken away (carry_end_planes, mitcad#4033); not at corners or
+    // within sectors.
+    if (walls_too && !at_corners && !sectors && !rising.empty()) {
+      try {
+        OCC_CATCH_SIGNALS
+        carry_end_planes(body, spine, ends, tolerance, body_volume, fills, recut, removes, rising);
+      } catch (const Standard_Failure&) {
+        // (Where a boolean of it fails, the walls as before.)
       }
     }
     if ((sectors && !any_sector) || (fills.IsEmpty() && removes.IsEmpty())) {
@@ -1956,7 +2338,23 @@ std::optional<Cutouts> fill_overflow(const Shape& body, const std::vector<int>& 
         history->Merge(cut.History());
       }
     }
-    const TopoDS_Shape filled = merged_on(cleared, surfaces, solid, tolerance, *history, loose);
+    TopoDS_Shape filled = merged_on(cleared, surfaces, solid, tolerance, *history, loose);
+    // (Past pointed ends: solids of no volume the fuse leaves where regions
+    // touch one another along their faces, the spaces past a tooth's two
+    // sides, dropped, the one solid of volume kept, mitcad#4124.)
+    if (past_pointed_ends) {
+      int all = 0;
+      std::vector<TopoDS_Shape> real;
+      for (TopExp_Explorer ex(filled, TopAbs_SOLID); ex.More(); ex.Next()) {
+        ++all;
+        if (absolute_volume_of(ex.Current()) > 1.0e-9 * std::max(1.0, body_volume)) {
+          real.push_back(ex.Current());
+        }
+      }
+      if (all > 1 && real.size() == 1) {
+        filled = real.front();
+      }
+    }
     int solids = 0;
     for (TopExp_Explorer ex(filled, TopAbs_SOLID); ex.More(); ex.Next()) {
       ++solids;
@@ -1975,6 +2373,7 @@ std::optional<Cutouts> fill_overflow(const Shape& body, const std::vector<int>& 
     out.rising = rising;
     out.nearest_names = true;
     out.spine = spine;
+    out.past_pointed_ends = past_pointed_ends;
     const Shape& m = *out.body;
     out.owner.assign(static_cast<std::size_t>(m.edge_count()), -1);
     for (int e = 0; e < body.edge_count(); ++e) {
@@ -2104,19 +2503,52 @@ std::string overflow_failure(const Shape& body, const std::vector<int>& owner, d
           places.push_back(face_place(beyond[k]));
         }
         first += " beyond it";
-        // The corner where it meets other bevels, if any.
+        // The corner where it meets other bevels (a fillet's: roundings,
+        // mitcad#3776), if any.
+        const bool rounding = std::strcmp(role, "fillet") == 0;
         for (ShapeSet::Iterator it(ends); it.More(); it.Next()) {
           if (!edges_at.Contains(it.Value())) {
             continue;
           }
+          // (A selected edge that continues this one smoothly there, end
+          // to end in the same direction, is the same bevel's, no corner:
+          // mitcad#4087, a line running tangentially into an arc.)
+          const TopoDS_Vertex vertex_here = TopoDS::Vertex(it.Value());
+          const auto past = [&](const TopoDS_Edge& edge) -> std::optional<gp_Vec> {
+            TopoDS_Vertex first;
+            TopoDS_Vertex last;
+            TopExp::Vertices(edge, first, last);
+            if (first.IsSame(last) || (!first.IsSame(vertex_here) && !last.IsSame(vertex_here))) {
+              return std::nullopt;
+            }
+            const BRepAdaptor_Curve curve(edge);
+            gp_Pnt p;
+            gp_Vec d;
+            curve.D1(first.IsSame(vertex_here) ? curve.FirstParameter() : curve.LastParameter(), p, d);
+            if (d.Magnitude() < 1.0e-12) {
+              return std::nullopt;
+            }
+            d.Normalize();
+            return first.IsSame(vertex_here) ? -d : d;
+          };
+          const std::optional<gp_Vec> own_past = past(body.edge(e));
           int others = 0;
           for (const TopoDS_Shape& other : edges_at.FindFromKey(it.Value())) {
-            others += selected.Contains(other) && !other.IsSame(body.edge(e)) ? 1 : 0;
+            if (!selected.Contains(other) || other.IsSame(body.edge(e))) {
+              continue;
+            }
+            const std::optional<gp_Vec> other_past = past(TopoDS::Edge(other));
+            if (own_past && other_past && own_past->Angle(-*other_past) <= kTangentChainAngle) {
+              continue;
+            }
+            ++others;
           }
           const std::optional<std::string> vertex = body.name_of_vertex(it.Value());
           if (others >= 1 && vertex) {
-            const std::string bevels = others == 1 ? std::string("bevel of 1 more edge")
-                                                   : "bevels of " + std::to_string(others) + " more edges";
+            const std::string bevels =
+                others == 1 ? std::string(rounding ? "rounding" : "bevel") + " of 1 more edge"
+                            : std::string(rounding ? "roundings" : "bevels") + " of " + std::to_string(others) +
+                                  " more edges";
             first += ", at its corner with the " + bevels + " at vertex " + *vertex;
             message += ", at its corner with the " + bevels;
             places.push_back(vertex_place(*vertex));
@@ -2372,6 +2804,11 @@ bool put_walls_back(Cutouts& cutouts, const Shape& chamfered, const std::string&
         ShapeList cut;
         bool closed = true;
         const TopoDS_Shape parts = boolean<BRepAlgoAPI_Common>(wall.solid, *open);
+        // (How much of the wall lies on the open side.)
+        double open_volume = 0.0;
+        for (TopExp_Explorer px(parts, TopAbs_SOLID); px.More(); px.Next()) {
+          open_volume += absolute_volume_of(px.Current());
+        }
         for (TopExp_Explorer px(parts, TopAbs_SOLID); px.More(); px.Next()) {
           if (!within_distance(px.Current(), input.face(wall.face), tolerance)) {
             continue;
@@ -2385,7 +2822,19 @@ bool put_walls_back(Cutouts& cutouts, const Shape& chamfered, const std::string&
           }
           cut.Append(px.Current());
         }
-        if (!cut.IsEmpty() && closed) {
+        // The dressup comes out of the wall again only where its surface
+        // passes through the wall: a part of the wall lies on the surface's
+        // material side. A wall wholly on its open side (but for slivers
+        // within a millionth of its volume) lies past the dressup, which
+        // does not reach it: put back whole, continued down to the dressup,
+        // which it cuts at the far edge (mitcad#4033: a ridge rounded with a
+        // ball wider than both of its slopes, the rounding's contacts on the
+        // slopes continued a little past their far edges, where earlier
+        // roundings of the block's top edges rise above the slopes' planes;
+        // the rounding's surface curves away under them past its contacts,
+        // and the earlier roundings, cut away whole, were lost).
+        const bool passes_through = open_volume < (1.0 - 1.0e-6) * absolute_volume_of(wall.solid);
+        if (!cut.IsEmpty() && closed && passes_through) {
           BRepAlgoAPI_Cut operation;
           back = boolean(wall.solid, cut, operation);
         }
@@ -2431,6 +2880,22 @@ ShapePtr cut_out_again(const ShapePtr& rounded, const Cutouts& cutouts, const Sh
     }
     if (history.IsNull()) {
       return nullptr;
+    }
+    // (Past pointed ends: the solids of no volume the cut leaves beside the
+    // body dropped, as fill_overflow drops them, mitcad#4124.)
+    if (cutouts.past_pointed_ends) {
+      const double least = 1.0e-9 * std::max(1.0, absolute_volume_of(input.occt()));
+      int all = 0;
+      std::vector<TopoDS_Shape> real;
+      for (TopExp_Explorer ex(shape, TopAbs_SOLID); ex.More(); ex.Next()) {
+        ++all;
+        if (absolute_volume_of(ex.Current()) > least) {
+          real.push_back(ex.Current());
+        }
+      }
+      if (all > 1 && real.size() == 1) {
+        shape = real.front();
+      }
     }
     std::vector<occ::handle<Geom_Surface>> surfaces;
     for (const int f : cutouts.faces) {

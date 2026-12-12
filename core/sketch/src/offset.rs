@@ -21,7 +21,14 @@
 //!   exact offset curve, within [`TOLERANCE`]. Corners where the chain
 //!   turns away from the offset side get a round arc about the corner (the
 //!   exact offset); corners where it turns toward it are trimmed where the
-//!   two offset curves cross. The kind of each corner and the pieces of
+//!   two offset curves cross. A derived offset with sharp corners
+//!   ([`SketchOffset::sharp`], mitcad#3977: an imported offset of a chain
+//!   with a spline or an elliptical arc, mitcad#4014) runs the offsets at an outer corner on to where they
+//!   cross instead, a spline's or an ellipse's straight along its end
+//!   tangent ([`compute_derived`]); where they do not cross however far
+//!   they run on (a line's offset passing a small arc's circle), the corner
+//!   stays round (mitcad#4016: an imported offset of lines and arcs with
+//!   both kinds of outer corner). The kind of each corner and the pieces of
 //!   each spline are fixed when the offset is made, so the curves keep
 //!   their ids and names; an edit that changes a corner's kind fails. A
 //!   drag or a move of what it computes moves the source chain by the same
@@ -271,9 +278,25 @@ pub struct SketchOffset<P> {
     /// distance, so it has no dimension of its own and follows Edit Offset.
     /// Corners the chain turns toward the offset at stay trimmed; tangent
     /// joins stay shared. False: Sharp, the results meet where they cross.
-    /// A derived offset rounds its outer corners whatever this says.
+    /// A derived offset rounds its outer corners whatever this says
+    /// (unless `sharp`).
     #[serde(default, skip_serializing_if = "is_false")]
     pub round: bool,
+    /// Of a derived offset (mitcad#3977): its outer corners sharp, as an
+    /// imported offset of a chain with a spline or an elliptical arc
+    /// (mitcad#4014) has them. Where the chain
+    /// turns away from the offset, the offsets on either side run on to
+    /// where they cross, a line's along itself, an arc's round its circle
+    /// and a spline's or an ellipse's straight along its end tangent (the
+    /// result spline takes that straight run as a piece of its own), with
+    /// no arc in `corners`; an outer corner whose offsets do not cross
+    /// however far they run on keeps its round arc in `corners`
+    /// (mitcad#4016: an imported offset of lines and arcs where a line's
+    /// offset passes a small arc's circle). False (left out): round outer
+    /// corners, as before. An offset made by constraints uses `round`
+    /// instead.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub sharp: bool,
     /// The free ends of the results (of an offset made by constraints) a
     /// drag put off their source's ends, with how far (mitcad#2277,
     /// [`OffsetShift`]). A free end is one no corner of the offset, no
@@ -291,6 +314,15 @@ pub struct SketchOffset<P> {
     /// With `pair`: Symmetric, the two use one parameter as their distance.
     #[serde(default, skip_serializing_if = "is_false")]
     pub symmetric: bool,
+    /// Maintain Source Construction Mode (mitcad#3835): each result made
+    /// is a construction curve when its source curve is (with those whose
+    /// offset runs on along it, `merged`), a corner arc when the sources
+    /// of both results it joins are; a result kept when the offset is made
+    /// again keeps its flag, also one set by hand (the module
+    /// `offset_construction`). False (left out): every result is
+    /// an ordinary curve when made, as before.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub keep_construction: bool,
     /// Evaluated source joins, rebuilt from the projection links.
     #[serde(skip)]
     pub point_aliases: std::sync::Arc<crate::OffsetPointAliases>,
@@ -342,9 +374,11 @@ impl<P> SketchOffset<P> {
             helpers: self.helpers.clone(),
             derived: self.derived,
             round: self.round,
+            sharp: self.sharp,
             shifts: self.shifts.clone(),
             pair: self.pair,
             symmetric: self.symmetric,
+            keep_construction: self.keep_construction,
             point_aliases: Default::default(),
         })
     }
@@ -540,6 +574,11 @@ struct Piece {
     /// A part whose offset folds over (the distance passes its radius of
     /// curvature on that side): it vanishes.
     folded: bool,
+    /// The offset of a spline or an ellipse that runs on straight along
+    /// its end tangents past its ends (mitcad#3977: a derived offset with
+    /// sharp outer corners, [`SketchOffset::sharp`]); chain parameters
+    /// below 0 and above 1 lie on those straight runs.
+    run_on: bool,
 }
 
 impl Piece {
@@ -553,8 +592,20 @@ impl Piece {
         }
     }
 
-    /// The exact offset point and its derivative by `u`.
+    /// The exact offset point and its derivative by `u`; past the ends of a
+    /// piece that runs on ([`Piece::run_on`]), on the straight run along
+    /// the end tangent.
     fn eval(&self, u: f64) -> (P2, P2) {
+        if self.run_on && !(0.0..=1.0).contains(&u) {
+            let end = if u < 0.0 { 0.0 } else { 1.0 };
+            let (q, dq) = self.exact(end);
+            return (add(q, scale(dq, u - end)), dq);
+        }
+        self.exact(u)
+    }
+
+    /// The exact offset point and its derivative by `u`.
+    fn exact(&self, u: f64) -> (P2, P2) {
         let (lo, hi) = self.span;
         let dt = if self.forward { hi - lo } else { lo - hi };
         let [c, d1, d2] = self.curve.eval(self.t(u));
@@ -594,9 +645,10 @@ impl Piece {
     }
 
     /// Whether its offset may run on past its ends to meet a neighbour's: a
-    /// line along itself, an arc round its circle.
+    /// line along itself, an arc round its circle, a piece that runs on
+    /// along its end tangents ([`Piece::run_on`]).
     fn extends(&self) -> bool {
-        matches!(self.curve, Curve2::Line { .. } | Curve2::Arc { .. })
+        self.run_on || matches!(self.curve, Curve2::Line { .. } | Curve2::Arc { .. })
     }
 
     /// About the length of its offset on chain parameters `[u0, u1]`.
@@ -648,6 +700,7 @@ impl Piece {
             span,
             part: true,
             folded,
+            run_on: false,
         }
     }
 }
@@ -1148,7 +1201,11 @@ fn join_kind(a: &Piece, b: &Piece, d: f64, size: f64) -> Join {
 /// over): the distance is too large there. Curves that end an open chain
 /// keep their free ends. With `sharp` (an offset made by constraints), the
 /// offsets of neighbours that leave a gap run on to where they cross as
-/// well, instead of a round corner.
+/// well, instead of a round corner. With `round_apart` too (a derived
+/// offset's sharp corners, mitcad#4016), such a corner whose offsets do
+/// not cross however far they run on (a line's offset passing a small
+/// arc's circle) keeps its round corner, and those that cross are
+/// [`Join::Trim`].
 ///
 /// Two lines whose offsets lie on one line across what vanished are one
 /// (mitcad#1244, [`collinear`]): the later runs on along the first's. Where
@@ -1171,7 +1228,14 @@ fn join_kind(a: &Piece, b: &Piece, d: f64, size: f64) -> Join {
 /// cannot close on its own while the curves on either side of it meet
 /// ([`lobe`]), is left out when anything else is left: a lobe narrower than
 /// twice the distance.
-fn trim(pieces: &[Piece], d: f64, closed: bool, size: f64, sharp: bool) -> Result<Trimmed, Vanish> {
+fn trim(
+    pieces: &[Piece],
+    d: f64,
+    closed: bool,
+    size: f64,
+    sharp: bool,
+    round_apart: bool,
+) -> Result<Trimmed, Vanish> {
     let n = pieces.len();
     let nothing = VANISH * size;
     let folds: Vec<bool> = pieces
@@ -1275,7 +1339,7 @@ fn trim(pieces: &[Piece], d: f64, closed: bool, size: f64, sharp: bool) -> Resul
             mut range,
             joins,
             failures,
-        } = meeting(pieces, &links, &merged, &kept, d, size, sharp);
+        } = meeting(pieces, &links, &merged, &kept, d, size, sharp, round_apart);
         if let Some(failure) = failures.first() {
             // Two neighbours that do not meet: the curves whose whole
             // offset is in the overlap go, and those on either side of
@@ -1411,6 +1475,8 @@ struct Meeting {
 /// neighbours', and the joins between them, in the links' order. Where an
 /// arc runs on along the piece before a link (`merged`, mitcad#1246), the
 /// crossing is that of the arc's offset near its end, on the same circle.
+/// `sharp` and `round_apart` as for [`trim`].
+#[allow(clippy::too_many_arguments)]
 fn meeting(
     pieces: &[Piece],
     links: &[Link],
@@ -1419,6 +1485,7 @@ fn meeting(
     d: f64,
     size: f64,
     sharp: bool,
+    round_apart: bool,
 ) -> Meeting {
     let n = pieces.len();
     let mut range = vec![(0.0, 1.0); n];
@@ -1434,7 +1501,7 @@ fn meeting(
             .find(|&g| pieces[g].is_arc() && merged_into(merged, g, kept) == Some(i));
         let (a, b) = (through.map_or(&pieces[i], |g| &pieces[g]), &pieces[j]);
         let adjacent = link.adjacent(n);
-        let kind = if adjacent {
+        let mut kind = if adjacent {
             join_kind(a, b, d, size)
         } else {
             Join::Trim
@@ -1451,7 +1518,13 @@ fn meeting(
                 Some((u, v)) => {
                     range[i].1 = through.map_or(u, |g| along(&pieces[i], &pieces[g], u));
                     range[j].0 = v;
+                    if round_apart {
+                        kind = Join::Trim;
+                    }
                 }
+                // (mitcad#4016) An outer corner whose offsets do not
+                // cross keeps its round corner.
+                None if adjacent && round_apart && kind == Join::Round => {}
                 None if adjacent => failures.push(Vanish::NoCorner(i, j)),
                 None => failures.push(Vanish::Apart {
                     before: i,
@@ -1760,7 +1833,34 @@ fn adaptive_knots(piece: &Piece, u0: f64, u1: f64) -> Vec<f64> {
         _ => 4,
     };
     let start = (spans * 2).clamp(4, MAX_PIECES);
-    let mut w: Vec<f64> = (0..=start).map(|k| k as f64 / start as f64).collect();
+    // A straight run past the curve's ends (mitcad#3977) is one piece of
+    // its own: the knots begin where it meets the curve.
+    let snap = |c: f64| {
+        if c <= 1e-9 {
+            0.0
+        } else if c >= 1.0 - 1e-9 {
+            1.0
+        } else {
+            c
+        }
+    };
+    let (c0, c1) = if piece.run_on {
+        (
+            snap(((0.0 - u0) / (u1 - u0)).clamp(0.0, 1.0)),
+            snap(((1.0 - u0) / (u1 - u0)).clamp(0.0, 1.0)),
+        )
+    } else {
+        (0.0, 1.0)
+    };
+    let (c0, c1) = if c1 - c0 > 1e-6 { (c0, c1) } else { (0.0, 1.0) };
+    let mut w: Vec<f64> = Vec::with_capacity(start + 3);
+    if c0 > 0.0 {
+        w.push(0.0);
+    }
+    w.extend((0..=start).map(|k| c0 + (c1 - c0) * k as f64 / start as f64));
+    if c1 < 1.0 {
+        w.push(1.0);
+    }
     loop {
         let control = hermite(piece, u0, u1, &w);
         let curve = Curve2::Nurbs(spline_nurbs(&w, &control));
@@ -1899,6 +1999,7 @@ pub(crate) fn fillet_crossing(
         },
         part: false,
         folded: false,
+        run_on: false,
     };
     let a = offset(a, turn.signum());
     let b = offset(b, -turn.signum());
@@ -1967,6 +2068,7 @@ fn pieces_of(sources: &[(Curve2, bool)], d: f64) -> Vec<Piece> {
             span: curve.domain(),
             part: false,
             folded: false,
+            run_on: false,
         })
         .collect()
 }
@@ -2051,7 +2153,7 @@ pub(crate) fn exact_vanishing(
     let pieces = pieces_of(sources, d);
     let n = pieces.len();
     let size = chain_size(&pieces);
-    let trimmed = match trim(&pieces, d, closed, size, sharp) {
+    let trimmed = match trim(&pieces, d, closed, size, sharp, false) {
         Ok(trimmed) => trimmed,
         Err(error) => {
             let collapses = pieces
@@ -2373,7 +2475,7 @@ pub fn compute(
     structure: Option<&Structure>,
     name: &dyn Fn(usize) -> String,
 ) -> Result<Computed, String> {
-    computed(sources, d, closed, structure, false, name)
+    computed(sources, d, closed, structure, false, false, name)
 }
 
 /// [`compute`] with the outer corners sharp, as an offset of lines and
@@ -2389,16 +2491,39 @@ pub fn compute_sharp(
     closed: bool,
     name: &dyn Fn(usize) -> String,
 ) -> Result<Computed, String> {
-    computed(sources, d, closed, None, true, name)
+    computed(sources, d, closed, None, true, false, name)
 }
 
-/// [`compute`], its outer corners `sharp` or round.
+/// A derived offset computed as [`SketchOffset::sharp`] has it
+/// (mitcad#3977): with `sharp`, its outer corners sharp, where the offset
+/// of a spline or an ellipse runs on straight along its end tangent to
+/// meet its neighbour's (a line's along itself, an arc's round its
+/// circle), as [`compute_sharp`] otherwise; but an outer corner whose
+/// offsets do not cross however far they run on (a line's offset passing
+/// a small arc's circle) keeps its round corner arc (mitcad#4016: an
+/// imported offset of lines and arcs has its outer corners so). Without
+/// `sharp`, as [`compute`].
+pub fn compute_derived(
+    sources: &[(Curve2, bool)],
+    d: f64,
+    closed: bool,
+    structure: Option<&Structure>,
+    sharp: bool,
+    name: &dyn Fn(usize) -> String,
+) -> Result<Computed, String> {
+    computed(sources, d, closed, structure, sharp, sharp, name)
+}
+
+/// [`compute`], its outer corners `sharp` or round; with `run_on`, the
+/// offsets of whole splines and ellipses run on along their end tangents
+/// ([`Piece::run_on`]).
 fn computed(
     sources: &[(Curve2, bool)],
     d: f64,
     closed: bool,
     structure: Option<&Structure>,
     sharp: bool,
+    run_on: bool,
     name: &dyn Fn(usize) -> String,
 ) -> Result<Computed, String> {
     let whole_pieces = pieces_of(sources, d);
@@ -2408,11 +2533,18 @@ fn computed(
     // A single closed curve whose offset folds over in places (mitcad#1938).
     let alone = single_closed && !fold_zones(&whole_pieces[0]).is_empty();
     let closed = closed && !single_closed;
-    let (pieces, owner) = if single_closed && !alone {
+    let (mut pieces, owner) = if single_closed && !alone {
         (whole_pieces, vec![0])
     } else {
         split_folds(whole_pieces, alone)
     };
+    // The whole curves that may run on along their end tangents (a curve
+    // cut where its offset folds over keeps its parts' ends).
+    if run_on && !single_closed {
+        for p in pieces.iter_mut().filter(|p| !p.part && !p.extends()) {
+            p.run_on = true;
+        }
+    }
     let trimmed = if single_closed && !alone {
         for p in &pieces {
             p.check_fit()?;
@@ -2428,9 +2560,12 @@ fn computed(
         }
     } else {
         let named = |i: usize| name(owner[i]);
-        let mut trimmed =
-            trim(&pieces, d, closed || alone, size, sharp).map_err(|e| e.message(&named))?;
-        if sharp {
+        // A derived offset's sharp corners (`run_on`) keep their round
+        // corner where the offsets do not cross (mitcad#4016); trim makes
+        // those that cross trimmed joins itself.
+        let mut trimmed = trim(&pieces, d, closed || alone, size, sharp, run_on)
+            .map_err(|e| e.message(&named))?;
+        if sharp && !run_on {
             // The offsets at an outer corner run on to where they cross
             // (trim found it): a corner they share, as at an inner one.
             for join in &mut trimmed.joins {
@@ -2594,6 +2729,13 @@ fn computed(
                 .iter()
                 .map(|p| {
                     let (u0, u1) = range[*p];
+                    // A straight run past a curve's end runs over no more
+                    // of its source (mitcad#3977).
+                    let (u0, u1) = if pieces[*p].run_on {
+                        (u0.clamp(0.0, 1.0), u1.clamp(0.0, 1.0))
+                    } else {
+                        (u0, u1)
+                    };
                     (owner[*p], pieces[*p].t(u0), pieces[*p].t(u1))
                 })
                 .collect()
@@ -2752,8 +2894,15 @@ pub(crate) fn compute_stored(
         dropped: offset.dropped_indices(),
         next: offset.links(closed),
     };
-    compute(&chain, d, closed, Some(&structure), &offset.namer())
-        .map_err(|e| format!("offset {}: {e}", offset.id))
+    compute_derived(
+        &chain,
+        d,
+        closed,
+        Some(&structure),
+        offset.sharp,
+        &offset.namer(),
+    )
+    .map_err(|e| format!("offset {}: {e}", offset.id))
 }
 
 /// Computes every derived offset from the solved geometry and puts its
@@ -2833,6 +2982,10 @@ pub fn seed(
     value: &mut dyn FnMut(ParamId) -> Result<f64, String>,
 ) {
     let users = users_of(entities);
+    // The offsets' own points placed, and by how much each moved
+    // ([`carry_attached`]).
+    let mut placed: BTreeSet<EntityUid> = BTreeSet::new();
+    let mut moved: BTreeMap<EntityUid, P2> = BTreeMap::new();
     for offset in offsets.iter().filter(|o| !o.derived) {
         let Some(d) = signed_distance(offset, value) else {
             continue;
@@ -2858,6 +3011,11 @@ pub fn seed(
             match &mut entity.kind {
                 EntityKind::Point { at } => {
                     if let Some((_, p)) = points.iter().find(|(id, _)| *id == entity.id) {
+                        placed.insert(entity.id);
+                        let by = sub(*p, *at);
+                        if norm(by) > SHIFT_ROUNDING {
+                            moved.insert(entity.id, by);
+                        }
                         *at = *p;
                     }
                 }
@@ -2868,6 +3026,102 @@ pub fn seed(
                 }
                 _ => {}
             }
+        }
+    }
+    carry_attached(offsets, entities, &users, &placed, &moved);
+}
+
+/// How far apart (millimetres) the shifts of two placed points may be and
+/// still move the geometry between them as one ([`carry_attached`]).
+const SAME_SHIFT: f64 = 1e-9;
+
+/// The user's geometry that hangs on a point of an offset's results which
+/// [`seed`] moved, moved along by the same shift as the solve's start
+/// (mitcad#3554). The points reached from that point through the user's
+/// curves (their ends, centres), up to the offsets' own points, form a
+/// piece; when every placed point the piece reaches moved by the same
+/// shift and none of its curves or points is fixed or a reference, the
+/// piece is moved by it. Without it a piece the offset's corner carries (a
+/// vise's rectangle standing 1 mm on the groove's offset, its height a
+/// distance from that corner) stayed where it was while the corner moved
+/// 2 mm up past it, and the solve met the distance with the rectangle
+/// below the corner, mirrored. The solve then decides the geometry as
+/// before; only its start is the moved one.
+fn carry_attached(
+    offsets: &[SketchOffset<ParamId>],
+    entities: &mut [Entity],
+    users: &BTreeMap<EntityUid, Vec<EntityUid>>,
+    placed: &BTreeSet<EntityUid>,
+    moved: &BTreeMap<EntityUid, P2>,
+) {
+    if moved.is_empty() {
+        return;
+    }
+    // The offsets' own curves: their results, corner arcs and helpers.
+    let own: BTreeSet<EntityUid> = offsets
+        .iter()
+        .filter(|o| !o.derived)
+        .flat_map(|o| {
+            o.results
+                .iter()
+                .copied()
+                .chain(o.corners.iter().map(|c| c.arc))
+                .chain(o.helpers.iter().copied())
+        })
+        .collect();
+    let index: BTreeMap<EntityUid, usize> = entities
+        .iter()
+        .enumerate()
+        .map(|(i, e)| (e.id, i))
+        .collect();
+    let pinned = |e: &Entity| e.fixed || e.reference;
+    let mut carried: BTreeMap<EntityUid, P2> = BTreeMap::new();
+    for (&anchor, &shift) in moved {
+        let mut piece: BTreeSet<EntityUid> = BTreeSet::new();
+        let mut seen: BTreeSet<EntityUid> = BTreeSet::new();
+        let mut queue = vec![anchor];
+        let mut whole = true;
+        while let Some(p) = queue.pop() {
+            for &c in users.get(&p).into_iter().flatten() {
+                if own.contains(&c) || !seen.insert(c) {
+                    continue;
+                }
+                let Some(curve) = index.get(&c).map(|&i| &entities[i]) else {
+                    continue;
+                };
+                if pinned(curve) {
+                    whole = false;
+                    continue;
+                }
+                for q in curve.kind.points() {
+                    if q == p || piece.contains(&q) {
+                        continue;
+                    }
+                    if placed.contains(&q) {
+                        let same = moved
+                            .get(&q)
+                            .is_some_and(|s| norm(sub(*s, shift)) <= SAME_SHIFT);
+                        whole &= same;
+                        continue;
+                    }
+                    if index.get(&q).is_none_or(|&i| pinned(&entities[i])) {
+                        whole = false;
+                        continue;
+                    }
+                    piece.insert(q);
+                    queue.push(q);
+                }
+            }
+        }
+        if whole {
+            for q in piece {
+                carried.entry(q).or_insert(shift);
+            }
+        }
+    }
+    for entity in entities.iter_mut() {
+        if let (Some(by), EntityKind::Point { at }) = (carried.get(&entity.id), &mut entity.kind) {
+            *at = add(*at, *by);
         }
     }
 }
@@ -4005,7 +4259,8 @@ fn vanishing_at(
         joined_by_ends(&listed?)
     };
     let dropped = if offset.derived {
-        let computed = compute(&chain, d, closed, None, &offset.namer()).ok()?;
+        let computed =
+            compute_derived(&chain, d, closed, None, offset.sharp, &offset.namer()).ok()?;
         computed.dropped
     } else if chain.len() > 1 {
         exact_vanishing(&chain, d, closed, !offset.round, &offset.namer())
@@ -4260,14 +4515,20 @@ fn stored_joins(
 /// An offset taken out of the sketch to be made again
 /// ([`SketchEdit::remake_offset`]): its record, each source curve with
 /// whether it ran from its start to its end along the chain, the points of
-/// each curve it made in their order, and the user's constraints and
-/// dimensions on those.
+/// each curve it made in their order, the user's constraints and
+/// dimensions on those, and the construction flags of its results and
+/// corner arcs (mitcad#3835).
 struct TornDown {
     offset: SketchOffset<ParamId>,
     forward: Vec<(EntityUid, bool)>,
     points: Vec<(EntityUid, Vec<EntityUid>)>,
     constraints: Vec<super::Constraint>,
     dimensions: Vec<super::Dimension<ParamId>>,
+    flags: super::offset_construction::MadeFlags,
+    /// The construction flag of each curve it made, and whether all of
+    /// them had it (mitcad#3860): a curve made again with its id keeps its
+    /// own, a new one (a corner arc) gets the whole offset's.
+    construction: (BTreeMap<EntityUid, bool>, bool),
 }
 
 /// An offset made again: its record before and after.
@@ -4335,13 +4596,15 @@ fn carried(curves: &[EntityUid], remade: &[Remade]) -> (Vec<EntityUid>, Vec<Enti
 
 impl SketchEdit<'_> {
     /// The derived offset of a chain with ellipses or splines (see the
-    /// module). `curves` are in chain order with their directions.
+    /// module). `curves` are in chain order with their directions; `sharp`:
+    /// its outer corners sharp ([`SketchOffset::sharp`]).
     pub(crate) fn derived_offset(
         &mut self,
         chain: &[(EntityUid, bool)],
         closed: bool,
         distance: &ValueInput,
         d: f64,
+        sharp: bool,
     ) -> Result<(ConstraintUid, Vec<EntityUid>), String> {
         let solved = self.offset_solve()?;
         let mut sources = Vec::new();
@@ -4354,7 +4617,7 @@ impl SketchEdit<'_> {
             sources.push((c, *forward));
         }
         let name = |i: usize| format!("c{}", chain[i].0.0);
-        let computed = compute(&sources, d, closed, None, &name)?;
+        let computed = compute_derived(&sources, d, closed, None, sharp, &name)?;
         // The curves that do not vanish (mitcad#1234).
         let kept: Vec<(EntityUid, bool)> = chain
             .iter()
@@ -4504,9 +4767,11 @@ impl SketchEdit<'_> {
             helpers: Vec::new(),
             derived: true,
             round: false,
+            sharp,
             shifts: Vec::new(),
             pair: None,
             symmetric: false,
+            keep_construction: false,
             point_aliases: self.offset_point_aliases.clone(),
         });
         self.report.constraints.push(id);
@@ -5317,6 +5582,15 @@ impl SketchEdit<'_> {
             self.def.dimensions = rest;
             dimensions = taken;
         }
+        let flags = self.made_flags(&offset);
+        let construction = (
+            offset
+                .made()
+                .iter()
+                .filter_map(|c| Some((*c, self.def.entity(*c)?.construction)))
+                .collect(),
+            self.offset_all_construction(id),
+        );
         self.drop_offset_curves(&made);
         self.def.offsets.retain(|o| o.id != id);
         Ok(TornDown {
@@ -5325,6 +5599,8 @@ impl SketchEdit<'_> {
             points,
             constraints,
             dimensions,
+            flags,
+            construction,
         })
     }
 
@@ -5355,16 +5631,44 @@ impl SketchEdit<'_> {
             let forward = chain_directions(curves, |id| self.offset_ends(id));
             let chain: Vec<(EntityUid, bool)> = curves.iter().copied().zip(forward).collect();
             let closed = self.chain_closed(&chain);
-            self.derived_offset(&chain, closed, &ValueInput::Name(name), sign * value)
+            self.derived_offset(
+                &chain,
+                closed,
+                &ValueInput::Name(name),
+                sign * value,
+                offset.sharp,
+            )
         } else {
             self.offset_with(curves, &ValueInput::Name(name), sign * value, offset.round)
         };
         self.reuse_results.clear();
         self.renumber_offset(remade?.0, offset.id);
-        // Still the other side's pair (mitcad#3215).
+        // Still the other side's pair (mitcad#3215), and its construction
+        // flags as they were (mitcad#3835).
         if let Some(o) = self.def.offsets.iter_mut().find(|o| o.id == offset.id) {
             o.pair = offset.pair;
             o.symmetric = offset.symmetric;
+            o.keep_construction = offset.keep_construction;
+        }
+        self.mark_offset_construction(offset.id, &t.flags);
+        // Construction geometry stays so (mitcad#3860): each curve made
+        // again with its id as it was, a new one as the whole offset was.
+        let again: Vec<EntityUid> = self
+            .def
+            .offsets
+            .iter()
+            .find(|o| o.id == offset.id)
+            .map(SketchOffset::made)
+            .unwrap_or_default();
+        let (flags, all) = &t.construction;
+        for c in again {
+            let on = flags.get(&c).copied().unwrap_or(*all);
+            if on && let Some(e) = self.def.entity_mut(c) {
+                e.construction = true;
+                if let EntityKind::Line { centerline, .. } = &mut e.kind {
+                    *centerline = false;
+                }
+            }
         }
         let mut made = self
             .def
@@ -5629,8 +5933,15 @@ impl SketchEdit<'_> {
                     dropped: offset.dropped_indices(),
                     next: offset.links(closed),
                 };
-                let computed = compute(&chain, d, closed, Some(&structure), &offset.namer())
-                    .map_err(|e| format!("offset {}: {e}", offset.id))?;
+                let computed = compute_derived(
+                    &chain,
+                    d,
+                    closed,
+                    Some(&structure),
+                    offset.sharp,
+                    &offset.namer(),
+                )
+                .map_err(|e| format!("offset {}: {e}", offset.id))?;
                 for (made, curve) in computed.made.iter().zip(&offset.results) {
                     if let Made::Spline { knots, control } = made {
                         updates.push((*curve, knots.clone(), control.clone()));
@@ -5857,6 +6168,57 @@ impl SketchEdit<'_> {
     /// offset of them, about the same new centre. The offset is not made
     /// again afterwards: nothing records it.
     pub(crate) fn free_offset(&mut self, id: ConstraintUid) -> Result<(), String> {
+        self.free_offset_with(id, true)
+    }
+
+    /// Offset's Constrain to Source off (mitcad#3860): the offsets `ids`
+    /// this edit has just made become plain sketch geometry in the same
+    /// step, as [`SketchEdit::free_offset`] makes them but without the
+    /// `tangent` constraints at their corners, so that nothing the offset
+    /// would have generated stays: no record, no dimension, no helper line,
+    /// no constraint. The curves of each chain keep the points they share;
+    /// a result arc or circle about its source's centre gets a centre of
+    /// its own. What the edit's report lists as made and then removed here
+    /// is taken out of both lists, with the parameters made for their
+    /// distances (the document removes those, now unused).
+    pub fn unlink_new_offsets(&mut self, ids: &[ConstraintUid]) -> Result<(), String> {
+        let params: BTreeSet<String> = self
+            .def
+            .offsets
+            .iter()
+            .filter(|o| ids.contains(&o.id))
+            .map(|o| self.params.name(o.distance))
+            .collect();
+        let made_before: BTreeSet<String> = self
+            .report
+            .entities
+            .iter()
+            .map(ToString::to_string)
+            .chain(self.report.constraints.iter().map(ToString::to_string))
+            .chain(self.report.dimensions.iter().map(ToString::to_string))
+            .collect();
+        for id in ids {
+            self.free_offset_with(*id, false)?;
+        }
+        let def = &self.def;
+        self.report
+            .entities
+            .retain(|r| def.entity(r.uid()).is_some());
+        let present = |k: &ConstraintUid| {
+            def.constraints.iter().any(|c| c.id == *k)
+                || def.dimensions.iter().any(|d| d.id == *k)
+                || def.offsets.iter().any(|o| o.id == *k)
+        };
+        self.report.constraints.retain(present);
+        self.report.dimensions.retain(present);
+        self.report.removed.retain(|r| !made_before.contains(r));
+        self.report.parameters.retain(|p| !params.contains(p));
+        Ok(())
+    }
+
+    /// [`SketchEdit::free_offset`], with the tangent corners kept as
+    /// `tangent` constraints when `tangents`.
+    fn free_offset_with(&mut self, id: ConstraintUid, tangents: bool) -> Result<(), String> {
         use super::pattern::BindingKind;
         let offset = self
             .def
@@ -5966,6 +6328,7 @@ impl SketchEdit<'_> {
             }
         }
         // The tangent corners as constraints between its curves.
+        let corners = if tangents { corners } else { Vec::new() };
         for corner in corners {
             if let BindingKind::TangentAt { a, b, .. } = corner.kind
                 && self.def.entity(a).is_some()
@@ -5977,3 +6340,10 @@ impl SketchEdit<'_> {
         Ok(())
     }
 }
+
+// Offset's Constrain to Source and Geometry Type: curves unlinked in the
+// same step, and construction results that leave the face outline's
+// profiles as they were (mitcad#3860).
+#[cfg(test)]
+#[path = "offset_kind_3860_tests.rs"]
+mod offset_kind_3860_tests;

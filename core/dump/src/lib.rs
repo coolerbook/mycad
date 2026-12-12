@@ -211,6 +211,15 @@ record! {
         "sketches" => sketches: Vec<String>,
         "occurrence_count" => occurrence_count: i64,
         "feature_count" => feature_count: i64,
+        /// The light bulb of the component's Sketches folder
+        /// (mitcad#2966): off, it hides all the component's sketches
+        /// whatever their own light bulbs say. Absent where it is not
+        /// known (shown).
+        "isSketchFolderLightBulbOn" => is_sketch_folder_light_bulb_on: bool,
+        /// The same of its Bodies folder (its bodies) and of its
+        /// Construction folder (its construction planes, axes and points).
+        "isBodiesFolderLightBulbOn" => is_bodies_folder_light_bulb_on: bool,
+        "isConstructionFolderLightBulbOn" => is_construction_folder_light_bulb_on: bool,
         "_f3d" => f3d: ComponentF3d,
     }
 }
@@ -275,6 +284,12 @@ record! {
         /// these with the inner levels' placements taken off, which only
         /// the other document's file gives.
         "inside_placements" => inside_placements: Vec<InsidePlacements>,
+        /// Of an occurrence of a component of another document: the paths
+        /// through it to occurrences inside that component whose light
+        /// bulbs this design turns off (mitcad#2966), each the levels
+        /// inside from the outermost down as object ids in their
+        /// documents' files ([`InsidePlacements::inner`]).
+        "hidden_inside" => hidden_inside: Vec<Vec<u64>>,
     }
 }
 
@@ -479,6 +494,10 @@ record! {
         /// timeline's items, and stands for the sketch item the file does
         /// not have (`object_id` is the sketch's own object).
         "sketch_for" => sketch_for: i64,
+        /// The item's history operations as the names of faces and bodies
+        /// number them (`ops` of a recipe's entity), from its component's
+        /// operation table (mitcad#3998).
+        "ops" => ops: Vec<i64>,
     }
 }
 
@@ -1191,6 +1210,24 @@ record! {
         /// names (mitcad#1802): through it the import finds the stored body
         /// where neither the producer nor the names find it.
         "body_entity" => body_entity: u64,
+        /// A body the history state before the item does not hold that a
+        /// `.smb` blob of the document keeps under every name of the recipe
+        /// (mitcad#4069: a combine's tool whose making items the design no
+        /// longer has; the file keeps the tool the combine cut with): the
+        /// blob and the body's ASM record (`BREP.<guid>.smb#<record>`), as
+        /// the import names its stored bodies. A face no history state
+        /// holds (mitcad#4225: a selection older than the edits that took
+        /// the face away, which the file goes on using from its cache): the
+        /// `.smb` body that is that one face under its names, the same way.
+        "stored_copy" => stored_copy: String,
+        /// A face, edge or vertex of another document without history whose
+        /// names fit entities of several of its stored bodies (each body
+        /// numbers its entities from its own start), where the reference
+        /// says which occurrence it is in (`context`): the geometry each of
+        /// those bodies gives it (cm, in its own coordinates; mitcad#4212).
+        /// The import takes the one that lies on the bodies of that
+        /// occurrence's component.
+        "candidates" => candidates: Vec<Fingerprint>,
     }
 }
 
@@ -1218,6 +1255,9 @@ record! {
         /// A start definition's plane (`ProfilePlaneStartDefinition`): the
         /// profile's plane.
         "profilePlane" => profile_plane: Geometry,
+        /// A hole's extent up to an object (`OneSideToExtentDefinition`,
+        /// mitcad#3960): the plane, face, point or body it goes up to.
+        "toEntity" => to_entity: Reference,
     }
 }
 

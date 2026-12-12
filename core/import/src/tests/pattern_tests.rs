@@ -36,9 +36,12 @@ fn pattern_provenance_marks_only_omitted_dressup_inputs() {
         meshes_before_moves: Vec::new(),
         translating: None,
         cut_sources: std::cell::OnceCell::new(),
+        pasted_from_elsewhere: Default::default(),
         unchanged: Default::default(),
         defined: Default::default(),
         at_final: false,
+        past_states: false,
+        cut_both_sides: false,
         started: std::time::Instant::now(),
         components: components::Components::default(),
         component: ComponentUid::ROOT,
@@ -51,6 +54,7 @@ fn pattern_provenance_marks_only_omitted_dressup_inputs() {
         defer_guesses: false,
         own_state: None,
         untranslated: None,
+        missing_fonts: Vec::new(),
         kernel_failed: false,
         start_bases: HashMap::new(),
         deadline: None,
@@ -1361,9 +1365,12 @@ fn a_pattern_of_a_pattern_also_tries_the_inner_patterns_features_once() {
         meshes_before_moves: Vec::new(),
         translating: None,
         cut_sources: std::cell::OnceCell::new(),
+        pasted_from_elsewhere: Default::default(),
         unchanged: Default::default(),
         defined: Default::default(),
         at_final: false,
+        past_states: false,
+        cut_both_sides: false,
         started: std::time::Instant::now(),
         components: components::Components::default(),
         component: ComponentUid::ROOT,
@@ -1376,6 +1383,7 @@ fn a_pattern_of_a_pattern_also_tries_the_inner_patterns_features_once() {
         defer_guesses: false,
         own_state: None,
         untranslated: None,
+        missing_fonts: Vec::new(),
         kernel_failed: false,
         start_bases: HashMap::new(),
         deadline: None,
@@ -1557,9 +1565,12 @@ fn a_mirror_of_an_extrusion_up_to_an_object_also_tries_it_mirrored_as_it_is() {
         meshes_before_moves: Vec::new(),
         translating: None,
         cut_sources: std::cell::OnceCell::new(),
+        pasted_from_elsewhere: Default::default(),
         unchanged: Default::default(),
         defined: Default::default(),
         at_final: false,
+        past_states: false,
+        cut_both_sides: false,
         started: std::time::Instant::now(),
         components: components::Components::default(),
         component: ComponentUid::ROOT,
@@ -1572,6 +1583,7 @@ fn a_mirror_of_an_extrusion_up_to_an_object_also_tries_it_mirrored_as_it_is() {
         defer_guesses: false,
         own_state: None,
         untranslated: None,
+        missing_fonts: Vec::new(),
         kernel_failed: false,
         start_bases: HashMap::new(),
         deadline: None,
@@ -1876,9 +1888,12 @@ fn a_mirror_of_an_extrusion_that_changed_nothing_mirrors_the_tool_that_holds_it(
         meshes_before_moves: Vec::new(),
         translating: None,
         cut_sources: std::cell::OnceCell::new(),
+        pasted_from_elsewhere: Default::default(),
         unchanged,
         defined: Default::default(),
         at_final: false,
+        past_states: false,
+        cut_both_sides: false,
         started: std::time::Instant::now(),
         components: components::Components::default(),
         component: ComponentUid::ROOT,
@@ -1891,6 +1906,7 @@ fn a_mirror_of_an_extrusion_that_changed_nothing_mirrors_the_tool_that_holds_it(
         defer_guesses: false,
         own_state: None,
         untranslated: None,
+        missing_fonts: Vec::new(),
         kernel_failed: false,
         start_bases: HashMap::new(),
         deadline: None,
@@ -2088,4 +2104,174 @@ fn a_rectangular_pattern_of_one_inner_element_tries_it_first_from_its_own_start(
         "{}",
         report.text()
     );
+}
+
+/// An `.ipt` mirror (`_ipt_edges_by_name`, mitcad#3108) whose features hold
+/// a fillet tries each definition with the images of the fillet rounding
+/// only the edges they have by their names first, then as it was (the
+/// edges also found at their mirrored places): the file's image of a boss
+/// rounded where it meets one side wall has no rounding where it meets the
+/// opposite wall. Without the mark, as before.
+#[test]
+fn an_ipt_mirror_of_a_fillet_tries_its_edges_by_name_first() {
+    wall_clock();
+    let mut b = mitcad_model::test_support::block();
+    let edge = mitcad_model::test_support::top_edge(b.extrude, 1, &b.region, 0);
+    let fillet = b.fillet(&[&edge], 1.0);
+    let extrude = b.extrude;
+    let mut doc = b.doc;
+    let dump = timeline_dump(Vec::new());
+    let options = Options::default();
+    let mut geometry = NoGeometry;
+    let mut oracle = Oracle::new(&mut geometry);
+    oracle.enabled = false;
+    let mut importer = Importer {
+        body_scope: body_scope::Scope::capture(&doc).enter(&doc),
+        families: &crate::ReplayFamilies,
+        oracle,
+        doc: &mut doc,
+        dump: &dump,
+        options: &options,
+        params: ParamMap::default(),
+        sketches: HashMap::new(),
+        features: HashMap::from([(1, extrude), (2, fillet)]),
+        report: DesignReport::default(),
+        pending: Vec::new(),
+        mesh_bodies: Vec::new(),
+        meshes_before_moves: Vec::new(),
+        translating: None,
+        cut_sources: std::cell::OnceCell::new(),
+        pasted_from_elsewhere: Default::default(),
+        unchanged: Default::default(),
+        defined: Default::default(),
+        at_final: false,
+        past_states: false,
+        cut_both_sides: false,
+        started: std::time::Instant::now(),
+        components: components::Components::default(),
+        component: ComponentUid::ROOT,
+        sketch_copies: HashMap::new(),
+        part_sketches: HashMap::new(),
+        stopped_at: Cell::new(None),
+        trying: false,
+        alternatives: HashMap::new(),
+        guesses: None,
+        defer_guesses: false,
+        own_state: None,
+        untranslated: None,
+        missing_fonts: Vec::new(),
+        kernel_failed: false,
+        start_bases: HashMap::new(),
+        deadline: None,
+        captures: captures::Captures::default(),
+        memory_released: 0,
+        frame_entities: Default::default(),
+        workers: Default::default(),
+        learn: None,
+        dressups: HashMap::from([(2, vec![fillet])]),
+        notes: Default::default(),
+        suppressed: Default::default(),
+        made_ahead: HashMap::new(),
+        exact_pairs: None,
+        waited: Default::default(),
+        deviations: Default::default(),
+        deviated: Default::default(),
+        deviated_log: Default::default(),
+        deviation_points: Default::default(),
+        sources: None,
+        linker: None,
+        focus_paths: HashMap::new(),
+        link_paths: Default::default(),
+    };
+    // The `.ipt` decoder's references name no object type.
+    let mirror = |marked: bool| -> TimelineItem {
+        let mut detail = json!({
+            "inputEntities": [{"kind": "feature", "timeline_index": 1},
+                              {"kind": "feature", "timeline_index": 2}],
+            "patternEntityType": "FeaturesPatternType",
+            "mirrorPlane": {"kind": "construction_plane", "origin": "YZ"}
+        });
+        if marked {
+            detail["_ipt_edges_by_name"] = json!(true);
+        }
+        serde_json::from_value(json!({"index": 3, "objectType": "MirrorFeature",
+                                      "detail": detail}))
+        .unwrap()
+    };
+    let plain = importer
+        .translate_op("MirrorFeature", &mirror(false))
+        .unwrap();
+    assert!(
+        plain
+            .iter()
+            .all(|c| c.defs[0].get("edges_by_name").is_none()),
+        "{:?}",
+        plain.iter().map(|c| &c.defs).collect::<Vec<_>>()
+    );
+    let marked = importer
+        .translate_op("MirrorFeature", &mirror(true))
+        .unwrap();
+    assert_eq!(marked.len(), 2 * plain.len());
+    for (k, c) in plain.iter().enumerate() {
+        let (by_name, as_was) = (&marked[2 * k], &marked[2 * k + 1]);
+        assert_eq!(by_name.defs[0]["edges_by_name"], true, "{:?}", by_name.defs);
+        assert_eq!(by_name.defs[0]["objects"], c.defs[0]["objects"]);
+        assert_eq!(by_name.guess, c.guess);
+        assert_eq!(as_was.defs, c.defs);
+    }
+    assert_eq!(
+        marked[0].defs[0]["objects"],
+        json!({"type": "features", "features": [extrude.to_string(), fillet.to_string()]})
+    );
+}
+
+/// mitcad#4080: a pattern or mirror whose objects leave out the fillets and
+/// chamfers the file selected with them (inferred) looks on for a closer
+/// definition after an approximate match, so that the file's own selection,
+/// which repeats the roundings, is tried too; the file's selection as read,
+/// a history guess and other features do not.
+#[test]
+fn patterns_of_inferred_objects_look_for_a_closer_definition() {
+    let candidate = |kind: &str, provenance: InputProvenance, guess: bool| {
+        let mut c = Candidate::new(json!({"type": kind}));
+        c.input_provenance = provenance;
+        c.guess = guess;
+        c
+    };
+    for kind in [
+        "circular_pattern",
+        "rectangular_pattern",
+        "path_pattern",
+        "mirror",
+    ] {
+        assert!(
+            inferred_copies(&candidate(kind, InputProvenance::Inferred, false)),
+            "{kind}"
+        );
+        assert!(!inferred_copies(&candidate(
+            kind,
+            InputProvenance::Read,
+            false
+        )));
+        assert!(!inferred_copies(&candidate(
+            kind,
+            InputProvenance::Unknown,
+            false
+        )));
+        assert!(!inferred_copies(&candidate(
+            kind,
+            InputProvenance::Inferred,
+            true
+        )));
+    }
+    assert!(!inferred_copies(&candidate(
+        "fillet",
+        InputProvenance::Inferred,
+        false
+    )));
+    assert!(!inferred_copies(&candidate(
+        "extrude",
+        InputProvenance::Inferred,
+        false
+    )));
 }

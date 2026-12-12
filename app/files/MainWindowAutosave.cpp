@@ -175,6 +175,10 @@ void MainWindow::recoverDocuments(bool atStart) {
     return;
   }
   qInfo().noquote() << QStringLiteral("Recovery: %1 document(s) found").arg(sessions.size());
+  if (atStart) {
+    // The Start action does not run after it (mitcad#3546).
+    m_recoveryOfferedAtStart = true;
+  }
   for (const RecoverableSession& session : sessions) {
     qInfo().noquote() << QStringLiteral("Recoverable %1").arg(session.describe());
   }
@@ -300,7 +304,7 @@ bool MainWindow::restoreRecovered(RecoverableSession& session) {
   m_autosave->saveSoon();
   updateWindowTitle();
   for (const QJsonValue& message : std::as_const(messages)) {
-    qInfo().noquote() << message.toString();
+    qInfo().noquote() << agentText(message.toString()); // the agents' detail (mitcad#3920)
   }
   qInfo().noquote() << QStringLiteral("Recovered %1 from autosave of %2")
                            .arg(name, session.savedAt.toString(Qt::ISODate));

@@ -3,7 +3,7 @@
 //! reference decoder does: only what the streams support is written;
 //! decoder-only data goes under `_f3d`.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::classes::{self, *};
 use super::decode::{self, Decoded, ParameterEntry, TimelineEntry};
@@ -52,6 +52,8 @@ pub(crate) mod settings;
 mod boards;
 // Component mirrors: plane, mirrored occurrences, new component (mitcad#3002).
 mod mirror_component;
+// Side face names of extrusions and revolutions, items' operations (mitcad#3998).
+mod side_faces;
 
 /// Helpers for the decoder's tests.
 #[cfg(test)]
@@ -645,11 +647,15 @@ fn rigid_matrix(d: &[u8]) -> Option<Mat4> {
 /// that [`super::inputs`] turns into the face's edges), 9 a face that the
 /// next group's edges repeat (left out). A group without holders goes with
 /// the next group that has some (`B e.. B f.. H H`: edges and a face of one
-/// set; `H B f.. B f.. H`).
+/// set; `H B f.. B f.. H`). Holders before every group, where no group has
+/// holders after it (`H H B e.. B f..`, mitcad#3992), are the holders of
+/// all the groups as one set.
 fn edge_groups(seg: &Segment, inputs: &[Option<u64>]) -> Vec<(Option<Vec<Reference>>, Vec<u64>)> {
     // (Edges, holders, what the set input selects.)
     type Group = (Option<Vec<Reference>>, Vec<u64>, Option<u32>);
     let mut groups: Vec<Group> = Vec::new();
+    // Holders before the first set input (`H H B e.. B f..`, mitcad#3992).
+    let mut leading: Vec<u64> = Vec::new();
     for &i in inputs.iter().flatten() {
         match seg.guid_of(i) {
             Some(BODY_INPUT) => groups.push((Some(Vec::new()), Vec::new(), set_selects(seg, i))),
@@ -668,13 +674,21 @@ fn edge_groups(seg: &Segment, inputs: &[Option<u64>]) -> Vec<(Option<Vec<Referen
                     };
                 }
             }
-            Some(PARAMETER_HOLDER) => {
-                if let Some(g) = groups.last_mut() {
-                    g.1.push(i);
-                }
-            }
+            Some(PARAMETER_HOLDER) => match groups.last_mut() {
+                Some(g) => g.1.push(i),
+                None => leading.push(i),
+            },
             _ => {}
         }
+    }
+    // Holders that come before every group, where no group has holders of
+    // its own: the holders of the groups' one set (the last group's, which
+    // the others join below).
+    if !leading.is_empty()
+        && groups.iter().all(|g| g.1.is_empty())
+        && let Some(last) = groups.last_mut()
+    {
+        last.1 = leading;
     }
     // Groups without holders joined to the next one with holders.
     let mut out: Vec<(Option<Vec<Reference>>, Vec<u64>)> = Vec::new();
@@ -1381,6 +1395,9 @@ struct Builder<'a> {
     point_feature: HashMap<u64, u64>,
     /// Sketch entities by the ids inputs name them with (mitcad#34).
     tags: sweeps::EntityTags,
+    /// The open curves of each sketch with their ends, for the profile
+    /// loop records whose ids no curve carries (mitcad#4210).
+    curve_ends: HashMap<u64, Vec<profiles::CurveEnds>>,
     /// Occurrences and components by their GUIDs (mitcad#66).
     guids: joints::Guids,
     /// Component names by object id.
@@ -1388,6 +1405,10 @@ struct Builder<'a> {
     /// The timeline item of each sub-feature that is not itself on the
     /// timeline (mitcad#641): a paste's or derive's base feature.
     sub_item: HashMap<u64, u64>,
+    /// The sketch feature of a loose sketch that has one which no timeline
+    /// item lists (a board's outline sketch, mitcad#3162), by the sketch:
+    /// its inputs name the sketch's plane.
+    loose_feature: HashMap<u64, u64>,
 }
 
 impl Builder<'_> {
@@ -1402,8 +1423,13 @@ impl Builder<'_> {
     }
 
     /// The name of a feature or sketch outside the timeline (one of a
-    /// component's own list): from its tail, a sketch's from its object.
+    /// component's own list): from its tail, a sketch's from its object, a
+    /// construction plane's, axis's or point's from its geometry object
+    /// (mitcad#3976).
     fn name_outside_timeline(&self, f: u64) -> Option<String> {
+        if let Some(own) = decode::construction_own_name(self.seg, f) {
+            return Some(own);
+        }
         let tail = decode::feature_tail(self.seg, self.seg.object(f)?)?;
         let own = self
             .sk_of_feat
@@ -1559,16 +1585,49 @@ impl Builder<'_> {
     /// are, mitcad#169), each of which takes one of the selected profiles'
     /// entries too.
     fn extrude_profiles(&self, fid: u64) -> Option<Vec<Reference>> {
-        let faces: Vec<Reference> = decode::extent_slots(self.seg, fid)
+        let inputs: Vec<u64> = decode::extent_slots(self.seg, fid)
             .into_iter()
             .filter(|s| s.role == decode::PROFILE_ROLE)
             .flat_map(|s| s.inputs)
-            .filter(|&i| self.seg.guid_of(i) == Some(FACE_REF))
-            .filter_map(|i| face_input(self.seg, i))
+            .collect();
+        let faces: Vec<Reference> = inputs
+            .iter()
+            .filter(|&&i| self.seg.guid_of(i) == Some(FACE_REF))
+            .filter_map(|&i| face_input(self.seg, i))
             .collect();
         let mut out = self.sketch_profiles(fid, faces.len()).unwrap_or_default();
+        if out.is_empty() && faces.is_empty() {
+            return self.profile_curves(&inputs);
+        }
         out.extend(faces);
         (!out.is_empty()).then_some(out)
+    }
+
+    /// The sketch curves a thin or surface extrusion's profile slot names
+    /// instead of profiles (mitcad#3765: a circle a thin wall follows), as
+    /// `PathEntity` items; `None` unless every input of the slot is a
+    /// sketch curve.
+    fn profile_curves(&self, inputs: &[u64]) -> Option<Vec<Reference>> {
+        let seg = self.seg;
+        let curves = inputs
+            .iter()
+            .map(|&i| {
+                (seg.guid_of(i) == Some(ENTITY_REF)
+                    && seg
+                        .ref_ids(seg.data_of(i))
+                        .into_iter()
+                        .any(|r| seg.guid_of(r) == Some(SKETCH_CURVE_ID)))
+                .then(|| self.input_entity(i))
+                .flatten()
+                .map(|entity| {
+                    let mut map = serde_json::Map::new();
+                    map.insert("_type".to_owned(), serde_json::json!("PathEntity"));
+                    map.insert("entity".to_owned(), json_value(&entity));
+                    Reference::Other(map)
+                })
+            })
+            .collect::<Option<Vec<Reference>>>()?;
+        (!curves.is_empty()).then_some(curves)
     }
 
     /// The sketch a feature's profile source names (the last one of its
@@ -1597,21 +1656,25 @@ impl Builder<'_> {
     /// it; the extrusion's profile source names it by its id. (The sketch
     /// item that follows the extrusion there is another sketch, on its
     /// face.) So is the outline sketch of a board's extrusion (`boards`,
-    /// mitcad#3002), whose sketch feature no timeline item lists.
+    /// mitcad#3002) and of a package's extrusion the board places
+    /// (mitcad#3516), whose sketch features no timeline item lists
+    /// (`outlines`: the extrusions whose sketches are such). `users` are
+    /// the items and the parts that follow them, in timeline order.
     fn loose_sketches(
         &self,
+        users: &[&TimelineEntry],
         items: &[TimelineEntry],
-        boards: &HashMap<u64, u64>,
+        outlines: &HashSet<u64>,
     ) -> Vec<(u64, u64)> {
         let mut out: Vec<(u64, u64)> = Vec::new();
-        for it in items {
+        for it in users {
             let Some(s) = self.profile_sketch(it.id) else {
                 continue;
             };
             let held = self
                 .feat_of_sk
                 .get(&s)
-                .is_some_and(|f| !boards.contains_key(&it.id) || items.iter().any(|t| t.id == *f));
+                .is_some_and(|f| !outlines.contains(&it.id) || items.iter().any(|t| t.id == *f));
             if !held && !out.iter().any(|&(_, o)| o == s) {
                 out.push((it.id, s));
             }
@@ -1630,6 +1693,27 @@ impl Builder<'_> {
             sketch_timeline_index: Some(self.pos(f)),
             ..ProfileRef::default()
         }))
+    }
+
+    /// A profile source whose sketch the file no longer has (mitcad#4227:
+    /// a sketch deleted after a mid plane was made between a face and the
+    /// plane of one of its profiles). The source keeps the sketch's object
+    /// id, which names no object of the stream: a profile of no sketch,
+    /// whose plane the import finds where the item's own stored plane puts
+    /// it.
+    fn deleted_profile_source(&self, src: u64) -> Option<Reference> {
+        let id: u64 = str16s(self.seg.data_of(src))
+            .into_iter()
+            .find(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit()))?
+            .parse()
+            .ok()?;
+        self.seg.object(id).is_none().then(|| {
+            Reference::Profile(ProfileRef {
+                sketch: Some(None),
+                sketch_timeline_index: Some(None),
+                ..ProfileRef::default()
+            })
+        })
     }
 
     /// The selected profiles of a sketch (see [`Self::profiles`]), less
@@ -1910,8 +1994,11 @@ impl Builder<'_> {
                     .or_else(|| vertex_input(self.seg, i)),
                 Some(ENTITY_REF) => self.entity_target(i),
                 // A profile as the plane it lies in (API reference dumps:
-                // two planes offset from a profile).
-                Some(PROFILE_SOURCE) => self.profile_of_source(i),
+                // two planes offset from a profile), also of a sketch the
+                // file no longer has (mitcad#4227).
+                Some(PROFILE_SOURCE) => self
+                    .profile_of_source(i)
+                    .or_else(|| self.deleted_profile_source(i)),
                 _ => None,
             };
             match r {
@@ -2048,6 +2135,35 @@ impl Builder<'_> {
             out.push(r?);
         }
         Some(out)
+    }
+
+    /// The point a scale scales about (mitcad#3935): the entity its one
+    /// entity reference names (the origin, a construction point's own
+    /// point, a vertex or a sketch point), else the point its key point
+    /// input keeps (cm), as a construction point of that position alone.
+    fn scale_point(&self, it: &TimelineEntry) -> Option<Reference> {
+        let inputs = self.item_inputs(it);
+        let entities: Vec<u64> = inputs
+            .iter()
+            .copied()
+            .filter(|&i| self.seg.guid_of(i) == Some(ENTITY_REF))
+            .collect();
+        if let [e] = entities.as_slice()
+            && let Some(r) = self.entity_target(*e)
+        {
+            return Some(r);
+        }
+        let (at, _) = inputs
+            .iter()
+            .find_map(|&i| joints::key_point(self.seg, i))?;
+        Some(Reference::ConstructionPoint(Box::new(ConstructionRef {
+            geometry: Some(Geometry {
+                geometry_type: Some("Point3D".to_owned()),
+                origin: Some(at),
+                ..Geometry::default()
+            }),
+            ..ConstructionRef::default()
+        })))
     }
 
     /// A construction point's detail (mitcad#186): its position from the
@@ -2193,7 +2309,18 @@ impl Builder<'_> {
     /// make extents up to an entity (`Side1Offset`, `Side2Offset`).
     fn extent_objects(&self, fid: u64, x: &mut ExtrudeDetail, ex: Option<&decode::ExtrudeFields>) {
         let seg = self.seg;
-        let slots = decode::extent_slots(seg, fid);
+        // The slot of the face the extrusion starts on (the start byte 2)
+        // is no side's object (mitcad#3769): it has the role of a side up
+        // to an object too and comes first, so that an extrusion from a
+        // face up to another face took the face it starts on as its
+        // object and had no length.
+        let start = ex
+            .filter(|ex| ex.start == Some(2))
+            .and_then(|ex| ex.start_entity);
+        let slots: Vec<decode::ExtentSlot> = decode::extent_slots(seg, fid)
+            .into_iter()
+            .filter(|s| Some(s.id) != start)
+            .collect();
         let to_entity = |d: &Option<Definition>| {
             d.as_ref().and_then(|d| d.definition_type.as_deref())
                 == Some("ToEntityExtentDefinition")
@@ -2325,10 +2452,17 @@ impl Builder<'_> {
                     .unwrap_or_default();
                 sd.name = Some(it.name.clone());
                 // A loose sketch (mitcad#2493) has no feature with inputs:
-                // its frame alone places it.
-                if sid == fid {
-                    return Detail::Sketch(Box::new(sd));
-                }
+                // its frame alone places it. A board's outline sketch has
+                // one that no timeline item lists, whose inputs name its
+                // plane (mitcad#3162).
+                let fid = if sid == fid {
+                    match self.loose_feature.get(&sid) {
+                        Some(&f) => f,
+                        None => return Detail::Sketch(Box::new(sd)),
+                    }
+                } else {
+                    fid
+                };
                 if let Some(e) = inputs_of(seg, fid, ENTITY_REF).first() {
                     sd.reference_plane = self.plane_ref(*e);
                 }
@@ -2348,8 +2482,20 @@ impl Builder<'_> {
                         }
                     }
                 }
-                if sd.reference_plane.is_none() && !inputs_of(seg, fid, FACE_REF).is_empty() {
-                    sd.reference_plane = Some(Reference::Face(Box::default()));
+                // A sketch on a face: the face by its names, found in the
+                // history ([`super::inputs`], mitcad#4081: of a face split
+                // in two, the one the sketch is drawn on); a face input
+                // whose recipe is not read stays a face without them.
+                if sd.reference_plane.is_none() {
+                    let faces = inputs_of(seg, fid, FACE_REF);
+                    if !faces.is_empty() {
+                        sd.reference_plane = Some(
+                            faces
+                                .into_iter()
+                                .find_map(|i| face_input(seg, i))
+                                .unwrap_or_else(|| Reference::Face(Box::default())),
+                        );
+                    }
                 }
                 Detail::Sketch(Box::new(sd))
             }
@@ -2478,6 +2624,15 @@ impl Builder<'_> {
                 if let Some(loops) = self.profile_loops(fid) {
                     x.other.insert("_f3d_profile_loops".to_owned(), loops);
                 }
+                // The names of its side faces (mitcad#3998).
+                if let Some(faces) = self.side_faces(fid) {
+                    x.other.insert("_f3d_side_faces".to_owned(), faces);
+                }
+                // Each sketch's loops when the profiles come from several
+                // sketches (mitcad#3770).
+                if let Some(sources) = self.profile_sources(fid) {
+                    x.other.insert("_f3d_profile_sources".to_owned(), sources);
+                }
                 // The texts its text profiles name (mitcad#1177), how many
                 // profiles it selects, and whether all are the texts'.
                 let texts = self.text_profiles(fid);
@@ -2573,6 +2728,10 @@ impl Builder<'_> {
                 x.profile = self.profiles(fid);
                 if let Some(loops) = self.profile_loops(fid) {
                     x.other.insert("_f3d_profile_loops".to_owned(), loops);
+                }
+                // The names of its side faces (mitcad#3998).
+                if let Some(faces) = self.side_faces(fid) {
+                    x.other.insert("_f3d_side_faces".to_owned(), faces);
                 }
                 Detail::Revolve(Box::new(x))
             }
@@ -2820,12 +2979,21 @@ impl Builder<'_> {
                 // (The byte this code read before as the through-all flag is
                 // 0 on four of those ten: it is 1 where one of the two edges
                 // of the position is not referenced, 6 of 6.)
+                // The plane or face of the slot is the object the hole goes
+                // up to (`toEntity`, mitcad#3960: a hole from a block's top
+                // face up to a construction plane inside it, which the
+                // file's history state ends there).
                 let slots = decode::extent_slots(seg, fid);
                 if let Some(slot) = slots.iter().find(|s| s.is_through_all()) {
-                    let bodies = slot
-                        .inputs
-                        .first()
-                        .is_some_and(|&i| seg.guid_of(i) == Some(BODY_REF));
+                    let input = slot.inputs.first().copied();
+                    let bodies = input.is_some_and(|i| seg.guid_of(i) == Some(BODY_REF));
+                    let to_entity = input
+                        .filter(|_| !bodies)
+                        .and_then(|i| match seg.guid_of(i) {
+                            Some(FACE_REF) => face_input(seg, i).or_else(|| vertex_input(seg, i)),
+                            Some(ENTITY_REF) => self.entity_target(i),
+                            _ => None,
+                        });
                     x.extent_definition = Some(Definition {
                         definition_type: Some(
                             if bodies {
@@ -2835,6 +3003,7 @@ impl Builder<'_> {
                             }
                             .into(),
                         ),
+                        to_entity,
                         ..Definition::default()
                     });
                 }
@@ -3515,6 +3684,37 @@ impl Builder<'_> {
             }
             // Component mirrors (mitcad#3002).
             _ if it.class == MIRROR_COMPONENT => mirror_component::mirror_component(seg, fid),
+            // Scales of bodies (mitcad#3935): the bodies by their body
+            // inputs, the point it scales about ([`Builder::scale_point`])
+            // and its factor, or the three along the axes, by their
+            // parameters' roles (`ScaleFactor`; `ScaleX`, `ScaleY`,
+            // `ScaleZ`). With both kinds of parameters or neither, its kind
+            // is left undecoded.
+            _ if it.class == SCALE => {
+                let mut map = serde_json::Map::new();
+                if let Some(b) = self.body_inputs(it) {
+                    map.insert("inputEntities".to_owned(), json_value(&b));
+                }
+                if let Some(p) = self.scale_point(it) {
+                    map.insert("point".to_owned(), json_value(&p));
+                }
+                let factor = pr("ScaleFactor");
+                let axes = [pr("ScaleX"), pr("ScaleY"), pr("ScaleZ")];
+                match (factor, axes) {
+                    (Some(f), [None, None, None]) => {
+                        map.insert("isUniform".to_owned(), true.into());
+                        map.insert("scaleFactor".to_owned(), json_value(&f));
+                    }
+                    (None, [Some(x), Some(y), Some(z)]) => {
+                        map.insert("isUniform".to_owned(), false.into());
+                        map.insert("xScale".to_owned(), json_value(&x));
+                        map.insert("yScale".to_owned(), json_value(&y));
+                        map.insert("zScale".to_owned(), json_value(&z));
+                    }
+                    _ => {}
+                }
+                Detail::Other(map)
+            }
             _ => Detail::empty(),
         }
     }
@@ -3548,6 +3748,7 @@ pub fn build(seg: &Segment, dec: &Decoded, file: &str, segment_dir: &str) -> Dum
         axis_feature: HashMap::new(),
         point_feature: HashMap::new(),
         tags: sweeps::EntityTags::default(),
+        curve_ends: HashMap::new(),
         guids: joints::Guids::new(seg),
         component_names: dec
             .components
@@ -3564,6 +3765,7 @@ pub fn build(seg: &Segment, dec: &Decoded, file: &str, segment_dir: &str) -> Dum
             })
             .filter(|&(s, _)| !items.iter().any(|it| it.id == s) && seg.is_kind_of(s, BASE_FEATURE))
             .collect(),
+        loose_feature: HashMap::new(),
     };
     for s in seg.objects_of(SKETCH) {
         for r in seg.ref_ids(seg.data(s)) {
@@ -3588,17 +3790,62 @@ pub fn build(seg: &Segment, dec: &Decoded, file: &str, segment_dir: &str) -> Dum
             b.feat_of_sk.insert(s, f.id);
         }
     }
+    let mut owners = item_owners(seg);
+    // A board's extrusion is in its board item's component (mitcad#3002).
+    for (&extrusion, item) in &boards {
+        if let Some(&component) = owners.get(item) {
+            owners.entry(extrusion).or_insert(component);
+        }
+    }
+    // The parts of items in other components (mitcad#169), by their items;
+    // a board's extrusion has those its board item is listed with: the
+    // extrusions of the packages the board places (mitcad#3516).
+    let item_parts = parts::item_parts(seg);
+    let parts_of: HashMap<u64, Vec<TimelineEntry>> = items
+        .iter()
+        .map(|it| {
+            let listed_as = boards.get(&it.id).copied().unwrap_or(it.id);
+            let parts = parts::part_entries(seg, it, listed_as, &item_parts, &b.pos_of, &owners);
+            (it.id, parts)
+        })
+        .filter(|(_, parts)| !parts.is_empty())
+        .collect();
+    // The extrusions whose outline sketches no timeline item holds: the
+    // boards' and their packages'.
+    let outlines: HashSet<u64> = boards
+        .keys()
+        .copied()
+        .chain(
+            boards
+                .keys()
+                .filter_map(|e| parts_of.get(e))
+                .flatten()
+                .map(|p| p.id),
+        )
+        .collect();
+    let users: Vec<&TimelineEntry> = items
+        .iter()
+        .flat_map(|it| std::iter::once(it).chain(parts_of.get(&it.id).into_iter().flatten()))
+        .collect();
     // Sketches no sketch item holds that an item's profile names
     // (mitcad#2493): each stands for its own item (the sketch object's id
     // as the feature's), given before the first item that names it.
-    let loose = b.loose_sketches(items, &boards);
+    let loose = b.loose_sketches(&users, items, &outlines);
     for &(_, s) in &loose {
+        // A board's outline sketch keeps its own feature, which no
+        // timeline item lists, for its plane (mitcad#3162).
+        if let Some(&f) = b.feat_of_sk.get(&s)
+            && f != s
+        {
+            b.loose_feature.insert(s, f);
+        }
         b.sk_of_feat.insert(s, s);
         b.feat_of_sk.insert(s, s);
     }
     let (mut sketch_infos, local_ids) = sketch::sketch_details(seg);
     b.tags = sweeps::EntityTags::new(seg, &local_ids);
     b.local_ids = local_ids;
+    b.curve_ends = profiles::curve_ends(&sketch_infos);
     for s in &sketch_infos {
         for c in s.detail.curves.iter().flatten() {
             if let (Some(id), Some(t)) = (&c.id, &c.curve_type) {
@@ -3703,19 +3950,14 @@ pub fn build(seg: &Segment, dec: &Decoded, file: &str, segment_dir: &str) -> Dum
                 .or_insert_with(|| format!("Component{}", t.index));
         }
     }
-    let mut owners = item_owners(seg);
-    // A board's extrusion is in its board item's component (mitcad#3002).
-    for (&extrusion, item) in &boards {
-        if let Some(&component) = owners.get(item) {
-            owners.entry(extrusion).or_insert(component);
-        }
-    }
-    let item_parts = parts::item_parts(seg);
     let mut tl_items = Vec::new();
     // The parts of items in other components follow their items, numbered
     // after the timeline's items (mitcad#169); a loose sketch (mitcad#2493)
-    // comes before the item that first names it, numbered the same way.
+    // comes before the item or part that first names it, numbered the same
+    // way. A part's loose sketch (a board package's outline, mitcad#3516)
+    // is in the part's component when its frame names none.
     let mut entries: Vec<(&TimelineEntry, Option<TimelineEntry>)> = Vec::new();
+    let mut part_sketch_owner: HashMap<u64, u64> = HashMap::new();
     for it in items {
         for &(_, s) in loose.iter().filter(|(user, _)| *user == it.id) {
             if let Some(entry) = loose_sketch_entry(seg, it, s) {
@@ -3723,8 +3965,16 @@ pub fn build(seg: &Segment, dec: &Decoded, file: &str, segment_dir: &str) -> Dum
             }
         }
         entries.push((it, None));
-        for part in parts::part_entries(seg, it, &item_parts, &b.pos_of, &owners) {
-            entries.push((it, Some(part)));
+        for part in parts_of.get(&it.id).into_iter().flatten() {
+            for &(_, s) in loose.iter().filter(|(user, _)| *user == part.id) {
+                if let Some(entry) = loose_sketch_entry(seg, it, s) {
+                    if let Some(&c) = owners.get(&part.id) {
+                        part_sketch_owner.insert(s, c);
+                    }
+                    entries.push((it, Some(entry)));
+                }
+            }
+            entries.push((it, Some(part.clone())));
         }
     }
     let mut next_index = items.len() as i64;
@@ -3745,13 +3995,17 @@ pub fn build(seg: &Segment, dec: &Decoded, file: &str, segment_dir: &str) -> Dum
             b.name_of.insert(p.id, p.name.clone());
         }
     }
+    // The items' history operations (mitcad#3998).
+    let operations = side_faces::operations(seg);
     for ((master, part), &index) in entries.iter().zip(&indices) {
         let it = part.as_ref().unwrap_or(master);
         let loose_sketch = it.class == SKETCH;
         // A loose sketch is in the component its frame names, else in its
-        // item's.
+        // part's or item's.
         let owner = if loose_sketch {
-            sketch_component(seg, it.id).or_else(|| owners.get(&master.id).copied())
+            sketch_component(seg, it.id)
+                .or_else(|| part_sketch_owner.get(&it.id).copied())
+                .or_else(|| owners.get(&master.id).copied())
         } else {
             owners.get(&it.id).copied()
         };
@@ -3774,6 +4028,7 @@ pub fn build(seg: &Segment, dec: &Decoded, file: &str, segment_dir: &str) -> Dum
         if let Some(t) = &it.tail {
             f3d.last_result_no = modelled_thread_result(seg, it.id, t);
         }
+        f3d.ops = operations.get(&it.id).cloned();
         if it.class == COMPONENT_FROM_BODIES {
             f3d.made_result_no = made_result(seg, it.id);
         } else if it.tail.as_ref().is_some_and(|t| t.result_no <= 0) {
@@ -3818,10 +4073,16 @@ pub fn build(seg: &Segment, dec: &Decoded, file: &str, segment_dir: &str) -> Dum
         // reference decoder, so checked against the reference dumps of the
         // reference models instead (core/f3d/tests/read/design_models.rs).
         let bulb = match it.type_name {
-            // A loose sketch's own (mitcad#2493).
-            Some("SketchFeature") if loose_sketch => seg
-                .object(it.id)
-                .and_then(|s| sketch::loose_light_bulb(seg, s)),
+            // A loose sketch's own (mitcad#2493); a board's outline
+            // sketch has a feature, and the light bulb of such a sketch
+            // (mitcad#3162).
+            Some("SketchFeature") if loose_sketch => seg.object(it.id).and_then(|s| {
+                if b.loose_feature.contains_key(&it.id) {
+                    sketch::light_bulb(seg, s)
+                } else {
+                    sketch::loose_light_bulb(seg, s)
+                }
+            }),
             Some("SketchFeature") => b
                 .sk_of_feat
                 .get(&it.id)
@@ -3935,6 +4196,11 @@ pub fn build(seg: &Segment, dec: &Decoded, file: &str, segment_dir: &str) -> Dum
 
     // Components and occurrences.
     let comps = &dec.components;
+    // Their folders' light bulbs (mitcad#2966).
+    let folder = |kind| super::folders::folder_light_bulbs(seg, kind);
+    let sketch_folders = folder(super::folders::FolderKind::Sketches);
+    let body_folders = folder(super::folders::FolderKind::Bodies);
+    let construction_folders = folder(super::folders::FolderKind::Construction);
     let mut root_id = root_component(seg);
     let infos: Vec<OccurrenceInfo> = seg
         .objects_of(OCCURRENCE)
@@ -3967,6 +4233,11 @@ pub fn build(seg: &Segment, dec: &Decoded, file: &str, segment_dir: &str) -> Dum
         ground(nodes, &grounded);
         for path in hidden_paths(seg) {
             hide(nodes, &path);
+        }
+        // The paths it hides inside components of other documents
+        // (mitcad#2966).
+        for (path, inner) in hidden_inside(seg) {
+            hide_inside(nodes, &path, inner);
         }
         placements::Histories::new(seg, root_id).attach(nodes, &b.pos_of);
     }
@@ -4133,6 +4404,11 @@ pub fn build(seg: &Segment, dec: &Decoded, file: &str, segment_dir: &str) -> Dum
                             .or_else(|| default_names.get(&c.id).cloned()),
                     ),
                     is_root: root_id.filter(|&r| r != 0).map(|r| r == c.id),
+                    is_sketch_folder_light_bulb_on: sketch_folders.get(&c.id).map(|b| b.on),
+                    is_bodies_folder_light_bulb_on: body_folders.get(&c.id).map(|b| b.on),
+                    is_construction_folder_light_bulb_on: construction_folders
+                        .get(&c.id)
+                        .map(|b| b.on),
                     f3d: Some(ComponentF3d {
                         object_id: Some(c.id),
                         ..ComponentF3d::default()
@@ -4313,6 +4589,79 @@ fn hidden_paths(seg: &Segment) -> Vec<Vec<u64>> {
         out.extend(found);
     }
     out
+}
+
+/// The occurrence paths that go on inside components of other documents
+/// whose light bulbs are off (mitcad#2966): per [`HIDDEN_OCCURRENCE`]
+/// object its last `u32 n | n × ref` list whose references are first
+/// occurrences of this file (the path down to an occurrence of a component
+/// of another document, at least one) and then occurrences of other
+/// documents (context references, the levels inside, from the outermost
+/// down, each an object id in its own document's file). The design keeps
+/// them for what it hides inside a component it places though the other
+/// document shows it (in the reported assembly package 56 of the 121 such
+/// paths of its top design end at an occurrence that its own document does
+/// not hide: test pads and jumpers of the electronics boards, parts of the
+/// planetary gearboxes and of a sensor). Each: the path in this file and
+/// the levels inside.
+fn hidden_inside(seg: &Segment) -> Vec<(Vec<u64>, Vec<u64>)> {
+    const MAX_LEVELS: u32 = 16;
+    let mut out = Vec::new();
+    for o in seg.objects_of(HIDDEN_OCCURRENCE) {
+        let d = seg.data(o);
+        let Some(start) = header_end(d) else {
+            continue;
+        };
+        let mut found = None;
+        for p in start..d.len().saturating_sub(4) {
+            let Some(n) = u32_at(d, p).filter(|n| (2..=MAX_LEVELS).contains(n)) else {
+                continue;
+            };
+            let mut q = p + 4;
+            let (mut own, mut inner) = (Vec::new(), Vec::new());
+            for _ in 0..n {
+                if inner.is_empty()
+                    && let Some(r) = seg
+                        .ref_at(d, q)
+                        .filter(|r| r.context.is_none() && seg.guid_of(r.id) == Some(OCCURRENCE))
+                {
+                    own.push(r.id);
+                    q = r.end;
+                } else if let Some(r) = seg.context_ref_at(d, q).filter(|r| r.guid == OCCURRENCE) {
+                    inner.push(r.id);
+                    q = r.end;
+                } else {
+                    break;
+                }
+            }
+            if !own.is_empty() && !inner.is_empty() && own.len() + inner.len() == n as usize {
+                found = Some((own, inner));
+            }
+        }
+        out.extend(found);
+    }
+    out
+}
+
+/// Adds `inner` to the paths hidden inside the occurrence at `path`
+/// (object ids from the top level down), see [`hidden_inside`].
+fn hide_inside(nodes: &mut [OccurrenceNode], path: &[u64], inner: Vec<u64>) {
+    let Some((first, rest)) = path.split_first() else {
+        return;
+    };
+    let Some(node) = nodes
+        .iter_mut()
+        .find(|n| n.f3d.as_ref().and_then(|f| f.object_id) == Some(*first))
+    else {
+        return;
+    };
+    if rest.is_empty() {
+        if let Some(f3d) = node.f3d.as_mut() {
+            f3d.hidden_inside.get_or_insert_with(Vec::new).push(inner);
+        }
+    } else if let Some(children) = node.children.as_mut() {
+        hide_inside(children, rest, inner);
+    }
 }
 
 /// Turns the light bulb of the occurrence at `path` (object ids from the

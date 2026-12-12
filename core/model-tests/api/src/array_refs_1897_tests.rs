@@ -4,7 +4,8 @@
 //! its constraints and dimensions and the extrusion of it, built in one
 //! array without predicting an id; unknown, forward and wrongly typed
 //! references; a refused entry undoing the entries before it, and a failed
-//! feature stopping the array with the earlier work kept.
+//! feature stopping the array with the earlier work kept; a spline's ends
+//! taken by name, and a closed spline's refused (mitcad#4247).
 //!
 //! [`run`] runs an array as both MCP servers do (`core/ffi/src/mcp.rs`
 //! `run_commands`, `app/MainWindowMcp.cpp`), with the shared rules of
@@ -318,4 +319,201 @@ fn a_failed_feature_stops_the_array_and_keeps_what_ran() {
     assert_eq!(features.len(), 2, "{timeline}");
     assert_eq!(features[1]["type"], "extrude", "{timeline}");
     assert_eq!(features[1]["status"], "error", "{timeline}");
+}
+
+/// A chain of centre-mode arcs in one array (mitcad#3713): the first arc's
+/// `end` is a direction, and its result names the end point the arc made
+/// there as `inputs.end`, so the second arc starts at it, joined, whichever
+/// way the first arc turns.
+#[test]
+fn a_center_mode_arc_names_its_end_point_for_the_next_entry() {
+    let center: [f64; 2] = [14.571, 321.38];
+    let start: [f64; 2] = [17.029, 323.1];
+    let toward: [f64; 2] = [12.079, 319.711];
+    // The first arc's end: on its circle, toward the direction written.
+    let radius = (start[0] - center[0]).hypot(start[1] - center[1]);
+    let (dx, dy) = (toward[0] - center[0], toward[1] - center[1]);
+    let length = dx.hypot(dy);
+    let end_at = [
+        center[0] + dx / length * radius,
+        center[1] + dy / length * radius,
+    ];
+    for clockwise in [false, true] {
+        let mut d = Document::new(MockKernel::default());
+        let entries = vec![
+            json!({"cmd": "sketch.create", "plane": "yz", "upright": true, "as": "sf"}),
+            json!({"cmd": "sketch.arc", "sketch": {"ref": "sf.uid"}, "mode": "center",
+                   "center": center, "start": start, "end": toward,
+                   "clockwise": clockwise, "as": "a1"}),
+            json!({"cmd": "sketch.arc", "sketch": {"ref": "sf.uid"}, "mode": "center",
+                   "center": center, "start": {"ref": "a1.end"}, "end": [15.37, 318.488]}),
+        ];
+        let ran = run(&mut d, &entries);
+        assert_eq!(ran["applied"], true, "clockwise {clockwise}: {ran}");
+        assert_eq!(ran["ran"], 3, "{ran}");
+        // The array's steps as one, as the servers merge them.
+        command(
+            &mut d,
+            json!({"cmd": "merge_undo", "depth": 0, "label": "Commands"}),
+        );
+        assert_eq!(undo_depth(&d), 1, "{ran}");
+        let results = &ran["results"];
+        let sk = results[0]["uid"].as_str().unwrap().to_owned();
+        let s = sketch(&d, &sk);
+        // a1.end is the first arc's end point, where its direction points.
+        let a1_end = &results[1]["inputs"]["end"];
+        assert!(a1_end.is_string(), "{}", results[1]);
+        assert_at(&s, a1_end, end_at);
+        let a1_start = &results[1]["inputs"]["start"];
+        assert_at(&s, a1_start, start);
+        // Stored counter-clockwise: a clockwise arc from its end as written.
+        let arc = entity(&s, &results[1]["made"][0]);
+        if clockwise {
+            assert_eq!(arc["start"], *a1_end, "{arc}");
+            assert_eq!(arc["end"], *a1_start, "{arc}");
+        } else {
+            assert_eq!(arc["start"], *a1_start, "{arc}");
+            assert_eq!(arc["end"], *a1_end, "{arc}");
+        }
+        // The second arc starts at that same point: joined.
+        assert_eq!(results[2]["inputs"]["start"], *a1_end, "{}", results[2]);
+        let second = entity(&s, &results[2]["made"][0]);
+        assert_eq!(second["start"], *a1_end, "{second}");
+        assert!(results[2]["inputs"]["end"].is_string(), "{}", results[2]);
+        // One undo takes the whole array back.
+        command(&mut d, json!({"cmd": "undo"}));
+        assert_eq!(undo_depth(&d), 0);
+        let timeline = query(&d, json!({"query": "timeline"}));
+        assert_eq!(timeline["features"], json!([]), "{timeline}");
+    }
+}
+
+/// A spline then a line from its end (mitcad#4247): the spline's result
+/// names the points at its own two ends `inputs.start` and `inputs.end`.
+fn spline_then_line(mut spline: Value) -> Vec<Value> {
+    spline["cmd"] = json!("sketch.spline");
+    spline["sketch"] = json!({"ref": "sk.uid"});
+    spline["as"] = json!("s");
+    vec![
+        json!({"cmd": "sketch.create", "name": "Spl", "plane": "xy", "as": "sk"}),
+        spline,
+        json!({"cmd": "sketch.add_line", "sketch": {"ref": "sk.uid"},
+               "start": {"ref": "s.end"}, "end": [20, -10]}),
+    ]
+}
+
+/// The reported array (mitcad#4247): a fit point spline, then a line from
+/// `s.end`. It applies as one undo step, and the line starts at the
+/// spline's last point, the same point (joined); `s.start` is its first.
+#[test]
+fn a_fit_point_spline_names_its_ends_for_the_next_entry() {
+    let mut d = Document::new(MockKernel::default());
+    let entries = spline_then_line(json!({"points": [[0, 0], [10, 8], [20, 0]]}));
+    let ran = run(&mut d, &entries);
+    assert_eq!(ran["applied"], true, "{ran}");
+    assert_eq!(ran["ran"], 3, "{ran}");
+    command(
+        &mut d,
+        json!({"cmd": "merge_undo", "depth": 0, "label": "Commands"}),
+    );
+    assert_eq!(undo_depth(&d), 1, "{ran}");
+    let results = &ran["results"];
+    let s = sketch(&d, results[0]["uid"].as_str().unwrap());
+    let inputs = &results[1]["inputs"];
+    // The points as written stay as they were.
+    let points = inputs["points"].as_array().unwrap();
+    assert_eq!(points.len(), 3, "{inputs}");
+    assert_eq!(inputs["start"], points[0], "{inputs}");
+    assert_eq!(inputs["end"], points[2], "{inputs}");
+    assert_at(&s, &inputs["start"], [0.0, 0.0]);
+    assert_at(&s, &inputs["end"], [20.0, 0.0]);
+    let spline = entity(&s, &results[1]["made"][0]);
+    assert_eq!(spline["points"][0], inputs["start"], "{spline}");
+    assert_eq!(spline["points"][2], inputs["end"], "{spline}");
+    // The line starts at that same point: joined.
+    assert_eq!(
+        results[2]["inputs"]["start"], inputs["end"],
+        "{}",
+        results[2]
+    );
+    let line = entity(&s, &results[2]["made"][0]);
+    assert_eq!(line["start"], inputs["end"], "{line}");
+    assert_at(&s, &line["end"], [20.0, -10.0]);
+    // `s.start` resolves too, to the first point.
+    let from_start = [
+        entries[1].clone(),
+        json!({"cmd": "sketch.add_line", "sketch": "F1", "start": {"ref": "s.start"},
+               "end": [0, -10]}),
+    ];
+    let resolved = resolve_entry(
+        &from_start.iter().collect::<Vec<_>>(),
+        1,
+        &[results[1].clone()],
+    )
+    .unwrap();
+    assert_eq!(resolved["start"], inputs["start"], "{resolved}");
+    // One undo takes the whole array back.
+    command(&mut d, json!({"cmd": "undo"}));
+    assert_eq!(undo_depth(&d), 0);
+    let timeline = query(&d, json!({"query": "timeline"}));
+    assert_eq!(timeline["features"], json!([]), "{timeline}");
+}
+
+/// A degree-3 spline by control points (mitcad#4247): `s.start` and
+/// `s.end` are where the curve ends, its first and last control points,
+/// not the inner poles, which the curve does not pass through.
+#[test]
+fn a_control_point_spline_names_the_curves_ends_not_its_inner_poles() {
+    let mut d = Document::new(MockKernel::default());
+    let entries =
+        spline_then_line(json!({"points": [[0, 0], [5, 10], [15, 10], [20, 0]], "degree": 3}));
+    let ran = run(&mut d, &entries);
+    assert_eq!(ran["applied"], true, "{ran}");
+    assert_eq!(ran["ran"], 3, "{ran}");
+    let results = &ran["results"];
+    let s = sketch(&d, results[0]["uid"].as_str().unwrap());
+    let inputs = &results[1]["inputs"];
+    let spline = entity(&s, &results[1]["made"][0]);
+    assert_eq!(spline["degree"], 3, "{spline}");
+    let control = spline["control"].as_array().unwrap();
+    assert_eq!(control.len(), 4, "{spline}");
+    assert_eq!(inputs["start"], control[0], "{inputs}");
+    assert_eq!(inputs["end"], control[3], "{inputs}");
+    for inner in &control[1..3] {
+        assert_ne!(inputs["start"], *inner, "{inputs}");
+        assert_ne!(inputs["end"], *inner, "{inputs}");
+    }
+    assert_at(&s, &inputs["start"], [0.0, 0.0]);
+    assert_at(&s, &inputs["end"], [20.0, 0.0]);
+    // The line starts at the curve's end point: joined.
+    let line = entity(&s, &results[2]["made"][0]);
+    assert_eq!(line["start"], inputs["end"], "{line}");
+}
+
+/// A closed spline has no ends (mitcad#4247): its result records only its
+/// `points`, and `s.end` is refused as before, the entries before it undone.
+#[test]
+fn a_closed_spline_has_no_ends_to_name() {
+    let spline = json!({"points": [[0, 0], [10, 8], [20, 0]], "closed": true});
+    let mut d = Document::new(MockKernel::default());
+    let ran = run(&mut d, &spline_then_line(spline.clone())[..2]);
+    assert_eq!(ran["applied"], true, "{ran}");
+    let inputs = &ran["results"][1]["inputs"];
+    assert_eq!(inputs["points"].as_array().unwrap().len(), 3, "{inputs}");
+    assert!(inputs.get("start").is_none(), "{inputs}");
+    assert!(inputs.get("end").is_none(), "{inputs}");
+
+    let mut d = Document::new(MockKernel::default());
+    let ran = run(&mut d, &spline_then_line(spline));
+    assert_eq!(ran["applied"], false, "{ran}");
+    assert_eq!(ran["entry"], 2, "{ran}");
+    assert_eq!(ran["undone"], 2, "{ran}");
+    let error = ran["error"].as_str().unwrap();
+    assert!(
+        error.starts_with("commands[2]: {\"ref\": \"s.end\"}: the result of entry 1 has no end"),
+        "{error}"
+    );
+    assert_eq!(undo_depth(&d), 0, "{ran}");
+    let timeline = query(&d, json!({"query": "timeline"}));
+    assert_eq!(timeline["features"], json!([]), "{timeline}");
 }

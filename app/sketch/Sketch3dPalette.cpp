@@ -17,10 +17,12 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QKeyEvent>
+#include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSignalBlocker>
 #include <QSizePolicy>
 #include <QStringList>
 #include <QStyle>
@@ -36,6 +38,7 @@
 #include "../framework/GlassCard.hpp"
 #include "../framework/TestSync.hpp"
 #include "../framework/Theme.hpp"
+#include "CurvatureCombFields.hpp"
 #include "Sketch3dController.hpp"
 #include "Sketch3dEdit.hpp"
 #include "Sketch3dModel.hpp"
@@ -71,7 +74,7 @@ QToolButton* choiceButton(const QString& text, const QString& tip) {
 } // namespace
 
 Sketch3dPalette::Sketch3dPalette(Sketch3dController& controller, CommandRegistry& registry, QWidget* parent)
-    : QWidget(parent), m_c(controller) {
+    : QWidget(parent), m_c(controller), m_registry(registry) {
   setObjectName(QStringLiteral("sketch3dPalette"));
   auto* layout = new QVBoxLayout(this);
   if (chromeStyle() == ChromeStyle::Floating) {
@@ -103,6 +106,20 @@ Sketch3dPalette::Sketch3dPalette(Sketch3dController& controller, CommandRegistry
   });
   layout->addWidget(m_kind);
   m_status = label(QStringLiteral("sketch3dStatus"));
+  // The curvature comb (mitcad#3636), as the 2D Sketch Palette's: the box,
+  // and its Density and Scale under it while it is checked; above the
+  // tool's and the editing's details.
+  m_comb = new QCheckBox(tr("Curvature Comb"));
+  m_comb->setObjectName(QStringLiteral("sketch3dCurvatureComb"));
+  m_comb->setToolTip(tr("Comb the selected curves, else the splines, with their inflection points"));
+  m_comb->setFocusPolicy(Qt::NoFocus);
+  m_comb->setChecked(m_c.showCurvatureComb());
+  layout->addWidget(m_comb);
+  m_combFields = new CurvatureCombFields(QStringLiteral("sketch3d"));
+  m_combFields->setVisible(m_c.showCurvatureComb());
+  layout->addWidget(m_combFields);
+  connect(m_comb, &QCheckBox::clicked, this, [this](bool on) { m_c.setShowCurvatureComb(on); });
+  connect(m_combFields, &CurvatureCombFields::changed, this, [this] { m_c.refreshCurvatureComb(); });
   // A drawing tool's options right under the status, where they are seen
   // first (mitcad#1525); the details give way to them meanwhile.
   buildTool();
@@ -295,6 +312,7 @@ void Sketch3dPalette::buildTool() {
   m_keepPlane = new QCheckBox(tr("Keep Plane"));
   m_keepPlane->setToolTip(tr("Keep the arc's normal along the active plane's normal: a relation is stored"));
   m_construction = new QCheckBox(tr("Construction"));
+  m_construction->setObjectName(QStringLiteral("sketch3dConstruction"));
   for (QCheckBox* box : {m_keepAxis, m_keepPlane, m_construction}) {
     box->setFocusPolicy(Qt::NoFocus);
     options->addWidget(box);
@@ -453,6 +471,15 @@ void Sketch3dPalette::refresh() {
   }
   m_title->setText(tr("<b>3D Sketch</b> %1").arg(model.name.toHtmlEscaped()));
   refreshKind();
+  // The comb's box, and its Density and Scale as kept now (mitcad#3636).
+  {
+    const QSignalBlocker block(m_comb);
+    m_comb->setChecked(m_c.showCurvatureComb());
+  }
+  if (m_c.showCurvatureComb() && !m_combFields->isVisible()) {
+    m_combFields->reload();
+  }
+  m_combFields->setVisible(m_c.showCurvatureComb());
   m_status->setText(statusText());
   m_details->setText(detailLines(model).join(QLatin1Char('\n')));
   const QStringList selected = m_c.selectionTexts();
@@ -865,11 +892,20 @@ bool Sketch3dPalette::eventFilter(QObject* watched, QEvent* event) {
     // Enter and Esc are the field's: the window's OK and Cancel would
     // otherwise take them first; so is Tab, which steps through the
     // shown fields only.
-    const int key = static_cast<QKeyEvent*>(event)->key();
+    const auto* press = static_cast<const QKeyEvent*>(event);
+    const int key = press->key();
     if (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Escape || key == Qt::Key_Tab ||
         key == Qt::Key_Backtab) {
       event->accept();
       return true;
+    }
+    if (m_construction->isVisible() && !m_c.field(id).edited) {
+      const QAction* action = m_registry.action(QStringLiteral("sketch.construction"));
+      const QKeySequence pressed(press->keyCombination());
+      if (action != nullptr && action->isEnabled() && action->shortcuts().contains(pressed)) {
+        event->ignore();
+        return true;
+      }
     }
     break;
   }
@@ -1305,7 +1341,8 @@ void Sketch3dPalette::buildItems() {
   const Sketch3dModel& model = m_c.model();
   const QString unit = m_c.unit();
   const double millimetres = m_c.millimetres();
-  const int decimals = m_c.lengthDecimals();
+  const NumberStyle decimals = m_c.lengthStyle();
+  const NumberStyle angles = m_c.angleStyle(); // mitcad#3618
   // Each row in words; the log and the agents read it with the ids
   // (mitcad#1652).
   QStringList lines;
@@ -1314,9 +1351,9 @@ void Sketch3dPalette::buildItems() {
   for (const Sketch3dItem& item : model.items) {
     const QString line = itemText(model, item, unit, millimetres);
     lines << line;
-    words << itemWords(model, item, unit, millimetres, decimals, m_c.sourceNames());
-    signature += QStringLiteral("%1|%2|%3|%4\n").arg(line, words.last(), itemValueText(item, millimetres, decimals),
-                                                     itemParameter(item));
+    words << itemWords(model, item, unit, millimetres, decimals, m_c.sourceNames(), angles);
+    signature += QStringLiteral("%1|%2|%3|%4\n")
+                     .arg(line, words.last(), itemValueText(item, millimetres, decimals, angles), itemParameter(item));
   }
   m_itemsBox->setVisible(!model.items.empty());
   if (signature == m_itemsShown) {
@@ -1357,7 +1394,7 @@ void Sketch3dPalette::buildItems() {
     m_itemsGrid->addWidget(text, row, 0, 1, 4);
     m_editPlaces.insert(QStringLiteral("item %1 text").arg(id), text);
     if (item.dimension) {
-      const QString value = itemValueText(item, millimetres, decimals);
+      const QString value = itemValueText(item, millimetres, decimals, angles);
       // The field being typed in is the same widget again: its text, its
       // cursor and the keyboard stay; one not typed in yet shows the value.
       const bool reused = id == typing;
@@ -1766,7 +1803,7 @@ QJsonArray Sketch3dPalette::listState() const {
         {QStringLiteral("id"), item.id},
         {QStringLiteral("kind"), item.dimension ? QStringLiteral("dimension") : QStringLiteral("relation")},
         {QStringLiteral("text"),
-         itemWords(model, item, m_c.unit(), m_c.millimetres(), m_c.lengthDecimals(), m_c.sourceNames())},
+         itemWords(model, item, m_c.unit(), m_c.millimetres(), m_c.lengthStyle(), m_c.sourceNames(), m_c.angleStyle())},
         {QStringLiteral("detail"), itemText(model, item, m_c.unit(), m_c.millimetres())}});
   }
   for (const Sketch3dReference& reference : model.references) {

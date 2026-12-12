@@ -429,8 +429,13 @@ echo "--- Edited to counterdrills, tapered 2 degrees"
 ui_mark
 ui_step "double-click Hole1"               ui_double_click_logged "Timeline Hole1"
 ui_expect_new "Editing F3 with Hole" "editing Hole1 again"
-ui_expect_new "tap=clearance, drill=angle, clearance_family=metric, clearance_size=M6, clearance_fit=normal" \
-  "it opens as an M6 clearance hole, its Screw Standard Metric (mitcad#3034)"
+ui_expect_new "Panel Hole choices:" "the edited Hole choices are logged"
+hole_choices=$(sed -n "$((UI_MARK + 1)),\$s/^Panel Hole choices: //p" "$UI_LOG" | tail -n 1)
+for choice in tap=clearance drill=angle clearance_family=metric clearance_size=M6 clearance_fit=normal; do
+  [[ ", $hole_choices, " == *", $choice, "* ]] ||
+    ui_fail "the edited M6 clearance hole should have $choice: $hole_choices"
+done
+echo "ok   it opens as an M6 clearance hole, its Screw Standard Metric (mitcad#3034)"
 ui_expect_new "Hole values kept from the size: cb_depth" "with its typed depth kept"
 ui_step "Counterdrill"                     ui_choose "Panel Hole input type" 2
 ui_expect_new "Hole: Hole Type = Counterdrill" "counterdrill chosen"
@@ -485,7 +490,7 @@ ui_start_app --open "$WORK/drilled.mitcad"
 ui_step "fit (F6)"                         ui_key F6
 ui_step "double-click Hole1"               ui_double_click_logged "Timeline Hole1"
 ui_expect_log "Editing F5 with Hole" "the hole opens for editing"
-ui_expect_log "Panel Hole choices: placement=sketch, extent=through_all" "at sketch points, through all"
+ui_expect_log "Panel Hole choices: hole_preset=__none, placement=sketch, extent=through_all" "at sketch points, through all"
 ui_expect_log "type=counterdrill, tap=simple, drill=flat" "a counterdrill with a flat bottom"
 ui_expect_log "Hole Counterdrill Diameter: 11 mm" "its counterdrill's diameter"
 ui_expect_log "Hole Counterdrill Angle: 90 deg" "its counterdrill's angle"

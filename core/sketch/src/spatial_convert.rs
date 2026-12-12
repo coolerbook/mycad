@@ -211,6 +211,15 @@ fn linked(projection: &Projection) -> Result<Linked, String> {
                 link: link.clone(),
             }))
         }
+        // An open edge of a surface (mitcad#4138): kept by its opening and
+        // a point, which a 3D sketch's sources do not take.
+        (ProjectionSource::FreeEdge(_), _) => {
+            return Err(format!(
+                "{} is an open edge of a surface, which a 3D sketch does not keep linked (it \
+                 keeps named edges, vertices and sketch entities one by one)",
+                named()
+            ));
+        }
     };
     let curve = match (&source, curves.as_slice()) {
         (SourceKind::Vertex(_), []) => None,
@@ -595,6 +604,28 @@ pub fn spatial_from_planar(def: &SketchDef, solved: Option<&Solved>) -> Result<C
             ),
         )
     };
+    // A constraint or dimension on a spline's tangent handle (mitcad#3619):
+    // a 3D sketch has no handle relations.
+    let handled = |id: ConstraintUid, kind: &str| {
+        crate::said(
+            "a constraint or dimension holds a tangent handle of a fit point spline, which a 3D \
+             sketch does not take: delete it before the conversion",
+            format!(
+                "{id} ({kind}) holds a tangent handle of a fit point spline, which a 3D sketch \
+                 does not take: delete it before the conversion"
+            ),
+        )
+    };
+    if let Some(c) = def
+        .constraints
+        .iter()
+        .find(|c| !c.kind.handles().is_empty())
+    {
+        return Err(handled(c.id, &c.kind.type_name()));
+    }
+    if let Some(d) = def.dimensions.iter().find(|d| !d.kind.handles().is_empty()) {
+        return Err(handled(d.id, d.kind.type_name()));
+    }
     for c in &def.constraints {
         // A point at a curve's midpoint (mitcad#3356) is a midpoint of the
         // 3D sketch; nothing else there names a midpoint.
@@ -644,6 +675,17 @@ pub fn spatial_from_planar(def: &SketchDef, solved: Option<&Solved>) -> Result<C
         // A point held on a derived offset (mitcad#2278): the 3D sketch
         // keeps the offset's curves planar, computed only.
         if let Some(r) = c.kind.refs().iter().find(|r| derived.contains(&r.uid())) {
+            // A circle held tangent to one (mitcad#3847).
+            if matches!(c.kind, ConstraintKind::Tangent { .. }) {
+                return Err(crate::said(
+                    "a circle is held tangent to an offset of a spline or an ellipse, whose \
+                     curves a 3D sketch only computes: remove that Tangent before the conversion",
+                    format!(
+                        "{} holds a circle tangent to {r}, which a derived offset computes",
+                        c.id
+                    ),
+                ));
+            }
             return Err(crate::said(
                 "a point is held on an offset of a spline or an ellipse, whose curves a 3D sketch \
                  only computes: remove that Coincident before the conversion",

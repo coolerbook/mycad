@@ -3,6 +3,7 @@
 //! heights and a tool (docs/cam.md, "Operations"). All values are in the
 //! work coordinates (mm), Z up, the stock's top usually at Z 0.
 
+pub mod chamfer;
 pub mod contour;
 pub mod drill;
 pub mod face;
@@ -15,6 +16,9 @@ use crate::CamError;
 use crate::geom::POS_EPS;
 use crate::tool::{Cutting, Tool, ToolShape};
 
+pub use chamfer::{
+    ChamferEdge, ChamferOp, chamfer, chamfer_check_heights, unused_chamfer_entry_positions,
+};
 pub use contour::{ContourOp, Side, contour};
 pub use drill::{DrillOp, drill};
 pub use face::{FaceOp, face};
@@ -29,7 +33,7 @@ pub mod rest;
 
 pub use adaptive::{Adaptive, adaptive_face, adaptive_pocket, engagement};
 pub use contour::ContourRamp;
-pub use contour::{Lead, TabLayout, Tabs};
+pub use contour::{Lead, LeadKind, TabLayout, Tabs, unused_entry_positions};
 // The leads and the extension checked against the part (mitcad#3079).
 pub use contour::{PART_TOLERANCE, PartLevel, contour_with_part};
 pub use entry::{Entry, EntryUsed};
@@ -47,6 +51,12 @@ pub use raster::{RasterOp, raster};
 pub use roughing::{Roughing3dOp, roughing};
 pub use surface::{Contact, Surface, SurfaceCutter};
 pub use waterline::{WaterlineOp, waterline};
+
+// Router Edge milling: a router bit along the centre lines of the model's
+// Router Edge cut (mitcad#2604, step 7).
+pub mod router;
+
+pub use router::{RouterOp, router_edge};
 
 /// The depths an operation cuts between: from `top` down to `bottom` in
 /// passes of at most `step_down`.

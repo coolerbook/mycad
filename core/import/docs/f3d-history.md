@@ -96,7 +96,12 @@ Matching rules:
   [*A chamfer that names the rounding's operation before it*](f3d-rounds-3.md#a-chamfer-that-names-the-roundings-operation-before-it-round-11-of-mitcad343) below).
 - An extrusion, fillet or chamfer that gives its known state only
   approximately (beyond 1e-5) tries up to eight more definitions and
-  keeps the closest: a set of regions next to the right one, or the
+  keeps the closest; so does a pattern or mirror whose objects are
+  inferred, above all the objects without the fillets and chamfers the
+  file selected with them, tried before the file's own selection
+  (mitcad#4080: six copies of an extrusion without their 0.5 mm rounding
+  came within 5.6e-4 of the state, the file's selection with the
+  rounding within 5.3e-10): a set of regions next to the right one, or the
   wrong reading of a two-distance chamfer or asymmetric fillet (the
   other reading is tried right after each definition; which face takes
   which distance is decoded for two-distance chamfers, and a distance and
@@ -189,6 +194,17 @@ Matching rules:
   and geometry checks above unchanged. The decoded keep-tools flag stays
   authoritative: a cached tool in the ASM history is not evidence it was
   kept in the design.
+- A combine whose target and tools are not decoded is found with the
+  history (`combine_by_history`: the bodies the next states changed are
+  its target and tools). With one changed body, the join that keeps its
+  tool and the one that consumes it both match the state, as the state
+  keeps a consumed tool as it was; the decoded operation goes first and,
+  within it, the decoded keep-tools flag (mitcad#3925). A consuming join
+  is matched without the tool (`history::without_merged`) and the tool's
+  stored body is retired from that state on. Before, the join that keeps
+  its tool came first: a reported design's join with its mirror image kept
+  the image, which the file had consumed (its body record says it is out
+  of the design), and a stored-bodies step at the end took the image out.
 - The volume an item adds or removes must be the file's too (mitcad#121,
   `history::Change`): its measures within the tolerance relative to the
   bodies let a wrong rounding of a large body pass (a few per cent of a
@@ -353,7 +369,9 @@ just before the item (its `_f3d.result_no`) and finds them there
     `1e-9` mm in one body are refused (mitcad#106); coincident copies in
     different bodies of other items keep the existing first-body rule. Repeated aliases
     of the same body and edge name count once. Matcher failures distinguish
-    `decoder_unresolved` (no decoded edge geometry),
+    `decoder_unresolved` (no decoded edge geometry and no single stored
+    curve to take it from, mitcad#3987: [*Rolled-back fillets of a design
+    without history*](#rolled-back-fillets-of-a-design-without-history-by-their-stored-edge-curves-mitcad3987)),
     `missing_fingerprint` (no external fingerprint geometry),
     `missing_in_replay`, and `ambiguous_in_replay`. Decoder input failure
     notes retain the edge set, input position and decoder's `found` reason.
@@ -418,7 +436,17 @@ just before the item (its `_f3d.result_no`) and finds them there
   no state of the item's own history are looked for in the other
   components' histories at the item's point of the timeline: the state
   after the last item of that history's component before it, else up to
-  24 states earlier. A history blob belongs to the component whose items
+  24 states earlier. Where no item of the component with an operation
+  comes before, the state before its first one after (mitcad#4134: bodies
+  moved into a new component by an item of the parent, which names no
+  operation of the new component's history, are that history's first
+  state; a construction plane through three of their vertices, before the
+  component's first feature, came in as a fixed plane). The faces of
+  such moved bodies keep one name for each piece where the bodies split
+  them, so the faces a vertex input names may meet at several vertices;
+  for a construction plane, the one on the plane the file stores (within
+  1e-3 mm) is the input, and with none or several on it, none is. A
+  history blob belongs to the component whose items
   name most of its operations (where that blob is also the one whose
   operations the component's items name most). Result numbers follow
   the timeline only within a component, and the names' operation numbers
@@ -511,6 +539,15 @@ sketch tools make, each checked against the stored geometry:
   instances one more on one side of the originals than on the other) is
   MitCad's symmetric direction of the next odd count, the end instance the
   file does not have skipped.
+- **Circular patterns with suppressed instances** (mitcad#3768: a dial's
+  ticks, six instances over a full turn with three of them suppressed).
+  After the quantity the constraint keeps a `u32` (zero in every file
+  seen) and the suppressed instances, `u32 n | n × u32`, numbered from the
+  originals (0) the way the angle turns (`suppressedInstances`). The stream
+  lists only the copies of the instances present, so the copies are the
+  entities after the first n / (instances present). The suppressed
+  instances are MitCad's `skipped` ones; the others must each have their
+  copies where the pattern puts them.
 - **Offset** of lines, arcs and circles: each offset curve parallel to its
   source at the distance (a `line_distance`), or concentric with it with a
   radius gap (below), all with one parameter, and an `offsets` record
@@ -519,10 +556,71 @@ sketch tools make, each checked against the stored geometry:
   end, else the first, through shared end points), as the model takes
   them, not in the file's order (mitcad#2899: listed in the file's order,
   one source of a stepped outline ran the wrong way along the chain and
-  its result was solved 2 mm away on the other side). The file's
+  its result was solved 2 mm away on the other side). Sources whose
+  offset vanished at the distance (corners smaller than the distance;
+  the file lists them, with no curve of their own) stay in the chain,
+  listed as `dropped` (mitcad#4004: given only the sources with a
+  result, the model took two curves that do not meet for neighbours and
+  seeded the results 3 to 6 mm off, and the sketch came in with its
+  constraints inactive). The free ends of the results (an open chain's
+  first and last result ends, which no other curve goes through) that the
+  file has off their sources' ends, run on or cut back along their lines,
+  are the record's `shifts` (mitcad#4085, the model's free-end shifts of
+  mitcad#2277: a line's end by a distance along its source's direction, an
+  arc's by an angle): without them the solve put them back on their
+  sources' ends, 3 mm off the file's in a stand's five zig-zag offsets, and
+  the sketch came in with everything inactive. The file's
   offset dimension, whose parameter is signed by the side, stands for the
   offset: a negative one gets a parameter of its own,
   `<name>_offset = -(<name>)`, which the sketch adopts.
+- **Offset of a chain with a spline, an ellipse or an elliptical arc**
+  (mitcad#3977, mitcad#4014; `sketch/groups/
+  spline_offset.rs`): MitCad computes such an offset itself, a derived
+  offset whose spline is its own cubic fit of the exact offset, so the
+  file's curves are not kept as they are. The import computes MitCad's
+  offset of the file's source chain at the file's distance, with sharp
+  outer corners (the offsets run on to where they cross, a spline's
+  straight along its end tangent, as the file's offset has them:
+  `"sharp": true`) or round ones, to either side, and takes the first
+  whose every curve is one of the file's offset curves within the
+  import's geometric tolerance (a spline sampled both ways). The file's
+  curves are then the offset's results: lines and arcs as they are (a
+  line turned to run along the chain), a spline with the knots and
+  control points the offset gives it (the stored curve's own control
+  points are left out). The source chain's curves and the offset curves
+  end at the file's sketch points where they meet (a fitted spline too,
+  which otherwise keeps points of its own), so the model follows the
+  chain by its shared points and the offset's corner is one point. Two
+  source curves that end at one place with a point each (linked curves of
+  two projections, 2e-12 mm apart; closer than 1e-5 mm, no other end of
+  the chain there) are joined too: the points keep their ids and a
+  Coincident holds them, through which the model follows the chain as one
+  (mitcad#3832); before, such an offset was left out ("its source curves
+  do not join into one chain", mitcad#4134). What
+  vanishes at the distance (curves of the chain whose offsets the others
+  cross beyond) is the record's `dropped`; an offset that falls into
+  several outlines is left out. Before, such an offset was left out and
+  its curves came in as plain curves, the spline's start apart from the
+  line it was cut at (a revolution of the profile was not closed).
+  Chains with an elliptical arc and a whole ellipse are read the same way
+  (mitcad#4014): the arc's offset runs on straight along its end tangent
+  at a sharp outer corner as a spline's does, and a whole ellipse's offset
+  is one closed spline that starts and ends at one point (the file's
+  point where the file's curve starts at the same place, else a point of
+  its own; the record has no `sharp`, as it has no corners). Before, such
+  an offset was left out ("offsets of the kind ellipse are not
+  supported").
+- **Offset of lines and arcs with both kinds of outer corner**
+  (mitcad#4016): the file's offset runs its curves on to where they
+  cross at an outer corner, and closes with an arc about the corner only
+  one whose offsets do not cross however far they run on (a line's
+  offset passing a small arc's offset circle). Where MitCad's derived
+  offset with round outer corners does not make the file's curves and
+  the one with sharp corners does (which keeps such a corner round), the
+  offset comes in as the latter, as an offset of a chain with a spline
+  does (`spline_offset::runs_on`). Before, its round corners alone were
+  recorded, the model's offset rounded the other outer corner too, and
+  the sketch came in partial ("the corner at join 1 changed").
 - **Concentric circle dimension**, and the radius of an offset arc: a
   construction line along a radius from one circle to the other,
   horizontal or vertical toward the dimension's text, its ends on the
@@ -538,7 +636,9 @@ The translation (`ops.rs`, `commands.md` *From the dump IR*):
 
 - **Threads**: a `thread` on the faces found through the history, with
   the size MitCad's table lists (ISO metric, the ISO 261 series up to
-  M300, above M64 with fine pitches only, also the `M` sizes of other
+  M300, above M64 with fine pitches only, with the fine pitches of
+  optics `M42x1`, `M42x0.75`, `M48x0.75`, `M50x0.75`, `M52x0.75` and
+  `M55x0.75` (mitcad#3869) and `M36x1` (mitcad#3908), also the `M` sizes of other
   metric types; the forming (tapping) screw threads `ST3.5x1.3`, also
   stored without the `ST`; Unified; the parallel pipe threads `G <size>-<tpi>` as
   MitCad's `G <size>`). A class MitCad does not list for the face's side
@@ -585,7 +685,22 @@ The translation (`ops.rs`, `commands.md` *From the dump IR*):
   time. For a
   cosmetic thread the volume the sizing adds ranks them against the
   history's change, so a thread whose state shows no sizing is tried
-  alone first.
+  alone first. Where a face has such cones, the sizing of the face alone,
+  its cones where they are, is tried after the one that moves them
+  (mitcad#4160: a G 1 thread on a fitting whose short chamfer cones the
+  file left in place came in that way only).
+- **Rounded Whitworth threads** (mitcad#4160): a modelled thread of the
+  Whitworth standard (BSW, BSF, the parallel pipe threads `G`) comes in
+  with `rounded`, the crests and roots rounded as the standard's profile
+  and the bodies the file stores have them (a crest one arc tangent to
+  both flanks, a root two arcs with a flat between them where the
+  diameters leave room). A right-hand external one's start angle is read
+  from the seam as other threads' are, a quarter turn back
+  (`WHITWORTH_PHASE` in `ops.rs`; the file draws the 55-degree profile
+  from a crest's top, so the groove's middle lies half a pitch from the
+  helix's start, a quarter of a pitch for the 60-degree one); an internal
+  one's angle is measured. The thread's faces stay split every turn, as
+  a flat profile's are (the file keeps them whole).
 - **Tapped holes**: the hole's own history state has the bore of its
   diameter parameter; the file's thread widens it to the thread's minor
   diameter in an operation of its own, which the import leaves out (about
@@ -858,6 +973,30 @@ candidates against the next state:
   reported bracket's ten extrusions of deleted sketches (three new bodies
   of 2.5 to 10 mm, seven cuts) came in as the file's bodies before
   (`cli.f3d_reported_deleted_sketches`).
+- **Extrusions of sketch texts the file no longer has** (mitcad#4030,
+  `features/history_profiles.rs`, `cap_starts`). A text deleted from its
+  sketch after the extrusions that use it were made leaves those
+  extrusions' text profiles naming an object the file no longer has
+  (`_f3d_missing_texts`, mitcad#332): nothing in the file keeps the text's
+  string, font or glyphs, and the application that wrote the file reports
+  the items' references as failed and solves them from the geometry it
+  cached. The sketch is still there, and the extrusion starts in its plane
+  (the profile plane), so the profile is read from the item's result as for
+  an extrusion whose sketch is gone, with one difference: the caps are
+  moved into the sketch's plane alone (the caps nearer to it), not tried
+  from either end. A cut that deepens the pockets an earlier cut of the
+  same letters made removes only the part below their floors, a prism
+  shorter than its distance, but starts where the file's cut starts; from
+  the pockets' floors or from the far end it would build the same bodies
+  on another plane. The sketch of the letters is a sketch of their own on
+  that plane (the face there), the profile inferred, the distance and the
+  operation the file's. Where the history shows no prism, the item falls
+  back with "its profile is N sketch texts the file no longer has" as
+  before. The rank 47 corpus design of the other chain (34 items): two
+  signs of straight lines (12 and 4 of them) on a dial's bottom, cut
+  0.5 mm into it, cut 3 mm and made as 2 mm bodies of their own, came in
+  as the file's bodies before and are parametric now, each checked
+  against its history state (`f3d.corpus_designs`).
 - **A Move Face whose face the decoder does not find** (mitcad#3359): a
   face record without geometry that the history's state does not hold
   either. With one such face, each named face of the bodies of the item's
@@ -877,6 +1016,14 @@ candidates against the next state:
   numerically cut curve's pieces contradict the piece count the file gives, or
   it selects nothing, its outer
   loops select the regions whose outer loops share most of their curves.
+  Curves meet within 2e-5 cm, and a cut that close to a curve's end is
+  its end; where the cuts then give fewer pieces than the file counts,
+  cuts down to 1 nm from an end are tried (mitcad#4035, `pieces_near_ends`
+  in `profiles/curves.rs`: a projection ending on a nearly coincident
+  projection 0.1 µm from its end, beside a sliver profile the extrusion
+  takes too, cuts it there in the file; the record of the piece it makes
+  was taken for one the curve no longer has, and the selection was not
+  exact).
   Over both private corpora the history accepted the decoded regions for
   1509 of the 1532 settled extrusions that have the loops (most others
   are sets it cannot tell apart from them) and for all 97 settled
@@ -893,8 +1040,24 @@ candidates against the next state:
   exact match still keeps alternatives for *Profiles a pattern or mirror
   needs*. This conservatively includes every later pattern and mirror:
   decoded body selections can also fall back to feature copies. The learning dump
-  (`MITCAD_IMPORT_LEARN`) still gets all of them at once. Then, as before
-  the loops were read:
+  (`MITCAD_IMPORT_LEARN`) still gets all of them at once.
+  An extrusion whose profiles come from several sketches (mitcad#3770: a
+  cube's hinge slot cut in two bodies at once, one slot drawn in each of
+  two sketches on one face) has a profile source per sketch; the decoder
+  names the last source's sketch and lists the first source's loops, and
+  writes each source's sketch with its loops as `_f3d_profile_sources`.
+  Each sketch's loops select its regions as above; the curves that bound
+  them together, each whole (`boundary_curves` in `features.rs`: the
+  pieces that bound one selected region and no other, every piece of
+  such a curve bounding the union; the region the edges of the sketch's
+  face bound, whose pieces those edges cut, does not count), make one
+  profile of curves
+  (`profile_curves`, mitcad#3212), the named sketch's entry first, so
+  that the extent and direction are measured on its plane. That
+  definition is tried before the named sketch's regions alone; a curve
+  that bounds the regions only along a part of it leaves the item to
+  the regions of one sketch, as before. Then, as before the loops were
+  read:
   1. regions whose material the next states change, found by probing a
      point inside each region (in its outline, not its holes:
      `Region::holes`) halfway along the extent on both sides
@@ -911,7 +1074,13 @@ candidates against the next state:
 
   Not tried: a distance extrusion without taper whose prism holds less
   than the state adds or removes (overlaps only take from a prism; left
-  out before the likeliest are chosen), and one limited to participants
+  out before the likeliest are chosen; the change from the file's state
+  before the item where it is rebuilt, not from the replay's bodies, which
+  may carry an earlier item's difference within the tolerance,
+  mitcad#3108; since mitcad#2966 one whose prism can make either change
+  is tried: the file's state may hold material the replay's earlier items
+  already took away, which the file's change counts beside the item's own,
+  `feasible_any`), and one limited to participants
   that include every body the same definition without them changes (same
   result).
 - **Participants** of a join, cut or intersection: the decoded ones first
@@ -1120,7 +1289,14 @@ candidates against the next state:
   in 7 s and matches the file's state to 2e-5 in volume (14 copies where
   the support under the pin's foot ends at an opening's edge differ by
   15 mm³, the file keeping a little more of them than the copies' own
-  faces give; 3 faces). A circular
+  faces give; 3 faces). A fillet or chamfer rolled back in the file (after
+  its timeline marker, taken without a history state to check it) counts
+  as come in parametric here too (mitcad#4026): a rolled-back circular
+  pattern of a hole and its rounding repeats the rounding on its copies,
+  its inputs read, where it came in with the hole alone before (inputs
+  inferred; `suppressed_tests::a_rolled_back_pattern_repeats_a_rolled_back_fillet_on_its_copies`).
+  A suppressed one does not: a later pattern that is not suppressed would
+  get it among its objects. A circular
   pattern whose axis entity (a face, an edge) is not found in the replay
   turns about the line its direction input stores (a construction
   axis' stores its direction times its length); a construction axis that
@@ -1172,8 +1348,23 @@ reached little of the design. Each cause and its fix, all general:
   directions and frames of faces) is not decoded, so the move does not
   follow it; its inputs count as inferred.
 - **A derive of another design** that the file does not hold is static in
-  the source too: its base feature's state stands in, and the report says
-  why.
+  the source too: like the file's own base feature, a base feature of the
+  bodies the file stores for it is its translation (mitcad#3993: the
+  item is parametric and read where those bodies alone come in from its
+  state; nothing of this design drives them), and the report says why.
+- **A cut and paste from another design** (mitcad#4045): a
+  `CutPasteBodies` item whose bodies were cut from another design names
+  bodies to cut that this design never had, or none at all (the file's
+  own records of it say the body is missing and that the item is solved
+  from the geometry the file stores). Its history state adds two equal
+  bodies for each body cut: the body cut as the history keeps it, which
+  no body record of the design names, and the body pasted, which a body
+  record keeps. The
+  bodies cut leave the states from the item's on (as for a cut whose body
+  the design no longer holds, mitcad#3318), and the base feature of the
+  bodies pasted, as the file stores them, is the item's translation
+  (parametric, read), as for a derive of a design the file does not hold
+  (`Importer::retire_cut_from_elsewhere` in `ops.rs`).
 - **Pattern counts** are read from their parameters (`countU`, `CountV`;
   every pattern of the corpora has them), not from the integer the item
   stores: a count such as `ChuteElements = round(ChuteExtent /
@@ -1269,3 +1460,802 @@ three bodies only, no warning the import did not give, and the volumes
 grow by the same amount for each cell (frame 9987.04 mm³, chute
 6044.70 mm³, catch 16599.52 mm³ from `BaseX` 4 to 8).
 
+## A pattern's decoded definition behind the history's guesses, and an extrusion from a face up to another (mitcad#3769)
+
+A reported spring generator (three springs in components of their own, and
+text plates showing their travel) came in with two items falling back to
+the file's bodies. Both causes were general:
+
+- **A pattern's decoded definition never tried.** A rectangular pattern
+  of an extrusion along the Y origin axis, its stored vector (0, -1, 0) and
+  its spacing negative (`-d276`), decodes to the extrusion, the axis and
+  the negated distance (`-(d245)`, *Grid-unit designs*), but its distance
+  type, symmetry and compute option are not all read, so the definition is
+  not ranked first. The history also guesses copies of the last
+  extrusions along each origin axis (`guessed_copies`), each with the
+  volume it adds; 21 of them came within the history's change (copies of
+  four extrusions, both computes), and the ranking puts every definition
+  without a predicted change after such guesses and keeps 20 (`rank`,
+  `max_candidates`). The decoded definition, the only one going the file's
+  way (the guesses along Y take the distance as it is and reach no body),
+  was cut. Now a pattern's decoded definition takes the prediction of the
+  history's guess that copies the same objects (`ops.rs`,
+  `predicted_as_guessed`): it ranks with that guess, before it, and is
+  read.
+- **An extrusion from a face up to another face had no length.** An
+  extrusion that starts on a selected face (the start byte 2,
+  *Grid-unit designs*) refers to that face's input slot after its root
+  part, and the slot has the role of a side up to an object (17) too and
+  comes first among the item's slots. The side took the first such slot,
+  so it ended on the face it starts on ("the target lies where the sweep
+  starts"). The start face's slot is now left out of the sides' objects
+  (`ExtentSlot::id`, `build.rs`, `extent_objects`): the text joined from
+  a plate's top (z = 1.5 mm) goes up to the plane of another plate's text
+  top (z = 2.1 mm), as the file's state after it (+29.5 and +30.6 mm³).
+
+With both, the design imports with every item parametric and the replay's
+bodies the file's (the test `cli.f3d_reported_spring_generator`, the unit
+tests `an_extrusion_from_a_face_up_to_another_face_keeps_them_apart` and
+`a_decoded_pattern_takes_the_prediction_of_its_objects_guess`).
+
+| the spring generator | achieved / target |
+|---|---|
+| items parametric (of the 31 with geometry) | 31 / 31 (before: 29) |
+| items falling back or partial | 0 / 0 (before: 2) |
+| stored-body steps in the timeline | 1 / 0 (`Base1` after the first text extrusion, below) |
+| parameter changes (+20 %) without a failed feature | LARGO, ALTO, SECCION, M3_RECORRIDO, d105, d247, d263, d268: 8 / 8; ANCHO: open (below) |
+
+Raised by 20 %, LARGO lengthens the three springs (823.9 → 838.4,
+886.9 → 909.3, 897.7 → 982.6 mm³) and moves the plates beyond them; ALTO
+thickens the springs and the plates; SECCION and M3_RECORRIDO change the
+springs. d105, d247, d263 and d268 are user parameters with constant
+values that no dimension, feature or other parameter of the design uses:
+raising them changes nothing, in the file too.
+
+Left open:
+
+- **`Base1` after the first text extrusion.** Its texts (the plates'
+  "RECORRIDO", Impact font) lie on the file's faces within 0.01 mm but for
+  three small corner faces at the letters' baseline (0.2 % of the new
+  faces' area), up to 0.012 mm and 0.014 mm off on two plates (0.0086 mm
+  on the third, the same text). The item's own check takes corner patches
+  as the file's, but the bodies after it are paired with the file's by
+  their largest distance (`retry.rs`, `geometric::body_distance`), so the
+  two plates take the file's bodies. With `--geometric-tolerance 0.015`
+  no stored-body step is left and ALTO then thickens all the plates; with
+  the default the two plates keep the file's thickness. Needed: the
+  letters' corners within 0.01 mm (the font's outlines against the
+  file's), or corner patches counted in the pairing as in the item's own
+  check (a policy for the owner).
+- **ANCHO + 20 %** (the width) fails Extrude21 and three of Fillet3's
+  roundings: the text sketch's plates come out with the length's and the
+  width's plates swapped in height (y −21.5 → 40.8 and 39 → −25.8 mm), so
+  the faces and edges they name are gone. Also so with `Base1` gone; the
+  sketch's solve under the width change is not settled here. (Settled by
+  mitcad#3819, next section: the plates were in place; the text boxes
+  were not square.)
+- **The plates' numbers** ("8 mm", "14 mm", "3 mm", "20 mm", "30 mm") are
+  the travel, width and length parameters' values in the file (its text
+  parameters); MitCad's sketch texts are fixed strings (`SketchText::text`,
+  `core/sketch/src/lib.rs`), so a changed parameter does not change the
+  number on its plate.
+
+## Text boxes kept square, and texts drawn by another version of their font (mitcad#3819)
+
+The spring generator of the previous section, its two open geometry items.
+
+**A text box is a rectangle.** A text in a box is laid out in four
+construction lines that the file ties to the text with its box constraint
+(`TextBoxConstraint`). The import took that constraint for a tie between
+the text and its frame only and left it out; but it also holds the four
+lines square. The file's own constraints on a box are only what places it
+(here one horizontal side, a corner on the plate's corner, a corner on the
+plate's side, the box's half height from the plate's corner), so in the
+import the corner the file leaves to the box was free. Raising the width
+(ANCHO 20 → 24 mm) moved the plates as the file does (the plates were never
+swapped: the width plate at y 34.8 to 46.8 mm, the length plate at −19.8 to
+−31.8 mm), but the boxes' free corners stayed where they were stored (a box
+corner at (19.986, −3.978) instead of (24, −4.8), another box's corner at
+x 39.991 instead of 48), so the boxes went out of square: the width plate,
+whose top side equals the first box's top side, stayed 20 mm wide, and the
+second plate's text overhung its plate's left edge, so the letters cut the
+plate's edges and Extrude21 and Fillet3's roundings lost the face and edges
+they name. Now the box constraint comes in as the rectangle it keeps
+(`sketch/text_box.rs`): the first side perpendicular to the next, the
+opposite sides parallel, less what the file's constraints already fix (two
+sides both horizontal or vertical, or parallel or perpendicular to each
+other), for a box stored square (within 1e-6 of square). With it the boxes
+follow their plates and ANCHO + 20 % rebuilds with no failed feature.
+Tests: `a_text_box_follows_its_plate_square`
+(a reduced fixture of a box tied to a plate whose width changes), the unit
+tests of `text_box.rs`, `cli.f3d_reported_spring_generator` (ANCHO added).
+
+**The stored-body step after the first text extrusion is the font's
+version, not a conversion.** The three faces 0.012–0.014 mm off are on two
+digits of the plates' numbers ("3" of "3 mm" and "8" of "8 mm", at their
+upper right shoulder), not on "RECORRIDO". Both conversions of the glyph
+outlines are exact: MitCad's text takes each quadratic piece of the
+TrueType outline as an exact Bézier (`fonts.rs`, `text.rs`, `composite`),
+and the file's letter bodies (its history's bodies after the extrusion)
+hold the outlines as cubic B-splines of two or three spans joined at
+double knots, the form an exact conversion of a run of quadratic pieces
+takes; they have more such runs than the installed glyphs (28 against 12
+on the "3"). The outlines themselves differ: the file's "3" and "8" have the installed
+font's heights exactly (3.4651 and 3.4610 mm at a cap height of
+3.333 mm) but are 1.6–1.7 µm wider, and laid on the installed glyphs (best
+centred) they lie a median 0.0027 mm and at most 0.015–0.017 mm from them,
+the most at the upper right shoulder. The installed font is the older
+version of the same family (font revision 2.0, in the operating system's
+core fonts package); the file was made with another version of it. No
+conversion setting brings the corners within 0.01 mm: they need the file's
+outlines (taken from its history's letter bodies, as the `.ipt` import
+stores a text's glyphs, mitcad#416; the model uses stored outlines only
+while the font is not installed), or the font version the file was made
+with on the machine that imports it, or the corner patches counted in the
+bodies' pairing as in the item's own check. Which of these is an owner's
+decision; until then the step stays.
+
+| the spring generator | achieved / target |
+|---|---|
+| items parametric (of the 31 with geometry) | 31 / 31 |
+| stored-body steps in the timeline | 1 / 0 (`Base1`: the font version, above) |
+| parameter changes (+20 %) without a failed feature | 9 / 9 (ANCHO now too) |
+| text boxes held square | 10 / 10 (before: 0 / 10) |
+
+With `Base1` in place, the two components whose bodies it holds keep the
+file's plates under ANCHO + 20 % (337.9 → 337.3 and 337.5 → 336.9 mm³);
+the middle component, replayed, widens (339.2 → 470.6 mm³).
+
+## Joins that start on a face, older profiles and joins kept step by step (mitcad#3766)
+
+A reported chain link of 23 items came in with nine items as the file's
+bodies and a sketch partial. Each cause, the first point where the replay
+left the file:
+
+- **Extrusions of class version 6 that start on a face** (`f3d-decode`,
+  `extrude_fields`). The start face's selection takes the place of the
+  first of the two bytes after the root part in version 6 as in the later
+  versions (mitcad#641), and one zero byte follows it where the later
+  versions have two. The decoder looked for the selection in versions 7
+  and later only, and read the operation two bytes after the root part,
+  in the reference's id (codes 55, 56, 62, 68, 72, 76): seven joins came in
+  without an operation, were tried as new bodies, which no state of the
+  history has, and the combine after them found its target and tools
+  apart.
+- **The start face's slot is not a side's** (`f3d-design`,
+  `extent_objects`). The face an extrusion starts on has an input slot of
+  role 17, the item's first, as a side up to an object has; an extrusion
+  that starts on one face and goes up to another went up to the face it
+  starts on ("the target lies where the sweep starts"). The start's slot
+  is left out (`ExtentSlot::id`, the section above, mitcad#3769), which
+  needs the version 6 start read as above.
+- **An offset of a projected line keeps its side** (`linked::resolve`).
+  The side of a sketch offset is read on the file's source curve, left or
+  right of its direction; for a chain of one curve, the model takes the
+  direction from that curve. The projection of a linked line that runs
+  against its edge turns the line, which put the offset on the other side,
+  twice its distance from the file's (0.4 mm for 0.2 mm), and the sketch
+  solved to no subset of its constraints. The side turns with the line.
+- **A profile older than the sketch's last edit** (`profiles`, `bridges`).
+  A line of the profile's loop was shortened after the extrusion was made:
+  every record still names a curve the sketch has, but the pieces leave a
+  gap where the cut-off part was, and the even-odd rule's ray, leaving
+  through it, took a sliver of 0.052 mm² outside the loop for inside
+  (0.078 mm³ over the extrusion's 1.5 mm). The gaps of such a loop are
+  closed with lines before the rule is applied.
+- **A profile older than its sketch's linked curves** (the decoder's
+  `build/profiles.rs`, `ids_by_ends`; mitcad#4210). The linked curves of a
+  sketch were projected again after the extrusion was made: the new
+  curves carry new ids, the old curves and their links are gone, and
+  nothing in the design stream ties the old ids to the new ones (only the
+  extrusion's loop list and its side face names keep the old ids). Half
+  of the loop's records named no curve, so the profile was not mapped and
+  its regions were chosen by probing the state. Such a record now gets the
+  sketch curve that, with the curves the loop's other records name, closes
+  the loop (ends within 1 µm), where one set of curves does; the records
+  get the set's curves in the order they walk the loop, or, in a loop whose
+  records do not follow it, the curves the other loops of the profile gave
+  them. Where two sets close the loop, or none does, the records keep no
+  curve.
+- **A band whose outer loop and hole lost the same side** (the import's
+  `profiles.rs`, `curves::joins`; mitcad#4220). An extrusion of the band
+  between eight linked arcs and their 1 mm offset, whose sketch was edited
+  after: the offset now has four of the arcs as sources, and the other four
+  arcs were projected again under new ids. The loop list still names the
+  eight offset curves and the eight old arcs; no set of the sketch's curves
+  closes either loop, so what is left of each is one open chain (four
+  offset curves, four arcs), and the selection was not exact. The file's
+  stored state after the extrusion is the band between the two chains: the
+  regions inside it, the region one join passes through that lies
+  97 % inside, not the one at the other end that lies 5 % inside. The side
+  face names of the item's health object do not settle it: names given
+  once stay (sixteen from the first computation, seven later ones, one of
+  a curve the sketch no longer has), so they do not tell which faces the
+  last computation made. Such chains are now joined: each chain's last
+  point to the other's first, where each is the other's nearest, each
+  chain walked its loop's way (outer counter-clockwise, hole clockwise, by
+  the records' `reversed`), no join crossing a curve of the profile; the
+  regions inside the joined loop are selected exactly.
+- **A join of several bodies kept step by step** (`history::without_merged`,
+  `state_change`). A thin join (−0.1 mm) of three bodies: the history's
+  state keeps the step that joined two of them with the tool (a new body)
+  beside the result that joined that step with the third (another new
+  body), and the merged bodies as they were. The design does not have the
+  step, as it does not have a merged body: it is left out where a new body
+  of the state that the candidate's result has holds it and at least one
+  more of the bodies the join took, and the step itself holds at least one
+  of them. Before that, the bound of an extrusion's change (`feasible_any`)
+  lets such a join take in the bodies it took besides those the state keeps
+  unchanged, where the state has two new bodies or more.
+
+A parameter change found one more (`sketch/project.rs`, `follow_steps`):
+the link's length moves its pin 2.4 mm, and with it the two projected edges
+a later sketch's triangle stands on. The sketch solves a projection's move
+in steps (mitcad#1047), a tenth of its extent each, here 1.2 mm; the
+triangle's corner held 0.5 mm from a projected line's start by an aligned
+distance, which has no side, came out before the start, off the line, and
+the cut lost its profile. A step now also moves less than half the
+shortest such distance in the sketch.
+
+Left open then: a rounding of five edges of 0.5 mm after the joins. The
+kernel rounded them on the file's state before it, not on the replay's,
+whose solid has the same volume (within 1.5e-9), area and faces (29).
+Settled by mitcad#3887, below.
+
+## A rounding along a knife edge between a plane and a cylinder (mitcad#3887)
+
+The chain link's rounding of five edges (0.5 mm, item 9) fell back: the
+kernel rounded them on the file's state before the item and not on the
+replay's body, which measures as that state (volume within 1.5e-9, area,
+29 faces, the same edges but a hole's seam, every face within 1e-4 mm).
+The first point where the replay leaves the file is not an earlier item:
+the bodies agree. Rounded one at a time on the replay's body (its BRep
+imported as a body of its own, `mitcad-cli import`), four of the five edges
+round as on the file's state; the fifth fails alone, and with it the five
+together. That edge is a knife edge: the link's top, a plane, meets the
+concave cylinder of the pocket the next link's pin turns in tangentially,
+along a line of the cylinder (0 degrees, the material between them a wedge
+that thins to nothing). The file's rounding cuts the wedge off where it is
+two radii thick (1.187 mm3 over the edge's 1.7 mm).
+
+Neither face tolerances (0 on the faces the joins merged, 1e-4 or 1e-7 on
+the file's), the faces' continuity codes, the located sub-shapes of the
+joins, a round trip through STEP, the plane's height (made exactly
+tangent, 1e-11 under or over), the cylinder's axis (moved onto the edge's
+line), the plane's reference direction, a mirror image of the body nor the
+edge's direction changed it. In DRAW, with the port's chain: the file's
+state rounds valid, the replay's body gives an invalid shape larger than
+the body (459.08 mm3 for 432.50). The kernel computes a plane and a
+cylinder whose axis lies parallel to the plane analytically
+(`ChFiKPart_MakeFillet`), from the plane and the cylinder each offset by
+the radius: two lines of centres, one on either side of the edge, as far
+from it as each other at a knife edge (3.08 mm here). It took the one
+nearer to the spine's start, which along a knife edge is the coordinates'
+noise: the replay's cylinder axis lies 9.5e-13 mm off the edge, the file's
+on it, and the replay's noise chose the side where the pocket is empty.
+The OCCT port's patch 3887 takes, of two such lines, the one whose contact
+with the cylinder lies on the cylinder's face
+([fillet-knife-edge-1770.md](../../../third_party/vcpkg-ports/docs/fillet-knife-edge-1770.md#3887-chfi3d-knife-edge-plane-cylinder-ball-on-the-faces-side));
+the rounding is then parametric.
+
+With the rounding parametric, the join of the link with its mirror image
+(item 18), which had run on the file's stored body the rounding's
+fallback put there, runs on the replay's own body and falls back ("the
+target and the tool bodies do not intersect"): the mirrored copy of the
+replay's body is not valid (its boss cylinder's wire does not close), while
+the body itself, and the file's state mirrored the same way, are. Every
+mirror of that body fails so (in DRAW too), already before the rounding; a
+moved or turned copy does not. (The boss's bottom arcs are located copies
+of its top circle's edge pieces, as a prism makes its end; that was taken
+for the cause here, but the mirrored copy places them right: see
+mitcad#3897 below.) Left to mitcad#3897; the import stays at 22
+of 23 items parametric. The five named sizes raised by 20 % rebuild with
+no failed feature, and three of them now change the body (internal_width
+1201.06 to 1217.82 mm3, link_length to 1123.05, clearance to 1201.25);
+internal_height leaves three bodies, the stored join no longer joining the
+changed parts, and min_radius_curve changes nothing.
+
+## A mirrored copy walked from the other end (mitcad#3897)
+
+The join of the chain link with its mirror image (Combine1, item 18) fell
+back because the mirrored copy of the replay's link was not valid: OCCT's
+checker refused the copy's boss face (`BRepCheck_UnorientableShape`, its
+wire `BRepCheck_NotClosed`). The copy's geometry and topology are right:
+every edge's ends in the face's parameters are those of the original
+(mirrored), the located bottom arcs land where they should, the face is
+the original face turned over. The original face merely given the reversed
+orientation is refused the same way, and the copy given the forward one
+passes: the checker's verdict depends only on the direction it walks.
+
+That boss is notched by a plane whose ellipse meets the boss's rim at one
+point, tangent to it, and its side faces were merged into one: the face's
+wire passes that point twice and runs up and down the cylinder's seam, two
+loops touching at that point and, across the seam, at the seam's top
+vertex. The checker's orientation walk and `BRepTools_WireExplorer` begin
+at the start of the wire's first edge and take, at a vertex passed twice,
+the turn that keeps the face on their side, which closes the loop they are
+in. The original's walk began at the touching point and passed to the
+second loop there; the mirror turns the face over, the copy kept the edges'
+order, so its walk began at the other end of the same edge, the seam's top
+vertex, closed the first loop there and found only the seam's other side
+left, a whole period away. The OCCT port's patch 3897 gives the new copy of
+each wire of a face the modifier turns over its edges in the reverse order,
+so the copy is walked as the original is
+([mirror-copy-wire-order-3897.md](../../../third_party/vcpkg-ports/docs/mirror-copy-wire-order-3897.md)).
+
+With it the link mirrored in any plane is valid, Combine1 joins on the
+replay's own bodies, and the import is 23 of 23 items parametric, none
+partial or falling back; the link is one body of 1201.058 mm3, as the
+file's. The five named sizes raised by 20 % rebuild with no failed feature
+and one body: internal_width 1258.28 mm3 (the box 20.8 mm wide for 18.4),
+internal_height 1313.68 (10.9 mm high for 9.5), link_length 1340.97,
+clearance 1201.40 (18.48 wide); some extrusions warn that a region was
+found again after the sketch's change. min_radius_curve drives no geometry:
+no dimension or parameter of the design uses it.
+
+Left: the import still ends in a stored-bodies step, which takes out one
+replayed body the file does not store, the mirrored link Combine1 keeps as
+its tool (the file's Combine1 keeps its tools, and its state after the join
+lists that body, but the file's final design does not).
+
+## Texts drawn with the file's own letters (mitcad#3875)
+
+The spring generator's last stored-body step, `Base1` after the first text
+extrusion
+([mitcad#3819's section](#text-boxes-kept-square-and-texts-drawn-by-another-version-of-their-font-mitcad3819)):
+two digits of the plates' numbers are drawn by another version of their
+font than the installed one, up to 0.015 mm apart. A `.f3d` text keeps no glyph outlines, but the file's history does:
+the state after the extrusion holds the letters as edges in the plane the
+extrusion starts in (their footprint on the face they stand on) and in the
+plane of their tops. The import now takes them from there
+(`sketch/own_glyphs.rs`), when the extrusion of a text's profiles
+(`_f3d_text_profiles`) is replayed, so that the face it starts from is in
+the replay:
+
+- the planes looked in are the sketch's, the start's (an offset, or the
+  face the extrusion starts from, as the replay has it) and the start
+  plus or minus each distance extent; the state's edges (by index,
+  `Kernel::indexed_element`, each as the file has it) that lie in such a
+  plane within 1e-6 mm are joined end to end into closed outlines; lines
+  and polynomial B-splines of degree three at most come as exact Bézier
+  pieces (Boehm's knot insertion);
+- each contour of the text as the installed font lays it out must have
+  exactly one outline within 2 % of the text's height (both ways, and by
+  their extents), else the text is left as it is; when every one lies
+  within the geometric tolerance, too;
+- otherwise the outlines go into each character's glyph frame where the
+  installed font places it (`text::glyph_frames`), in the installed
+  contour's direction, with the installed advances and vertical metrics,
+  as the text's own outlines (`glyphs.own`, used whether the font is
+  installed or not); the text laid out from them must give the file's
+  outlines within a tenth of the tolerance (a text centred by its letters'
+  extent moves by half the difference of the extents);
+- each of the file's edges keeps its pieces as one curve (`runs`), joined
+  into one cubic B-spline in the layout, so the extrusion has the file's
+  faces: without that the plates had 401 faces against the file's 313;
+- the sketch is edited so (`Document::edit_sketch`) before the
+  extrusion's definitions are evaluated; the item's note says how many
+  texts took the file's letters.
+
+On the spring generator the letters stand on the plates' tops, 1.5 mm off
+the sketch's plane: in the sketch's plane lie only the plates' bottoms. Of
+the ten plate texts, three lie beyond 0.01 mm (0.0128, 0.0143 and
+0.0143 mm) and take the file's letters, two at the first text extrusion
+and one at the second; the seven within the tolerance (0.0052 to
+0.0096 mm) keep the installed font.
+
+| the spring generator | achieved / target |
+|---|---|
+| items parametric (of the 31 with geometry) | 31 / 31 |
+| items falling back or partial | 0 / 0 |
+| stored-body steps in the timeline | 0 / 0 (before: 1, `Base1`) |
+| replay against the stored design | matches (every body within 0.007 % of the file's volume, the file's face counts) |
+| texts that take the file's letters | 3 / 3 of those beyond the tolerance (7 within it keep the installed font) |
+
+Tests: the sketch unit tests `text_own_3875_tests.rs` (own outlines with
+an installed font, glyph frames), the import's `own_glyphs_tests.rs` (a
+reduced fixture of a plate number "38": B-spline splitting, outlines,
+matching, the own outlines laid out again, a text on a path, the planes),
+`cli.f3d_reported_spring_generator` (no stored-body step, the note, the
+height change thickens every body).
+
+## Scales of bodies (mitcad#3935)
+
+A scale of bodies (`ScaleFeature`, class `D45FD6C4`, version 3) was a
+class the decoder did not know: the item came in as the file's stored
+bodies, and the stored bodies replaced the replay at its end. Its record
+(`classes::SCALE`) holds, after its root part, the factor as a plain
+number (0 for a scale along the axes), its key point input (the point it
+scales about, `KEY_POINT`), the holder of its factor or, for a scale
+along the axes, the three holders, and its body input slot; the item's
+inputs before the tail are the holders, the slot, the body reference,
+the entity reference and the key point.
+
+- **Decoded** (`build.rs`, `Builder::scale_point`): the bodies by the body
+  inputs (`inputEntities`); the point by the one entity reference among
+  the inputs (`point`): a construction point's own point names that
+  construction point, any other origin point the origin, a vertex or a
+  sketch point as such; without one, the key point's place (cm) as a
+  point of that position alone. The kind by the parameters' roles:
+  `ScaleFactor` alone is a uniform scale (`isUniform`, `scaleFactor`),
+  `ScaleX`, `ScaleY` and `ScaleZ` alone one along the axes (`xScale`,
+  `yScale`, `zScale`); with both kinds or neither the kind stays
+  undecoded and the item is not translated.
+- **Replayed** (`ops.rs`, `ScaleFeature`): a `scale` feature of those
+  bodies about the origin, the construction point's datum, the vertex or
+  the sketch point, its factors the file's parameters; every input read.
+  About a place alone it is a fixed point, its inputs inferred.
+
+Tests: `scales_by_their_parameters_and_point` (`mitcad-f3d-design`,
+synthetic streams: the kind by the roles, the point by the entity
+reference, else the place), `a_scale_of_bodies_is_a_scale_feature`
+(`mitcad-import`, the replay: uniform about the origin, along the axes
+about a construction point, about a place alone), and
+`cli.f3d_scale_<variant>` (`f3d-scale-test.cmake`: the reference models
+of `MITCAD_F3D_MODELS` with a uniform scale about the origin, one along
+the axes, and one about a construction point at a corner of the scaled
+body, each fully parametric with its inputs read and the scaled body's
+volume).
+
+## Holes up to an object (mitcad#3960)
+
+A hole whose extent goes up to an object (`OneSideToExtentDefinition`:
+up to a construction plane, a face or a point) keeps that object as the
+first input of its slot of role 5, where a hole through all keeps the
+bodies. The decoder gave the extent's type only, and the replay, which
+knew only the `.ipt` decoder's `ToEntityExtentDefinition`, fell back to
+the stored bodies.
+
+- **Decoded** (`build.rs`, `HoleFeature`): the slot's plane or face as
+  the extent's `toEntity`, as the API names it: a face input as the face
+  (or the faces at a vertex), an entity input as its plane or point
+  (`Builder::entity_target`).
+- **Replayed** (`ops.rs`, `hole_def`): a `to_object` extent: a
+  construction plane as its feature (an origin plane by its name, else
+  the plane fixed where the file has it), a face as the replay's face in
+  its plane (as for `.ipt` holes), a point or a body as an extrusion's
+  object. The hole's cylinder ends where its axis meets the object, its
+  drill point beyond, as the file's history state has it.
+
+Tests: `a_hole_up_to_a_construction_plane_ends_at_it` and
+`a_hole_up_to_a_face_ends_at_it` (`mitcad-import`, the replay of the
+extent), the hole fields of `design_models` (`mitcad-f3d`, the decoded
+object against the reference dumps' `toEntity`), and
+`cli.f3d_hole_to_object` (`f3d-hole-to-object-test.cmake`: the reference
+model of `MITCAD_F3D_MODELS` with a hole from a block's top down to a
+construction plane, fully parametric with its inputs read and the
+file's volume).
+
+## Rolled-back fillets of a design without history, by their stored edge curves (mitcad#3987)
+
+A design saved with its timeline marker early and kept without ASM history
+(no history state at all) leaves the decoder no state in which to find the
+edges of a fillet or chamfer after the marker by their names: the input has
+no middle point, length or ends (`found`: no ASM history of its component
+holds a state before it), and the matcher stopped at `decoder_unresolved`,
+so such items came in as placeholders. Each edge input still stores the
+curve of its edge as the input saw it (`_f3d.curves`, [*Stored edge
+curves*](f3d-learning.md#stored-edge-curves-mitcad306)), which is the edge
+of the body just before the item: the body the replay builds for it.
+
+- **Replayed** (`refs.rs`, `by_stored_curve`): where an input has neither
+  a middle nor a length, the decoder had no state to look for it in (its
+  `found` is one of the notes `inputs::found_in_no_state` names: no ASM
+  history holds the item's state, or a state before a suppressed or
+  rolled-back item, or the item has none; an edge looked for in a state
+  and not found there, such as one the file no longer has, keeps its
+  reason) and the input stores exactly one curve that decodes, its
+  fingerprint takes the curve's ends, the point where the curve's parameter
+  is half (half way round a bounded or full `Arc3D`, a `NurbsCurve3D`'s
+  middle as the decoder gives an edge's it found) and its length (exact for
+  a line or an arc, sampled for a spline or an ellipse), and the edge is
+  found as one found by its middle and length (`dressup_edge_match`, also
+  the pieces of one edge, `dressup_edge_parts`): the same uniqueness and
+  tolerance rules, so an edge that is ambiguous in the replay or missing
+  there stays a placeholder with that reason. The curve's tangent at its
+  middle tells a circle's plane only; whether the stored curve runs the way
+  the edge does in the file is not known, so no side of a two-distance
+  chamfer or asymmetric fillet is read from it (those sides stay
+  `unknown`). An input with no curve, or with several, keeps
+  `decoder_unresolved`. The inputs count as read
+  (`named_edges_read`).
+
+Tests: `a_revolutions_circle_the_decoder_found_in_no_state_is_found_by_its_stored_curve`
+and `a_spline_edge_the_decoder_found_in_no_state_is_found_by_its_stored_curve`
+(`mitcad-import-replay`, the matcher on a revolution's circles and a
+spline: found, ambiguous, missing, no curve or two, a decoder reason other
+than no state) and
+`a_rolled_back_fillet_without_history_finds_its_edge_by_its_stored_curve`
+(`mitcad-import`: a fillet after the marker of a design without history
+states comes in as a rolled-back fillet with its edge read; without the
+curve it stays a placeholder with `decoder_unresolved`).
+
+## Rolled-back fillets of an edited profile, by their side faces' names (mitcad#3998)
+
+The stored edge curve is the edge as the input saw it when the item was
+last computed. A design whose sketch was edited after its timeline marker
+was moved back (a line made longer, an offset added) keeps such curves
+where the replay's body no longer has an edge: the edge between a
+cylinder and the surface of the spline after it moved 5 mm along the axis,
+a hole now meets the outer surface elsewhere. Those inputs stayed
+`missing_in_replay`. The names still tell the edge: each of its two faces
+by a tag its operation chose and that operation's number (`tag 6, ops
+[301]`).
+
+- **Decoded** (`core/f3d-design/src/build/side_faces.rs`): a feature
+  manager's operation table (class `5D89B935`) numbers the operations of
+  its component's items (an extrusion can have two; a deleted item's
+  numbers are not used again): `_f3d.ops` of each item. An extrusion's or
+  revolution's health object (`B7F34D7B`, the last its main part refers
+  to) lists the names its operation gave, each entry with its tag; a side
+  face's entry (`335CC7BD`) refers to an object (`2DEE34BE`) that names the
+  profile curve the face was swept from by the ids a profile loop's record
+  names it with: `_f3d_side_faces` of the item (the tag, the curve's
+  sketch-local id, the sketch's index). A face swept from several curves
+  has another layout and is left out.
+- **Replayed** (`core/import-replay/src/side_faces.rs`): an input the
+  decoder found in no state (`inputs::found_in_no_state`) whose two faces
+  are each one tag of one operation is looked for by its names first:
+  the item whose operations include the face's (in the component of the
+  item that made the edge's body; exactly one), the side face that item
+  named with the tag, the MitCad curve of the file's curve in the
+  item's sketch, and the replay's side face of the item's feature swept
+  from it. The one replay edge between the two faces is the input's edge
+  (no side is read from it). Several edges between them are the input's
+  edge only as the pieces of one closed edge: the curve the input stores
+  is closed, none of them is closed by itself, and they join end to end
+  into one loop (the replay splits a hole's rim on a revolved face where
+  the faces' seams cross it); separate loops, no edge, or other pieces
+  leave the stored curve and then the names read against the replay to
+  find it as before (mitcad#3987, [below](#rolled-back-fillets-whose-stored-edge-curves-are-stale-by-their-names-on-the-replay-mitcad4003)).
+  Such inputs count as read, and the faces their names were found as are
+  kept for the later inputs as mitcad#4003's pairs.
+
+On the design of this ticket (a turned part saved with its marker after
+its first sketch, without history, its sketch edited after that) the
+revolution's side faces read as the profile's lines and its spline (tags 3
+to 7) and the inner offset spline (8); the face of the bore swept from two
+lines is left out. The operations 301, 307 and 312 its fillets name are
+the revolution's and the two holes' extrusions. The four fillets of the
+profile's corners and the fillet of the axial hole's rim (two halves of a
+circle in the replay) come in by their names.
+
+Tests: `an_operation_table_gives_each_items_operations`,
+`an_operation_table_whose_lists_disagree_is_not_read` and
+`a_side_face_key_names_its_profile_curve` (`mitcad-f3d-design`, the byte
+layouts), `an_input_no_state_held_names_its_two_side_faces` and
+`other_inputs_name_no_side_faces` (`mitcad-import-replay`) and
+`a_rolled_back_fillet_without_history_finds_its_edge_by_its_side_faces`
+(`mitcad-import`: a rolled-back fillet whose stored curve lies where the
+body has no edge comes in with the edge between the side faces its names
+give; without the operation numbers it stays a placeholder with
+`missing_in_replay`).
+
+## Rolled-back fillets whose stored edge curves are stale, by their names on the replay (mitcad#4003)
+
+The curve an edge input stores ([above](#rolled-back-fillets-of-a-design-without-history-by-their-stored-edge-curves-mitcad3987))
+is the edge the item had when it was last computed. A design edited before
+its timeline marker after that (a dimension of a sketch before the marker
+changed) keeps the old curves for the items
+after the marker: they no longer lie on the replay's body, while the two
+faces the input names still meet there. Such inputs were `missing_in_replay`
+and their items placeholders.
+
+- **Replayed** (`unstated_names.rs`, `Importer::match_dressup_edge` in
+  `producers.rs`): where an input the decoder found in no state is not found
+  by its stored curve (`missing_in_replay`, or `decoder_unresolved` without
+  one), its two names (each face's tag and the operations that made it) are
+  read against the replay. Every such input that is found on the replay as
+  one edge pairs its two names with that edge's two faces: the inputs found
+  so far in the import (kept in `suppressed::Run::unstated`) and the other
+  inputs of the design's fillets and chamfers whose stored curves lie on the
+  replay's body as it is now (`refs::one_edge_by_stored_curve`, without a
+  trace or a deviation note). From the pairs, a name is the face all its
+  pairs agree on, or the other face of a pair whose other name is known,
+  until nothing changes; pairs that contradict each other settle nothing
+  (`unstated_names::solve`). The input's edge is then the one replay edge
+  between the faces its names are: a known name's face, or for an unknown
+  name any face of its operation's feature that no known name is (the
+  feature of the known faces of that operation, or of the item whose
+  `_f3d.result_no` the operation is), with at least one name known
+  (`unstated_names::edge_between`), on the bodies of the item that made the
+  edge's body first. A rolled-back item keeps no result number (-1), so an
+  operation that no known name gives names no feature: its face is then one
+  whose surface carries the input's stored curve (nine points along it on
+  the face's analytic surface within 1e-3 mm, else within the geometric
+  tolerance; `refs::faces_carrying_stored_curve`: the edge lay on both its
+  faces when it was last computed, and a face whose feature has not changed
+  since, such as a hole's, still carries it), that no known name is, and
+  whose feature is no other operation's that known names give. A closed
+  edge in the file (its recipe names no faces at its ends, its stored curve
+  ends where it starts) may be several edges between the same two faces in
+  the replay, which splits a hole's circle where it meets a revolved face at
+  the faces' seams: the pieces are found together where they are on one
+  body and join into one closed loop (`unstated_names::one_loop`). No edge or more than one leaves the input as before,
+  with its reason. No side is read from names (as from a stored curve), and
+  the input counts as read.
+- A found input's pair is kept for the later items: an edge found by its
+  names makes its unknown name known.
+
+Tests: `names_are_settled_by_the_faces_their_pairs_share` and
+`an_edge_is_found_between_a_known_face_and_the_one_unknown_face_of_its_feature`
+(`mitcad-import-replay`, `unstated_names`: the pairs settled, contradicting
+pairs, both names known, one unknown, an operation whose feature is not
+known, a face that carries the stored curve, two edges between the faces,
+the pieces of a closed edge) and `pieces_of_a_closed_edge_join_into_one_loop` and
+`a_rolled_back_fillet_whose_stored_curve_is_stale_finds_its_edge_by_its_names`
+(`mitcad-import`: a block's fillets after the marker of a design without
+history states, one whose stored curve lies nowhere on the block comes in
+with its edge between the faces its names are; without the pairs of the
+caps it stays a placeholder with `missing_in_replay`).
+
+## Combine tools the design no longer has, by their stored copies (mitcad#4069)
+
+A combine whose tool bodies were made by items the design no longer has
+(they were deleted: the tool's recipe points at an object the file no
+longer holds) still cut with those tools in the file: its history state
+shows the cut, and later items name faces the tools made. The history blob
+never held the tools (no state before the combine has a body of their
+names), so the decoder's `found` says "the body is not in the history
+state", and the combine fell back with "all its tool body references are
+lost in the file". The file keeps each tool it cut with in the component's
+`.smb` blob, under the names the recipe gives the body (type 3, the same
+tag and operations).
+
+- The decoder looks for such a body in the document's `.smb` blobs when the
+  history state has none (`inputs::stored_copy`): the one body that carries
+  every name of the recipe's body, as `_f3d.stored_copy`
+  (`BREP.<guid>.smb#<record>`, the import's `StoredBody::source`). None
+  where no body or more than one does.
+- The stored geometry gives that body (`StoredGeometry::stored_copy`, read
+  from the plain blob in `mitcad-ffi`).
+- A combine whose tools are all lost in this way, each with a stored copy,
+  comes in as one candidate of two features: a base feature of the copies
+  and the combine with them as its tools (`$0.b<k>`), its target and
+  operation as decoded, the tools consumed (no later state of the file has
+  such a body; the file's "keep tools" has nothing to keep), its inputs read,
+  noted "its tools as the file keeps them: the items that made them are no
+  longer in the design". The history checks it as any other candidate; the
+  item's own feature is the combine, not the base feature
+  (`Importer::accepted`).
+- Without a copy, or with some tools still found, the combine is
+  translated as before.
+
+Test: `a_combine_cuts_with_the_stored_copy_of_a_tool_the_design_lost`
+(`mitcad-import`: a block cut by a lost tool whose copy the stored geometry
+gives, parametric with a base feature and a cut that consumes it; without
+the copy not parametric). The design of mitcad#4069 (`99ef321f` in
+`f3d.corpus_designs`) has two such combines.
+
+## Profile faces the design no longer has, by their stored copies (mitcad#4225)
+
+An extrusion may take its profile from a face that no state of the file's
+history holds: a backup corpus design (`ebd77010`, and its other version
+`a33cb893` in the corpus) extrudes a new body 0.6 mm thick from a face of
+an earlier extrusion whose recipe names it `12[357]`, operation 357 being
+the extrusion just before it. That extrusion made the faces `13`, `14`,
+`22` and `23` of its operation in this history; the selection is older, made
+when that extrusion still touched other bodies' faces (the faces the
+recipe lists around the face are faces of four bodies, several named with
+the negative operation 355 of the extrusion before it), and later edits
+made both new bodies of their own. The file says so itself: the input's state object (class
+`5FBE538E`, the health of the face input `5662F619`) refers to an object
+whose text is `ENTITY_REFERENCE_LOST_USE_CACHE`, where a found input's has
+none. The cache is in the component's `.smb` blob: it saves each face the
+design refers to as a body of that one face, below the blob's top level,
+and the body of record 475 there is a planar face of 1.379 by 2 mm named
+`2:12[357]`, a part of the 2 by 2 mm end face the history's extrusion has.
+Moved 0.3 mm along the direction the extrusion stores, its middle is the
+file's new body's (22.18, 20.48, 65.14) mm, and 1.379 · 2 · 0.6 mm³ is the
+file's 1.6549 mm³. So the profile is read from the file, not inferred.
+
+- The decoder looks for a stored copy of a face input that the history
+  states do not hold ("the face is not in the history state", after the
+  other components' histories): the one body of the `.smb` blobs that is a
+  single face carrying every name of the recipe's face, as
+  `_f3d.stored_copy` (`inputs::stored_face_copy`, `face_alone_named`), as
+  for bodies above. None where no such body or more than one has it; a face
+  of a solid with the name is not one.
+- `mitcad-ffi` converts the bodies of the `.smb` blobs that are below the
+  blob's top level and one face each (`StoredFile::copies`), beside the
+  blob's state, never in it; `StoredGeometry::stored_copy` gives them as it
+  gives the bodies. (It converts them all: the bodies are read while the
+  inputs are found, from the dump as it was before, so which copies the
+  inputs name is not known yet; reading only those, the first try found
+  none in an import on several threads.)
+- An extrusion whose one profile face is such a face, by one distance and
+  as a new body, comes in as one candidate of three features
+  (`Importer::stored_face_profiles`): a base feature of the stored face, the
+  extrusion with that face as its profile (`profile_face` on `$0.b0`,
+  `$0:import(0)`) along the direction the file stores (`direction`), its
+  distance and taper as decoded, not flipped, read; and the removal of the
+  face's sheet (`remove_body`), which the file's design does not have. The
+  same flipped follows, inferred. Noted "its profile is the face as the file
+  keeps it: the face picked is no longer in the design". The history checks
+  it as any other candidate; the item's own feature is the extrusion.
+- A join or a cut from such a face (the sheet would be among its bodies), or
+  other extents, are translated as before.
+
+Tests: `a_lost_face_is_the_one_stored_face_of_its_names`
+(`mitcad-f3d-design`: the stored face of the recipe's name, not a solid's
+face of it nor a body's name, none of two) and
+`an_extrusion_of_a_lost_face_takes_its_stored_copy` (`mitcad-import`: a new
+body from the stored face, its inputs read, the sheet removed; without the
+copy no base feature); the ctest `cli.f3d_stored_profile_face` on both
+versions of the design (item #39 parametric, verified and read, extruded
+from the stored face; skipped without them).
+
+## Faces named by an earlier computation; points inside cut cylinder faces (mitcad#4176)
+
+Two ways a face input was found in the history but not in the replay, both
+in a backup corpus design (`ebd77010`, the sketch-dims chain's twelfth
+link):
+
+- **Negative operation numbers.** A recipe may list negative operation
+  numbers in an entity's names (`2[323, -342, -346]`). Where a profile face
+  was selected in an earlier computation of the design (operations 316 to
+  351, which belong to no item of the timeline: the history jumps from 127
+  to 352), the states before the item carry the face as `2[323]`, without
+  them, and the face was "not in the history state". `NamedState::find_face`
+  (`mitcad-f3d-names`) now reads such a recipe again with its negative
+  operations left out where the first entity's names fit no face as they
+  are; the face found then must still be the one face the names fit (or the
+  one next to the most of the faces around it, as before). Extrude14 (#32,
+  a 2 mm disc extruded from a face) came in parametric.
+- **A point inside a cut cylinder face.** The decoder placed a cylindrical
+  face's point half way along the axis, on the far side of the widest gap
+  between its edges' angles: on a part of a cylinder cut by a slanted
+  plane, that middle lay outside the face, 0.43 mm from every face of the
+  file's own state, and two delete-face items found no face there (they
+  find it now; the face is one wall of a thin closed channel, which the
+  other walls cannot close: since mitcad#4226 the delete fills the channel,
+  its other walls going with the face, and both items come in parametric,
+  [commands.md](../../model-api/src/commands.md#delete-face-of-a-wall-of-a-closed-channel-mitcad4226)). A part
+  of a cylinder now keeps its middle where it lies in the face, else takes
+  the point inside its outline unrolled into arc length round the axis and
+  height along it (`cylinder_inside`, the planar faces' `point_inside` in
+  those coordinates). A whole cylinder is as before.
+
+Tests: `a_face_named_with_negative_operations_is_found_without_them` and
+`a_point_inside_a_cylinder_face_lies_in_its_outline` (`mitcad-f3d-names`:
+the cube's top face named with operations its names do not carry, a name
+whose other operations fit no face still not found; a part of a cylinder
+with a notch in its upper edge whose middle lies outside it, one without
+keeping its middle, a whole cylinder).
+
+## Revolves with two side angles (mitcad#3975)
+
+A revolve with two side angles (`TwoSidesAngleExtentDefinition`, the
+record's two-sides byte, angle one the `AlongAngle` parameter, angle two
+the `AgainstAngle` one) came in as MitCad's `two_sides` extent with the
+file's first angle as MitCad's first. MitCad turns its first angle the
+positive way by the right hand rule about the axis; the file turns its
+first side the other way. The reference model (a rectangle beside a
+centre line on the Y axis, 60 degrees to the first side and 30 to the
+second) was built as its mirror image (the right volume, the new faces up
+to 9.6 mm off) and fell back to the stored body.
+
+Every partial revolve about a sketch line in the reference models agrees:
+the two one-angle revolves turn their positive
+angle the same way as the two-sided one's first side, the opposite of the
+right hand rule about the line from its start to its end. (Those
+one-angle revolves come in through the guess with the negated angle,
+`import-replay/src/features.rs`; their direction is not decoded.)
+
+- **Replayed** (`features.rs`, `revolve`): a two-sided revolve offers the
+  file's way first: the file's second angle as MitCad's `angle1`, its
+  first as `angle2`; the angles in the file's order after it, a guess
+  (left out when both angles are the same).
+
+Unsure: the reference models' revolves share one layout (the axis line
+drawn from the origin up the Y axis, the sketch on XY, the profile on the
++X side); a layout in which the file's first side turns the right hand
+way (an axis line drawn the other way, a profile on the other side) gets
+the guess.
+
+Tests: `a_two_sided_revolve_turns_its_first_angle_the_files_way`
+(`mitcad-import`: without history the file's way comes first; against a
+history state turned in the file's order, the guess), and
+`cli.f3d_rev_two_sides` (`f3d-rev-two-sides-test.cmake`: the reference
+model of `MITCAD_F3D_MODELS` fully parametric with its inputs read and
+the quarter tube's volume).

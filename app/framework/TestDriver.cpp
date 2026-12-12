@@ -171,6 +171,8 @@ const TestDriver::StepSpec kSpecs[] = {
     // A drag in a dialog (mitcad#2011): the logged place and two offsets.
     {"dialog-drag-logged", 5, 5, TestDriver::kInputOfTarget},
     {"click-pick", 1, 2, TestDriver::kInputOfMain},
+    // A double-click on a pick place (mitcad#4143).
+    {"dblclick-pick", 1, 2, TestDriver::kInputOfMain},
     {"drag-logged", 2, 4, TestDriver::kInputOfMain},
     {"drag-from", 3, 3, TestDriver::kInputOfMain},
     {"type-in", 2, 2, TestDriver::kInputOfMain},
@@ -228,6 +230,9 @@ const TestDriver::StepSpec kSpecs[] = {
     // An entry of the open popup menu without the model-idle gate: chosen
     // while a job computes the model (mitcad#2500, hold-model-job).
     {"popup-now", 1, 1, TestDriver::kPlain},
+    // A visible button clicked without the model-idle gate: a panel's
+    // Cancel while its preview computes (mitcad#3813).
+    {"button-now", 1, 2, TestDriver::kPlain},
 };
 
 // Splits a script line into words, as a shell does (see TestDriver.hpp).
@@ -390,6 +395,10 @@ int keyFromName(const QString& name) {
       // Ctrl (the Command key on macOS) on its own: held, it hides a
       // command's preview (mitcad#1421, key-down).
       {QStringLiteral("ctrl"), Qt::Key_Control},
+      // Alt on its own: pressed and released alone it opens the menus by
+      // the keys; held through a sketch drag it opens none (mitcad#4101,
+      // key-down).
+      {QStringLiteral("alt"), Qt::Key_Alt},
   };
   const QString lower = name.toLower();
   const auto named = names.constFind(lower);
@@ -785,6 +794,28 @@ bool revealedPanelPlace(QWidget* main, QWidget* top, const QString& logged, QPoi
   static const QRegularExpression message(QStringLiteral("^Panel .* message at "));
   if (revealedPalettePlace(main, top, logged, at) || revealedSketch3dPlace(main, top, logged, at) ||
       revealedResultPlace(main, top, logged, at) || revealedMeasureHistoryPlace(main, top, logged, at)) {
+    return true;
+  }
+  // The button beside a choice ("Panel Joint button_animate at x,y"):
+  // scrolled into view as its row is, and aimed at where it is now (0.83.0
+  // on Windows: Joint's Play lay below the Command card's fold in the
+  // 1024 x 768 screen, and the click at its logged place hit nothing).
+  static const QRegularExpression buttonLine(QStringLiteral("^Panel .* button_(\\S+) at "));
+  if (const QRegularExpressionMatch found = buttonLine.match(logged); found.hasMatch()) {
+    QWidget* button = main != nullptr && top != nullptr
+                          ? namedWidget(main, QStringLiteral("button_") + found.captured(1))
+                          : nullptr;
+    if (button == nullptr || !button->isVisible()) {
+      return false;
+    }
+    if (!button->visibleRegion().contains(button->rect().center())) {
+      for (QWidget* parent = button->parentWidget(); parent; parent = parent->parentWidget()) {
+        if (auto* scroll = qobject_cast<QScrollArea*>(parent)) {
+          scroll->ensureWidgetVisible(button);
+        }
+      }
+    }
+    at = top->mapFromGlobal(button->mapToGlobal(button->rect().center()));
     return true;
   }
   const QRegularExpressionMatch match = line.match(logged);
@@ -1275,11 +1306,13 @@ void TestDriver::fail(int line, const QString& reason) {
 void TestDriver::leave(int code) {
   if (auto* window = qobject_cast<MainWindow*>(m_main.data())) {
     auto& session = window->documentSession();
-    if (session.m_testHoldPreview->load() || session.m_testHoldEdit->load() || session.m_testHoldDisplay->load()) {
+    if (session.m_testHoldPreview->load() || session.m_testHoldEdit->load() || session.m_testHoldDisplay->load() ||
+        session.m_testHoldQuery->load()) {
       session.cancelJob();
       session.m_testHoldPreview->store(false);
       session.m_testHoldEdit->store(false);
       session.m_testHoldDisplay->store(false);
+      session.m_testHoldQuery->store(false);
     }
   }
   QObject::disconnect(m_jobPickConnection);
@@ -1346,6 +1379,10 @@ void TestDriver::finish() {
     }
     if (window->documentSession().m_testHoldDisplay->load()) {
       fail(m_line, QStringLiteral("the display worker gate was not released"));
+      return;
+    }
+    if (window->documentSession().m_testHoldQuery->load()) {
+      fail(m_line, QStringLiteral("the query worker gate was not released"));
       return;
     }
     if (!window->documentSession().m_testFailCommand.isEmpty()) {
@@ -1515,10 +1552,20 @@ void TestDriver::sendKey(const KeyPress& press) {
     return;
   }
   m_sequenceKeys.clear();
+  // The press may delete the widget that takes it (mitcad#3793: Escape in
+  // a selected annotation's panel clears the selection and the panel with
+  // it): the release then goes where the focus is now, as the platform
+  // sends it, and nowhere when nothing takes keys.
+  const QPointer<QWidget> pressed(receiver);
   QKeyEvent down(QEvent::KeyPress, press.key, modifiers, press.text);
   QCoreApplication::sendEvent(receiver, &down);
+  QWidget* releaseWindow = nullptr;
+  QWidget* released = pressed ? pressed.data() : keyReceiver(releaseWindow);
+  if (released == nullptr) {
+    return;
+  }
   QKeyEvent up(QEvent::KeyRelease, press.key, modifiers, press.text);
-  QCoreApplication::sendEvent(receiver, &up);
+  QCoreApplication::sendEvent(released, &up);
 }
 
 // A key held or let go on its own (key-down, key-up, mitcad#1421): its
@@ -1836,9 +1883,9 @@ void TestDriver::queueClick(const QPoint& at, Qt::MouseButton button, Qt::Keyboa
 // it is now (revealedPanelPlace: a 3D Sketch Palette field or control, a
 // panel row or palette box scrolled into view): aimed at again right
 // before the move and the first press, as a person aims where the widget
-// is. The Floating layout can move it after the step read its place: a
-// hint that fades frees the message band's row (mitcad#3203) and the
-// scrolled Command card's rows move down with the room it gains (0.81.0
+// is. For buttons, the release follows the control too. A fading hint
+// can free the message band's row between pointer events (mitcad#3203),
+// and the scrolled Command card's rows move down with the room it gains (0.81.0
 // on macOS, sketch3d line 640: the hint faded after the step read
 // Center Diameter Circle's Radius at 1134,625, the field moved to
 // 1134,677, the press toggled Show Handles there and the typed 8 went
@@ -1852,6 +1899,8 @@ void TestDriver::queueClickFollowing(const QString& logged, const QPoint& at, Qt
       *point = now;
     }
   };
+  static const QRegularExpression movingButton(QStringLiteral("^(?:Panel .* button_\\S+|3D sketch control .+) at "));
+  const bool reaimRelease = movingButton.match(logged).hasMatch();
   queue([this, aim, point, modifiers] {
     aim();
     sendMouse(QEvent::MouseMove, *point, Qt::NoButton, Qt::NoButton, modifiers);
@@ -1864,7 +1913,14 @@ void TestDriver::queueClickFollowing(const QString& logged, const QPoint& at, Qt
       }
       sendMouse(press, *point, button, button, modifiers);
     });
-    queue([this, point, button, modifiers] {
+    // Aim at the button again for the release: the message band's row
+    // freed between the press and the release moves a Command card
+    // scrolled to its end, and a release off the button is no click
+    // (0.83.0 on Windows: Joint's Play moved from 968,581 to 968,633).
+    queue([this, aim, point, button, modifiers, reaimRelease] {
+      if (reaimRelease) {
+        aim();
+      }
       sendMouse(QEvent::MouseButtonRelease, *point, button, Qt::NoButton, modifiers);
     });
   }
@@ -1998,6 +2054,10 @@ void TestDriver::sendWheel(const QPoint& windowPos, int notches, Qt::KeyboardMod
   if (target == nullptr) {
     target = window;
   }
+  sendWheelTo(target, global, notches, modifiers);
+}
+
+void TestDriver::sendWheelTo(QWidget* target, const QPoint& global, int notches, Qt::KeyboardModifiers modifiers) {
   // A wheel the widget under the pointer leaves goes on to its parents, as
   // the user's does: Qt passes it on only for the system's own events, not
   // for one sent, so the driver does it here. (The 3D Sketch Palette's
@@ -2464,6 +2524,14 @@ void TestDriver::run(const Step& step) {
     down.modifiers |= own;
     KeyPress up = held;
     up.modifiers &= ~own;
+    if (held.key == Qt::Key_Alt && name != QLatin1String("key-chord")) {
+      // Alt as the platforms deliver it (mitcad#4101): QKeyEvent::modifiers()
+      // flips a modifier key's own modifier, so the press is made without
+      // Alt to read as Alt held, and the release with it to read as none;
+      // the menu filter takes only such a press for Alt alone.
+      down.modifiers &= ~own;
+      up.modifiers |= own;
+    }
     if (name == QLatin1String("key-down")) {
       queue([this, down] { sendKeyHalf(down, true); });
       return;
@@ -2594,8 +2662,8 @@ void TestDriver::run(const Step& step) {
     queue([this, at, notches, modifiers] { sendWheel(at, qRound(notches), modifiers); });
   } else if (name == QLatin1String("click-logged") || name == QLatin1String("dblclick-logged") ||
              name == QLatin1String("dialog-click-logged") || name == QLatin1String("dialog-dblclick-logged") ||
-             name == QLatin1String("click-pick")) {
-    const bool pick = name == QLatin1String("click-pick");
+             name == QLatin1String("click-pick") || name == QLatin1String("dblclick-pick")) {
+    const bool pick = name == QLatin1String("click-pick") || name == QLatin1String("dblclick-pick");
     QRegularExpression re;
     if (!regex(pick ? QStringLiteral("^Pick (?:.*)(?:%1)").arg(a.at(0)) : a.at(0), re)) {
       return;
@@ -2608,7 +2676,10 @@ void TestDriver::run(const Step& step) {
       return;
     }
     const bool dialog = name.startsWith(QLatin1String("dialog-"));
-    const int clicks = name == QLatin1String("dblclick-logged") || name == QLatin1String("dialog-dblclick-logged") ? 2 : 1;
+    const int clicks = name == QLatin1String("dblclick-logged") || name == QLatin1String("dialog-dblclick-logged") ||
+                               name == QLatin1String("dblclick-pick")
+                           ? 2
+                           : 1;
     if (mac::test::active() && !pick && clicks == 1 && button == Qt::LeftButton &&
         modifiers == Qt::NoModifier && a.at(0).contains(QStringLiteral(" input "))) {
       const auto identifier = std::make_shared<QString>();
@@ -3009,7 +3080,7 @@ void TestDriver::run(const Step& step) {
           menu->setActiveAction(action);
           press(Qt::Key_Return, QStringLiteral("\r"));
         });
-  } else if (name == QLatin1String("button")) {
+  } else if (name == QLatin1String("button") || name == QLatin1String("button-now")) {
     QRegularExpression re;
     if (!regex(a.at(0), re)) {
       return;

@@ -140,6 +140,14 @@ use tutorial_bridge::tutorial_query;
 // The view's display normals of mesh bodies (mitcad#2795; a bridge of its
 // own, mitcad_bridge/mesh_shading.h).
 mod mesh_shading;
+// The .sldprt and .sldasm import (mitcad#2929): bodies and assembly
+// structure.
+mod sldprt_import;
+use sldprt_import::{sldprt_report_passes, sldprt_report_text, sldprt_write_test_files};
+// A .sldprt part's feature history replayed (mitcad#2930).
+mod sldprt_history;
+// A .sldasm assembly's mates as joints (mitcad#2930).
+mod sldprt_mates;
 // The conversation saved with a design (mitcad#3289).
 mod conversation;
 // Export Drawing Pack: a project's deliverables in one run (mitcad#3493).
@@ -299,19 +307,40 @@ mod ffi {
         /// mitcad#1036): no undo step, not modified.
         fn new_design_document_in(unit: &str) -> Result<Box<Document>>;
         fn new_design_document_from_preset(unit: &str, preset: &str) -> Result<Box<Document>>;
+        /// A new, empty design as new_design_document_from_preset (an
+        /// empty `preset` is hybrid) with `sketch_display` as its sketch
+        /// display (mitcad#3618: the preferences for new designs, a JSON
+        /// object of the file's fields `sketch_length_decimals`,
+        /// `sketch_length_trim`, `sketch_angle_decimals`,
+        /// `sketch_angle_trim`; empty: as before): no undo step, not
+        /// modified.
+        fn new_design_document_with(
+            unit: &str,
+            preset: &str,
+            sketch_display: &str,
+        ) -> Result<Box<Document>>;
+        /// The preset of the design in the file at `path` (mitcad#3547:
+        /// the design lists' icons), read from its saved policies and
+        /// structure without loading it: `hybrid`, `assembly`, `part`, or
+        /// empty for a custom layout; an error when the file cannot be read
+        /// or is no design file. Nothing is computed; for any thread.
+        fn design_preset_of_file(path: &str) -> Result<String>;
         /// The temperature unit the user prefers, `C` or `F` (mitcad#1213):
         /// every temperature of materials shown follows it (parts lists and
         /// bills of materials too, and the queries that are given none).
         fn set_temperature_unit(unit: &str) -> Result<()>;
         /// Preferences › Sketch › Hide a sketch when a feature uses it
-        /// (mitcad#2393), on by default: off, every document's `command`
+        /// (mitcad#2393, mitcad#3414): `none`, `all` (at start) or
+        /// `non_construction`. With `none` every document's `command`
         /// keeps a shown planar sketch shown when a feature first uses
-        /// it (its light bulb set in the command's undo step); a file's
-        /// import is not affected. For the whole process, at start and
-        /// when the preference changes.
-        fn set_hide_used_sketches(hide: bool);
-        /// The value set_hide_used_sketches set last (true at start).
-        fn hide_used_sketches() -> bool;
+        /// it (its light bulb set in the command's undo step), with
+        /// `non_construction` while construction features are all that
+        /// use it; a file's import is not affected. For the whole
+        /// process, at start and when the preference changes; another
+        /// value is taken as `all`, the default.
+        fn set_used_sketch_hiding(mode: &str);
+        /// The value set_used_sketch_hiding set last (`all` at start).
+        fn used_sketch_hiding() -> String;
         /// A 60 x 40 x 20 mm block (Sketch1, Extrude1), used by tests.
         fn new_demo_document() -> Box<Document>;
         /// Reads a design file (.mitcad JSON, version 1, 2 or 3; the
@@ -503,6 +532,20 @@ mod ffi {
         /// sample scene around B-reps OCCT wrote, or a test case (`newer`:
         /// a format version newer than the reader knows; empty for none).
         fn serp_write_test_file(path: &str, test_case: &str) -> Result<()>;
+        /// Imports a .sldprt part's bodies (its active configuration, or
+        /// `configuration`) or a .sldasm assembly's components with their
+        /// parts' bodies (options in commands.md, `import_sldprt`,
+        /// mitcad#2929); returns the import report as JSON, or text with
+        /// `{"text": true}`.
+        fn import_sldprt(self: &mut Document, path: &str, json: &str) -> Result<String>;
+        /// Writes the .sldprt/.sldasm reader's test files into a folder
+        /// (`Block.SLDPRT`, `Pin.sldprt`, `Imported.sldprt`, `Sub.SLDASM`,
+        /// `Top.SLDASM`; tests).
+        fn sldprt_write_test_files(dir: &str) -> Result<()>;
+        /// The text form of an `import_sldprt` report given as JSON.
+        fn sldprt_report_text(json: &str) -> String;
+        /// Whether an `import_sldprt` report given as JSON passes its checks.
+        fn sldprt_report_passes(json: &str) -> bool;
     }
 
     // Background computation (P7, jobs.rs): the application computes a
@@ -796,7 +839,7 @@ mod ffi {
     }
 
     // Component libraries (mitcad#64, mitcad#63, libraries.rs): libraries
-    // and community indexes in git repositories, fetched into a cache;
+    // in git repositories, fetched into a cache;
     // documents read library parts from it (commands.md "Component
     // libraries").
 
@@ -811,8 +854,8 @@ mod ffi {
         fn configure_libraries(json: &str) -> Result<String>;
         /// Runs a library command (library_fetch, library_list,
         /// library_show, library_search, library_preview, library_diff,
-        /// library_check, library_init, library_add, index_entry,
-        /// licenses); a fetch reports its progress to `control`.
+        /// library_check, library_init, library_add, licenses); a fetch
+        /// reports its progress to `control`.
         fn library_command(json: &str, control: &SyncControl) -> Result<String>;
         /// A library command's JSON answer as text for people.
         fn describe_library(command: &str, answer: &str) -> Result<String>;
@@ -1122,6 +1165,17 @@ mod ffi {
         /// answer.
         fn pack_file_names(request: &str) -> Result<String>;
     }
+
+    // A project's design file that held a saved conversation (mitcad#3472,
+    // conversation.rs; app/MainWindow.cpp's save): a save keeps it in a
+    // single-file copy outside the project before writing the file
+    // without it.
+
+    extern "Rust" {
+        /// Where the last save kept the conversation the project's file
+        /// held, once; empty: none since it was asked.
+        fn take_conversation_copy(self: &Document) -> String;
+    }
 }
 
 /// The document of the application and `mitcad-cli`.
@@ -1172,6 +1226,29 @@ fn new_design_document_from_preset(unit: &str, preset: &str) -> Result<Box<Docum
     )))
 }
 
+fn new_design_document_with(
+    unit: &str,
+    preset: &str,
+    sketch_display: &str,
+) -> Result<Box<Document>, String> {
+    let length = mitcad_model::file::parse_length_unit(unit)?;
+    let preset = if preset.is_empty() {
+        mitcad_model::policy::DesignPreset::Hybrid
+    } else {
+        mitcad_model::policy::DesignPreset::from_id(preset)
+            .ok_or_else(|| format!("{preset} is not a design preset"))?
+    };
+    let display = mitcad_model::SketchDisplay::from_json_text(sketch_display)?;
+    Ok(Box::new(Document(mitcad_model::Document::new_design_with(
+        OcctKernel, length, preset, &display,
+    ))))
+}
+
+fn design_preset_of_file(path: &str) -> Result<String, String> {
+    let preset = mitcad_model::file::design_preset_of_file(std::path::Path::new(path))?;
+    Ok(preset.map_or_else(String::new, |p| p.id().to_owned()))
+}
+
 /// The temperature unit the user prefers (mitcad#1213).
 /// Preferences' folders for the variables of boards' 3D model paths
 /// (mitcad#3110): a JSON object of names and folders.
@@ -1195,15 +1272,31 @@ fn set_temperature_unit(unit: &str) -> Result<(), String> {
 }
 
 /// Preferences › Sketch › Hide a sketch when a feature uses it
-/// (mitcad#2393): on unless the application turned it off.
-static HIDE_USED_SKETCHES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+/// (mitcad#2393, mitcad#3414): the index of the mode in
+/// `UsedSketchHiding::ALL`; All features unless the application set
+/// another.
+static USED_SKETCH_HIDING: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
 
-fn set_hide_used_sketches(hide: bool) {
-    HIDE_USED_SKETCHES.store(hide, std::sync::atomic::Ordering::Relaxed);
+fn set_used_sketch_hiding(mode: &str) {
+    use mitcad_model::UsedSketchHiding;
+    let mode = UsedSketchHiding::from_id(mode).unwrap_or_default();
+    let index = UsedSketchHiding::ALL
+        .iter()
+        .position(|m| *m == mode)
+        .unwrap_or_default();
+    USED_SKETCH_HIDING.store(index as u8, std::sync::atomic::Ordering::Relaxed);
 }
 
-fn hide_used_sketches() -> bool {
-    HIDE_USED_SKETCHES.load(std::sync::atomic::Ordering::Relaxed)
+fn current_used_sketch_hiding() -> mitcad_model::UsedSketchHiding {
+    let index = USED_SKETCH_HIDING.load(std::sync::atomic::Ordering::Relaxed);
+    mitcad_model::UsedSketchHiding::ALL
+        .get(usize::from(index))
+        .copied()
+        .unwrap_or_default()
+}
+
+fn used_sketch_hiding() -> String {
+    current_used_sketch_hiding().id().to_owned()
 }
 
 fn new_demo_document() -> Box<Document> {
@@ -1368,6 +1461,7 @@ impl Document {
                         | "import_solidcraft"
                         | "import_dwg"
                         | "import_3dm"
+                        | "import_sldprt"
                         // A missing file of an .iam import located later
                         // (mitcad#2658): imported into its component.
                         | "locate_missing_file"
@@ -1396,8 +1490,8 @@ impl Document {
             }
             _ => GuardedWork::Command,
         };
-        // The user's preference whether a sketch hides when a feature
-        // first uses it (mitcad#2393), for the commands a person or an
+        // The user's preference which features hide a sketch when they
+        // first use it (mitcad#2393, mitcad#3414), for the commands a person or an
         // agent gives; a file's import replays its design as the file
         // has it, with the model's default.
         let imports = match &value {
@@ -1405,8 +1499,11 @@ impl Document {
             Some(serde_json::Value::Array(commands)) => commands.iter().any(is_import),
             _ => false,
         };
-        self.0
-            .set_hide_used_sketches(imports || hide_used_sketches());
+        self.0.set_used_sketch_hiding(if imports {
+            mitcad_model::UsedSketchHiding::default()
+        } else {
+            current_used_sketch_hiding()
+        });
         match value {
             Some(v) if is_import(&v) => {
                 let mut result = self.import_command(v)?;
@@ -1455,6 +1552,7 @@ impl Document {
             Some("import_solidcraft") => self.import_solidcraft_command(command),
             Some("import_dwg") => self.import_dwg_command(command),
             Some("import_3dm") => self.import_3dm_command(command),
+            Some("import_sldprt") => self.import_sldprt_command(command),
             Some("locate_missing_file") => self.locate_missing_file_command(command),
             _ => self.import_f3d_command(command),
         }?;

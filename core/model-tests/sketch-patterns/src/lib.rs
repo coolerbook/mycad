@@ -25,3 +25,12 @@ mod sketch_pattern_last_copy_2058_tests;
 // The sketch Circular Pattern's Flip, Symmetric and radial rows
 // (mitcad#2693).
 mod sketch_circular_pattern_2693_tests;
+// The sketch Rectangular Pattern's Guide Curve and Size Increment
+// (mitcad#3525).
+mod sketch_pattern_guide_3525_tests;
+// The sketch Rectangular Pattern's Distance Type: Extent and Fit to
+// Extent (mitcad#3957).
+mod sketch_pattern_fit_3957_tests;
+// A text's outlines as its file drew it, in an installed font too
+// (mitcad#2930).
+mod sketch_text_as_drawn_2930_tests;

@@ -7,7 +7,8 @@
 // (mitcad#1020); expect-widget-whole for a Qt widget shown whole
 // (mitcad#1590); expect-window-place and expect-window-on-screen for the
 // design window's kept place (mitcad#1710) and expect-window-covers-screen
-// for a restored full screen (mitcad#3392); expect-texts-whole for every
+// for a restored full screen (mitcad#3392) or maximized state
+// (mitcad#3503); expect-texts-whole for every
 // text of a dialog or a panel shown whole (mitcad#2851);
 // expect-mnemonics-unique for a dialog's shortcut letters each on one
 // label or button (mitcad#3068).
@@ -21,6 +22,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
+#include <QDialog>
 #include <QDialogButtonBox>
 #include <QEvent>
 #include <QFontMetrics>
@@ -60,6 +62,9 @@ bool toInt(const QString& text, int& value) {
 // A shown Qt window within its screen's available area (frame included) and
 // at most `most` (when valid); its dialog buttons visible and outside any
 // scroll area; its scroll areas able to scroll to the end of their contents.
+// A window that is not a dialog (the macOS Settings window, mitcad#3890,
+// which applies a change as it is made and has no OK or Cancel) needs no
+// dialog buttons; any it has are checked as a dialog's.
 bool dialogFits(QWidget* window, const QSize& most, QString& detail) {
   if (window == nullptr || !window->isVisible() || window->screen() == nullptr) {
     detail = QStringLiteral("no visible dialog");
@@ -100,7 +105,7 @@ bool dialogFits(QWidget* window, const QSize& most, QString& detail) {
       ++buttons;
     }
   }
-  if (buttons == 0) {
+  if (buttons == 0 && qobject_cast<QDialog*>(window) != nullptr) {
     detail += QStringLiteral(", no visible dialog buttons");
     return false;
   }
@@ -462,12 +467,14 @@ bool TestDriver::runWindowFitStep(const QString& name, const QStringList& a, int
   if (name == QLatin1String("expect-window-covers-screen")) {
     // A restored full screen (mitcad#3392): the window and its own area are
     // its screen's whole area, within a pixel (a scaled screen's logical
-    // size is rounded).
-    if (mac::test::active()) {
-      fail(line, QStringLiteral("expect-window-covers-screen requires a Qt main window"));
+    // size is rounded). `available`: a restored maximized window
+    // (mitcad#3503), covering its screen's available area.
+    const bool available = !a.isEmpty();
+    if (mac::test::active() || (available && a.at(0) != QLatin1String("available"))) {
+      fail(line, QStringLiteral("expect-window-covers-screen [available] requires a Qt main window"));
       return true;
     }
-    whenReady([this] {
+    whenReady([this, available] {
       const QWidget* top = topWindow();
       const QScreen* screen = top != nullptr ? top->screen() : nullptr;
       if (top == nullptr || !top->isVisible() || screen == nullptr) {
@@ -481,25 +488,55 @@ bool TestDriver::runWindowFitStep(const QString& name, const QStringList& a, int
         return std::abs(a.left() - b.left()) <= 1 && std::abs(a.top() - b.top()) <= 1 &&
                std::abs(a.right() - b.right()) <= 1 && std::abs(a.bottom() - b.bottom()) <= 1;
       };
-      const QRect whole = screen->geometry();
+      // A maximized window's own area: the area's sides and bottom within a
+      // pixel, its top at most a quarter of the area's height lower (the
+      // title bar above it, a menu bar on some systems).
+      const auto fillsBelowTitle = [](const QRect& inner, const QRect& area) {
+        return std::abs(inner.left() - area.left()) <= 1 && std::abs(inner.right() - area.right()) <= 1 &&
+               std::abs(inner.bottom() - area.bottom()) <= 1 && inner.top() >= area.top() - 1 &&
+               inner.top() <= area.top() + area.height() / 4;
+      };
+      const QRect whole = available ? screen->availableGeometry() : screen->geometry();
       const QRect frame = top->frameGeometry();
       const QRect own = top->geometry();
-      m_waitDetail = QStringLiteral("%1, frame %2, its own area %3 on the screen %4")
-                         .arg(top->isFullScreen() ? QStringLiteral("full screen") : QStringLiteral("not full screen"),
-                              text(frame), text(own), text(whole));
-      bool covers = top->isFullScreen() && sameWithinPixel(own, whole);
+      const QString state = top->isFullScreen() ? QStringLiteral("full screen")
+                            : top->isMaximized() ? QStringLiteral("maximized")
+                                                 : QStringLiteral("normal");
+      m_waitDetail = QStringLiteral("%1, frame %2, its own area %3 on the screen's %4 %5")
+                         .arg(state, text(frame), text(own),
+                              available ? QStringLiteral("available area") : QStringLiteral("whole area"), text(whole));
+      bool covers = available ? (top->isMaximized() && !top->isFullScreen() && fillsBelowTitle(own, whole))
+                              : (top->isFullScreen() && sameWithinPixel(own, whole));
       // On Windows the frame as the system has it: Qt's frameGeometry() of a
       // full-screen window there keeps the framed style's margins less its
       // invisible resize borders (win::nativeWindowRects), so it is checked
       // by the window's own and client rectangles against its monitor's, in
-      // the system's pixels (no scale rounding). Elsewhere Qt's frame.
+      // the system's pixels (no scale rounding). A maximized window is the
+      // system's zoomed one: its client area fills the monitor's work area
+      // below the title bar, and its whole rectangle reaches past the work
+      // area by the same invisible border on the sides and the bottom (none
+      // where the system draws none). Elsewhere Qt's frame.
       QRect nativeFrame;
       QRect nativeClient;
       QRect nativeMonitor;
-      if (win::nativeWindowRects(top, nativeFrame, nativeClient, nativeMonitor)) {
-        m_waitDetail += QStringLiteral("; the system's window %1, its client area %2 on the monitor %3")
-                            .arg(text(nativeFrame), text(nativeClient), text(nativeMonitor));
-        covers = covers && sameWithinPixel(nativeFrame, nativeMonitor) && sameWithinPixel(nativeClient, nativeMonitor);
+      QRect nativeWork;
+      if (win::nativeWindowRects(top, nativeFrame, nativeClient, nativeMonitor, nativeWork)) {
+        const bool zoomed = win::windowZoomed(top);
+        m_waitDetail += QStringLiteral("; the system's window %1%2, its client area %3 on the monitor %4, work area %5")
+                            .arg(text(nativeFrame), available ? (zoomed ? QStringLiteral(" (zoomed)")
+                                                                        : QStringLiteral(" (not zoomed)"))
+                                                              : QString(),
+                                 text(nativeClient), text(nativeMonitor), text(nativeWork));
+        if (available) {
+          const int left = nativeWork.left() - nativeFrame.left();
+          const int right = nativeFrame.right() - nativeWork.right();
+          const int bottom = nativeFrame.bottom() - nativeWork.bottom();
+          covers = covers && zoomed && fillsBelowTitle(nativeClient, nativeWork) && left >= 0 &&
+                   std::abs(left - right) <= 1 && std::abs(left - bottom) <= 1 &&
+                   nativeFrame.top() <= nativeWork.top();
+        } else {
+          covers = covers && sameWithinPixel(nativeFrame, nativeMonitor) && sameWithinPixel(nativeClient, nativeMonitor);
+        }
       } else {
         covers = covers && sameWithinPixel(frame, whole);
       }
@@ -507,15 +544,15 @@ bool TestDriver::runWindowFitStep(const QString& name, const QStringList& a, int
         qInfo().noquote() << QStringLiteral("TestDriver: window covers its screen: %1").arg(m_waitDetail);
       }
       return covers;
-    }, 6, QStringLiteral("the main window does not cover its screen exactly in full screen"));
+    }, 6, available ? QStringLiteral("the main window does not cover its screen's available area exactly maximized")
+                    : QStringLiteral("the main window does not cover its screen exactly in full screen"));
     return true;
   }
   if (name == QLatin1String("fit-main-frame") || name == QLatin1String("expect-main-frame")) {
     int width = 0;
     int height = 0;
-    // `least`: the height raised to the window's own minimum where its
-    // layout cannot be that short (mitcad#1590: a dock's minimum on top of
-    // the platform's bars).
+    // `least`: raise each dimension to the window's own minimum where its
+    // layout needs more room (including the platform's bars).
     const bool least = a.size() > 2 && a.at(2) == QLatin1String("least");
     if (mac::test::active() || !m_main || !toInt(a.at(0), width) || !toInt(a.at(1), height) ||
         width < 300 || height < 200 || width > 10000 || height > 10000 || (a.size() > 2 && !least)) {
@@ -528,9 +565,9 @@ bool TestDriver::runWindowFitStep(const QString& name, const QStringList& a, int
       if (!least) {
         return QSize(width, height);
       }
-      const int margins = top->frameGeometry().height() - top->height();
-      const int lowest = top->minimumSizeHint().expandedTo(top->minimumSize()).height() + margins;
-      return QSize(width, std::max(height, lowest));
+      const QSize margins = top->frameGeometry().size() - top->size();
+      const QSize lowest = top->minimumSizeHint().expandedTo(top->minimumSize()) + margins;
+      return QSize(width, height).expandedTo(lowest);
     };
     // The screen's own available area, logical: on a real desktop the window
     // server may keep a window's frame within it, below the window's minimum.
@@ -775,8 +812,9 @@ const TestDriver::StepSpec kStepSpecs[] = {
     {"expect-texts-whole", 0, 1, TestDriver::kIdle},
     // Each shortcut letter of a dialog on one label or button (mitcad#3068, TestDriverWindowFit.cpp).
     {"expect-mnemonics-unique", 0, 0, TestDriver::kIdle},
-    // A restored full screen covering its screen (mitcad#3392, TestDriverWindowFit.cpp).
-    {"expect-window-covers-screen", 0, 0, TestDriver::kIdle},
+    // A restored full screen covering its screen (mitcad#3392), `available` a
+    // maximized window its available area (mitcad#3503, TestDriverWindowFit.cpp).
+    {"expect-window-covers-screen", 0, 1, TestDriver::kIdle},
 };
 
 } // namespace

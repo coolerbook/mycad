@@ -35,3 +35,17 @@ mod keep_pieces_tests;
 // Panelize's Sheet Parts: each panel a sheet part in the sheet list
 // (mitcad#3337).
 mod panelize_sheet_tests;
+// Profiles of curves and Boundary Surface loops of 10 mm curves 200 km from
+// the origin, joined by their size (mitcad#3581).
+mod far_curve_loops_3581_tests;
+// Extend by a negative distance (a setback) and up to an object
+// (mitcad#3666).
+mod extend_setback_to_3666_tests;
+// Thicken hides the surface bodies it thickens (mitcad#3730).
+mod thicken_hides_surface_3730_tests;
+// Split Body by a single plane keeps its pieces' ids across large size
+// edits (mitcad#3846).
+mod split_body_sides_3846_tests;
+// Boundary Surface's Network through the curves of Blend Curves and other
+// curve features (mitcad#3909).
+mod boundary_network_feature_curves_3909_tests;

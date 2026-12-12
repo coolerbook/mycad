@@ -24,9 +24,15 @@ function(mitcad_macos_headless_tests)
     # each passed with the same assertions on Qt's offscreen platform.
     set(workflows settings dialogs naming configuration-tables-parity
         filament-variants make-tab dialog-gallery
-        configurations material-color-parity update cut-conversion edit-auto-operation
+        configurations material-color-parity cut-conversion edit-auto-operation
         sketch-finish-layout appearance-edit-keys texture-folders insert-open-design
         print-plates selection-owners assistant-setup bom-grouping)
+    # The full updater fixture must start real bundles from the disk image
+    # and through Launch Services. A release build only checks that it
+    # ignores the test update source, which can run offscreen.
+    if(NOT MITCAD_UPDATE_TEST_HOOKS)
+      list(APPEND workflows update)
+    endif()
     # Timber seating drives the camera and captures the viewport through MCP.
     # Keep its Qt desktop registration and shared Aqua lock for real OpenGL.
     # The Projects layout cases: Qt slots and bounds at 1x and 2x. Two of
@@ -61,8 +67,11 @@ function(mitcad_macos_gui_harnesses)
   if(APPLE AND MITCAD_MACOS_PARALLEL_HARNESSES)
     # Every launch in these audited workflows goes through ui_run_app's
     # shared Aqua lock. ui_init gives each harness its own files/settings.
+    # Binding parity makes several app launches. Keep both binding
+    # workflows in the desktop lane so Aqua queue time cannot consume
+    # their CTest deadline between launches.
     foreach(frontend IN ITEMS "" "native-")
-      foreach(workflow IN ITEMS bindings-parity binding-card-parity configuration-parity configuration-tables-parity slicer-parity)
+      foreach(workflow IN ITEMS configuration-parity configuration-tables-parity slicer-parity)
         set(test_name "app.ui-macos-${frontend}${workflow}")
         if(TEST ${test_name})
           set_tests_properties(${test_name} PROPERTIES RESOURCE_LOCK "")

@@ -49,7 +49,7 @@ endif()
 include(cmake/VcpkgCompilerCache.cmake)
 
 project(Mitcad
-  VERSION 0.82.0
+  VERSION 0.87.0
   DESCRIPTION "Open source parametric desktop CAD"
   LANGUAGES CXX)
 mitcad_vcpkg_compiler_cache_done()
@@ -452,6 +452,13 @@ if(BUILD_TESTING)
     add_test(NAME repo.ui-test-deps
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ui-test-deps.py" --self-test
         --work "${CMAKE_CURRENT_BINARY_DIR}/ui-test-deps-self-test" --repo "${CMAKE_CURRENT_SOURCE_DIR}")
+    # The winget manifests of a release (mitcad#3301,
+    # packaging/windows/winget): what the script writes, against the NSIS
+    # installer's switches and uninstall entry.
+    add_test(NAME repo.winget-manifests
+      COMMAND "${Python3_EXECUTABLE}" -m unittest discover
+        -s "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/winget" -p "test_*.py")
+    set_tests_properties(repo.winget-manifests PROPERTIES ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
   endif()
   # What the Linux check script runs beside what (mitcad#2886): its
   # decisions, and the order in which tools/check-all.sh starts its steps.
@@ -464,6 +471,21 @@ if(BUILD_TESTING)
     add_test(NAME repo.scope-memory
       COMMAND "${BASH_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/scope-memory.sh" --self-test
         "${CMAKE_CURRENT_BINARY_DIR}/scope-memory-self-test")
+    # The Linux UI test library leaves no application log of a passed test
+    # in /tmp and keeps a failed test's (mitcad#3612).
+    add_test(NAME repo.ui-test-logs
+      COMMAND "${BASH_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/check-ui-test-logs.sh"
+        "${CMAKE_CURRENT_BINARY_DIR}/ui-test-logs-self-test")
+    # A Linux UI test library helper's failure inside a command substitution
+    # (a missed pick in ui_click_pick) ends the test at its step (mitcad#3688).
+    add_test(NAME repo.ui-test-fail
+      COMMAND "${BASH_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/check-ui-test-fail.sh"
+        "${CMAKE_CURRENT_BINARY_DIR}/ui-test-fail-self-test")
+    # The Linux UI test library chooses a toolbar group menu's entry by its
+    # row, a submenu counting as one row (mitcad#4010).
+    add_test(NAME repo.ui-ribbon-menu
+      COMMAND "${BASH_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/check-ui-ribbon-menu.sh"
+        "${CMAKE_CURRENT_BINARY_DIR}/ui-ribbon-menu-self-test")
   endif()
 endif()
 

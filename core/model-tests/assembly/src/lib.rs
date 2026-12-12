@@ -76,3 +76,48 @@ mod move_across_components_tests;
 // A component row's Selectable: a whole occurrence left out of the view's
 // picks (mitcad#3292).
 mod selectability_tests;
+// The Timeline features that insert, move or join what is picked in the
+// 3D view: the placement_features query (mitcad#3536).
+mod placement_features_3536_tests;
+// Editing the Bill of Materials: row owners, their cells and a body's own
+// Part number (mitcad#3538).
+mod bom_edit_3538_tests;
+
+// Design presets at creation and after: a Component design's root start,
+// the presets read live and from closed files, and their conflicts
+// (mitcad#3547).
+mod design_preset_3547_tests;
+// Construction planes moved into a component placed differently, by the
+// Browser's menu, its drag and the Timeline (mitcad#3413).
+mod move_planes_3413_tests;
+
+// Save as Single Body: an assembly's or an occurrence's visible solids as
+// one body of a design of its own (mitcad#3421).
+mod single_body_3421_tests;
+
+// Pocket Insert: the seated part and its target cut are one timeline edit.
+mod pocket_insert_3672_tests;
+
+// Discard History: a component's bodies without the features that made
+// them, with Flatten (mitcad#3720).
+mod discard_history_3720_tests;
+
+// Copied features keep their names: Paste New, Make Unique and a design
+// inserted as a copy (mitcad#3831).
+mod copied_names_3831_tests;
+
+// Component and body names given by text formulas, followed when what
+// they read changes (mitcad#3861).
+mod name_formulas_3861_tests;
+
+// Clone Body: a body's copy as a component of its own, and each body's
+// own timeline (mitcad#3834).
+mod clone_body_3834_tests;
+
+// New content joins an active isolation in its command's undo step
+// (mitcad#4050).
+mod isolated_new_content_4050_tests;
+
+// Copy and Paste of bodies between designs, and Insert as a Copy of
+// chosen parts (mitcad#4094).
+mod body_paste_4094_tests;

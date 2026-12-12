@@ -137,6 +137,15 @@ public:
     (void)modifiers;
     return false;
   }
+  // The tool's new geometry follows Construction (X) (mitcad#3652): its
+  // precision cursor then shows the construction badge while the mode is
+  // on. The drawing tools whose commands carry the mode say so.
+  virtual bool usesConstruction() const { return false; }
+  // Whether it picks the tangent handles of Fit Point Splines
+  // (mitcad#3619: Sketch Dimension, Horizontal, Vertical, Parallel,
+  // Perpendicular, Equal): their tips are shown while it runs, on every
+  // spline whose tangents can be held.
+  virtual bool picksHandles() const { return false; }
 
 protected:
   SketchController& m_c;
@@ -168,6 +177,9 @@ QJsonValue conicRhoValue(const QString& text);
 std::unique_ptr<SketchTool> splineTool(SketchController& c, bool controlPoints);
 std::unique_ptr<SketchTool> pointTool(SketchController& c);
 std::unique_ptr<SketchTool> textTool(SketchController& c);
+// Printable Circle (mitcad#3791): a circle with a pointed cap, its
+// Diameter and Cap Angle driving.
+std::unique_ptr<SketchTool> printableCircleTool(SketchController& c);
 
 // Tools that pick sketch geometry.
 std::unique_ptr<SketchTool> trimTool(SketchController& c);
