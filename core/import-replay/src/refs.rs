@@ -75,8 +75,10 @@ std::thread_local! {
 /// [`resolve_edge_where`], [`resolve_face_where`], [`resolve_vertex`]) and
 /// the face distance of the geometric check (`geometric.rs`). The replay
 /// differs from the file by the kernels' noise: an earlier feature built
-/// 1 µm otherwise moves every later edge on it as far.
-pub(crate) fn geometric_tolerance() -> f64 {
+/// 1 µm otherwise moves every later edge on it as far. Also how far an
+/// assembly relationship's row may be from holding where the file places
+/// the occurrences (`mitcad-import-joints`, mitcad#3988).
+pub fn geometric_tolerance() -> f64 {
     GEOMETRIC.with(std::cell::Cell::get)
 }
 
@@ -378,12 +380,24 @@ fn beyond(boxes: &Option<Vec<[Vec3; 2]>>, k: usize, point: Vec3, within: f64) ->
 
 /// [`resolve_face`] among the bodies `keep` keeps (mitcad#161: those of
 /// the component the decoder found the face in): through the point within
-/// [`EXACT`], else within the [`geometric_tolerance`].
+/// [`EXACT`], else within the [`geometric_tolerance`]. A face of another
+/// document whose names fit faces of several of its stored bodies
+/// (`_f3d.candidates`, mitcad#4212) is the one face of the bodies of the
+/// occurrence it is in ([`bodies_for`]) that one of their places finds.
 pub fn resolve_face_where<K: Kernel>(
     doc: &Document<K>,
     fp: &Fingerprint,
     keep: &dyn Fn(BodyUid) -> bool,
 ) -> Option<(BodyUid, FaceName)> {
+    if fp.point_on_face.is_none()
+        && let Some(candidates) = fp
+            .f3d
+            .as_ref()
+            .and_then(|f| f.candidates.as_deref())
+            .filter(|c| !c.is_empty())
+    {
+        return resolve_face_candidate(doc, fp, candidates, keep);
+    }
     let point = mm3(fp.point_on_face?);
     let area = fp.area.map(|a| a * 100.0);
     let surface = fp
@@ -439,6 +453,58 @@ pub fn resolve_face_where<K: Kernel>(
     let (_, d, b, f) = wider?;
     note_deviation(d);
     Some((b, f))
+}
+
+/// The face of [`resolve_face_where`] for a reference that keeps the places
+/// of several faces its names fit (`_f3d.candidates`): each place is looked
+/// for among the bodies of the occurrence the reference is in; the face when
+/// they find one and the same face, else none.
+fn resolve_face_candidate<K: Kernel>(
+    doc: &Document<K>,
+    fp: &Fingerprint,
+    candidates: &[Fingerprint],
+    keep: &dyn Fn(BodyUid) -> bool,
+) -> Option<(BodyUid, FaceName)> {
+    // Only among the bodies of the occurrence: elsewhere a place of another
+    // part's face may meet a face by chance.
+    let object = fp.f3d.as_ref().and_then(|f| f.object_id)?;
+    doc.import_focus(object)?;
+    let mut found: Option<(BodyUid, FaceName)> = None;
+    for c in candidates {
+        let mut one = fp.clone();
+        one.geometry.clone_from(&c.geometry);
+        one.point_on_face = c.point_on_face;
+        one.normal_at_point = c.normal_at_point;
+        if let Some(f) = one.f3d.as_mut() {
+            f.candidates = None;
+            f.face_points = c.f3d.as_ref().and_then(|g| g.face_points.clone());
+        }
+        let Some(hit) = resolve_face_where(doc, &one, keep) else {
+            continue;
+        };
+        if crate::tracing() {
+            eprintln!(
+                "import: a place kept for a face of another document ({:?} at {:?} cm) finds {} of {}",
+                c.geometry.as_ref().and_then(|g| g.geometry_type.as_deref()),
+                c.point_on_face,
+                hit.1,
+                hit.0
+            );
+        }
+        match &found {
+            Some(known) if *known != hit => {
+                if crate::tracing() {
+                    eprintln!(
+                        "import: the places kept for a face of another document find {} of {} and {} of {}",
+                        known.1, known.0, hit.1, hit.0
+                    );
+                }
+                return None;
+            }
+            _ => found = Some(hit),
+        }
+    }
+    found
 }
 
 /// Whether the face [`resolve_face`] gives for a fingerprint decoded from
@@ -916,6 +982,71 @@ pub(crate) fn resolve_edge_where<K: Kernel>(
     Some((b, e))
 }
 
+/// The faces (by their names' text) of the given bodies whose surfaces
+/// carry the one curve a fillet's or chamfer's edge input stores
+/// (`_f3d.curves`, [`by_stored_curve`]): nine points along it lie on the
+/// face's analytic surface within [`EXACT`], else all within the
+/// [`geometric_tolerance`]. The curve is the edge the item had when it was
+/// last computed, so it lies on both its faces' surfaces then; a face whose
+/// feature has not changed since still carries it where the edge itself has
+/// moved (`unstated_names`, mitcad#4003). Empty without one such curve.
+pub(crate) fn faces_carrying_stored_curve<K: Kernel>(
+    doc: &Document<K>,
+    bodies: &[BodyUid],
+    fp: &Fingerprint,
+) -> Vec<String> {
+    use mitcad_f3d_design::curve::StoredCurve;
+    let Some([geometry]) = fp.f3d.as_ref().and_then(|f| f.curves.as_deref()) else {
+        return Vec::new();
+    };
+    let Some(curve) = StoredCurve::from_geometry(geometry) else {
+        return Vec::new();
+    };
+    let range = match &curve {
+        StoredCurve::Line { .. } => [0.0, 1.0],
+        StoredCurve::Arc { range, .. }
+        | StoredCurve::Ellipse { range, .. }
+        | StoredCurve::Spline { range, .. } => *range,
+    };
+    let Some(points) = (0..9)
+        .map(|i| {
+            let t = range[0] + (range[1] - range[0]) * f64::from(i) / 8.0;
+            curve.eval(t).map(mm3)
+        })
+        .collect::<Option<Vec<Vec3>>>()
+    else {
+        return Vec::new();
+    };
+    if !points.iter().flatten().all(|v| v.is_finite()) {
+        return Vec::new();
+    }
+    let kernel = doc.kernel();
+    let mut surfaces = Vec::new();
+    for body in crate::body_scope::bodies(doc) {
+        if !bodies.contains(&body.uid) {
+            continue;
+        }
+        crate::tick();
+        surfaces.extend(kernel.face_geometries(body.shape).unwrap_or_default());
+    }
+    let carrying = |tolerance: f64| -> Vec<String> {
+        surfaces
+            .iter()
+            .filter(|(_, surface)| {
+                points
+                    .iter()
+                    .all(|p| on_surface(surface, *p, tolerance) == Some(true))
+            })
+            .flat_map(|(names, _)| names.iter().cloned())
+            .collect()
+    };
+    let exact = carrying(EXACT);
+    match widened() {
+        Some(tolerance) if exact.is_empty() => carrying(tolerance),
+        _ => exact,
+    }
+}
+
 /// Whether a point lies on an analytic surface (mm); `None` for another
 /// surface type.
 fn on_surface(surface: &SurfaceGeometry, p: Vec3, tolerance: f64) -> Option<bool> {
@@ -1019,6 +1150,35 @@ fn resolve_vertex_within<K: Kernel>(
             {
                 return Some(((body.uid, name), geom::distance(q, target)));
             }
+        }
+        // Where no group of the faces through the point names a vertex
+        // there (mitcad#4134: eight faces of two crossing round bars
+        // through one corner of a moved body), the body's vertex at the
+        // place by the kernel's own name for it, as Replace Component
+        // matches vertices (mitcad#2677): the nearest, by name among
+        // equally near ones.
+        let mut near: Vec<(f64, String)> = kernel
+            .vertex_positions(body.shape)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|(name, q)| {
+                let d = geom::distance(q, target);
+                (d < tolerance).then_some((d, name?))
+            })
+            .collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        if crate::tracing() {
+            eprintln!(
+                "import:   vertex at {target:?}: {} faces through it ({on:?}) name none there; \
+                 the vertices there {near:?}",
+                on.len()
+            );
+        }
+        if let Some((d, name)) = near
+            .into_iter()
+            .find_map(|(d, n)| Some((d, n.parse::<VertexName>().ok()?)))
+        {
+            return Some(((body.uid, name), d));
         }
     }
     None
@@ -1685,6 +1845,75 @@ pub(crate) fn compare_bodies<K: Kernel>(
             report.uid = Some(*uid);
             report.mitcad_volume = Some(mine.volume);
             report.mitcad_faces = (mine.faces > 0).then_some(mine.faces);
+            // Which faces make a face count or a volume differ
+            // (`MITCAD_IMPORT_TRACE`): those of either body with no face of the
+            // other of the same surface kind and area (mitcad#2930).
+            if crate::tracing()
+                && (mine.faces != sig.faces
+                    || ((mine.volume - sig.volume) / sig.volume).abs() > 1e-7)
+                && let (Ok(a), Ok(b)) = (kernel.faces(shape), kernel.faces(&body.shape))
+            {
+                // (With each face's surface where the kernel gives it: the
+                // axes and radii of pieces that may be of one surface.)
+                let ga = kernel.face_geometries(shape).unwrap_or_default();
+                let gb = kernel.face_geometries(&body.shape).unwrap_or_default();
+                let unmatched =
+                    |x: &[mitcad_model::kernel::FaceInfo],
+                     y: &[mitcad_model::kernel::FaceInfo],
+                     geometry: &[(Vec<String>, SurfaceGeometry)]| {
+                        x.iter()
+                            .enumerate()
+                            .filter(|(_, f)| {
+                                !y.iter().any(|g| {
+                                    g.surface == f.surface
+                                        && (g.area - f.area).abs() <= 1e-6 * f.area.max(1.0)
+                                })
+                            })
+                            .map(|(i, f)| {
+                                format!(
+                                    "{} {:.3} {:?} {:?}",
+                                    f.surface,
+                                    f.area,
+                                    f.names.first(),
+                                    geometry.get(i).map(|g| &g.1)
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                    };
+                eprintln!(
+                    "import: {uid}: faces only in the replay {:?}; only in the file {:?}",
+                    unmatched(&a, &b, &ga),
+                    unmatched(&b, &a, &gb)
+                );
+                // Where they differ: the pieces of each body outside the
+                // other, each with its volume and centre (or why not).
+                let outside = |x: &K::Shape, y: &K::Shape| {
+                    kernel
+                        .boolean(mitcad_model::BooleanOp::Cut, &[x], y)
+                        .map(|out| {
+                            out.pieces
+                                .iter()
+                                .filter_map(|p| kernel.mass_properties(&p.shape).ok())
+                                .filter(|m| m.volume > 1e-6)
+                                .map(|m| {
+                                    format!(
+                                        "{:.3} mm3 at [{:.3}, {:.3}, {:.3}]",
+                                        m.volume, m.center[0], m.center[1], m.center[2]
+                                    )
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                };
+                // (Only where the face counts agree: a body of many faces
+                // that differs in them is not cut for the trace.)
+                if mine.faces == sig.faces {
+                    eprintln!(
+                        "import: {uid}: material only in the replay {:?}; only in the file {:?}",
+                        outside(shape, &body.shape),
+                        outside(&body.shape, shape)
+                    );
+                }
+            }
             report.volume_difference = Some((mine.volume - sig.volume) / sig.volume);
             // Its placement against the file's (mitcad#1802).
             report.center_distance = Some(geom::distance(mine.center, sig.center));
@@ -1703,7 +1932,12 @@ pub(crate) fn compare_bodies<K: Kernel>(
             // take minutes (a fallback's body is the file's own), and of nearly
             // coincident ones may never return (a corpus design: 192
             // against 209 faces, the volumes 7e-5 apart).
-            let identical = mine.distance(sig) <= 1e-4;
+            // (Their volumes to 1e-6 too: a body a few millionths off in
+            // volume is compared, so that its deviation, not its volume,
+            // tells whether it is within the geometric tolerance, mitcad#224
+            // and #2930: a chamfer on a pipe thread's taper.)
+            let identical = mine.distance(sig) <= 1e-4
+                && ((mine.volume - sig.volume) / sig.volume).abs() <= 1e-6;
             let in_time = crate::since(started).as_secs_f64() < COMPARE_SECONDS;
             if compare
                 && !identical
@@ -1821,6 +2055,39 @@ impl ReplayEdges {
     /// Where the edge `k` starts and ends, when known.
     fn ends(&self, k: usize) -> Option<[Vec3; 2]> {
         self.1.get(k).copied().flatten()
+    }
+
+    /// The edges: their bodies, names, middles and ends (mm), for finding an edge
+    /// by the faces along it (`unstated_names`, mitcad#4003).
+    pub(crate) fn named(
+        &self,
+    ) -> impl Iterator<Item = (BodyUid, &EdgeName, Vec3, Option<[Vec3; 2]>)> {
+        self.0
+            .iter()
+            .zip(&self.1)
+            .map(|((body, name, mid, _, _), ends)| (*body, name, *mid, *ends))
+    }
+}
+
+/// The edge of a fillet's or chamfer's input that the decoder found in no
+/// state, by the curve the input stores ([`by_stored_curve`]), as
+/// [`dressup_edge_match`] finds it but without its trace and without noting
+/// a deviation for the item being replayed: another item's input looked at
+/// to pair the file's faces with the replay's (`unstated_names`,
+/// mitcad#4003). None where it is not found, or not as one edge.
+pub(crate) fn one_edge_by_stored_curve(edges: &ReplayEdges, fp: &Fingerprint) -> Option<EdgeName> {
+    let derived = by_stored_curve(fp)?;
+    let found = match dressup_edge_match_within(edges, &derived, EXACT) {
+        Err(DressupEdgeFailure::MissingInReplay) => {
+            dressup_edge_match_within(edges, &derived, widened()?)
+                .ok()?
+                .0
+        }
+        other => other.ok()?.0,
+    };
+    match found.as_slice() {
+        [one] => Some(one.name.clone()),
+        _ => None,
     }
 }
 
@@ -2170,7 +2437,33 @@ pub(crate) fn dressup_edge_match(
     edges: &ReplayEdges,
     fp: &Fingerprint,
 ) -> Result<Vec<FoundEdge>, DressupEdgeFailure> {
-    let result = dressup_edge_match_in(edges, fp);
+    // (mitcad#3987) An edge the decoder found in no state, given by the
+    // curve its input stores.
+    let by_curve = by_stored_curve(fp);
+    let fp = by_curve.as_ref().unwrap_or(fp);
+    let mut result = dressup_edge_match_in(edges, fp);
+    if crate::tracing()
+        && let Some(f3d) = fp.f3d.as_ref()
+    {
+        eprintln!(
+            "import:   edge names: {:?} found {:?} by curve {} result {:?}",
+            f3d.entities,
+            f3d.found,
+            by_curve.is_some(),
+            result
+                .as_ref()
+                .map(|f| f.iter().map(|e| e.name.clone()).collect::<Vec<_>>())
+        );
+    }
+    if by_curve.is_some()
+        && let Ok(found) = &mut result
+    {
+        // Whether the stored curve runs the way the edge does in the file
+        // is not known: no side is read from it.
+        for edge in found {
+            edge.direction = None;
+        }
+    }
     if crate::tracing()
         && matches!(result, Err(DressupEdgeFailure::MissingInReplay))
         && let (Some(m), Some(length)) = (fp.mid_point, fp.length)
@@ -2191,6 +2484,88 @@ pub(crate) fn dressup_edge_match(
         }
     }
     result
+}
+
+/// The fingerprint of a fillet's or chamfer's edge that the decoder had no
+/// state of the file's history to look for in (no middle or length, its
+/// `found` one of `mitcad_f3d_design::inputs::found_in_no_state`'s; a
+/// rolled-back item of a design that keeps no ASM history, mitcad#3987) but whose input
+/// stores the edge's curve (`_f3d.curves`, mitcad#306): the same with the
+/// curve's ends, the middle of its parameter range and its length, as the
+/// decoder gives an edge it found (the middle of an arc half way round it,
+/// a spline's where its parameter is half, the ends of its range), and the
+/// curve's tangent there as its direction (only to tell a circle's plane:
+/// [`dressup_edge_match`] keeps no side of it). The edge is then found as
+/// one found by its middle and length, by the same uniqueness and
+/// tolerance rules. `None` where the fingerprint has its middle and length,
+/// or the input stores no curve, more than one, or one that does not
+/// decode to finite points and a length.
+pub(crate) fn by_stored_curve(fp: &Fingerprint) -> Option<Fingerprint> {
+    use mitcad_f3d_design::curve::StoredCurve;
+    if fp.mid_point.is_some() || fp.length.is_some() {
+        return None;
+    }
+    let f3d = fp.f3d.as_ref()?;
+    // Only where no state was there to find it in: an edge the decoder
+    // looked for and did not find (one the file no longer has, a face of
+    // it not in the state) keeps that reason.
+    if !f3d
+        .found
+        .as_deref()
+        .is_some_and(mitcad_f3d_design::inputs::found_in_no_state)
+    {
+        return None;
+    }
+    let [geometry] = f3d.curves.as_deref()? else {
+        return None;
+    };
+    let curve = StoredCurve::from_geometry(geometry)?;
+    let range = match &curve {
+        StoredCurve::Line { .. } => [0.0, 1.0],
+        StoredCurve::Arc { range, .. }
+        | StoredCurve::Ellipse { range, .. }
+        | StoredCurve::Spline { range, .. } => *range,
+    };
+    let t = 0.5 * (range[0] + range[1]);
+    let mid = curve.eval(t)?;
+    let [start, end] = curve.ends()?;
+    let length = curve.length()?;
+    // The tangent at the middle, by the points either side of it.
+    let h = 1e-6 * (range[1] - range[0]);
+    let direction = geom::unit(geom::sub(curve.eval(t + h)?, curve.eval(t - h)?));
+    let finite = |p: &Vec3| p.iter().all(|v| v.is_finite());
+    if !(length.is_finite() && length > 0.0) || ![mid, start, end].iter().all(finite) {
+        return None;
+    }
+    let mut derived = fp.clone();
+    derived.mid_point = Some(mid);
+    derived.length = Some(length);
+    derived.start_point = Some(Some(start));
+    derived.end_point = Some(Some(end));
+    if let Some(f) = derived.f3d.as_mut() {
+        f.direction = direction;
+    }
+    Some(derived)
+}
+
+/// The replay's edges between a face `a` and a face `b` tell (in either
+/// order; mitcad#3998, [`crate::side_faces`]): body, name, middle and the
+/// points where the edge starts and ends, where known.
+pub(crate) fn edges_between(
+    edges: &ReplayEdges,
+    a: &dyn Fn(&FaceName) -> bool,
+    b: &dyn Fn(&FaceName) -> bool,
+) -> Vec<(BodyUid, EdgeName, Vec3, Option<[Vec3; 2]>)> {
+    edges
+        .0
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, name, ..))| {
+            let [x, y] = name.faces();
+            (a(x) && b(y)) || (a(y) && b(x))
+        })
+        .map(|(k, (body, name, mid, _, _))| (*body, name.clone(), *mid, edges.ends(k)))
+        .collect()
 }
 
 /// A fillet's or chamfer's edge given by its fingerprint, in the replay
@@ -2897,6 +3272,15 @@ pub(crate) fn dressup_edge_parts(
     edges: &ReplayEdges,
     fps: &[&Fingerprint],
 ) -> Vec<(Vec<usize>, FoundEdge)> {
+    // (mitcad#3987) Inputs the decoder found in no state, by their stored
+    // curves ([`by_stored_curve`]).
+    let by_curve: Vec<Option<Fingerprint>> = fps.iter().map(|fp| by_stored_curve(fp)).collect();
+    let fps: Vec<&Fingerprint> = fps
+        .iter()
+        .zip(&by_curve)
+        .map(|(fp, d)| d.as_ref().unwrap_or(*fp))
+        .collect();
+    let fps = &fps[..];
     let mut found = dressup_edge_parts_within(edges, fps, &[], EXACT).0;
     if let Some(tolerance) = widened() {
         let taken: Vec<usize> = found.iter().flat_map(|(parts, _)| parts.clone()).collect();
@@ -2906,6 +3290,12 @@ pub(crate) fn dressup_edge_parts(
                 note_deviation(deviation);
             }
             found.extend(more);
+        }
+    }
+    // (No side is read from a stored curve: [`dressup_edge_match`].)
+    for (parts, edge) in &mut found {
+        if parts.iter().any(|&i| by_curve[i].is_some()) {
+            edge.direction = None;
         }
     }
     found
@@ -3383,6 +3773,206 @@ mod dressup_tests {
             dressup_edge_match(&replay, &f).unwrap_err(),
             DressupEdgeFailure::MissingInReplay
         );
+    }
+
+    // Edges the decoder found in no state, by their stored curves
+    // (mitcad#3987).
+
+    /// An edge input as the decoder gives it where no state of the file's
+    /// history holds its edge (a rolled-back fillet of a design without ASM
+    /// history): no middle, length or ends; the curves the input stores.
+    fn unresolved(curves: Option<Vec<mitcad_dump::Geometry>>) -> Fingerprint {
+        Fingerprint {
+            f3d: Some(FingerprintF3d {
+                found: Some(
+                    "suppressed in the file: no ASM history of its component holds a state \
+                     before it"
+                        .to_owned(),
+                ),
+                curves,
+                ..FingerprintF3d::default()
+            }),
+            ..Fingerprint::default()
+        }
+    }
+
+    /// A full circle about Z as an input stores it (cm), from mm values.
+    fn stored_circle(z: f64, radius: f64) -> mitcad_dump::Geometry {
+        mitcad_dump::Geometry {
+            geometry_type: Some("Arc3D".to_owned()),
+            center: Some([0.0, 0.0, z / 10.0]),
+            normal: Some([0.0, 0.0, 1.0]),
+            reference_vector: Some([1.0, 0.0, 0.0]),
+            radius: Some(radius / 10.0),
+            start_angle: Some(0.0),
+            end_angle: Some(std::f64::consts::TAU),
+            ..mitcad_dump::Geometry::default()
+        }
+    }
+
+    #[test]
+    fn a_revolutions_circle_the_decoder_found_in_no_state_is_found_by_its_stored_curve() {
+        use std::f64::consts::TAU;
+        // A revolution about Z: its circles of radius 17.5 at z = 3 and
+        // z = 20, one of radius 10 at z = 3, and a circle of radius 17.5
+        // at z = 3 about another axis (mm).
+        let r = 17.5;
+        let list = [
+            (
+                "F2.b0",
+                "E{F2:side|F2:bottom}",
+                [0.0, r, 3.0],
+                [-1.0, 0.0, 0.0],
+                TAU * r,
+            ),
+            (
+                "F2.b0",
+                "E{F2:side|F2:top}",
+                [0.0, r, 20.0],
+                [-1.0, 0.0, 0.0],
+                TAU * r,
+            ),
+            (
+                "F2.b0",
+                "E{F2:hole|F2:bottom}",
+                [0.0, 10.0, 3.0],
+                [-1.0, 0.0, 0.0],
+                TAU * 10.0,
+            ),
+            (
+                "F2.b0",
+                "E{F2:boss|F2:bottom}",
+                [100.0, r, 3.0],
+                [-1.0, 0.0, 0.0],
+                TAU * r,
+            ),
+        ];
+        let input = unresolved(Some(vec![stored_circle(3.0, r)]));
+        let derived = by_stored_curve(&input).unwrap();
+        // The middle half way round from its start, its length, its ends.
+        let m = derived.mid_point.map(mm3).unwrap();
+        assert!(geom::distance(m, [-r, 0.0, 3.0]) < 1e-9, "{m:?}");
+        assert!((mm(derived.length.unwrap()) - TAU * r).abs() < 1e-9);
+        let matched = dressup_edge_match(&edges(&list), &input).unwrap();
+        assert_eq!(matched.len(), 1);
+        assert_eq!(
+            matched[0].name,
+            "E{F2:side|F2:bottom}".parse::<EdgeName>().unwrap()
+        );
+        assert!(!matched[0].chosen_from_multiple);
+        // No side is read from the stored curve.
+        assert_eq!(matched[0].direction, None);
+        // A coincident second edge of the body: ambiguous, not chosen.
+        let mut twice = list.to_vec();
+        twice.push((
+            "F2.b0",
+            "E{F2:side2|F2:bottom}",
+            [r, 0.0, 3.0],
+            [0.0, 1.0, 0.0],
+            TAU * r,
+        ));
+        assert!(matches!(
+            dressup_edge_match(&edges(&twice), &input).unwrap_err(),
+            DressupEdgeFailure::AmbiguousInReplay(_)
+        ));
+        // Not in the replay: missing there, no longer the decoder's.
+        assert_eq!(
+            dressup_edge_match(&edges(&list[1..]), &input).unwrap_err(),
+            DressupEdgeFailure::MissingInReplay
+        );
+        // Without a stored curve, or with more than one, as before.
+        for curves in [
+            None,
+            Some(Vec::new()),
+            Some(vec![stored_circle(3.0, r), stored_circle(20.0, r)]),
+        ] {
+            let input = unresolved(curves);
+            assert!(by_stored_curve(&input).is_none());
+            assert_eq!(
+                dressup_edge_match(&edges(&list), &input).unwrap_err(),
+                DressupEdgeFailure::DecoderUnresolved
+            );
+        }
+        // An input with its middle and length keeps them.
+        let mut placed = unresolved(Some(vec![stored_circle(3.0, r)]));
+        placed.mid_point = Some([0.0; 3]);
+        placed.length = Some(1.0);
+        assert!(by_stored_curve(&placed).is_none());
+        // An edge the decoder looked for in a state and did not find keeps
+        // its reason; one whose item's own state no history holds does not,
+        // nor one of a suppressed item a face of which an item suppressed
+        // before it would make (mitcad#4177).
+        for (found, by_curve) in [
+            ("a face of the edge is not in the history state", false),
+            ("no edge between the faces named", false),
+            ("no ASM history holds state 12", true),
+            ("the item has no ASM state", true),
+            (mitcad_f3d_design::inputs::NO_STATE_UNMADE_FACE, true),
+        ] {
+            let mut input = unresolved(Some(vec![stored_circle(3.0, r)]));
+            if let Some(f) = input.f3d.as_mut() {
+                f.found = Some(found.to_owned());
+            }
+            assert_eq!(by_stored_curve(&input).is_some(), by_curve, "{found}");
+            assert_eq!(
+                dressup_edge_match(&edges(&list), &input).is_ok(),
+                by_curve,
+                "{found}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_spline_edge_the_decoder_found_in_no_state_is_found_by_its_stored_curve() {
+        use mitcad_f3d_design::curve::StoredCurve;
+        // A clamped quadratic through (0, 0, 0), (10, 10, 0), (20, 0, 0)
+        // mm (cm stored); its middle where its parameter is half.
+        let spline = mitcad_dump::Geometry {
+            geometry_type: Some("NurbsCurve3D".to_owned()),
+            nurbs: Some(serde_json::json!({
+                "degree": 2,
+                "knots": [0.0, 0.0, 0.0, 1.0, 1.0, 1.0],
+                "controlPoints": [[0.0, 0.0, 0.0], [1.0, 1.0, 0.0], [2.0, 0.0, 0.0]],
+                "range": [0.0, 1.0],
+            })),
+            ..mitcad_dump::Geometry::default()
+        };
+        let length = StoredCurve::from_geometry(&spline)
+            .unwrap()
+            .scaled(10.0)
+            .length()
+            .unwrap();
+        let list = [
+            (
+                "F3.b0",
+                "E{F3:blend|F3:top}",
+                [10.0, 5.0, 0.0],
+                [1.0, 0.0, 0.0],
+                length,
+            ),
+            (
+                "F3.b0",
+                "E{F3:blend|F3:bottom}",
+                [10.0, 5.0, -8.0],
+                [1.0, 0.0, 0.0],
+                length,
+            ),
+        ];
+        let input = unresolved(Some(vec![spline]));
+        let derived = by_stored_curve(&input).unwrap();
+        let (a, b) = (
+            derived.start_point.flatten().map(mm3).unwrap(),
+            derived.end_point.flatten().map(mm3).unwrap(),
+        );
+        assert!(geom::distance(a, [0.0; 3]) < 1e-9, "{a:?}");
+        assert!(geom::distance(b, [20.0, 0.0, 0.0]) < 1e-9, "{b:?}");
+        let matched = dressup_edge_match(&edges(&list), &input).unwrap();
+        assert_eq!(matched.len(), 1);
+        assert_eq!(
+            matched[0].name,
+            "E{F3:blend|F3:top}".parse::<EdgeName>().unwrap()
+        );
+        assert_eq!(matched[0].direction, None);
     }
 
     #[test]

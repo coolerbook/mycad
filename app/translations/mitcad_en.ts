@@ -12,12 +12,136 @@
     </message>
 </context>
 <context>
+    <name>CamPlayer</name>
+    <message numerus="yes">
+        <source>+ %n tool change(s)</source>
+        <translation>
+            <numerusform>+ %n tool change</numerusform>
+            <numerusform>+ %n tool changes</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ChatReferences</name>
+    <message numerus="yes">
+        <source>The PDF file has no page %1; it has %n page(s).</source>
+        <translation>
+            <numerusform>The PDF file has no page %1; it has %n page.</numerusform>
+            <numerusform>The PDF file has no page %1; it has %n pages.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>ComponentForm</name>
     <message numerus="yes">
         <source>All %n occurrences</source>
         <translation>
             <numerusform>All %n occurrences</numerusform>
             <numerusform>All %n occurrences</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>DiscardHistory</name>
+    <message numerus="yes">
+        <source>%n feature(s)</source>
+        <translation>
+            <numerusform>%n feature</numerusform>
+            <numerusform>%n features</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n sketch(es)</source>
+        <translation>
+            <numerusform>%n sketch</numerusform>
+            <numerusform>%n sketches</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n construction plane(s), axis/axes or point(s)</source>
+        <translation>
+            <numerusform>%n construction plane, axis or point</numerusform>
+            <numerusform>%n construction planes, axes or points</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n joint(s) or other assembly feature(s)</source>
+        <translation>
+            <numerusform>%n joint or other assembly feature</numerusform>
+            <numerusform>%n joints or other assembly features</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n placed component(s) go; their bodies stay where they are.</source>
+        <translation>
+            <numerusform>%n placed component goes; its bodies stay where they are.</numerusform>
+            <numerusform>%n placed components go; their bodies stay where they are.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n of them suppressed: that work will be lost.</source>
+        <translation>
+            <numerusform>%n of them is suppressed: that work will be lost.</numerusform>
+            <numerusform>%n of them are suppressed: that work will be lost.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n of them after the timeline marker: that work will be lost.</source>
+        <translation>
+            <numerusform>%n of them is after the timeline marker: that work will be lost.</numerusform>
+            <numerusform>%n of them are after the timeline marker: that work will be lost.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n body(s) will be kept without history.</source>
+        <translation>
+            <numerusform>%n body will be kept without history.</numerusform>
+            <numerusform>%n bodies will be kept without history.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n body(s) without history already stay as they are.</source>
+        <translation>
+            <numerusform>%n body without history already stays as it is.</numerusform>
+            <numerusform>%n bodies without history already stay as they are.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n sheet metal body(s) keep the features their flat patterns are built from.</source>
+        <translation>
+            <numerusform>%n sheet metal body keeps the features its flat pattern is built from.</numerusform>
+            <numerusform>%n sheet metal bodies keep the features their flat patterns are built from.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n BUILD part(s) keep the features that make them.</source>
+        <translation>
+            <numerusform>%n BUILD part keeps the features that make it.</numerusform>
+            <numerusform>%n BUILD parts keep the features that make them.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n linked, library, BUILD or sheet metal component(s) stay placed where they are.</source>
+        <translation>
+            <numerusform>%n linked, library, BUILD or sheet metal component stays placed where it is.</numerusform>
+            <numerusform>%n linked, library, BUILD or sheet metal components stay placed where they are.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>DrawingStaleView</name>
+    <message numerus="yes">
+        <source>%n body(s) not shown</source>
+        <translation>
+            <numerusform>%n body not shown</numerusform>
+            <numerusform>%n bodies not shown</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n recorded body(s) gone</source>
+        <translation>
+            <numerusform>%n recorded body gone</numerusform>
+            <numerusform>%n recorded bodies gone</numerusform>
         </translation>
     </message>
 </context>
@@ -468,6 +592,104 @@
             <numerusform>%1 in %n regions</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%n portion(s)</source>
+        <translation>
+            <numerusform>%n portion</numerusform>
+            <numerusform>%n portions</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Under the limit: %n portion(s)</source>
+        <translation>
+            <numerusform>Under the limit: %n portion</numerusform>
+            <numerusform>Under the limit: %n portions</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n line(s)</source>
+        <translation>
+            <numerusform>%n line</numerusform>
+            <numerusform>%n lines</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n arc(s)</source>
+        <translation>
+            <numerusform>%n arc</numerusform>
+            <numerusform>%n arcs</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n circle(s)</source>
+        <translation>
+            <numerusform>%n circle</numerusform>
+            <numerusform>%n circles</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n spline(s)</source>
+        <translation>
+            <numerusform>%n spline</numerusform>
+            <numerusform>%n splines</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n closed outline(s)</source>
+        <translation>
+            <numerusform>%n closed outline</numerusform>
+            <numerusform>%n closed outlines</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n small piece(s) left out</source>
+        <translation>
+            <numerusform>%n small piece left out</numerusform>
+            <numerusform>%n small pieces left out</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>1 face, %n point(s)</source>
+        <translation>
+            <numerusform>1 face, %n point</numerusform>
+            <numerusform>1 face, %n points</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>OK adds a fillet to each of the %n bodies, a Timeline feature each.</source>
+        <translation>
+            <numerusform>OK adds a fillet to the %n body, a Timeline feature.</numerusform>
+            <numerusform>OK adds a fillet to each of the %n bodies, a Timeline feature each.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>OK adds a chamfer to each of the %n bodies, a Timeline feature each.</source>
+        <translation>
+            <numerusform>OK adds a chamfer to the %n body, a Timeline feature.</numerusform>
+            <numerusform>OK adds a chamfer to each of the %n bodies, a Timeline feature each.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n cells chosen: %1</source>
+        <translation>
+            <numerusform>%n cell chosen: %1</numerusform>
+            <numerusform>%n cells chosen: %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n places chosen, each %2 × %3 cells: %1</source>
+        <translation>
+            <numerusform>%n place chosen, each %2 × %3 cells: %1</numerusform>
+            <numerusform>%n places chosen, each %2 × %3 cells: %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Placed %n × %1 on the chosen cells of %2.</source>
+        <translation>
+            <numerusform>Placed %n × %1 on the chosen cells of %2.</numerusform>
+            <numerusform>Placed %n × %1 on the chosen cells of %2.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>RenderReadyCheck</name>
@@ -839,6 +1061,13 @@
         </translation>
     </message>
     <message numerus="yes">
+        <source>%1: keeps %2; %n sketch(es) project in it</source>
+        <translation>
+            <numerusform>%1: keeps %2; %n sketch projects in it</numerusform>
+            <numerusform>%1: keeps %2; %n sketches project in it</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>Flat Pattern of %1: %2 mm2, %n bend(s); the light bulb shows it flat</source>
         <translation>
             <numerusform>Flat Pattern of %1: %2 mm2, %n bend; the light bulb shows it flat</numerusform>
@@ -1014,6 +1243,86 @@
     </message>
 </context>
 <context>
+    <name>mitcad::CamToolLibraryDialog</name>
+    <message numerus="yes">
+        <source>%n tool(s)</source>
+        <translation>
+            <numerusform>%n tool</numerusform>
+            <numerusform>%n tools</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete the standard library %1 and its %n tool(s)? Tool cribs that took tools from it keep them, marked “Library tool gone”.</source>
+        <translation>
+            <numerusform>Delete the standard library %1 and its %n tool? Tool cribs that took tools from it keep them, marked “Library tool gone”.</numerusform>
+            <numerusform>Delete the standard library %1 and its %n tools? Tool cribs that took tools from it keep them, marked “Library tool gone”.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Duplicated %n tool(s).</source>
+        <translation>
+            <numerusform>Duplicated %n tool.</numerusform>
+            <numerusform>Duplicated %n tools.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Deleted %n tool(s) from the library.</source>
+        <translation>
+            <numerusform>Deleted %n tool from the library.</numerusform>
+            <numerusform>Deleted %n tools from the library.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Copied %n tool(s): choose a machine under This Design and Paste (Ctrl+V).</source>
+        <translation>
+            <numerusform>Copied %n tool: choose a machine under This Design and Paste (Ctrl+V).</numerusform>
+            <numerusform>Copied %n tools: choose a machine under This Design and Paste (Ctrl+V).</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removed %n tool(s) from the crib.</source>
+        <translation>
+            <numerusform>Removed %n tool from the crib.</numerusform>
+            <numerusform>Removed %n tools from the crib.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Made %n library tool(s) from your machines&apos; tools</source>
+        <translation>
+            <numerusform>Made %n library tool from your machines&apos; tools</numerusform>
+            <numerusform>Made %n library tools from your machines&apos; tools</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>linked %n machine tool(s) to them</source>
+        <translation>
+            <numerusform>linked %n machine tool to them</numerusform>
+            <numerusform>linked %n machine tools to them</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Not read (%n):</source>
+        <translation>
+            <numerusform>Not read (%n):</numerusform>
+            <numerusform>Not read (%n):</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Add %n tool(s) of %1 to %2?</source>
+        <translation>
+            <numerusform>Add %n tool of %1 to %2?</numerusform>
+            <numerusform>Add %n tools of %1 to %2?</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Imported %n tool(s) from %1 into %2.</source>
+        <translation>
+            <numerusform>Imported %n tool from %1 into %2.</numerusform>
+            <numerusform>Imported %n tools from %1 into %2.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>mitcad::CloudController</name>
     <message numerus="yes">
         <source>Signed out: %n saves wait</source>
@@ -1133,6 +1442,16 @@
         <translation>
             <numerusform>%1; %n source could not be fetched</numerusform>
             <numerusform>%1; %n sources could not be fetched</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>mitcad::LibraryBrowser</name>
+    <message numerus="yes">
+        <source>&lt;p&gt;&lt;b&gt;Sizes:&lt;/b&gt; %n row(s) to choose from&lt;/p&gt;</source>
+        <translation>
+            <numerusform>&lt;p&gt;&lt;b&gt;Sizes:&lt;/b&gt; %n row to choose from&lt;/p&gt;</numerusform>
+            <numerusform>&lt;p&gt;&lt;b&gt;Sizes:&lt;/b&gt; %n rows to choose from&lt;/p&gt;</numerusform>
         </translation>
     </message>
 </context>
@@ -1307,6 +1626,13 @@ What is not sent within %n seconds is sent the next time the project opens.</num
         </translation>
     </message>
     <message numerus="yes">
+        <source>%n curve(s)</source>
+        <translation>
+            <numerusform>%n curve</numerusform>
+            <numerusform>%n curves</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>%n body(ies)</source>
         <translation>
             <numerusform>%n body</numerusform>
@@ -1474,6 +1800,79 @@ What is not sent within %n seconds is sent the next time the project opens.</num
             <numerusform>Exported %n files of the drawing pack to %1.</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%n surface or mesh body(s) left out: only solid bodies go into the single body.</source>
+        <translation>
+            <numerusform>%n surface or mesh body left out: only solid bodies go into the single body.</numerusform>
+            <numerusform>%n surface or mesh bodies left out: only solid bodies go into the single body.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>and %n more</source>
+        <translation>
+            <numerusform>and %n more</numerusform>
+            <numerusform>and %n more</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Updating leaves %n item(s) broken: they use geometry that is no longer in the linked design.</source>
+        <translation>
+            <numerusform>Updating leaves %n item broken: it uses geometry that is no longer in the linked design.</numerusform>
+            <numerusform>Updating leaves %n items broken: they use geometry that is no longer in the linked design.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n sheet(s) used, each with a setup of its own; parts nested: %1.</source>
+        <translation>
+            <numerusform>%n sheet used, with a setup of its own; parts nested: %1.</numerusform>
+            <numerusform>%n sheets used, each with a setup of its own; parts nested: %1.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n sheet(s) used; parts nested: %1. Not nested:
+%2</source>
+        <translation>
+            <numerusform>%n sheet used; parts nested: %1. Not nested:
+%2</numerusform>
+            <numerusform>%n sheets used; parts nested: %1. Not nested:
+%2</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Exported %n sheet(s) of %1 to %2.</source>
+        <translation>
+            <numerusform>Exported %n sheet of %1 to %2.</numerusform>
+            <numerusform>Exported %n sheets of %1 to %2.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1: %n operation(s)</source>
+        <translation>
+            <numerusform>%1: %n operation</numerusform>
+            <numerusform>%1: %n operations</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n earlier operation(s) of %1 left out: they are not cut here.</source>
+        <translation>
+            <numerusform>%n earlier operation of %1 left out: it is not cut here.</numerusform>
+            <numerusform>%n earlier operations of %1 left out: they are not cut here.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>The stock as the %n earlier operation(s) of %1 left out leave it, as Post Process takes it.</source>
+        <translation>
+            <numerusform>The stock as the %n earlier operation of %1 left out leaves it, as Post Process takes it.</numerusform>
+            <numerusform>The stock as the %n earlier operations of %1 left out leave it, as Post Process takes it.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>The simulation found %n problem(s), marked red on Simulate&apos;s time slider. The first: %1</source>
+        <translation>
+            <numerusform>The simulation found %n problem, marked red on Simulate&apos;s time slider. The first: %1</numerusform>
+            <numerusform>The simulation found %n problems, marked red on Simulate&apos;s time slider. The first: %1</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>mitcad::MaterialsPanel</name>
@@ -1493,6 +1892,16 @@ What is not sent within %n seconds is sent the next time the project opens.</num
     </message>
 </context>
 <context>
+    <name>mitcad::MotionStudyDialog</name>
+    <message numerus="yes">
+        <source>Key added at step %1: this motion has %n key(s), all listed in its row.</source>
+        <translation>
+            <numerusform>Key added at step %1: this motion has %n key, all listed in its row.</numerusform>
+            <numerusform>Key added at step %1: this motion has %n keys, all listed in its row.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>mitcad::ParametersDialog</name>
     <message numerus="yes">
         <source>Exported %n parameter(s) to %1.</source>
@@ -1506,6 +1915,58 @@ What is not sent within %n seconds is sent the next time the project opens.</num
         <translation>
             <numerusform>Delete the group %1? Its %n parameter moves up a level, to %2; no parameter is deleted.</numerusform>
             <numerusform>Delete the group %1? Its %n parameters move up a level, to %2; no parameter is deleted.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>mitcad::PolicyDialog</name>
+    <message numerus="yes">
+        <source>%n component(s) placed directly in it</source>
+        <translation>
+            <numerusform>%n component placed directly in it</numerusform>
+            <numerusform>%n components placed directly in it</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n sketch(es) of its own</source>
+        <translation>
+            <numerusform>%n sketch of its own</numerusform>
+            <numerusform>%n sketches of its own</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n modeling feature(s) of its own</source>
+        <translation>
+            <numerusform>%n modeling feature of its own</numerusform>
+            <numerusform>%n modeling features of its own</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n sketch(es) attached to other components</source>
+        <translation>
+            <numerusform>%n sketch attached to other components</numerusform>
+            <numerusform>%n sketches attached to other components</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n sketch(es) of other components attached to it</source>
+        <translation>
+            <numerusform>%n sketch of other components attached to it</numerusform>
+            <numerusform>%n sketches of other components attached to it</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n link(s) to other components&apos; geometry</source>
+        <translation>
+            <numerusform>%n link to other components&apos; geometry</numerusform>
+            <numerusform>%n links to other components&apos; geometry</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n link(s) from other components to its geometry</source>
+        <translation>
+            <numerusform>%n link from other components to its geometry</numerusform>
+            <numerusform>%n links from other components to its geometry</numerusform>
         </translation>
     </message>
 </context>
@@ -1825,10 +2286,24 @@ What is not sent within %n seconds is sent the next time the project opens.</num
 <context>
     <name>mitcad::agent::ChatController</name>
     <message numerus="yes">
-        <source>%n waiting message(s) were not sent.</source>
+        <source>%n selected</source>
         <translation>
-            <numerusform>%n waiting message was not sent.</numerusform>
-            <numerusform>%n waiting messages were not sent.</numerusform>
+            <numerusform>%n selected</numerusform>
+            <numerusform>%n selected</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n open comment(s)</source>
+        <translation>
+            <numerusform>%n open comment</numerusform>
+            <numerusform>%n open comments</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n attached picture(s)</source>
+        <translation>
+            <numerusform>%n attached picture</numerusform>
+            <numerusform>%n attached pictures</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -1853,6 +2328,34 @@ What is not sent within %n seconds is sent the next time the project opens.</num
         <translation>
             <numerusform>%1 takes no pictures: the %n attached picture would not reach it.</numerusform>
             <numerusform>%1 takes no pictures: the %n attached pictures would not reach it.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>A message may carry at most %n picture(s).</source>
+        <translation>
+            <numerusform>A message may carry at most %n picture.</numerusform>
+            <numerusform>A message may carry at most %n pictures.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>The PDF file has %n page(s). Pages to attach, such as 1, 3-5:</source>
+        <translation>
+            <numerusform>The PDF file has %n page. Pages to attach, such as 1, 3-5:</numerusform>
+            <numerusform>The PDF file has %n pages. Pages to attach, such as 1, 3-5:</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>The PDF file has no page %1; it has %n page(s).</source>
+        <translation>
+            <numerusform>The PDF file has no page %1; it has %n page.</numerusform>
+            <numerusform>The PDF file has no page %1; it has %n pages.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>The message has room for %n more picture(s): choose fewer pages.</source>
+        <translation>
+            <numerusform>The message has room for %n more picture: choose fewer pages.</numerusform>
+            <numerusform>The message has room for %n more pictures: choose fewer pages.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -1894,10 +2397,31 @@ What is not sent within %n seconds is sent the next time the project opens.</num
 <context>
     <name>mitcad::build::BuildListsDialog</name>
     <message numerus="yes">
-        <source>%n weld(s): %1 mm long, %2 kg of filler</source>
+        <source>%n weld(s): %1 long, %2 of filler</source>
         <translation>
-            <numerusform>%n weld: %1 mm long, %2 kg of filler</numerusform>
-            <numerusform>%n welds: %1 mm long, %2 kg of filler</numerusform>
+            <numerusform>%n weld: %1 long, %2 of filler</numerusform>
+            <numerusform>%n welds: %1 long, %2 of filler</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>This row combines %n part(s): turn off Group identical parts to set them one by one</source>
+        <translation>
+            <numerusform>This row combines %n part: turn off Group identical parts to set them one by one</numerusform>
+            <numerusform>This row combines %n parts: turn off Group identical parts to set them one by one</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n part number(s) assigned.</source>
+        <translation>
+            <numerusform>%n part number assigned.</numerusform>
+            <numerusform>%n part numbers assigned.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1: %n sheet(s), one for each part</source>
+        <translation>
+            <numerusform>%1: %n sheet, one for each part</numerusform>
+            <numerusform>%1: %n sheets, one for each part</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -1922,6 +2446,48 @@ What is not sent within %n seconds is sent the next time the project opens.</num
         <translation>
             <numerusform>%1 (%n time)</numerusform>
             <numerusform>%1 (%n times)</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n view(s) out of date</source>
+        <translation>
+            <numerusform>%n view out of date</numerusform>
+            <numerusform>%n views out of date</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Added %n balloon(s).</source>
+        <translation>
+            <numerusform>Added %n balloon.</numerusform>
+            <numerusform>Added %n balloons.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>No balloon for %n item(s) without a straight edge in the view: %1.</source>
+        <translation>
+            <numerusform>No balloon for %n item without a straight edge in the view: %1.</numerusform>
+            <numerusform>No balloons for %n items without a straight edge in the view: %1.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>No balloon for %n item(s) whose balloon would show the number of another Bill of Materials on this view: %1.</source>
+        <translation>
+            <numerusform>No balloon for %n item whose balloon would show the number of another Bill of Materials on this view: %1.</numerusform>
+            <numerusform>No balloons for %n items whose balloons would show the number of another Bill of Materials on this view: %1.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>No room for the balloon of %n item(s): %1.</source>
+        <translation>
+            <numerusform>No room for the balloon of %n item: %1.</numerusform>
+            <numerusform>No room for the balloons of %n items: %1.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Copied %n item(s)</source>
+        <translation>
+            <numerusform>Copied %n item</numerusform>
+            <numerusform>Copied %n items</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -1969,6 +2535,13 @@ What is not sent within %n seconds is sent the next time the project opens.</num
             <numerusform>%1: %n sheets</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%1: %n view(s) out of date</source>
+        <translation>
+            <numerusform>%1: %n view out of date</numerusform>
+            <numerusform>%1: %n views out of date</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>mitcad::mcp::AgentIndicator</name>
@@ -2001,6 +2574,44 @@ What is not sent within %n seconds is sent the next time the project opens.</num
         <translation>
             <numerusform>%n MitCad window is open</numerusform>
             <numerusform>%n MitCad windows are open</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>mitcad::moving</name>
+    <message numerus="yes">
+        <source>%1 with its %n folders is one project: one license, one history, one card in the gallery</source>
+        <translation>
+            <numerusform>%1 with its %n folder is one project: one license, one history, one card in the gallery</numerusform>
+            <numerusform>%1 with its %n folders is one project: one license, one history, one card in the gallery</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>A folder %1 with one project for each of its %n top-level folders</source>
+        <translation>
+            <numerusform>A folder %1 with one project for its %n top-level folder</numerusform>
+            <numerusform>A folder %1 with one project for each of its %n top-level folders</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1: %n designs</source>
+        <translation>
+            <numerusform>%1: %n design</numerusform>
+            <numerusform>%1: %n designs</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>and %n more projects</source>
+        <translation>
+            <numerusform>and %n more project</numerusform>
+            <numerusform>and %n more projects</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>“%1” is in MitCad Cloud as a folder with %n projects.</source>
+        <translation>
+            <numerusform>“%1” is in MitCad Cloud as a folder with %n project.</numerusform>
+            <numerusform>“%1” is in MitCad Cloud as a folder with %n projects.</numerusform>
         </translation>
     </message>
 </context>
@@ -2042,6 +2653,23 @@ What is not sent within %n seconds is sent the next time the project opens.</num
         <translation>
             <numerusform>Reported %n time in all.</numerusform>
             <numerusform>Reported %n times in all.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>mitcad::sketch::PaletteWarnings</name>
+    <message numerus="yes">
+        <source>Shows this sketch&apos;s %n warning(s) as a warning again</source>
+        <translation>
+            <numerusform>Shows this sketch&apos;s %n warning as a warning again</numerusform>
+            <numerusform>Shows this sketch&apos;s %n warnings as a warning again</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Marks this sketch&apos;s %n warning(s) as seen until they change</source>
+        <translation>
+            <numerusform>Marks this sketch&apos;s %n warning as seen until it changes</numerusform>
+            <numerusform>Marks this sketch&apos;s %n warnings as seen until they change</numerusform>
         </translation>
     </message>
 </context>
@@ -2104,6 +2732,27 @@ What is not sent within %n seconds is sent the next time the project opens.</num
         <translation>
             <numerusform>%n point</numerusform>
             <numerusform>%n points</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Selected %n profile curve(s) that are not fully constrained; the sketch&apos;s constraints conflict, so others may not be fully constrained either.</source>
+        <translation>
+            <numerusform>Selected %n profile curve that is not fully constrained; the sketch&apos;s constraints conflict, so others may not be fully constrained either.</numerusform>
+            <numerusform>Selected %n profile curves that are not fully constrained; the sketch&apos;s constraints conflict, so others may not be fully constrained either.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Selected %n profile curve(s) that are not fully constrained; the sketch did not solve, so others may not be fully constrained either.</source>
+        <translation>
+            <numerusform>Selected %n profile curve that is not fully constrained; the sketch did not solve, so others may not be fully constrained either.</numerusform>
+            <numerusform>Selected %n profile curves that are not fully constrained; the sketch did not solve, so others may not be fully constrained either.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Selected %n profile curve(s) that are not fully constrained.</source>
+        <translation>
+            <numerusform>Selected %n profile curve that is not fully constrained.</numerusform>
+            <numerusform>Selected %n profile curves that are not fully constrained.</numerusform>
         </translation>
     </message>
 </context>

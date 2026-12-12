@@ -15,7 +15,10 @@ namespace {
 // Fields that refer to entities, in the order constraints and dimensions
 // list their entities.
 const char* const kRefFields[] = {"point", "entity", "line", "curve", "arc",
-                                  "ellipse", "a", "b", "axis", "circle"};
+                                  "ellipse", "a", "b", "axis", "circle",
+                                  // A spline's tangent handle and what a
+                                  // handle relation refers to (mitcad#3619).
+                                  "handle", "to"};
 
 V2 v2(const QJsonValue& value) {
   const QJsonArray xy = value.toArray();
@@ -36,7 +39,12 @@ QStringList refsOf(const QJsonObject& object) {
     const QJsonValue value = object.value(QLatin1String(field));
     if (value.isString()) {
       const QString text = value.toString();
-      if (text.size() > 1 && (text.startsWith(QLatin1Char('p')) || text.startsWith(QLatin1Char('c')))) {
+      // A tangent handle (`c4:p3:after`, mitcad#3619) names its spline and
+      // its fit point.
+      const QStringList handle = text.split(QLatin1Char(':'));
+      if (handle.size() == 3 && (handle[2] == QStringLiteral("after") || handle[2] == QStringLiteral("before"))) {
+        refs << handle[0] << handle[1];
+      } else if (text.size() > 1 && (text.startsWith(QLatin1Char('p')) || text.startsWith(QLatin1Char('c')))) {
         refs << text;
       }
     }
@@ -115,6 +123,10 @@ bool SketchModel::load(const QJsonObject& sketch) {
     }
     warningEntities.push_back(ids);
   }
+  // The feature's own warnings and their acknowledgement (mitcad#3956).
+  featureWarnings = std::clamp(sketch.value(QStringLiteral("feature_warnings")).toInt(), 0,
+                               static_cast<int>(warnings.size()));
+  warningsAcknowledged = featureWarnings > 0 && flag(sketch, "warnings_acknowledged");
   staleProjections = false;
   projectAgain = false;
   projections.clear();
@@ -146,11 +158,17 @@ bool SketchModel::load(const QJsonObject& sketch) {
       projection.source = entity.value(QStringLiteral("sketch")).toString() + QLatin1Char('/') + id;
     } else {
       projection.source = source.toString();
+      projection.topo = source.isString();
     }
     projection.body = p.value(QStringLiteral("body")).toString();
     projection.linked = p.value(QStringLiteral("link")).isObject();
     projection.occurrence =
         p.value(QStringLiteral("link")).toObject().value(QStringLiteral("source")).toString();
+    // The saved Position it is seen in (mitcad#3395, mitcad#3705).
+    const QJsonValue position = p.value(QStringLiteral("link")).toObject().value(QStringLiteral("position"));
+    if (position.isDouble()) {
+      projection.position = QString::number(position.toInt());
+    }
     for (const QJsonValue& id : p.value(QStringLiteral("entities")).toArray()) {
       projection.entities << id.toString();
     }
@@ -179,6 +197,14 @@ bool SketchModel::load(const QJsonObject& sketch) {
   for (const QJsonValue& value : sketch.value(QStringLiteral("assembly_projections")).toArray()) {
     for (const QJsonValue& id : value.toObject().value(QStringLiteral("entities")).toArray()) {
       assemblyLinked << id.toString();
+    }
+  }
+  // Project results with Projection Link off, their sources remembered
+  // (mitcad#3836).
+  unlinkedProjected.clear();
+  for (const QJsonValue& value : sketch.value(QStringLiteral("unlinked_projections")).toArray()) {
+    for (const QJsonValue& id : value.toObject().value(QStringLiteral("entities")).toArray()) {
+      unlinkedProjected << id.toString();
     }
   }
   offsetPointAliases.clear();
@@ -356,6 +382,10 @@ bool SketchModel::load(const QJsonObject& sketch) {
     d.comment = k.value(QStringLiteral("comment")).toString();
     d.limited = k.value(QStringLiteral("limited")).toString();
     d.limitMessage = k.value(QStringLiteral("limit_message")).toString();
+    // One label per offset distance (mitcad#3468).
+    const QJsonObject offsetLabel = k.value(QStringLiteral("offset_label")).toObject();
+    d.offsetLabel = offsetLabel.value(QStringLiteral("offset")).toString();
+    d.offsetRank = offsetLabel.value(QStringLiteral("rank")).toInt();
     d.measured = number(k, "measured");
     d.signedOffset = flag(k, "signed");
     if (k.value(QStringLiteral("text")).isArray()) {
@@ -465,6 +495,23 @@ bool SketchModel::load(const QJsonObject& sketch) {
     };
     p.direction = directionOf("direction").value_or(V2{1.0, 0.0});
     p.direction2 = directionOf("direction2");
+    // The guide and the size increment (mitcad#3525).
+    const QJsonObject guide = k.value(QStringLiteral("guide")).toObject();
+    p.guideCurve = guide.value(QStringLiteral("curve")).toString();
+    p.guidePoint = guide.value(QStringLiteral("point")).toString();
+    p.sizeDimension = k.value(QStringLiteral("size_increment")).toObject().value(QStringLiteral("dimension")).toString();
+    // The Distance Types and the Minimum Gaps (mitcad#3957): the gaps'
+    // values follow the spacings and the size increment's step.
+    const QJsonArray distanceTypes = k.value(QStringLiteral("distance_type")).toArray();
+    if (distanceTypes.size() == 2) {
+      p.distanceType1 = distanceTypes.at(0).toString(QStringLiteral("spacing"));
+      p.distanceType2 = distanceTypes.at(1).toString(QStringLiteral("spacing"));
+    }
+    if (k.contains(QStringLiteral("gap"))) {
+      const int at = p.sizeDimension.isEmpty() ? 2 : 3;
+      p.gap1 = p.values.value(at);
+      p.gap2 = p.values.value(at + 1);
+    }
     for (const QJsonValue& c : k.value(QStringLiteral("copies")).toArray()) {
       const QJsonObject map = c.toObject().value(QStringLiteral("entities")).toObject();
       for (auto it = map.begin(); it != map.end(); ++it) {
@@ -635,6 +682,12 @@ bool SketchModel::followsSource(const QString& id) const {
                      [&id](const ProjectionData& p) { return p.entities.contains(id); });
 }
 
+bool SketchModel::linkSwitchable(const QString& id) const {
+  return std::any_of(projections.cbegin(), projections.cend(), [&id](const ProjectionData& p) {
+    return !p.section && !p.automatic && p.position.isEmpty() && p.entities.contains(id);
+  });
+}
+
 const EquationData* SketchModel::equationOf(const QString& curve) const {
   for (const EquationData& e : equations) {
     if (e.curve == curve) {
@@ -679,9 +732,36 @@ QString SketchModel::midpointCurve(const QString& id) const {
   if (!id.endsWith(suffix)) {
     return {};
   }
-  const QString name = id.left(id.size() - suffix.size());
-  const CurveData* c = curve(name);
-  return c != nullptr && (c->isLine() || c->isArc()) ? name : QString();
+  const QString base = id.left(id.size() - suffix.size());
+  const CurveData* c = curve(base);
+  return c != nullptr && (c->isLine() || c->isArc()) ? base : QString();
+}
+
+QString SketchModel::handleId(const QString& curve, const QString& point, bool after) {
+  return QStringLiteral("%1:%2:%3").arg(curve, point, after ? QStringLiteral("after") : QStringLiteral("before"));
+}
+
+std::optional<SketchModel::HandlePick> SketchModel::handle(const QString& id) const {
+  const QStringList parts = id.split(QLatin1Char(':'));
+  if (parts.size() != 3 || (parts[2] != QStringLiteral("after") && parts[2] != QStringLiteral("before"))) {
+    return std::nullopt;
+  }
+  const CurveData* c = curve(parts[0]);
+  if (c == nullptr || c->type != QStringLiteral("fitted_spline") || equationOf(c->id) != nullptr) {
+    return std::nullopt;
+  }
+  const bool after = parts[2] == QStringLiteral("after");
+  for (const SplineHandle& h : c->handles) {
+    if (h.point != parts[1]) {
+      continue;
+    }
+    const std::optional<V2>& tip = after ? h.after : h.before;
+    if (!tip) {
+      return std::nullopt;
+    }
+    return HandlePick{c->id, h.point, after, h.at, *tip};
+  }
+  return std::nullopt;
 }
 
 QStringList SketchModel::curvesAt(const QString& point, bool centers) const {

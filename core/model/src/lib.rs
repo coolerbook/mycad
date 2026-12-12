@@ -249,10 +249,10 @@ pub mod reorient;
 pub use document::ReorientReport;
 // Mount frames of any part and placing a part by one (mitcad#525).
 pub use document::{
-    GridPlace, Inserted, MountAt, MountFrame, MountInput, MountOptions, MountPlan, MountPreview,
-    MountSource,
+    EdgePlace, GridPlace, GridZones, Inserted, MountAt, MountFrame, MountInput, MountOptions,
+    MountPlan, MountPreview, MountSource,
 };
-pub use features::joint::{MountKind, MountSpec, MountValue};
+pub use features::joint::{MountKind, MountSpec, MountText, MountValue};
 // Extrude: a planar body face as the profile (mitcad#535).
 pub use kernel::FaceExtrudeSpec;
 // Revolve: a planar body face as the profile (mitcad#539).
@@ -356,9 +356,9 @@ pub use document::{SUMMARY_KEYS, SUMMARY_SET};
 pub use file::{DesignStatistics, SaveStamp};
 // Comments pinned to the model for an AI agent (mitcad#1119).
 pub use document::{
-    AttachmentSource, COMMENT_USER, Comment, CommentAttachment, CommentFound, CommentReply,
-    CommentSketchItem, CommentStatus, CommentTarget, CommentTargetKind, MAX_COMMENT_IMAGE,
-    attachment_number, comment_number,
+    AttachmentSource, COMMENT_USER, Comment, CommentAttachment, CommentEdit, CommentEdited,
+    CommentFound, CommentReply, CommentSketchItem, CommentStatus, CommentTarget, CommentTargetKind,
+    MAX_COMMENT_IMAGE, attachment_number, comment_number,
 };
 
 // Read-only BOM grouping (mitcad#1176).
@@ -386,7 +386,7 @@ pub use document::{REPEATED_PARTS_TOLERANCE, RepeatedPart, RepeatedParts};
 // rows' part numbers (mitcad#950).
 pub mod supplier_shops;
 // Linked designs' files: which changed, and read again (mitcad#1416).
-pub use document::{BoardLayersLeftOut, LinkState, LinksUpdated};
+pub use document::{BoardLayersLeftOut, BrokenByLink, LinkState, LinksUpdated};
 // Preview images of the design without a GPU or a display, the MCP tool
 // model_render (mitcad#1486).
 pub mod preview;
@@ -478,7 +478,7 @@ pub use document::{MAX_SECTIONS, MeshSectionRequest, MeshSections, SectionTarget
 // (mitcad#2131).
 pub mod assembly_cut;
 // Linked parts of a design (mitcad#2130).
-pub use document::{LinkPartNode, LinkPartsInput, LinkPartsSet, LinkPartsTree};
+pub use document::{LinkPartNode, LinkPartRow, LinkPartsInput, LinkPartsSet, LinkPartsTree};
 // Groups of user parameters, nested by path (mitcad#2180).
 pub mod parameter_groups;
 // Selection sets: named links to bodies, occurrences and features
@@ -511,7 +511,7 @@ pub use document::{
 };
 // The drawing book: drawings of the design and of its linked designs
 // printed as one job (mitcad#2448).
-pub use document::{BookDrawing, BookEntry, BookSource, DrawingBook, SourceDrawing};
+pub use document::{BookDrawing, BookEntry, BookSource, DrawingBook, SourceDrawing, SourceView};
 // Construction sets: named Browser groups of a component that collect new
 // sketches, construction geometry and surface bodies while active
 // (mitcad#2514).
@@ -551,6 +551,7 @@ pub use document::{
 // Replace Component (mitcad#2640).
 pub use document::{
     ReplaceMatch, ReplaceOptions, ReplaceWith, ReplacedComponent, ReplacedReference,
+    is_import_replacement_path,
 };
 // Interference checks kept in the document (mitcad#2664).
 pub use document::{InterferenceAnalysis, InterferenceBody};
@@ -598,3 +599,39 @@ pub use document::{ContourRequest, ContoursMade, TerrainRequest, TerrainVolume};
 pub use document::{FieldProblem, FormEditor, PropertyForm, PropertyFormField};
 // How the design shows lengths (mitcad#3252).
 pub use document::LengthDisplay;
+// Save as Single Body (mitcad#3421).
+pub use document::{SavedSingleBody, SingleBodyPlan};
+// Which features hide a shown sketch when they start to use it: the
+// user's preference (mitcad#2393, mitcad#3414).
+pub use document::UsedSketchHiding;
+// A feature's direct references to other components' geometry, for the
+// Browser's markers on both ends (mitcad#3288).
+pub mod geometry_links;
+pub use geometry_links::GeometryLink;
+// Curvature Comb kept in the document (mitcad#3636).
+pub use document::{CombPick, CurvatureCombAnalysis, check_comb_limit, check_comb_settings};
+// Assembly Pose: occurrences posed for the session apart from the design
+// (mitcad#3494).
+pub mod assembly_pose;
+// How a design's sketch readouts show numbers, the starting display of a
+// new design and a change of a design's (mitcad#3618).
+pub use document::{SketchDisplay, SketchDisplayChange};
+// Positions of an assembly: saved states of its joints and parameters that
+// references see it in (mitcad#3395).
+pub mod assembly_positions;
+// Discard History, with Flatten (mitcad#3720).
+pub use document::{DiscardHistoryOptions, DiscardHistoryPlan};
+// Component and body names given by text formulas (mitcad#3861).
+pub use document::{NameFormula, NameFormulas};
+// Symmetry Check kept in the document (mitcad#3867).
+pub use document::{
+    DEFAULT_SYMMETRY_TOLERANCE, MIN_SYMMETRY_TOLERANCE, SymmetryAnalysis, SymmetryPlane,
+    SymmetryPlaneMode, check_symmetry_tolerance,
+};
+// Clone Body and a body's own timeline (mitcad#3834).
+pub use document::{BodyTimeline, ClonedBody};
+// What the component that holds a joint's picks allows: a linked holder,
+// Flexible placements between it and the active component (mitcad#4005).
+pub use document::{FlexRoute, HolderReach, linked_owner};
+// Copy and Paste of bodies between designs (mitcad#4094).
+pub use document::{CopiedBodies, CopiedBody, PastedBodies};

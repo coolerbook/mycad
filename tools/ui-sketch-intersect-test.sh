@@ -7,8 +7,9 @@
 #   - A 40 x 25 block 20 high, from (-20, -10), and a sketch on XZ, which
 #     cuts it through (mitcad-cli builds them).
 #   - Sketch2 edited; Intersect (the command search) takes Body1 picked in
-#     the browser: the preview shows the section, OK keeps it, linked
-#     (Projection Link is on by default).
+#     the browser: its section goes into the sketch at once (mitcad#4128),
+#     linked (Preferences › Sketch links it by default); Enter closes
+#     Intersect, keeping it.
 #   - Extrude1 edited to 30: the section follows the block. Sketch2 has
 #     no warning about it, its corner is at the new top (a drag there finds
 #     the fixed, projected point), and nothing is left at the old top.
@@ -25,10 +26,9 @@
 #     other sketches' curves and points, Sketch1 is drawn (Sketch2's
 #     projection does not hide it, mitcad#2045), Sketch1 picked in the
 #     browser goes in whole (in the view the circle is seen edge on), and
-#     OK gives two fixed points where
-#     its circle crosses XZ, at x = 25 and 35 (its line and other circle
-#     do not cross it). The saved design has them as one linked section of
-#     the circle.
+#     gives at once two fixed points where its circle crosses XZ, at
+#     x = 25 and 35 (its line and other circle do not cross it). The saved
+#     design has them as one linked section of the circle.
 #
 # Runs headless on Xvfb (see ui-test-lib.sh).
 # Usage: tools/ui-sketch-intersect-test.sh
@@ -93,11 +93,12 @@ ui_sync
 ui_expect_log "Browser Root/Bodies/Body1 at" "Body1 in the browser"
 ui_step "pick Body1 in the browser"      ui_click_logged "Browser Root/Bodies/Body1"
 ui_expect_new "Intersect Geometry: 1 body" "the body went to Intersect"
-ui_expect_new "Preview Intersect: ok" "the section previewed"
+# Each pick goes into the sketch at once (mitcad#4128).
+ui_expect_new "Intersected 1 item(s)" "the section added at once"
 ui_wait_idle
 ui_focus_main
-ui_step "OK (Enter)"                     ui_key Return
-ui_expect_new "Intersected 1 item(s)" "the section kept"
+ui_step "close Intersect (Enter)"        ui_key Return
+ui_expect_new "Closed Intersect after 1" "Intersect closed, the section kept"
 ui_mark
 ui_step "finish sketch (Ctrl+Enter)"     ui_key ctrl+Return
 ui_expect_new "Sketch finished" "Sketch2 finished"
@@ -174,23 +175,22 @@ ui_expect_new "other-sketch-geometry=cross" "Project's filter has the row for ot
 ui_expect_new "Sketch entity F1/c3 at" "Sketch1's line can be picked"
 ui_step "pick Sketch1's line"            ui_click_logged "Sketch entity F1/c3"
 ui_expect_new "Project Geometry: 1 sketch curve [sketch curve c3 of F1]" "the line went to Project"
-ui_expect_new "Preview Project: ok" "the projection previewed"
+# Each pick goes into the sketch at once (mitcad#3836).
+ui_expect_new "Projected 1 item(s): sketch curve c3 of F1" "the line projected at once"
 ui_wait_idle
 ui_sync
 sketch1_drawn "Sketch1 still drawn after its line went to Project (mitcad#2045)"
 ui_mark
 ui_step "pick Sketch1's circle"          ui_click_logged "Sketch entity F1/c5"
 ui_expect_new "Project Geometry: 2 sketch curves" "the circle went to the same Project"
-ui_expect_new "Preview Project: ok" "both previewed"
+ui_expect_new "Projected 1 item(s): sketch curve c5 of F1" "the circle projected at once"
 ui_wait_idle
 ui_sync
 sketch1_drawn "Sketch1 still drawn after its circle went to Project"
 ui_focus_main
 ui_mark
-ui_step "OK (Enter)"                     ui_key Return
-ui_expect_new "Projected 2 item(s): " "both projected"
-ui_expect_new "sketch curve c3 of F1" "the log names the line"
-ui_expect_new "sketch curve c5 of F1" "the log names the circle"
+ui_step "close Project (Enter)"          ui_key Return
+ui_expect_new "Closed Project after 2" "Project closed, both projections kept"
 ui_mark
 ui_step "finish sketch (Ctrl+Enter)"     ui_key ctrl+Return
 ui_expect_new "Sketch finished" "Sketch2 finished"
@@ -213,12 +213,12 @@ sketch1_drawn "Sketch1 drawn before it is picked (Sketch2's projection does not 
 ui_expect_log "Browser Root/Sketches/Sketch1 at" "Sketch1 in the browser"
 ui_step "pick Sketch1 in the browser"    ui_click_logged "Browser Root/Sketches/Sketch1"
 ui_expect_new "Intersect Geometry: 1 sketch" "Sketch1 went to Intersect"
-ui_expect_new "Preview Intersect: ok" "the crossings previewed"
+ui_expect_new "Intersected 1 item(s): sketch F1" "the crossings added at once, the log names the sketch"
 ui_wait_idle
 ui_focus_main
 ui_mark
-ui_step "OK (Enter)"                     ui_key Return
-ui_expect_new "Intersected 1 item(s): sketch F1" "the log names the intersected sketch"
+ui_step "close Intersect (Enter)"        ui_key Return
+ui_expect_new "Closed Intersect after 1" "Intersect closed, the crossings kept"
 # The fit before Intersect saw nothing of Sketch3: the points come in view.
 ui_step "fit (F6)"                       ui_key F6
 ui_sync

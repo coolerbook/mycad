@@ -50,8 +50,11 @@ constexpr double kRadiusSpread = 1.0e-3;
 
 // Whether the geometry kernel's draft tilts the face about its section by
 // a plane square to the pull direction: a plane not parallel to that
-// plane, a cylinder or cone about an axis along the pull direction, a
-// side extruded along it.
+// plane, a cone about an axis along the pull direction, a cylinder or a
+// side extruded along a direction that runs closer to the pull direction
+// than to that plane (an extruded outline's rounded end drafted about a
+// sloped plane is a side of the wall, port patch 3597, mitcad#3597; a
+// rounding along a rim runs across the pull direction and is no side).
 bool runs_along(const TopoDS_Face& face, const gp_Dir& pull) {
   const BRepAdaptor_Surface surface(face, false);
   const double square = 1.0 - Precision::Angular();
@@ -59,11 +62,11 @@ bool runs_along(const TopoDS_Face& face, const gp_Dir& pull) {
   case GeomAbs_Plane:
     return std::abs(surface.Plane().Axis().Direction().Dot(pull)) < square;
   case GeomAbs_Cylinder:
-    return std::abs(surface.Cylinder().Axis().Direction().Dot(pull)) >= square;
+    return std::abs(surface.Cylinder().Axis().Direction().Dot(pull)) > kSideAlongPull;
   case GeomAbs_Cone:
     return std::abs(surface.Cone().Axis().Direction().Dot(pull)) >= square;
   case GeomAbs_SurfaceOfExtrusion:
-    return std::abs(surface.Direction().Dot(pull)) >= square;
+    return std::abs(surface.Direction().Dot(pull)) > kSideAlongPull;
   default:
     return false;
   }
@@ -365,6 +368,11 @@ std::optional<DraftRounds> draft_rounds(const Shape& body, const std::vector<int
 ShapePtr round_again(const Shape& drafted, const DraftRounds& rounds) {
   BRepFilletAPI_MakeFillet fillet(drafted.occt());
   std::vector<std::pair<TopoDS_Shape, const DraftRounds::Round*>> added;
+  // Edges an earlier rounding of the same radius between the same faces
+  // took (mitcad#3459): a rim's rounding the body keeps in two faces (a
+  // notch cut through it, a seam) is made again along all its edges by the
+  // first; the second is made with it and its names go on the same faces.
+  std::vector<std::pair<TopoDS_Shape, const DraftRounds::Round*>> shared;
   for (const DraftRounds::Round& round : rounds.rounds) {
     bool found = false;
     // The edges between the faces named as its sides; where the draft left
@@ -384,8 +392,16 @@ ShapePtr round_again(const Shape& drafted, const DraftRounds& rounds) {
         const bool between = (share(a, round.sides[0], pieces) && share(b, round.sides[1], pieces)) ||
                              (share(a, round.sides[1], pieces) && share(b, round.sides[0], pieces));
         const TopoDS_Edge& edge = drafted.edge(i);
-        if (!between ||
-            std::any_of(added.begin(), added.end(), [&](const auto& e) { return e.first.IsSame(edge); })) {
+        if (!between) {
+          continue;
+        }
+        const auto taken =
+            std::find_if(added.begin(), added.end(), [&](const auto& e) { return e.first.IsSame(edge); });
+        if (taken != added.end()) {
+          if (std::abs(taken->second->radius - round.radius) <= kRadiusSpread * round.radius) {
+            shared.emplace_back(edge, &round);
+            found = true;
+          }
           continue;
         }
         fillet.Add(round.radius, edge);
@@ -422,11 +438,13 @@ ShapePtr round_again(const Shape& drafted, const DraftRounds& rounds) {
   }
   FaceNamer namer(fillet.Shape());
   namer.carry(fillet, drafted);
-  for (const auto& [edge, round] : added) {
-    for (const TopoDS_Shape& made : fillet.Generated(edge)) {
-      if (made.ShapeType() == TopAbs_FACE) {
-        for (const std::string& name : round->names) {
-          namer.add(made, name);
+  for (const auto* made_along : {&added, &shared}) {
+    for (const auto& [edge, round] : *made_along) {
+      for (const TopoDS_Shape& made : fillet.Generated(edge)) {
+        if (made.ShapeType() == TopAbs_FACE) {
+          for (const std::string& name : round->names) {
+            namer.add(made, name);
+          }
         }
       }
     }

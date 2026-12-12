@@ -107,6 +107,14 @@ inline int spacedBrowserRowHeight(BrowserRowSpacing spacing, int standard, int c
 // once (BrowserPanel::setHighlightActive); Restore Defaults turns it off.
 bool browserHighlightActive();
 void setBrowserHighlightActive(bool on);
+// The design policy's badges on the Browser's component rows (mitcad#4042,
+// Preferences > General > "Show design policy in the Browser"; settings
+// "browser/showDesignPolicy"), off by default: while on, each component's
+// row and the Root row show its design policy (Hybrid, Component, Assembly,
+// Custom). Every window's Browser follows a change at once
+// (BrowserPanel::setShowDesignPolicy); Restore Defaults turns it off.
+bool browserShowDesignPolicy();
+void setBrowserShowDesignPolicy(bool on);
 
 // Sketch buttons on feature rows (mitcad#3199, GitHub mitcad/Mitcad#676,
 // Preferences > General > "Show sketch buttons on feature rows"; settings
@@ -133,6 +141,77 @@ SketchButtonClick browserSketchButtonClick();
 // Restore Defaults saves Double.
 void setBrowserSketchButtonClick(SketchButtonClick click);
 
+// Component activation action (mitcad#3417, GitHub mitcad/Mitcad#1151,
+// Preferences > Assembly; settings "browser/componentActivationAction"):
+// what the Browser folds and opens when the active component changes
+// (BrowserPanel::foldForActivation). Previous is the component that was
+// active, Target the one activated. None, the default, changes no row;
+// a collapse folds the component's row and every row under it (the root's
+// own row stays open); an expansion opens the row and every row under it.
+// Read at each switch, so the next one follows a change at once; Restore
+// Defaults saves None.
+enum class ComponentActivationAction {
+  None,
+  CollapsePreviousCollapseTarget,
+  CollapsePreviousExpandTarget,
+  CollapseTarget,
+  ExpandTarget,
+};
+// The choice's settings value ("none", "collapse-previous-collapse-target",
+// "collapse-previous-expand-target", "collapse-target", "expand-target")
+// and back; an unknown value is None.
+QString componentActivationActionId(ComponentActivationAction action);
+ComponentActivationAction componentActivationActionFromId(const QString& id);
+// The saved choice, None without one.
+ComponentActivationAction componentActivationAction();
+// Saves the choice; false when it was already the saved one (written
+// anyway over no saved choice, so that Restore Defaults leaves a value).
+bool setComponentActivationAction(ComponentActivationAction action);
+// What a choice does to each side (inline: the panel's unit tests use them
+// without the settings).
+inline bool activationCollapsesPrevious(ComponentActivationAction action) {
+  return action == ComponentActivationAction::CollapsePreviousCollapseTarget ||
+         action == ComponentActivationAction::CollapsePreviousExpandTarget;
+}
+inline bool activationCollapsesTarget(ComponentActivationAction action) {
+  return action == ComponentActivationAction::CollapsePreviousCollapseTarget ||
+         action == ComponentActivationAction::CollapseTarget;
+}
+inline bool activationExpandsTarget(ComponentActivationAction action) {
+  return action == ComponentActivationAction::CollapsePreviousExpandTarget ||
+         action == ComponentActivationAction::ExpandTarget;
+}
+
+// Edit linked components from the Browser (mitcad#3617, Preferences >
+// Assembly > "Start Edit in Place from a linked component's row"; settings
+// "browser/linkedRowEditInPlace"), off by default. Off, a linked
+// component's row shows its Activate radio button disabled: a click on it
+// neither activates the component nor loads its source, and its tooltip
+// names the linked file and the source commands of its menu. On, that
+// place shows the Edit in Place button, whose click starts Edit in Place,
+// and a double-click on the row of a design whose preset is Assembly starts
+// it too (BrowserController). Every window's Browser follows a change at
+// once; Restore Defaults turns it off.
+bool browserLinkedRowEditInPlace();
+void setBrowserLinkedRowEditInPlace(bool on);
+
+// The room of the History list's rows (mitcad#4121, GitHub
+// mitcad/Mitcad#1384, Preferences > Display > History list row spacing),
+// the same three heights as the Browser's rows (BrowserRowSpacing,
+// spacedBrowserRowHeight) and independent of them: Standard, the default,
+// the rows as they always were; Compact shows more rows in a short list;
+// Comfortable gives roomier rows. Every window's History list follows a
+// change at once (TimelineHistoryList::setRowSpacing). The settings value
+// is the Browser's word ("compact", "standard", "comfortable"); an unknown
+// value is Standard.
+// The saved choice (settings "timeline/historyRowSpacing"), Standard
+// without one.
+BrowserRowSpacing historyRowSpacing();
+// Saves the choice and tells every window's History list
+// (historyRowSpacingChanged) when it changed; Restore Defaults saves
+// Standard.
+void setHistoryRowSpacing(BrowserRowSpacing spacing);
+
 // Tells the windows' Browsers that the preference changed.
 class BrowserPreferencesNotifier : public QObject {
   Q_OBJECT
@@ -154,10 +233,19 @@ signals:
   // The active component's highlight was turned on or off (mitcad#2618),
   // read again with browserHighlightActive().
   void highlightActiveChanged();
+  // The design policy's badges were turned on or off (mitcad#4042), read
+  // again with browserShowDesignPolicy().
+  void showDesignPolicyChanged();
   // The sketch buttons were turned on or off, or their click changed
   // (mitcad#3199): both read again with browserSketchButtons() and
   // browserSketchButtonClick().
   void sketchButtonsChanged();
+  // Edit in Place from a linked component's row was turned on or off
+  // (mitcad#3617), read again with browserLinkedRowEditInPlace().
+  void linkedRowEditChanged();
+  // The History list rows' spacing changed (mitcad#4121), read again with
+  // historyRowSpacing().
+  void historyRowSpacingChanged();
 };
 
 } // namespace mitcad

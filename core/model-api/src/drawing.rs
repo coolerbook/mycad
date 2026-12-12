@@ -58,6 +58,10 @@ pub(super) struct ExportDrawingCommand {
     /// drawing keeps its own. Each sheet's unit (or the design's) when
     /// left out.
     file_units: Option<String>,
+    /// `include_view_warnings` (Include View Warnings, mitcad#3649): a
+    /// review copy, each out-of-date view marked beside it; off, the
+    /// files never carry the marks.
+    include_view_warnings: bool,
     options: DrawingOptions,
 }
 
@@ -97,6 +101,15 @@ impl<'de> Deserialize<'de> for ExportDrawingCommand {
                 None
             }
         };
+        let include_view_warnings = match map.remove("include_view_warnings") {
+            None | Some(Value::Null) => false,
+            Some(Value::Bool(on)) => on,
+            Some(_) => {
+                return Err(D::Error::custom(
+                    "\"include_view_warnings\" must be true or false",
+                ));
+            }
+        };
         let file_units = match map.get("units") {
             None | Some(Value::Null) => None,
             Some(Value::String(units)) => Some(units.clone()),
@@ -132,6 +145,7 @@ impl<'de> Deserialize<'de> for ExportDrawingCommand {
             sheet,
             title,
             file_units,
+            include_view_warnings,
             options,
         })
     }
@@ -524,6 +538,9 @@ impl<K: Kernel> DrawingOps<K> for Document<K> {
                         letter: "A".to_owned(),
                         hatch: true,
                         bounded: false,
+                        path: None,
+                        section_type: Default::default(),
+                        placement: Default::default(),
                     },
                 ));
             }
@@ -538,15 +555,19 @@ impl<K: Kernel> DrawingOps<K> for Document<K> {
                     place: [0.0, 0.0],
                     scale: Some(1.0),
                     style: Some(ViewStyle {
-                        // A section shows no hidden edges.
-                        hidden_lines: style.hidden_lines && name.is_some(),
+                        // A section shows no hidden edges; an isometric
+                        // view starts without them (mitcad#4116).
+                        hidden_lines: style.hidden_lines
+                            && name.is_some_and(|n| n != ViewName::Iso),
                         ..style
                     }),
                     label: None,
                     label_offset: None,
                     letter_offsets: [[0.0; 2]; 2],
+                    arrow_offsets: [0.0; 2],
                     subject: Some(subject.clone()),
                     breaks: Vec::new(),
+                    local_sections: Vec::new(),
                     aligned: false,
                     center_marks: false,
                     retrieved_dimensions: false,
@@ -557,6 +578,9 @@ impl<K: Kernel> DrawingOps<K> for Document<K> {
                     lines: Vec::new(),
                     explode: None,
                     hidden: false,
+                    scope: None,
+                    frame: Default::default(),
+                    isometric_hidden_lines: false,
                 };
                 sheet.views.push(view.clone());
                 let mut spec = sheet.spec(view.id).map_err(ApiError)?;
@@ -1014,6 +1038,21 @@ impl<K: Kernel> DrawingLocal<K> for Document<K> {
         for i in &indices {
             sheets.push(self.draw_sheet(&drawing, *i, title.as_deref())?);
         }
+        // A review copy (mitcad#3649): each out-of-date view marked beside
+        // it, outside the drawing's annotations; never without asking, so
+        // that a released print carries no marks.
+        let mut view_warnings = 0;
+        if command.include_view_warnings {
+            let reviews = super::drawing_review::drawing_reviews(self, &drawing);
+            for (s, i) in sheets.iter_mut().zip(&indices) {
+                view_warnings += super::drawing_review::draw_review_marks(
+                    &mut s.composed.sheet,
+                    &drawing.sheets[*i],
+                    &s.evaluated,
+                    &reviews,
+                );
+            }
+        }
         let composed: Vec<&Composed> = sheets.iter().map(|s| &s.composed).collect();
         for c in &composed {
             warnings.extend(c.warnings.iter().cloned());
@@ -1169,6 +1208,10 @@ impl<K: Kernel> DrawingLocal<K> for Document<K> {
         });
         if command.drawing.is_some() {
             result["drawing"] = json!(drawing.uid);
+        }
+        // The review marks drawn (mitcad#3649), when they were asked for.
+        if command.include_view_warnings {
+            result["view_warnings"] = json!(view_warnings);
         }
         if format == Format::Dxf {
             // The length unit of the (first) DXF file.

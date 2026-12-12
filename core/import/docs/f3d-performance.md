@@ -91,6 +91,47 @@ state, its note names the definition cut short after the longest time
 ("cut short after 20.0 s: definition 3 of 12 (extrude, join, 1 profile)
 (and 2 others)"; the trace has the whole definition).
 
+**A read definition is not overtaken** (mitcad#3853). Whether a
+definition ends within its share depends on the machine's load, so a
+definition whose inputs are all read from the file (`read_definition`:
+its provenance is `read`) that gave way could lose to an inferred one
+ranked after it that gave the state at once: the same design came in with
+a rounding's edges read on one run and inferred on another. Now an
+inferred definition that gives the state while a read one ranked before
+it waits for the second round is held (the trace: "held while a read
+definition before it is still evaluated"): the first round ends there,
+the read ones that wait are tried again first (on their workers, where
+they went on), and the one held is taken only when none of them gives
+the state within the item's time ("taken, as no read definition before
+it gave the state"; it is added again, its results usually from the
+document's cache, past the item's time if the read ones used it up). Which one is taken then
+depends only on whether the read definition ends within the item's time,
+not on its share.
+
+**A fallback that looked like load, from a kernel change** (mitcad#3951).
+A design of the backup corpus came in with a chamfer falling back to the
+stored bodies in most checks after one bundle, and parametric in a few,
+so it looked like an outcome of a busy machine. It was not: the replay
+up to the chamfer, its candidate definitions, their order and their
+shares were the same in a failing and a passing run, and the first
+definition ran to its end in both, nothing cut short. Only the geometry
+kernel's answer differed. Replayed on the cluster nodes, one binary gives
+one outcome every time: the last release 12 of 12 parametric, the
+development build 12 of 12 falling back, and that build with OCCT's
+TKFillet library of the same port chain less one patch 4 of 4 parametric.
+That patch (3916, a tighter C2 approximation of a chamfer's guide below
+1 mm) made the chamfer's walk fail at its size; it was taken out of the
+chain (its replacement, port patch 4140, keeps that chamfer building,
+mitcad#4140). The check slots' kernel is rebuilt with each bundle's port chain,
+so the runs of a check alone do not show which build gave which outcome.
+Replay one binary several times (the import lab's `batch` with a list
+that names the design several times) before calling an outcome load
+dependent. `MITCAD_DRESSUP_TRACE` (set by the `f3d.corpus_designs`
+check, `tools/cli/f3d-designs.cmake`) prints a `dressup-trace:` line on
+standard error, so into the saved trace, when a chamfer at its size
+gives way (with the error) and when the build past the narrow faces
+builds nothing or is not sound where it reaches exactly to a far edge.
+
 **Stop.** `Options::stop` is a `RecomputeMonitor` that another thread
 cancels. `mitcad-ffi` passes the document's job (`import_f3d` under
 `attach_job`); the application's import worker cancels it on Stop and Keep
@@ -1139,3 +1180,10 @@ the base document 93.4 s instead of 123.2 s, the shell 126.7 s instead of
 with the first fix alone (307 s before). The outcome is the same in each:
 94 items of the top design, 44 parametric, 50 without geometry, no
 fallback in any document.
+
+On dev of 7.12.2026 (four threads, 295 s on the nodes): Fillet5 10.5 s,
+PathPattern1 11.2 s, PCBHole3 8.5 s, Mirror2 8.2 s, Extrude22 2.9 s,
+each with the same cause as above. The blade assembly's Delete Face,
+which since mitcad#3108's prism check fell back (the matching cut before
+it was not tried, [f3d-history.md](f3d-history.md), *Not tried*), is
+parametric again in 0.4 s; no document has a fallback.

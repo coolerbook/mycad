@@ -23,9 +23,11 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QKeySequence>
+#include <QLabel>
 #include <QMessageBox>
 #include <QPointer>
 #include <QSaveFile>
+#include <QSettings>
 #include <QStringList>
 #include <QTabBar>
 #include <QToolBar>
@@ -47,6 +49,8 @@
 #include "framework/Dialogs.hpp"
 #include "framework/Diagnostics.hpp"
 #include "framework/FloatingLayout.hpp"
+#include "framework/MessageBand.hpp"
+#include "framework/ModelMessages.hpp"
 #include "framework/PaintWatch.hpp"
 #include "framework/Ribbon.hpp"
 #include "framework/TestSync.hpp"
@@ -59,11 +63,14 @@
 #include "files/Projects.hpp"
 #include "files/RecentDesigns.hpp"
 #include "files/RemoteController.hpp"
+#include "files/StartAction.hpp"
 #include "files/StartPage.hpp"
 #include "projects/ProjectRowText.hpp"
 #include "projects/ProjectsTree.hpp"
 #include "report/ReportCenter.hpp"
 #include "tutorials/TutorialChoice.hpp"
+
+#include "platform/PresentDiagnostics.hpp"
 
 #ifdef MITCAD_MACOS_NATIVE_UI
 #include "platform/NativeMacWindow.hpp"
@@ -150,7 +157,14 @@ void MainWindow::createStartPage() {
     const QList<QKeySequence> keys = m_registry->effectiveShortcuts(id);
     return keys.isEmpty() ? QString() : keys.constFirst().toString(QKeySequence::NativeText);
   };
-  host.open = [this](const QString& path) { openPath(path); };
+  host.open = [this](const QString& path) {
+    // A card's design in a report's recent actions, without its name
+    // (mitcad#3565; New Design is its command's line).
+    if (m_reports != nullptr) {
+      m_reports->noteAction(QStringLiteral("start page open design"));
+    }
+    openPath(path);
+  };
   host.canOpen = [](const QString& path) { return fileKind(path) != FileKind::None; };
   host.drop = [this](const QStringList& paths) { openDropped(paths); };
   host.defaultUnits = [] { return GeneralSettings::load().newDesignUnits; };
@@ -322,7 +336,10 @@ void MainWindow::createStartPage() {
 }
 
 void MainWindow::watchOverlayPaints() {
-#ifdef Q_OS_LINUX
+// Linux (mitcad#2031) and Windows (mitcad#3565: a Start page that seemed
+// to stay after New Design on Intel graphics, whose report could not say
+// whether the window left it or only did not present the frame after it).
+#if defined(Q_OS_LINUX) || defined(Q_OS_WIN)
   if (m_nativeUi || m_paintWatch != nullptr) {
     return;
   }
@@ -364,6 +381,14 @@ void MainWindow::updateStartPage(const QString& tab) {
       clearSelection();
     }
     m_startPage->showPage();
+    // Its own guidance under its title, not the design view's sketching
+    // hint at the bottom (mitcad#3542).
+    withdrawSketchHintForStartPage();
+    // In a report's recent actions (mitcad#3565): whether the page was
+    // left after a choice on it.
+    if (m_reports != nullptr) {
+      m_reports->noteAction(QStringLiteral("start page shown"));
+    }
     // The page takes the whole view: no card over it (Floating), no dock
     // beside it (Docked); they come back as they were.
     if (m_floating != nullptr) {
@@ -387,6 +412,12 @@ void MainWindow::updateStartPage(const QString& tab) {
     // from one that only stopped showing.
     qInfo().noquote() << QStringLiteral("Start page left for %1").arg(tab);
     m_startPage->hidePage();
+    // The sketching hint it took away, back for the same empty design
+    // (mitcad#3542).
+    restoreSketchHintAfterStartPage();
+    if (m_reports != nullptr) {
+      m_reports->noteAction(QStringLiteral("start page left for %1").arg(tab));
+    }
     // Off the page the window shows a design again (mitcad#2142): the one
     // New or Open installed, or the untitled one that waited under the page.
     if (m_noDesign) {
@@ -422,6 +453,8 @@ void MainWindow::updateStartPage(const QString& tab) {
     if (m_paintWatch != nullptr) {
       m_paintWatch->arm(QStringLiteral("after the Start page was left"));
     }
+    // And what the screen shows then (Windows, mitcad#2874).
+    mitcad::present::checkScreen(this, QStringLiteral("after the Start page was left"));
   }
 #ifdef MITCAD_MACOS_NATIVE_UI
   if (m_nativeWindow) {
@@ -582,11 +615,11 @@ void MainWindow::leaveStartPage() {
   }
 }
 
-void MainWindow::leaveStartPageForDesign() {
+void MainWindow::leaveStartPageForDesign(const QString& by) {
   if (!startPageShown() || m_ribbon == nullptr) {
     return;
   }
-  qDebug().noquote() << QStringLiteral("Start page left by the design's tab");
+  qDebug().noquote() << QStringLiteral("Start page left by %1").arg(by);
   if (m_ribbon->hasWorkspaceSelector()) {
     m_ribbon->showWorkspaceTab();
   } else {
@@ -824,6 +857,63 @@ void MainWindow::showStartPageAtLaunch(const QString& skip) {
   // launch is gone; a kept "off" (start/showAtLaunch) is not read.
   qInfo().noquote() << QStringLiteral("Start page at launch: shown");
   m_ribbon->showTab(kStartTab);
+  // Preferences' Start action runs over it once the window shows
+  // (runStartActionAtLaunch, mitcad#3546); whatever it cannot do leaves the
+  // page.
+  m_startActionPending = true;
+}
+
+void MainWindow::runStartActionAtLaunch(const QString& before) {
+  if (!m_startActionPending) {
+    // The launch opened a file, the demo, a screenshot, a test's run: the
+    // page did not show, and the choice does not run either.
+    return;
+  }
+  m_startActionPending = false;
+  const StartAction chosen = savedStartAction();
+  // What comes first: the launch's own request, the recovery question, an
+  // import or anything else that left the page already.
+  QString first = before;
+  if (first.isEmpty() && m_recoveryOfferedAtStart) {
+    first = QStringLiteral("recovery came first");
+  } else if (first.isEmpty() && m_import) {
+    first = QStringLiteral("an import runs");
+  } else if (first.isEmpty() && !startPageShown()) {
+    first = QStringLiteral("the Start page was left");
+  }
+  const StartActionStep step =
+      planStartAction(chosen, first, QSettings().value(recent::recentFilesKey()).toStringList());
+  if (step.run == StartAction::StartPage) {
+    if (chosen != StartAction::StartPage) {
+      qInfo().noquote() << QStringLiteral("Start action: %1 not run (%2)").arg(startActionId(chosen), step.why);
+    }
+    if (step.lastMissing) {
+      // The page lists it as missing, with Remove.
+      showWarning(tr("The last design was not found: it may have been moved or deleted."));
+    }
+    return;
+  }
+  qInfo().noquote() << QStringLiteral("Start action: %1").arg(startActionId(step.run));
+  if (m_reports != nullptr) {
+    m_reports->noteAction(QStringLiteral("start action %1").arg(startActionId(step.run)));
+  }
+  // The window's own document actions, as the Start page, File › Open
+  // Recent and Open…'s This computer run them (also in the AppKit
+  // frontend: each defers itself while a native command runs). An open
+  // that fails says so as it always does; the page stays under it.
+  switch (step.run) {
+  case StartAction::NewDesign:
+    trigger(QStringLiteral("file.new_design"));
+    break;
+  case StartAction::OpenLastDesign:
+    openPath(step.path);
+    break;
+  case StartAction::BrowseForFile:
+    openFromComputer();
+    break;
+  case StartAction::StartPage:
+    break;
+  }
 }
 
 void MainWindow::newDesignUnitsChanged() {
@@ -924,6 +1014,53 @@ QJsonObject MainWindow::mcpPublishSuggest(const QJsonObject& arguments) {
   }
   qInfo().noquote() << QStringLiteral("Start page: AI suggestion refused, no publish form open");
   throw std::runtime_error(publish_suggest::noFormText().toStdString());
+}
+
+void MainWindow::showSketchHint(const QString& hint) {
+  // New's own hint replaces one the Start page took away (mitcad#3542).
+  m_sketchHintAtStart.clear();
+  if (startPageShown()) {
+    // Not over the page: it shows when the page is left for the design.
+    m_sketchHintAtStart = hint;
+    return;
+  }
+  m_sketchHint = hint;
+  showHint(hint);
+}
+
+void MainWindow::withdrawSketchHintForStartPage() {
+  // The Start page has its own guidance under its title (mitcad#3542): the
+  // design view's sketching hint goes from the Docked status line and the
+  // message band while the page shows; the history keeps it, and the
+  // notice about conflicting shortcuts, a warning or an error stay.
+  // The text as the status line and the band show it (showFeatureStatus).
+  const QString shown = modelMessage(m_sketchHint);
+  if (shown.isEmpty() || m_statusLabel == nullptr || !m_statusIsHint || m_statusLabel->text() != shown) {
+    return;
+  }
+  m_sketchHintAtStart = m_sketchHint;
+  if (m_messages != nullptr) {
+    m_messages->withdraw(shown);
+  }
+  clearStatusLine();
+  qInfo().noquote() << QStringLiteral("Sketching hint withdrawn for the Start page");
+}
+
+void MainWindow::restoreSketchHintAfterStartPage() {
+  if (m_sketchHintAtStart.isEmpty()) {
+    return;
+  }
+  // After what left the page has run: New posts its own hint (which
+  // clears this one), Open shows another design, a command its prompt.
+  TestSync::singleShot(0, this, [this] {
+    const QString hint = std::exchange(m_sketchHintAtStart, QString());
+    if (hint.isEmpty() || startPageShown() || m_mode != Mode::Idle || drawingOpen() || !emptyUntitledDesign() ||
+        (m_statusLabel != nullptr && !m_statusLabel->text().isEmpty())) {
+      return;
+    }
+    qInfo().noquote() << QStringLiteral("Sketching hint shown again after the Start page");
+    showSketchHint(hint);
+  });
 }
 
 } // namespace mitcad

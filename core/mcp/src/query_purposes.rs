@@ -171,7 +171,7 @@ pub const QUERY_PURPOSES: &[(&str, &str)] = &[
     ),
     (
         "joint_drag",
-        "Tells where the occurrences would move, and the joints' values, if an occurrence were dragged from a point to a target, without moving anything.",
+        "Tells where the occurrences would move, and the joints' values, if an occurrence were dragged from a point to a target or toward the pointer's ray, without moving anything.",
     ),
     (
         "joint_frame",
@@ -537,7 +537,7 @@ pub const QUERY_PURPOSES: &[(&str, &str)] = &[
     ),
     (
         "drawing_snap",
-        "Tells where a drawing annotation being placed or dragged would snap to keep the spacing of the dimensions beside it, without changing anything.",
+        "Tells where a drawing annotation being placed or dragged, or a view being dragged, would snap (to the spacing of the dimensions beside it, or to the drawing's grid while its Snap to Grid is on), without changing anything.",
     ),
     (
         "print_plates",
@@ -758,7 +758,19 @@ pub const QUERY_PURPOSES: &[(&str, &str)] = &[
     ),
     (
         "cam_tool_shape",
-        "Gives a CAM tool as it would be kept, with the outlines of a turning tool's insert and holder.",
+        "Gives a CAM tool as it would be kept, with the outlines of a turning tool's insert and holder, or a milling tool's outline and its holder of the holder library.",
+    ),
+    (
+        "cam_tool_bodies",
+        "Gives what the simulation draws for each operation's tool of a setup: a milling tool's revolved outline with its holder or the spindle nose, a turning tool's insert and holder outlines with their thickness.",
+    ),
+    (
+        "cam_holders",
+        "Lists the tool holders of the holder library (spindle tapers BT30, BT40, BT50, TTS with ER, DC16 and drill chuck noses) with their revolved outlines, or gives the holder a name such as BT40-ER32-70 makes; also the holders of the user's own saved from bodies.",
+    ),
+    (
+        "cam_holder_from_body",
+        "Gives the tool holder a body would save as: modelled with its axis on Z, the gauge line on the XY plane and the holder down along -Z; its outline, gauge length and diameter.",
     ),
     (
         "min_radius_analysis",
@@ -782,7 +794,7 @@ pub const QUERY_PURPOSES: &[(&str, &str)] = &[
     ),
     (
         "curvature_comb",
-        "Gives the curvature combs of curves and edges: their teeth, for drawing them.",
+        "Gives the curvature combs of curves and edges: their teeth for drawing them, each curve's tightest bend and smallest radius, the portions under a radius limit, and the radius at a picked place.",
     ),
     (
         "cut_sheet_cutting",
@@ -851,6 +863,18 @@ pub const QUERY_PURPOSES: &[(&str, &str)] = &[
     (
         "cam_operation_auto",
         "Gives the values a new or edited milling operation takes for its empty fields, such as its heights, bottom, step down, feeds and stepover, with where each comes from, without changing the design.",
+    ),
+    (
+        "cam_cutting_calculate",
+        "Gives conservative starting speeds and feeds from the speeds and feeds calculator: a tool's spindle speed, feed and plunge feed for a work material on a machine, or an operation's speeds, stepover and step down for its kind of cut, with the reasons in words, without changing the design.",
+    ),
+    (
+        "cam_playback",
+        "Gives the stock of a milling setup's program at any place (moves cut and the share of the next), forwards or backwards, from a session the model keeps: a new session's grid, stock, part and findings, then only the heights changed since the last answer, without changing the design.",
+    ),
+    (
+        "cam_timeline",
+        "Gives a milling setup's program as a timeline: every move's start time and duration in seconds, kind, feed and end point, the tool changes, retracts and spindle spin-up between operations, and the time per operation and per tool, without changing the design.",
     ),
     (
         "cam_my_post_template",
@@ -969,6 +993,56 @@ pub const QUERY_PURPOSES: &[(&str, &str)] = &[
     (
         "assembly_projection_sources",
         "Gives, in an assembly, the current curves of the sources that a design's assembly projections were made from, in the design's coordinates, or why each cannot be given; update_assembly_projections takes them.",
+    ),
+    // What inserts, moves or joins the picks (mitcad#3536).
+    (
+        "placement_features",
+        "Lists, in timeline order, the features that insert, move or join the given occurrences and bodies: what made, links or patterns an occurrence, Move/Copy and Capture Position of it or of the body, and the joints and rigid groups that use it. Nothing changes.",
+    ),
+    // What Save as Single Body would take (mitcad#3421).
+    (
+        "save_as_single_body",
+        "Tells how many visible solid bodies saving the design or an occurrence as one body would take, the surface and mesh bodies it would leave out, and why nothing can be saved when that is so. Nothing changes.",
+    ),
+    // Re-attach's proposal (mitcad#3643).
+    (
+        "reattach_proposal",
+        "Gives a reference (a drawing's pick, a joint's origin, a face name) with each face a linked design read again could not find replaced by the face proposed for it, the one at its place in the new body's face order, or null when none is proposed. Nothing changes.",
+    ),
+    // Drawing sheet items for the clipboard (mitcad#3651).
+    (
+        "copy_drawing_items",
+        "Gives the chosen views and annotations of a drawing sheet as paste_drawing_items takes them: whole views with what is on them, annotations of views not copied, text notes, lines drawn on the sheet and the middle of their places. Nothing changes.",
+    ),
+    // Parts nested on stock sheets (mitcad#3362).
+    (
+        "cam_nests",
+        "Gives every nest of parts on stock sheets as kept: its parts and stock, each sheet with its id and contour, each placed copy with its key, source, name, cut size and placement, the parts not placed and why, and each sheet's setup.",
+    ),
+    // The saved Positions of an assembly (mitcad#3395).
+    (
+        "assembly_positions",
+        "Lists the assembly's saved Positions in their order: each one's id, name, the joint values and parameter values it keeps, and the sketches whose projections see their sources in it. Nothing changes.",
+    ),
+    // What Discard History would do (mitcad#3720).
+    (
+        "discard_history",
+        "Tells what discard_history of a component or the design would remove, how much of that is suppressed or after the timeline marker, which bodies become base-feature bodies, what it leaves alone, and why it cannot run when that is so. Nothing changes.",
+    ),
+    // Symmetry Check (mitcad#3867).
+    (
+        "symmetry_check",
+        "Checks whether solid bodies are symmetric about a plane given by one plane, two parallel planar faces or two points: each face is symmetric, asymmetric or unique within a tolerance, with the class areas and shares per body and in total. Nothing changes.",
+    ),
+    // A body's own timeline (mitcad#3834).
+    (
+        "body_timeline",
+        "Lists the timeline steps of one body's history in order: the step that made it, the later steps that may change it, the step that moved it into a component, and what those steps use, across components; and the component it ends in. Nothing changes.",
+    ),
+    // Bodies copied for a paste into any design (mitcad#4094).
+    (
+        "copy_bodies",
+        "Copies bodies and the visible bodies of occurrences as they are placed now, each with its shape data, name, material and appearances, for the paste_bodies command of this design or another. Nothing changes.",
     ),
 ];
 

@@ -937,7 +937,7 @@ void MainWindow::refreshNativeActions() {
   const auto menuItems = [&](const auto& self, QMenu* menu) -> QList<mac::NativeMacMenuItem> {
     QList<mac::NativeMacMenuItem> items;
     // Sort menus (mitcad#3260): the native menus in the order the Qt menus
-    // show, from A to Z within each section, their submenus too.
+    // show, from A to Z across separators, their submenus too.
     const QList<QAction*> entries = sortMenus() ? sortedMenuActions(menu->actions()) : menu->actions();
     for (QAction* entry : entries) {
       if (!entry->isVisible()) continue;
@@ -1124,6 +1124,7 @@ void MainWindow::refreshNativeWindow() {
       item.eyeTip = row.eyeTip;
       item.eyeBound = row.eyeBound;
       item.makeTip = row.makeTip;         // mitcad#1049
+      item.linkTip = row.linkTip;         // mitcad#3288
       item.transparent = row.transparent; // mitcad#1093
       rows.append(item);
       m_nativeNodes.insert(row.key, row.node);
@@ -1256,6 +1257,7 @@ bool MainWindow::modelCommandAsync(const QJsonObject& request, QObject* context,
       noteKeptParameters(result.answer); // own parameters kept as user parameters (mitcad#1536)
       noteShownParents(name, result.answer); // hidden parents shown with what it added (mitcad#1995)
       noteRemarks(name, result.answer);      // what the feature's panel pointed out (mitcad#2810)
+      noteLinkMessages(name, result.answer); // own values a design linked with options lost (mitcad#4253)
       m_locks->activity();
     } else if (result.cancelled) {
       showHint(tr("Computation canceled."));

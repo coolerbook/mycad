@@ -65,6 +65,7 @@ const SettingsRule kRules[] = {
     {"view/keepZoomOnFaces", "navigation", PathKind::None},
     {"view/turntableSpeed", "navigation", PathKind::None}, // View › Turntable (mitcad#3249)
     {"mouseGestures/", "navigation", PathKind::None},      // the mouse gestures (mitcad#3225)
+    {"view/middleClickAccepts", "navigation", PathKind::None}, // Middle click accepts (mitcad#4136)
 
     // Folders and programs on this machine (off by default).
     {"textures/folders", "folders", PathKind::Folders},
@@ -87,6 +88,8 @@ const SettingsRule kRules[] = {
     {"documents/openDesignsIn", "preferences", PathKind::None},
     {"documents/quitOnLastClose", "preferences", PathKind::None},
     {"documents/newDesignSave", "preferences", PathKind::None},
+    {"documents/newDesignPreset", "preferences", PathKind::None}, // mitcad#3547
+    {"documents/startAction", "preferences", PathKind::None},     // mitcad#3546
     {"interface/language", "preferences", PathKind::None},
     {"components/askActivate", "preferences", PathKind::None},
     {"view/showVersion", "preferences", PathKind::None},
@@ -116,6 +119,7 @@ const SettingsRule kRules[] = {
     {"view/selectionColor", "preferences", PathKind::None},
     {"view/selectedLineWidth", "preferences", PathKind::None},
     {"view/hoverColor", "preferences", PathKind::None}, // mitcad#3270
+    {"view/selectedFaceColor", "preferences", PathKind::None}, // mitcad#4295
     {"view/menuBar", "preferences", PathKind::None},
     {"view/windowMenuBar", "preferences", PathKind::None},
     {"view/smallCircles", "preferences", PathKind::None},
@@ -132,7 +136,9 @@ const SettingsRule kRules[] = {
     {"browser/showEyePlace", "preferences", PathKind::None},
     {"timeline/presentation", "preferences", PathKind::None}, // mitcad#2427
     {"browser/rowSpacing", "preferences", PathKind::None},    // mitcad#2513
+    {"timeline/historyRowSpacing", "preferences", PathKind::None}, // mitcad#4121
     {"browser/highlightActiveComponent", "preferences", PathKind::None}, // mitcad#2618
+    {"browser/showDesignPolicy", "preferences", PathKind::None},         // mitcad#4042
     {"view/compactView", "preferences", PathKind::None},                // mitcad#3093
     {"view/transparency", "preferences", PathKind::None},               // mitcad#3250
     {"view/highContrastPointer", "preferences", PathKind::None},        // mitcad#3368
@@ -140,6 +146,7 @@ const SettingsRule kRules[] = {
     {"view/clickAddsToSelection", "preferences", PathKind::None},       // mitcad#3242
     {"view/cubePlace", "preferences", PathKind::None},                  // mitcad#3347
     {"view/darkShadedBrightness", "preferences", PathKind::None},       // mitcad#3285
+    {"view/sketchPenPointer", "preferences", PathKind::None},           // mitcad#3911
     // The View menu.
     {"view/style", "preferences", PathKind::None},
     {"view/componentColors", "preferences", PathKind::None},
@@ -195,9 +202,14 @@ const SettingsRule kRules[] = {
     {"sketch/fadeBodies", "preferences", PathKind::None},
     {"sketch/showViewportSize", "preferences", PathKind::None},
     {"sketch/hidePlanesWhileSketching", "preferences", PathKind::None}, // mitcad#3315
+    {"sketch/showSketchPoints", "preferences", PathKind::None},         // mitcad#3625
+    {"sketch/showAutoselectAfterSketching", "preferences", PathKind::None}, // mitcad#3797
+    {"sketch/linkProjectedGeometry", "preferences", PathKind::None},        // mitcad#3836
     {"suppliers/region", "preferences", PathKind::None},
     {"suppliers/shops", "preferences", PathKind::None},
     {"assembly/jointComponent", "preferences", PathKind::None},
+    {"browser/componentActivationAction", "preferences", PathKind::None}, // mitcad#3417
+    {"browser/linkedRowEditInPlace", "preferences", PathKind::None},     // mitcad#3617
 
     // Keyboard shortcuts: "shortcuts/<id>" and "shortcuts.<context>/<id>".
     {"shortcuts/", "shortcuts", PathKind::None},
@@ -217,6 +229,10 @@ const SettingsRule kRules[] = {
     // the old choice was migrated into them.
     {"quickAccess/items", "pins", PathKind::None},
     {"quickAccess/itemsMigrated", "pins", PathKind::None},
+    // Recent Commands' Pinned grid (mitcad#3803): its ordered command ids.
+    {"recentCommandPins", "pins", PathKind::None},
+    // Its Recent grid's order, newest first or Most used (mitcad#3803).
+    {"recentCommandOrder", "preferences", PathKind::None},
 
     // The ribbon's and panels' layout: the left column's split, the panels'
     // and cards' widths, the command panels' lists of picks (mitcad#2064),
@@ -225,6 +241,8 @@ const SettingsRule kRules[] = {
     {"native/leftSplit", "layout", PathKind::None},
     {"commandPanel/dockWidth", "layout", PathKind::None},
     {"commandPanel/picksShown", "layout", PathKind::None},
+    // The lists of an operation's target bodies (mitcad#3545).
+    {"commandPanel/targetPicksShown", "layout", PathKind::None},
     {"browser/cardWidth", "layout", PathKind::None},
     {"inspector/cardWidth", "layout", PathKind::None},
     {"projects/cardWidth", "layout", PathKind::None},
@@ -238,6 +256,12 @@ const SettingsRule kRules[] = {
     // DockLayoutTransfer.hpp).
     {"projects/panelTopBar", "layout", PathKind::None},
     {"dockLayout/", "layout", PathKind::None},
+    // View › Panels › Timeline's choice, kept for every window and both
+    // layouts (mitcad#3663): the Timeline's visibility, which the Docked
+    // arrangement's timelineDock entry no longer decides alone.
+    {"view/timelineHidden", "layout", PathKind::None},
+    // The command search's width, dragged at its right edge (mitcad#4112).
+    {"commandSearch/width", "layout", PathKind::None},
     // Not here: the window's place (mainWindow/, mitcad#1710) and the Docked
     // layout's kept dock arrangement (dockState/, mitcad#2070). They name
     // this machine's screens, and Qt warns against restoreState with data
@@ -262,7 +286,8 @@ const char* const kSlicerCompanions[] = {"print/slicerName", "print/slicerArgume
 // are, rather than taking them back to their defaults with the rest of the
 // group. The Docked panels' arrangement is one whole: a file with any of it
 // replaces all of it.
-const char* const kKeptWhenAbsent[] = {"projects/panelTopBar", "dockLayout/"};
+const char* const kKeptWhenAbsent[] = {"projects/panelTopBar", "dockLayout/", "view/timelineHidden",
+                                         "commandSearch/width"};
 
 bool matches(const char* rule, const QString& key) {
   const QLatin1String text(rule);

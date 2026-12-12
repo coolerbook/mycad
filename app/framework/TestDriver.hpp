@@ -85,7 +85,9 @@
 //   key-down <key>          the key pressed and held: its shortcut offer and
 //                           its press for the widget with the focus, no
 //                           shortcut, no release (ctrl: Ctrl held alone,
-//                           which hides a command's preview, mitcad#1421)
+//                           which hides a command's preview, mitcad#1421;
+//                           alt: Alt held, delivered as the platforms do,
+//                           mitcad#4101)
 //   key-up <key>            its release
 //   key-chord <key> <key2>  <key> pressed, then at once (in the same turn of
 //   key-chord <key> wheel <x%> <y%> <notches>
@@ -121,7 +123,8 @@
 //                           default place, no card over it
 //   expect-widget-property <object-name> <property> <value>
 //                           a Qt target widget's property as text (a
-//                           size as WxH)
+//                           size as WxH); the target window itself (a
+//                           popup focused by focus-widget) by its name too
 //   expect-command-enabled <id> true|false  the registered QAction's enabled
 //                           state, independent of its toolbar button; a
 //                           missing or ambiguous action fails the assertion
@@ -227,6 +230,10 @@
 //   hover-logged-now <regex>   the same without waiting for the model: a
 //                              Timeline item while a command's preview
 //                              computes (mitcad#1600)
+//   tooltip-logged <regex>     move to a logged place, then the tooltip
+//                              request Qt sends after the hover delay,
+//                              which a posted move does not start (a
+//                              value arrow's tooltip, mitcad#3833)
 //   timeline-leave             leave the timeline and clear its preview
 //   leave-widget <objectName>  the pointer leaves that widget (its viewport
 //                              too): a notice's hover ends (mitcad#1327)
@@ -294,6 +301,26 @@
 //                           device pixel ratio wide (less half a pixel),
 //                           and wider than ${narrower} when given; its
 //                           width in device pixels into ${var} (mitcad#2063)
+//   view-point-size <framebuffer px>|none|own  the marker size the renderer
+//                           gets for every shown point cloud, below Point
+//                           Cloud Display's one-pixel floor too; none draws
+//                           no points (the frame behind them), own each
+//                           cloud's size again; logs "Point cloud marker
+//                           size: ..." (no driver prefix) with the GL context's
+//                           point size range (mitcad#3761)
+//   view-point-footprint <var> <x,y,z> [<background image>]  the device
+//                           pixels within 2 of where the model point
+//                           projects that differ from the background (the
+//                           picture, else the median of the pixels 5 and 7
+//                           away) by a contrast of 0.02 or more (channel
+//                           differences over 765): their count into ${var};
+//                           logs "TestDriver: view point footprint ..."
+//                           with their logical count, summed contrast and
+//                           peak (mitcad#3761)
+//   view-image-difference <image>  logs how many of the OCCT framebuffer's
+//                           pixels differ from a capture-view-image picture
+//                           ("TestDriver: view image difference ...", a
+//                           record, not a check; mitcad#3761)
 //   expect-view-smooth <most %>  wait until, in the middle of a command's
 //                           see-through preview on the screen, at most that
 //                           share of the framebuffer's pixels have a step in
@@ -339,15 +366,36 @@
 //                           the point the last orbit or turn turned about,
 //                           as x,y,z (waits for one)
 //   expect-view-orbit-center none|<x,y,z>  no fixed center, or one there
+//   space-mouse-orbit-center model|selection [object|camera|fly]  this
+//                           process's 3D mouse Orbit center (and Navigation
+//                           mode), not saved (mitcad#4007)
+//   expect-space-mouse-pivot <x,y,z> same|away [mm]  the last 3D mouse turn
+//                           turned about that point (within 0.01 mm or the
+//                           mm given), or about one farther away
+//   capture-space-mouse-pivot <var>  the last 3D mouse turn's center as
+//                           x,y,z (waits for one)
 //   capture-view-point <var> <x,y,z>  a model point's place in the view
 //                           (logical pixels) as x,y
 //   capture-view-place <var> <x%> <y%>  a place of the view as x,y
+//   capture-view-place-point <var> <x%> <y%>  the model point at a place of
+//                           the view on the plane through the camera's
+//                           target, as x,y,z (mitcad#3487)
 //   expect-view-point <x,y,z> <x,y> same|moved <px>  wait until the model
 //                           point's place is at most (more than) that far
 //                           from a captured place
 //   click-view-point <x,y,z> [button] [mods]  a click at a model point's
 //                           place
+//   click-view-point-offset <x,y,z> <dx> <dy> [button] [mods]  a click dx
+//                           logical pixels right of and dy below a model
+//                           point's place (beside an outline, mitcad#3583)
 //   drag-view-point <x,y,z> <dx> <dy> [button] [mods]  a drag from it
+//   drag-view-points <x,y,z> <x,y,z> [button] [mods]  a drag from the first
+//                           model point's place to the second's (real
+//                           press, moves and release; a left one a window
+//                           selection, or a command's drag on its plane:
+//                           Place Component's cells, mitcad#3997)
+//   move-view-point <x,y,z>  the pointer moved there, no button held: the
+//                           view's hover over what is there (mitcad#3467)
 //   tooltip-view-point <x,y,z>  the tooltip request of a pointer resting at
 //                           a model point's place (mitcad#2265)
 //   drag-logged-to-view-point <regex> <x,y,z>  a drag from a logged place
@@ -396,6 +444,8 @@
 //                           (mitcad#1407)
 //   wheel-burst <x%> <y%> <notches> <count> [mods]   <count> wheel events of
 //                           <notches>, one per tick (a quick burst)
+//   wheel-notches <x%> <y%> <notches>...   one wheel event for each count,
+//                           all in one action, before any frame (mitcad#3367)
 //   trackpad-scroll <x%> <y%> <dx> <dy> <mods> [momentum]
 //                           pixel scroll through the viewer's wheel handler
 //   click-logged <regex> [button]       the last log line matching regex that
@@ -419,6 +469,7 @@
 //                           fixes navigation in this test process only
 //   click-pick <regex>      like click-logged, among the "Pick <kind> <name>
 //                           at x,y" lines after the last "Pick places:"
+//   dblclick-pick <regex>   a double-click there (mitcad#4143)
 //   native-viewport-click-pick <regex> the same newest pick-place batch,
 //                           clicked through AppKit's actual hit-test/event
 //                           path, rejecting native chrome covering the point
@@ -435,6 +486,12 @@
 //   hold-logged <regex>     the same press held at the place the last line
 //                           matching <regex> logs ("... at x,y": a datum's
 //                           "Datum xy at"; mitcad#3340)
+//   capture-pick-place <name> <regex>   where a click picks the item now
+//                           (probed as expect-pick-offset), into ${<name>_x}
+//                           and ${<name>_y} (mitcad#3827)
+//   click-at-now <x> <y> [button] [modifiers]   a click there (logical pixels
+//                           of the window) without waiting for the model: a
+//                           click while a job holds picking (mitcad#3827)
 //   click-edge-release <index> modifier-first|button-first|key-up-moved|f4-elsewhere
 //                           Cmd/Ctrl-click a fresh visible edge, releasing the
 //                           modifier before or after the button, or before a
@@ -452,6 +509,14 @@
 //                           below it
 //   drag-from <regex> <dx> <dy>         left drag from a logged place by
 //                           dx, dy pixels (a manipulator's handle)
+//   drag-logged-modal <from regex> <to regex> [dx] [dy]   drag-logged's
+//                           press and moves; then, the button held, an
+//                           application-modal dialog opens ("Test modal
+//                           dialog opened while the button was held"),
+//                           takes the release and closes ("Test modal
+//                           dialog closed"; not "TestDriver: " lines, which
+//                           wait-log does not read): a drag a long
+//                           computation's progress ends (mitcad#3842)
 //   dialog-drag-logged <regex> <dx1> <dy1> <dx2> <dy2>   left drag in the
 //                           focused dialog from the logged place moved by
 //                           dx1, dy1 to it moved by dx2, dy2 (Capture and
@@ -459,12 +524,31 @@
 //   sketch-click <x> <y> [button] [mods]   a sketch point in mm, from the
 //                           logged "Sketch view" (the origin, (100, 0) and
 //                           (0, 100) in window coordinates)
+//   sketch-click-now <x> <y> [button] [mods]  the same without waiting for
+//                           the model: a click while a read off the UI
+//                           thread runs (mitcad#3826)
+//   sketch-click-under-tooltip <regex> <x1> <y1> <x2> <y2>  the pointer
+//                           rests on a logged place (a dimension's text)
+//                           until its tooltip shows, then a left click on
+//                           the sketch segment (mm) where that tooltip
+//                           covers it: the rest, the move and the press at
+//                           once, the press and the release to the
+//                           tooltip's window when it takes the pointer, as
+//                           the platform does, else to the view; logs
+//                           "press under the tooltip at x,y goes to the
+//                           view|tooltip" (mitcad#4105)
 //   sketch-dblclick <x> <y> [button] [mods]  double-click through the same
 //                           viewport pointer path at a sketch coordinate
 //   capture-sketch <uid> <path>   save an idle sketch's real JSON query,
 //                           including solved points, curves and constraints
 //   expect-sketch-dimension-clear <text regex>   visible text clear of all
 //                           shown glyph bounds, with ordinary pick targets
+//   expect-sketch-reveal-clear <entity>   the hover reveals the curve or
+//                           point's constraints and dimensions, and each
+//                           symbol and value it reveals lies wholly in the
+//                           view, overlaps no other symbol or value drawn
+//                           and is what a click at its middle picks
+//                           (mitcad#3707)
 //   expect-sketch-dimensions-apart <text regex>   at least two dimensions'
 //                           values match, and none of their drawn value
 //                           boxes overlaps another (mitcad#1673)
@@ -474,17 +558,27 @@
 //                           value drawn on its arc instead, placed: drawn
 //                           where it was placed (mitcad#2809)
 //   sketch-drag <x1> <y1> <x2> <y2>
+//   sketch-move <x> <y> [mods]  the pointer moved there with no button held;
+//                           mods (alt, shift, ...) on that move only, e.g.
+//                           Alt while a tool places a point (mitcad#4101)
 //   sketch-pointer press|move|release <x> <y> [mods]  separate held left-drag
 //                           events; mods (shift, alt, ...) held on that event
 //                           only, e.g. Shift during a drag (mitcad#1538)
 //   drawing-sheet-pointer press|move|release <x> <y> [mods]  the same
 //                           left-drag events at drawing sheet millimetres
+//   drawing-sheet-move <x> <y> [mods]  the pointer moved to a drawing sheet
+//                           point (mm) with no button held, mods on that
+//                           move only, as sketch-move: Alt while a sheet
+//                           tool follows the pointer (mitcad#4184)
 //   drawing-sheet-drag <x1> <y1> <x2> <y2> [button] [mods]  a drag between
 //                           drawing sheet points (mm) with drag's moves
 //                           between; middle: the sheet's pan (mitcad#3390)
 //   drawing-sheet-wheel <x> <y> <notches> [count]  <count> wheel events of
 //                           <notches> at a drawing sheet point (mm), one
 //                           per tick
+//   drawing-sheet-context-menu <x> <y> cancel|<entry>  a context-menu
+//                           event at a drawing sheet point (mm), then its
+//                           entry chosen or the menu cancelled (mitcad#3651)
 //   drawing-sheet-hold <x> <y>  a left press held still at a drawing sheet
 //                           point (mm) until the sheet logs "Drawing pick
 //                           list at" (at most 3 s), then let go there
@@ -521,7 +615,8 @@
 //   focus-document-path <path> activate the already open file's actual window
 //   capture-model-number <var> <query JSON> <dot.path> read a numeric result
 //                           (a number in the path indexes an array)
-//   capture-model-text <var> <query JSON> <dot.path> the same for a text
+//   capture-model-text <var> <query JSON> <dot.path> the same for a text; a
+//                           path part key=value as in expect-model-text
 //   expect-model-text <query JSON> <dot.path> <regex> the answer's value as
 //                           text (null: "null") matches; a path part key=value
 //                           takes an array's object whose key is that text
@@ -569,6 +664,11 @@
 //                           not; fails while the View menu has no entry
 //                           for it; logs "TestDriver: dock <dock> shown,
 //                           View/<name> checked"
+//   expect-dock <dock> hidden-by-page  the dock hidden while its View
+//                           menu entry stays checked: a page (the Start
+//                           page, Render, a drawing) hides a panel whose
+//                           entry is the user's choice, the Timeline
+//                           (View › Panels › Timeline, mitcad#3663)
 //   dock-float <dock> <x> <y> <w> <h>  the dock floated, its frame's top
 //                           left x, y from the main window's screen's
 //                           available area's top left, w x h large
@@ -602,6 +702,9 @@
 //   button <regex> [objectName] click a visible button whose text (without
 //                           '&') matches; optional Qt objectName selects an
 //                           exact control in the target window
+//   button-now <regex> [objectName] the same without waiting for the model
+//                           to be idle (a panel's Cancel while its preview
+//                           computes, mitcad#3813)
 //   native-action <id>      dispatch the native AppKit menu command
 //   native-click <id>       click a native control by accessibilityIdentifier
 //   native-focus <id>       focus a native control without invoking/selecting it;
@@ -861,6 +964,14 @@
 //                           a menu entry, a key or a queued call then
 //                           meets a busy model, with nothing to give way
 //                           (mitcad#2500)
+//   hold-model-query true|false hold the reads off the UI thread (the
+//                           sketch's body geometry, DocumentSession::
+//                           queryAsync) before the model's work until
+//                           released, also through a cancel: a read that
+//                           gives way slowly (mitcad#3826)
+//   queue-cloud-action-refresh queue the real Cloud signals during a held
+//                           job, leaving a stale Revolve action to check
+//                           after the job.
 //   expect-native-history-wheel  mouse/trackpad history scrolling reaches
 //                           both endpoints without leaving the history strip
 //   test-manipulator-feedback check actual subpixel length/angle overlay
@@ -917,6 +1028,8 @@
 //                           subsequent input still uses its logged place
 //   focus-widget <objectName> focus a visible Qt widget in the target window
 //                           or active popup; it becomes screenshot-dialog's target
+//   wheel-widget <objectName> <notches>  turn the wheel over the center of
+//                           a visible widget in the target window
 //   dialog-resize <w> <h>   resize the focused Qt dialog in logical pixels
 //   expect-dialog-appearance light|dark inspect its actual palette and scale;
 //                           MITCAD_UI_REQUIRE_RETINA=1 additionally requires 2x
@@ -944,7 +1057,9 @@
 //   expect-dialog-fits [<w> <h>] the focused Qt dialog's frame within its
 //                           screen's available area (at most w x h), its
 //                           dialog buttons visible outside any scroll area
-//                           and its scroll areas reaching their ends
+//                           and its scroll areas reaching their ends (a
+//                           window that is not a dialog, the macOS Settings
+//                           window, may have no dialog buttons)
 //   fit-main-frame <w> <h> [least] resize the Qt main window into an
 //                           available frame using its actual titlebar/border
 //                           margins; `least` raises <h> to the window's own
@@ -958,12 +1073,18 @@
 //                           window-resize), within a pixel (mitcad#1710)
 //   expect-window-on-screen the Qt main window's whole frame within the
 //                           primary screen's available area (mitcad#1710)
-//   expect-window-covers-screen the Qt main window in full screen, its
-//                           frame and its own area its screen's whole area
-//                           within a pixel (mitcad#3392; on Windows the
-//                           system's window and client rectangles against
-//                           its monitor's, win::nativeWindowRects); logs "TestDriver:
-//                           window covers its screen: …"
+//   expect-window-covers-screen [available] the Qt main window in full
+//                           screen, its frame and its own area its screen's
+//                           whole area within a pixel (mitcad#3392; on
+//                           Windows the system's window and client
+//                           rectangles against its monitor's,
+//                           win::nativeWindowRects); `available`: maximized,
+//                           its own area filling its screen's available area
+//                           below the title bar (mitcad#3503; on Windows
+//                           zoomed by the system, its client area filling
+//                           the monitor's work area so and its invisible
+//                           borders alike on the sides and the bottom); logs
+//                           "TestDriver: window covers its screen: …"
 //   expect-widget-whole <object-name> the one visible Qt widget of that name
 //                           as high as its text needs (else its minimum
 //                           height) and cut by none of its parents (in view
@@ -1283,6 +1404,11 @@ private:
   void setViewNavigation(const QString& scheme);
   void testNavigationControls(const QString& mode);
   void testMouseGestures(); // mitcad#3225
+  void testThreeFingerNavigation(); // mitcad#3398
+  void testTouchpadThreeFingerNavigation(); // mitcad#3624
+  void testLeftRightNavigation(); // mitcad#3864
+  void testCubeNavigateControls(); // mitcad#3794
+  void testDefaultTouchpadPan(); // mitcad#3794
   void testAssistantSetup(const QString& mode);
   void agentMenuChoice(const QString& row, const QString& state);
   void testFormulaBuilder();
@@ -1290,6 +1416,7 @@ private:
   void testCellEditorWhole();
   void testFormulaToken(const QString& text, const QString& kind);
   void sendWheel(const QPoint& windowPos, int notches, Qt::KeyboardModifiers modifiers);
+  void sendWheelTo(QWidget* target, const QPoint& global, int notches, Qt::KeyboardModifiers modifiers);
   // The main window (or the 3D view only), cut to `crop` when given.
   bool saveScreenshot(const QString& path, bool viewOnly, QWidget* crop = nullptr);
   // screenshot-screen in a headless test: the visible Qt windows composed.

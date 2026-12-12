@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! Tests of the MitCad model through its JSON api (mitcad#777): the curve
 //! tools: Intersection Curve, Helix Curve, a surface Helix, Isoparametric
-//! Curve, Blend Curve and 3D Equation Curve.
+//! Curve, Blend Curve, 3D Equation Curve, Curve on Face and Offset Curve.
 //!
 //! Split from `features-profile` so that cargo compiles the two in
 //! parallel (mitcad#2867, core/model-tests/README.md).
@@ -25,3 +25,36 @@ mod blend_curve_edges_3118_tests;
 // 3D Equation Curve: a feature curve of formulas x(t), y(t), z(t)
 // (mitcad#3222).
 mod equation_curve_3222_tests;
+// A 3D Equation Curve that crosses itself refused as a Pipe or Sweep
+// path or a Loft rail (mitcad#3513).
+mod equation_curve_crossing_3513_tests;
+// The same through a Move's copy or a projected sketch curve, and a Pipe
+// wider than the curve comes to itself (mitcad#3579).
+mod equation_curve_paths_3579_tests;
+// The near pass along a part of a Pipe's path, and a Sweep whose profile
+// is wider around the path than the curve comes to itself (mitcad#3590).
+mod equation_curve_parts_3590_tests;
+// Curve on Face, Offset Curve and an Intersection Curve of a plane and a
+// body (mitcad#3532).
+mod curves_on_faces_3532_tests;
+// Composite Curve: curves of sketches, edges and curve features joined
+// into one curve (mitcad#3866).
+mod composite_curve_3866_tests;
+// Composite Curve as a Loft's rail and center line, Pattern on Path's
+// path, a Sweep's rails and in Intersect; the join tolerance's two sides,
+// a crossing and ends too close to tell (mitcad#3904).
+mod composite_curve_consumers_3904_tests;
+// Blend Curve from open edges of surface bodies (mitcad#4096).
+mod blend_curve_free_edges_4096_tests;
+// Curve on Face edited like a spline, its ends held Coincident, Tangent or
+// Curvature at other curves (mitcad#4145).
+mod curve_on_face_ends_4145_tests;
+// Curve Through Points: a spline or a straight path with corner radii
+// through construction points, without a sketch (mitcad#4130).
+mod curve_through_points_4130_tests;
+// Curve on Face's ends at curves and points of another component, linked
+// through the occurrence they were picked at (mitcad#4183).
+mod curve_on_face_linked_ends_4183_tests;
+// Project and the Sketch tab's Blend Curve take open edges of surface
+// bodies (mitcad#4138).
+mod project_free_edge_4138_tests;

@@ -28,12 +28,23 @@ use serde_json::{Value, json};
 use crate::geom::{add, cross, mm, scale, unit};
 use crate::params::ParamMap;
 
+#[cfg(test)]
+mod axis_distance_tests;
 pub mod edges;
 mod groups;
+#[cfg(test)]
+mod linear_in_space_tests;
+#[cfg(test)]
+mod offset_in_space_tests;
+mod text_box;
+// The letters of the file's texts from its history (mitcad#3875).
+pub(crate) mod own_glyphs;
 // Inactive constraints and dimensions (mitcad#721), and the references of
 // driven dimensions, shared with the FreeCAD import (`mitcad-import-base`).
 pub(crate) use mitcad_import_base::sketch::inactive;
 pub use mitcad_import_base::sketch::{has_references, without_references};
+// Touches the file's numbers hold and no constraint does (mitcad#4168).
+pub(crate) mod touches;
 
 /// What a sketch translates to, without its plane.
 #[derive(Debug, Default)]
@@ -68,6 +79,71 @@ pub struct SketchParts {
     /// included). They come in as fixed reference entities; the source
     /// they follow is not stored in the curve (no linked projection).
     pub linked: usize,
+    /// Distances between a line or a point of the sketch and a planar face
+    /// or a construction plane outside it (mitcad#3697, mitcad#3699): the
+    /// replay finds the face or plane (`face_dimensions.rs`).
+    pub face_dimensions: Vec<FaceDimension>,
+    /// Offset dimensions to a line or point off the sketch's plane (a
+    /// linked line of an edge that lies off it, mitcad#4123) whose value
+    /// the file keeps in space: their value in the plane is the one that
+    /// gives the file's distance in space ([`offset_in_space`]).
+    pub in_space: usize,
+    /// Aligned distances between points, and lengths of lines, whose ends
+    /// lie at different heights off the sketch's plane (points of the
+    /// file's sketch that leave it, mitcad#4176): held in the plane at the
+    /// value that gives the file's distance in space ([`linear_in_space`]).
+    pub linear_in_space: usize,
+}
+
+/// A distance between a line of the sketch and a planar face of the model
+/// (`SketchDistanceBetweenLineAndPlanarSurfaceDimension`, mitcad#3697), or
+/// between a point of the sketch and a planar face or a construction plane
+/// (`SketchDistanceBetweenPointAndSurfaceDimension`, mitcad#3699). The
+/// stream decoder does not read which face or plane it names; the replay
+/// finds it by where it is and dimensions the line or point to the face's
+/// section with the sketch's plane, or to the line where the plane crosses
+/// it (`face_dimensions.rs`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct FaceDimension {
+    /// The file's dimension id (`d0`), for what is left out.
+    pub id: String,
+    /// The line's or the point's Mitcad id.
+    pub entity: String,
+    /// A point's distance (`SketchDistanceBetweenPointAndSurfaceDimension`),
+    /// else a line's.
+    pub point: bool,
+    /// The distance the file stores, mm.
+    pub distance: f64,
+    /// The dimension: a `line_distance` with the line as `b`, or a
+    /// `point_line_distance` with the point, its value or driven, and its
+    /// text; the section line becomes `a` or `line`.
+    pub value: Value,
+    /// What the API's dump says the dimension names; None from the
+    /// streams (an undecoded reference).
+    pub surface: Option<NamedSurface>,
+}
+
+/// The face or construction plane a dimension names, as the API's dump
+/// gives it (mitcad#3699).
+#[derive(Debug, Clone, PartialEq)]
+pub struct NamedSurface {
+    /// A construction plane (an origin plane or a construction feature),
+    /// else a face.
+    pub datum: bool,
+    /// Its plane, mm, in the model's coordinates: a point of it and its
+    /// normal; None when the dump has no plane geometry.
+    pub plane: Option<([f64; 3], [f64; 3])>,
+}
+
+impl FaceDimension {
+    /// The kind of the file's dimension, for what is left out.
+    pub fn kind(&self) -> &'static str {
+        if self.point {
+            "SketchDistanceBetweenPointAndSurfaceDimension"
+        } else {
+            "SketchDistanceBetweenLineAndPlanarSurfaceDimension"
+        }
+    }
 }
 
 /// Point or curve.
@@ -148,9 +224,14 @@ pub fn translate(detail: &SketchDetail, params: &ParamMap) -> SketchParts {
         })
         .collect();
     let mut extra_points = Vec::new();
+    let mut joined = smooth_joined_ends(detail.constraints.as_deref().unwrap_or(&[]), curves);
+    joined.extend(offset_joined_ends(
+        detail.constraints.as_deref().unwrap_or(&[]),
+        curves,
+    ));
     for (c, n) in curves.iter().zip(curve_numbers) {
         let Some(n) = n else { continue };
-        match curve(c, n, &mut ids, &mut point_at, &mut extra_points) {
+        match curve(c, n, &joined, &mut ids, &mut point_at, &mut extra_points) {
             Ok(mut e) => {
                 let id = c.id.as_deref().unwrap_or("?");
                 if c.is_construction == Some(true) {
@@ -195,6 +276,7 @@ pub fn translate(detail: &SketchDetail, params: &ParamMap) -> SketchParts {
     let mut dropped = Vec::new();
     let mut constraints = Vec::new();
     let mut dimensions = Vec::new();
+    let mut face_dimensions = Vec::new();
     let dims = detail.dimensions.as_deref().unwrap_or(&[]);
     let mut sk = groups::Sketch {
         entities: parts
@@ -209,7 +291,20 @@ pub fn translate(detail: &SketchDetail, params: &ParamMap) -> SketchParts {
     };
     // Offset dimensions that their offsets stand for.
     let mut offset_dimensions = std::collections::HashSet::new();
+    // The lines of each text box (mitcad#3819), made a rectangle once the
+    // file's constraints are read.
+    let mut boxes: Vec<Vec<String>> = Vec::new();
     for c in detail.constraints.as_deref().unwrap_or(&[]) {
+        if c.constraint_type.as_deref() == Some("TextBoxConstraint") {
+            let lines: Vec<String> = resolve(&refs(c.refs.as_ref(), &[]), &ids)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|(_, k)| *k == Kind::Curve)
+                .map(|(n, _)| n)
+                .collect();
+            boxes.push(lines);
+            continue;
+        }
         let group = match c.constraint_type.as_deref() {
             Some("PolygonConstraint") => Some(groups::polygon(c, &mut sk)),
             Some("CircularPatternConstraint") => Some(groups::circular_pattern(c, &mut sk)),
@@ -243,6 +338,13 @@ pub fn translate(detail: &SketchDetail, params: &ParamMap) -> SketchParts {
             dropped.push(format!("{}: {reason}", c.id.as_deref().unwrap_or("?")));
         }
     }
+    for lines in &boxes {
+        let rectangle = text_box::rectangle(lines, &sk.entities, sk.at, &constraints);
+        constraints.extend(rectangle);
+    }
+    let heights = heights(detail, &ids);
+    let mut in_space = 0;
+    let mut linear_in_space_count = 0;
     for d in dims {
         let result = match d.dimension_type.as_deref() {
             Some("SketchOffsetCurvesDimension") => {
@@ -259,6 +361,40 @@ pub fn translate(detail: &SketchDetail, params: &ParamMap) -> SketchParts {
                 .and_then(|v| groups::concentric_dimension(d, &mut sk, v))
                 .map(|g| added.append(g))
                 .map_err(|e| format!("{kind}: {e}")),
+            // A line and a planar face outside the sketch (mitcad#3697).
+            Some(kind @ "SketchDistanceBetweenLineAndPlanarSurfaceDimension") => {
+                face_dimension(d, &ids, params, &sk.entities, false)
+                    .map(|f| face_dimensions.push(f))
+                    .map_err(|e| format!("{kind}: {e}"))
+            }
+            // A point and a planar face or a construction plane outside the
+            // sketch (mitcad#3699).
+            Some(kind @ "SketchDistanceBetweenPointAndSurfaceDimension") => {
+                face_dimension(d, &ids, params, &sk.entities, true)
+                    .map(|f| face_dimensions.push(f))
+                    .map_err(|e| format!("{kind}: {e}"))
+            }
+            // An offset to a line off the sketch's plane holds in space
+            // (mitcad#4123).
+            Some("SketchOffsetDimension") => {
+                dimension(d, &ids, params, &sk.entities, sk.at).map(|mut v| {
+                    if offset_in_space(&mut v, &heights, stored_value(d)).is_some() {
+                        in_space += 1;
+                    }
+                    dimensions.push(v)
+                })
+            }
+            // An aligned distance between points, or a line's length, whose
+            // ends lie at different heights off the sketch's plane holds in
+            // space (mitcad#4176).
+            Some("SketchLinearDimension") => {
+                dimension(d, &ids, params, &sk.entities, sk.at).map(|mut v| {
+                    if linear_in_space(&mut v, &heights, &sk.entities, stored_value(d)).is_some() {
+                        linear_in_space_count += 1;
+                    }
+                    dimensions.push(v)
+                })
+            }
             _ => dimension(d, &ids, params, &sk.entities, sk.at).map(|v| dimensions.push(v)),
         };
         if let Err(reason) = result {
@@ -267,11 +403,30 @@ pub fn translate(detail: &SketchDetail, params: &ParamMap) -> SketchParts {
     }
     let next = sk.next;
     ids.next = next;
+    // Curves the groups make anew in place of the translated ones
+    // (mitcad#3977), and the points those no longer use.
+    for r in &added.replaced {
+        if let Some(e) = parts.entities.iter_mut().find(|e| e["id"] == r["id"]) {
+            *e = r.clone();
+        }
+    }
+    if !added.removed.is_empty() {
+        let removed: HashSet<&str> = added.removed.iter().map(String::as_str).collect();
+        parts
+            .entities
+            .retain(|e| !e["id"].as_str().is_some_and(|id| removed.contains(id)));
+        parts
+            .positions
+            .retain(|(n, _)| !removed.contains(format!("p{n}").as_str()));
+    }
     parts.dropped.extend(dropped);
     parts.constraints = constraints;
     parts.constraints.extend(added.constraints);
     parts.entities.extend(added.entities);
     parts.dimensions = dimensions;
+    parts.face_dimensions = face_dimensions;
+    parts.in_space = in_space;
+    parts.linear_in_space = linear_in_space_count;
     parts.dimensions.extend(added.dimensions);
     parts.new_params = added.params;
     // Constraint, dimension, pattern and offset ids share one space.
@@ -342,6 +497,7 @@ fn point_ref(
 fn curve(
     c: &SketchCurve,
     n: u32,
+    joined: &HashSet<(String, String)>,
     ids: &mut Ids,
     point_at: &mut HashMap<u32, [f64; 2]>,
     extra: &mut Vec<Value>,
@@ -477,7 +633,7 @@ fn curve(
         | "SketchFixedSpline"
         | "SketchConicCurve" => {
             let nurbs = g.nurbs.as_ref().ok_or("no NURBS data")?;
-            spline(c, kind, nurbs, &id, ids, point_at, extra)
+            spline(c, kind, nurbs, &id, joined, ids, point_at, extra)
         }
         other => Err(format!("{other} is not supported")),
     }
@@ -530,11 +686,13 @@ fn counter_clockwise(
     if normal_z < 0.0 { (e, s) } else { (s, e) }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn spline(
     c: &SketchCurve,
     kind: &str,
     nurbs: &Value,
     id: &str,
+    joined: &HashSet<(String, String)>,
     ids: &mut Ids,
     point_at: &mut HashMap<u32, [f64; 2]>,
     extra: &mut Vec<Value>,
@@ -587,11 +745,49 @@ fn spline(
     } else {
         Vec::new()
     };
+    // Where a smooth join holds the curve's end (mitcad#3932), that end is
+    // the file's sketch point, which the joined curve ends at too: the
+    // solver joins curves only at a shared point. A clamped curve starts
+    // at its first control point and ends at its last, so the stored
+    // curve stays as it is; the point must be where the curve ends.
+    let clamped = {
+        let k = degree as usize + 1;
+        knots.len() >= 2 * k
+            && knots[..k].iter().all(|&x| x == knots[0])
+            && knots[knots.len() - k..]
+                .iter()
+                .all(|&x| x == knots[knots.len() - 1])
+    };
+    let shared_end = |point: &Option<Option<String>>, at: [f64; 2]| -> Option<String> {
+        let point = opt(point)?;
+        let curve = c.id.clone()?;
+        let (n, _) = ids.get(&point).filter(|(_, k)| *k == Kind::Point)?;
+        let p = point_at.get(&n)?;
+        (clamped
+            && joined.contains(&(curve, point.clone()))
+            && (p[0] - at[0]).hypot(p[1] - at[1]) <= SHARED_END_TOLERANCE)
+            .then_some(point)
+    };
+    if poles.is_empty() {
+        return Err("no control points".to_owned());
+    }
+    let last = poles.len() - 1;
+    let ends = [
+        shared_end(&c.start_sketch_point, poles[0]),
+        shared_end(&c.end_sketch_point, poles[last]),
+    ];
     let mut control = Vec::new();
     for (i, at) in poles.iter().enumerate() {
+        let end = match i {
+            0 => ends[0].as_deref(),
+            i if i == last => ends[1].as_deref(),
+            _ => None,
+        };
         let stored = given.get(i).map(String::as_str);
-        let n = point_ref(stored, Some(*at), ids, point_at, extra)?;
+        let made = extra.len();
+        let n = point_ref(stored.or(end), Some(*at), ids, point_at, extra)?;
         if stored.is_none()
+            && extra.len() > made
             && let Some(e) = extra.last_mut()
         {
             e["fixed"] = json!(true);
@@ -662,10 +858,140 @@ fn resolve(refs: &[RefOf], ids: &Ids) -> Result<Vec<(String, Kind)>, String> {
         .collect()
 }
 
+/// How far (mm) the file's sketch point at a smooth-joined spline end may be
+/// from the stored curve's end for the curve to end at that point
+/// (mitcad#3932): the import's geometric tolerance (mitcad#224).
+const SHARED_END_TOLERANCE: f64 = 0.01;
+
+/// The ends of curves that a smooth constraint joins (mitcad#3932): `(curve,
+/// point)` for each sketch point of the file that both curves of a
+/// `SmoothConstraint` start or end at. A spline keeping the file's curve
+/// (`spline`) ends at these points rather than at points of its own.
+fn smooth_joined_ends(
+    constraints: &[SketchConstraint],
+    curves: &[SketchCurve],
+) -> HashSet<(String, String)> {
+    let ends = |id: &str| -> Vec<String> {
+        curves
+            .iter()
+            .find(|c| c.id.as_deref() == Some(id))
+            .map(|c| {
+                [opt(&c.start_sketch_point), opt(&c.end_sketch_point)]
+                    .into_iter()
+                    .flatten()
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let mut joined = HashSet::new();
+    for c in constraints
+        .iter()
+        .filter(|c| c.constraint_type.as_deref() == Some("SmoothConstraint"))
+    {
+        let pair = refs(c.refs.as_ref(), &["curveOne", "curveTwo"]);
+        let [RefOf::Local(a), RefOf::Local(b)] = &pair[..] else {
+            continue;
+        };
+        let (ea, eb) = (ends(a), ends(b));
+        for p in ea.iter().filter(|p| eb.contains(p)) {
+            joined.insert((a.clone(), p.clone()));
+            joined.insert((b.clone(), p.clone()));
+        }
+    }
+    joined
+}
+
+/// The ends of the curves of an offset's chains that meet (mitcad#3977):
+/// `(curve, point)` for each sketch point of the file that two curves of
+/// an `OffsetConstraint`'s source chain, or of its offset curves, start or
+/// end at, and every end point of an offset curve. A spline among them
+/// (`spline`) ends at these points rather than at points of its own, so
+/// that MitCad's derived offset of the chain (`groups::spline_offset`)
+/// finds its curves joined, as the model follows a chain by its shared
+/// points, and its offset curves end at the file's points.
+fn offset_joined_ends(
+    constraints: &[SketchConstraint],
+    curves: &[SketchCurve],
+) -> HashSet<(String, String)> {
+    let ends = |id: &str| -> Vec<String> {
+        curves
+            .iter()
+            .find(|c| c.id.as_deref() == Some(id))
+            .map(|c| {
+                [opt(&c.start_sketch_point), opt(&c.end_sketch_point)]
+                    .into_iter()
+                    .flatten()
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let mut joined = HashSet::new();
+    for c in constraints
+        .iter()
+        .filter(|c| c.constraint_type.as_deref() == Some("OffsetConstraint"))
+    {
+        for key in ["parentCurves", "childCurves"] {
+            let list: Vec<String> = c
+                .props
+                .as_ref()
+                .and_then(|p| p.get(key))
+                .and_then(Value::as_array)
+                .map(|l| {
+                    l.iter()
+                        .filter_map(|v| v.as_str().map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default();
+            for (i, a) in list.iter().enumerate() {
+                // An offset curve ends at the file's points: the offset
+                // moves them with it.
+                if key == "childCurves" {
+                    for p in ends(a) {
+                        joined.insert((a.clone(), p));
+                    }
+                }
+                for b in &list[i + 1..] {
+                    let (ea, eb) = (ends(a), ends(b));
+                    for p in ea.iter().filter(|p| eb.contains(p)) {
+                        joined.insert((a.clone(), p.clone()));
+                        joined.insert((b.clone(), p.clone()));
+                    }
+                }
+            }
+        }
+    }
+    joined
+}
+
+/// The end points of a translated curve: a line's or an arc's start and
+/// end, a spline's first and last control or fit points.
+fn curve_ends(e: &Value) -> Vec<&str> {
+    fn first_last(list: &Value) -> Vec<&str> {
+        let list = list.as_array().map(Vec::as_slice).unwrap_or_default();
+        [list.first(), list.last()]
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect()
+    }
+    match e["type"].as_str() {
+        Some("line" | "arc" | "elliptical_arc") => [&e["start"], &e["end"]]
+            .into_iter()
+            .filter_map(Value::as_str)
+            .collect(),
+        Some("spline") => first_last(&e["control"]),
+        Some("fitted_spline") => first_last(&e["points"]),
+        _ => Vec::new(),
+    }
+}
+
 /// Why a smooth constraint (mitcad#186) cannot be kept: one of its curves
-/// is a fixed spline (a fitted spline gets control points of its own here,
-/// which the other curve's end does not share), and the sketch would not
-/// take it, losing its other constraints with it.
+/// is a fixed spline (a fitted spline keeps the file's curve here) that
+/// does not end where the other curve ends, and the sketch would not take
+/// it, losing its other constraints with it. Where the file's curves share
+/// the end point, the spline ends at it (`smooth_joined_ends`, mitcad#3932)
+/// and the join is kept: the solver holds the other curve to the fixed
+/// spline's tangent and curvature there.
 fn fixed_smooth(
     c: &SketchConstraint,
     ids: &Ids,
@@ -675,18 +1001,33 @@ fn fixed_smooth(
         return None;
     }
     let curves = resolve(&refs(c.refs.as_ref(), &["curveOne", "curveTwo"]), ids).ok()?;
-    curves
-        .iter()
-        .any(|(name, _)| {
-            entities
-                .get(name)
-                .is_some_and(|e| e["type"] == "spline" && e["fixed"] == true)
-        })
-        .then(|| {
-            "SmoothConstraint: a smooth join with a fixed spline is not supported (a fitted \
-             spline's control points are fixed)"
-                .to_owned()
-        })
+    let fixed_spline = curves.iter().any(|(name, _)| {
+        entities
+            .get(name)
+            .is_some_and(|e| e["type"] == "spline" && e["fixed"] == true)
+    });
+    if !fixed_spline {
+        return None;
+    }
+    let ends = |i: usize| -> Vec<&str> {
+        curves
+            .get(i)
+            .and_then(|(name, _)| entities.get(name))
+            .map(|e| curve_ends(e))
+            .unwrap_or_default()
+    };
+    let (ea, eb) = (ends(0), ends(1));
+    let shared = if curves.len() == 2 && curves[0].0 == curves[1].0 {
+        // A spline joined to itself: its ends meet.
+        ea.len() == 2 && ea[0] == ea[1]
+    } else {
+        ea.iter().any(|p| eb.contains(p))
+    };
+    (!shared).then(|| {
+        "SmoothConstraint: a smooth join with a fixed spline that does not end where the \
+         other curve ends is not supported"
+            .to_owned()
+    })
 }
 
 /// A midpoint constraint between a fit point of a fitted spline and a curve
@@ -711,9 +1052,10 @@ fn constraint(
         return Err("constraint type not decoded".to_owned());
     };
     // What ties the construction lines of a control point spline's polygon
-    // or of a text's box to their spline or text constrains none of the
+    // or of a text's path to their spline or text constrains none of the
     // geometry: the lines share the control points' places and the text
-    // keeps its own frame (mitcad#186).
+    // keeps its own frame (mitcad#186). A text's box is read before this
+    // as the rectangle it keeps (`text_box`, mitcad#3819).
     if matches!(
         kind,
         "ControlPolygonConstraint" | "TextBoxConstraint" | "TextPathConstraint"
@@ -845,6 +1187,94 @@ fn constraint(
     Ok(Some(value))
 }
 
+/// A distance between a line of the sketch and a planar face outside it
+/// (mitcad#3697), or with `point` between a point of the sketch and a
+/// planar face or a construction plane (mitcad#3699): the line or point,
+/// the file's distance and the dimension without the face's side, which the
+/// replay adds once it has found the face or plane.
+fn face_dimension(
+    d: &SketchDimension,
+    ids: &Ids,
+    params: &ParamMap,
+    entities: &HashMap<String, &Value>,
+    point: bool,
+) -> Result<FaceDimension, String> {
+    let (kind, keys) = if point {
+        (
+            "SketchDistanceBetweenPointAndSurfaceDimension",
+            ["point", "surface"],
+        )
+    } else {
+        (
+            "SketchDistanceBetweenLineAndPlanarSurfaceDimension",
+            ["line", "planarSurface"],
+        )
+    };
+    let all = refs(d.refs.as_ref(), &keys);
+    let own: Vec<RefOf> = all
+        .iter()
+        .filter(|r| matches!(r, RefOf::Local(_)))
+        .cloned()
+        .collect();
+    if all.len() != 2 || own.len() != 1 {
+        return Err(if point {
+            "a distance to a face or plane needs a point of the sketch and the face or plane"
+        } else {
+            "a distance to a face needs a line of the sketch and the face"
+        }
+        .to_owned());
+    }
+    let entity = match (&resolve(&own, ids)?[..], point) {
+        ([(c, Kind::Curve)], false) if entities.get(c).is_some_and(|e| e["type"] == "line") => {
+            c.clone()
+        }
+        ([(p, Kind::Point)], true) => p.clone(),
+        (_, false) => return Err("a distance to a face needs a line of the sketch".to_owned()),
+        (_, true) => {
+            return Err("a distance to a face or plane needs a point of the sketch".to_owned());
+        }
+    };
+    let parameter = d.parameter.clone().flatten();
+    let distance = parameter
+        .as_ref()
+        .and_then(Reference::parameter)
+        .and_then(|p| p.value)
+        .or(d.value)
+        .map(mm)
+        .ok_or("the file stores no distance")?;
+    let value = if point {
+        json!({"type": "point_line_distance", "point": entity})
+    } else {
+        json!({"type": "line_distance", "b": entity})
+    };
+    let value = finish(d, kind, params, value)?;
+    Ok(FaceDimension {
+        id: d.id.clone().unwrap_or_else(|| "?".to_owned()),
+        entity,
+        point,
+        distance,
+        value,
+        surface: named_surface(d.refs.as_ref(), keys[1]),
+    })
+}
+
+/// The face or construction plane the API's dump names under `key`
+/// (mitcad#3699); None for the stream decoder's undecoded reference.
+fn named_surface(
+    map: Option<&std::collections::BTreeMap<String, RefValue>>,
+    key: &str,
+) -> Option<NamedSurface> {
+    let (datum, geometry) = match map?.get(key)? {
+        RefValue::Ref(Reference::ConstructionPlane(c)) => (true, c.geometry.as_ref()),
+        RefValue::Ref(Reference::Face(f)) => (false, f.geometry.as_ref()),
+        _ => return None,
+    };
+    let plane = geometry
+        .filter(|g| g.geometry_type.as_deref() == Some("Plane"))
+        .and_then(|g| Some((crate::geom::mm3(g.origin?), unit(g.normal?)?)));
+    Some(NamedSurface { datum, plane })
+}
+
 /// A dimension as the file has it: driving with its value, or driven.
 fn dimension(
     d: &SketchDimension,
@@ -884,16 +1314,13 @@ fn dimension(
         .and_then(|p| p.get("orientation"))
         .and_then(Value::as_str)
         .unwrap_or("AlignedDimensionOrientation");
-    let mut value = match kind {
+    let value = match kind {
         "SketchLinearDimension" => match (&points[..], &curves[..]) {
-            ([a, b], []) => {
-                let t = match orientation {
-                    "HorizontalDimensionOrientation" => "horizontal_distance",
-                    "VerticalDimensionOrientation" => "vertical_distance",
-                    _ => "distance",
-                };
-                json!({"type": t, "a": a, "b": b})
-            }
+            ([a, b], []) => match orientation {
+                "HorizontalDimensionOrientation" => axis_distance(d, 0, a, b, at),
+                "VerticalDimensionOrientation" => axis_distance(d, 1, a, b, at),
+                _ => json!({"type": "distance", "a": a, "b": b}),
+            },
             ([], [l]) => json!({"type": "length", "line": l}),
             ([p], [l]) => json!({"type": "point_line_distance", "point": p, "line": l}),
             _ => return Err("a linear dimension of unexpected entities".to_owned()),
@@ -949,8 +1376,9 @@ fn dimension(
             [c] => json!({"type": "arc_length", "arc": c}),
             _ => return Err("an arc length needs an arc".to_owned()),
         },
-        // The gap between a circle or arc and a line (the entities come in
-        // either order).
+        // The gap between a circle or arc and a line, another circle or arc
+        // (mitcad#3962) or a point (the entities come in either order), on
+        // the side where the file's geometry has the file's value.
         "SketchTangentDistanceDimension" => {
             let round = |c: &&String| {
                 entities
@@ -962,18 +1390,377 @@ fn dimension(
                     .get(c.as_str())
                     .is_some_and(|e| e["type"] == "line")
             };
-            match (&points[..], &curves[..]) {
+            let value = stored_value(d);
+            let mut v = match (&points[..], &curves[..]) {
                 ([], [a, b]) if round(a) && line(b) => {
-                    json!({"type": "tangent_distance", "circle": a, "line": b})
+                    tangent_line_distance(a, b, value, entities, at)
                 }
                 ([], [a, b]) if line(a) && round(b) => {
-                    json!({"type": "tangent_distance", "circle": b, "line": a})
+                    tangent_line_distance(b, a, value, entities, at)
                 }
-                _ => return Err("a tangent distance needs a circle or arc and a line".to_owned()),
+                ([], [a, b]) if round(a) && round(b) => {
+                    tangent_circle_distance(a, b, value, entities, at)
+                }
+                ([p], [c]) if round(c) => tangent_point_distance(c, p, value, entities, at),
+                _ => {
+                    return Err(
+                        "a tangent distance needs a circle or arc and a line, a circle, an arc \
+                         or a point"
+                            .to_owned(),
+                    );
+                }
+            };
+            // The near side is the default, not written.
+            if v["side"] == "outside"
+                && let Some(o) = v.as_object_mut()
+            {
+                o.remove("side");
             }
+            v
         }
         _ => unreachable!("checked above"),
     };
+    finish(d, kind, params, value)
+}
+
+/// The value the file stores for a dimension, mm: its parameter's value,
+/// else its own (as the file has it for a driven one).
+fn stored_value(d: &SketchDimension) -> Option<f64> {
+    d.parameter
+        .clone()
+        .flatten()
+        .as_ref()
+        .and_then(Reference::parameter)
+        .and_then(|p| p.value)
+        .or(d.value)
+        .map(mm)
+}
+
+/// Traces the file's sketch points and curve ends that lie off the sketch's
+/// plane (more than 1e-6 mm along its normal, `MITCAD_IMPORT_TRACE`): the
+/// import keeps their x and y (mitcad#4176).
+pub fn trace_off_plane(detail: &SketchDetail) {
+    if !crate::tracing() {
+        return;
+    }
+    let off = |p: Vec3| mm(p[2]).abs() > 1e-6;
+    let at = |p: Vec3| [mm(p[0]), mm(p[1]), mm(p[2])];
+    for p in detail.points.as_deref().unwrap_or(&[]) {
+        if let Some(xyz) = p.xyz.filter(|p| off(*p)) {
+            eprintln!(
+                "import:   point {} off the sketch's plane at {:?} (fixed {:?}, reference {:?})",
+                p.id.as_deref().unwrap_or("?"),
+                at(xyz),
+                p.is_fixed,
+                p.is_reference
+            );
+        }
+    }
+    for c in detail.curves.as_deref().unwrap_or(&[]) {
+        let Some(g) = c.geometry.as_ref() else {
+            continue;
+        };
+        let ends = [g.start_point, g.end_point, g.center];
+        if ends.iter().flatten().any(|p| off(*p)) {
+            eprintln!(
+                "import:   curve {} {} off the sketch's plane: start {:?} end {:?} center {:?} (linked {:?}, construction {:?}, points {:?} {:?})",
+                c.id.as_deref().unwrap_or("?"),
+                c.curve_type.as_deref().unwrap_or("?"),
+                g.start_point.map(at),
+                g.end_point.map(at),
+                g.center.map(at),
+                c.is_linked,
+                c.is_construction,
+                c.start_sketch_point,
+                c.end_sketch_point
+            );
+        }
+    }
+}
+
+/// Heights (mm) off the sketch's plane closer than this are one height: an
+/// offset dimension between them measures in the plane.
+const SAME_HEIGHT: f64 = 1e-7;
+
+/// The heights (mm, along the sketch's normal in the file's sketch space)
+/// of the file's points and of its lines that run parallel to the sketch's
+/// plane, by their Mitcad ids (mitcad#4123). A linked line of an edge off
+/// the plane keeps the edge's height there; the sketch's own curves lie in
+/// the plane. A line that leans out of the plane has none.
+fn heights(detail: &SketchDetail, ids: &Ids) -> HashMap<String, f64> {
+    let mut out = HashMap::new();
+    for p in detail.points.as_deref().unwrap_or(&[]) {
+        if let (Some(name), Some(at)) = (p.id.as_deref().and_then(|id| ids.name(id)), p.xyz) {
+            out.insert(name, mm(at[2]));
+        }
+    }
+    for c in detail.curves.as_deref().unwrap_or(&[]) {
+        if c.curve_type.as_deref() != Some("SketchLine") {
+            continue;
+        }
+        let Some(g) = c.geometry.as_ref() else {
+            continue;
+        };
+        let (Some(s), Some(e)) = (g.start_point, g.end_point) else {
+            continue;
+        };
+        if (mm(s[2]) - mm(e[2])).abs() > SAME_HEIGHT {
+            continue;
+        }
+        if let Some(name) = c.id.as_deref().and_then(|id| ids.name(id)) {
+            out.insert(name, mm(s[2] + e[2]) / 2.0);
+        }
+    }
+    out
+}
+
+/// An offset dimension between two lines, or a point and a line, at
+/// different heights off the sketch's plane (mitcad#4123: a linked line of
+/// an edge that lies 0.046 mm off the plane, dimensioned 0.5 mm from a line
+/// of the sketch). The file keeps the distance in space between them, the
+/// lines both parallel to the plane: their distance in the plane is
+/// `sqrt(value² − h²)` for the height `h` between them, which MitCad's
+/// `line_distance` and `point_line_distance` (distances in the plane)
+/// hold. The value becomes that expression of the file's parameter
+/// (`sqrt((d16)^2 - (0.0457 mm)^2)`), or that number. Returns the height;
+/// None (the dimension as it was) where both lie at one height, the
+/// dimension is driven, or the file's value does not reach across the
+/// height.
+fn offset_in_space(
+    value: &mut Value,
+    heights: &HashMap<String, f64>,
+    stored: Option<f64>,
+) -> Option<f64> {
+    let (a, b) = match value["type"].as_str()? {
+        "line_distance" => ("a", "b"),
+        "point_line_distance" => ("point", "line"),
+        _ => return None,
+    };
+    let height = |key: &str| heights.get(value[key].as_str()?).copied();
+    let h = (height(a)? - height(b)?).abs();
+    hold_in_space(value, h, stored)
+}
+
+/// An aligned distance between two points (`distance`), or a line's
+/// length (`length`), whose ends lie at different heights off the sketch's
+/// plane (mitcad#4176: a sketch on a slanted construction plane whose own
+/// line runs from a point 20.8 mm below the plane to one 10.0 mm below it,
+/// its 40 mm length dimensioned between the two). The file keeps the
+/// distance in space between the ends, where MitCad's `distance` and
+/// `length` measure in the plane (the import keeps a point's x and y): the
+/// value becomes the one in the plane, `sqrt(value² − h²)` for the height
+/// `h` between the ends, as [`offset_in_space`] does for offsets. Returns
+/// the height; None (the dimension as it was) where both ends lie at one
+/// height, the dimension is driven, or the file's value does not reach
+/// across the height. A horizontal or vertical distance measures along the
+/// sketch's axes and stays as it is.
+fn linear_in_space(
+    value: &mut Value,
+    heights: &HashMap<String, f64>,
+    entities: &HashMap<String, &Value>,
+    stored: Option<f64>,
+) -> Option<f64> {
+    let (a, b) = match value["type"].as_str()? {
+        "distance" => (value["a"].as_str()?, value["b"].as_str()?),
+        "length" => {
+            let line = entities.get(value["line"].as_str()?)?;
+            if line["type"] != "line" {
+                return None;
+            }
+            (line["start"].as_str()?, line["end"].as_str()?)
+        }
+        _ => return None,
+    };
+    let h = (heights.get(a)? - heights.get(b)?).abs();
+    hold_in_space(value, h, stored)
+}
+
+/// The value in the plane of a dimension the file measures in space across
+/// the height `h` (mm): `sqrt(value² − h²)` of the file's parameter, or of
+/// its number. None (the value as it was) where `h` is within
+/// [`SAME_HEIGHT`], the dimension has no value (driven), or the file's
+/// value does not reach across the height.
+fn hold_in_space(value: &mut Value, h: f64, stored: Option<f64>) -> Option<f64> {
+    if h <= SAME_HEIGHT || stored.is_some_and(|v| v.abs() <= h) {
+        return None;
+    }
+    let in_plane = match value.get("value")? {
+        Value::String(s) => {
+            // The file's value must reach across the height.
+            stored?;
+            let h = mitcad_model::expr::value_to_expression(h, mitcad_model::expr::Unit::MM);
+            json!(format!("sqrt(({s})^2 - ({h})^2)"))
+        }
+        Value::Number(n) => {
+            let v = n.as_f64()?;
+            if v.abs() <= h {
+                return None;
+            }
+            json!((v * v - h * h).sqrt().copysign(v))
+        }
+        _ => return None,
+    };
+    value["value"] = in_plane;
+    Some(h)
+}
+
+/// A translated point's place, mm, by its Mitcad id.
+fn place_of(point: &str, at: &HashMap<u32, [f64; 2]>) -> Option<[f64; 2]> {
+    let n = point.strip_prefix('p')?.parse::<u32>().ok()?;
+    at.get(&n).copied()
+}
+
+/// A translated circle's or arc's centre and radius, mm.
+fn circle_of(
+    curve: &str,
+    entities: &HashMap<String, &Value>,
+    at: &HashMap<u32, [f64; 2]>,
+) -> Option<([f64; 2], f64)> {
+    let e = entities.get(curve)?;
+    let point = |key: &str| place_of(e[key].as_str()?, at);
+    let centre = point("center")?;
+    let radius = match e["type"].as_str()? {
+        "circle" => e["radius"].as_f64()?,
+        "arc" => {
+            let s = point("start")?;
+            (s[0] - centre[0]).hypot(s[1] - centre[1])
+        }
+        _ => return None,
+    };
+    Some((centre, radius))
+}
+
+/// Of the sides a tangent dimension can measure, each with what it measures
+/// where the file has its geometry (mm), the one nearest to the file's
+/// value (mitcad#3962); the first one (the near side, `outside`) when the
+/// file gives no value or the geometry is not known. A tie keeps the
+/// earlier one.
+fn tangent_side<'a>(sides: &[(&'a str, Option<f64>)], value: Option<f64>) -> &'a str {
+    let Some(value) = value else {
+        return sides[0].0;
+    };
+    sides
+        .iter()
+        .filter_map(|(side, m)| Some((*side, (m.as_ref()? - value).abs())))
+        .fold(None, |best: Option<(&str, f64)>, (side, off)| match best {
+            Some((_, b)) if b <= off => best,
+            _ => Some((side, off)),
+        })
+        .map_or(sides[0].0, |(side, _)| side)
+}
+
+/// A `tangent_distance` from the circle or arc `circle` to the line
+/// `line`: the gap to its near side (`outside`), the depth of a circle the
+/// line cuts (`inside`) or to its far side (`far`), whichever the file's
+/// geometry gives the file's value with.
+fn tangent_line_distance(
+    circle: &str,
+    line: &str,
+    value: Option<f64>,
+    entities: &HashMap<String, &Value>,
+    at: &HashMap<u32, [f64; 2]>,
+) -> Value {
+    let apart = circle_line_apart(circle, line, entities, at);
+    let side = tangent_side(
+        &[
+            ("outside", apart.map(|(d, r)| d - r)),
+            ("inside", apart.map(|(d, r)| r - d)),
+            ("far", apart.map(|(d, r)| d + r)),
+        ],
+        value,
+    );
+    json!({"type": "tangent_distance", "circle": circle, "line": line, "side": side})
+}
+
+/// The distance of a circle's or arc's centre from a line's infinite
+/// extension, and the radius, mm.
+fn circle_line_apart(
+    circle: &str,
+    line: &str,
+    entities: &HashMap<String, &Value>,
+    at: &HashMap<u32, [f64; 2]>,
+) -> Option<(f64, f64)> {
+    let (c, r) = circle_of(circle, entities, at)?;
+    let l = entities.get(line)?;
+    let s = place_of(l["start"].as_str()?, at)?;
+    let e = place_of(l["end"].as_str()?, at)?;
+    let (dx, dy) = (e[0] - s[0], e[1] - s[1]);
+    let length = dx.hypot(dy);
+    if length <= 1e-12 {
+        return None;
+    }
+    Some((((c[0] - s[0]) * dy - (c[1] - s[1]) * dx).abs() / length, r))
+}
+
+/// A `tangent_circle_distance` between the circles or arcs `a` and `b`
+/// (mitcad#3962): between their near sides outside each other
+/// (`outside`), one within the other (`inside`), between their far sides
+/// (`far`) or from one's near side to the other's far side (`near_far`,
+/// the near one first), whichever the file's geometry gives the file's
+/// value with.
+fn tangent_circle_distance(
+    a: &str,
+    b: &str,
+    value: Option<f64>,
+    entities: &HashMap<String, &Value>,
+    at: &HashMap<u32, [f64; 2]>,
+) -> Value {
+    let pair = circle_of(a, entities, at).zip(circle_of(b, entities, at));
+    let measure = |f: fn(f64, f64, f64) -> f64| {
+        pair.map(|((ca, ra), (cb, rb))| f((cb[0] - ca[0]).hypot(cb[1] - ca[1]), ra, rb))
+    };
+    let side = tangent_side(
+        &[
+            ("outside", measure(|d, ra, rb| d - ra - rb)),
+            ("inside", measure(|d, ra, rb| (ra - rb).abs() - d)),
+            ("far", measure(|d, ra, rb| d + ra + rb)),
+            ("near_far", measure(|d, ra, rb| d - ra + rb)),
+            ("far_near", measure(|d, ra, rb| d + ra - rb)),
+        ],
+        value,
+    );
+    match side {
+        // `b`'s near side to `a`'s far side: `b` goes first.
+        "far_near" => json!({"type": "tangent_circle_distance", "a": b, "b": a,
+                             "side": "near_far"}),
+        _ => json!({"type": "tangent_circle_distance", "a": a, "b": b, "side": side}),
+    }
+}
+
+/// A `tangent_point_distance` from the circle or arc `circle` to the point
+/// `point` (mitcad#3962): from its near side to a point outside it
+/// (`outside`), to one inside (`inside`) or from its far side (`far`),
+/// whichever the file's geometry gives the file's value with.
+fn tangent_point_distance(
+    circle: &str,
+    point: &str,
+    value: Option<f64>,
+    entities: &HashMap<String, &Value>,
+    at: &HashMap<u32, [f64; 2]>,
+) -> Value {
+    let apart = circle_of(circle, entities, at)
+        .zip(place_of(point, at))
+        .map(|((c, r), p)| ((p[0] - c[0]).hypot(p[1] - c[1]), r));
+    let side = tangent_side(
+        &[
+            ("outside", apart.map(|(d, r)| d - r)),
+            ("inside", apart.map(|(d, r)| r - d)),
+            ("far", apart.map(|(d, r)| d + r)),
+        ],
+        value,
+    );
+    json!({"type": "tangent_point_distance", "circle": circle, "point": point, "side": side})
+}
+
+/// A dimension's text position and its value: driving with the file's
+/// parameter or value, or driven with the file's parameter as its
+/// reference.
+fn finish(
+    d: &SketchDimension,
+    kind: &str,
+    params: &ParamMap,
+    mut value: Value,
+) -> Result<Value, String> {
     if let Some(t) = d.text_position {
         value["text"] = json!(xy(t));
     }
@@ -1028,13 +1815,73 @@ fn angle_side(
         .and_then(Reference::parameter)
         .and_then(|p| p.value)
         .or(d.value)?;
-    mitcad_model::sketch::geometry::angle_side_for(
+    let side = mitcad_model::sketch::geometry::angle_side_for(
         ends(a)?,
         ends(b)?,
         value,
         d.text_position.map(xy),
         1e-3,
-    )
+    );
+    if crate::tracing() {
+        eprintln!(
+            "import:   angle {a} {b}: value {value} (parameter {:?}, stored {:?}), ends {:?} {:?}, text {:?} -> {side:?}",
+            parameter
+                .as_ref()
+                .and_then(Reference::parameter)
+                .and_then(|p| p.value),
+            d.value,
+            ends(a),
+            ends(b),
+            d.text_position
+        );
+    }
+    side
+}
+
+/// A horizontal (`axis` 0) or vertical (`axis` 1) distance between the
+/// points `a` and `b` (mitcad#3767). The file keeps such a dimension's
+/// sign: a negative value (`Overhang - WallThk - 0.25 mm`, -3.25 mm) puts
+/// the points the other way round, and a change of its parameters may move
+/// the point across. The model's plain form holds a distance that is never
+/// negative and refuses such a value, so a dimension with a negative value
+/// comes in signed (`b - a` is the value itself), its points ordered so
+/// that the file's points meet it: `b - a` has the value's sign where the
+/// points are apart along the axis, else the file's order is kept. A
+/// dimension whose value is not negative keeps the plain form.
+fn axis_distance(
+    d: &SketchDimension,
+    axis: usize,
+    a: &str,
+    b: &str,
+    at: &HashMap<u32, [f64; 2]>,
+) -> Value {
+    let t = if axis == 0 {
+        "horizontal_distance"
+    } else {
+        "vertical_distance"
+    };
+    let value = d
+        .parameter
+        .clone()
+        .flatten()
+        .as_ref()
+        .and_then(Reference::parameter)
+        .and_then(|p| p.value)
+        .or(d.value);
+    let Some(value) = value.filter(|v| *v < 0.0) else {
+        return json!({"type": t, "a": a, "b": b});
+    };
+    let place = |p: &str| {
+        let n = p.strip_prefix('p')?.parse::<u32>().ok()?;
+        at.get(&n).map(|xy| xy[axis])
+    };
+    // The file's points the other way round: `a - b` is the value.
+    let swapped = match (place(a), place(b)) {
+        (Some(pa), Some(pb)) => (pb - pa) * mm(value) < 0.0,
+        _ => false,
+    };
+    let (a, b) = if swapped { (b, a) } else { (a, b) };
+    json!({"type": t, "a": a, "b": b, "signed": true})
 }
 
 /// The value of a driving dimension: its parameter by its Mitcad name
@@ -1341,6 +2188,18 @@ fn stored_glyphs(t: &Value, v: &Value, height: f64) -> Option<Value> {
             if advance != 0.0 {
                 out["advance"] = json!(advance);
             }
+            // How many pieces make each edge of a contour (SCHEMA.md
+            // `Text.glyphs`, mitcad#2930), where they take each contour's.
+            let edges: Option<Vec<Vec<usize>>> = serde_json::from_value(g["edges"].clone()).ok();
+            if let Some(edges) = edges.filter(|e| {
+                e.len() == contours.len()
+                    && e.iter().zip(&contours).all(|(e, c)| {
+                        e.iter().all(|&n| n > 0) && e.iter().sum::<usize>() == c.len()
+                    })
+            }) && !contours.is_empty()
+            {
+                out["edges"] = json!(edges);
+            }
             if !contours.is_empty() {
                 out["contours"] = json!(contours);
             }
@@ -1356,6 +2215,12 @@ fn stored_glyphs(t: &Value, v: &Value, height: f64) -> Option<Value> {
         if v[key] == true {
             stored[key] = json!(true);
         }
+    }
+    // Outlines the file drew the text with (its own widths and spacing,
+    // the `.sldprt` import's): they stand for the font where it is
+    // installed too (mitcad#2930).
+    if t["glyphsAsDrawn"] == true {
+        stored["as_drawn"] = json!(true);
     }
     Some(stored)
 }
@@ -1715,5 +2580,143 @@ mod reference_slack_tests {
         let mut got: Vec<&str> = pinned.iter().map(String::as_str).collect();
         got.sort_unstable();
         assert_eq!(got, ["p1", "p2", "p5"]);
+    }
+}
+
+#[cfg(test)]
+mod face_dimension_tests {
+    use super::*;
+
+    /// A sketch with a vertical line from (0, 40) to (0, 50) mm and a 10 mm
+    /// distance from it to a face outside the sketch, the face as the
+    /// stream decoder gives it (a reference it does not decode) or as the
+    /// API's dump names it.
+    fn detail(refs: Value) -> SketchDetail {
+        let map = json!({
+            "points": [{"id": "p1", "xyz": [0.0, 4.0, 0.0]},
+                       {"id": "p2", "xyz": [0.0, 5.0, 0.0]}],
+            "curves": [{"id": "c0", "type": "SketchLine",
+                        "startSketchPoint": "p1", "endSketchPoint": "p2"}],
+            "dimensions": [{"id": "d0",
+                            "type": "SketchDistanceBetweenLineAndPlanarSurfaceDimension",
+                            "parameter": {"kind": "parameter", "name": "d5",
+                                          "expression": "10 mm", "value": 1.0, "unit": "mm"},
+                            "isDriving": true, "textPosition": [-0.5, 4.5, 0.0],
+                            "refs": refs}],
+        });
+        SketchDetail::from_map(map.as_object().unwrap().clone())
+    }
+
+    /// mitcad#3697: the dimension waits for the replay's face, with the
+    /// line, the file's distance and its value; nothing is left out.
+    #[test]
+    fn a_distance_to_a_face_waits_for_the_face() {
+        let face = json!({"kind": "error", "objectType": "BRepFace", "error": "not decoded"});
+        let api_face = json!({"kind": "face", "objectType": "BRepFace", "body": "Block"});
+        for (refs, surface) in [
+            (json!({"entities": ["c0", face]}), None),
+            (
+                json!({"line": "c0", "planarSurface": api_face}),
+                Some(NamedSurface {
+                    datum: false,
+                    plane: None,
+                }),
+            ),
+        ] {
+            let parts = translate(&detail(refs), &ParamMap::default());
+            assert!(parts.dropped.is_empty(), "{:?}", parts.dropped);
+            assert!(parts.dimensions.is_empty());
+            assert_eq!(
+                parts.face_dimensions,
+                vec![FaceDimension {
+                    id: "d0".to_owned(),
+                    entity: "c3".to_owned(),
+                    point: false,
+                    distance: 10.0,
+                    value: json!({"type": "line_distance", "b": "c3",
+                                  "text": [-5.0, 45.0], "value": 10.0}),
+                    surface,
+                }]
+            );
+        }
+    }
+
+    /// A circle's centre at (20, 15) mm and a 20 mm distance from it to a
+    /// construction plane outside the sketch (the YZ plane), as the stream
+    /// decoder gives it or as the API's dump names it.
+    fn point_detail(refs: Value) -> SketchDetail {
+        let map = json!({
+            "points": [{"id": "p1", "xyz": [2.0, 1.5, 0.0]}],
+            "curves": [],
+            "dimensions": [{"id": "d0",
+                            "type": "SketchDistanceBetweenPointAndSurfaceDimension",
+                            "parameter": {"kind": "parameter", "name": "cx",
+                                          "expression": "20 mm", "value": 2.0, "unit": "mm"},
+                            "isDriving": true, "textPosition": [1.0, 1.5, 0.0],
+                            "refs": refs}],
+        });
+        SketchDetail::from_map(map.as_object().unwrap().clone())
+    }
+
+    /// mitcad#3699: a point's distance to a face or construction plane
+    /// waits for the replay's plane as a `point_line_distance`, with the
+    /// plane the dump names (mm) when it names one; nothing is left out.
+    #[test]
+    fn a_point_s_distance_to_a_plane_waits_for_the_plane() {
+        let plane = json!({"kind": "error", "objectType": "ConstructionPlane",
+                           "error": "not decoded"});
+        let api_plane = json!({"kind": "construction_plane", "name": "YZ", "origin": "YZ",
+                               "timeline_index": null,
+                               "geometry": {"type": "Plane", "origin": [0.0, 0.0, 0.0],
+                                            "normal": [1.0, 0.0, 0.0]}});
+        for (refs, surface) in [
+            (json!({"entities": ["p1", plane]}), None),
+            (
+                json!({"point": "p1", "surface": api_plane}),
+                Some(NamedSurface {
+                    datum: true,
+                    plane: Some(([0.0, 0.0, 0.0], [1.0, 0.0, 0.0])),
+                }),
+            ),
+        ] {
+            let parts = translate(&point_detail(refs), &ParamMap::default());
+            assert!(parts.dropped.is_empty(), "{:?}", parts.dropped);
+            assert!(parts.dimensions.is_empty());
+            assert_eq!(
+                parts.face_dimensions,
+                vec![FaceDimension {
+                    id: "d0".to_owned(),
+                    entity: "p1".to_owned(),
+                    point: true,
+                    distance: 20.0,
+                    value: json!({"type": "point_line_distance", "point": "p1",
+                                  "text": [10.0, 15.0], "value": 20.0}),
+                    surface,
+                }]
+            );
+            assert_eq!(
+                parts.face_dimensions[0].kind(),
+                "SketchDistanceBetweenPointAndSurfaceDimension"
+            );
+        }
+    }
+
+    /// A distance from a point to a face is not a line's: left out, named.
+    #[test]
+    fn a_distance_to_a_face_needs_a_line() {
+        let face = json!({"kind": "error", "objectType": "BRepFace", "error": "not decoded"});
+        let parts = translate(
+            &detail(json!({"entities": ["p1", face]})),
+            &ParamMap::default(),
+        );
+        assert!(parts.face_dimensions.is_empty());
+        assert_eq!(
+            parts.dropped,
+            vec![
+                "d0: SketchDistanceBetweenLineAndPlanarSurfaceDimension: a distance to a face \
+                 needs a line of the sketch"
+                    .to_owned()
+            ]
+        );
     }
 }

@@ -8,6 +8,12 @@
 //     (the driven motions take their new values). The pointer over such a
 //     body shows the move cursor and a hint; a drag on a body that does
 //     not drag says why in the status bar (mitcad#150, dragAnswer).
+//   - Assembly Pose (mitcad#3494): a component no joint holds, its Assembly
+//     Pose turned on in the Browser, drags freely: its bodies follow the
+//     pointer in the view, and the release poses it for the session
+//     (`pose_occurrence`: no undo step, no timeline feature). A joined
+//     component whose Assembly Pose is off shows where it is built and
+//     does not drag.
 //   - Animate Joint: a joint's free motion shown back and forth through its
 //     range until Esc, Animate Joint again, another command, a change of
 //     the timeline's selection or an edit (mitcad#1790; once for an
@@ -33,6 +39,8 @@
 #include <QTimer>
 #include <QtLogging>
 
+#include <gp_Vec.hxx>
+
 #include "browser/BrowserController.hpp"
 #include "browser/TimelineWidget.hpp"
 #include "framework/Json.hpp"
@@ -44,6 +52,29 @@ namespace mitcad {
 namespace {
 
 QJsonArray xyz(const gp_Pnt& point) { return QJsonArray{point.X(), point.Y(), point.Z()}; }
+
+// What a joint drag pulls toward (mitcad#4053): the pointer's ray when the
+// view has one, so that the grabbed point stays under the pointer where the
+// joints let it, else the point on the plane facing the viewer.
+void addDragTarget(QJsonObject& request, const std::optional<std::pair<gp_Pnt, gp_Dir>>& ray,
+                   const gp_Pnt& target) {
+  if (ray) {
+    const gp_Dir& d = ray->second;
+    request.insert(QStringLiteral("ray"), QJsonObject{{QStringLiteral("origin"), xyz(ray->first)},
+                                                      {QStringLiteral("direction"), QJsonArray{d.X(), d.Y(), d.Z()}}});
+  } else {
+    request.insert(QStringLiteral("target"), xyz(target));
+  }
+}
+
+// The pointer's ray in other coordinates.
+std::optional<std::pair<gp_Pnt, gp_Dir>> transformedRay(const std::optional<std::pair<gp_Pnt, gp_Dir>>& ray,
+                                                        const gp_Trsf& trsf) {
+  if (!ray) {
+    return std::nullopt;
+  }
+  return std::make_pair(ray->first.Transformed(trsf), ray->second.Transformed(trsf));
+}
 
 QString rounded(double value) { return QString::number(std::round(value * 1000.0) / 1000.0, 'g', 10); }
 
@@ -126,8 +157,10 @@ void MainWindow::setUpOccurrenceDrag() {
     }
   };
   drag.started = [this](const SelectionItem& item, const gp_Pnt& grabbed) { occurrenceDragStarted(item, grabbed); };
-  drag.moved = [this](const gp_Pnt& target) { occurrenceDragged(target); };
-  drag.finished = [this](const gp_Pnt& target, bool cancelled) { occurrenceDragFinished(target, cancelled); };
+  drag.moved = [this](const OccurrencePointer& pointer) { occurrenceDragged(pointer); };
+  drag.finished = [this](const OccurrencePointer& pointer, bool cancelled) {
+    occurrenceDragFinished(pointer, cancelled);
+  };
   m_viewer->setOccurrenceDrag(std::move(drag));
   connect(m_viewer, &OcctViewer::hovered, this, &MainWindow::showDragHint);
 }
@@ -147,7 +180,7 @@ MainWindow::DragAnswer MainWindow::dragAnswer(const SelectionItem& item) const {
     return {};
   }
   if (item.occurrence.isEmpty()) {
-    return {OccurrenceDragStart::Refuse, QString(), tr("Bodies of the root component do not move")};
+    return {OccurrenceDragStart::Refuse, QString(), false, tr("Bodies of the root component do not move")};
   }
   // The occurrences of the snapshot's tree, by uid.
   QHash<QString, const DocumentSnapshot::Occurrence*> occurrences;
@@ -202,6 +235,15 @@ MainWindow::DragAnswer MainWindow::dragAnswer(const SelectionItem& item) const {
     const bool selfGrounded = self != nullptr && self->grounded;
     const bool grounded = selfGrounded || unit.value(QStringLiteral("grounded")).toBool();
     if (!grounded && ((dof.isEmpty() && !viaFlexible) || (!unit.isEmpty() && joints.isEmpty()))) {
+      // Its Assembly Pose on (mitcad#3494): it drags freely, posed for the
+      // session, with no timeline feature.
+      if (self != nullptr && self->assemblyPoseOn && !self->joined) {
+        answer.start = OccurrenceDragStart::Drag;
+        answer.path = uids.mid(0, depth).join(QLatin1Char('/'));
+        answer.text = tr("Drag to pose %1 (Assembly Pose: no timeline feature)").arg(name);
+        answer.pose = true;
+        continue;
+      }
       // No joints of its own in the parent component: components do not
       // drag freely (mitcad#150); an occurrence above it may drag.
       unjoined = unjoined || refusal.isEmpty();
@@ -248,6 +290,10 @@ MainWindow::DragAnswer MainWindow::dragAnswer(const SelectionItem& item) const {
       } else {
         why = tr("%1 cannot move: %2 are rigid").arg(name, listed(names));
       }
+    } else if (self != nullptr && self->joined && !self->assemblyPoseOn) {
+      // Shown where it is built (mitcad#3494): not where its joints would
+      // drag it from.
+      why = tr("%1 shows where it is built: turn on its Assembly Pose in the Browser to drag it").arg(name);
     } else {
       // It drags: its joints' free motions in the hint.
       QStringList free;
@@ -284,7 +330,7 @@ MainWindow::DragAnswer MainWindow::dragAnswer(const SelectionItem& item) const {
       now = tr("Wait for the computation to finish to drag components");
     }
     if (!now.isEmpty()) {
-      return {OccurrenceDragStart::Refuse, QString(), now};
+      return {OccurrenceDragStart::Refuse, QString(), false, now};
     }
     return answer;
   }
@@ -294,12 +340,12 @@ MainWindow::DragAnswer MainWindow::dragAnswer(const SelectionItem& item) const {
     return {};
   }
   if (!unjoined && !refusal.isEmpty()) {
-    return {OccurrenceDragStart::Refuse, QString(), refusal};
+    return {OccurrenceDragStart::Refuse, QString(), false, refusal};
   }
   // A free part of a flexible occurrence that no joint of the parent is on
   // (mitcad#2016): it moves only by joints.
   if (!freeIn.isEmpty()) {
-    return {OccurrenceDragStart::Refuse, QString(),
+    return {OccurrenceDragStart::Refuse, QString(), false,
             tr("%1 has no joints: it is free in %2, which is flexible, and moves only by joints")
                 .arg(nameOf(uids.last()), freeIn)};
   }
@@ -309,13 +355,15 @@ MainWindow::DragAnswer MainWindow::dragAnswer(const SelectionItem& item) const {
       innermost != nullptr ? m_snapshot.component(innermost->component) : nullptr;
   const QString bodyName = m_snapshot.bodies.value(item.owner).name;
   if (component != nullptr && component->bodies.size() > 1 && !bodyName.isEmpty()) {
-    return {OccurrenceDragStart::Refuse, QString(),
+    return {OccurrenceDragStart::Refuse, QString(), false,
             tr("%1 is a body of %2: bodies move only with their component, and %3 has no joints in its parent "
                "component; Create Components from Bodies makes one component per body")
                 .arg(bodyName, component->name, nameOf(uids.last()))};
   }
-  return {OccurrenceDragStart::Refuse, QString(),
-          tr("%1 has no joints in its parent component").arg(nameOf(uids.last()))};
+  // Its Assembly Pose (mitcad#3494) lets it be posed without a feature.
+  return {OccurrenceDragStart::Refuse, QString(), false,
+          tr("%1 has no joints in its parent component: turn on its Assembly Pose in the Browser to pose it")
+              .arg(nameOf(uids.last()))};
 }
 
 void MainWindow::showDragHint(const SelectionItem& item) {
@@ -366,17 +414,50 @@ void MainWindow::occurrenceDragStarted(const SelectionItem& item, const gp_Pnt& 
         return QString();
       };
   state.name = nameOf(m_snapshot.occurrences);
+  state.pose = answer.pose; // mitcad#3494
   m_drag = state;
-  qDebug().noquote() << QStringLiteral("Drag of %1 started at (%2, %3, %4)")
+  qDebug().noquote() << QStringLiteral("Drag of %1 started at (%2, %3, %4)%5")
                             .arg(state.name, rounded(state.grabbed.X()), rounded(state.grabbed.Y()),
-                                 rounded(state.grabbed.Z()));
+                                 rounded(state.grabbed.Z()),
+                                 state.pose ? QStringLiteral(" to pose it") : QString());
 }
 
-void MainWindow::occurrenceDragged(const gp_Pnt& target) {
+namespace {
+
+// A pose's drag (mitcad#3494): how far it moved the grabbed point, in the
+// design's coordinates.
+gp_Vec poseMotion(const gp_Trsf& parent, const gp_Pnt& grabbed, const gp_Pnt& target) {
+  return gp_Vec(grabbed, target).Transformed(parent);
+}
+
+} // namespace
+
+void MainWindow::occurrenceDragged(const OccurrencePointer& pointer) {
   if (!m_drag) {
     return;
   }
-  m_drag->target = target.Transformed(m_drag->parent.Inverted());
+  m_drag->target = pointer.target.Transformed(m_drag->parent.Inverted());
+  m_drag->ray = transformedRay(pointer.ray, m_drag->parent.Inverted());
+  m_drag->pointer = pointer.position;
+  // A pose's drag (mitcad#3494): the occurrence and what is in it follow
+  // the pointer at once, shown moved; nothing is asked of the model until
+  // the release.
+  if (m_drag->pose) {
+    gp_Trsf moved;
+    moved.SetTranslation(poseMotion(m_drag->parent, m_drag->grabbed, m_drag->target));
+    std::vector<BodyDisplay> bodies = m_drag->bodies;
+    for (BodyDisplay& body : bodies) {
+      const QString occurrence = QString::fromStdString(body.occurrence);
+      // A nested copy stays on its sheet (mitcad#3758).
+      if (body.nestCopy.empty() &&
+          (occurrence == m_drag->path || occurrence.startsWith(m_drag->path + QLatin1Char('/')))) {
+        body.placement = TopLoc_Location(moved * body.placement.Transformation());
+      }
+    }
+    logPoseNestCopies(bodies, QStringLiteral("a drag"));
+    m_viewer->setBodies(bodies);
+    return;
+  }
   m_drag->pending = true;
   queryDragPreview();
 }
@@ -391,16 +472,17 @@ void MainWindow::queryDragPreview() {
   if (!m_drag || !m_drag->pending || m_drag->querying) {
     return;
   }
-  const QJsonObject request{{QStringLiteral("query"), QStringLiteral("joint_drag")},
-                            {QStringLiteral("occurrence"), m_drag->path},
-                            {QStringLiteral("point"), xyz(m_drag->grabbed)},
-                            {QStringLiteral("from"), xyz(m_drag->reached)},
-                            {QStringLiteral("target"), xyz(m_drag->target)}};
+  QJsonObject request{{QStringLiteral("query"), QStringLiteral("joint_drag")},
+                      {QStringLiteral("occurrence"), m_drag->path},
+                      {QStringLiteral("point"), xyz(m_drag->grabbed)},
+                      {QStringLiteral("from"), xyz(m_drag->reached)}};
+  addDragTarget(request, m_drag->ray, m_drag->target);
   const quint64 serial = m_drag->serial;
+  const QPointF pointer = m_drag->pointer;
   // Another job (not this drag's) holds the model: the next move asks again.
   const bool started = queryInJob(
       QStringLiteral("drag preview"), request, this,
-      [this, serial](const QJsonObject& answer, bool cancelled, const QString& error) {
+      [this, serial, pointer](const QJsonObject& answer, bool cancelled, const QString& error) {
         if (!m_drag || m_drag->serial != serial) {
           return; // the drag ended meanwhile
         }
@@ -408,7 +490,7 @@ void MainWindow::queryDragPreview() {
         // Refused or given up: the bodies stay where the last move put them.
         if (!cancelled && error.isEmpty()) {
           m_drag->refused.clear();
-          showDragAnswer(answer);
+          showDragAnswer(answer, pointer);
         } else if (!cancelled && error != m_drag->refused) {
           // Refused (mitcad#3345: joints that do not hold where the
           // components are shown keep a drag from starting there): said
@@ -426,7 +508,7 @@ void MainWindow::queryDragPreview() {
   }
 }
 
-void MainWindow::showDragAnswer(const QJsonObject& answer) {
+void MainWindow::showDragAnswer(const QJsonObject& answer, const QPointF& pointer) {
   if (!m_drag) {
     return;
   }
@@ -434,6 +516,14 @@ void MainWindow::showDragAnswer(const QJsonObject& answer) {
   if (reached.size() == 3) {
     m_drag->reached = gp_Pnt(reached.at(0).toDouble(), reached.at(1).toDouble(), reached.at(2).toDouble());
   }
+  // Where the grabbed point is shown (`at`, in the design) next to the
+  // pointer the preview was asked for (UI tests, mitcad#4053).
+  const auto logShown = [this, &pointer](const gp_Pnt& at) {
+    const QPointF shown = m_viewer->toWidgetF(at);
+    qDebug().noquote() << QStringLiteral("Drag preview of %1: grabbed point at (%2, %3), pointer at (%4, %5)")
+                              .arg(m_drag->name, QString::number(shown.x(), 'f', 1), QString::number(shown.y(), 'f', 1),
+                                   QString::number(pointer.x(), 'f', 1), QString::number(pointer.y(), 'f', 1));
+  };
   // A contact set stops it where the bodies touch (mitcad#454).
   const QJsonObject contact = answer.value(QStringLiteral("contact")).toObject();
   const QString touching = contact.isEmpty() ? QString() : contactText(contact);
@@ -448,7 +538,9 @@ void MainWindow::showDragAnswer(const QJsonObject& answer) {
   // path from the root that moves, also inside a flexible occurrence,
   // mitcad#1793).
   if (answer.contains(QStringLiteral("design"))) {
-    showPreviewPlacements({{QStringLiteral("placements"), answer.value(QStringLiteral("design"))}}, m_drag->bodies);
+    showPreviewPlacements({{QStringLiteral("placements"), answer.value(QStringLiteral("design"))}}, m_drag->bodies,
+                          OcctViewer::BodiesUpdate::Design);
+    logShown(m_drag->reached.Transformed(m_drag->parent));
     return;
   }
   // Each occurrence that moves: from where it is shown to where the drag
@@ -464,6 +556,9 @@ void MainWindow::showDragAnswer(const QJsonObject& answer) {
   }
   std::vector<BodyDisplay> bodies = m_drag->bodies;
   for (BodyDisplay& body : bodies) {
+    if (!body.nestCopy.empty()) {
+      continue; // a nested copy stays on its sheet (mitcad#3758)
+    }
     const QString occurrence = QString::fromStdString(body.occurrence);
     for (auto it = moves.cbegin(); it != moves.cend(); ++it) {
       if (occurrence == it.key() || occurrence.startsWith(it.key() + QLatin1Char('/'))) {
@@ -472,10 +567,12 @@ void MainWindow::showDragAnswer(const QJsonObject& answer) {
       }
     }
   }
+  logPoseNestCopies(bodies, QStringLiteral("a drag"));
   m_viewer->setBodies(bodies);
+  logShown(m_drag->grabbed.Transformed(m_drag->parent).Transformed(moves.value(m_drag->path)));
 }
 
-void MainWindow::occurrenceDragFinished(const gp_Pnt& target, bool cancelled) {
+void MainWindow::occurrenceDragFinished(const OccurrencePointer& pointer, bool cancelled) {
   if (!m_drag) {
     return;
   }
@@ -491,16 +588,36 @@ void MainWindow::occurrenceDragFinished(const gp_Pnt& target, bool cancelled) {
     whenIdle(this, [this] { refreshScene(); });
     return;
   }
-  state.target = target.Transformed(state.parent.Inverted());
+  state.target = pointer.target.Transformed(state.parent.Inverted());
+  state.ray = transformedRay(pointer.ray, state.parent.Inverted());
+  // A pose's release (mitcad#3494): posed where the drag left it, for the
+  // session; no undo step, no timeline feature.
+  if (state.pose) {
+    whenIdle(this, [this, state] {
+      const gp_Vec by = poseMotion(state.parent, state.grabbed, state.target);
+      const QJsonObject command{
+          {QStringLiteral("cmd"), QStringLiteral("pose_occurrence")},
+          {QStringLiteral("occurrence"), state.path},
+          {QStringLiteral("by"), QJsonObject{{QStringLiteral("translation"), QJsonArray{by.X(), by.Y(), by.Z()}}}}};
+      if (!runModelCommand(command)) {
+        refreshScene(); // the bodies back where they are
+        return;
+      }
+      qDebug().noquote() << QStringLiteral("Posed %1 by (%2, %3, %4)")
+                                .arg(state.name, rounded(by.X()), rounded(by.Y()), rounded(by.Z()));
+    });
+    return;
+  }
   // Not inside the view's mouse event: the command is a job.
   whenIdle(this, [this, state] {
     // The contact sets checked from where the last preview ended
-    // (mitcad#3048): only the way since then.
-    const QJsonObject command{{QStringLiteral("cmd"), QStringLiteral("drag_occurrence")},
-                              {QStringLiteral("occurrence"), state.path},
-                              {QStringLiteral("point"), xyz(state.grabbed)},
-                              {QStringLiteral("from"), xyz(state.reached)},
-                              {QStringLiteral("target"), xyz(state.target)}};
+    // (mitcad#3048): only the way since then. Toward the pointer's ray
+    // where the view has one (mitcad#4053).
+    QJsonObject command{{QStringLiteral("cmd"), QStringLiteral("drag_occurrence")},
+                        {QStringLiteral("occurrence"), state.path},
+                        {QStringLiteral("point"), xyz(state.grabbed)},
+                        {QStringLiteral("from"), xyz(state.reached)}};
+    addDragTarget(command, state.ray, state.target);
     QJsonObject result;
     if (!runModelCommand(command, &result)) {
       refreshScene(); // the bodies back where they are
@@ -541,9 +658,14 @@ void MainWindow::occurrenceDragFinished(const gp_Pnt& target, bool cancelled) {
       const QString name = nameOf(m_snapshot.occurrences);
       addValues(it.value().toObject(), name.isEmpty() ? it.key() : name);
     }
+    // Where the grabbed point went (toward the ray, mitcad#4053), else
+    // where it was pulled to.
+    const QJsonArray reached = result.value(QStringLiteral("reached")).toArray();
+    const gp_Pnt to = reached.size() == 3
+                          ? gp_Pnt(reached.at(0).toDouble(), reached.at(1).toDouble(), reached.at(2).toDouble())
+                          : state.target;
     qDebug().noquote() << QStringLiteral("Dragged %1 to (%2, %3, %4)%5")
-                              .arg(state.name, rounded(state.target.X()), rounded(state.target.Y()),
-                                   rounded(state.target.Z()),
+                              .arg(state.name, rounded(to.X()), rounded(to.Y()), rounded(to.Z()),
                                    values.isEmpty() ? QString() : QStringLiteral(": ") + values.join(QStringLiteral(", ")));
     const QJsonObject contact = result.value(QStringLiteral("contact")).toObject();
     if (!contact.isEmpty()) {
@@ -813,8 +935,13 @@ void MainWindow::animatePanelMotion(const PanelMotion& motion) {
   animation.inputs = motion.inputs ? motion.inputs(m_session->state(), context) : QByteArray();
   animation.panel = motion;
   // The panel waits while it plays: its preview and handles go, and come
-  // back as they were when it stops.
-  m_session->suspend(QStringLiteral("while its motion is animated"));
+  // back as they were when it stops. The design drawn in the preview's
+  // place is a pose of the playback: View › Turntable turns on
+  // (mitcad#3568).
+  {
+    const OcctViewer::PlaybackPoses poses(*m_viewer);
+    m_session->suspend(QStringLiteral("while its motion is animated"));
+  }
   animation.bodies = m_viewer->shownBodies();
   qDebug().noquote() << QStringLiteral("Animating %1 %2 in its panel: back and forth from %3 to %4, %5 frames a pass in "
                                        "%6 ms, from %7, frames as previews")
@@ -967,7 +1094,8 @@ void MainWindow::animationFrame() {
       return;
     }
   }
-  showPreviewPlacements(report, m_animation->bodies);
+  // A frame of the playback: View › Turntable turns on (mitcad#3568).
+  showPreviewPlacements(report, m_animation->bodies, OcctViewer::BodiesUpdate::PlaybackPose);
   ++m_animation->shown;
   ++m_animation->passShown;
   m_animation->last = index;
@@ -995,7 +1123,7 @@ void MainWindow::animationFrame() {
         if (!m_animation && !modelBusy()) {
           clearModelPreview();
           if (m_mode == Mode::Idle) {
-            m_viewer->setBodies(modelBodies());
+            m_viewer->setBodies(poseBackBodies(), OcctViewer::BodiesUpdate::PlaybackPose);
           }
         }
       });
@@ -1084,14 +1212,17 @@ void MainWindow::stopAnimation(const QString& why) {
   if (!modelBusy()) {
     clearModelPreview();
     if (!panel && m_mode == Mode::Idle) {
-      m_viewer->setBodies(modelBodies()); // the design as it is
+      // The design as it is: the pose it had, back after the playback;
+      // View › Turntable turns on (mitcad#3568); the nested copies too
+      // (mitcad#3758).
+      m_viewer->setBodies(poseBackBodies(), OcctViewer::BodiesUpdate::PlaybackPose);
     }
   }
   qDebug().noquote() << (why.isEmpty() ? QStringLiteral("Animated %1: %2").arg(name, done)
                                        : QStringLiteral("Animation of %1 stopped: %2 (%3)").arg(name, why, done));
   // A panel's: its preview and handles again, as it was.
   if (panel && !session.isNull() && m_session.data() == session.data()) {
-    session->resume();
+    session->resumeAfterPlayback(); // its pose back: View › Turntable turns on (mitcad#3568)
   }
 }
 

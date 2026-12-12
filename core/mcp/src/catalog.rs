@@ -153,7 +153,7 @@ pub(crate) fn tools() -> Vec<Value> {
                 "path": path,
                 "format": {"type": "string", "enum": ["step", "iges", "brep", "stl", "obj", "3mf", "usdz", "urdf", "dxf", "pdf", "svg"]},
                 "bodies": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": NAME_CHARS}, "description": "Optional body identities, for example F7.b0"},
-                "sketch": {"type": "string", "minLength": 1, "maxLength": NAME_CHARS, "description": "Sketch feature identity for DXF, for example F2"},
+                "sketch": {"type": "string", "minLength": 1, "maxLength": NAME_CHARS, "description": "Sketch feature identity for DXF, or for IGES (its curves as wire geometry, in sketch coordinates), for example F2"},
                 "construction": {"type": "boolean", "default": false, "description": "With sketch: also write its construction curves and center lines, on the layer construction (left out by default)"},
                 "points": {"type": "boolean", "default": true, "description": "With sketch: also write its free-standing points (not curve ends or centres) as POINT entities on the layer POINTS, for example hole marks; false leaves them out"},
                 "flat_pattern": {"type": "string", "minLength": 1, "maxLength": NAME_CHARS, "description": "Sheet-metal body identity for a Flat Pattern DXF, for example F3.b0"},
@@ -577,15 +577,16 @@ const UI_GUIDE: &str = "Show the user a guide step in the application, as a MitC
 fn guide_step_schema() -> Value {
     json!({
         "type": "object",
-        "description": "The step for action start (docs/tutorials.md, Guide steps): {id, text, target, done, allow, navigation, hold}; each field's description gives its forms",
+        "description": "The step for action start (docs/tutorials.md, Guide steps): {id, text, target, done, allow, navigation, hold, holdCommit}; each field's description gives its forms",
         "properties": {
             "id": {"type": "string", "description": "The step's name, echoed in its events (default step)"},
             "text": {"type": "string", "description": "Required: the callout's text shown beside the target, at most 400 characters"},
-            "target": {"type": "object", "description": "What the step outlines, one key: command: id (its button) | input: key (an input of the open panel, as ui_state lists it) | browser: name (a Browser row) | view: true or kinds (the view, picks of those kinds) | workspace_selector: true (the toolbar's workspace selector) | workspace: name | tab: name | timeline: true | plane: XY, XZ, YZ, face, a construction plane's name or a face reference (the view where the plane to sketch on is picked; only that plane takes a sketch) | field: key (a drawing tool's value box, e.g. width, while the tool shows it) | entity: {sketch: uid or name, curve | point: id | region: key} or {body: uid or name[, face | edge | vertex: name]}, with occurrence: \"O1/O4\" for a component's place (an exact entity, outlined where the view shows it)"},
+            "target": {"type": "object", "description": "What the step outlines, one key: command: id (its button) | input: key (an input of the open panel, as ui_state lists it) | browser: name (a Browser row) | view: true or kinds (the view, picks of those kinds) | workspace_selector: true (the toolbar's workspace selector) | workspace: name | tab: name | timeline: true | plane: XY, XZ, YZ, face, a construction plane's name or a face reference (the view where the plane to sketch on is picked; only that plane takes a sketch) | field: key (a drawing tool's value box, e.g. width, while the tool shows it) | entity: {sketch: uid or name, curve | point: id | region: key} or {body: uid or name[, face | edge | vertex: name]}, with occurrence: \"O1/O4\" for a component's place (an exact entity, outlined where the view shows it) | panel_button: ok (the open panel's OK, where the layout has it)"},
             "done": {"type": "object", "description": "What completes the step, one key: command: id (finished with OK, or an action run) | started: id (its panel opened) | input: key, value: text (typed into the open panel's input) | pick: true or kinds (a new pick; with an entity target a fresh pick of that entity), or an entity reference as target's (a fresh pick of it; another entity picked is a mismatch) | mode: idle, pick_plane, sketch or command | navigate: orbit, pan or zoom (the view navigated so by the active navigation scheme: a mouse drag, the wheel, a trackpad scroll or an arrow key) | opened: workspace_selector (its list opened) | chosen: workspace (shown with the list closed; at once when it is shown already) | activated: tab (shown) | plane: plane (a sketch made on it; a sketch on another is held back) | point: a snap place or a list of them (origin, x_axis, y_axis, point, center, midpoint, quadrant, intersection, curve, extension, body_vertex, body_midpoint, body_edge, body_center, body_section, grid, free) or [x, y] (the next point of a 2D sketch's drawing tool placed there; a click elsewhere is held back) | field: key, value: text (typed into the drawing tool's value box; a click or Enter with another value is held back) | tool_entered: command id or selection (that interactive tool on: a panel, a sketch's or a drawing's tool, Create Sketch waiting for its plane; selection: none on) | tool_left: command id, outcome: commit, cancel or ended, in: mode (that tool off, ended so and the window then in that mode; outcome and in optional, another one is a mismatch). Without done the step stays until it is ended"},
             "allow": {"type": "array", "items": {"type": "string"}, "description": "More command ids the step allows"},
             "navigation": {"type": "boolean", "default": true, "description": "View navigation stays free: the wheel, the buttons and keys the navigation scheme binds, the orientation cube and the camera commands; a navigate step needs it"},
-            "hold": {"type": "boolean", "default": false, "description": "true: once the step is done the input stays held (no command but Leave Tutorial and the camera's, no picks in the view) until the next start or end"}
+            "hold": {"type": "boolean", "default": false, "description": "true: once the step is done the input stays held (no command but Leave Tutorial and the camera's, no picks in the view) until the next start or end"},
+            "holdCommit": {"type": "boolean", "default": false, "description": "true: while the step is shown the open panel's OK and Enter are held back (each attempt a commit_held event; inputs and Cancel stay free) until action release"}
         }
     })
 }
@@ -653,7 +654,7 @@ fn ui_tools() -> Vec<Value> {
         ),
         tool(
             "ui_state",
-            "The application's state: mode (idle, sketch, command, pick_plane), the active component, the sketch being edited with its Sketch Palette status and warnings (each with the entities it is about), the running command with its inputs and panel messages, the selection, the hint or error line, read-only state, unsaved changes, undo and redo labels, connected agents, the number of open comments (comments.open: notes the user pinned for an agent; read them first, from the resource mitcad://comments or model_query {\"query\": \"comments\", \"status\": \"open\"}), the application's version and build, and the dialog open in the application (dialog.title; null without one), which only the user can answer: edits wait until it is answered (blocked_reason says why). In a 2D sketch, sketch.plane gives its origin, normal, x_axis and y_axis in the design's coordinates (mm) and sketch.rotation_locked whether Lock Rotation holds; view_locked is \"rotation\" while it holds (reported only: ui_camera does not keep to it), else null. An agent that starts MitCad itself passes --no-recovery, so that the question about an earlier session's unsaved work does not wait at start-up.",
+            "The application's state: mode (idle, sketch, command, pick_plane), the active component, the sketch being edited with its Sketch Palette status and warnings (each with the entities it is about), the running command with its inputs and panel messages, the selection, the hint or error line (hint, hint_level: the status line, which a later message replaces), what the message band shows (message_band: null, or shown full or stub, text, level, time and an error's subject; an error stays there after another command's success until the same command succeeds on the same target or it is closed, ui_close_message), read-only state, unsaved changes, undo and redo labels, connected agents, the number of open comments (comments.open: notes the user pinned for an agent; read them first, from the resource mitcad://comments or model_query {\"query\": \"comments\", \"status\": \"open\"}), the application's version and build, and the dialog open in the application (dialog.title; null without one), which only the user can answer: edits wait until it is answered (blocked_reason says why). In a 2D sketch, sketch.plane gives its origin, normal, x_axis and y_axis in the design's coordinates (mm) and sketch.rotation_locked whether Lock Rotation holds; view_locked is \"rotation\" while it holds (reported only: ui_camera does not keep to it), else null. An agent that starts MitCad itself passes --no-recovery, so that the question about an earlier session's unsaved work does not wait at start-up.",
             json!({}),
             &[],
             true,
@@ -794,7 +795,7 @@ fn ui_tools() -> Vec<Value> {
             UI_GUIDE,
             json!({
                 "document": document,
-                "action": {"type": "string", "enum": ["start", "end", "state"], "default": "state", "description": "start shows step; end ends the shown step or releases its hold; state reads it"},
+                "action": {"type": "string", "enum": ["start", "end", "release", "state"], "default": "state", "description": "start shows step; end ends the shown step or releases its hold; release lets the open panel's next OK through during a step with holdCommit, or releases the hold after a step with hold; state reads it"},
                 "step": guide_step_schema()
             }),
             &[],
@@ -867,6 +868,15 @@ fn ui_tools() -> Vec<Value> {
                 "replaces_user_text": {"type": "boolean", "default": false, "description": "True when what, why and how hold everything the user's own text said, with their answers: it is not kept below them"}
             }),
             &["summary", "what", "why", "how"],
+            false,
+            false,
+        ),
+        // The message band's close button, for an agent (mitcad#4286).
+        tool(
+            "ui_close_message",
+            "Close the message the band above the timeline shows in full, as the user's close button does: the band then shows the dimmed one-line stub of the latest message, or nothing when that is a routine notice; View › Message History keeps it. An error stays in the band until the same command succeeds on the same target, the user closes it or the next command starts, while a later message replaces the status line (ui_state's hint): ui_state's message_band says what the band shows. Close an error only once the user has seen it or it no longer applies. The result: closed (false when no message was shown in full) and message_band after it.",
+            json!({"document": document}),
+            &[],
             false,
             false,
         ),

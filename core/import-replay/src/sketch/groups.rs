@@ -11,6 +11,9 @@
 //! - an offset of lines and arcs: each offset curve parallel to (or
 //!   concentric with) its source at the offset's distance, all with one
 //!   parameter, and an `offsets` record (`sketch.offset`);
+//! - an offset of a chain with a spline, an ellipse or an elliptical arc:
+//!   MitCad's derived offset of the chain where it makes the file's curves
+//!   ([`spline_offset`], mitcad#3977 and mitcad#4014);
 //! - a radius gap (concentric circle dimensions, offset arcs): a
 //!   construction line from one circle to the other along a radius,
 //!   horizontal or vertical, whose length is the dimension;
@@ -33,6 +36,8 @@ use super::{Ids, Kind, RefOf, refs, resolve};
 use crate::geom::mm;
 use crate::params::ParamMap;
 
+mod spline_offset;
+
 /// Positions closer than this are the same (sketch mm).
 const TOL: f64 = 1e-5;
 
@@ -48,6 +53,12 @@ pub(super) struct Group {
     /// Parameters to create before the sketch: (placeholder used in the
     /// values above, suggested name, expression).
     pub params: Vec<(String, String, String)>,
+    /// Entities that take the place of the translated ones of the same id
+    /// (mitcad#3977: an offset spline as MitCad's derived offset makes it).
+    pub replaced: Vec<Value>,
+    /// Points no entity uses any more (the replaced spline's own control
+    /// points), left out of the sketch.
+    pub removed: Vec<String>,
 }
 
 impl Group {
@@ -58,6 +69,8 @@ impl Group {
         self.patterns.extend(other.patterns);
         self.offsets.extend(other.offsets);
         self.params.extend(other.params);
+        self.replaced.extend(other.replaced);
+        self.removed.extend(other.removed);
     }
 }
 
@@ -427,9 +440,23 @@ pub(super) fn circular_pattern(c: &SketchConstraint, s: &mut Sketch<'_>) -> Resu
     } else {
         angle / f64::from(count - 1)
     };
+    // The instances the file's pattern leaves out (mitcad#3768: a dial's
+    // ticks, three of six instances over a full turn): MitCad's `skipped`.
+    let suppressed: Vec<u32> = props
+        .and_then(|p| p.get("suppressedInstances"))
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter_map(Value::as_u64)
+                .filter_map(|k| u32::try_from(k).ok())
+                .filter(|k| (1..count).contains(k))
+                .collect()
+        })
+        .unwrap_or_default();
     let c0 = s.point(&center)?;
     for sign in [1.0, -1.0] {
         let instances: Vec<Instance> = (1..count)
+            .filter(|k| !suppressed.contains(k))
             .map(|k| {
                 let a = sign * step * f64::from(k);
                 let (sn, cs) = a.sin_cos();
@@ -441,11 +468,16 @@ pub(super) fn circular_pattern(c: &SketchConstraint, s: &mut Sketch<'_>) -> Resu
             })
             .collect();
         if let Some(copies) = match_copies(s, &originals, &created, &instances) {
-            let mut g = Group::default();
-            g.patterns
-                .push(json!({"type": "circular", "center": center, "count": count,
+            let mut pattern = json!({"type": "circular", "center": center, "count": count,
                 "angle": value_of(angle_name.as_deref(), angle, sign < 0.0, 1),
-                "entities": originals, "copies": copies_json(&copies)}));
+                "entities": originals, "copies": copies_json(&copies)});
+            if !suppressed.is_empty() {
+                let mut skipped: Vec<[u32; 2]> = suppressed.iter().map(|k| [*k, 0]).collect();
+                skipped.sort_unstable();
+                pattern["skipped"] = json!(skipped);
+            }
+            let mut g = Group::default();
+            g.patterns.push(pattern);
             return Ok(g);
         }
     }
@@ -828,6 +860,12 @@ fn offset_left(s: &Sketch<'_>, pairs: &[(String, String)]) -> Result<bool, Strin
         (first, degree(&s0) == 1 || t0 == s1 || t0 == t1)
     };
     let (parent, child) = &pairs[first];
+    side_left(s, parent, child, forward)
+}
+
+/// Whether `child` lies to the left of `parent` run forward (from its start
+/// to its end) or backward.
+fn side_left(s: &Sketch<'_>, parent: &str, child: &str, forward: bool) -> Result<bool, String> {
     let e = s.entity(parent)?;
     match e["type"].as_str() {
         Some("line") => {
@@ -893,6 +931,34 @@ pub(super) fn offset(
     let distance = mm(signed).abs();
     if distance < TOL {
         return Err("a zero offset".to_owned());
+    }
+    // One parameter for all: the dimension's, negated where its sign
+    // (the side) is negative.
+    let mut g = Group::default();
+    let name = parameter
+        .as_ref()
+        .and_then(|p| p.name.as_deref())
+        .and_then(|n| s.params.get(n))
+        .map(str::to_owned);
+    let value = match name {
+        Some(n) if signed < 0.0 => {
+            let placeholder = format!("\u{1}offset{}", c.id.as_deref().unwrap_or("?"));
+            g.params.push((
+                placeholder.clone(),
+                format!("{n}_offset"),
+                format!("-({n})"),
+            ));
+            json!(placeholder)
+        }
+        Some(n) => json!(n),
+        None => json!(distance),
+    };
+    // A chain with a spline (mitcad#3977), an ellipse or an elliptical arc
+    // (mitcad#4014): MitCad computes its offset itself, a derived offset
+    // that must make the file's curves.
+    if spline_offset::is_derived(s, &parents, &children) {
+        spline_offset::derived(s, &parents, &children, distance, value, &mut g)?;
+        return Ok((g, dimension));
     }
     // Each offset curve with its source.
     let mut pairs: Vec<(String, String)> = Vec::new();
@@ -962,36 +1028,42 @@ pub(super) fn offset(
                 corner_arcs.push((child.clone(), center));
                 continue;
             }
+            if crate::tracing() {
+                let at = |e: &Value| {
+                    Sketch::points_of(e)
+                        .iter()
+                        .map(|p| s.point(p).ok())
+                        .collect::<Vec<_>>()
+                };
+                eprintln!(
+                    "import:   offset {:?} at {distance} mm: {child} {ce} {:?} has no source among {:?}",
+                    c.id,
+                    at(ce),
+                    parents
+                        .iter()
+                        .map(|(p, _)| {
+                            let e = s.entity(p).ok();
+                            (p, e.cloned(), e.map(at))
+                        })
+                        .collect::<Vec<_>>()
+                );
+            }
             return Err(format!("{child} has no source at the distance"));
         };
         taken.insert(parent.clone());
         pairs.push((parent.clone(), child.clone()));
     }
-    // One parameter for all: the dimension's, negated where its sign
-    // (the side) is negative.
-    let mut g = Group::default();
-    let name = parameter
-        .as_ref()
-        .and_then(|p| p.name.as_deref())
-        .and_then(|n| s.params.get(n))
-        .map(str::to_owned);
-    let value = match name {
-        Some(n) if signed < 0.0 => {
-            let placeholder = format!("\u{1}offset{}", c.id.as_deref().unwrap_or("?"));
-            g.params.push((
-                placeholder.clone(),
-                format!("{n}_offset"),
-                format!("-({n})"),
-            ));
-            json!(placeholder)
-        }
-        Some(n) => json!(n),
-        None => json!(distance),
-    };
     // Round corners: the offset Mitcad computes from its source chain
-    // (derived), as the file has it.
+    // (derived), as the file has it. Where the file's offset runs on at
+    // other outer corners (mitcad#4016: an arc closes only a corner whose
+    // offsets do not cross), its sharp corners, as an offset of a chain
+    // with a spline is made.
     if !corner_arcs.is_empty() {
-        derived_offset(s, &parents, &pairs, &corner_arcs, value, &mut g)?;
+        if spline_offset::runs_on(s, &parents, &children, distance) {
+            spline_offset::derived(s, &parents, &children, distance, value, &mut g)?;
+        } else {
+            derived_offset(s, &parents, &pairs, &corner_arcs, value, &mut g)?;
+        }
         return Ok((g, dimension));
     }
     for (parent, child) in &pairs {
@@ -1005,19 +1077,261 @@ pub(super) fn offset(
             radius_gap(s, parent, child, Some(value.clone()), None, &mut g)?;
         }
     }
-    let pairs = chain_ordered(s, pairs);
-    let left = offset_left(s, &pairs)?;
-    let (curves, results): (Vec<String>, Vec<String>) = pairs.into_iter().unzip();
+    // Sources without a curve of their own vanished at the distance (a
+    // corner arc smaller than the distance, a curve between two whose
+    // offsets cross before it, mitcad#4004): the chain keeps them, listed
+    // as dropped, so that the curves on either side are not taken for
+    // neighbours (their joins, the side each curve runs, what vanishes).
+    let parent_names: Vec<String> = parents.iter().map(|(p, _)| p.clone()).collect();
+    let shifts = free_end_shifts(s, &pairs);
+    let whole = if parent_names.iter().all(|p| taken.contains(p)) {
+        None
+    } else {
+        whole_chain(s, &parent_names, &pairs)?
+    };
+    let (curves, results, dropped, left) = match whole {
+        Some(whole) => whole,
+        None => {
+            let pairs = chain_ordered(s, pairs);
+            let left = offset_left(s, &pairs)?;
+            let (curves, results): (Vec<String>, Vec<String>) = pairs.into_iter().unzip();
+            (curves, results, Vec::new(), left)
+        }
+    };
     if crate::tracing() {
         eprintln!(
-            "import:   offset {:?}: sources {curves:?}, results {results:?}, left {left}",
+            "import:   offset {:?}: sources {curves:?}, results {results:?}, dropped \
+             {dropped:?}, left {left}",
             c.id
         );
     }
-    g.offsets
-        .push(json!({"curves": curves, "distance": value, "left": left,
-                          "results": results}));
+    let mut record = json!({"curves": curves, "distance": value, "left": left,
+                            "results": results});
+    if !dropped.is_empty() {
+        record["dropped"] = json!(dropped);
+    }
+    if !shifts.is_empty() {
+        if crate::tracing() {
+            eprintln!(
+                "import:   offset {:?}: free ends off their sources' ends: {shifts:?}",
+                c.id
+            );
+        }
+        record["shifts"] = json!(shifts);
+    }
+    g.offsets.push(record);
     Ok((g, dimension))
+}
+
+/// A free end's shift this small (mm or radians) is rounding: the end is
+/// on its source's end.
+const SHIFT_ROUNDING: f64 = 1e-9;
+
+/// The free ends of an offset's results that the file has off their
+/// sources' ends (mitcad#4085), as the offset record's `shifts`
+/// (mitcad#2277). A free end is an end of a result that no other curve of
+/// the sketch goes through: an open chain's first and last result ends,
+/// which the user may drag or trim along the result. MitCad's solve starts
+/// such an end at the offset of its source's end and keeps it off there by
+/// its shift: a line's end by a distance along its source's direction
+/// (start to end), its start matched with the source's end it runs from;
+/// an arc's end by an angle from its source end's angle (within half a
+/// turn). Without them the solve put the ends back on their sources' ends
+/// (3 mm off the file's for an open zig-zag offset 0.5 mm, its first end
+/// run on 2.5 mm and its last cut back 3 mm), and the sketch did not solve
+/// to the file's geometry. An end that a constraint holds lists its shift
+/// too; MitCad leaves a held end to its constraints.
+fn free_end_shifts(s: &Sketch<'_>, pairs: &[(String, String)]) -> Vec<Value> {
+    // How many curves of the sketch go through each point.
+    let mut users: HashMap<String, usize> = HashMap::new();
+    for e in s.entities.values().filter(|e| e["type"] != "point") {
+        for p in Sketch::points_of(e) {
+            *users.entry(p).or_default() += 1;
+        }
+    }
+    let ends = |e: &Value| -> Option<[String; 2]> {
+        Some([
+            e["start"].as_str()?.to_owned(),
+            e["end"].as_str()?.to_owned(),
+        ])
+    };
+    let mut shifts = Vec::new();
+    for (parent, child) in pairs {
+        let (Ok(pe), Ok(ce)) = (s.entity(parent), s.entity(child)) else {
+            continue;
+        };
+        let (Some(source), Some(result)) = (ends(pe), ends(ce)) else {
+            continue;
+        };
+        if !result.iter().any(|p| users.get(p) == Some(&1)) {
+            continue;
+        }
+        let (Ok(a), Ok(b), Ok(p), Ok(q)) = (
+            s.point(&source[0]),
+            s.point(&source[1]),
+            s.point(&result[0]),
+            s.point(&result[1]),
+        ) else {
+            continue;
+        };
+        let by: [Option<f64>; 2] = match ce["type"].as_str() {
+            Some("line") => {
+                let Some(along) = unit_div(sub(b, a)) else {
+                    continue;
+                };
+                // The result's start goes with the source's end it runs
+                // from, as MitCad places it.
+                let (from_start, from_end) = if dot(sub(q, p), along) < 0.0 {
+                    (b, a)
+                } else {
+                    (a, b)
+                };
+                [
+                    Some(dot(sub(p, from_start), along)),
+                    Some(dot(sub(q, from_end), along)),
+                ]
+            }
+            Some("arc") => {
+                let Ok((_, center, _)) = s.round(parent) else {
+                    continue;
+                };
+                let angle = |x: P2| {
+                    let v = sub(x, center);
+                    v[1].atan2(v[0])
+                };
+                let turn = |from: P2, to: P2| -> Option<f64> {
+                    if dist(to, center) == 0.0 {
+                        return None;
+                    }
+                    let whole = std::f64::consts::TAU;
+                    let by = (angle(to) - angle(from)).rem_euclid(whole);
+                    Some(if by > whole / 2.0 { by - whole } else { by })
+                };
+                [turn(a, p), turn(b, q)]
+            }
+            _ => continue,
+        };
+        for (point, by) in result.iter().zip(by) {
+            if let Some(by) = by
+                && by.abs() > SHIFT_ROUNDING
+                && users.get(point) == Some(&1)
+            {
+                shifts.push(json!({"point": point, "by": by}));
+            }
+        }
+    }
+    shifts
+}
+
+/// The sources in chain order, the results, the sources without one and
+/// the side ([`whole_chain`]).
+type WholeChain = (Vec<String>, Vec<String>, Vec<String>, bool);
+
+/// An offset's whole source chain where some sources have no curve of
+/// their own (they vanished at the distance, mitcad#4004): the sources in
+/// chain order (closed: from the first that has a result), the results of
+/// those that have one in that order, those without (`dropped`) and the side
+/// (left of the chain's direction). `Ok(None)` where the sources do not
+/// form one chain through shared points: the caller takes the paired
+/// sources alone.
+fn whole_chain(
+    s: &Sketch<'_>,
+    parents: &[String],
+    pairs: &[(String, String)],
+) -> Result<Option<WholeChain>, String> {
+    let ends: Option<Vec<(String, String)>> = parents
+        .iter()
+        .map(|p| {
+            let e = s.entity(p).ok()?;
+            Some((
+                e["start"].as_str()?.to_owned(),
+                e["end"].as_str()?.to_owned(),
+            ))
+        })
+        .collect();
+    let Some(ends) = ends else {
+        return Ok(None);
+    };
+    let Some((mut order, mut forward)) = chain_walk(&ends) else {
+        return Ok(None);
+    };
+    let child = |p: &String| pairs.iter().find(|(q, _)| q == p).map(|(_, c)| c.clone());
+    // A closed chain starts at a source that has a result.
+    let closed = order.len() > 1 && {
+        let (first, last) = (order[0], order[order.len() - 1]);
+        let (s0, e0) = &ends[first];
+        let (s1, e1) = &ends[last];
+        let start = if forward[0] { s0 } else { e0 };
+        let finish = if forward[order.len() - 1] { e1 } else { s1 };
+        start == finish
+    };
+    let shift = if closed {
+        order
+            .iter()
+            .position(|i| child(&parents[*i]).is_some())
+            .unwrap_or(0)
+    } else {
+        0
+    };
+    order.rotate_left(shift);
+    forward.rotate_left(shift);
+    let curves: Vec<String> = order.iter().map(|i| parents[*i].clone()).collect();
+    let results: Vec<String> = curves.iter().filter_map(child).collect();
+    let dropped: Vec<String> = curves
+        .iter()
+        .filter(|p| child(p).is_none())
+        .cloned()
+        .collect();
+    // The side, from a source with a result (a line where there is one).
+    let kept: Vec<(usize, String)> = curves
+        .iter()
+        .enumerate()
+        .filter_map(|(i, p)| Some((i, child(p)?)))
+        .collect();
+    let line = kept
+        .iter()
+        .find(|(i, _)| s.entity(&curves[*i]).is_ok_and(|e| e["type"] == "line"));
+    let Some((i, result)) = line.or(kept.first()) else {
+        return Ok(None);
+    };
+    let left = side_left(s, &curves[*i], result, forward[*i])?;
+    Ok(Some((curves, results, dropped, left)))
+}
+
+/// The curves of `ends` (start and end points) in chain order through
+/// their shared points, each with whether it runs from its start to its
+/// end along the chain: an open chain from one of its free ends, a closed
+/// one from the first curve. None where they do not form one chain (a
+/// point shared by more than two, a curve joined to none).
+fn chain_walk(ends: &[(String, String)]) -> Option<(Vec<usize>, Vec<bool>)> {
+    let degree = |q: &str| ends.iter().filter(|(a, b)| a == q || b == q).count();
+    if ends
+        .iter()
+        .any(|(a, b)| a == b || degree(a) > 2 || degree(b) > 2)
+    {
+        return None;
+    }
+    let first = ends
+        .iter()
+        .position(|(a, b)| degree(a) == 1 || degree(b) == 1)
+        .unwrap_or(0);
+    let (s0, t0) = &ends[first];
+    // Leave the first curve through its end that joins another.
+    let leave_by_end = !(degree(t0) == 1 && degree(s0) != 1);
+    let mut order = vec![first];
+    let mut forward = vec![leave_by_end];
+    let mut used = vec![false; ends.len()];
+    used[first] = true;
+    let mut at = if leave_by_end { t0 } else { s0 };
+    while order.len() < ends.len() {
+        let i = (0..ends.len()).find(|&i| !used[i] && (ends[i].0 == *at || ends[i].1 == *at))?;
+        used[i] = true;
+        let runs = ends[i].0 == *at;
+        order.push(i);
+        forward.push(runs);
+        at = if runs { &ends[i].1 } else { &ends[i].0 };
+    }
+    Some((order, forward))
 }
 
 /// A midpoint constraint of two curves (the API gives only its

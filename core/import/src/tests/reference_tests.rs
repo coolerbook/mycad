@@ -2243,3 +2243,689 @@ fn a_level_inside_is_placed_relative_to_its_occurrence_as_the_captured_position_
         "{text}"
     );
 }
+
+/// A component whose Sketches folder the file hides (mitcad#2966: in a
+/// reported assembly package the base plate's, the gearbox shell's and its
+/// lid's documents hide theirs, and their sketches whose own light bulb is
+/// on were shown). Here the part's file hides its root component's
+/// Sketches folder; its block's sketch is shown by its own light bulb. The
+/// part's import closes the folder's eye and leaves the sketch's light bulb
+/// as it is; the pin's folder, which the file does not tell, stays shown.
+/// The copies of the part in the assembly have their Sketches folder
+/// hidden too, their sketches still shown by their own light bulbs.
+#[test]
+fn a_sketches_folder_the_file_hides_is_hidden_in_the_import_and_its_copies() {
+    let sketches = mitcad_model::Folder::Sketches;
+    let mut v = serde_json::to_value(part_dump()).unwrap();
+    v["components"][0]["isSketchFolderLightBulbOn"] = json!(false);
+    let mut part = Document::new(MockKernel::default());
+    let part_report = import(&mut part, &dump(v));
+    let text = part_report.text();
+    assert!(!part.folder_shown(ComponentUid::ROOT, sketches), "{text}");
+    let others: Vec<ComponentUid> = part.assembly().components.iter().map(|c| c.uid).collect();
+    assert_eq!(others.len(), 1, "the pin\n{text}");
+    assert!(part.folder_shown(others[0], sketches), "{text}");
+    assert_eq!(part_report.light_bulbs.sketch_folders_hidden, 1, "{text}");
+    assert!(
+        text.contains("folders hidden as in the file: 1 Sketches, 0 Bodies, 0 Construction"),
+        "{text}"
+    );
+    let sketch = part
+        .features()
+        .find(|f| matches!(f.def, FeatureDef::Sketch(_)))
+        .map(|f| f.uid)
+        .expect("the part's sketch");
+    part.set_feature_visible(sketch, true).unwrap();
+    // Only the Sketches folder: the bodies and construction stay shown.
+    for folder in [
+        mitcad_model::Folder::Bodies,
+        mitcad_model::Folder::Construction,
+    ] {
+        assert!(part.folder_shown(ComponentUid::ROOT, folder), "{folder:?}");
+    }
+
+    let mut doc = Document::new(MockKernel::default());
+    let mut report = import(&mut doc, &assembly_dump());
+    assert_eq!(report.light_bulbs.sketch_folders_hidden, 0);
+    let stored = HashMap::new();
+    let sources = HashMap::from([(
+        PART_URN.to_owned(),
+        Referenced {
+            document: &part,
+            occurrence_guids: &part_report.components.occurrence_guids,
+            occurrence_objects: &part_report.components.occurrence_objects,
+            name: "Part".to_owned(),
+            stored_bodies: &stored,
+            entity_bodies: &NO_ENTITIES,
+            object_guids: None,
+        },
+    )]);
+    let outcome = link_references(&mut doc, &mut report, &sources);
+    assert!(outcome.failed.is_empty(), "{outcome:?}");
+    // The copies of the part (one per arrangement inside): the
+    // components that hold a copy of its sketch.
+    let copies: Vec<(ComponentUid, FeatureUid)> = doc
+        .features()
+        .filter(|f| f.component != ComponentUid::ROOT && matches!(f.def, FeatureDef::Sketch(_)))
+        .map(|f| (f.component, f.uid))
+        .collect();
+    assert!(!copies.is_empty());
+    for (component, copy) in &copies {
+        assert!(!doc.folder_shown(*component, sketches), "{component}");
+        assert_eq!(doc.feature_shown(*copy), Some(true), "{copy}");
+    }
+    // The assembly's own root shows its sketches; so do the copies of
+    // the pin.
+    assert!(doc.folder_shown(ComponentUid::ROOT, sketches));
+    let hidden = doc
+        .assembly()
+        .components
+        .iter()
+        .filter(|c| !doc.folder_shown(c.uid, sketches))
+        .count();
+    assert_eq!(hidden, copies.len());
+}
+
+/// The Bodies and Construction folders the file hides (mitcad#2966), as
+/// the Sketches folder above: here the part's file hides its root
+/// component's Bodies folder and the pin's Construction folder. The import
+/// closes those eyes only: the block's body is no longer shown though its
+/// own light bulb is on, the pin's Bodies folder and the root's Sketches
+/// and Construction folders stay shown.
+#[test]
+fn the_bodies_and_construction_folders_the_file_hides_are_hidden() {
+    use mitcad_model::Folder;
+    let mut v = serde_json::to_value(part_dump()).unwrap();
+    v["components"][0]["isBodiesFolderLightBulbOn"] = json!(false);
+    v["components"][0]["isConstructionFolderLightBulbOn"] = json!(true);
+    v["components"][1]["isConstructionFolderLightBulbOn"] = json!(false);
+    let mut part = Document::new(MockKernel::default());
+    let report = import(&mut part, &dump(v));
+    let text = report.text();
+    let pin = part.assembly().components[0].uid;
+    assert!(
+        !part.folder_shown(ComponentUid::ROOT, Folder::Bodies),
+        "{text}"
+    );
+    assert!(!part.folder_shown(pin, Folder::Construction), "{text}");
+    for (component, folder) in [
+        (ComponentUid::ROOT, Folder::Sketches),
+        (ComponentUid::ROOT, Folder::Construction),
+        (pin, Folder::Bodies),
+        (pin, Folder::Sketches),
+    ] {
+        assert!(part.folder_shown(component, folder), "{folder:?}\n{text}");
+    }
+    assert_eq!(report.light_bulbs.body_folders_hidden, 1, "{text}");
+    assert_eq!(report.light_bulbs.construction_folders_hidden, 1, "{text}");
+    assert_eq!(report.light_bulbs.sketch_folders_hidden, 0, "{text}");
+    assert!(
+        text.contains("folders hidden as in the file: 0 Sketches, 1 Bodies, 1 Construction"),
+        "{text}"
+    );
+    // The root's bodies are left out of the view by the folder alone.
+    let root: Vec<_> = part
+        .instances()
+        .into_iter()
+        .filter(|i| i.component == ComponentUid::ROOT)
+        .collect();
+    assert!(!root.is_empty(), "{text}");
+    for instance in &root {
+        assert!(!instance.visible, "{}", instance.name);
+        assert!(
+            part.body_attributes(instance.body).visible,
+            "{}",
+            instance.name
+        );
+    }
+}
+
+/// What a design hides inside a component of another document
+/// (mitcad#2966: the reported assembly package's top design hides test
+/// pads and jumpers of its electronics boards, which their own documents
+/// show; the import showed them). Here the assembly hides the part's pin
+/// inside its first occurrence of the part only (`_f3d.hidden_inside`, the
+/// pin by its object id in the part's file). The copy of the part in that
+/// occurrence has its pin hidden; the other occurrence's copy (arranged
+/// otherwise by the captured position, so a copy of its own) shows its pin,
+/// as the part does.
+#[test]
+fn what_a_design_hides_inside_a_component_of_another_document_is_hidden() {
+    let mut part = Document::new(MockKernel::default());
+    let part_report = import(&mut part, &part_dump());
+    let pin_guid = "c0ffee00-0000-4000-8000-0000000000b1";
+    let mut v = serde_json::to_value(assembly_dump()).unwrap();
+    v["occurrences"][0]["_f3d"]["hidden_inside"] = json!([[80]]);
+    let assembly = dump(v);
+    let stored = HashMap::new();
+    let sources = HashMap::from([(
+        PART_URN.to_owned(),
+        Referenced {
+            document: &part,
+            occurrence_guids: &part_report.components.occurrence_guids,
+            occurrence_objects: &part_report.components.occurrence_objects,
+            name: "Part".to_owned(),
+            stored_bodies: &stored,
+            entity_bodies: &NO_ENTITIES,
+            object_guids: None,
+        },
+    )]);
+    let mut doc = Document::new(MockKernel::default());
+    let report = crate::import_design_with(
+        &mut doc,
+        &assembly,
+        &mut NoGeometry,
+        &Options::default(),
+        Some(&sources),
+    );
+    let text = report.text();
+    assert_eq!(report.components.hidden_inside_applied, 1, "{text}");
+    assert_eq!(report.components.hidden_inside_left_out, 0, "{text}");
+    assert!(
+        text.contains("hidden as in the file: 1 (0 not found)"),
+        "{text}"
+    );
+    let a = doc.assembly();
+    let first = a
+        .occurrence(report.components.occurrence_objects[&10])
+        .expect("the first occurrence of the part")
+        .component;
+    let pins: Vec<_> = report.components.occurrence_guids[pin_guid]
+        .iter()
+        .filter_map(|o| a.occurrence(*o))
+        .filter(|o| !o.parent.is_root())
+        .collect();
+    assert_eq!(pins.len(), 2, "a pin in each copy\n{text}");
+    for pin in pins {
+        assert_eq!(pin.visible, pin.parent != first, "{}\n{text}", pin.uid);
+    }
+}
+
+/// An assembly that inserts the part at its origin and keeps no placement
+/// of it but the insert's, with two relationships naming the pin inside
+/// it: the first one picks nothing with a context (it is the one that
+/// moved the part), the second picks a face of the pin whose context puts
+/// the pin `context` (cm, in the root component) before it.
+fn moved_by_relationships_dump(context: [f64; 3]) -> Dump {
+    let identity = json!([
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0]
+    ]);
+    let [x, y, z] = context;
+    let at = json!([
+        [1.0, 0.0, 0.0, x],
+        [0.0, 1.0, 0.0, y],
+        [0.0, 0.0, 1.0, z],
+        [0.0, 0.0, 0.0, 1.0]
+    ]);
+    let side = json!({"kind": "occurrence", "_f3d": {
+        "path": [10, null],
+        "path_guids": ["c0ffee00-0000-4000-8000-0000000000a1",
+                       "C0FFEE00-0000-4000-8000-0000000000B1"],
+        "context_component": 1}});
+    let relationship = |index: i64, name: &str, entities: Value| {
+        json!({
+            "index": index, "name": name, "objectType": "GeometricRelationship",
+            "detail": {"rows": [{
+                "type": "align", "geometry": ["plane", "plane"],
+                "occurrenceOne": side, "entitiesOne": entities,
+                "occurrenceTwo": {"kind": "occurrence", "_f3d": {"path": [], "context_component": 1}},
+                "entitiesTwo": []
+            }]},
+            "_f3d": {"component": 1}
+        })
+    };
+    dump(json!({
+        "schema": "mitcad-f3d-dump", "schema_version": 2,
+        "source": {"mode": "f3d_stream", "file": "assembly.f3d"},
+        "document": {"name": "Assembly", "root_component": "Assembly"},
+        "components": [{"name": "Assembly", "is_root": true, "_f3d": {"object_id": 1}}],
+        "occurrences": [{
+            "transform": identity,
+            "isReferencedComponent": true,
+            "children": [],
+            "_f3d": {"object_id": 10, "component_object": 1, "external_key": "00000000000000aa",
+                     "external_document": PART_URN,
+                     "guids": ["c0ffee00-0000-4000-8000-0000000000a1"],
+                     "placements": [{"index": 0, "object_id": 50, "transform": identity}]}
+        }],
+        "timeline": {"items": [
+            {"index": 0, "name": "Component Insert1", "objectType": "ComponentInsert",
+             "_f3d": {"component": 1, "object_id": 50}},
+            relationship(1, "GeometricRelationship1", json!([{"kind": "face"}])),
+            relationship(2, "GeometricRelationship2",
+                         json!([{"kind": "face", "_f3d": {"context": at}}]))
+        ]},
+        "_f3d": {"external_documents": [{"key": "00000000000000aa", "urn": PART_URN, "version": 1}]}
+    }))
+}
+
+/// mitcad#3994: the relationships of an assembly move an inserted design's
+/// occurrence, and the file keeps no placement of it but its insert's; the
+/// placement a later relationship's picked face keeps of the occurrence it
+/// was picked in (`_f3d.context`) is where the file has it. With the
+/// part's file, that placement with the pin's 3 cm inside the part taken
+/// off is the part's: it ends 5 cm along x and 2 cm along y. In the
+/// reported cabinet's backup copy, an inserted assembly and an inserted
+/// housing stayed where their inserts put them, 347 mm and 145.1 mm from
+/// where the later relationships picked faces inside them, and those rows
+/// were left out. A context where the file stores the occurrence, and the
+/// design without the part's file, leave it at its insert's placement.
+#[test]
+fn an_occurrence_moved_by_relationships_is_where_their_contexts_have_it() {
+    let mut part = Document::new(MockKernel::default());
+    let part_report = import(&mut part, &part_dump());
+    let stored = HashMap::new();
+    let sources = part_sources(&part, &part_report, &stored);
+    let placed = |context: [f64; 3],
+                  sources: Option<&HashMap<String, Referenced<'_, MockKernel>>>| {
+        let mut doc = Document::new(MockKernel::default());
+        let report = crate::import_design_with(
+            &mut doc,
+            &moved_by_relationships_dump(context),
+            &mut NoGeometry,
+            &Options::default(),
+            sources,
+        );
+        let o = report.components.occurrence_objects[&10];
+        let t = doc
+            .placement(o)
+            .unwrap_or(doc.assembly().occurrence(o).unwrap().transform);
+        (t, report.text())
+    };
+    let (t, text) = placed([5.0, 2.0, 3.0], Some(&sources));
+    let want = [50.0, 20.0, 0.0];
+    assert!(
+        (0..3).all(|i| (t.translation[i] - want[i]).abs() < 1e-6),
+        "{t:?}\n{text}"
+    );
+    assert!(
+        (0..3).all(|i| (t.linear[i][i] - 1.0).abs() < 1e-9),
+        "{t:?}\n{text}"
+    );
+    // The pin where the part stores it: nothing moves.
+    let (t, text) = placed([0.0, 0.0, 3.0], Some(&sources));
+    assert!(
+        t.translation.iter().all(|v| v.abs() < 1e-6),
+        "{t:?}\n{text}"
+    );
+    // Without the part's file the pin's placement in it is not known.
+    let (t, text) = placed([5.0, 2.0, 3.0], None);
+    assert!(
+        t.translation.iter().all(|v| v.abs() < 1e-6),
+        "{t:?}\n{text}"
+    );
+}
+
+/// mitcad#4025: the design's captured positions of occurrences inside a
+/// component filled from another document came in only at the end of the
+/// timeline, so every item between was replayed with those occurrences
+/// where their own document leaves them (a threaded rod inside a frame
+/// document 20 mm from where the design's positions have it, and the
+/// relationship rows making parts concentric with it were left out). Here
+/// Position1 places the pin inside the first occurrence of the part and
+/// Position2, after it, moves the part's second occurrence: Position1's
+/// feature for the pin comes before Position2's, at its own point of the
+/// timeline, and the pin still ends where Position1 puts it.
+#[test]
+fn a_captured_position_inside_a_copy_comes_in_at_its_point_of_the_timeline() {
+    let mut part = Document::new(MockKernel::default());
+    let part_report = import(&mut part, &part_dump());
+    let mut a = serde_json::to_value(assembly_dump()).unwrap();
+    a["timeline"]["items"].as_array_mut().unwrap().push(json!({
+        "index": 1, "name": "Position2", "objectType": "Snapshot",
+        "detail": {"positions": [{
+            "occurrence": {"kind": "occurrence", "_f3d": {
+                "path": [11],
+                "path_guids": ["c0ffee00-0000-4000-8000-0000000000a2"],
+                "context_component": 1}},
+            "transform": [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 9.0], [0.0, 0.0, 1.0, 0.0],
+                          [0.0, 0.0, 0.0, 1.0]]
+        }]},
+        "_f3d": {"component": 1}
+    }));
+    let stored = HashMap::new();
+    let sources = part_sources(&part, &part_report, &stored);
+    let mut doc = Document::new(MockKernel::default());
+    let report = crate::import_design_with(
+        &mut doc,
+        &dump(a),
+        &mut NoGeometry,
+        &Options::default(),
+        Some(&sources),
+    );
+    let text = report.text();
+    let (first, second) = (&report.items[0], &report.items[1]);
+    assert_eq!(first.name, "Position1", "{text}");
+    assert_eq!(first.outcome, Outcome::Parametric, "{text}");
+    assert_eq!(first.features.len(), 1, "{text}");
+    assert_eq!(second.name, "Position2", "{text}");
+    assert_eq!(second.features.len(), 1, "{text}");
+    let order: Vec<String> = doc.features().map(|f| f.uid.to_string()).collect();
+    let at = |uid: &String| order.iter().position(|u| u == uid);
+    let (pin_feature, root_feature) = (at(&first.features[0]), at(&second.features[0]));
+    assert!(
+        pin_feature.is_some() && pin_feature < root_feature,
+        "{order:?} {pin_feature:?} {root_feature:?}\n{text}"
+    );
+    // The pin where Position1 puts it: (1, 2, 0) cm in the assembly,
+    // (0, 20, 0) mm in the part's first occurrence.
+    doc.recompute();
+    let pin = report.components.occurrence_guids["c0ffee00-0000-4000-8000-0000000000b1"]
+        .iter()
+        .copied()
+        .find(|o| {
+            doc.assembly()
+                .occurrence(*o)
+                .is_some_and(|x| !x.parent.is_root())
+        })
+        .unwrap_or_else(|| panic!("the pin's copy\n{text}"));
+    let t = doc.placement(pin).unwrap().translation;
+    assert!(
+        t[0].abs() < 1e-9 && (t[1] - 20.0).abs() < 1e-9 && t[2].abs() < 1e-9,
+        "{t:?}\n{text}"
+    );
+}
+
+/// mitcad#4025, the bundle's round: a captured position's position inside a
+/// copy is read relative to where the file has the copy's occurrence right
+/// after that captured position, not where it is at the end of the
+/// timeline; and it comes in at its point only while the file leaves that
+/// occurrence where it is until the occurrence inside is placed again. A
+/// board inside a driver document came in 215 mm off the joint right after
+/// its position: read where the driver is at the end, turned by 90°, and
+/// placed at its point although that joint moves the driver, and holds in
+/// the file only with the board where the driver document has it. Here the
+/// file has the part's first occurrence at 4 cm along x after Position1 and
+/// Position2 moves it to 1 cm; Position1 puts the pin at (4, 2, 0) cm in
+/// the assembly: (0, 20, 0) mm in the part's occurrence, not (30, 20, 0) mm
+/// read from where the occurrence ends; and as Position2 moves the
+/// occurrence, Position1's feature for the pin comes after Position2's, at
+/// the end of the timeline (its feature for the part's occurrence, from the
+/// file's placement step at it, stays at its point).
+#[test]
+fn a_position_inside_a_copy_is_read_where_the_file_has_the_copy_at_it() {
+    let mut part = Document::new(MockKernel::default());
+    let part_report = import(&mut part, &part_dump());
+    let mut a = serde_json::to_value(assembly_dump()).unwrap();
+    let matrix = |x: f64, y: f64| {
+        json!([
+            [1.0, 0.0, 0.0, x],
+            [0.0, 1.0, 0.0, y],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0]
+        ])
+    };
+    a["occurrences"][0]["_f3d"]["placements"] = json!([
+        {"index": 0, "object_id": 900, "transform": matrix(4.0, 0.0)},
+        {"index": 1, "object_id": 901, "transform": matrix(1.0, 0.0)}
+    ]);
+    a["timeline"]["items"][0]["detail"]["positions"][0]["transform"] = matrix(4.0, 2.0);
+    a["timeline"]["items"].as_array_mut().unwrap().push(json!({
+        "index": 1, "name": "Position2", "objectType": "Snapshot",
+        "detail": {"positions": [{
+            "occurrence": {"kind": "occurrence", "_f3d": {
+                "path": [10],
+                "path_guids": ["c0ffee00-0000-4000-8000-0000000000a1"],
+                "context_component": 1}},
+            "transform": matrix(1.0, 0.0)
+        }]},
+        "_f3d": {"component": 1}
+    }));
+    let stored = HashMap::new();
+    let sources = part_sources(&part, &part_report, &stored);
+    let mut doc = Document::new(MockKernel::default());
+    let report = crate::import_design_with(
+        &mut doc,
+        &dump(a),
+        &mut NoGeometry,
+        &Options::default(),
+        Some(&sources),
+    );
+    let text = report.text();
+    let (first, second) = (&report.items[0], &report.items[1]);
+    assert_eq!(first.name, "Position1", "{text}");
+    assert_eq!(first.outcome, Outcome::Parametric, "{text}");
+    // Two features: the part's occurrence where the file's placement step
+    // at Position1 has it (a step its positions do not name, mitcad#3057),
+    // at its point, and the pin's, at the end.
+    assert_eq!(first.features.len(), 2, "{text}");
+    assert_eq!(second.name, "Position2", "{text}");
+    assert_eq!(second.features.len(), 1, "{text}");
+    let order: Vec<String> = doc.features().map(|f| f.uid.to_string()).collect();
+    let at = |uid: &String| order.iter().position(|u| u == uid);
+    let (step_feature, pin_feature, part_feature) = (
+        at(&first.features[0]),
+        at(&first.features[1]),
+        at(&second.features[0]),
+    );
+    assert!(
+        step_feature.is_some() && step_feature < part_feature && part_feature < pin_feature,
+        "{order:?} {step_feature:?} {pin_feature:?} {part_feature:?}\n{text}"
+    );
+    doc.recompute();
+    let pin = report.components.occurrence_guids["c0ffee00-0000-4000-8000-0000000000b1"]
+        .iter()
+        .copied()
+        .find(|o| {
+            doc.assembly()
+                .occurrence(*o)
+                .is_some_and(|x| !x.parent.is_root())
+        })
+        .unwrap_or_else(|| panic!("the pin's copy\n{text}"));
+    let t = doc.placement(pin).unwrap().translation;
+    assert!(
+        t[0].abs() < 1e-9 && (t[1] - 20.0).abs() < 1e-9 && t[2].abs() < 1e-9,
+        "{t:?}\n{text}"
+    );
+}
+
+/// mitcad#4025, the bundle's round: in the file a joint leaves the
+/// occurrences inside a component of another document where that document
+/// has them, so a captured position's position inside a copy that a joint
+/// comes after, before the occurrence inside is placed again, does not
+/// come in at its point (a cage inside a wheel's side assembly came in 1 mm
+/// off a joint three items after its position). Here a joint comes between
+/// Position1, which places the pin inside the part's first occurrence, and
+/// Position2: Position1's feature for the pin comes after Position2's, at
+/// the end of the timeline, and the pin still ends where Position1 puts it.
+#[test]
+fn a_position_inside_a_copy_a_joint_comes_after_comes_in_at_the_end() {
+    let mut part = Document::new(MockKernel::default());
+    let part_report = import(&mut part, &part_dump());
+    let mut a = serde_json::to_value(assembly_dump()).unwrap();
+    let items = a["timeline"]["items"].as_array_mut().unwrap();
+    items.push(json!({"index": 1, "name": "Assemble1", "objectType": "Joint"}));
+    items.push(json!({
+        "index": 2, "name": "Position2", "objectType": "Snapshot",
+        "detail": {"positions": [{
+            "occurrence": {"kind": "occurrence", "_f3d": {
+                "path": [11],
+                "path_guids": ["c0ffee00-0000-4000-8000-0000000000a2"],
+                "context_component": 1}},
+            "transform": [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 9.0], [0.0, 0.0, 1.0, 0.0],
+                          [0.0, 0.0, 0.0, 1.0]]
+        }]},
+        "_f3d": {"component": 1}
+    }));
+    let stored = HashMap::new();
+    let sources = part_sources(&part, &part_report, &stored);
+    let mut doc = Document::new(MockKernel::default());
+    let report = crate::import_design_with(
+        &mut doc,
+        &dump(a),
+        &mut NoGeometry,
+        &Options::default(),
+        Some(&sources),
+    );
+    let text = report.text();
+    let item = |name: &str| {
+        report
+            .items
+            .iter()
+            .find(|i| i.name == name)
+            .unwrap_or_else(|| panic!("{name}\n{text}"))
+    };
+    let (first, second) = (item("Position1"), item("Position2"));
+    assert_eq!(first.outcome, Outcome::Parametric, "{text}");
+    assert_eq!(first.features.len(), 1, "{text}");
+    assert_eq!(second.features.len(), 1, "{text}");
+    let order: Vec<String> = doc.features().map(|f| f.uid.to_string()).collect();
+    let at = |uid: &String| order.iter().position(|u| u == uid);
+    let (pin_feature, root_feature) = (at(&first.features[0]), at(&second.features[0]));
+    assert!(
+        root_feature.is_some() && root_feature < pin_feature,
+        "{order:?} {pin_feature:?} {root_feature:?}\n{text}"
+    );
+    doc.recompute();
+    let pin = report.components.occurrence_guids["c0ffee00-0000-4000-8000-0000000000b1"]
+        .iter()
+        .copied()
+        .find(|o| {
+            doc.assembly()
+                .occurrence(*o)
+                .is_some_and(|x| !x.parent.is_root())
+        })
+        .unwrap_or_else(|| panic!("the pin's copy\n{text}"));
+    let t = doc.placement(pin).unwrap().translation;
+    assert!(
+        t[0].abs() < 1e-9 && (t[1] - 20.0).abs() < 1e-9 && t[2].abs() < 1e-9,
+        "{t:?}\n{text}"
+    );
+}
+
+/// mitcad#4041: a relationship moved a part inside a component of another
+/// document (a T-nut inside an inserted belt idler, 32.24 mm along a
+/// profile), and the file keeps that move only on the path to the part.
+/// Where the replay has the part (where the earlier captured position put
+/// it inside) the row does not hold; where the design's next captured
+/// position places it inside, it does. The row comes in, measured there,
+/// and the copy's occurrence is flexible, so that the set moves the pin
+/// inside it and not the whole occurrence. Here Position1 puts the pin
+/// 7 mm up inside the first copy, GeometricRelationship1 wants its bottom
+/// 2 mm above the grounded second copy's origin plane, and Position2 has
+/// the pin 2 mm up.
+#[test]
+fn a_relationship_moves_a_part_inside_a_copy_where_the_file_next_places_it() {
+    let mut part = Document::new(MockKernel::default());
+    let part_report = import(&mut part, &part_dump());
+    let at = |z: f64| {
+        json!([
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, z],
+            [0.0, 0.0, 0.0, 1.0]
+        ])
+    };
+    let occurrence = |id: u64, guid: &str, grounded: bool| {
+        json!({
+            "transform": at(0.0),
+            "isReferencedComponent": true,
+            "isGrounded": grounded,
+            "children": [],
+            "_f3d": {"object_id": id, "component_object": 1, "external_key": "00000000000000aa",
+                     "external_document": PART_URN, "guids": [guid]}
+        })
+    };
+    let pin = json!({"kind": "occurrence", "_f3d": {
+        "path": [10, null],
+        "path_guids": ["c0ffee00-0000-4000-8000-0000000000a1",
+                       "C0FFEE00-0000-4000-8000-0000000000B1"],
+        "context_component": 1}});
+    let position = |index: i64, name: &str, z: f64| {
+        json!({"index": index, "name": name, "objectType": "Snapshot",
+            "detail": {"positions": [{"occurrence": pin.clone(), "transform": at(z)}]},
+            "_f3d": {"component": 1}})
+    };
+    // Side one: the pin's bottom (facing down); side two: the second
+    // copy's origin plane (facing up); 2 mm apart in the file.
+    let down = json!([
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, -1.0, 0.0, 0.0],
+        [0.0, 0.0, -1.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0]
+    ]);
+    let offset = json!({"kind": "parameter", "name": "d20", "expression": "2 mm", "value": 0.2,
+                        "unit": "mm"});
+    let param = json!({"name": "d20", "role": "Offset", "expression": "2 mm", "value": 0.2,
+        "unit": "mm", "createdBy": {"kind": "feature", "objectType": "GeometricRelationship",
+        "name": "GeometricRelationship1", "timeline_index": 1}});
+    let row = json!({"type": "align", "geometry": ["plane", "plane"], "sense": "opposed",
+        "occurrenceOne": pin.clone(),
+        "occurrenceTwo": {"kind": "occurrence", "_f3d": {"path": [11], "context_component": 1}},
+        "offset": offset,
+        "_f3d": {"type_code": 5, "frames": [down, at(0.0)]}});
+    let relationship = json!({"index": 1, "name": "GeometricRelationship1",
+        "objectType": "GeometricRelationship", "detail": {"rows": [row]},
+        "_f3d": {"component": 1}});
+    let a = json!({
+        "schema": "mitcad-f3d-dump", "schema_version": 2,
+        "source": {"mode": "f3d_stream", "file": "assembly.f3d"},
+        "document": {"name": "Assembly", "root_component": "Assembly"},
+        "parameters": {"user": [], "model": [param]},
+        "components": [{"name": "Assembly", "is_root": true, "_f3d": {"object_id": 1}}],
+        "occurrences": [
+            occurrence(10, "c0ffee00-0000-4000-8000-0000000000a1", false),
+            occurrence(11, "c0ffee00-0000-4000-8000-0000000000a2", true)
+        ],
+        "timeline": {"items": [
+            position(0, "Position1", 0.7),
+            relationship,
+            position(2, "Position2", 0.2)
+        ]},
+        "_f3d": {"external_documents": [{"key": "00000000000000aa", "urn": PART_URN, "version": 1}]}
+    });
+    let stored = HashMap::new();
+    let sources = part_sources(&part, &part_report, &stored);
+    let mut doc = Document::new(MockKernel::default());
+    let report = crate::import_design_with(
+        &mut doc,
+        &dump(a),
+        &mut NoGeometry,
+        &Options::default(),
+        Some(&sources),
+    );
+    let text = report.text();
+    let item = &report.items[1];
+    assert_eq!(item.name, "GeometricRelationship1", "{text}");
+    assert_ne!(item.outcome, Outcome::Skipped, "{text}");
+    let note = item.note.clone().unwrap_or_default();
+    assert!(!note.contains("does not hold"), "{note}\n{text}");
+    assert!(!note.contains("it moves Part"), "{note}\n{text}");
+    assert!(note.contains("flexible"), "{note}\n{text}");
+    let r = &report.relationships;
+    assert_eq!((r.sets, r.translated), (1, 1), "{text}");
+    let uid: FeatureUid = item.features[0].parse().unwrap();
+    let FeatureDef::ConstraintSet(set) = &doc.feature(uid).unwrap().def else {
+        panic!("a constraint set\n{text}");
+    };
+    assert_eq!(
+        set.rows[0].kind,
+        mitcad_model::features::ConstraintType::Align
+    );
+    assert_eq!(doc.parameters().name(set.rows[0].offset.unwrap()), "d20");
+    // The first copy's occurrence is flexible and stays where the file
+    // places it; the pin inside it is 2 mm up.
+    let first = report.components.occurrence_objects[&10];
+    assert!(doc.is_flexible(first), "{text}");
+    doc.recompute();
+    let t = doc.placement(first).unwrap().translation;
+    assert!(t.iter().all(|x| x.abs() < 1e-9), "{t:?}\n{text}");
+    let copy = doc.assembly().occurrence(first).unwrap().component;
+    let pin = report.components.occurrence_guids["c0ffee00-0000-4000-8000-0000000000b1"]
+        .iter()
+        .copied()
+        .find(|o| {
+            doc.assembly()
+                .occurrence(*o)
+                .is_some_and(|x| x.parent == copy)
+        })
+        .unwrap_or_else(|| panic!("the pin's copy in the first copy\n{text}"));
+    let t = doc.path_transform(&[first, pin]).translation;
+    assert!(
+        t[0].abs() < 1e-6 && t[1].abs() < 1e-6 && (t[2] - 2.0).abs() < 1e-6,
+        "{t:?}\n{text}"
+    );
+}

@@ -334,6 +334,13 @@ void shippedDefaultTests() {
   CHECK(home("inspect.minimum_distance") == QStringLiteral("SOLID/INSPECT"));
   // Thickness Analysis after Minimum Distance (mitcad#2639).
   CHECK(home("inspect.thickness_analysis") == QStringLiteral("SOLID/INSPECT"));
+  // Symmetry Check right after Draft Analysis (mitcad#3867).
+  CHECK(home("inspect.symmetry_check") == QStringLiteral("SOLID/INSPECT"));
+  {
+    const QStringList inspect = idsOf(layout.entries(QStringLiteral("SOLID/INSPECT")));
+    const qsizetype draft = inspect.indexOf(QStringLiteral("inspect.draft_analysis"));
+    CHECK(draft >= 0 && inspect.value(draft + 1) == QStringLiteral("inspect.symmetry_check"));
+  }
   // Continuity Analysis after Minimum Radius (mitcad#2521).
   CHECK(home("inspect.continuity_analysis") == QStringLiteral("SOLID/INSPECT"));
   CHECK(home("insert.point_cloud") == QStringLiteral("SOLID/INSERT"));
@@ -378,8 +385,13 @@ void shippedDefaultTests() {
   CHECK(home("cut_sheet.post") == QStringLiteral("CUT SHEET/CUTTING"));
   CHECK(home("make.cam_setup") == QStringLiteral("MAKE_CNC/SETUP"));
   CHECK(home("make.cam_machines") == QStringLiteral("MAKE_CNC/SETUP"));
+  // Nest Parts… and Export Nest PDF… (mitcad#3362).
+  CHECK(home("make.cam_nest_parts") == QStringLiteral("MAKE_CNC/SETUP"));
+  CHECK(home("make.cam_nest_pdf") == QStringLiteral("MAKE_CNC/SETUP"));
   CHECK(home("make.cam_contour") == QStringLiteral("MAKE_CNC/2D MILLING"));
   CHECK(home("make.cam_waterline_finish") == QStringLiteral("MAKE_CNC/3D MILLING"));
+  // Router Edge milling beside the 2D milling (mitcad#2604, step 7).
+  CHECK(home("make.cam_router_edge") == QStringLiteral("MAKE_CNC/2D MILLING"));
   CHECK(home("make.cam_turn_thread") == QStringLiteral("MAKE_CNC/TURNING"));
   CHECK(home("make.cam_post") == QStringLiteral("MAKE_CNC/TOOLPATH"));
   CHECK(home("make.dimension") == QStringLiteral("MAKE_PRINT/ANNOTATE"));

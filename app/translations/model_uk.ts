@@ -528,12 +528,6 @@
         <translation> Проєкція з вимкненим зв’язком із джерелом копіює геометрію без посилання.</translation>
     </message>
     <message>
-        <source> Tj ET
-</source>
-        <translation> Tj ET
-</translation>
-    </message>
-    <message>
         <source> after a change in </source>
         <translation> після зміни в </translation>
     </message>
@@ -3536,10 +3530,6 @@ A Mitcad component library (%2). Fetch it in Mitcad with Libraries &gt; Add and 
         <translation>%1 пов’язано з %2. Він змінюється лише разом із цим файлом</translation>
     </message>
     <message>
-        <source>%1 is linked with options, which take the whole design; insert the design again to link chosen parts</source>
-        <translation>%1 пов’язано з варіантами, які охоплюють усю модель. Щоб пов’язати вибрані деталі, вставте модель знову</translation>
-    </message>
-    <message>
         <source>%1 is listed more than once</source>
         <translation>%1 указано кілька разів</translation>
     </message>
@@ -3694,10 +3684,6 @@ A Mitcad component library (%2). Fetch it in Mitcad with Libraries &gt; Add and 
     <message>
         <source>%1 is no key of the Print Process set</source>
         <translation>%1 не є ключем набору процесу друку</translation>
-    </message>
-    <message>
-        <source>%1 is no library id</source>
-        <translation>%1 не є ідентифікатором бібліотеки</translation>
     </message>
     <message>
         <source>%1 is no library id (2 to 64 of a-z, 0-9 and -)</source>
@@ -4910,10 +4896,6 @@ A Mitcad component library (%2). Fetch it in Mitcad with Libraries &gt; Add and 
     <message>
         <source>%1 linked curves kept as fixed reference geometry%2</source>
         <translation>Пов’язаних кривих, збережених як нерухома опорна геометрія: %1%2</translation>
-    </message>
-    <message>
-        <source>%1 links chosen parts of its design; a design linked with options takes the whole design</source>
-        <translation>%1 пов’язує вибрані деталі своєї моделі. Модель, пов’язана з варіантами, охоплює всю модель</translation>
     </message>
     <message>
         <source>%1 links to geometry outside the copy left out: this sketch cannot use their sources</source>
@@ -7200,10 +7182,6 @@ A Mitcad component library (%2). Fetch it in Mitcad with Libraries &gt; Add and 
         <translation>%1: для дотичності потрібні дві криві</translation>
     </message>
     <message>
-        <source>%1: a tangent distance to a line takes side outside or far</source>
-        <translation>%1: для відстані по дотичній до лінії сторона має бути outside або far</translation>
-    </message>
-    <message>
         <source>%1: a tangent distance to a point takes side outside, inside or far</source>
         <translation>%1: для відстані по дотичній до точки сторона має бути outside, inside або far</translation>
     </message>
@@ -8336,10 +8314,6 @@ A Mitcad component library (%2). Fetch it in Mitcad with Libraries &gt; Add and 
         <translation>%1: у rows вказано %2, якого немає серед рядків конфігурації %3</translation>
     </message>
     <message>
-        <source>%1: sketches are exported to .dxf files</source>
-        <translation>%1: ескізи експортуються у файли .dxf</translation>
-    </message>
-    <message>
         <source>%1: slot frame %2 is not named slot_&lt;side&gt;_&lt;n&gt; (side x+, x-, y+ or y-, n from 1)</source>
         <translation>%1: назва системи координат паза %2 не відповідає шаблону slot_&lt;side&gt;_&lt;n&gt; (side — x+, x-, y+ або y-, n від 1)</translation>
     </message>
@@ -8578,10 +8552,6 @@ A Mitcad component library (%2). Fetch it in Mitcad with Libraries &gt; Add and 
     <message>
         <source>%1: the keys of joint %2 left out (it did not come in as a joint)</source>
         <translation>%1: ключові позиції з’єднання %2 пропущено, бо його не імпортовано як з’єднання</translation>
-    </message>
-    <message>
-        <source>%1: the license %2 is not one a community index accepts</source>
-        <translation>%1: ліцензія %2 не підтримується каталогом спільноти</translation>
     </message>
     <message>
         <source>%1: the material along its %2 tangent line comes in %3 stretches on one side of the seam and %4 on the other; the seams cannot pair up</source>
@@ -14812,10 +14782,6 @@ A Mitcad component library (%2). Fetch it in Mitcad with Libraries &gt; Add and 
         <translation>Плавна спіраль</translation>
     </message>
     <message>
-        <source>SmoothConstraint: a smooth join with a fixed spline is not supported (a fitted spline&apos;s control points are fixed)</source>
-        <translation>SmoothConstraint: гладке з’єднання з фіксованим сплайном не підтримується (контрольні точки сплайна за заданими точками фіксовані)</translation>
-    </message>
-    <message>
         <source>Smoothed %1 vertices (passes: %2); moved up to %3 mm</source>
         <translation>Згладжено вершини: %1 (проходи: %2). Зміщення до %3 mm</translation>
     </message>
@@ -15480,10 +15446,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 не є ідентифікатором зображення (A&lt;n&gt;)</translation>
     </message>
     <message>
-        <source>%1 is not a MitCad library, index or tutorials repository (%2, %3 or %4 at its root)</source>
-        <translation>%1 не є репозиторієм бібліотеки MitCad, каталогу чи навчальних матеріалів (%2, %3 або %4 у корені)</translation>
-    </message>
-    <message>
         <source>%1 is not a file name</source>
         <translation>%1 не є назвою файлу</translation>
     </message>
@@ -15876,6 +15838,42 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>У %1 є одна робоча нульова точка, задана в контролері. Виберіть G54 як зміщення робочих координат установу.</translation>
     </message>
     <message>
+        <source>    (%1 more from the builder)
+</source>
+        <translation>    (ще повідомлень побудови: %1)
+</translation>
+    </message>
+    <message>
+        <source>    not read: %1
+</source>
+        <translation>    не прочитано: %1
+</translation>
+    </message>
+    <message>
+        <source>  boxes: %1 of %2 parts within their stored boxes
+</source>
+        <translation>  габаритні рамки: %1 із %2 деталей у межах збережених рамок
+</translation>
+    </message>
+    <message>
+        <source>  feature history: %1; %2
+</source>
+        <translation>  історія операцій: %1; %2
+</translation>
+    </message>
+    <message>
+        <source>  feature history: not read (%1)
+</source>
+        <translation>  історія операцій: не прочитано (%1)
+</translation>
+    </message>
+    <message>
+        <source>  mates%1: %2 read, %3 in %4 joints%5, %6 not mapped; frames on faces: %7 of %8 sides
+</source>
+        <translation>  спряження%1: прочитано %2, у з’єднаннях %3 (з’єднань: %4%5), без відповідника %6; системи координат на гранях: %7 із %8 сторін
+</translation>
+    </message>
+    <message>
         <source>  parameters not decoded: %1</source>
         <translation>  нерозкодовані параметри: %1</translation>
     </message>
@@ -15904,8 +15902,52 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation> Невідомо, де відтворення вперше відхиляється: історія файлу цього не показує.</translation>
     </message>
     <message>
+        <source> is gone: its faces </source>
+        <translation> більше немає: його грані </translation>
+    </message>
+    <message>
+        <source> of opening %1</source>
+        <translation> отвору %1</translation>
+    </message>
+    <message>
+        <source>&quot;at%1&quot; of a curve of the sketch is a place [x, y] in sketch coordinates</source>
+        <translation>«at%1» кривої ескіза — це місце [x, y] у координатах ескіза</translation>
+    </message>
+    <message>
+        <source>&quot;at%1&quot; of a model edge is where it was picked, [x, y, z] in its component&apos;s coordinates</source>
+        <translation>«at%1» ребра моделі — це місце, де його вибрано, [x, y, z] у координатах його компонента</translation>
+    </message>
+    <message>
+        <source>&quot;body&quot; is a body&apos;s uid like &quot;F2.b0&quot;</source>
+        <translation>«body» — це uid тіла на кшталт «F2.b0»</translation>
+    </message>
+    <message>
+        <source>&quot;count&quot; is a whole number</source>
+        <translation>&quot;count&quot; – ціле число</translation>
+    </message>
+    <message>
+        <source>&quot;curve%1&quot; is a model edge, which is projected into the sketch before the blend</source>
+        <translation>«curve%1» — це ребро моделі, яке проєктується в ескіз перед сполученням</translation>
+    </message>
+    <message>
         <source>&quot;datum&quot; is a construction feature&apos;s uid like &quot;F5&quot; or an origin datum like &quot;xy&quot;</source>
         <translation>&quot;datum&quot; — це uid допоміжної операції, наприклад &quot;F5&quot;, або базовий елемент початку координат, наприклад &quot;xy&quot;</translation>
+    </message>
+    <message>
+        <source>&quot;flip&quot; goes with &quot;curves&quot; and &quot;points&quot;: with &quot;a&quot; and &quot;b&quot;, their order decides which line takes the distance</source>
+        <translation>&quot;flip&quot; застосовується разом із &quot;curves&quot; і &quot;points&quot;. Разом із &quot;a&quot; і &quot;b&quot; порядок визначає, яка лінія отримує відстань</translation>
+    </message>
+    <message>
+        <source>&quot;query&quot; and &quot;at&quot; to keep or compare a number of</source>
+        <translation>&quot;query&quot; і &quot;at&quot;, щоб зберегти або порівняти число</translation>
+    </message>
+    <message>
+        <source>&quot;used&quot; are text</source>
+        <translation>&quot;used&quot; – текст</translation>
+    </message>
+    <message>
+        <source>&quot;used&quot; must be a list</source>
+        <translation>&quot;used&quot; має бути списком</translation>
     </message>
     <message>
         <source># Mitcad: caches, per-user state and temporary files of interrupted saves.
@@ -15924,12 +15966,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
 </translation>
     </message>
     <message>
+        <source>%1 %2 no longer holds: %3, later in the timeline, moves %4</source>
+        <translation>%1 %2 більше не виконується: %3 пізніше на часовій шкалі переміщує %4</translation>
+    </message>
+    <message>
         <source>%1 %2 on view %3: %4</source>
         <translation>%1 %2 на вигляді %3: %4</translation>
     </message>
     <message>
+        <source>%1 %2: it names no body</source>
+        <translation>%1 %2: воно не називає жодного тіла</translation>
+    </message>
+    <message>
         <source>%1 %2: only one drawn in a view refers to the model</source>
         <translation>%1 %2: на модель посилається лише елемент, накреслений на вигляді</translation>
+    </message>
+    <message>
+        <source>%1 (%2 (%3) comes that close at %4 and %5)</source>
+        <translation>%1 (%2 (%3) так наближається в %4 і %5)</translation>
+    </message>
+    <message>
+        <source>%1 (%2 (%3), path piece %4, at (%5, %6, %7))</source>
+        <translation>%1 (%2 (%3), частина траєкторії %4, у (%5, %6, %7))</translation>
     </message>
     <message>
         <source>%1 (%2) has no curve</source>
@@ -15940,12 +15998,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>У %1 (%2) немає кривої %3</translation>
     </message>
     <message>
+        <source>%1 (%2) now measures the circle&apos;s depth across the line, %3 instead of %4: %5 use it</source>
+        <translation>%1 (%2) тепер вимірює глибину кола за лінією: %3 замість %4; %5 використовують її</translation>
+    </message>
+    <message>
         <source>%1 (the geometry kernel&apos;s first note: %2)</source>
         <translation>%1 (перше повідомлення геометричного ядра: %2)</translation>
     </message>
     <message>
         <source>%1 At work X %2, Y %3, Z %4.</source>
         <translation>%1 У точці робочих X %2, Y %3, Z %4.</translation>
+    </message>
+    <message>
+        <source>%1 Left Slide</source>
+        <translation>%1 ліва напрямна</translation>
+    </message>
+    <message>
+        <source>%1 Right Slide</source>
+        <translation>%1 права напрямна</translation>
     </message>
     <message>
         <source>%1 The flipped outlines cannot be carried over to the new selection: give Flipped Outlines with the change.</source>
@@ -15956,6 +16026,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1: літера вигляду %2 у %3</translation>
     </message>
     <message>
+        <source>%1 an arrow of view %2 of %3</source>
+        <translation>%1 стрілку вигляду %2 у %3</translation>
+    </message>
+    <message>
         <source>%1 and %2 follow the points a profile: change their Geometry first.</source>
         <translation>%1 і %2 виконуються за профілем за точками: спершу змініть поле «Геометрія».</translation>
     </message>
@@ -15964,8 +16038,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 і %2 виконуються за профілем за точками %3: спершу змініть поле «Геометрія».</translation>
     </message>
     <message>
+        <source>%1 and %2 overlap at (%3, %4, %5)</source>
+        <translation>%1 і %2 перекриваються в (%3, %4, %5)</translation>
+    </message>
+    <message>
         <source>%1 and the rigid group cannot hold them where it was made</source>
         <translation>%1, і жорстка група не може втримати їх там, де її створено</translation>
+    </message>
+    <message>
+        <source>%1 appearances made, expected %2</source>
+        <translation>Створено зовнішніх виглядів: %1, очікувалося %2</translation>
+    </message>
+    <message>
+        <source>%1 arcs, circles or curves in the title block are left out: a title block&apos;s lines are straight.</source>
+        <translation>Пропущено дуг, кіл або кривих в основному написі: %1. Лінії основного напису прямі.</translation>
     </message>
     <message>
         <source>%1 as transformed body copies</source>
@@ -15978,6 +16064,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>%1 at a strain of %2 to %3 at %4</source>
         <translation>від %1 при деформації %2 до %3 при деформації %4</translation>
+    </message>
+    <message>
+        <source>%1 at the corner of c%2 and c%3</source>
+        <translation>%1 у куті між c%2 і c%3</translation>
+    </message>
+    <message>
+        <source>%1 at the corner of curves</source>
+        <translation>%1 у куті кривих</translation>
+    </message>
+    <message>
+        <source>%1 block references are left out: explode them in the drawing to bring their lines and texts.</source>
+        <translation>Пропущено посилань на блоки: %1. Розбийте їх у кресленні, щоб отримати їхні лінії й тексти.</translation>
     </message>
     <message>
         <source>%1 cannot be dragged: %2 do not hold together where the components are, so the drag would make them jump; edit or suppress one of them</source>
@@ -16004,6 +16102,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Не вдалося змінити %1 на %2: %3</translation>
     </message>
     <message>
+        <source>%1 cannot keep its place in a destination placed differently: %2; choose Create New or a destination with the same placement</source>
+        <translation>%1 не може зберегти своє положення в компоненті з іншим розміщенням: %2. Виберіть «Створити новий» або компонент із таким самим розміщенням</translation>
+    </message>
+    <message>
         <source>%1 cannot round a corner of the sheet through its thickness: %2</source>
         <translation>%1 не може заокруглити кут листа на всю товщину: %2</translation>
     </message>
@@ -16024,12 +16126,36 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Копій, побудованих один раз і об’єднаних: %1 (%2)</translation>
     </message>
     <message>
+        <source>%1 copies glued onto the body</source>
+        <translation>%1 копій приклеєно до тіла</translation>
+    </message>
+    <message>
+        <source>%1 copies not glued (%2)</source>
+        <translation>%1 копій не приклеєно (%2)</translation>
+    </message>
+    <message>
+        <source>%1 copies not glued: not the union of the body and the copies</source>
+        <translation>%1 копій не приклеєно: це не об’єднання тіла та копій</translation>
+    </message>
+    <message>
         <source>%1 copies out</source>
         <translation>%1: вилучення копій</translation>
     </message>
     <message>
         <source>%1 copies with free-form faces cut one by one: they come near free-form faces of %2</source>
         <translation>Копії з гранями довільної форми розрізано по одній (кількість: %1): вони лежать поруч із гранями довільної форми %2</translation>
+    </message>
+    <message>
+        <source>%1 could not be joined to %2: the joined body would leave it out, as can happen where their faces touch or lie exactly on each other; move it by a small amount</source>
+        <translation>%1 не вдалося об’єднати з %2: об’єднане тіло пропустило б його, як може статися, коли їхні грані дотикаються або лежать точно одна на одній; перемістіть його на невелике значення</translation>
+    </message>
+    <message>
+        <source>%1 could not be joined to %2: the joined body would leave it out, as can happen where their faces touch or lie exactly on each other; move it by a small amount or join it in a separate Combine</source>
+        <translation>%1 не вдалося об’єднати з %2: об’єднане тіло пропустило б його, як може статися, коли їхні грані дотикаються або лежать точно одна на одній; перемістіть його на невелике значення або об’єднайте його окремим Об’єднати</translation>
+    </message>
+    <message>
+        <source>%1 could not be joined to %2: the joined body would leave them out, as can happen where their faces touch or lie exactly on each other; move them by a small amount or join them in a separate Combine</source>
+        <translation>%1 не вдалося об’єднати з %2: об’єднане тіло пропустило б їх, як може статися, коли їхні грані дотикаються або лежать точно одна на одній; перемістіть їх на невелике значення або об’єднайте їх окремим Об’єднати</translation>
     </message>
     <message>
         <source>%1 could not be made</source>
@@ -16040,12 +16166,44 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>не вдалося створити %1: %2</translation>
     </message>
     <message>
+        <source>%1 countersunk holes are developed as round holes at their largest diameter within the sheet: a sheet&apos;s holes are cut square to it</source>
+        <translation>Отвори з конічною зенківкою (%1) розгортаються як круглі отвори найбільшого діаметра в межах листа: отвори в листі вирізаються перпендикулярно до нього</translation>
+    </message>
+    <message>
+        <source>%1 countersunk holes are developed as round holes at their smallest diameter within the sheet: a sheet&apos;s holes are cut square to it</source>
+        <translation>Отвори з конічною зенківкою (%1) розгортаються як круглі отвори найменшого діаметра в межах листа: отвори в листі вирізаються перпендикулярно до нього</translation>
+    </message>
+    <message>
+        <source>%1 distances or lengths between points off the sketch&apos;s plane held as the file&apos;s distances in space</source>
+        <translation>%1 відстаней або довжин між точками поза площиною ескізу збережено як відстані у просторі з файлу</translation>
+    </message>
+    <message>
+        <source>%1 does not flip: it has no second leg that goes where its first does</source>
+        <translation>%1 не змінює напряму: немає другої лапки, яка стає туди, де перша</translation>
+    </message>
+    <message>
+        <source>%1 does not join the loop of %2</source>
+        <translation>%1 не з’єднується з контуром %2</translation>
+    </message>
+    <message>
+        <source>%1 does not solve</source>
+        <translation>%1 не розв’язується</translation>
+    </message>
+    <message>
         <source>%1 does not use the field %2</source>
         <translation>%1 не використовує поле %2</translation>
     </message>
     <message>
         <source>%1 faces in the data, %2 names</source>
         <translation>граней у даних: %1, імен: %2</translation>
+    </message>
+    <message>
+        <source>%1 filled areas are left out.</source>
+        <translation>Пропущено заповнених областей: %1.</translation>
+    </message>
+    <message>
+        <source>%1 fixed curves lying on linked curves follow the same edges (copies of earlier projections whose link the file lost)</source>
+        <translation>%1 фіксованих кривих на пов’язаних кривих слідують за тими самими ребрами (копії попередніх проєкцій, зв’язок яких файл утратив)</translation>
     </message>
     <message>
         <source>%1 follows the points a profile: change its Geometry first.</source>
@@ -16056,12 +16214,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 виконується за профілем за точками %2: спершу змініть поле «Геометрія».</translation>
     </message>
     <message>
+        <source>%1 had a chat conversation saved in it: the restored version leaves it out, and it is kept in a copy of the design outside the project, %2</source>
+        <translation>%1 містив збережену розмову чату: відновлена версія її не містить, а саму розмову збережено в копії моделі поза проєктом: %2</translation>
+    </message>
+    <message>
         <source>%1 had a chat conversation saved in it: the version and the project&apos;s file leave it out</source>
         <translation>%1 містив збережену в ньому розмову чату: версія й файл проєкту її не містять</translation>
     </message>
     <message>
+        <source>%1 had a chat conversation saved in it: the version and the project&apos;s file leave it out, and it is kept in a copy of the design outside the project, %2</source>
+        <translation>%1 містив збережену в ньому розмову чату: версія й файл проєкту її не містять, а її збережено в копії моделі поза проєктом: %2</translation>
+    </message>
+    <message>
         <source>%1 has a chat conversation saved in it that cannot be taken out, so it is not uploaded</source>
         <translation>%1 містить збережену в ньому розмову чату, яку неможливо вилучити, тому його не вивантажено</translation>
+    </message>
+    <message>
+        <source>%1 has a chat conversation saved in it that could not be kept in a copy outside the project, so it is not uploaded: %2</source>
+        <translation>%1 містить збережену розмову чату, яку не вдалося зберегти в копії поза проєктом, тому файл не вивантажується: %2</translation>
+    </message>
+    <message>
+        <source>%1 has a chat conversation saved in it: the version leaves it out, and the project&apos;s file keeps it, since it could not be kept in a copy outside the project (%2)</source>
+        <translation>%1 містить збережену в ньому розмову чату: версія її не містить, а файл проєкту зберігає, оскільки її не вдалося зберегти в копії поза проєктом (%2)</translation>
     </message>
     <message>
         <source>%1 has a chat conversation saved in it: the version leaves it out, but the project&apos;s file could not be written without it (%2)</source>
@@ -16076,6 +16250,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 має більше ніж одну частину, яку слід залишити</translation>
     </message>
     <message>
+        <source>%1 has no bodies, sketches or construction geometry to link</source>
+        <translation>%1 не має тіл, ескізів або допоміжної геометрії для зв’язування</translation>
+    </message>
+    <message>
         <source>%1 has no command for mist coolant; use flood coolant.</source>
         <translation>%1 не має команди для аерозольної подачі охолоджувальної рідини. Використайте рясну подачу охолоджувальної рідини.</translation>
     </message>
@@ -16084,12 +16262,52 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 не має команди для вибору наступного інструмента перед його зміною.</translation>
     </message>
     <message>
+        <source>%1 has no curves to export</source>
+        <translation>У %1 немає кривих для експорту</translation>
+    </message>
+    <message>
         <source>%1 has no datum at the timeline marker</source>
         <translation>%1 не має базового елемента на позначці шкали операцій</translation>
     </message>
     <message>
+        <source>%1 has no free edge where the end was picked</source>
+        <translation>%1 не має вільного ребра там, де вказано кінець</translation>
+    </message>
+    <message>
+        <source>%1 has no history to discard: no feature of it made its bodies</source>
+        <translation>%1 не має історії для відхилення: жодна його операція не створила його тіл</translation>
+    </message>
+    <message>
+        <source>%1 has no release</source>
+        <translation>%1 не має випусків</translation>
+    </message>
+    <message>
+        <source>%1 has no reply %2 (replies are numbered from 1)</source>
+        <translation>%1 не має відповіді %2 (відповіді нумеруються з 1)</translation>
+    </message>
+    <message>
         <source>%1 has no result at the marker</source>
         <translation>У %1 немає результату на позначці</translation>
+    </message>
+    <message>
+        <source>%1 has no result before the sketch</source>
+        <translation>%1 не має результату перед ескізом</translation>
+    </message>
+    <message>
+        <source>%1 holds a chat conversation saved in it that could not be kept in a copy outside the project, so the design was not saved: %2</source>
+        <translation>%1 містить збережену в ньому розмову чату, яку не вдалося зберегти в копії поза проєктом, тому модель не збережено: %2</translation>
+    </message>
+    <message>
+        <source>%1 holds a chat conversation saved in it that could not be kept in a copy outside the project, so the version was not restored: %2</source>
+        <translation>%1 містить збережену розмову чату, яку не вдалося зберегти в копії поза проєктом, тому версію не відновлено: %2</translation>
+    </message>
+    <message>
+        <source>%1 holds a circle tangent to %2, which a derived offset computes</source>
+        <translation>%1 утримує коло дотичним до %2, яке обчислює похідне зміщення</translation>
+    </message>
+    <message>
+        <source>%1 images (such as a logo) are not kept: add them with Edit Title Block.</source>
+        <translation>Зображення (наприклад, логотип) не зберігаються: %1. Додайте їх командою «Редагувати основний напис».</translation>
     </message>
     <message>
         <source>%1 in version %2</source>
@@ -16108,8 +16326,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 має висоту %2 мм; у сітці %3 є місце для %4 мм</translation>
     </message>
     <message>
+        <source>%1 is a body of %2, not of %3</source>
+        <translation>%1 — тіло з %2, а не з %3</translation>
+    </message>
+    <message>
         <source>%1 is a boring bar&apos;s code: a turning tool needs a holder&apos;s code, like PCLNR 2525 M12.</source>
         <translation>%1 є кодом розточувальної оправки. Для токарного різця потрібен код тримача, наприклад PCLNR 2525 M12.</translation>
+    </message>
+    <message>
+        <source>%1 is a circular pattern: no guide or size increment</source>
+        <translation>%1 є круговим масивом: без напрямної та приросту розміру</translation>
     </message>
     <message>
         <source>%1 is a conical helix: its stored curves are fixed splines of a 3D sketch (FreeCAD&apos;s sizes are not carried over)</source>
@@ -16122,6 +16348,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>%1 is a copy a Pattern at Points makes; replace its source, or all its occurrences</source>
         <translation>%1 є копією, створеною операцією «Масив за точками». Замініть джерело або всі його екземпляри</translation>
+    </message>
+    <message>
+        <source>%1 is a copy that its pattern places</source>
+        <translation>%1 є копією, яку розміщує її масив</translation>
     </message>
     <message>
         <source>%1 is a cut sheet: its parts are not cut by sections</source>
@@ -16148,6 +16378,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 — пов’язана друкована плата: вона змінюється у своєму файлі плати, а «Оновити посилання» зчитує її знову</translation>
     </message>
     <message>
+        <source>%1 is an open edge of a surface, which a 3D sketch does not keep linked (it keeps named edges, vertices and sketch entities one by one)</source>
+        <translation>%1 — відкрите ребро поверхні, яке 3D-ескіз не тримає пов&apos;язаним (він тримає іменовані ребра, вершини та елементи ескіза по одному)</translation>
+    </message>
+    <message>
         <source>%1 is both a boundary curve and a guide curve of the loop</source>
         <translation>%1 є водночас граничною та напрямною кривою контуру</translation>
     </message>
@@ -16160,12 +16394,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 уже від’єднано</translation>
     </message>
     <message>
+        <source>%1 is driven</source>
+        <translation>%1 є довідковим розміром</translation>
+    </message>
+    <message>
         <source>%1 is held at its driven position by %2 on %3&apos;s own geometry</source>
         <translation>%2 утримує %1 в заданому положенні на власній геометрії %3</translation>
     </message>
     <message>
         <source>%1 is held at its driven position by %2 on %3, which cannot move</source>
         <translation>%2 утримує %1 в заданому положенні на нерухомому %3</translation>
+    </message>
+    <message>
+        <source>%1 is in a rigid group with %2, a copy that its pattern places</source>
+        <translation>%1 у жорсткій групі з %2, копією, яку розміщує її масив</translation>
+    </message>
+    <message>
+        <source>%1 is in a rigid group with %2, copies that their patterns place</source>
+        <translation>%1 у жорсткій групі з %2, копіями, які розміщують їхні масиви</translation>
     </message>
     <message>
         <source>%1 is inside %2, which goes when it is replaced in all its places</source>
@@ -16180,12 +16426,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 створено після %2 на шкалі операцій. Спочатку перемістіть його перед %3</translation>
     </message>
     <message>
+        <source>%1 is neither a face, a body nor a plane</source>
+        <translation>%1 не є ні гранню, ні тілом, ні площиною</translation>
+    </message>
+    <message>
         <source>%1 is neither a plane nor a line</source>
         <translation>%1 не є площиною або прямою</translation>
     </message>
     <message>
         <source>%1 is no axis: give x, y, z (-x, ...), a vector or geometry</source>
         <translation>%1 не є віссю. Укажіть x, y, z (-x, ...), вектор або геометрію</translation>
+    </message>
+    <message>
+        <source>%1 is no connector: Slot is a connector&apos;s</source>
+        <translation>%1 не є з’єднувачем: Паз — параметр з’єднувача</translation>
+    </message>
+    <message>
+        <source>%1 is no dimension of the sketch</source>
+        <translation>%1 не є розміром ескізу</translation>
+    </message>
+    <message>
+        <source>%1 is no library appearance</source>
+        <translation>%1 не є зовнішнім виглядом з бібліотеки</translation>
     </message>
     <message>
         <source>%1 is no longer on a side</source>
@@ -16212,8 +16474,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 не є reference_faces або reference_edges</translation>
     </message>
     <message>
+        <source>%1 is no slot connector: it has no Flip or Slot</source>
+        <translation>%1 не є з’єднувачем для пазів: він не має параметрів Змінити напрям і Паз</translation>
+    </message>
+    <message>
+        <source>%1 is not Flexible, so its parts move only with it as a whole: select Flexible on its row for the group to join them</source>
+        <translation>%1 не гнучкий, тому його деталі рухаються лише разом із ним як єдине ціле: виберіть «Гнучкий» у його рядку, щоб група з’єднала їх</translation>
+    </message>
+    <message>
+        <source>%1 is not a 3D curve&apos;s geometry</source>
+        <translation>%1 не є геометрією 3D-кривої</translation>
+    </message>
+    <message>
         <source>%1 is not a Kerf Cuts feature</source>
         <translation>%1 не є операцією «Пропили для гнуття»</translation>
+    </message>
+    <message>
+        <source>%1 is not a MitCad library or tutorials repository (%2 or %3 at its root)</source>
+        <translation>%1 не є репозиторієм бібліотеки MitCad чи навчальних матеріалів (%2 або %3 у корені)</translation>
     </message>
     <message>
         <source>%1 is not a body of %2</source>
@@ -16268,6 +16546,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 не є аналізом мінімальної відстані</translation>
     </message>
     <message>
+        <source>%1 is not a model edge: a blend&apos;s end is a curve of the sketch (&quot;c3&quot;) or an edge, {&quot;body&quot;, &quot;edge&quot;} or {&quot;body&quot;, &quot;free_edges&quot;}</source>
+        <translation>%1 не є ребром моделі: кінець сполучення — це крива ескіза («c3») або ребро, {&quot;body&quot;, &quot;edge&quot;} або {&quot;body&quot;, &quot;free_edges&quot;}</translation>
+    </message>
+    <message>
         <source>%1 is not a parameter</source>
         <translation>%1 не є параметром</translation>
     </message>
@@ -16276,12 +16558,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 не є параметром. Можливо, ви мали на увазі %2?</translation>
     </message>
     <message>
+        <source>%1 is not a planar face</source>
+        <translation>%1 не є плоскою гранню</translation>
+    </message>
+    <message>
         <source>%1 is not a profile cut to length</source>
         <translation>%1 не є профілем, обрізаним до заданої довжини</translation>
     </message>
     <message>
         <source>%1 is not a profile cut to length: it has no joints</source>
         <translation>%1 не є профілем, обрізаним до заданої довжини, тому не має стиків</translation>
+    </message>
+    <message>
+        <source>%1 is not a sketch curve or an edge</source>
+        <translation>%1 не є ні кривою ескізу, ні ребром</translation>
     </message>
     <message>
         <source>%1 is not a sketch curve&apos;s geometry</source>
@@ -16294,6 +16584,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>%1 is not a user parameter: only user parameters go in groups</source>
         <translation>%1 не є параметром користувача. У групи можна додавати лише параметри користувача</translation>
+    </message>
+    <message>
+        <source>%1 is not a vertex, a construction point or a sketch point</source>
+        <translation>%1 не є вершиною, допоміжною точкою або точкою ескізу</translation>
     </message>
     <message>
         <source>%1 is not an insert shape letter.</source>
@@ -16340,12 +16634,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 не пов’язано разом із його компонентами й параметрами: деталі, пов’язані з компонентами й параметрами, та інші деталі змінюйте окремо</translation>
     </message>
     <message>
+        <source>%1 is not one curve of the sketch or one edge of a body</source>
+        <translation>%1 не є ані однією кривою ескіза, ані одним ребром тіла</translation>
+    </message>
+    <message>
         <source>%1 is not placed along a sketch line: joint conditions are kept for profiles along sketch lines; use the shared miter or Length&apos;s to a face instead</source>
         <translation>%1 не розміщено вздовж лінії ескізу. Умови стику зберігаються для профілів уздовж таких ліній. Скористайтеся спільним зрізом на вус або варіантом довжини «До грані»</translation>
     </message>
     <message>
         <source>%1 is not placed anywhere</source>
         <translation>%1 ніде не розміщено</translation>
+    </message>
+    <message>
+        <source>%1 is not placed at a junction: it has no Flip or Slot</source>
+        <translation>%1 не розміщено у вузлі: він не має параметрів Змінити напрям і Паз</translation>
     </message>
     <message>
         <source>%1 is not placed in parallel: Across is for a profile placed in parallel</source>
@@ -16372,20 +16674,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 паралельний %2</translation>
     </message>
     <message>
-        <source>%1 is part of %2, a linked design: edit %3 in place, or open it</source>
-        <translation>%1 належить пов’язаній моделі %2. Редагуйте %3 на місці або відкрийте</translation>
-    </message>
-    <message>
         <source>%1 is part of %2, which is linked from %3; it changes only with that file</source>
         <translation>%1 входить до %2, пов’язаного з файлу %3. Він змінюється лише разом із цим файлом</translation>
+    </message>
+    <message>
+        <source>%1 is part of a block instance</source>
+        <translation>%1 належить екземпляру блока</translation>
     </message>
     <message>
         <source>%1 is part of a linked design and is placed only by it</source>
         <translation>%1 входить до пов’язаної моделі й розміщується лише цією моделлю</translation>
     </message>
     <message>
+        <source>%1 is placed by its pattern; edit the pattern to move it</source>
+        <translation>%1 розміщується своїм масивом; щоб перемістити, змініть масив</translation>
+    </message>
+    <message>
         <source>%1 is placed on end %2 of %3: an end cap needs a free end</source>
         <translation>%1 розміщено на кінці %2 елемента %3. Для торцевої кришки потрібен вільний кінець</translation>
+    </message>
+    <message>
+        <source>%1 is projected</source>
+        <translation>%1 є спроєктованим</translation>
     </message>
     <message>
         <source>%1 is projected and keeps the shape of its source; use Convert to Unlinked Sketch Geometry first</source>
@@ -16400,16 +16710,52 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 показано габаритною оболонкою. Спочатку покажіть його повністю</translation>
     </message>
     <message>
+        <source>%1 is taken twice (%2)</source>
+        <translation>%1 використано двічі (%2)</translation>
+    </message>
+    <message>
         <source>%1 is the assembly around the design edited in place; it is shown for picks and measures only and changes only in its own design</source>
         <translation>%1 є збіркою навколо моделі, яку редагують на місці. Її показано лише для вибору й вимірювання. Змінюйте її у власній моделі</translation>
+    </message>
+    <message>
+        <source>%1 is the source or a result of an offset</source>
+        <translation>%1 є джерелом або результатом зміщення</translation>
+    </message>
+    <message>
+        <source>%1 is true or false</source>
+        <translation>%1 має значення true або false</translation>
+    </message>
+    <message>
+        <source>%1 is used by a curve outside %2</source>
+        <translation>%1 використовується кривою поза %2</translation>
     </message>
     <message>
         <source>%1 is yes or no, not “%2”</source>
         <translation>%1 — це «так» або «ні», а не «%2»</translation>
     </message>
     <message>
+        <source>%1 items of kinds MitCad does not read are left out.</source>
+        <translation>Пропущено елементів типів, яких MitCad не читає: %1.</translation>
+    </message>
+    <message>
+        <source>%1 items on the sheet are set aside as forming operations: hardware pressed into it, or features formed into it; the sheet and the Flat Pattern keep the hole each leaves through the sheet</source>
+        <translation>Елементи на листі (%1) виокремлено як операції формування: кріпильні деталі, запресовані в лист, або форми, утворені в ньому; лист і розгортка зберігають отвір, який кожен із них залишає в листі</translation>
+    </message>
+    <message>
+        <source>%1 items set aside are fused into the sheet with no trace of the holes they are mounted in: the sheet and the Flat Pattern keep their bores, which may be smaller; cut each mounting hole there with a Hole of its diameter</source>
+        <translation>%1 відкладених елементів злито з листом без сліду отворів, у яких вони змонтовані: лист і Розгортка зберігають свої отвори, які можуть бути меншими; виріжте там кожен монтажний отвір Отвором його діаметра</translation>
+    </message>
+    <message>
         <source>%1 lies on a curved face: its combs show in the sketch</source>
         <translation>%1 лежить на криволінійній грані. Гребінці кривини показано в ескізі</translation>
+    </message>
+    <message>
+        <source>%1 lines, %2 texts and %3 curves outside the frame and the title block (such as zone marks or notes) are left out.</source>
+        <translation>Пропущено ліній: %1, текстів: %2 і кривих: %3 поза рамкою та основним написом (наприклад, позначок зон або приміток).</translation>
+    </message>
+    <message>
+        <source>%1 meet three or more at one point</source>
+        <translation>%1 сходяться по три або більше в одній точці</translation>
     </message>
     <message>
         <source>%1 moves with the tool&apos;s axes here, which the program must not</source>
@@ -16428,6 +16774,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Для %1 потрібна розгортка листа. %2 заокруглює кути на всю товщину, яких плаский контур листа не зміг прийняти, тож їх неможливо розгорнути. «Заокруглення кута» на тих самих кутах пояснить причину</translation>
     </message>
     <message>
+        <source>%1 no longer holds: %2, later in the timeline, moves a component it constrains, and a constraint does not follow the moves after it</source>
+        <translation>%1 більше не виконується: %2 пізніше на часовій шкалі переміщує компонент, який він обмежує, а обмеження не відстежує подальших переміщень</translation>
+    </message>
+    <message>
         <source>%1 of %2 has no title block: its template %3 leaves it out (show_title_block true puts it back)</source>
         <translation>У %1 креслення %2 немає основного напису. Шаблон %3 його не включає. Щоб повернути напис, задайте show_title_block true</translation>
     </message>
@@ -16436,12 +16786,36 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 не є боком %2. Виберіть довгий бік</translation>
     </message>
     <message>
+        <source>%1 of %2 parts&apos; bodies do not lie within the boxes the assembly stores for them</source>
+        <translation>тіла %1 із %2 деталей не лежать у межах габаритних рамок, які складання для них зберігає</translation>
+    </message>
+    <message>
+        <source>%1 of %2 to be the value kept as %3 plus %4, %5, got %6</source>
+        <translation>%1 у %2 має бути значенням, збереженим як %3, плюс %4, %5. Отримано %6</translation>
+    </message>
+    <message>
         <source>%1 of %2, no line or ellipse</source>
         <translation>%1 для %2: немає лінії чи еліпса</translation>
     </message>
     <message>
+        <source>%1 of area %2</source>
+        <translation>%1 з площею %2</translation>
+    </message>
+    <message>
         <source>%1 of its bodies are not in the design at the timeline marker: edit the check to choose its bodies again</source>
         <translation>Тіл немає в моделі на позначці шкали операцій: %1. Відредагуйте перевірку й виберіть тіла знову</translation>
+    </message>
+    <message>
+        <source>%1 of its curves are not in the design at the timeline marker: edit the analysis to choose its curves again</source>
+        <translation>Кривих немає в моделі на позначці шкали операцій: %1. Відредагуйте аналіз і виберіть криві знову</translation>
+    </message>
+    <message>
+        <source>%1 of its curves were left out: their points do not agree</source>
+        <translation>пропущено кривих: %1, їхні точки не узгоджуються</translation>
+    </message>
+    <message>
+        <source>%1 of its entities are not read (splines, ellipses, texts)</source>
+        <translation>не прочитано об’єктів: %1 (сплайни, еліпси, тексти)</translation>
     </message>
     <message>
         <source>%1 of its members are occurrences no longer in the design</source>
@@ -16452,12 +16826,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 (бік 2)</translation>
     </message>
     <message>
+        <source>%1 of the %2 on the plane the file stores</source>
+        <translation>%1 із %2 на площині, яку зберігає файл</translation>
+    </message>
+    <message>
         <source>%1 of the feature</source>
         <translation>%1 в операції</translation>
     </message>
     <message>
         <source>%1 of the feature %2</source>
         <translation>%1 в операції %2</translation>
+    </message>
+    <message>
+        <source>%1 of the features it copies could not be told among %2 features</source>
+        <translation>операцій, які вона копіює, не вдалося розрізнити серед %2 операцій: %1</translation>
+    </message>
+    <message>
+        <source>%1 offset dimensions to lines off the sketch&apos;s plane held as the file&apos;s distances in space</source>
+        <translation>%1 розмірів, зміщених до ліній поза площиною ескіза, збережено як відстані файлу в просторі</translation>
     </message>
     <message>
         <source>%1 outlines of the text that are not closed were left out</source>
@@ -16472,16 +16858,60 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Деталі (кількість: %1) відтворено, але те, чого відтворення не змогло зіставити, замінено їхніми збереженими тілами</translation>
     </message>
     <message>
+        <source>%1 pieces cut at the plane, joined by %2 %3.</source>
+        <translation>%1 частин розрізано за площиною, з’єднано: %2 %3.</translation>
+    </message>
+    <message>
+        <source>%1 pieces cut at the plane, not joined: pick points on the plane for the connectors.</source>
+        <translation>%1 частин розрізано за площиною, не з’єднано: виберіть точки на площині для з’єднувачів.</translation>
+    </message>
+    <message>
+        <source>%1 pieces cut at the plane.</source>
+        <translation>%1 частин розрізано за площиною.</translation>
+    </message>
+    <message>
         <source>%1 places no components to explode</source>
         <translation>%1 не розміщує компонентів для рознесеного вигляду</translation>
+    </message>
+    <message>
+        <source>%1 places where the file&apos;s sizes make curves touch held by added constraints (inferred from the file&apos;s geometry), so that its regions stay as the file has them</source>
+        <translation>%1 місць, де розміри файлу змушують криві торкатися, утримано доданими обмеженнями (виведеними з геометрії файлу), щоб його області залишилися такими, як у файлі</translation>
+    </message>
+    <message>
+        <source>%1 points where curves of earlier sketches cross its plane as their linked sections (inferred from where they lie)</source>
+        <translation>%1 точок, де криві попередніх ескізів перетинають його площину, як їхні зв&apos;язані перерізи (визначені за їхнім положенням)</translation>
+    </message>
+    <message>
+        <source>%1 references no other component&apos;s geometry; it is fixed already</source>
+        <translation>%1 не посилається на геометрію іншого компонента; його положення вже фіксоване</translation>
     </message>
     <message>
         <source>%1 replays differed from the file: their stored bodies replace what differed. %2</source>
         <translation>Відтворення (кількість: %1) відрізняються від файлу: відмінні частини замінено їхніми збереженими тілами. %2</translation>
     </message>
     <message>
+        <source>%1 sides were read, not two</source>
+        <translation>прочитано сторін: %1, а не дві</translation>
+    </message>
+    <message>
+        <source>%1 sizes a curve, which is no patterned circle</source>
+        <translation>%1 задає розмір кривої, яка не є колом масиву</translation>
+    </message>
+    <message>
+        <source>%1 sizes c%2, which is no patterned circle</source>
+        <translation>%1 задає розмір кривої c%2, яка не є колом масиву</translation>
+    </message>
+    <message>
+        <source>%1 surface or mesh bodies are left out: only solid bodies go into the single body</source>
+        <translation>пропущено поверхневі або сіткові тіла (%1): до одного тіла потрапляють лише тверді тіла</translation>
+    </message>
+    <message>
         <source>%1 switches only one output for coolant; use flood coolant.</source>
         <translation>%1 має лише один вихід для охолодження. Використайте рясну подачу охолоджувальної рідини.</translation>
+    </message>
+    <message>
+        <source>%1 takes the body names of %2</source>
+        <translation>%1 бере назви тіл із %2</translation>
     </message>
     <message>
         <source>%1 takes the edits made in place</source>
@@ -16496,8 +16926,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 використовує закупні вироби %2 %3</translation>
     </message>
     <message>
+        <source>%1 ties %2 to geometry outside it</source>
+        <translation>%1 прив’язує %2 до геометрії поза ним</translation>
+    </message>
+    <message>
         <source>%1 to be refused, got %2</source>
         <translation>очікувалося, що %1 буде відхилено, отримано %2</translation>
+    </message>
+    <message>
+        <source>%1 to have the volume kept as %2 times %3%4, %5, got %6</source>
+        <translation>Об’єм %1 має бути збереженим як %2, помноженим на %3%4, %5. Отримано %6</translation>
+    </message>
+    <message>
+        <source>%1 turned texts of the title block are written level.</source>
+        <translation>Повернутих текстів основного напису: %1, їх записано горизонтально.</translation>
     </message>
     <message>
         <source>%1 turns on the sub-spindle: the program needs a hand-over to it.</source>
@@ -16506,6 +16948,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>%1 uses %2 %3, whose name changes: check it</source>
         <translation>%1 використовує %2 %3, чия назва змінюється. Перевірте цей елемент</translation>
+    </message>
+    <message>
+        <source>%1 uses %2: converting the path would break it</source>
+        <translation>%1 використовує %2: перетворення шляху порушило б це</translation>
+    </message>
+    <message>
+        <source>%1 uses no geometry of a linked design that another was proposed for; pick it again in its panel</source>
+        <translation>%1 не використовує геометрію пов’язаної моделі, для якої запропоновано іншу; вкажіть її знову на його панелі</translation>
     </message>
     <message>
         <source>%1 uses tool 0 for its probe; give %2 another number.</source>
@@ -16560,6 +17010,34 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 більше не працюватиме з %2: %3</translation>
     </message>
     <message>
+        <source>%1 would not keep its place and orientation in the destination; choose Create New or a destination with the same placement</source>
+        <translation>%1 не збереже своє положення й орієнтацію в цільовому компоненті. Виберіть «Створити новий» або компонент із таким самим розміщенням</translation>
+    </message>
+    <message>
+        <source>%1 would show nothing</source>
+        <translation>%1 нічого б не показував</translation>
+    </message>
+    <message>
+        <source>%1&apos;s curve %2 has no geometry</source>
+        <translation>у кривої %2 об’єкта %1 немає геометрії</translation>
+    </message>
+    <message>
+        <source>%1&apos;s curve has no geometry</source>
+        <translation>у кривої об’єкта %1 немає геометрії</translation>
+    </message>
+    <message>
+        <source>%1&apos;s design has none of the hole frames of %2; its fastener goes on the face frame</source>
+        <translation>У моделі %1 немає жодної системи координат отвору з %2; її кріпильний елемент ставиться на систему координат грані</translation>
+    </message>
+    <message>
+        <source>%1&apos;s joint is gone</source>
+        <translation>з’єднання %1 більше немає</translation>
+    </message>
+    <message>
+        <source>%1&apos;s source is gone</source>
+        <translation>джерела %1 більше немає</translation>
+    </message>
+    <message>
         <source>%1&apos;s tool changer holds tools 1 to %2; give %3 a number from 1 to %4.</source>
         <translation>У пристрої зміни інструментів %1 доступні номери від 1 до %2. Задайте для %3 номер від 1 до %4.</translation>
     </message>
@@ -16568,20 +17046,76 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1. У куті цього відгину не вміщується кутовий розвантажувальний виріз за правилами листового металу. Зменште «Ширину кутового розвантажувального вирізу» або задайте відгину власний виріз</translation>
     </message>
     <message>
+        <source>%1: %2 %3 is set more than once</source>
+        <translation>%1: %2 %3 задано більше одного разу</translation>
+    </message>
+    <message>
         <source>%1: %2 / %3 is in the form twice</source>
         <translation>%1: %2 / %3 трапляється у формі двічі</translation>
+    </message>
+    <message>
+        <source>%1: %2 bodies read</source>
+        <translation>%1: прочитано тіл: %2</translation>
+    </message>
+    <message>
+        <source>%1: %2 cannot be touched: %3</source>
+        <translation>%1: до %2 не можна торкнутися: %3</translation>
+    </message>
+    <message>
+        <source>%1: %2 has no centre</source>
+        <translation>%1: %2 не має центра</translation>
+    </message>
+    <message>
+        <source>%1: %2 has no radius</source>
+        <translation>%1: %2 не має радіуса</translation>
     </message>
     <message>
         <source>%1: %2 has no sub-spindle here.</source>
         <translation>%1: у %2 тут немає контршпинделя.</translation>
     </message>
     <message>
+        <source>%1: %2 is a %3, expected fitted_spline</source>
+        <translation>%1: %2 — це %3, очікувалося fitted_spline</translation>
+    </message>
+    <message>
+        <source>%1: %2 is a %3, expected line</source>
+        <translation>%1: %2 — це %3, очікувалося line</translation>
+    </message>
+    <message>
+        <source>%1: %2 is a round corner of an offset of a spline or an ellipse: a circle or an arc is held tangent to the offset&apos;s other curves, not to its round corners</source>
+        <translation>%1: %2 є округленим кутом зміщення сплайна або еліпса: коло або дуга утримується дотичною до інших кривих зміщення, а не до його округлених кутів</translation>
+    </message>
+    <message>
+        <source>%1: %2 is computed from an offset of a spline or an ellipse, as is the other curve: a Tangent holds a circle or an arc of the sketch to such a curve; constrain their sources instead</source>
+        <translation>%1: %2 обчислюється із зміщення сплайна або еліпса, як і інша крива: Дотичність утримує коло або дугу ескіза на такій кривій; натомість обмежте їхні джерела</translation>
+    </message>
+    <message>
+        <source>%1: %2 is computed from an offset of a spline or an ellipse: a Tangent to it holds a circle or an arc where they touch, not at a chosen end</source>
+        <translation>%1: %2 обчислюється із зміщення сплайна або еліпса: Дотичність до нього утримує коло або дугу там, де вони торкаються, а не на вибраному кінці</translation>
+    </message>
+    <message>
+        <source>%1: %2 is computed from an offset of a spline or an ellipse: only a circle or an arc of the sketch can be held tangent to it; constrain its source for the rest</source>
+        <translation>%1: %2 обчислюється із зміщення сплайна або еліпса: дотичним до нього може утримуватися лише коло або дуга ескіза; для решти обмежте його джерело</translation>
+    </message>
+    <message>
         <source>%1: %2 is fixed where it is now; it will not follow the assembly</source>
         <translation>%1: %2 фіксується в поточному положенні й не рухатиметься разом зі збіркою</translation>
     </message>
     <message>
+        <source>%1: %2 is gone</source>
+        <translation>%1: %2 зник</translation>
+    </message>
+    <message>
         <source>%1: %2 is left out; the design must open on its own</source>
         <translation>%1: %2 пропущено. Модель має відкриватися самостійно</translation>
+    </message>
+    <message>
+        <source>%1: %2 is no line of the sketch</source>
+        <translation>%1: %2 не є лінією ескіза</translation>
+    </message>
+    <message>
+        <source>%1: %2 is not in %3 as this design uses it; it keeps its last geometry until the features that use it are given other geometry</source>
+        <translation>%1: %2 немає в %3 у тому вигляді, у якому його використовує ця модель; зберігається остання геометрія, доки операціям, що його використовують, не буде задано іншу геометрію</translation>
     </message>
     <message>
         <source>%1: %2 lists the choice %3 twice</source>
@@ -16604,6 +17138,30 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1: %2, тому його замінює паралелепіпед за зоною розміщення</translation>
     </message>
     <message>
+        <source>%1: %2: slots of the section&apos;s %3 side without a slot frame: %4</source>
+        <translation>%1: %2: пази сторони %3 перерізу без системи координат паза: %4</translation>
+    </message>
+    <message>
+        <source>%1: %2: the slot frame %3 lies on a groove that holds no slot of the profile: %4</source>
+        <translation>%1: %2: система координат паза %3 лежить на заглибленні, яке не є пазом профілю: %4</translation>
+    </message>
+    <message>
+        <source>%1: %2: the slot frame %3 lies on no opening of the section&apos;s %4 side</source>
+        <translation>%1: %2: система координат паза %3 не лежить на жодному отворі сторони %4 перерізу</translation>
+    </message>
+    <message>
+        <source>%1: %2; it keeps the sketches and construction geometry saved with the project</source>
+        <translation>%1: %2; зберігаються ескізи й допоміжна геометрія, збережені з проєктом</translation>
+    </message>
+    <message>
+        <source>%1: %2; the other definitions: %3</source>
+        <translation>%1: %2. Інші визначення: %3</translation>
+    </message>
+    <message>
+        <source>%1: `image` is for design files only: send `data`, or `&quot;embedded&quot;: true` with `image_sha256`</source>
+        <translation>%1: `image` призначено лише для файлів моделей: надішліть `data` або `&quot;embedded&quot;: true` з `image_sha256`</translation>
+    </message>
+    <message>
         <source>%1: a Flat Pattern is shown by a base view</source>
         <translation>%1: розгортка відображається в базовому виді</translation>
     </message>
@@ -16624,8 +17182,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1: грань, яку він використовує на %2, більше не існує в пов’язаній моделі. Він залишиться позначеним як пошкоджений, доки не буде задано іншу грань</translation>
     </message>
     <message>
+        <source>%1: a guided pattern has one row</source>
+        <translation>%1: масив із напрямною має один ряд</translation>
+    </message>
+    <message>
         <source>%1: a letter&apos;s place is two numbers</source>
         <translation>%1: положення літери — це два числа</translation>
+    </message>
+    <message>
+        <source>%1: a library appearance&apos;s texture is embedded in the design: send the image&apos;s `data`</source>
+        <translation>%1: текстура зовнішнього вигляду з бібліотеки вбудовується в модель: надішліть `data` зображення</translation>
     </message>
     <message>
         <source>%1: a live tool does not turn; give the operation a turning tool.</source>
@@ -16634,6 +17200,22 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>%1: a live tool turns at a constant speed.</source>
         <translation>%1: приводний інструмент обертається зі сталою частотою.</translation>
+    </message>
+    <message>
+        <source>%1: a local section is cut in a base or projected view</source>
+        <translation>%1: місцевий розріз виконують на базовому або проєкційному вигляді</translation>
+    </message>
+    <message>
+        <source>%1: a local section&apos;s depth is picked on another view, one that looks across it</source>
+        <translation>%1: глибину місцевого розрізу вибирають на іншому вигляді, що перетинає його</translation>
+    </message>
+    <message>
+        <source>%1: a part references no files</source>
+        <translation>%1: деталь не посилається на файли</translation>
+    </message>
+    <message>
+        <source>%1: a point is not a fit point of %2</source>
+        <translation>%1: точка не є точкою проходження %2</translation>
     </message>
     <message>
         <source>%1: a projection of the assembly keeps its last geometry: %2</source>
@@ -16648,12 +17230,48 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1: проєкція складання більше не відповідає кривим свого джерела, тому зберігає свою останню геометрію</translation>
     </message>
     <message>
+        <source>%1: a revolved cross-section has its line on a parent view</source>
+        <translation>%1: накладений поперечний переріз має свою лінію на батьківському вигляді</translation>
+    </message>
+    <message>
+        <source>%1: a revolved cross-section is cut along a straight line, not one of more than one leg</source>
+        <translation>%1: накладений поперечний переріз виконується по прямій лінії, а не по лінії з кількох ланок</translation>
+    </message>
+    <message>
+        <source>%1: a revolved cross-section needs its plane seen edge on in its parent</source>
+        <translation>%1: накладений поперечний переріз потребує, щоб його площину було видно ребром на його батьківському вигляді</translation>
+    </message>
+    <message>
         <source>%1: a section limited to its line has its line on a parent view</source>
         <translation>%1: лінія розрізу, обмеженого цією лінією, лежить на батьківському виді</translation>
     </message>
     <message>
+        <source>%1: a section line of more than one leg is drawn on a parent view</source>
+        <translation>%1: лінія розрізу з кількох ділянок малюється на батьківському вигляді</translation>
+    </message>
+    <message>
+        <source>%1: a section&apos;s arrow stands at the end of its cut or beyond it</source>
+        <translation>%1: стрілка розрізу стоїть на кінці його січної лінії або за нею</translation>
+    </message>
+    <message>
+        <source>%1: a surface finish symbol has no text of its own: its requirement is written over it</source>
+        <translation>%1: позначення шорсткості не має власного тексту: його вимога пишеться поверх нього</translation>
+    </message>
+    <message>
+        <source>%1: a surface finish symbol on the sheet stands upright or at its rotation: it has no edge to stand square to</source>
+        <translation>%1: позначення шорсткості на аркуші стоїть вертикально або під своїм кутом повороту: у нього немає ребра, до якого воно розташовувалося б перпендикулярно</translation>
+    </message>
+    <message>
+        <source>%1: a tangent distance to a line takes side outside, inside or far</source>
+        <translation>%1: для відстані по дотичній до лінії сторона має бути outside, inside або far</translation>
+    </message>
+    <message>
         <source>%1: a tilted plane needs the tool in the B head.</source>
         <translation>%1: для похилої площини інструмент має бути в головці B.</translation>
+    </message>
+    <message>
+        <source>%1: an equation curve follows its formulas and has no tangent handles</source>
+        <translation>%1: крива за рівнянням слідує своїм формулам і не має маркерів дотичних</translation>
     </message>
     <message>
         <source>%1: an explode view has at most %2 steps</source>
@@ -16668,8 +17286,32 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1: зміщення не може бути власним другим боком</translation>
     </message>
     <message>
+        <source>%1: an open spline has no handle after its end</source>
+        <translation>%1: незамкнений сплайн не має маркера після свого кінця</translation>
+    </message>
+    <message>
+        <source>%1: an open spline has no handle before its start</source>
+        <translation>%1: незамкнений сплайн не має маркера перед своїм початком</translation>
+    </message>
+    <message>
+        <source>%1: build.connector.fasteners[%2] names no hole frames (frames): its fastener goes on %3&apos;s origin, not into the face&apos;s holes</source>
+        <translation>%1: build.connector.fasteners[%2] не вказує систем координат отворів (frames): кріпильний елемент ставиться в початок координат %3, а не в отвори грані</translation>
+    </message>
+    <message>
+        <source>%1: build.connector.fasteners[%2] names no hole frames (frames): its fastener goes on a face&apos;s origin, not into the face&apos;s holes</source>
+        <translation>%1: build.connector.fasteners[%2] не вказує систем координат отворів (frames): кріпильний елемент ставиться в початок координат грані, а не в отвори грані</translation>
+    </message>
+    <message>
+        <source>%1: build.connector.fasteners[%2].frames[%3] names the frame %4, which is no hole (kind %5, not hole)</source>
+        <translation>%1: build.connector.fasteners[%2].frames[%3] указує систему координат %4, яка не є отвором (вид %5, не hole)</translation>
+    </message>
+    <message>
         <source>%1: cannot read %2 (%3)</source>
         <translation>%1: не вдалося прочитати %2 (%3)</translation>
+    </message>
+    <message>
+        <source>%1: cannot read %2 (%3); it keeps the sketches and construction geometry saved with the project</source>
+        <translation>%1: не вдається прочитати %2 (%3); зберігаються ескізи й допоміжна геометрія, збережені з проєктом</translation>
     </message>
     <message>
         <source>%1: curves of a projection of the assembly found nothing like them in its source and keep their last geometry</source>
@@ -16696,20 +17338,68 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1: компонента більше немає</translation>
     </message>
     <message>
+        <source>%1: its component list names no assembly</source>
+        <translation>%1: список компонентів не називає жодного складання</translation>
+    </message>
+    <message>
         <source>%1: its corner is left as it is</source>
         <translation>%1: кут залишено без змін</translation>
+    </message>
+    <message>
+        <source>%1: its design could not be built, so its linked bodies, sketches and construction geometry could not be read; it keeps those saved with the project</source>
+        <translation>%1: його модель не вдалося побудувати, тому пов’язані з нею тіла, ескізи та допоміжну геометрію не вдалося прочитати. Збережено ті, що містяться в проєкті</translation>
+    </message>
+    <message>
+        <source>%1: its file cannot be read, so its linked bodies, sketches and construction geometry could not be read; it keeps those saved with the project</source>
+        <translation>%1: його файл не можна прочитати, тому його пов’язані тіла, ескізи та допоміжну геометрію не вдалося прочитати; він зберігає ті, що збережені в проєкті</translation>
+    </message>
+    <message>
+        <source>%1: its file is not a design that can be read, so its linked bodies, sketches and construction geometry could not be read; it keeps those saved with the project</source>
+        <translation>%1: його файл не є моделлю, яку можна прочитати, тому пов’язані з ним тіла, ескізи та допоміжну геометрію не вдалося прочитати. Збережено ті, що містяться в проєкті</translation>
+    </message>
+    <message>
+        <source>%1: its file is not a design that can be read; it keeps the sketches and construction geometry saved with the project</source>
+        <translation>%1: його файл не є моделлю, яку можна прочитати. Збережено ескізи та допоміжну геометрію, що містяться в проєкті</translation>
+    </message>
+    <message>
+        <source>%1: its id must be 1 or more</source>
+        <translation>%1: її id має бути 1 або більше</translation>
     </message>
     <message>
         <source>%1: its joint is gone</source>
         <translation>%1: з’єднання більше немає</translation>
     </message>
     <message>
+        <source>%1: its linked bodies, sketches and construction geometry could not be read (%2); it keeps those saved with the project</source>
+        <translation>%1: його пов’язані тіла, ескізи та допоміжну геометрію не вдалося прочитати (%2); він зберігає ті, що збережені в проєкті</translation>
+    </message>
+    <message>
+        <source>%1: its linked design has no file</source>
+        <translation>%1: його пов’язана модель не має файлу</translation>
+    </message>
+    <message>
+        <source>%1: its local sections overlap</source>
+        <translation>%1: його місцеві розрізи перекриваються</translation>
+    </message>
+    <message>
         <source>%1: its pieces: %2</source>
         <translation>%1: частини %2</translation>
     </message>
     <message>
+        <source>%1: its point goes on into %2, but the geometry its direction is along stays with %3; the direction is lost, and the joint fails until it is given a new one</source>
+        <translation>%1: його точка переходить до %2, але геометрія, уздовж якої йде його напрямок, лишається з %3; напрямок втрачено, і з’єднання не працює, доки йому не задано новий</translation>
+    </message>
+    <message>
+        <source>%1: its profiles of %2, %3</source>
+        <translation>%1: його профілі з %2, %3</translation>
+    </message>
+    <message>
         <source>%1: its projection of the assembly stays linked to the assembly&apos;s file; Update Assembly Projections brings it up to date</source>
         <translation>%1: його проєкція складання лишається пов’язаною з файлом складання; «Оновити проєкції складання» оновлює її</translation>
+    </message>
+    <message>
+        <source>%1: its stored glyphs&apos; edges do not take each contour&apos;s pieces</source>
+        <translation>%1: ребра збережених гліфів не відповідають частинам кожного контуру</translation>
     </message>
     <message>
         <source>%1: its validity was not checked (the kernel cannot check it)</source>
@@ -16736,6 +17426,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1: некоректне значення</translation>
     </message>
     <message>
+        <source>%1: only a base view is oriented in a frame of its own</source>
+        <translation>%1: лише базовий вигляд орієнтується у власній системі координат</translation>
+    </message>
+    <message>
         <source>%1: only a base view shows an explode view; the others show their base view&apos;s</source>
         <translation>%1: лише базовий вид може задавати рознесений вигляд. Решта використовує рознесений вигляд свого базового виду</translation>
     </message>
@@ -16744,8 +17438,36 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1: варіанти має лише поле вибору, а не %2</translation>
     </message>
     <message>
+        <source>%1: only a cross-section is revolved onto its line</source>
+        <translation>%1: лише поперечний переріз накладається на свою лінію</translation>
+    </message>
+    <message>
+        <source>%1: only a section view has arrows on a cutting line</source>
+        <translation>%1: лише розріз має стрілки на січній лінії</translation>
+    </message>
+    <message>
         <source>%1: only a section view has letters on a cutting line</source>
         <translation>%1: літери на лінії розрізу має лише розріз</translation>
+    </message>
+    <message>
+        <source>%1: p%2 is not a fit point of %3</source>
+        <translation>%1: p%2 не є точкою проходження %3</translation>
+    </message>
+    <message>
+        <source>%1: parameter %2 is set more than once</source>
+        <translation>%1: параметр %2 задано більше одного разу</translation>
+    </message>
+    <message>
+        <source>%1: parameter %2 needs a finite value or a text</source>
+        <translation>%1: параметру %2 потрібне скінченне значення або текст</translation>
+    </message>
+    <message>
+        <source>%1: reading configuration %2</source>
+        <translation>%1: читання конфігурації %2</translation>
+    </message>
+    <message>
+        <source>%1: sketches are exported to .iges or .dxf files</source>
+        <translation>%1: ескізи експортуються у файли .iges або .dxf</translation>
     </message>
     <message>
         <source>%1: the choice field %2 needs its choices</source>
@@ -16772,6 +17494,30 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1: подача швидкого ходу має бути більшою за нуль.</translation>
     </message>
     <message>
+        <source>%1: the guide a curve is not a curve</source>
+        <translation>%1: напрямна не є кривою</translation>
+    </message>
+    <message>
+        <source>%1: the guide a curve is patterned</source>
+        <translation>%1: напрямна крива входить до об’єктів масиву</translation>
+    </message>
+    <message>
+        <source>%1: the guide c%2 is not a curve</source>
+        <translation>%1: напрямна c%2 не є кривою</translation>
+    </message>
+    <message>
+        <source>%1: the guide c%2 is patterned</source>
+        <translation>%1: напрямна крива c%2 входить до об’єктів масиву</translation>
+    </message>
+    <message>
+        <source>%1: the guided point is not a point of the originals</source>
+        <translation>%1: ведена точка не є точкою оригіналів</translation>
+    </message>
+    <message>
+        <source>%1: the guided point p%2 is not a point of the originals</source>
+        <translation>%1: ведена точка p%2 не є точкою оригіналів</translation>
+    </message>
+    <message>
         <source>%1: the kernel gave the faces of %2 triangles for %3</source>
         <translation>%1: ядро повернуло відповідності граням для %2 трикутників, а в сітці їх %3</translation>
     </message>
@@ -16790,6 +17536,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>%1: the lathe has no sub-spindle to turn the part&apos;s back.</source>
         <translation>%1: для точіння заднього торця деталі верстат має мати контршпиндель.</translation>
+    </message>
+    <message>
+        <source>%1: the license %2 is not one MitCad accepts for shared libraries</source>
+        <translation>%1: ліцензія %2 не належить до тих, які MitCad приймає для спільних бібліотек</translation>
+    </message>
+    <message>
+        <source>%1: the linked drawing&apos;s view ids start from 1</source>
+        <translation>%1: ідентифікатори виглядів пов’язаного креслення починаються з 1</translation>
     </message>
     <message>
         <source>%1: the live tool&apos;s speed is outside what its spindle can do.</source>
@@ -16852,6 +17606,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1: револьверна головка зіткнеться з корпусом контршпинделя.</translation>
     </message>
     <message>
+        <source>%1: the two sides of a fit point share one tangent</source>
+        <translation>%1: обидва боки точки проходження мають спільну дотичну</translation>
+    </message>
+    <message>
+        <source>%1: the value of %2 %3 is not finite</source>
+        <translation>%1: значення %2 %3 не скінченне</translation>
+    </message>
+    <message>
         <source>%1a hollow loft that is closed, along a center line or through rails</source>
         <translation>%1порожнистий перехід за перерізами, замкнений, вздовж осьової лінії або за напрямними</translation>
     </message>
@@ -16864,8 +17626,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1поверхневий перехід за перерізами через перерізи з отворами</translation>
     </message>
     <message>
+        <source>%1a taper of profiles on a face that is neither cylindrical nor conical</source>
+        <translation>%1звуження профілів на грані, що не є ні циліндричною, ні конічною</translation>
+    </message>
+    <message>
         <source>%1end conditions of a hollow loft</source>
         <translation>%1кінцеві умови порожнистого переходу за перерізами</translation>
+    </message>
+    <message>
+        <source>%1the sketch&apos;s face unrolls flat, but its straight lines neither meet in one point nor run side by side</source>
+        <translation>%1грань ескізу розгортається в площину, але її прямі лінії не сходяться в одній точці й не йдуть паралельно</translation>
     </message>
     <message>
         <source>&apos;.c&lt;number&gt;&apos; after the sketch</source>
@@ -16900,6 +17670,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>, некоректне</translation>
     </message>
     <message>
+        <source>. Edges that do not meet at a corner get walls of their own, which must clear each other: change the flange&apos;s angle, length or position, or put those edges in flanges of their own; where walls meet at a corner, a larger Corner Gap opens it.</source>
+        <translation>. Ребра, що не сходяться в куті, дістають власні стінки, які не повинні перетинатися: змініть кут, довжину чи положення відгину або помістіть ці ребра у власні відгини; де стінки сходяться в куті, більший «Зазор у куті» розкриває його.</translation>
+    </message>
+    <message>
         <source>. Flip the flange, or make it shorter or narrower (its Length or Width), so that its wall clears the sheet&apos;s other walls.</source>
         <translation>. Переверніть відгин або зменште його довжину чи ширину («Довжина» або «Ширина»), щоб його стінка не торкалася інших стінок листа.</translation>
     </message>
@@ -16920,8 +17694,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Колір 3MF #%1%2%3</translation>
     </message>
     <message>
+        <source>: TRANSMIT FILE (partition) created by modeller version 2501213</source>
+        <translation>: TRANSMIT FILE (partition) created by modeller version 2501213</translation>
+    </message>
+    <message>
+        <source>: TRANSMIT FILE created by modeller version 1300243</source>
+        <translation>: TRANSMIT FILE created by modeller version 1300243</translation>
+    </message>
+    <message>
+        <source>: TRANSMIT FILE created by modeller version 2501213</source>
+        <translation>: TRANSMIT FILE created by modeller version 2501213</translation>
+    </message>
+    <message>
         <source>; %1 of its %2 stored solids match by volume</source>
         <translation>. Збережені тверді тіла, що збігаються за об’ємом: %1 з %2</translation>
+    </message>
+    <message>
+        <source>; Flatten takes in the components placed in it</source>
+        <translation>; Сплощення охоплює компоненти, розміщені в ньому</translation>
     </message>
     <message>
         <source>; replayed, its stored bodies in place of what differed: %1 items, %2 verified, %3 parameters</source>
@@ -16934,6 +17724,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>A CAM operation cannot follow a sketch text: Explode Text turns it into sketch curves to pick instead.</source>
         <translation>Операція CAM не може використовувати текст ескізу. Команда «Перетворити текст на криві» створює криві ескізу, які можна вибрати.</translation>
+    </message>
+    <message>
+        <source>A Diagonal corner is for a flange with one bend on each edge; choose another shape for that corner.</source>
+        <translation>Діагональний кут призначений для фланця з одним згином на кожному ребрі; виберіть для цього кута іншу форму.</translation>
+    </message>
+    <message>
+        <source>A Diagonal corner needs a Corner Gap above 0; at 0 the walls would touch along a line.</source>
+        <translation>Діагональному куту потрібен зазор у куті понад 0; при 0 стінки торкалися б уздовж лінії.</translation>
     </message>
     <message>
         <source>A Y axis or a B head mills with live tools on a C axis.</source>
@@ -16960,6 +17758,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Рядок коду постпроцесора містить крапку з комою, яка в його стилі починає коментар.</translation>
     </message>
     <message>
+        <source>A component has a Tear bend relief&apos;s slits, which a plasma torch cannot cut: export the cut sheet as DXF for a laser instead, or choose a Rectangular or Round relief.</source>
+        <translation>Компонент має прорізи розвантажувального вирізу згину типу «Розрив», які плазмотрон не може вирізати: натомість експортуйте лист розкрою у форматі DXF для лазера або виберіть «Прямокутний» чи «Круглий» виріз.</translation>
+    </message>
+    <message>
         <source>A contour flange does not go on a lofted flange&apos;s sheet yet: add a Flange on an edge of a flat facet, or edit the lofted flange.</source>
         <translation>Відгин за контуром ще не можна розмістити на листі відгину за перерізами: додайте «Фланець» на ребрі плоскої грані або відредагуйте відгин за перерізами.</translation>
     </message>
@@ -16980,8 +17782,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Крива має тип %1. Потрібна пряма або дуга</translation>
     </message>
     <message>
+        <source>A curve is a %1: Sketch Chamfer bevels corners of lines</source>
+        <translation>Крива має тип %1. Команда «Фаска ескізу» робить фаски в кутах між лініями</translation>
+    </message>
+    <message>
         <source>A curve is a %1: only a fit point spline has tangent handles</source>
         <translation>Крива має тип %1: маркери дотичних є лише у сплайна за точками проходження</translation>
+    </message>
+    <message>
+        <source>A curve is no curve of the sketch</source>
+        <translation>Крива не є кривою ескізу</translation>
     </message>
     <message>
         <source>A curve is not a curve of the sketch&apos;s automatic face outline</source>
@@ -17022,6 +17832,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>A custom profile&apos;s points must rise from the bottom up.</source>
         <translation>Точки власного профілю мають підніматися знизу вгору.</translation>
+    </message>
+    <message>
+        <source>A design has at most %1 setups: the nest has too many sheets.</source>
+        <translation>Найбільша кількість установів у моделі: %1; у розкладці забагато листів.</translation>
     </message>
     <message>
         <source>A design keeps at most %1 posts of your own.</source>
@@ -17156,6 +17970,42 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Цим постпроцесором записує програми верстат або установ: спочатку виберіть для нього інший контролер.</translation>
     </message>
     <message>
+        <source>A mirror&apos;s symmetries hold some points twice</source>
+        <translation>Симетрії дзеркального відображення утримують деякі точки двічі</translation>
+    </message>
+    <message>
+        <source>A mirror&apos;s symmetries hold some points twice: %1 constraints follow from the others</source>
+        <translation>Симетрії дзеркального відображення утримують деякі точки двічі: обмеження, що випливають з інших: %1</translation>
+    </message>
+    <message>
+        <source>A mirror&apos;s symmetries hold some points twice: 1 constraint follows from the others</source>
+        <translation>Симетрії дзеркального відображення утримують деякі точки двічі: 1 обмеження випливає з інших</translation>
+    </message>
+    <message>
+        <source>A nest has 1 to %1 copies of its parts.</source>
+        <translation>Кількість копій деталей у розкладці: від 1 до %1.</translation>
+    </message>
+    <message>
+        <source>A nest needs a part.</source>
+        <translation>Розкладці потрібна деталь.</translation>
+    </message>
+    <message>
+        <source>A nest needs a stock sheet or an offcut.</source>
+        <translation>Розкладці потрібен лист заготовки або залишок.</translation>
+    </message>
+    <message>
+        <source>A nest&apos;s sheets are machined on a mill, not on a lathe.</source>
+        <translation>Листи розкладки обробляють на фрезерному, а не на токарному верстаті.</translation>
+    </message>
+    <message>
+        <source>A part changed since it was nested: nest the parts again before writing the PDF.</source>
+        <translation>Деталь змінилася після розкладання: розкладіть деталі знову, перш ніж записувати PDF.</translation>
+    </message>
+    <message>
+        <source>A partial-profile insert&apos;s depth is known for 60 and 55-degree inserts: choose the thread&apos;s standard or give the thread&apos;s depth.</source>
+        <translation>Глибину для пластини з неповним профілем відомо лише для пластин 60 і 55 градусів: виберіть стандарт різьби або задайте глибину різьби.</translation>
+    </message>
+    <message>
         <source>A partial-profile insert&apos;s depth is not known for a trapezoidal thread: give the thread&apos;s depth.</source>
         <translation>Глибина пластини з неповним профілем для трапецеїдальної різьби невідома: задайте глибину різьби.</translation>
     </message>
@@ -17168,12 +18018,36 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Кишеня має від 1 до 100 чистових проходів.</translation>
     </message>
     <message>
+        <source>A point a region grows from does not lie on the body; click on the body to start the region there</source>
+        <translation>Точка, від якої росте область, не лежить на тілі; клацніть на тілі, щоб почати область там</translation>
+    </message>
+    <message>
         <source>A point has two tangents</source>
         <translation>Точка має дві дотичні</translation>
     </message>
     <message>
+        <source>A point is an end its arc keeps</source>
+        <translation>Точка є кінцем, прив’язаним до своєї дуги</translation>
+    </message>
+    <message>
+        <source>A point is no point of the originals</source>
+        <translation>Точка не є точкою оригіналів</translation>
+    </message>
+    <message>
         <source>A point is not a fit point of a curve</source>
         <translation>Точка не є точкою проходження кривої</translation>
+    </message>
+    <message>
+        <source>A point is not the corner of two lines (%1 curves end there)</source>
+        <translation>Ця точка не є кутом двох ліній (кривих, що там закінчуються: %1)</translation>
+    </message>
+    <message>
+        <source>A point is not the corner of two lines (no curve ends there)</source>
+        <translation>Ця точка не є кутом двох ліній (жодна крива там не закінчується)</translation>
+    </message>
+    <message>
+        <source>A point is not the corner of two lines (one curve ends there)</source>
+        <translation>Ця точка не є кутом двох ліній (там закінчується одна крива)</translation>
     </message>
     <message>
         <source>A point is not the corner of two lines, arcs or conics (%1 curves end there)</source>
@@ -17208,6 +18082,22 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>У запиті потрібне поле &quot;query&quot; з одним зі значень: %1</translation>
     </message>
     <message>
+        <source>A region is a flat area with nothing inside it, so it makes no piece to print; color it instead, or take in the walls around it</source>
+        <translation>Область — це плоска ділянка без вмісту, тому вона не дає частини для друку; натомість розфарбуйте її або захопіть стінки навколо неї</translation>
+    </message>
+    <message>
+        <source>A region takes none of the body: pick more of the body for it, or remove it</source>
+        <translation>Область не охоплює жодної частини тіла: виберіть для неї більше тіла або вилучіть її</translation>
+    </message>
+    <message>
+        <source>A region&apos;s border does not lie in one plane, so its piece cannot be closed with a flat cut; pick that region by height, or grow it up to edges that lie in one plane</source>
+        <translation>Межа області не лежить в одній площині, тому її частину не можна замкнути плоским розрізом; виберіть цю область за висотою або розширте її до ребер, що лежать в одній площині</translation>
+    </message>
+    <message>
+        <source>A region&apos;s border touches itself, so its piece cannot be closed; pick the region so that each of its borders runs round it once</source>
+        <translation>Межа області торкається сама себе, тому її частину не можна замкнути; виберіть область так, щоб кожна її межа обходила її один раз</translation>
+    </message>
+    <message>
         <source>A renumbered tool&apos;s machine is not among the machines given.</source>
         <translation>Верстата перенумерованого інструмента немає серед указаних верстатів.</translation>
     </message>
@@ -17226,6 +18116,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>A station&apos;s turret body needs a station on the turret, each station once.</source>
         <translation>Для тіла револьверної головки вкажіть наявну позицію. Кожну позицію вказують лише раз.</translation>
+    </message>
+    <message>
+        <source>A stock sheet&apos;s count must be at least 1.</source>
+        <translation>Кількість листів заготовки має бути щонайменше 1.</translation>
+    </message>
+    <message>
+        <source>A stock sheet&apos;s width and height must be more than zero.</source>
+        <translation>Ширина й висота листа заготовки мають бути більшими за нуль.</translation>
     </message>
     <message>
         <source>A strain of the stress–strain curve is below zero</source>
@@ -17280,6 +18178,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Активувати набір допоміжної геометрії %1</translation>
     </message>
     <message>
+        <source>Add %1 missing balloons to %2</source>
+        <translation>Додати відсутні номери позицій (%1) до %2</translation>
+    </message>
+    <message>
         <source>Add Construction Set %1</source>
         <translation>Додати набір допоміжної геометрії %1</translation>
     </message>
@@ -17292,12 +18194,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Додати групу параметрів %1</translation>
     </message>
     <message>
+        <source>Add Printable Circle to %1</source>
+        <translation>Додати коло для друку до %1</translation>
+    </message>
+    <message>
         <source>Add Purchased Item %1</source>
         <translation>Додати закупний виріб %1</translation>
     </message>
     <message>
         <source>Add Selection Set %1</source>
         <translation>Додати набір вибору %1</translation>
+    </message>
+    <message>
+        <source>Add missing balloon %1 to %2</source>
+        <translation>Додати відсутній номер позиції %1 до %2</translation>
+    </message>
+    <message>
+        <source>After the timeline marker among them (%1): that work will be lost.</source>
+        <translation>Серед них після позначки шкали операцій (%1): ця робота буде втрачена.</translation>
     </message>
     <message>
         <source>Align moves a mesh onto another body; the target is the mesh itself</source>
@@ -17310,6 +18224,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>All %1 bodies may be sent to a print service.</source>
         <translation>Усі тіла (%1) можна надіслати службі друку.</translation>
+    </message>
+    <message>
+        <source>Already the current release:</source>
+        <translation>Уже поточний випуск:</translation>
     </message>
     <message>
         <source>An earlier operation of the setup fails, so the material it leaves is not known.</source>
@@ -17330,6 +18248,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>An insert of %1 degrees does not fit a holder of %2 degrees: its trailing edge would turn into the work.</source>
         <translation>Пластина з кутом %1 градусів не підходить для тримача з кутом %2 градусів. Її заднє ребро повернулося б у деталь.</translation>
+    </message>
+    <message>
+        <source>An offcut is a closed sketch profile without holes.</source>
+        <translation>Залишок — це замкнений профіль ескізу без отворів.</translation>
+    </message>
+    <message>
+        <source>An offcut&apos;s sketch profile is empty.</source>
+        <translation>Профіль ескізу залишку порожній.</translation>
+    </message>
+    <message>
+        <source>An offcut&apos;s sketch profile is gone: draw it again.</source>
+        <translation>Профілю ескізу залишку більше немає: накресліть його знову.</translation>
     </message>
     <message>
         <source>An open chain of edges or sketch curves is an open pocket, cleared from outside the stock: tick Stock Contours.</source>
@@ -17362,6 +18292,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>An outline&apos;s own side is outside or inside its line.</source>
         <translation>Власний бік контуру має бути зовні або всередині його лінії.</translation>
+    </message>
+    <message>
+        <source>Another nest has that name.</source>
+        <translation>Інша розкладка вже має цю назву.</translation>
     </message>
     <message>
         <source>At a corner a further bend of the flange would lie wholly past the corner; make the Corner Gap smaller.</source>
@@ -17424,6 +18358,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Дані B-rep %1 не завантажено</translation>
     </message>
     <message>
+        <source>BUILD parts (%1) with the features that make them</source>
+        <translation>деталі BUILD (%1) з операціями, що їх створюють</translation>
+    </message>
+    <message>
         <source>Bend Edges join a face to a sheet: choose the sheet the face joins</source>
         <translation>«Ребра згину» приєднують грань до листа: виберіть лист, до якого приєднується грань</translation>
     </message>
@@ -17468,12 +18406,40 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Контур плати</translation>
     </message>
     <message>
+        <source>Bodies without history: made now (%1), kept as they are (%2).</source>
+        <translation>Тіла без історії: створюються зараз (%1), залишаються як є (%2).</translation>
+    </message>
+    <message>
         <source>Bottom Groove</source>
         <translation>Паз дна</translation>
     </message>
     <message>
         <source>Bottom Rabbet</source>
         <translation>Фальц дна</translation>
+    </message>
+    <message>
+        <source>C&apos;Bore Depth</source>
+        <translation>C&apos;Bore Depth</translation>
+    </message>
+    <message>
+        <source>C&apos;Bore Dia.</source>
+        <translation>C&apos;Bore Dia.</translation>
+    </message>
+    <message>
+        <source>C&apos;Sink Angle</source>
+        <translation>C&apos;Sink Angle</translation>
+    </message>
+    <message>
+        <source>C&apos;Sink Dia.</source>
+        <translation>C&apos;Sink Dia.</translation>
+    </message>
+    <message>
+        <source>CW Edge-</source>
+        <translation>CW Edge-</translation>
+    </message>
+    <message>
+        <source>CW Face-</source>
+        <translation>CW Face-</translation>
     </message>
     <message>
         <source>Cabinet back thickness</source>
@@ -17512,6 +18478,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Скинути орієнтацію для друку для</translation>
     </message>
     <message>
+        <source>Closing a region&apos;s border would make a piece that crosses itself, which cannot be printed; pick the region so that each of its borders closes with a flat cut through the body</source>
+        <translation>Замикання межі області дало б частину, що перетинає саму себе і не може бути надрукована; виберіть область так, щоб кожна її межа замикалася плоским розрізом крізь тіло</translation>
+    </message>
+    <message>
+        <source>Colored %1 regions of the body</source>
+        <translation>Розфарбовано %1 областей тіла</translation>
+    </message>
+    <message>
+        <source>Colored 1 region of the body</source>
+        <translation>Розфарбовано 1 область тіла</translation>
+    </message>
+    <message>
         <source>Combine has no target mesh</source>
         <translation>Для об’єднання не задано цільову сітку</translation>
     </message>
@@ -17524,8 +18502,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Перетворити сітку</translation>
     </message>
     <message>
+        <source>Convert to Curve in %1</source>
+        <translation>Перетворити на криву в %1</translation>
+    </message>
+    <message>
         <source>Convert to Unlinked Sketch Geometry in %1</source>
         <translation>Перетворити на незв’язану геометрію ескізу в %1</translation>
+    </message>
+    <message>
+        <source>Coordinate System</source>
+        <translation>Coordinate System</translation>
     </message>
     <message>
         <source>Copper bottom</source>
@@ -17544,6 +18530,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Параметр corners з’єднує дальній бік ребра, побудованого в режимі «За нормаллю до кривих». Задайте напрям &quot;normal&quot; або пропустіть corners</translation>
     </message>
     <message>
+        <source>Cosmetic Thread</source>
+        <translation>Cosmetic Thread</translation>
+    </message>
+    <message>
         <source>Crown Drive</source>
         <translation>Коронна передача</translation>
     </message>
@@ -17560,12 +18550,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Криві вже мають спільну кінцеву точку</translation>
     </message>
     <message>
+        <source>Curves are no corner the chamfer bevels</source>
+        <translation>Криві не утворюють кута, на якому робиться фаска</translation>
+    </message>
+    <message>
+        <source>Curves make no corner to chamfer: %1</source>
+        <translation>Криві не утворюють кута для фаски: %1</translation>
+    </message>
+    <message>
+        <source>Cut size</source>
+        <translation>Розмір розкрою</translation>
+    </message>
+    <message>
         <source>D without G96 to use it</source>
         <translation>Для слова D бракує G96, що його використовує</translation>
     </message>
     <message>
         <source>Deactivate Construction Set %1</source>
         <translation>Деактивувати набір допоміжної геометрії %1</translation>
+    </message>
+    <message>
+        <source>Decimate takes a triangle count or a share of the triangles to keep, not both</source>
+        <translation>Спрощення сітки приймає кількість трикутників або частку трикутників, яку треба зберегти, але не обидва</translation>
     </message>
     <message>
         <source>Decimate works on mesh bodies (triangles from an STL, OBJ or 3MF file); the body picked is not one</source>
@@ -17578,6 +18584,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Delete Construction Set %1</source>
         <translation>Видалити набір допоміжної геометрії %1</translation>
+    </message>
+    <message>
+        <source>Delete Nest</source>
+        <translation>Видалити розкладку</translation>
     </message>
     <message>
         <source>Delete Parameter Group %1</source>
@@ -17596,8 +18606,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Файли моделей зі збереженою розмовою: %1</translation>
     </message>
     <message>
+        <source>Detail Folder</source>
+        <translation>Detail Folder</translation>
+    </message>
+    <message>
+        <source>Diagonal corners with the gap of its own corner settings</source>
+        <translation>Діагональні кути із зазором власних налаштувань кута</translation>
+    </message>
+    <message>
+        <source>Discard History of %1</source>
+        <translation>Відхилити історію %1</translation>
+    </message>
+    <message>
         <source>Drawer Front</source>
         <translation>Фасад шухляди</translation>
+    </message>
+    <message>
+        <source>Drill Angle</source>
+        <translation>Drill Angle</translation>
     </message>
     <message>
         <source>Duplicate CAM Operation</source>
@@ -17608,12 +18634,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Кожна деформація й кожне напруження кривої напруження–деформація мають бути числами</translation>
     </message>
     <message>
+        <source>Edge banding: %1, %2 mm; size before banding %3 x %4 mm</source>
+        <translation>Крайкування: %1, %2 mm; розмір до крайкування %3 x %4 mm</translation>
+    </message>
+    <message>
+        <source>Edges of the operation meet at different heights: chamfer the edges of each height in an operation of their own.</source>
+        <translation>Ребра операції сходяться на різній висоті: робіть фаски на ребрах кожної висоти окремою операцією.</translation>
+    </message>
+    <message>
         <source>Edit Gear Drive</source>
         <translation>Редагувати зубчасту передачу</translation>
     </message>
     <message>
         <source>Edit Purchased Item %1</source>
         <translation>Змінити закупний виріб %1</translation>
+    </message>
+    <message>
+        <source>Edit Reply to %1</source>
+        <translation>Редагувати відповідь на %1</translation>
     </message>
     <message>
         <source>Edit hatching on %1 of %2</source>
@@ -17626,6 +18664,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Edit in Place %1</source>
         <translation>Редагувати %1 на місці</translation>
+    </message>
+    <message>
+        <source>Edit the section line of view %1 of %2</source>
+        <translation>Редагувати лінію розрізу вигляду %1 у %2</translation>
     </message>
     <message>
         <source>End Cap %1</source>
@@ -17654,6 +18696,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Extend Aligned follows the side of the longer face, and that side is curved at this end; choose Perpendicular.</source>
         <translation>Подовження «Вирівняний» іде вздовж бокової сторони довшої грані, а на цьому кінці ця сторона крива. Виберіть «Перпендикулярність».</translation>
+    </message>
+    <message>
+        <source>Extend needs a distance or an object to extend up to</source>
+        <translation>Подовження потребує відстані або об’єкта, до якого подовжити</translation>
+    </message>
+    <message>
+        <source>Extend takes a distance or an object to extend up to, not both</source>
+        <translation>Подовження приймає відстань або об’єкт, до якого подовжити, а не обидва</translation>
     </message>
     <message>
         <source>Extend to Meet in %1</source>
@@ -17704,6 +18754,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Довжина різальної частини (mm)</translation>
     </message>
     <message>
+        <source>Freeze %1 in Place</source>
+        <translation>Заморозити %1 на місці</translation>
+    </message>
+    <message>
         <source>Freeze Projection in %1</source>
         <translation>Заморозити проєкцію в %1</translation>
     </message>
@@ -17734,6 +18788,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>From takes an end face or an end edge, not both</source>
         <translation>«Від» приймає торцеву грань або торцеве ребро, не обидва</translation>
+    </message>
+    <message>
+        <source>Front Plane@</source>
+        <translation>Front Plane@</translation>
     </message>
     <message>
         <source>G%1 is not a command it reads on this control</source>
@@ -17800,6 +18858,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Припуск G71 (U) розташований по інший бік контуру</translation>
     </message>
     <message>
+        <source>Gaussian curvature %1 /mm² over %2 mm</source>
+        <translation>Гауссова кривина %1 /mm² на %2 mm</translation>
+    </message>
+    <message>
         <source>Gear %1 on Shaft %2</source>
         <translation>Зубчасте колесо %1 на валу %2</translation>
     </message>
@@ -17812,12 +18874,32 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Задайте кути площини або виберіть плоску грань чи отвір, до якого площина перпендикулярна.</translation>
     </message>
     <message>
+        <source>Give the thread&apos;s pitch.</source>
+        <translation>Задайте крок різьби.</translation>
+    </message>
+    <message>
+        <source>Grain: along its height</source>
+        <translation>Напрямок волокон: уздовж висоти</translation>
+    </message>
+    <message>
+        <source>Grain: along its width</source>
+        <translation>Напрямок волокон: уздовж ширини</translation>
+    </message>
+    <message>
         <source>Haas pre-NGC</source>
         <translation>Haas pre-NGC</translation>
     </message>
     <message>
         <source>Hand-over to the sub-spindle</source>
         <translation>Передача на контршпиндель</translation>
+    </message>
+    <message>
+        <source>Head Clearance</source>
+        <translation>Head Clearance</translation>
+    </message>
+    <message>
+        <source>Hide view %1 of %2</source>
+        <translation>Приховати вигляд %1 з %2</translation>
     </message>
     <message>
         <source>Holder Code</source>
@@ -17836,6 +18918,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Утримувальним перемичкам потрібні проходи на заданих глибинах: обробляйте без похилого спуску вздовж контуру.</translation>
     </message>
     <message>
+        <source>Hole Dia.</source>
+        <translation>Hole Dia.</translation>
+    </message>
+    <message>
+        <source>Hole Thread</source>
+        <translation>Hole Thread</translation>
+    </message>
+    <message>
         <source>Housing Bore %1</source>
         <translation>Отвір корпусу %1</translation>
     </message>
@@ -17848,8 +18938,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>З’єднання корпусу</translation>
     </message>
     <message>
+        <source>IGES files are written in mm, cm, m, in or ft</source>
+        <translation>Файли IGES записуються в mm, cm, m, in або ft</translation>
+    </message>
+    <message>
         <source>Import Property Forms</source>
         <translation>Імпорт форм властивостей</translation>
+    </message>
+    <message>
+        <source>Imported %1 (%2): %3 part files (%4 imported, %5 missing, %6 failed), %7 sub-assemblies, %8 occurrences placed
+</source>
+        <translation>Імпортовано %1 (%2): файлів деталей: %3 (імпортовано %4, відсутні %5, помилок %6), вкладених складань: %7, розміщено екземплярів: %8
+</translation>
+    </message>
+    <message>
+        <source>Imported %1 (%2, configuration %3, from its %4): %5 bodies
+</source>
+        <translation>Імпортовано %1 (%2, конфігурація %3, джерело: %4): тіл: %5
+</translation>
     </message>
     <message>
         <source>In Longer Board takes a radius and an angle, or a width and a height</source>
@@ -17916,8 +19022,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Ліва бічна стінка</translation>
     </message>
     <message>
+        <source>Left alone: %1.</source>
+        <translation>Не змінюються: %1.</translation>
+    </message>
+    <message>
         <source>Length Display</source>
         <translation>Відображення довжин</translation>
+    </message>
+    <message>
+        <source>Letters of the file</source>
+        <translation>Літери файлу</translation>
     </message>
     <message>
         <source>Lid Groove</source>
@@ -17972,6 +19086,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Оброблено в цій збірці. Власну модель деталі залишено без змін.</translation>
     </message>
     <message>
+        <source>Made current again:</source>
+        <translation>Знову поточний:</translation>
+    </message>
+    <message>
         <source>Make Diameter in %1</source>
         <translation>Зробити діаметром у %1</translation>
     </message>
@@ -17986,6 +19104,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Make Radius in %1</source>
         <translation>Зробити радіусом у %1</translation>
+    </message>
+    <message>
+        <source>Make release %1 of %2 current (%3)</source>
+        <translation>Зробити випуск %1 моделі %2 поточним (%3)</translation>
     </message>
     <message>
         <source>Makera Carvera</source>
@@ -18008,6 +19130,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Прочитано мегабайтів</translation>
     </message>
     <message>
+        <source>MitCad cannot read a title block from this file: it is no DWG or DXF drawing and holds none. Export the template as a DWG or DXF drawing and import that file.</source>
+        <translation>MitCad не може прочитати основний напис із цього файлу: це не креслення DWG чи DXF, і такого креслення в ньому немає. Експортуйте шаблон як креслення DWG або DXF та імпортуйте цей файл.</translation>
+    </message>
+    <message>
         <source>MitCad cannot yet copy the post for %1 into a post of your own: it writes more of its program than a post of your own holds.</source>
         <translation>MitCad поки не може скопіювати постпроцесор для %1 у власний постпроцесор: він записує більшу частину програми, ніж може вмістити власний постпроцесор.</translation>
     </message>
@@ -18018,6 +19144,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>More than one end of the cross-section lies on the edge: the section starts on the edge once and runs away from it.</source>
         <translation>На ребрі лежить більше ніж один кінець перерізу: переріз починається на ребрі лише один раз і віддаляється від нього.</translation>
+    </message>
+    <message>
+        <source>More than two of the flange&apos;s edges meet at one corner; at a corner two walls meet, so leave out the edges that would make a third.</source>
+        <translation>Більш ніж два ребра відгину сходяться в одному куті; у куті сходяться дві стінки, тому пропустіть ребра, які створили б третю.</translation>
     </message>
     <message>
         <source>Move %1 Parameters to Group %2</source>
@@ -18036,12 +19166,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Ближній бік</translation>
     </message>
     <message>
+        <source>Nest Parts</source>
+        <translation>Розкласти деталі</translation>
+    </message>
+    <message>
+        <source>No feature is removed.</source>
+        <translation>Жодну операцію не буде видалено.</translation>
+    </message>
+    <message>
         <source>No longer sheet metal, so its walls cannot be made square to the sheet: the tool&apos;s own walls are cut.</source>
         <translation>Більше не є листовим металом, тому його стінки неможливо зробити перпендикулярними до листа: вирізаються власні стінки інструмента.</translation>
     </message>
     <message>
         <source>No machine was given.</source>
         <translation>Верстат не вказано.</translation>
+    </message>
+    <message>
+        <source>No part on this nest sheet has the Router Edge the operation runs: its part is on other sheets.</source>
+        <translation>На цьому листі розкладки немає деталі з Фрезеруванням краю, яке виконує операція: її деталь на інших листах.</translation>
+    </message>
+    <message>
+        <source>No release has this design&apos;s content</source>
+        <translation>Жоден випуск не має вмісту цієї моделі</translation>
     </message>
     <message>
         <source>No sketch is open; name one: {&quot;query&quot;: &quot;sketch&quot;, &quot;name&quot;: &quot;Sketch1&quot;}</source>
@@ -18128,10 +19274,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Лише операція «Контур» виконує похилий спуск уздовж своїх контурів.</translation>
     </message>
     <message>
-        <source>Only a Contour&apos;s outlines are flipped to their other side.</source>
-        <translation>Лише контури операції «Контур» можна перевернути на інший бік.</translation>
-    </message>
-    <message>
         <source>Only turning tools and boring bars take an insert and a holder.</source>
         <translation>Пластину й тримач можна задати лише для токарних різців і розточувальних оправок.</translation>
     </message>
@@ -18140,8 +19282,44 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>«Порядок за етапами» призначено для кишень.</translation>
     </message>
     <message>
-        <source>Outlines are flipped to their other side only in a Contour on a mill.</source>
-        <translation>Контури перевертаються на інший бік лише в операції «Контур» на фрезерному верстаті.</translation>
+        <source>Out of date: %1</source>
+        <translation>Неактуальний: %1</translation>
+    </message>
+    <message>
+        <source>Paste %1 items into %2</source>
+        <translation>Вставити елементи (%1) у %2</translation>
+    </message>
+    <message>
+        <source>Paste Body</source>
+        <translation>Вставити тіло</translation>
+    </message>
+    <message>
+        <source>Perpendicular does not take the round corner of an offset of a spline or an ellipse</source>
+        <translation>Перпендикулярність не приймає округлений кут зміщення сплайна або еліпса</translation>
+    </message>
+    <message>
+        <source>Perpendicular takes a spline only with a line</source>
+        <translation>Перпендикулярність приймає сплайн лише з лінією</translation>
+    </message>
+    <message>
+        <source>Perpendicular takes lines, circles, arcs and splines, not a conic</source>
+        <translation>Перпендикулярність приймає лінії, кола, дуги й сплайни, але не конічний переріз</translation>
+    </message>
+    <message>
+        <source>Perpendicular takes lines, circles, arcs and splines, not a point</source>
+        <translation>Перпендикулярність приймає лінії, кола, дуги й сплайни, але не точку</translation>
+    </message>
+    <message>
+        <source>Perpendicular takes lines, circles, arcs and splines, not an ellipse</source>
+        <translation>Перпендикулярність приймає лінії, кола, дуги й сплайни, але не еліпс</translation>
+    </message>
+    <message>
+        <source>Perpendicular takes lines, circles, arcs and splines, not an elliptical arc</source>
+        <translation>Перпендикулярність приймає лінії, кола, дуги й сплайни, але не дугу еліпса</translation>
+    </message>
+    <message>
+        <source>Perpendicular to a curve that an offset of a spline or an ellipse computes takes a line</source>
+        <translation>Перпендикулярність до кривої, яку обчислює зміщення сплайна або еліпса, приймає лінію</translation>
     </message>
     <message>
         <source>Physical Properties Precision</source>
@@ -18154,6 +19332,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Pinion Joint</source>
         <translation>З’єднання шестірні</translation>
+    </message>
+    <message>
+        <source>Placed components removed (%1), with the components only they placed (%2); their bodies stay where they are.</source>
+        <translation>Видалені розміщені компоненти (%1) разом із компонентами, які розміщували лише вони (%2); їхні тіла залишаються на місці.</translation>
     </message>
     <message>
         <source>Placed more than once, so it is left out; check it to machine this occurrence only. The other occurrences stay as they are.</source>
@@ -18184,8 +19366,44 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Для врізання в режимі «Геометрія інструмента» потрібні пластина й тримач інструмента %1. Задайте їх у «Верстати й інструменти» → «Редагувати інструмент» або виберіть «Вільне врізання» чи «Без врізання».</translation>
     </message>
     <message>
+        <source>Pocket Insert</source>
+        <translation>Вставлення в кишеню</translation>
+    </message>
+    <message>
         <source>Point Angle (deg)</source>
         <translation>Кут при вершині (град)</translation>
+    </message>
+    <message>
+        <source>Poly Haven</source>
+        <translation>Poly Haven</translation>
+    </message>
+    <message>
+        <source>Poly Haven has no birch</source>
+        <translation>У Poly Haven немає берези</translation>
+    </message>
+    <message>
+        <source>Poly Haven&apos;s pines are stained or coated</source>
+        <translation>Сосни з Poly Haven тоновані або мають покриття</translation>
+    </message>
+    <message>
+        <source>Pose Component moves components: pick a component, not a body</source>
+        <translation>«Задати положення компонента» переміщує компоненти. Виберіть компонент, а не тіло</translation>
+    </message>
+    <message>
+        <source>Print Regions needs a region to paint</source>
+        <translation>Області друку потребують області для фарбування</translation>
+    </message>
+    <message>
+        <source>Print Regions paints at most %1 regions, got %2</source>
+        <translation>Області друку фарбують не більше %1 областей, отримано %2</translation>
+    </message>
+    <message>
+        <source>Print Regions works on solid and mesh bodies; the body picked is neither</source>
+        <translation>Області друку працюють із твердими тілами та сітками; вибране тіло не є ні тим, ні тим</translation>
+    </message>
+    <message>
+        <source>Print color %1 %2 %3</source>
+        <translation>Колір друку %1 %2 %3</translation>
     </message>
     <message>
         <source>Print service</source>
@@ -18194,6 +19412,34 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Profile Boundary in %1</source>
         <translation>Межа профілю в %1</translation>
+    </message>
+    <message>
+        <source>Project in a Position in %1</source>
+        <translation>Проєктувати в позиції в %1</translation>
+    </message>
+    <message>
+        <source>Project in the Design as It Is in %1</source>
+        <translation>Проєктувати в модель як є в %1</translation>
+    </message>
+    <message>
+        <source>Projection Link Off in %1</source>
+        <translation>Зв’язок проєкції вимкнено в %1</translation>
+    </message>
+    <message>
+        <source>Projection Link On in %1</source>
+        <translation>Зв’язок проєкції ввімкнено в %1</translation>
+    </message>
+    <message>
+        <source>Projection Link cannot turn on: the source of the selected geometry is gone; the geometry stays where it is, unlinked</source>
+        <translation>Зв’язок проєкції не можна ввімкнути: джерела вибраної геометрії більше немає; геометрія лишається на місці без зв’язку</translation>
+    </message>
+    <message>
+        <source>Projection Link cannot turn on: the source of the selected geometry no longer matches its curves; the geometry stays where it is, unlinked (Project its source again to link it)</source>
+        <translation>Зв’язок проєкції не можна ввімкнути: джерело вибраної геометрії більше не відповідає її кривим; геометрія лишається на місці без зв’язку (спроєктуйте її джерело ще раз, щоб зв’язати)</translation>
+    </message>
+    <message>
+        <source>Put connectors&apos; fasteners in their holes</source>
+        <translation>Встановити кріпильні елементи з’єднувачів у їхні отвори</translation>
     </message>
     <message>
         <source>Rack Joint</source>
@@ -18308,6 +19554,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Надлишковий розмір: вертикальна відстань випливає з інших</translation>
     </message>
     <message>
+        <source>Region %1 takes none of the body: pick more of the body for it, or remove it</source>
+        <translation>Область %1 не охоплює жодної частини тіла: виберіть для неї більше тіла або вилучіть її</translation>
+    </message>
+    <message>
+        <source>Releases of %1, the current one last:</source>
+        <translation>Випуски %1, поточний останнім:</translation>
+    </message>
+    <message>
         <source>Remove Property Form %1</source>
         <translation>Вилучити форму властивостей %1</translation>
     </message>
@@ -18324,6 +19578,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Вилучити точку сплайна у %1</translation>
     </message>
     <message>
+        <source>Removed %1 triangles where the surface turned over onto its other side</source>
+        <translation>Видалено трикутники, де поверхня перегорнулася на інший бік: %1</translation>
+    </message>
+    <message>
+        <source>Removed 1 triangle where the surface turned over onto its other side</source>
+        <translation>Видалено 1 трикутник, де поверхня перегорнулася на інший бік</translation>
+    </message>
+    <message>
         <source>Rename Block %1</source>
         <translation>Перейменувати блок %1</translation>
     </message>
@@ -18338,6 +19600,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Rename Selection Set %1</source>
         <translation>Перейменувати набір вибору %1</translation>
+    </message>
+    <message>
+        <source>Renumber Sheets of %1</source>
+        <translation>Перенумерувати аркуші %1</translation>
     </message>
     <message>
         <source>Repair Assembly Projections</source>
@@ -18360,6 +19626,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Відтворено: тіла, отримані відтворенням, збігаються зі збереженими у файлі.</translation>
     </message>
     <message>
+        <source>Reserve part number %1</source>
+        <translation>Зарезервувати номер деталі %1</translation>
+    </message>
+    <message>
+        <source>Reserve part numbers %1 to %2</source>
+        <translation>Зарезервувати номери деталей від %1 до %2</translation>
+    </message>
+    <message>
         <source>Reset Color of %1</source>
         <translation>Скинути колір %1</translation>
     </message>
@@ -18380,6 +19654,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Праві дверцята</translation>
     </message>
     <message>
+        <source>Right Plane@</source>
+        <translation>Right Plane@</translation>
+    </message>
+    <message>
         <source>Right Side</source>
         <translation>Права бічна стінка</translation>
     </message>
@@ -18398,14 +19676,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Router Edge cannot tell which side of an edge the material is on</source>
         <translation>Фрезерування краю не може визначити, з якого боку ребра матеріал</translation>
-    </message>
-    <message>
-        <source>Router Edge cannot yet stop the profile against a round side</source>
-        <translation>Фрезерування краю поки не може зупинити профіль біля круглої сторони</translation>
-    </message>
-    <message>
-        <source>Router Edge cannot yet stop the profile at an inside corner of a round edge</source>
-        <translation>Фрезерування краю поки не може зупинити профіль у внутрішньому куті круглого ребра</translation>
     </message>
     <message>
         <source>Router Edge follows a path of straight lines and arcs, in a plane parallel to the face</source>
@@ -18434,6 +19704,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Segment works on mesh bodies (triangles from an STL, OBJ or 3MF file); the body picked is not one</source>
         <translation>Команда «Сегментувати сітку» працює із сітковими тілами (трикутниками з файла STL, OBJ або 3MF), а вибране тіло має інший тип</translation>
+    </message>
+    <message>
+        <source>Set CAM Holders</source>
+        <translation>Задати тримачі CAM</translation>
     </message>
     <message>
         <source>Set CAM Machines</source>
@@ -18476,6 +19750,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Команда «Оболонка» працює із сітковими тілами (трикутниками з файла STL, OBJ або 3MF), а вибране тіло має інший тип</translation>
     </message>
     <message>
+        <source>Shop Drawings %1</source>
+        <translation>Робочі креслення %1</translation>
+    </message>
+    <message>
+        <source>Show view %1 of %2</source>
+        <translation>Показати вигляд %1 з %2</translation>
+    </message>
+    <message>
         <source>Silkscreen bottom</source>
         <translation>Шовкографія знизу</translation>
     </message>
@@ -18488,12 +19770,32 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Розмір %1 не підходить для пластини %2 зі стандартним вписаним колом.</translation>
     </message>
     <message>
+        <source>Size as cut: %1 x %2 x %3 mm</source>
+        <translation>Розмір розкрою: %1 x %2 x %3 mm</translation>
+    </message>
+    <message>
+        <source>Sketch Angle Decimal Places</source>
+        <translation>Десяткові знаки кутів ескізу</translation>
+    </message>
+    <message>
+        <source>Sketch Chamfer bevels corners of lines, and the selection has another kind of curve</source>
+        <translation>Команда «Фаска ескізу» робить фаски в кутах ліній, а вибране містить криву іншого типу</translation>
+    </message>
+    <message>
+        <source>Sketch Decimal Places</source>
+        <translation>Десяткові знаки ескізу</translation>
+    </message>
+    <message>
         <source>Sketch Length Decimal Places</source>
         <translation>Десяткові знаки довжин ескізу</translation>
     </message>
     <message>
         <source>Smooth works on mesh bodies (triangles from an STL, OBJ or 3MF file); the body picked is not one</source>
         <translation>Команда «Згладити сітку» працює із сітковими тілами (трикутниками з файла STL, OBJ або 3MF), а вибране тіло має інший тип</translation>
+    </message>
+    <message>
+        <source>SmoothConstraint: a smooth join with a fixed spline that does not end where the other curve ends is not supported</source>
+        <translation>SmoothConstraint: гладке з’єднання з фіксованим сплайном, який не закінчується там, де закінчується інша крива, не підтримується</translation>
     </message>
     <message>
         <source>Some joints of %1 do not hold together at their rest values, so they keep the positions the file was saved with; give them rest values at which they hold together to bring them in at rest</source>
@@ -18504,8 +19806,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Частота обертання шпинделя (rpm)</translation>
     </message>
     <message>
+        <source>Split Line</source>
+        <translation>Split Line</translation>
+    </message>
+    <message>
         <source>Split at Point in %1</source>
         <translation>Розділити в точці у %1</translation>
+    </message>
+    <message>
+        <source>Split the body into %1 closed pieces; the smallest holds %2 mm³</source>
+        <translation>Тіло розділено на %1 замкнених частин; найменша має %2 mm³</translation>
+    </message>
+    <message>
+        <source>Split the body into 1 closed piece (%1 mm³)</source>
+        <translation>Тіло розділено на 1 замкнену частину (%1 mm³)</translation>
     </message>
     <message>
         <source>Stock Contours cannot reach part of the area from outside the stock: the tool would have to come down onto uncut material there. Widen the narrow way in to that part, or clear it with a Pocket of its own.</source>
@@ -18540,6 +19854,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Вимкнути %1 та операції, які його використовують</translation>
     </message>
     <message>
+        <source>Suppressed among them (%1) and after the timeline marker (%2): that work will be lost.</source>
+        <translation>Серед них вимкнених (%1) і після позначки шкали операцій (%2): ця робота буде втрачена.</translation>
+    </message>
+    <message>
+        <source>Suppressed among them (%1): that work will be lost.</source>
+        <translation>Серед них вимкнених (%1): ця робота буде втрачена.</translation>
+    </message>
+    <message>
+        <source>Sólido importado</source>
+        <translation>Sólido importado</translation>
+    </message>
+    <message>
         <source>Take %1 Parameters out of their Groups</source>
         <translation>Вилучити параметри (%1) з їхніх груп</translation>
     </message>
@@ -18548,8 +19874,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Вилучити %1 з його групи</translation>
     </message>
     <message>
-        <source>Tear is no longer available for new bend reliefs. Choose Rectangular or Round.</source>
-        <translation>Тип «Розрив» більше не доступний для нових розвантажувальних вирізів згину. Виберіть «Прямокутний» або «Круглий».</translation>
+        <source>Tap Drill Depth</source>
+        <translation>Tap Drill Depth</translation>
+    </message>
+    <message>
+        <source>Tap Drill Dia.</source>
+        <translation>Tap Drill Dia.</translation>
+    </message>
+    <message>
+        <source>Taper Edges holds no edge: select the profile edges to lean, or set it to All Edges</source>
+        <translation>Конічність ребер не містить жодного ребра: виберіть ребра профілю для нахилу або встановіть значення Усі ребра</translation>
     </message>
     <message>
         <source>Tensile strength</source>
@@ -18604,12 +19938,40 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Для ввімкнення осі C задайте від одного до восьми блоків.</translation>
     </message>
     <message>
+        <source>The Chamfer Clearance must be 0 or more.</source>
+        <translation>«Зазор фаски» має бути 0 або більше.</translation>
+    </message>
+    <message>
+        <source>The Chamfer Tip Offset must be 0 or more.</source>
+        <translation>«Зміщення вершини фаски» має бути 0 або більше.</translation>
+    </message>
+    <message>
+        <source>The Chamfer Width must be more than 0.</source>
+        <translation>«Ширина фаски» має бути більше 0.</translation>
+    </message>
+    <message>
+        <source>The Helical Ramp Diameter must be more than 0.</source>
+        <translation>«Діаметр гвинтового спуску» має бути більше 0.</translation>
+    </message>
+    <message>
+        <source>The Insert Tip Radius must be zero or more.</source>
+        <translation>«Радіус вершини пластини» має бути не менше нуля.</translation>
+    </message>
+    <message>
         <source>The Lift Height must be zero or more.</source>
         <translation>«Висота підйому» має бути не менше нуля.</translation>
     </message>
     <message>
+        <source>The Maximum Ramp Stepdown must be more than 0.</source>
+        <translation>«Найбільший крок похилого спуску» має бути більше 0.</translation>
+    </message>
+    <message>
         <source>The Minimum Cutting Radius must be zero or more.</source>
         <translation>«Мінімальний радіус різання» має бути не менше нуля.</translation>
+    </message>
+    <message>
+        <source>The Minimum Ramp Diameter must be more than 0.</source>
+        <translation>«Найменший діаметр похилого спуску» має бути більше 0.</translation>
     </message>
     <message>
         <source>The No-Engagement Feedrate must be more than 0.</source>
@@ -18618,6 +19980,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>The Optimal Load must be more than 0 and less than the tool&apos;s diameter.</source>
         <translation>«Оптимальне навантаження» має бути більше 0 і менше діаметра інструмента.</translation>
+    </message>
+    <message>
+        <source>The Ramp Clearance Height must be zero or more.</source>
+        <translation>«Безпечна висота похилого спуску» має бути не менше нуля.</translation>
     </message>
     <message>
         <source>The Stock Offset must be zero or more.</source>
@@ -18652,6 +20018,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Тіла не торкаються, тому об’єднання не змінює геометрію: вони залишаються окремими тілами.</translation>
     </message>
     <message>
+        <source>The body cannot be meshed to make a holder of.</source>
+        <translation>З тіла не вдається створити сітку, щоб зробити з нього тримач.</translation>
+    </message>
+    <message>
         <source>The body is not in the design at the timeline marker.</source>
         <translation>Тіла немає в моделі на позначці шкали операцій.</translation>
     </message>
@@ -18664,8 +20034,52 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Тіло не можна надіслати службі друку: %1.</translation>
     </message>
     <message>
+        <source>The body&apos;s mesh is open (it has holes, or edges of more than two triangles), so pieces split from it cannot be closed for printing; Repair Mesh can close it first</source>
+        <translation>Сітка тіла відкрита (має отвори або ребра більш ніж із двох трикутників), тому відокремлені від неї частини не можна замкнути для друку; Відновити сітку може спершу її замкнути</translation>
+    </message>
+    <message>
+        <source>The calculator does not work out a %1: give its speeds by hand.</source>
+        <translation>Калькулятор не розраховує %1: вкажіть швидкості вручну.</translation>
+    </message>
+    <message>
+        <source>The calculator does not work out speeds for a %1: give them by hand.</source>
+        <translation>Калькулятор не розраховує швидкості для %1: вкажіть їх вручну.</translation>
+    </message>
+    <message>
+        <source>The calculator works for milling: give a lathe tool&apos;s speeds by hand.</source>
+        <translation>Калькулятор працює для фрезерування: швидкості токарного інструмента вкажіть вручну.</translation>
+    </message>
+    <message>
+        <source>The calculator works for milling: give a lathe&apos;s speeds by hand.</source>
+        <translation>Калькулятор працює для фрезерування: швидкості токарного верстата вкажіть вручну.</translation>
+    </message>
+    <message>
+        <source>The chamfer has no edges.</source>
+        <translation>У фаски немає ребер.</translation>
+    </message>
+    <message>
+        <source>The chamfer is deeper than the chamfer mill&apos;s flutes are long.</source>
+        <translation>Фаска глибша за довжину різальної частини фаскової фрези.</translation>
+    </message>
+    <message>
+        <source>The chamfer is wider than the chamfer mill&apos;s cone: at most %1 mm fits with this tip offset.</source>
+        <translation>Фаска ширша за конус фаскової фрези: за такого зміщення вершини вміщується щонайбільше %1 mm.</translation>
+    </message>
+    <message>
+        <source>The chamfer mill would cut into the part beside the chamfer. Pick other edges, make the chamfer narrower or the tip offset smaller, or use a smaller chamfer mill.</source>
+        <translation>Фаскова фреза врізалася б у деталь поруч із фаскою. Виберіть інші ребра, зробіть фаску вужчою або зміщення вершини меншим, або використайте меншу фаскову фрезу.</translation>
+    </message>
+    <message>
         <source>The chosen operations are suppressed: unsuppress one to post it, or post the setup.</source>
         <translation>Вибрані операції вимкнено. Увімкніть одну, щоб виконати її постобробку, або виконайте постобробку установу.</translation>
+    </message>
+    <message>
+        <source>The chosen operations are suppressed: unsuppress one to simulate it, or simulate the setup.</source>
+        <translation>Вибрані операції вимкнено: щоб симулювати одну з них, увімкніть її або симулюйте установ.</translation>
+    </message>
+    <message>
+        <source>The clearance from the stock&apos;s edges must not be negative.</source>
+        <translation>Відступ від країв заготовки не може бути від’ємним.</translation>
     </message>
     <message>
         <source>The code that %1 must be one block of printable characters.</source>
@@ -18768,6 +20182,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>У моделі немає операції типу %1 перед позначкою шкали операцій</translation>
     </message>
     <message>
+        <source>The design has no machine %1.</source>
+        <translation>У моделі немає верстата %1.</translation>
+    </message>
+    <message>
         <source>The design has no sketch %1</source>
         <translation>У моделі немає ескізу %1</translation>
     </message>
@@ -18784,6 +20202,22 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Сторони фрези «ластівчин хвіст» сходяться нижче її довжини різальної частини: зробіть її коротшою або зменште її кут.</translation>
     </message>
     <message>
+        <source>The drawing does not show the sheet&apos;s edge: the frame is placed in the middle of a sheet of size %1.</source>
+        <translation>Креслення не показує краю аркуша: рамку розташовано посередині аркуша розміру %1.</translation>
+    </message>
+    <message>
+        <source>The drawing has no closed frame: the template draws none, and its title block is what the drawing shows.</source>
+        <translation>У кресленні немає замкненої рамки: шаблон її не малює, а креслення показує свій основний напис.</translation>
+    </message>
+    <message>
+        <source>The drawing has no title block in the frame&apos;s lower right corner: the template draws none.</source>
+        <translation>У кресленні немає основного напису в правому нижньому куті рамки: шаблон його не малює.</translation>
+    </message>
+    <message>
+        <source>The drawing&apos;s revision table becomes MitCad&apos;s own, above the title block.</source>
+        <translation>Таблиця змін креслення стає власною таблицею MitCad над основним написом.</translation>
+    </message>
+    <message>
         <source>The edge borders no face level with the work plane: pick its edges one by one.</source>
         <translation>Ребро не межує з жодною гранню, паралельною робочій площині: виберіть ребра по одному.</translation>
     </message>
@@ -18794,6 +20228,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>The edge lies between two faces level with the work plane: pick its edges one by one.</source>
         <translation>Ребро лежить між двома гранями, паралельними робочій площині: виберіть ребра по одному.</translation>
+    </message>
+    <message>
+        <source>The edge rises as steeply as the chamfer mill&apos;s cone or more: the cone would cut into the faces beside it. Use a chamfer mill with a smaller angle.</source>
+        <translation>Ребро піднімається так само круто, як конус фаскової фрези, або крутіше: конус врізався б у сусідні грані. Скористайтеся фаскову фрезу з меншим кутом.</translation>
+    </message>
+    <message>
+        <source>The edge rises too steeply for so narrow a chamfer: make the chamfer wider or the tip offset smaller, or use a chamfer mill with a smaller angle.</source>
+        <translation>Ребро піднімається надто круто для такої вузької фаски: збільште ширину фаски або зменште зміщення вістря, або скористайтеся фаскову фрезу з меншим кутом.</translation>
     </message>
     <message>
         <source>The entry angle must be from 0 to 90 degrees.</source>
@@ -18840,8 +20282,32 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Ребро подовженої грані вздовж згину не є однією прямою лінією.</translation>
     </message>
     <message>
+        <source>The face cannot be laid flat: %1.</source>
+        <translation>Грань не можна розгорнути в площину: %1.</translation>
+    </message>
+    <message>
+        <source>The face cannot be laid flat: %1. Export Face as DXF takes a flat face, or a cylindrical or conical face whose edges can be laid flat with it.</source>
+        <translation>Грань не можна розгорнути в площину: %1. «Експортувати грань як DXF» приймає плоску грань або циліндричну чи конічну грань, ребра якої можна розгорнути разом із нею.</translation>
+    </message>
+    <message>
+        <source>The face cannot be laid flat: it has no outline.</source>
+        <translation>Грань не можна розгорнути в площину: вона не має контуру.</translation>
+    </message>
+    <message>
+        <source>The face is curved two ways, as a sphere or a torus is, so it cannot be laid flat without stretching: Export Face as DXF takes a flat, cylindrical or conical face.</source>
+        <translation>Грань викривлена у двох напрямках, як сфера чи тор, тому її не можна розгорнути в площину без розтягування: «Експортувати грань як DXF» приймає плоску, циліндричну або конічну грань</translation>
+    </message>
+    <message>
         <source>The face picked as the work zero must be flat across the spindle axis.</source>
         <translation>Грань, вибрана як нуль деталі, має бути плоскою й перпендикулярною до осі шпинделя.</translation>
+    </message>
+    <message>
+        <source>The faces around lie on the same surfaces as the deleted faces and close over them, so the body&apos;s shape is unchanged: only the edges around the deleted faces are gone.</source>
+        <translation>Навколишні грані лежать на тих самих поверхнях, що й видалені грані, і перекривають їх, тому форма тіла не змінюється: зникають лише ребра навколо видалених граней.</translation>
+    </message>
+    <message>
+        <source>The feed is cut back to stay within the spindle&apos;s %1 kW.</source>
+        <translation>Подачу зменшено, щоб не перевищити %1 kW шпинделя.</translation>
     </message>
     <message>
         <source>The file cannot be read.</source>
@@ -18860,6 +20326,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Файл не є ні файлом інструментів, ні файлом верстата, ні бібліотекою інструментів.</translation>
     </message>
     <message>
+        <source>The file is not a MitCad holder file.</source>
+        <translation>Файл не є файлом тримача MitCad.</translation>
+    </message>
+    <message>
         <source>The file is not a machine file.</source>
         <translation>Файл не є файлом верстата.</translation>
     </message>
@@ -18870,6 +20340,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>The finishing stepdowns go deeper than the cut: make them fewer or smaller.</source>
         <translation>Чистові проходи по глибині сягають глибше за різання: зменште їх кількість або глибину.</translation>
+    </message>
+    <message>
+        <source>The frame and title block of this drawing do not make a template that fits its sheet: the title block is wider or higher than the frame.</source>
+        <translation>Рамка й основний напис цього креслення не утворюють шаблон, що відповідає його аркушу: основний напис ширший або вищий за рамку.</translation>
     </message>
     <message>
         <source>The front or back of the part and the front of the stock are work zeros of a lathe: pick a stock point or a point.</source>
@@ -18892,6 +20366,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Для передачі задайте місце захоплення контршпинделем і відстань, на яку він відтягує деталь, а також додатні частоту обертання й подачу.</translation>
     </message>
     <message>
+        <source>The heights along a sloped edge do not match its outline.</source>
+        <translation>Висоти вздовж похилого ребра не відповідають його контуру.</translation>
+    </message>
+    <message>
+        <source>The helix into this area cannot be made: the Minimum Ramp Diameter is %1 mm, and at most %2 mm fits here.</source>
+        <translation>Неможливо створити гвинтову лінію для входу в цю ділянку: «Найменший діаметр похилого спуску» становить %1 mm, а тут уміщується щонайбільше %2 mm.</translation>
+    </message>
+    <message>
+        <source>The helix is smaller than the Minimum Ramp Diameter: set a larger Helical Ramp Diameter.</source>
+        <translation>Гвинтова лінія менша за «Найменший діаметр похилого спуску»: задайте більший «Діаметр гвинтового спуску».</translation>
+    </message>
+    <message>
         <source>The holder %1 is %2, not %3.</source>
         <translation>Тримач %1 має тип %2. Очікується %3.</translation>
     </message>
@@ -18900,8 +20386,52 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Тримач %1 підходить для пластин %2 (%3). Задано %4 (%5).</translation>
     </message>
     <message>
+        <source>The holder file cannot be read: %1</source>
+        <translation>Файл тримача не вдається прочитати: %1</translation>
+    </message>
+    <message>
+        <source>The holder file cannot be written: %1</source>
+        <translation>Файл тримача не вдається записати: %1</translation>
+    </message>
+    <message>
+        <source>The holder file was written by a newer MitCad.</source>
+        <translation>Файл тримача записала новіша версія MitCad.</translation>
+    </message>
+    <message>
+        <source>The holder has no name.</source>
+        <translation>У тримача немає назви.</translation>
+    </message>
+    <message>
+        <source>The holder library has no %1 on %2: it has %3.</source>
+        <translation>У бібліотеці тримачів немає %1 для %2: є %3.</translation>
+    </message>
+    <message>
         <source>The holder&apos;s approach angle must be between 0 and 180 degrees.</source>
         <translation>Кут підходу державки має бути в межах від 0 до 180 градусів.</translation>
+    </message>
+    <message>
+        <source>The holder&apos;s body has %1 triangles: at most %2 are kept for its picture.</source>
+        <translation>У тілі тримача %1 трикутників: для його зображення зберігається щонайбільше %2.</translation>
+    </message>
+    <message>
+        <source>The holder&apos;s body has no mesh that can be read.</source>
+        <translation>У тілі тримача немає сітки, яку можна прочитати.</translation>
+    </message>
+    <message>
+        <source>The holder&apos;s body has nothing below the gauge line: model it with the gauge line on the XY plane and the holder down along -Z.</source>
+        <translation>У тілі тримача нічого немає нижче базової лінії: змоделюйте його з базовою лінією на площині XY і тримачем донизу вздовж -Z.</translation>
+    </message>
+    <message>
+        <source>The holder&apos;s body is not round about the Z axis: a holder turns with the spindle, so model it about Z with the gauge line on the XY plane.</source>
+        <translation>Тіло тримача не є круглим відносно осі Z: тримач обертається разом зі шпинделем, тому змоделюйте його відносно Z з базовою лінією на площині XY.</translation>
+    </message>
+    <message>
+        <source>The holder&apos;s outline is not valid.</source>
+        <translation>Контур тримача недійсний.</translation>
+    </message>
+    <message>
+        <source>The holder&apos;s picture is not valid.</source>
+        <translation>Зображення тримача недійсне.</translation>
     </message>
     <message>
         <source>The insert code %1 is too short: an insert code looks like CNMG 120408.</source>
@@ -18920,6 +20450,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Кут вершини пластини має бути більшим за 0 і не більшим за 90 градусів.</translation>
     </message>
     <message>
+        <source>The job&apos;s thickness must be more than zero.</source>
+        <translation>Товщина завдання має бути більшою за нуль.</translation>
+    </message>
+    <message>
         <source>The lathe has no sub-spindle to turn the part&apos;s back.</source>
         <translation>Для точіння заднього торця деталі верстат має мати контршпиндель.</translation>
     </message>
@@ -18928,8 +20462,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>У бібліотеці вже є верстат із таким ідентифікатором: замініть його або додайте як копію.</translation>
     </message>
     <message>
+        <source>The library has no machine %1.</source>
+        <translation>У бібліотеці немає верстата %1.</translation>
+    </message>
+    <message>
         <source>The library has no such post.</source>
         <translation>У бібліотеці немає такого постпроцесора.</translation>
+    </message>
+    <message>
+        <source>The library has no such tool library.</source>
+        <translation>У бібліотеці немає такої бібліотеки інструментів.</translation>
+    </message>
+    <message>
+        <source>The library machine has no tool %1.</source>
+        <translation>У бібліотечного верстата немає інструмента %1.</translation>
+    </message>
+    <message>
+        <source>The library&apos;s name is too long.</source>
+        <translation>Назва бібліотеки задовга.</translation>
+    </message>
+    <message>
+        <source>The library&apos;s tool %1</source>
+        <translation>Інструмент %1 бібліотеки</translation>
     </message>
     <message>
         <source>The lift height must be 0 or more.</source>
@@ -18944,6 +20498,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Для приводного шпинделя задайте діапазон частот від мінімальної до максимальної. Максимальна має бути більшою за нуль.</translation>
     </message>
     <message>
+        <source>The machine %1</source>
+        <translation>Верстат %1</translation>
+    </message>
+    <message>
+        <source>The machine %1 has no tool %2.</source>
+        <translation>У верстата %1 немає інструмента %2.</translation>
+    </message>
+    <message>
         <source>The machine %1 takes milling tools only.</source>
         <translation>Верстат %1 підтримує лише фрезерні інструменти.</translation>
     </message>
@@ -18956,12 +20518,32 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Файл верстата пошкоджено або він іншого типу.</translation>
     </message>
     <message>
+        <source>The machine has a tool %1 already.</source>
+        <translation>У верстата вже є інструмент %1.</translation>
+    </message>
+    <message>
         <source>The machine has no tool %1 for a renumbered tool to be.</source>
         <translation>Верстат не має інструмента %1 для перенумерування.</translation>
     </message>
     <message>
+        <source>The machine&apos;s fastest feed must be more than zero.</source>
+        <translation>Максимальна подача верстата має бути більше нуля.</translation>
+    </message>
+    <message>
+        <source>The machine&apos;s library machine is not there to update from.</source>
+        <translation>Бібліотечного верстата для цього верстата немає, щоб оновити з нього.</translation>
+    </message>
+    <message>
         <source>The machine&apos;s park position is not written: Estlcam has no machine coordinates.</source>
         <translation>Паркувальне положення верстата не записується, бо Estlcam не підтримує машинних координат.</translation>
+    </message>
+    <message>
+        <source>The machine&apos;s rigidity is not given: cuts sized for a small machine.</source>
+        <translation>Жорсткість верстата не вказано: розміри різання підібрано для малого верстата.</translation>
+    </message>
+    <message>
+        <source>The machine&apos;s top spindle speed must be more than zero.</source>
+        <translation>Максимальна частота обертання шпинделя верстата має бути більше нуля.</translation>
     </message>
     <message>
         <source>The manual G-code %1 cannot be written for %2: its line %3 has %4.</source>
@@ -19004,6 +20586,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Найбільший крок похилого спуску має бути більшим за нуль.</translation>
     </message>
     <message>
+        <source>The mesh&apos;s deviation must be more than zero.</source>
+        <translation>Відхилення сітки має бути більше нуля.</translation>
+    </message>
+    <message>
         <source>The minimum cutting radius is too large for the pocket: no corner of that radius fits.</source>
         <translation>Мінімальний радіус різання завеликий для кишені: жоден кут такого радіуса не вміщається.</translation>
     </message>
@@ -19012,8 +20598,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Мінімальний радіус різання має бути не менше 0.</translation>
     </message>
     <message>
+        <source>The minimum ramp diameter must be more than 0.</source>
+        <translation>Найменший діаметр похилого спуску має бути більше 0.</translation>
+    </message>
+    <message>
         <source>The moved surface was trimmed where it turned over</source>
         <translation>Зміщену поверхню обрізано там, де вона вивернулася</translation>
+    </message>
+    <message>
+        <source>The nest has no sheet: nest its parts first.</source>
+        <translation>Розкладка не має листа: спершу розкладіть її деталі.</translation>
+    </message>
+    <message>
+        <source>The nest sheet the setup machines is gone: nest the parts again.</source>
+        <translation>Листа розкладки, який обробляє установ, більше немає: розкладіть деталі знову.</translation>
     </message>
     <message>
         <source>The no-engagement feedrate must be more than 0.</source>
@@ -19050,6 +20648,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>The operation has nothing to wrap onto the diameter.</source>
         <translation>В операції немає геометрії для обгортання навколо циліндричної поверхні.</translation>
+    </message>
+    <message>
+        <source>The operation is not a 2D Chamfer.</source>
+        <translation>Операція не є «2D-фаскою».</translation>
     </message>
     <message>
         <source>The operation needs an end mill with a flat end; this bull nose&apos;s corner radius is its whole radius, so its end is round like a ball end mill&apos;s.</source>
@@ -19100,12 +20702,52 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Не вдалося перерізати деталь на глибинах контуру, щоб перевірити його підводи, відводи й дотичне продовження.</translation>
     </message>
     <message>
+        <source>The part cannot be cut to check the chamfer mill against it.</source>
+        <translation>Деталь не вдається розрізати, щоб перевірити на ній фаскову фрезу.</translation>
+    </message>
+    <message>
+        <source>The part fits on none of the stock, with its grain and the edge clearance.</source>
+        <translation>З урахуванням напрямку волокон і відступу від краю деталь не вміщується на жодній заготовці.</translation>
+    </message>
+    <message>
+        <source>The part has no outline seen along its face.</source>
+        <translation>Деталь не має контуру, якщо дивитися перпендикулярно до її грані.</translation>
+    </message>
+    <message>
+        <source>The part is %1 thick; the job&apos;s stock is %2.</source>
+        <translation>Товщина деталі: %1; товщина заготовки завдання: %2.</translation>
+    </message>
+    <message>
+        <source>The part is not of one thickness: it needs a flat face on top and one underneath.</source>
+        <translation>Деталь не має однакової товщини: їй потрібна плоска грань зверху й ще одна знизу.</translation>
+    </message>
+    <message>
         <source>The part stands above the bottom inside the area Stock Contours would clear: the tool would cut into it. Pick the floor round the bosses or of the open pocket, or set the bottom higher.</source>
         <translation>Деталь виступає над дном усередині області, яку обробляли б «Контури заготовки»: інструмент урізався б у неї. Вкажіть дно навколо бобишок або дно відкритої кишені чи задайте «Дно» вище.</translation>
     </message>
     <message>
         <source>The part&apos;s back cannot be cut through the spindle axis.</source>
         <translation>Не вдалося побудувати переріз заднього торця деталі через вісь шпинделя.</translation>
+    </message>
+    <message>
+        <source>The part&apos;s body cannot be measured.</source>
+        <translation>Не вдалося виміряти тіло деталі.</translation>
+    </message>
+    <message>
+        <source>The part&apos;s body is empty.</source>
+        <translation>Тіло деталі порожнє.</translation>
+    </message>
+    <message>
+        <source>The part&apos;s body is not in the design at the timeline marker.</source>
+        <translation>Тіла деталі немає в моделі на позначці шкали операцій.</translation>
+    </message>
+    <message>
+        <source>The part&apos;s face cannot be read.</source>
+        <translation>Не вдалося прочитати грань деталі.</translation>
+    </message>
+    <message>
+        <source>The part&apos;s outline seen along its face cannot be worked out.</source>
+        <translation>Не вдалося визначити контур деталі, якщо дивитися перпендикулярно до її грані.</translation>
     </message>
     <message>
         <source>The partial-profile insert&apos;s angle is not the thread&apos;s: give the thread&apos;s depth.</source>
@@ -19122,6 +20764,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>The plane&apos;s direction cannot be read from what is picked.</source>
         <translation>Не вдалося визначити напрям площини з вибраної геометрії.</translation>
+    </message>
+    <message>
+        <source>The player takes turning in X and Z for now; the sub-spindle comes with mill-turn.</source>
+        <translation>Програвач поки що відтворює точіння в X і Z; контршпиндель з’явиться разом із токарно-фрезерною обробкою.</translation>
     </message>
     <message>
         <source>The plunge angle must be from 0 to 90 degrees.</source>
@@ -19208,6 +20854,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Запит не є JSON: %1</translation>
     </message>
     <message>
+        <source>The ramp clearance height must be 0 or more.</source>
+        <translation>Безпечна висота похилого спуску має бути не менше 0.</translation>
+    </message>
+    <message>
         <source>The ramp feedrate must be more than zero.</source>
         <translation>Подача похилого спуску має бути більшою за нуль.</translation>
     </message>
@@ -19260,8 +20910,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Вибрані файли та їхні ресурси після розпакування перевищують 512 МіБ.</translation>
     </message>
     <message>
+        <source>The setup has no machine.</source>
+        <translation>В установі немає верстата.</translation>
+    </message>
+    <message>
         <source>The setup is not on a lathe.</source>
         <translation>Установ призначено не для токарного верстата.</translation>
+    </message>
+    <message>
+        <source>The spacing between parts must not be negative.</source>
+        <translation>Проміжок між деталями не може бути від’ємним.</translation>
+    </message>
+    <message>
+        <source>The stepdown %1 mm is deeper than the tool&apos;s %2 mm flutes.</source>
+        <translation>Глибина проходу %1 mm більша за різальну частину інструмента %2 mm.</translation>
+    </message>
+    <message>
+        <source>The stepdown is cut back to %1 mm to stay within the spindle&apos;s %2 kW.</source>
+        <translation>Глибину проходу зменшено до %1 mm, щоб не перевищити %2 kW шпинделя.</translation>
+    </message>
+    <message>
+        <source>The stepdown is held at the flute length, %1 mm.</source>
+        <translation>Глибину проходу обмежено довжиною різальної частини, %1 mm.</translation>
     </message>
     <message>
         <source>The stepover must not be more than the flat of the tool&apos;s end, %1 mm (its diameter less twice its corner radius): wider passes leave ridges on the floor between them.</source>
@@ -19274,6 +20944,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>The stock offset must be zero or more.</source>
         <translation>Зміщення від заготовки має бути не менше нуля.</translation>
+    </message>
+    <message>
+        <source>The stock the part fits on has run out.</source>
+        <translation>Заготовки, на яких уміщується деталь, закінчилися.</translation>
     </message>
     <message>
         <source>The stock&apos;s outline is empty.</source>
@@ -19340,12 +21014,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Дотичне продовження врізається в деталь. Зменште його.</translation>
     </message>
     <message>
+        <source>The tap&apos;s pitch must be more than zero.</source>
+        <translation>Крок мітчика має бути більше нуля.</translation>
+    </message>
+    <message>
         <source>The target body lies wholly inside the tools, so it is unchanged.</source>
         <translation>Цільове тіло повністю лежить усередині тіл-інструментів, тому воно не змінюється.</translation>
     </message>
     <message>
         <source>The target body lies wholly inside the tools, so it is unchanged; the tool bodies are removed as Keep Tools is off.</source>
         <translation>Цільове тіло повністю лежить усередині тіл-інструментів, тому воно не змінюється; тіла-інструменти видаляються, бо «Зберегти тіла-інструменти» вимкнено.</translation>
+    </message>
+    <message>
+        <source>The template file could not be opened.</source>
+        <translation>Не вдалося відкрити файл шаблону.</translation>
+    </message>
+    <message>
+        <source>The template file could not be read.</source>
+        <translation>Не вдалося прочитати файл шаблону.</translation>
     </message>
     <message>
         <source>The thread has more than one start: Threading cuts single-start threads.</source>
@@ -19360,12 +21046,48 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Розміру різьби немає в таблиці різьб.</translation>
     </message>
     <message>
+        <source>The tip of the chamfer mill would go into the part below the chamfer. Make the tip offset smaller or the chamfer narrower.</source>
+        <translation>Вершина фаскової фрези увійшла б у деталь під фаскою. Зробіть зміщення вершини меншим або фаску вужчою.</translation>
+    </message>
+    <message>
         <source>The tool cannot go down into the stock at the limit towards the face: choose Plunge Free, or a tool whose insert leaves room behind its nose.</source>
         <translation>Інструмент не може врізатися в заготовку на межі з боку торця. Виберіть «Вільне врізання» або інструмент із зазором за вершиною пластини.</translation>
     </message>
     <message>
         <source>The tool change position must be numbers.</source>
         <translation>Координати положення зміни інструмента мають бути числами.</translation>
+    </message>
+    <message>
+        <source>The tool is not added: %1.</source>
+        <translation>Інструмент не додано: %1.</translation>
+    </message>
+    <message>
+        <source>The tool library %1</source>
+        <translation>Бібліотека інструментів %1</translation>
+    </message>
+    <message>
+        <source>The tool library cannot be taken out: %1</source>
+        <translation>Бібліотеку інструментів не вдається вилучити: %1</translation>
+    </message>
+    <message>
+        <source>The tool library cannot be written: %1</source>
+        <translation>Бібліотеку інструментів не вдається записати: %1</translation>
+    </message>
+    <message>
+        <source>The tool library has no such tool.</source>
+        <translation>У бібліотеці інструментів немає такого інструмента.</translation>
+    </message>
+    <message>
+        <source>The tool&apos;s diameter must be more than zero.</source>
+        <translation>Діаметр інструмента має бути більше нуля.</translation>
+    </message>
+    <message>
+        <source>The tool&apos;s material is not given: worked out as carbide.</source>
+        <translation>Матеріал інструмента не вказано: розраховано як для твердого сплаву.</translation>
+    </message>
+    <message>
+        <source>The tool&apos;s number of flutes must be given.</source>
+        <translation>Потрібно вказати кількість зубів інструмента.</translation>
     </message>
     <message>
         <source>The tool&apos;s turret station and offset number must each be from 1 to 99 to fit this post&apos;s tool change.</source>
@@ -19440,16 +21162,48 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Немає тіл для перевірки.</translation>
     </message>
     <message>
+        <source>There is no such body to make a holder of.</source>
+        <translation>Такого тіла, з якого можна зробити тримач, немає.</translation>
+    </message>
+    <message>
+        <source>There is no such nest.</source>
+        <translation>Такої розкладки немає.</translation>
+    </message>
+    <message>
+        <source>There is no such tool library.</source>
+        <translation>Такої бібліотеки інструментів немає.</translation>
+    </message>
+    <message>
         <source>Thermal conductivity</source>
         <translation>Теплопровідність</translation>
+    </message>
+    <message>
+        <source>These fields show the component&apos;s property of the same name: %1.</source>
+        <translation>Ці поля показують однойменну властивість компонента: %1.</translation>
     </message>
     <message>
         <source>Thick bridges</source>
         <translation>Товсті перемички</translation>
     </message>
     <message>
+        <source>Thin Extrude follows a planar face; the selected face is not planar</source>
+        <translation>Тонкостінне витягування йде вздовж плоскої грані; вибрана грань не плоска</translation>
+    </message>
+    <message>
         <source>Thin walls</source>
         <translation>Тонкі стінки</translation>
+    </message>
+    <message>
+        <source>This DWG drawing is damaged or of a kind MitCad does not read.</source>
+        <translation>Це креслення DWG пошкоджене або належить до типу, якого MitCad не читає.</translation>
+    </message>
+    <message>
+        <source>This DXF drawing is damaged or of a kind MitCad does not read.</source>
+        <translation>Це креслення DXF пошкоджене або належить до типу, якого MitCad не читає.</translation>
+    </message>
+    <message>
+        <source>This DXF drawing is stored in binary form, which MitCad does not read: save it as a text DXF.</source>
+        <translation>Це креслення DXF зберігається в двійковому форматі, якого MitCad не читає: збережіть його як текстовий DXF.</translation>
     </message>
     <message>
         <source>This bend would also have to bend %1, whose bend joins the moving panel to the stationary one too. Bend here before %2, or choose panels that %3 does not join.</source>
@@ -19462,6 +21216,22 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>This command</source>
         <translation>Ця команда</translation>
+    </message>
+    <message>
+        <source>This drawing has no lines: it holds no frame or title block to make a template of.</source>
+        <translation>У цьому кресленні немає ліній: у ньому немає ні рамки, ні основного напису, з яких можна створити шаблон.</translation>
+    </message>
+    <message>
+        <source>This drawing&apos;s sheet is too small or too large for a MitCad sheet (10 mm to 10 m a side).</source>
+        <translation>Аркуш цього креслення замалий або завеликий для аркуша MitCad (від 10 mm до 10 m за стороною).</translation>
+    </message>
+    <message>
+        <source>This file is a damaged archive: MitCad cannot read what it holds.</source>
+        <translation>Цей файл — пошкоджений архів: MitCad не може прочитати його вміст.</translation>
+    </message>
+    <message>
+        <source>This file is too large to be a drawing template.</source>
+        <translation>Цей файл завеликий, щоб бути шаблоном креслення.</translation>
     </message>
     <message>
         <source>This fold would also have to bend %1, whose bend joins both sides of the fold line. Fold here before %2, or %3.</source>
@@ -19532,12 +21302,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Цей віддалений репозиторій не приймає посилання блокувань MitCad: %1</translation>
     </message>
     <message>
-        <source>This saved Tear bend relief cuts a rectangular slot. Choose Rectangular or Round to replace it.</source>
-        <translation>Збережений розвантажувальний виріз типу «Розрив» утворює прямокутний паз. Щоб замінити його, виберіть «Прямокутний» або «Круглий».</translation>
-    </message>
-    <message>
         <source>This session holds the edit lock of %1</source>
         <translation>Блокування редагування %1 належить цьому сеансу</translation>
+    </message>
+    <message>
+        <source>This takes %1 kW, more than %2 % of the spindle&apos;s %3 kW: drill a smaller hole first.</source>
+        <translation>Це потребує %1 kW, більше ніж %2 % від %3 kW шпинделя: спочатку просвердліть менший отвір.</translation>
+    </message>
+    <message>
+        <source>This tap needs %1 mm/min, more than the machine&apos;s fastest feed.</source>
+        <translation>Цей мітчик потребує %1 mm/min, більше за максимальну подачу верстата.</translation>
+    </message>
+    <message>
+        <source>This tap should run at %1 rpm, under the machine&apos;s slowest speed, %2 rpm.</source>
+        <translation>Цей мітчик має працювати на %1 rpm, нижче за мінімальну частоту верстата, %2 rpm.</translation>
+    </message>
+    <message>
+        <source>This template file holds no DWG or DXF drawing that MitCad reads: its title block is stored in a form MitCad does not know. Export the template as a DWG or DXF drawing and import that file.</source>
+        <translation>У цьому файлі шаблону немає креслення DWG або DXF, яке читає MitCad: його основний напис зберігається у форматі, якого MitCad не знає. Експортуйте шаблон як креслення DWG або DXF та імпортуйте цей файл.</translation>
     </message>
     <message>
         <source>Thread Angle (deg)</source>
@@ -19554,6 +21336,22 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Threading needs a threading tool.</source>
         <translation>Для нарізання різьби потрібен різьбовий різець.</translation>
+    </message>
+    <message>
+        <source>Thru Hole Depth</source>
+        <translation>Thru Hole Depth</translation>
+    </message>
+    <message>
+        <source>Thru Hole Dia.</source>
+        <translation>Thru Hole Dia.</translation>
+    </message>
+    <message>
+        <source>Thru Tap Drill Depth</source>
+        <translation>Thru Tap Drill Depth</translation>
+    </message>
+    <message>
+        <source>Thru Tap Drill Dia.</source>
+        <translation>Thru Tap Drill Dia.</translation>
     </message>
     <message>
         <source>Tidying the repository</source>
@@ -19590,6 +21388,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Режим «До наступного» потребує тіла, на якому закінчується витягування. Тіл немає</translation>
     </message>
     <message>
+        <source>To move its parts in this design, select Flexible on %1&apos;s row in the Browser and place them with joints and constraints</source>
+        <translation>Щоб переміщувати його деталі в цьому проєкті, виберіть «Гнучкий» у рядку %1 у дереві моделі та розмістіть їх за допомогою з’єднань і обмежень</translation>
+    </message>
+    <message>
         <source>To offset</source>
         <translation>До зміщення</translation>
     </message>
@@ -19606,12 +21408,32 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Взято іншу версію: %1 (мою видалено)</translation>
     </message>
     <message>
+        <source>Tool %1 has no library tool to follow.</source>
+        <translation>Інструмент %1 не прив’язаний до бібліотечного інструмента.</translation>
+    </message>
+    <message>
+        <source>Tool %1 has speeds for %2 twice.</source>
+        <translation>Інструмент %1 має швидкості для %2 двічі.</translation>
+    </message>
+    <message>
+        <source>Tool %1 is a %2: no milling operation uses %3s yet.</source>
+        <translation>Інструмент %1 — це %2: жодна фрезерна операція ще не використовує інструменти типу «%3».</translation>
+    </message>
+    <message>
+        <source>Tool %1 is a face mill: the milling operations do not use face mills yet (they do not cut at their centre).</source>
+        <translation>Інструмент %1 — торцева фреза: фрезерні операції ще не використовують торцеві фрези (вони не різають по центру).</translation>
+    </message>
+    <message>
         <source>Tool %1 is a lathe tool, not a milling tool.</source>
         <translation>%1 є токарним інструментом. Потрібен фрезерний.</translation>
     </message>
     <message>
         <source>Tool %1 is a lathe tool: a live tool&apos;s operation needs a milling tool or a drill.</source>
         <translation>%1 є токарним інструментом. Для приводної операції потрібна фреза або свердло.</translation>
+    </message>
+    <message>
+        <source>Tool %1 is a lathe tool: a neck and a tool material are for milling tools.</source>
+        <translation>Інструмент %1 — токарний: шийка й матеріал інструмента призначені для фрезерних інструментів.</translation>
     </message>
     <message>
         <source>Tool %1 is a lathe tool: its number is its turret station, 1 to 99.</source>
@@ -19634,16 +21456,48 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 є фрезерним інструментом. Потрібен токарний.</translation>
     </message>
     <message>
-        <source>Tool %1 is a shaped router bit, which the milling operations do not cut with yet.</source>
-        <translation>Інструмент %1 — фасонна фреза, якою операції фрезерування ще не ріжуть.</translation>
+        <source>Tool %1 is a probe, which never cuts.</source>
+        <translation>Інструмент %1 — щуп, який ніколи не різає.</translation>
+    </message>
+    <message>
+        <source>Tool %1 is a tapered mill with a ball tip: the milling operations do not use those yet.</source>
+        <translation>Інструмент %1 — конічна фреза зі сферичним кінчиком: фрезерні операції ще не використовують такі.</translation>
     </message>
     <message>
         <source>Tool %1 is not a lathe tool: only lathe tools take an offset number.</source>
         <translation>Інструмент %1 не є токарним: номер корекції мають лише токарні інструменти.</translation>
     </message>
     <message>
+        <source>Tool %1 is not a router bit: Router Edge milling cuts with the router bit of its Router Edge.</source>
+        <translation>%1 не є фрезою для фрезерного верстата: обробка «Фрезерування краю» ріже фрезою свого Фрезерування краю.</translation>
+    </message>
+    <message>
+        <source>Tool %1 is not from a tool library.</source>
+        <translation>Інструмент %1 не з бібліотеки інструментів.</translation>
+    </message>
+    <message>
+        <source>Tool %1 is set to %2 mm, outside the bores it takes (%3 to %4 mm).</source>
+        <translation>Інструмент %1 налаштовано на %2 mm, що поза межами отворів, які він обробляє (від %3 до %4 mm).</translation>
+    </message>
+    <message>
+        <source>Tool %1 keeps “%2” as its own, which is no tool field.</source>
+        <translation>Інструмент %1 зберігає «%2» як власне, але такого поля інструмента немає.</translation>
+    </message>
+    <message>
         <source>Tool %1 needs a depth of cut above zero.</source>
         <translation>Глибина різання інструмента %1 має бути більшою за нуль.</translation>
+    </message>
+    <message>
+        <source>Tool %1 of %2 is from a tool library already.</source>
+        <translation>Інструмент %1 верстата %2 уже з бібліотеки інструментів.</translation>
+    </message>
+    <message>
+        <source>Tool %1 of %2 is in two groups.</source>
+        <translation>Інструмент %1 верстата %2 входить у дві групи.</translation>
+    </message>
+    <message>
+        <source>Tool %1 of %2 is not the same tool as the rest of its group.</source>
+        <translation>Інструмент %1 верстата %2 — не той самий інструмент, що решта його групи.</translation>
     </message>
     <message>
         <source>Tool %1 sits in a B head, which the lathe does not have.</source>
@@ -19674,12 +21528,40 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Ширина леза інструмента %1 має бути більшою за нуль.</translation>
     </message>
     <message>
+        <source>Tool %1&apos;s catalog text is too long.</source>
+        <translation>Текст каталогу інструмента %1 задовгий.</translation>
+    </message>
+    <message>
+        <source>Tool %1&apos;s corner radius must be zero or more and within its radius.</source>
+        <translation>Радіус заокруглення кута інструмента %1 має бути нульовим або більшим і не перевищувати його радіус.</translation>
+    </message>
+    <message>
         <source>Tool %1&apos;s diameter must be its router bit&apos;s cutting diameter, %2 mm.</source>
         <translation>Діаметр інструмента %1 має дорівнювати діаметру різання його фрези, %2 mm.</translation>
     </message>
     <message>
+        <source>Tool %1&apos;s dovetail angle must be between 0 and 90 degrees.</source>
+        <translation>Кут ластівчиного хвоста інструмента %1 має бути від 0 до 90 градусів.</translation>
+    </message>
+    <message>
+        <source>Tool %1&apos;s dovetail head is too high for its angle: it would come to a point.</source>
+        <translation>Голівка ластівчиного хвоста інструмента %1 надто висока для її кута: вона зійшлася б у точку.</translation>
+    </message>
+    <message>
         <source>Tool %1&apos;s insert needs a width above zero and at least twice its corner radius.</source>
         <translation>Ширина пластини інструмента %1 має бути більшою за нуль і щонайменше вдвічі більшою за радіус її вершини.</translation>
+    </message>
+    <message>
+        <source>Tool %1&apos;s library tool is gone: it cannot be updated.</source>
+        <translation>Бібліотечний інструмент для %1 видалено: оновити його не можна.</translation>
+    </message>
+    <message>
+        <source>Tool %1&apos;s neck must be above zero and not wider than its cutting diameter.</source>
+        <translation>Шийка інструмента %1 має бути більше нуля й не ширшою за його різальний діаметр.</translation>
+    </message>
+    <message>
+        <source>Tool %1&apos;s neck must have a length above zero and end within its stick-out.</source>
+        <translation>Шийка інструмента %1 має мати довжину більше нуля й закінчуватися в межах його вильоту.</translation>
     </message>
     <message>
         <source>Tool %1&apos;s nose radius must be zero or more.</source>
@@ -19688,6 +21570,38 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Tool %1&apos;s offset number must be from 1 to 99.</source>
         <translation>Номер корекції інструмента %1 має бути від 1 до 99.</translation>
+    </message>
+    <message>
+        <source>Tool %1&apos;s pilot must be above zero and narrower than the counterbore.</source>
+        <translation>Напрямна цапфа інструмента %1 має бути більше нуля й вужчою за циліндричну зенківку.</translation>
+    </message>
+    <message>
+        <source>Tool %1&apos;s pilot needs a length above zero.</source>
+        <translation>Напрямній цапфі інструмента %1 потрібна довжина більше нуля.</translation>
+    </message>
+    <message>
+        <source>Tool %1&apos;s pitch must be above zero and within its flute length.</source>
+        <translation>Крок інструмента %1 має бути більше нуля й не перевищувати довжину його різальної частини.</translation>
+    </message>
+    <message>
+        <source>Tool %1&apos;s smallest bore must be above zero and not above its largest.</source>
+        <translation>Найменший отвір інструмента %1 має бути більше нуля й не більшим за найбільший.</translation>
+    </message>
+    <message>
+        <source>Tool %1&apos;s tap drill must be above zero and narrower than the tap.</source>
+        <translation>Свердло під мітчик інструмента %1 має бути більше нуля й вужче за мітчик.</translation>
+    </message>
+    <message>
+        <source>Tool %1&apos;s tap needs a pitch above zero and less than its radius.</source>
+        <translation>Мітчику інструмента %1 потрібен крок більше нуля й менший за його радіус.</translation>
+    </message>
+    <message>
+        <source>Tool %1&apos;s taper angle must be between 0 and 45 degrees a side.</source>
+        <translation>Кут конусності інструмента %1 має бути від 0 до 45 градусів на сторону.</translation>
+    </message>
+    <message>
+        <source>Tool %1&apos;s taper is %2 mm across at the top of its flutes: its diameter must be at least that.</source>
+        <translation>Конус інструмента %1 має %2 mm у поперечнику вгорі різальної частини: його діаметр має бути не меншим.</translation>
     </message>
     <message>
         <source>Tool %1&apos;s thread angle must be between 0 and 120 degrees.</source>
@@ -19712,6 +21626,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Top Offset</source>
         <translation>Зміщення верху</translation>
+    </message>
+    <message>
+        <source>Top Plane@</source>
+        <translation>Top Plane@</translation>
     </message>
     <message>
         <source>Top and bottom shells</source>
@@ -19902,12 +21820,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Дві відстані</translation>
     </message>
     <message>
+        <source>Two entry positions are nearest one outline; keep one.</source>
+        <translation>Дві позиції входу найближчі до одного контуру; залиште одну.</translation>
+    </message>
+    <message>
         <source>Two lines of the cross-section run on in one line: there is no bend between them; join them into one line.</source>
         <translation>Дві лінії перерізу лежать на одній прямій: між ними немає згину; об’єднайте їх в одну лінію.</translation>
     </message>
     <message>
         <source>Two sides</source>
         <translation>Два боки</translation>
+    </message>
+    <message>
+        <source>Two tools have the id %1.</source>
+        <translation>Два інструменти мають id %1.</translation>
+    </message>
+    <message>
+        <source>Two tools of %1 are in one group: a machine holds a tool once.</source>
+        <translation>Два інструменти верстата %1 в одній групі: верстат містить інструмент лише один раз.</translation>
     </message>
     <message>
         <source>Type Mark</source>
@@ -19932,6 +21862,22 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Unconnected Height</source>
         <translation>Висота без прив’язки</translation>
+    </message>
+    <message>
+        <source>Unfold lays a curved face flat only when it is the sheet&apos;s one face, with no bends or flanges</source>
+        <translation>«Розігнути» розгортає вигнуту грань, лише коли вона єдина грань листа, без згинів і фланців</translation>
+    </message>
+    <message>
+        <source>Unfold lays a cylindrical or conical face flat; a lofted transition is laid flat only by the Flat Pattern</source>
+        <translation>«Розігнути» розгортає циліндричну або конічну грань. Перехід за перерізами розгортає лише «Розгортка»</translation>
+    </message>
+    <message>
+        <source>Unfold lays a cylindrical or conical face flat; a rolled profile is laid flat only by the Flat Pattern</source>
+        <translation>«Розігнути» розгортає циліндричну або конічну грань. Вальцьований профіль розгортає лише «Розгортка»</translation>
+    </message>
+    <message>
+        <source>Unfold lays a cylindrical or conical face flat; the face of an eccentric cone is laid flat only by the Flat Pattern</source>
+        <translation>«Розігнути» розгортає циліндричну або конічну грань. Грань ексцентричного конуса розгортає лише «Розгортка»</translation>
     </message>
     <message>
         <source>Uniform cooling</source>
@@ -19974,6 +21920,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Update Assembly Projections</source>
         <translation>Оновити проєкції складання</translation>
+    </message>
+    <message>
+        <source>Update CAM Tools</source>
+        <translation>Оновити інструменти CAM</translation>
     </message>
     <message>
         <source>Update Library Components</source>
@@ -20066,6 +22016,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Vertical travel speed</source>
         <translation>Швидкість вертикальних холостих переміщень</translation>
+    </message>
+    <message>
+        <source>Vista lateral</source>
+        <translation>Vista lateral</translation>
     </message>
     <message>
         <source>Volume of the solids: %1 mm3
@@ -20260,6 +22214,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Межа текучості</translation>
     </message>
     <message>
+        <source>Your library has a holder named %1: replace it, or give this one another name.</source>
+        <translation>У вашій бібліотеці є тримач із назвою %1: замініть його або дайте цьому іншу назву.</translation>
+    </message>
+    <message>
         <source>Z follows from X and Y: clear the Z pick, or choose Z and X or Z and Y.</source>
         <translation>Z випливає з X та Y: скасуйте вибір Z або виберіть Z і X чи Z і Y.</translation>
     </message>
@@ -20368,6 +22326,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 не можна обрізати</translation>
     </message>
     <message>
+        <source>a %1 constraint ties the path to other geometry: delete it first, then convert</source>
+        <translation>обмеження %1 прив’язує шлях до іншої геометрії: спочатку видаліть його, а потім перетворюйте</translation>
+    </message>
+    <message>
         <source>a %1 couples a turn and a slide (%2 %3 and %4 %5)</source>
         <translation>%1 поєднує обертання й ковзання (%2 %3 і %4 %5)</translation>
     </message>
@@ -20460,6 +22422,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>У %1 немає тексту</translation>
     </message>
     <message>
+        <source>a %1 has no throat (a worm wheel has)</source>
+        <translation>%1 не має горловини (черв’ячне колесо має)</translation>
+    </message>
+    <message>
+        <source>a %1 has no tip to slide along its edge: a datum label&apos;s triangle, a feature control frame&apos;s arrow, a surface finish symbol&apos;s tip, a weld symbol&apos;s arrow and a note&apos;s or a balloon&apos;s arrow slide</source>
+        <translation>%1 не має кінчика, який міг би ковзати вздовж ребра: ковзають трикутник позначення бази, стрілка рамки геометричного допуску, кінчик позначення шорсткості, стрілка позначення шва та стрілка примітки або номера позиції</translation>
+    </message>
+    <message>
         <source>a %1 hem with the parameters %2: not seen</source>
         <translation>Підгин крайки типу %1 із параметрами %2 не розпізнано</translation>
     </message>
@@ -20514,6 +22484,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a %1 landing %2 mm thick%3</source>
         <translation>майданчик типу %1, товщина %2 mm%3</translation>
+    </message>
+    <message>
+        <source>a %1 mate has no joint counterpart yet</source>
+        <translation>спряження типу %1 ще не має відповідного з’єднання</translation>
+    </message>
+    <message>
+        <source>a %1 mate of a point is not mapped</source>
+        <translation>спряження типу %1 для точки не має відповідника</translation>
+    </message>
+    <message>
+        <source>a %1 mate of a point with this geometry is not mapped</source>
+        <translation>спряження типу %1 для точки з такою геометрією не має відповідника</translation>
     </message>
     <message>
         <source>a %1 needs a belt profile</source>
@@ -20632,6 +22614,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>кут гвинтової лінії %1 має бути більшим за нуль (напрям змінює left_handed). Отримано %2</translation>
     </message>
     <message>
+        <source>a %1: not translated yet</source>
+        <translation>операція %1: ще не перетворюється</translation>
+    </message>
+    <message>
         <source>a 2D entity (drawn, not modeled)</source>
         <translation>двовимірний об’єкт креслення</translation>
     </message>
@@ -20642,6 +22628,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a 3D sketch&apos;s point has three coordinates [x, y, z], not %1</source>
         <translation>точка 3D-ескізу має три координати [x, y, z]. Отримано %1</translation>
+    </message>
+    <message>
+        <source>a B-curve that is not in 3D</source>
+        <translation>B-curve не в 3D</translation>
+    </message>
+    <message>
+        <source>a B-curve without its data</source>
+        <translation>B-curve без даних</translation>
     </message>
     <message>
         <source>a B-rep has its &quot;data&quot; or a &quot;sha256&quot;, not both</source>
@@ -20658,6 +22652,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a B-spline surface of %1 by %2 control points</source>
         <translation>поверхня B-сплайна з ґраткою контрольних точок %1 на %2</translation>
+    </message>
+    <message>
+        <source>a B-surface of too many control points</source>
+        <translation>B-surface із забагатьма керуючими точками</translation>
+    </message>
+    <message>
+        <source>a B-surface that is not in 3D</source>
+        <translation>B-surface не в 3D</translation>
+    </message>
+    <message>
+        <source>a B-surface without its data</source>
+        <translation>B-surface без даних</translation>
     </message>
     <message>
         <source>a Bézier curve needs two poles</source>
@@ -20686,6 +22692,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a MitCad project</source>
         <translation>проєкт MitCad</translation>
+    </message>
+    <message>
+        <source>a Move Face of other than the imported body&apos;s faces is not translated yet</source>
+        <translation>переміщення граней, що не належать імпортованому тілу, ще не перетворюється</translation>
     </message>
     <message>
         <source>a MultiTransform of %1 transformations</source>
@@ -20744,6 +22754,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>повідомлення QoS 0 з позначкою повторного надсилання</translation>
     </message>
     <message>
+        <source>a STEP or IGES file comes in as a copy; it cannot be linked</source>
+        <translation>файл STEP або IGES приходить як копія; його не можна пов&apos;язати</translation>
+    </message>
+    <message>
         <source>a SUBACK without return codes</source>
         <translation>SUBACK без кодів повернення</translation>
     </message>
@@ -20784,16 +22798,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>V-подібна стійка скління, полиці %1 і %2 mm, товщина %3 mm</translation>
     </message>
     <message>
-        <source>a Whitworth thread cannot be modeled: Mitcad cuts the 60-degree and the trapezoidal profiles; make it cosmetic</source>
-        <translation>Різьбу Вітворта не можна змоделювати. MitCad нарізає профілі 60 градусів і трапецеїдальні профілі. Задайте умовну різьбу</translation>
-    </message>
-    <message>
         <source>a and b are on the same occurrence (%1)</source>
         <translation>a і b належать одному екземпляру компонента (%1)</translation>
     </message>
     <message>
         <source>a and b are the same occurrence (%1)</source>
         <translation>a і b є тим самим екземпляром компонента (%1)</translation>
+    </message>
+    <message>
+        <source>a bad dimension</source>
+        <translation>неправильна розмірність</translation>
     </message>
     <message>
         <source>a base feature after other solids of the Body</source>
@@ -20820,6 +22834,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>задайте розташування базового виду</translation>
     </message>
     <message>
+        <source>a base view takes either a direction or the camera&apos;s, not both</source>
+        <translation>базовий вигляд приймає або напрямок, або напрямок камери, але не обидва</translation>
+    </message>
+    <message>
         <source>a baseline or chain is of linear dimensions</source>
         <translation>для розмірів від спільної бази або ланцюжком потрібні лінійні розміри</translation>
     </message>
@@ -20838,6 +22856,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a bead needs at least one line or arc of a sketch</source>
         <translation>для формованого ребра потрібна принаймні одна лінія або дуга ескізу</translation>
+    </message>
+    <message>
+        <source>a bead or punch was pressed into the face while it lay flat: Refold cannot form it on the curved face</source>
+        <translation>формоване ребро або штампування нанесено на грань, поки вона була розгорнута: «Зігнути знову» не може сформувати його на вигнутій грані</translation>
     </message>
     <message>
         <source>a bead&apos;s bend radius must be above zero</source>
@@ -20906,6 +22928,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a bearing&apos;s mount frames are %1</source>
         <translation>системи координат кріплення підшипника: %1</translation>
+    </message>
+    <message>
+        <source>a belt drive&apos;s pulleys take no mesh angle</source>
+        <translation>шківам пасової передачі не задається кут положення зачеплення</translation>
     </message>
     <message>
         <source>a belt goes round two pulleys</source>
@@ -20988,6 +23014,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>стовпці таблиці згинів: %1, а не %2</translation>
     </message>
     <message>
+        <source>a bend with a hole has no chart</source>
+        <translation>згин з отвором не має параметризації</translation>
+    </message>
+    <message>
+        <source>a bend with a hole joins no panel</source>
+        <translation>згин з отвором не з’єднується з жодною панеллю</translation>
+    </message>
+    <message>
         <source>a bend would lie wholly past a rip at its end; make the corner gap smaller</source>
         <translation>згин опинився б повністю за розрізом на кінці. Зменште кутовий зазор</translation>
     </message>
@@ -21004,8 +23038,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>конічне колесо має евольвентні зубці. Циклоїдальні зубці доступні для прямозубих, косозубих, шевронних коліс, коліс із внутрішніми зубцями й рейок</translation>
     </message>
     <message>
+        <source>a bevel gear has no hand without a spiral angle</source>
+        <translation>конічне зубчасте колесо без кута спіралі не має напрямку нахилу зубців</translation>
+    </message>
+    <message>
         <source>a bevel gear meshes with its mate through its pair option</source>
         <translation>конічне колесо входить у зачеплення з парним колесом через параметр пари</translation>
+    </message>
+    <message>
+        <source>a bevel gear with spherical involute teeth has no profile shift</source>
+        <translation>конічне зубчасте колесо зі сферичними евольвентними зубцями не має зміщення профілю</translation>
     </message>
     <message>
         <source>a bevel pair has straight teeth: it takes no helix angle</source>
@@ -21040,8 +23082,44 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>опуклість спряження %1 (MitCad підтримує значення до -0.9)</translation>
     </message>
     <message>
+        <source>a blend curve joins curves of the sketch or edges of the model</source>
+        <translation>крива сполучення з&apos;єднує криві ескіза або ребра моделі</translation>
+    </message>
+    <message>
         <source>a blend needs a chain of edges at each end</source>
         <translation>для спряження потрібен ланцюжок ребер на кожному кінці</translation>
+    </message>
+    <message>
+        <source>a blend of a kind the reader does not know</source>
+        <translation>заокруглення невідомого типу</translation>
+    </message>
+    <message>
+        <source>a blend of varying radius</source>
+        <translation>заокруглення змінного радіуса</translation>
+    </message>
+    <message>
+        <source>a blend whose extent along its spine is unknown</source>
+        <translation>заокруглення з невідомою протяжністю вздовж напрямної</translation>
+    </message>
+    <message>
+        <source>a blend without its spine</source>
+        <translation>заокруглення без напрямної</translation>
+    </message>
+    <message>
+        <source>a blend without its two supports</source>
+        <translation>заокруглення без двох опорних поверхонь</translation>
+    </message>
+    <message>
+        <source>a blend&apos;s boundary surface</source>
+        <translation>гранична поверхня заокруглення</translation>
+    </message>
+    <message>
+        <source>a blend&apos;s end is a curve of the sketch (&quot;c3&quot;) or a model edge, {&quot;body&quot;, &quot;edge&quot;} or {&quot;body&quot;, &quot;free_edges&quot;}</source>
+        <translation>кінець сполучення — це крива ескіза («c3») або ребро моделі, {&quot;body&quot;, &quot;edge&quot;} або {&quot;body&quot;, &quot;free_edges&quot;}</translation>
+    </message>
+    <message>
+        <source>a blend&apos;s support is missing</source>
+        <translation>відсутня опорна поверхня заокруглення</translation>
     </message>
     <message>
         <source>a blob of %1 bytes</source>
@@ -21148,6 +23226,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>тіло з %1 тверде. Обрізану грань можна відновити на місці в поверхневому тілі</translation>
     </message>
     <message>
+        <source>a body (from %1) is neither a solid nor a mesh body</source>
+        <translation>тіло (з %1) не є ні твердим тілом, ні сіткою</translation>
+    </message>
+    <message>
         <source>a body (from %1) is not a mesh body; %2 works on mesh bodies</source>
         <translation>тіло з %1 не є сітковим. %2 працює із сітковими тілами</translation>
     </message>
@@ -21180,6 +23262,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>тіло не може обрізати саме себе</translation>
     </message>
     <message>
+        <source>a body could not be copied: %1</source>
+        <translation>тіло не вдалося скопіювати: %1</translation>
+    </message>
+    <message>
+        <source>a body could not be placed: %1</source>
+        <translation>не вдалося розмістити тіло: %1</translation>
+    </message>
+    <message>
+        <source>a body could not be read: %1</source>
+        <translation>не вдалося прочитати тіло: %1</translation>
+    </message>
+    <message>
         <source>a body did not read: %1</source>
         <translation>не вдалося прочитати тіло: %1</translation>
     </message>
@@ -21202,6 +23296,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a body does not exist before %1</source>
         <translation>тіла немає перед %1</translation>
+    </message>
+    <message>
+        <source>a body given is not in the design</source>
+        <translation>заданого тіла немає в моделі</translation>
     </message>
     <message>
         <source>a body has no Flat Pattern</source>
@@ -21300,8 +23398,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>тіло не є тілом із листового металу на позначці шкали операцій</translation>
     </message>
     <message>
+        <source>a body is not a solid: the symmetry check checks solid bodies</source>
+        <translation>тіло не є твердим: перевірка симетрії перевіряє тверді тіла</translation>
+    </message>
+    <message>
         <source>a body is not in %1 at this point of the timeline</source>
         <translation>тіла немає в %1 на цій позначці шкали операцій</translation>
+    </message>
+    <message>
+        <source>a body is not in %1 in position %2</source>
+        <translation>тіла немає в %1 у позиції %2</translation>
     </message>
     <message>
         <source>a body is not in the preview</source>
@@ -21340,6 +23446,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>тіло іншого компонента</translation>
     </message>
     <message>
+        <source>a body of another part (&quot;%1&quot;), which the file names but does not keep: the history starts from it and cannot be replayed without that part</source>
+        <translation>тіло іншої деталі («%1»), яку файл називає, але не містить: історія починається з нього, і без цієї деталі її не відтворити</translation>
+    </message>
+    <message>
         <source>a body of the assembly it reads</source>
         <translation>тіло збірки, що читається</translation>
     </message>
@@ -21354,6 +23464,22 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a body split by several profiles</source>
         <translation>тіло, розділене кількома профілями</translation>
+    </message>
+    <message>
+        <source>a body stream cut short</source>
+        <translation>обірваний потік тіла</translation>
+    </message>
+    <message>
+        <source>a body stream holding no transmit</source>
+        <translation>потік тіла без даних transmit</translation>
+    </message>
+    <message>
+        <source>a body stream without its length</source>
+        <translation>потік тіла без довжини</translation>
+    </message>
+    <message>
+        <source>a body to copy is not in the design at the timeline marker</source>
+        <translation>тіла для копіювання немає в моделі на маркері шкали операцій</translation>
     </message>
     <message>
         <source>a body to cut is in no component</source>
@@ -21374,6 +23500,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a body was not found in the replay</source>
         <translation>тіла не знайдено після відтворення</translation>
+    </message>
+    <message>
+        <source>a body&apos;s faces could not be read: %1</source>
+        <translation>не вдалося прочитати грані тіла: %1</translation>
     </message>
     <message>
         <source>a body: %1 appearance names, none taken</source>
@@ -21448,12 +23578,12 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>гранична крива не містить кривих</translation>
     </message>
     <message>
-        <source>a boundary curve is sketch curves, a body&apos;s edges or a point, one of them</source>
-        <translation>для граничної кривої задайте один із варіантів: криві ескізу, ребра тіла або точку</translation>
-    </message>
-    <message>
         <source>a boundary loop is made of curves, not points</source>
         <translation>замкнений граничний контур утворюється кривими, а не точками</translation>
+    </message>
+    <message>
+        <source>a boundary loop is made of sketch curves and edges; a feature&apos;s curve is a curve of a network</source>
+        <translation>граничний контур складається з кривих ескізу та ребер; крива операції є кривою мережі</translation>
     </message>
     <message>
         <source>a boundary loop that does not close</source>
@@ -21564,6 +23694,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>для пензля задайте радіус</translation>
     </message>
     <message>
+        <source>a brush stroke needs the brush&apos;s radius</source>
+        <translation>мазок пензлем потребує радіуса пензля</translation>
+    </message>
+    <message>
         <source>a bump map</source>
         <translation>карта рельєфу</translation>
     </message>
@@ -21584,8 +23718,12 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>шафа без задньої стінки не використовує поле back_thickness</translation>
     </message>
     <message>
-        <source>a cabinet without doors does not use the field door_gap</source>
-        <translation>шафа без дверцят не використовує поле door_gap</translation>
+        <source>a cabinet without doors does not use the field hinges</source>
+        <translation>шафа без дверцят не використовує поле hinges</translation>
+    </message>
+    <message>
+        <source>a cabinet without drawers does not use the field slides</source>
+        <translation>шафа без шухляд не використовує поле slides</translation>
     </message>
     <message>
         <source>a cam follower of the kind `%1`</source>
@@ -21692,10 +23830,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>ланцюжок кривих тонкої стінки порожній</translation>
     </message>
     <message>
-        <source>a chamfer has either `edges`, `size` and `flip` or `sets`</source>
-        <translation>для фаски задайте або `edges`, `size` і `flip`, або `sets`</translation>
-    </message>
-    <message>
         <source>a chamfer of %1 mm leaves no straight side of the %2 x %3 mm plate</source>
         <translation>фаска %1 mm повністю забирає пряму сторону пластини %2 x %3 mm</translation>
     </message>
@@ -21704,8 +23838,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>фаска %1 mm повністю забирає криволінійну сторону пластини %2 x %3 mm</translation>
     </message>
     <message>
+        <source>a chamfer of `vertices` has no `%1`</source>
+        <translation>фаска з `vertices` не має `%1`</translation>
+    </message>
+    <message>
+        <source>a chamfer of two sizes is translated only where the stored bodies name their faces</source>
+        <translation>фаска з двома розмірами перетворюється лише там, де збережені тіла називають її грані</translation>
+    </message>
+    <message>
         <source>a chamfer of type %1 is not translated</source>
         <translation>фаска типу %1 не перетворюється</translation>
+    </message>
+    <message>
+        <source>a chamfer takes &quot;a&quot; and &quot;b&quot;, or &quot;curves&quot; and/or &quot;points&quot; (not empty)</source>
+        <translation>для фаски потрібні &quot;a&quot; і &quot;b&quot; або &quot;curves&quot; та/чи &quot;points&quot; (не порожні)</translation>
+    </message>
+    <message>
+        <source>a chamfer&apos;s `vertices` lists at least one vertex</source>
+        <translation>`vertices` фаски перелічує щонайменше одну вершину</translation>
     </message>
     <message>
         <source>a change names a source or a component; a source&apos;s rows are its parts&apos; own (build_edit&apos;s config)</source>
@@ -21724,6 +23874,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>контролер не читає цей символ (допустимі лише друковані символи ASCII, без табуляції)</translation>
     </message>
     <message>
+        <source>a chosen body is not in the design at the end of its timeline: untick it</source>
+        <translation>вибраного тіла немає в моделі наприкінці його шкали операцій: зніміть позначку</translation>
+    </message>
+    <message>
+        <source>a chosen body is not made by the design&apos;s features: untick it</source>
+        <translation>вибране тіло не створене операціями моделі: зніміть позначку</translation>
+    </message>
+    <message>
         <source>a chunk %1 where its name was expected</source>
         <translation>знайдено блок %1 там, де очікувалася його назва</translation>
     </message>
@@ -21736,6 +23894,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>блок задовгий</translation>
     </message>
     <message>
+        <source>a circle cannot touch an offset of itself</source>
+        <translation>коло не може торкатися зміщення самого себе</translation>
+    </message>
+    <message>
         <source>a circle center without its pick</source>
         <translation>центр кола без вибраного елемента</translation>
     </message>
@@ -21746,6 +23908,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a circle does not lie in the sketch plane (its normal is not the plane&apos;s)</source>
         <translation>коло не лежить у площині ескізу (його нормаль не збігається з нормальною площини)</translation>
+    </message>
+    <message>
+        <source>a circle is held tangent to an offset of a spline or an ellipse, whose curves a 3D sketch only computes: remove that Tangent before the conversion</source>
+        <translation>коло утримується дотичним до зміщення сплайна або еліпса, криві якого 3D-ескіз лише обчислює: вилучіть цю Дотичність перед перетворенням</translation>
+    </message>
+    <message>
+        <source>a circle is on one side of an offset or the other</source>
+        <translation>коло лежить з одного боку зміщення або з іншого</translation>
     </message>
     <message>
         <source>a circle needs &quot;normal&quot;, &quot;normal_axis&quot; or &quot;plane&quot;</source>
@@ -21772,6 +23942,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>коло без центра</translation>
     </message>
     <message>
+        <source>a circle without its radius</source>
+        <translation>коло без радіуса</translation>
+    </message>
+    <message>
         <source>a circle without radius</source>
         <translation>коло без радіуса</translation>
     </message>
@@ -21786,6 +23960,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a circle, arc, ellipse or elliptical arc</source>
         <translation>коло, дуга, еліпс або еліптична дуга</translation>
+    </message>
+    <message>
+        <source>a circuit board stays linked to its file; it cannot come in as a copy</source>
+        <translation>друкована плата залишається пов&apos;язаною зі своїм файлом; вона не може прийти як копія</translation>
+    </message>
+    <message>
+        <source>a circular pattern has no guide curve or size increment</source>
+        <translation>круговий масив не має напрямної кривої чи приросту розміру</translation>
     </message>
     <message>
         <source>a circular pattern has one count, got %1</source>
@@ -21804,12 +23986,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>для зазору потрібні тверді тіла-інструменти: поверхневе тіло не можна збільшити</translation>
     </message>
     <message>
+        <source>a cliff-edge blend without its edge</source>
+        <translation>заокруглення до обривного ребра без цього ребра</translation>
+    </message>
+    <message>
         <source>a clockwise spindle</source>
         <translation>обертання шпинделя за годинниковою стрілкою</translation>
     </message>
     <message>
-        <source>a closed curve breaks between two curves crossing it, and fewer cross this one</source>
-        <translation>замкнену криву розривають між двома кривими, що її перетинають. Тут перетинів менше</translation>
+        <source>a closed curve can only be a composite curve by itself: remove it or the other curves</source>
+        <translation>замкнена крива може бути складеною кривою лише сама: видаліть її або інші криві</translation>
     </message>
     <message>
         <source>a closed curve cannot be opened at one point: break it between two curves crossing it instead</source>
@@ -21820,12 +24006,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>замкнена крива не має кінця для спряження. Виберіть незамкнену криву</translation>
     </message>
     <message>
+        <source>a closed curve has no ends to join into a path</source>
+        <translation>замкнена крива не має кінців для з’єднання в шлях</translation>
+    </message>
+    <message>
         <source>a closed curve is a closed path by itself, not a piece of a longer one</source>
         <translation>замкнена крива утворює власну замкнену траєкторію без включення в довшу</translation>
     </message>
     <message>
         <source>a closed curve is offset on its own</source>
         <translation>замкнена крива зміщується окремо</translation>
+    </message>
+    <message>
+        <source>a closed intersection of fewer than four distinct points</source>
+        <translation>замкнений перетин із менш ніж чотирма різними точками</translation>
+    </message>
+    <message>
+        <source>a closed intersection of too many points</source>
+        <translation>замкнений перетин із забагатьма точками</translation>
     </message>
     <message>
         <source>a closed loft has no center line or rails</source>
@@ -21896,6 +24094,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>для збігу потрібні точка й ще одна точка або крива</translation>
     </message>
     <message>
+        <source>a coincident %1 of a curve on a face has no direction to flip</source>
+        <translation>збіжний %1 кривої на грані не має напрямку, який можна розвернути</translation>
+    </message>
+    <message>
+        <source>a coincident %1 of a curve on a face meets one curve&apos;s end or one point: give `curve` or `point`</source>
+        <translation>збіжний %1 кривої на грані зустрічає кінець однієї кривої або одну точку: задайте `curve` або `point`</translation>
+    </message>
+    <message>
+        <source>a coincident mate between a circle and an axis is not mapped</source>
+        <translation>спряження збігу між колом і віссю не має відповідника</translation>
+    </message>
+    <message>
         <source>a collapsed curve</source>
         <translation>вироджена крива</translation>
     </message>
@@ -21928,6 +24138,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>незакритий коментар</translation>
     </message>
     <message>
+        <source>a component could not be placed: %1</source>
+        <translation>не вдалося розмістити компонент: %1</translation>
+    </message>
+    <message>
         <source>a component id like &quot;C2&quot;</source>
         <translation>ідентифікатор компонента на зразок &quot;C2&quot;</translation>
     </message>
@@ -21936,16 +24150,36 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>компонент уже має назву %1</translation>
     </message>
     <message>
+        <source>a component kept inside the assembly (not in a file of its own) is left out</source>
+        <translation>компонент, збережений усередині складання (не в окремому файлі), пропущено</translation>
+    </message>
+    <message>
         <source>a component made together with an item before it</source>
         <translation>компонент створено разом із попереднім елементом</translation>
+    </message>
+    <message>
+        <source>a component of its new one is the image of several mirrored ones</source>
+        <translation>компонент її нового екземпляра є відображенням кількох віддзеркалених</translation>
     </message>
     <message>
         <source>a component or a feature like &quot;C5&quot; or &quot;F12&quot;</source>
         <translation>компонент або операція на зразок &quot;C5&quot; або &quot;F12&quot;</translation>
     </message>
     <message>
+        <source>a component placed more than once in the design is ticked differently in its places; a copy has what is in it once for all of them: tick it alike in each place</source>
+        <translation>компонент, розміщений у моделі більше ніж один раз, позначено по-різному на його місцях; копія містить його вміст лише один раз для всіх місць: позначте його однаково на кожному місці</translation>
+    </message>
+    <message>
         <source>a component placed nowhere</source>
         <translation>компонент ніде не розміщено</translation>
+    </message>
+    <message>
+        <source>a component that a pattern places moves only with its pattern</source>
+        <translation>компонент, який розміщує масив, рухається лише разом зі своїм масивом</translation>
+    </message>
+    <message>
+        <source>a component that joints or constraints hold is not posed: drag it to move it along them</source>
+        <translation>положення компонента, який утримують з’єднання або обмеження, не задається: перетягніть його, щоб перемістити вздовж них</translation>
     </message>
     <message>
         <source>a component the pattern repeats is no longer in the design</source>
@@ -21954,6 +24188,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a component the pattern repeats is not in the design at this point of the timeline</source>
         <translation>компонента, який повторює масив, немає в моделі на цьому етапі шкали операцій</translation>
+    </message>
+    <message>
+        <source>a component to copy is not in the design any more</source>
+        <translation>компонента для копіювання вже немає в моделі</translation>
     </message>
     <message>
         <source>a component&apos;s color is one of the palette&apos;s %1, 0 to %2</source>
@@ -21980,8 +24218,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>ідентифікатор компонента, екземпляра або тіла на зразок &quot;C2&quot;, &quot;O3&quot; або &quot;F7.b0&quot;</translation>
     </message>
     <message>
+        <source>a composite curve joins sketch curves, edges and curve features: pick a curve of a sketch, an edge of a body or a curve feature</source>
+        <translation>складена крива з’єднує криві ескізу, ребра та операції кривих: виберіть криву ескізу, ребро тіла або операцію кривої</translation>
+    </message>
+    <message>
+        <source>a composite curve needs one curve or more</source>
+        <translation>складена крива потребує принаймні однієї кривої</translation>
+    </message>
+    <message>
+        <source>a composite curve&apos;s pick is a sketch curve {&quot;sketch&quot;, &quot;curve&quot;}, an edge {&quot;body&quot;, &quot;edge&quot;}, free edges {&quot;body&quot;, &quot;free_edges&quot;} or a curve feature {&quot;feature&quot;}</source>
+        <translation>вибір складеної кривої — це крива ескізу {&quot;sketch&quot;, &quot;curve&quot;}, ребро {&quot;body&quot;, &quot;edge&quot;}, вільні ребра {&quot;body&quot;, &quot;free_edges&quot;} або операція кривої {&quot;feature&quot;}</translation>
+    </message>
+    <message>
         <source>a compound train&apos;s gears come in pairs, a driving and a driven gear per stage</source>
         <translation>колеса складеної передачі йдуть парами: ведуче й ведене колесо для кожного ступеня</translation>
+    </message>
+    <message>
+        <source>a compressed block is cut short</source>
+        <translation>стиснений блок обірвано</translation>
+    </message>
+    <message>
+        <source>a compressed block is too large</source>
+        <translation>стиснений блок завеликий</translation>
     </message>
     <message>
         <source>a compressed buffer of a method MitCad does not read</source>
@@ -22000,8 +24258,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>для розміру концентричних кіл потрібні два кола</translation>
     </message>
     <message>
+        <source>a concentric mate needs two axes or circles</source>
+        <translation>концентричному спряженню потрібні дві осі або два кола</translation>
+    </message>
+    <message>
         <source>a cone needs a radius greater than zero at its base or its top, got two zeros</source>
         <translation>радіус основи або вершини конуса має бути більшим за нуль. Обидва дорівнюють нулю</translation>
+    </message>
+    <message>
+        <source>a cone of an invalid angle</source>
+        <translation>конус із недопустимим кутом</translation>
     </message>
     <message>
         <source>a cone of radius %1 at its narrow end and half angle %2 degrees</source>
@@ -22018,6 +24284,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a connector is on the assembly&apos;s own geometry</source>
         <translation>з’єднувач лежить на власній геометрії збірки</translation>
+    </message>
+    <message>
+        <source>a connector point: %1</source>
+        <translation>точка з’єднувача: %1</translation>
+    </message>
+    <message>
+        <source>a connector&apos;s Flip and Slot are edited on their own: send the other fields in another build_edit</source>
+        <translation>параметри Змінити напрям і Паз з’єднувача редагуються окремо: надішліть інші поля в іншому build_edit</translation>
     </message>
     <message>
         <source>a constant surface speed without a spindle limit (D) in its block</source>
@@ -22080,6 +24354,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>обмеження новішого формату</translation>
     </message>
     <message>
+        <source>a constraint or dimension holds a tangent handle of a fit point spline, which a 3D sketch does not take: delete it before the conversion</source>
+        <translation>обмеження або розмір утримує маркер дотичної сплайна за точками проходження, якого 3D-ескіз не підтримує: видаліть його перед перетворенням</translation>
+    </message>
+    <message>
         <source>a constraint or dimension left out: it references geometry the copied geometry lacks</source>
         <translation>обмеження або розмір пропущено, бо в скопійованій геометрії бракує елемента, на який він посилається</translation>
     </message>
@@ -22098,6 +24376,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a constraint uses curve %1, which the sketch does not have</source>
         <translation>обмеження використовує криву %1, якої немає в ескізі</translation>
+    </message>
+    <message>
+        <source>a construction plane</source>
+        <translation>площина побудови</translation>
     </message>
     <message>
         <source>a construction plane is not projected: use Intersect for the line where it crosses the sketch&apos;s plane</source>
@@ -22160,6 +24442,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>лінія контуру закоротка для стінки, центрованої на ній: грані її кутів перетинаються</translation>
     </message>
     <message>
+        <source>a contour of a glyph the text does not have</source>
+        <translation>контур гліфа, якого немає в тексті</translation>
+    </message>
+    <message>
         <source>a contour roll is not rebuilt by the sheet construction</source>
         <translation>вальцювання контуру не перебудовується під час побудови листа</translation>
     </message>
@@ -22182,6 +24468,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a contour roll&apos;s sheet is changed by editing the contour roll: other features do not take it as sheet metal yet</source>
         <translation>лист вальцювання контуру змінюється редагуванням самого вальцювання контуру: інші операції поки не сприймають його як листовий метал</translation>
+    </message>
+    <message>
+        <source>a contour that is no glyph&apos;s</source>
+        <translation>контур, що не належить жодному гліфу</translation>
     </message>
     <message>
         <source>a control point is missing</source>
@@ -22212,6 +24502,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>систему координат не створено як операцію. Ескіз на ній або на одній із її площин рухається за виразами зміщення, а інші операції отримують фіксовану геометрію</translation>
     </message>
     <message>
+        <source>a copied body could not be read: copy the bodies again</source>
+        <translation>скопійоване тіло не вдалося прочитати: скопіюйте тіла ще раз</translation>
+    </message>
+    <message>
+        <source>a copied body has no shape data: copy the bodies again</source>
+        <translation>скопійоване тіло не має даних про форму: скопіюйте тіла ще раз</translation>
+    </message>
+    <message>
         <source>a copied body was not found</source>
         <translation>Не знайдено скопійованого тіла</translation>
     </message>
@@ -22234,6 +24532,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a copy of a component would be scaled or mirrored; components are only moved and turned</source>
         <translation>копію компонента було б масштабовано або віддзеркалено; компоненти лише переміщуються й повертаються</translation>
+    </message>
+    <message>
+        <source>a copy of a pattern that it uses is not placed in the saved position</source>
+        <translation>копію масиву, яку воно використовує, не розміщено у збереженій позиції</translation>
     </message>
     <message>
         <source>a copy of a repeated component is not set up; edit the pattern to place it</source>
@@ -22276,6 +24578,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>вершина відходить від своїх ребер або граней більше, ніж на допуск геометричного ядра</translation>
     </message>
     <message>
+        <source>a corner of a line and another kind of curve cannot be chamfered: Sketch Chamfer bevels corners of two lines</source>
+        <translation>кут між лінією та кривою іншого типу не можна зробити фаскою. Команда «Фаска ескізу» робить фаски в кутах двох ліній</translation>
+    </message>
+    <message>
+        <source>a corner radius cannot be negative: give 0 for a sharp corner</source>
+        <translation>радіус кута не може бути від’ємним: для гострого кута вкажіть 0</translation>
+    </message>
+    <message>
+        <source>a corner radius must be a finite length</source>
+        <translation>радіус кута має бути скінченною довжиною</translation>
+    </message>
+    <message>
         <source>a corner relief names exactly two bends</source>
         <translation>для кутового розвантажувального вирізу вкажіть рівно два згини</translation>
     </message>
@@ -22296,6 +24610,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>кут не прочитано</translation>
     </message>
     <message>
+        <source>a corner to flip is not one of the corners the chamfer bevels</source>
+        <translation>кут, напрям якого змінюється, не є одним із кутів, де робиться фаска</translation>
+    </message>
+    <message>
         <source>a cosmetic thread %1</source>
         <translation>умовна різьба %1</translation>
     </message>
@@ -22314,6 +24632,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a counter-clockwise spindle</source>
         <translation>обертання шпинделя проти годинникової стрілки</translation>
+    </message>
+    <message>
+        <source>a countersunk hole is developed as a round hole at its largest diameter within the sheet: a sheet&apos;s holes are cut square to it</source>
+        <translation>отвір із конічною зенківкою розгортається як круглий отвір найбільшого діаметра в межах листа: отвори в листі вирізаються перпендикулярно до нього</translation>
+    </message>
+    <message>
+        <source>a countersunk hole is developed as a round hole at its smallest diameter within the sheet: a sheet&apos;s holes are cut square to it</source>
+        <translation>отвір із конічною зенківкою розгортається як круглий отвір найменшого діаметра в межах листа: отвори в листі вирізаються перпендикулярно до нього</translation>
     </message>
     <message>
         <source>a coupling of the kind `%1`</source>
@@ -22344,8 +24670,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>коронне колесо і його шестерня розміщуються лише своїм зачепленням або створюються разом із коронним колесом: не задавайте розміщення</translation>
     </message>
     <message>
+        <source>a crown gear and its pinion have involute teeth: leave out the tooth form</source>
+        <translation>коронне колесо і його шестерня мають евольвентні зубці: не задавайте форму зуба</translation>
+    </message>
+    <message>
         <source>a crown gear for so few pinion teeth has no room for its teeth: its pinion&apos;s undercut reaches where its teeth come to a point (give the pinion more teeth)</source>
         <translation>коронному колесу для такої малої кількості зубців шестерні бракує місця для зубців: підрізання шестерні сягає місця, де його зубці загострюються (збільште кількість зубців шестерні)</translation>
+    </message>
+    <message>
+        <source>a crown gear has more teeth than its pinion: type the ratio as 2 : 1, the crown gear&apos;s axis first</source>
+        <translation>коронне колесо має більше зубців, ніж його шестерня: введіть передаточне число як 2 : 1, спершу вісь коронного колеса</translation>
     </message>
     <message>
         <source>a crown gear meshes only with a spur gear</source>
@@ -22372,8 +24706,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>шестерня коронного колеса не має зміщення профілю</translation>
     </message>
     <message>
+        <source>a crown gear&apos;s pinion has straight teeth without a profile shift</source>
+        <translation>шестерня коронного колеса має прямі зубці без зміщення профілю</translation>
+    </message>
+    <message>
+        <source>a crown gear&apos;s pinion is placed by its mesh: pick its axis in the active component</source>
+        <translation>шестерня коронного колеса розміщується своїм зачепленням: виберіть її вісь в активному компоненті</translation>
+    </message>
+    <message>
         <source>a crown gear&apos;s pinion needs at least %1 teeth, got %2</source>
         <translation>шестерня коронного колеса має мати щонайменше %1 зубців, отримано %2</translation>
+    </message>
+    <message>
+        <source>a crown gear&apos;s pinion&apos;s axis must be square to the crown gear&apos;s axis</source>
+        <translation>вісь шестерні коронного колеса має бути перпендикулярною до осі коронного колеса</translation>
     </message>
     <message>
         <source>a crowned boundary patch (crown %1)</source>
@@ -22382,6 +24728,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a curtain wall: its panels and mullions come in as elements of their own</source>
         <translation>навісна стіна: її панелі та стійки скління імпортуються як окремі елементи</translation>
+    </message>
+    <message>
+        <source>a curve bounds none of the extrusion&apos;s profiles</source>
+        <translation>крива не обмежує жодного з профілів витягування</translation>
     </message>
     <message>
         <source>a curve cannot be offset exactly</source>
@@ -22428,6 +24778,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>криву не розв’язано</translation>
     </message>
     <message>
+        <source>a curve is picked more than once: remove the repeated pick</source>
+        <translation>криву вибрано більше ніж раз: видаліть повторний вибір</translation>
+    </message>
+    <message>
         <source>a curve is tangent to itself only where a spline&apos;s two ends meet</source>
         <translation>крива може бути дотичною до себе лише у сплайна зі спільною початковою й кінцевою точкою</translation>
     </message>
@@ -22456,6 +24810,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>крива %1 не лежить у жодній площині. MitCad зберігає криві в плоских ескізах</translation>
     </message>
     <message>
+        <source>a curve of a kind the reader does not know</source>
+        <translation>крива невідомого типу</translation>
+    </message>
+    <message>
         <source>a curve of class %1</source>
         <translation>крива класу %1</translation>
     </message>
@@ -22472,8 +24830,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>криву його межі не прочитано</translation>
     </message>
     <message>
+        <source>a curve of no kind</source>
+        <translation>крива без типу</translation>
+    </message>
+    <message>
         <source>a curve of the %1 profile has no length</source>
         <translation>крива профілю %1 не має довжини</translation>
+    </message>
+    <message>
+        <source>a curve of the chain has no direction at an end</source>
+        <translation>крива ланцюга не має напрямку на кінці</translation>
     </message>
     <message>
         <source>a curve of the cross-section is not a straight line: a sketch curve</source>
@@ -22482,6 +24848,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a curve of the cross-section is not a straight line: sketch curve %1</source>
         <translation>крива перерізу не є прямою лінією: крива ескізу %1</translation>
+    </message>
+    <message>
+        <source>a curve of the network has no curve</source>
+        <translation>крива мережі не містить жодної кривої</translation>
+    </message>
+    <message>
+        <source>a curve of the network is a feature that makes no curve</source>
+        <translation>крива мережі є операцією, що не створює кривої</translation>
+    </message>
+    <message>
+        <source>a curve of the network is not one continuous curve: its pieces do not join end to end</source>
+        <translation>крива мережі не є однією неперервною кривою: її частини не з’єднуються кінець до кінця</translation>
     </message>
     <message>
         <source>a curve of the path is tighter than the router bit&apos;s radius</source>
@@ -22504,6 +24882,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>криву профілю вказано більше одного разу</translation>
     </message>
     <message>
+        <source>a curve of the region %1 has no points to lay on the face</source>
+        <translation>крива області %1 не має точок, які можна нанести на грань</translation>
+    </message>
+    <message>
+        <source>a curve of the region has no points to lay on the face</source>
+        <translation>крива області не має точок, які можна нанести на грань</translation>
+    </message>
+    <message>
         <source>a curve of the section&apos;s outline</source>
         <translation>крива контуру перерізу</translation>
     </message>
@@ -22512,8 +24898,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>вибрана крива закінчується в початку координат ескізу, який не можна включити в блок. Спочатку перемістіть її кінець</translation>
     </message>
     <message>
+        <source>a curve on a face needs a face of a body</source>
+        <translation>кривій на грані потрібна грань тіла</translation>
+    </message>
+    <message>
+        <source>a curve on a face needs at least two points on the face</source>
+        <translation>кривій на грані потрібні щонайменше дві точки на грані</translation>
+    </message>
+    <message>
+        <source>a curve on a face takes at most %1 points, got %2</source>
+        <translation>крива на грані приймає не більше %1 точок, отримано %2</translation>
+    </message>
+    <message>
         <source>a curve on a surface the builder makes, moved</source>
         <translation>криву на поверхні, утвореній побудовою, переміщено</translation>
+    </message>
+    <message>
+        <source>a curve or a point of the path</source>
+        <translation>крива або точка шляху</translation>
     </message>
     <message>
         <source>a curve section in a loft of other sections</source>
@@ -22528,6 +24930,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>криву не прочитано</translation>
     </message>
     <message>
+        <source>a curve through fewer than two points</source>
+        <translation>крива менш ніж через дві точки</translation>
+    </message>
+    <message>
+        <source>a curve through points needs two points or more</source>
+        <translation>крива через точки потребує двох точок або більше</translation>
+    </message>
+    <message>
+        <source>a curve through points needs two points or more, got %1</source>
+        <translation>крива через точки потребує двох точок або більше, отримано %1</translation>
+    </message>
+    <message>
         <source>a curve uses a point, which the sketch does not have</source>
         <translation>крива використовує точку, якої немає в ескізі</translation>
     </message>
@@ -22540,8 +24954,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>крива зникає на цій відстані</translation>
     </message>
     <message>
+        <source>a curve whose data is incomplete</source>
+        <translation>крива з неповними даними</translation>
+    </message>
+    <message>
+        <source>a curve whose points cannot be interpolated</source>
+        <translation>крива, точки якої неможливо інтерполювати</translation>
+    </message>
+    <message>
         <source>a curve without geometry</source>
         <translation>крива без геометрії</translation>
+    </message>
+    <message>
+        <source>a curve without its end points</source>
+        <translation>крива без кінцевих точок</translation>
     </message>
     <message>
         <source>a curve&apos;s offset runs on along its neighbor&apos;s at this distance</source>
@@ -22562,6 +24988,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a custom mullion without its profile</source>
         <translation>нестандартна стійка скління без профілю</translation>
+    </message>
+    <message>
+        <source>a custom profile has its points or is drawn in a sketch, not both</source>
+        <translation>власний профіль має свої точки або намальований в ескізі, але не те й інше</translation>
     </message>
     <message>
         <source>a custom profile needs two points or more</source>
@@ -22620,6 +25050,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>для вирізання та вставлення між компонентами %1 має бути розміщено один раз</translation>
     </message>
     <message>
+        <source>a cut at a plane has one connector at each of its points: leave out their count</source>
+        <translation>розріз за площиною має один з’єднувач у кожній точці: не вказуйте їх кількість</translation>
+    </message>
+    <message>
+        <source>a cut at a plane takes at most %1 connector points, got %2</source>
+        <translation>розріз за площиною приймає щонайбільше %1 точок з’єднувачів, отримано %2</translation>
+    </message>
+    <message>
         <source>a cut direction of no length</source>
         <translation>напрям вирізання нульової довжини</translation>
     </message>
@@ -22630,6 +25068,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a cut from where the tool is not known</source>
         <translation>різання починається з невідомого положення інструмента</translation>
+    </message>
+    <message>
+        <source>a cut line&apos;s piece is picked by a point on it</source>
+        <translation>ділянку лінії різу вибирають точкою на ній</translation>
     </message>
     <message>
         <source>a cut loop of no extent</source>
@@ -22840,8 +25282,12 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>у моделі може бути щонайбільше %1 ракурсів. Отримано %2</translation>
     </message>
     <message>
-        <source>a design linked with options takes the whole design, not chosen parts</source>
-        <translation>посилання з параметрами охоплює всю модель, без вибору окремих деталей</translation>
+        <source>a design linked with its sketches and construction geometry is linked whole; insert it again with chosen parts to link only some of its bodies</source>
+        <translation>модель, пов’язана разом зі своїми ескізами та допоміжною геометрією, пов’язується повністю; вставте її знову з вибраними деталями, щоб пов’язати лише частину її тіл</translation>
+    </message>
+    <message>
+        <source>a design linked with its sketches and construction geometry is shown in full; insert it again to show it by its envelope</source>
+        <translation>модель, пов’язана разом зі своїми ескізами та допоміжною геометрією, показується повністю; вставте її знову, щоб показати її як габаритну оболонку</translation>
     </message>
     <message>
         <source>a destination created by a modeling feature is not supported; use an independently created component</source>
@@ -22898,6 +25344,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a dimension has no value</source>
         <translation>розмір не має значення</translation>
+    </message>
+    <message>
+        <source>a dimension holds the path: delete it first, then convert</source>
+        <translation>розмір утримує шлях: спочатку видаліть його, а потім перетворюйте</translation>
     </message>
     <message>
         <source>a dimension is a %1, not a horizontal or vertical distance</source>
@@ -22988,12 +25438,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>напрям не прочитано</translation>
     </message>
     <message>
+        <source>a distance between two axes has no joint counterpart yet</source>
+        <translation>відстань між двома осями ще не має відповідного з’єднання</translation>
+    </message>
+    <message>
         <source>a distance needs a direction</source>
         <translation>для відстані потрібен напрям</translation>
     </message>
     <message>
         <source>a distance to a circle or arc is not supported</source>
         <translation>Відстань до кола чи дуги не підтримується</translation>
+    </message>
+    <message>
+        <source>a distance to a face needs a line of the sketch</source>
+        <translation>відстань до грані потребує лінії ескізу</translation>
+    </message>
+    <message>
+        <source>a distance to a face needs a line of the sketch and the face</source>
+        <translation>відстань до грані потребує лінії ескізу і грані</translation>
     </message>
     <message>
         <source>a double bend joins parallel panels</source>
@@ -23076,8 +25538,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>операція ухилу: нейтральну площину не знайдено</translation>
     </message>
     <message>
+        <source>a drafted face does not show its angle on the stored bodies (a later feature changed it)</source>
+        <translation>грань з ухилом не показує свого кута на збережених тілах (її змінила пізніша операція)</translation>
+    </message>
+    <message>
         <source>a drafted face has no fixed edge on it</source>
         <translation>грань з ухилом не має нерухомого ребра</translation>
+    </message>
+    <message>
+        <source>a drafted face has no inside point</source>
+        <translation>грань з ухилом не має внутрішньої точки</translation>
+    </message>
+    <message>
+        <source>a drafted face is neither flat nor round: not translated yet</source>
+        <translation>грань з ухилом ні плоска, ні кругла: ще не перетворюється</translation>
+    </message>
+    <message>
+        <source>a drafted face is parallel to the neutral plane</source>
+        <translation>грань з ухилом паралельна нейтральній площині</translation>
+    </message>
+    <message>
+        <source>a drafted face lies in the neutral plane</source>
+        <translation>грань з ухилом лежить у нейтральній площині</translation>
     </message>
     <message>
         <source>a drag needs &quot;points&quot; or &quot;tangents&quot;</source>
@@ -23110,6 +25592,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a drawing saved with a password (its data is encrypted)</source>
         <translation>креслення збережено з паролем (дані зашифровані)</translation>
+    </message>
+    <message>
+        <source>a drawing&apos;s grid step is %1 to %2 mm</source>
+        <translation>крок сітки креслення — від %1 до %2 мм</translation>
     </message>
     <message>
         <source>a drilling cycle in %1</source>
@@ -23208,6 +25694,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>грань не має осі: %1</translation>
     </message>
     <message>
+        <source>a face has no boundary edges to follow</source>
+        <translation>грань не має межових ребер, уздовж яких можна йти</translation>
+    </message>
+    <message>
         <source>a face has no normal</source>
         <translation>грань не має нормалі</translation>
     </message>
@@ -23256,6 +25746,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>грань не є плоскою (%1)</translation>
     </message>
     <message>
+        <source>a face is not planar: Thin Extrude follows a planar face</source>
+        <translation>грань не плоска: Тонкостінне витягування йде вздовж плоскої грані</translation>
+    </message>
+    <message>
         <source>a face is not planar: panels are made of planar faces</source>
         <translation>грань не є плоскою. Панелі складаються з плоских граней</translation>
     </message>
@@ -23274,6 +25768,42 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a face is split into %1 pieces that do not lie in one plane; the sketch lies on the largest, %2 (Redefine Sketch Plane puts it on another)</source>
         <translation>грань поділено на %1 частин у різних площинах. Ескіз лежить на найбільшій частині, %2. Команда «Перевизначити площину ескізу» переносить його на іншу</translation>
+    </message>
+    <message>
+        <source>a face it moves did not move by its distance along its normal: its motion is not read</source>
+        <translation>грань, яку вона переміщує, не зміщено на задану відстань уздовж нормалі: переміщення не прочитано</translation>
+    </message>
+    <message>
+        <source>a face it moves is not one face of the imported body and one stored face</source>
+        <translation>грань, яку вона переміщує, не є однією гранню імпортованого тіла й однією збереженою гранню</translation>
+    </message>
+    <message>
+        <source>a face it moves is not planar: not translated yet</source>
+        <translation>грань, яку вона переміщує, не плоска: ще не перетворюється</translation>
+    </message>
+    <message>
+        <source>a face it moves turned: its motion is not read</source>
+        <translation>грань, яку вона переміщує, повернулася: переміщення не прочитано</translation>
+    </message>
+    <message>
+        <source>a face it offsets has no inside point</source>
+        <translation>грань, яку вона зміщує, не має внутрішньої точки</translation>
+    </message>
+    <message>
+        <source>a face it offsets was not decoded</source>
+        <translation>грань, яку вона зміщує, не декодовано</translation>
+    </message>
+    <message>
+        <source>a face it offsets was not found</source>
+        <translation>грань, яку вона зміщує, не знайдено</translation>
+    </message>
+    <message>
+        <source>a face it works on is not on the stored bodies (a later feature changed it)</source>
+        <translation>грані, з якою вона працює, немає на збережених тілах (її змінила пізніша операція)</translation>
+    </message>
+    <message>
+        <source>a face it works on is not planar: not translated yet</source>
+        <translation>грань, з якою вона працює, не плоска: ще не перетворюється</translation>
     </message>
     <message>
         <source>a face joined by a bend: its bend part lists %1 items of the face&apos;s own plate, not decoded yet</source>
@@ -23346,6 +25876,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a face of %1 (not a sketch) is not translated</source>
         <translation>грань %1, що не є ескізом, не перетворюється</translation>
+    </message>
+    <message>
+        <source>a face of %1 cannot be laid flat: %2</source>
+        <translation>грань %1 не можна розгорнути в площину: %2</translation>
     </message>
     <message>
         <source>a face of %1 is not there at the timeline marker: %2</source>
@@ -23476,6 +26010,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>грань не знайдено після відтворення</translation>
     </message>
     <message>
+        <source>a face without a surface</source>
+        <translation>грань без поверхні</translation>
+    </message>
+    <message>
         <source>a face&apos;s boundary crosses itself</source>
         <translation>межа грані перетинає саму себе</translation>
     </message>
@@ -23564,8 +26102,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>грань: спряження методом кочення кулі збережено як наближення, що може відхилятися на %1 mm (допуск апроксимації): %2</translation>
     </message>
     <message>
+        <source>a face: loops of %1 corners, corners twice %2, a sharpest corner deg at %3, closest edges not joined %4 mm near %5, edges crossing %6, corners off its plane up to %7 mm, edges to %8 mm, width %9 mm</source>
+        <translation>грань: контури з %1 кутами, повторені кути %2, найгостріший кут у градусах у %3, найближчі не з’єднані ребра %4 мм біля %5, ребра, що перетинаються: %6, відхилення кутів від її площини до %7 мм, ребра до %8 мм, ширина %9 мм</translation>
+    </message>
+    <message>
         <source>a face: none of its loops could be read</source>
         <translation>грань: не вдалося прочитати жодного контуру</translation>
+    </message>
+    <message>
+        <source>a face: not in the boundary</source>
+        <translation>грань: не належить до межі</translation>
+    </message>
+    <message>
+        <source>a face: not planar</source>
+        <translation>грань: неплоска</translation>
     </message>
     <message>
         <source>a facet line</source>
@@ -23628,6 +26178,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>операція не є об’єктом</translation>
     </message>
     <message>
+        <source>a feature it copies is not translated</source>
+        <translation>операцію, яку вона копіює, не перетворено</translation>
+    </message>
+    <message>
+        <source>a feature it copies was not found</source>
+        <translation>операцію, яку вона копіює, не знайдено</translation>
+    </message>
+    <message>
         <source>a feature that is not an object</source>
         <translation>операція, не подана як об’єкт</translation>
     </message>
@@ -23646,6 +26204,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a field longer than 65535 bytes</source>
         <translation>поле довше за 65535 байтів</translation>
+    </message>
+    <message>
+        <source>a field of an unknown type</source>
+        <translation>поле невідомого типу</translation>
     </message>
     <message>
         <source>a field out of range</source>
@@ -23688,6 +26250,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>для заокруглення потрібен кут: дві лінії або точка, де вони стикуються</translation>
     </message>
     <message>
+        <source>a fillet of more than one radius is not translated yet</source>
+        <translation>заокруглення з кількома радіусами ще не перетворюється</translation>
+    </message>
+    <message>
         <source>a fillet of two lines names both, &quot;a&quot; and &quot;b&quot;</source>
         <translation>для заокруглення двох ліній укажіть обидві, &quot;a&quot; і &quot;b&quot;</translation>
     </message>
@@ -23698,6 +26264,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a fillet takes &quot;a&quot; and &quot;b&quot;, or &quot;curves&quot; and/or &quot;points&quot;</source>
         <translation>для заокруглення задайте &quot;a&quot; і &quot;b&quot; або &quot;curves&quot;, &quot;points&quot; чи обидва</translation>
+    </message>
+    <message>
+        <source>a fillet&apos;s cross-section shape is taken only with curvature continuity</source>
+        <translation>форма перерізу заокруглення приймається лише з неперервністю кривини</translation>
     </message>
     <message>
         <source>a fillet&apos;s radius must be longer than %1 mm</source>
@@ -23742,6 +26312,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a fit-point spline needs at least %1 points</source>
         <translation>для сплайна за точками потрібно щонайменше %1 точок</translation>
+    </message>
+    <message>
+        <source>a fitted spline</source>
+        <translation>апроксимований сплайн</translation>
     </message>
     <message>
         <source>a fitted spline needs at least four points</source>
@@ -23900,8 +26474,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>стінка відгину не є плоскою</translation>
     </message>
     <message>
+        <source>a flat spiral is not translated yet</source>
+        <translation>плоска спіраль ще не перетворюється</translation>
+    </message>
+    <message>
         <source>a flat-faced follower slides (on a slider)</source>
         <translation>плоский штовхач ковзає на повзунковому з’єднанні</translation>
+    </message>
+    <message>
+        <source>a flexible component the saved position moves joints in is no longer in the design or no longer flexible: capture the position again</source>
+        <translation>гнучкий компонент, у якому збережена позиція переміщує з’єднання, більше не в проєкті або більше не гнучкий: зафіксуйте позицію знову</translation>
     </message>
     <message>
         <source>a floor&apos;s outline encloses no area</source>
@@ -23936,6 +26518,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>папка з іншими файлами</translation>
     </message>
     <message>
+        <source>a folder the file hides could not be hidden</source>
+        <translation>не вдалося приховати папку, яку файл приховує</translation>
+    </message>
+    <message>
         <source>a foot covers at least one cell each way</source>
         <translation>опора охоплює принаймні одну комірку в кожному напрямі</translation>
     </message>
@@ -23954,10 +26540,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a formed bend (a cylindrical face between flat faces) meets more than one flat face on its far side: it is no bend between two flanges</source>
         <translation>сформований згин (циліндрична грань між плоскими гранями) стикається з кількома плоскими гранями з протилежного боку: це не згин між двома фланцями</translation>
-    </message>
-    <message>
-        <source>a formed bend does not turn between its flat faces by an angle between 0 and 180 degrees</source>
-        <translation>сформований згин не повертає між своїми плоскими гранями на кут від 0 до 180 градусів</translation>
     </message>
     <message>
         <source>a formed bend has an inside radius of %1 mm, which the sheet keeps: turn Own Bend Radius off or give it that radius</source>
@@ -24054,6 +26636,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a free curve&apos;s own name is not a name: %1</source>
         <translation>власна назва вільної кривої не є назвою: %1</translation>
+    </message>
+    <message>
+        <source>a free edge of %1</source>
+        <translation>вільне ребро %1</translation>
+    </message>
+    <message>
+        <source>a free edge of %1 bounds a face without a name</source>
+        <translation>вільне ребро %1 обмежує грань без імені</translation>
     </message>
     <message>
         <source>a free edge of the path bounds a face without a name</source>
@@ -24224,6 +26814,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>паз корпусних меблів</translation>
     </message>
     <message>
+        <source>a grounded component is not posed: unground it to pose it</source>
+        <translation>положення зафіксованого компонента не задається: зніміть фіксацію, щоб задати положення</translation>
+    </message>
+    <message>
         <source>a grounded joint: %1 is grounded</source>
         <translation>зафіксоване з’єднання: %1 зафіксовано</translation>
     </message>
@@ -24260,6 +26854,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>для напрямної кривої неперервність не задається, бо поверхня проходить через неї</translation>
     </message>
     <message>
+        <source>a guide curve is a line, a circle or an arc</source>
+        <translation>напрямна крива — це лінія, коло або дуга</translation>
+    </message>
+    <message>
         <source>a guide curve is taken whole: it keeps no portions</source>
         <translation>напрямна крива береться цілою, тож частин, які слід залишити, у неї немає</translation>
     </message>
@@ -24280,6 +26878,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Не знайдено напрямної поверхні</translation>
     </message>
     <message>
+        <source>a guided pattern has one row, got %1</source>
+        <translation>масив із напрямною має один ряд, отримано: %1</translation>
+    </message>
+    <message>
         <source>a half open corner closes against another wall of the sheet, and no wall ends under this flange&apos;s wall</source>
         <translation>напіввідкритий кут замикається до іншої стінки листа, але під стінкою цього відгину жодна стінка не закінчується</translation>
     </message>
@@ -24294,6 +26896,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a half-lap needs the members overlapping: place them on one plane</source>
         <translation>для з’єднання упівдерева елементи мають перекриватися. Розмістіть їх в одній площині</translation>
+    </message>
+    <message>
+        <source>a handle of a fit point whose tangent is free, on a side the spline has</source>
+        <translation>маркер точки проходження з вільною дотичною, з боку, який має сплайн</translation>
     </message>
     <message>
         <source>a hatch choice names a body or an occurrence</source>
@@ -24452,8 +27058,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>виріз отвору %1 ще не перетворюється</translation>
     </message>
     <message>
+        <source>a hole in a bend does not reach the bend&apos;s material</source>
+        <translation>отвір у згині не сягає матеріалу згину</translation>
+    </message>
+    <message>
         <source>a hole needs its diameter</source>
         <translation>для отвору задайте діаметр</translation>
+    </message>
+    <message>
+        <source>a hole or pocket inside a bend does not go through the sheet square to it: the sheet cuts it through the bend&apos;s thickness, square to the material, and the Flat Pattern develops it at the bend&apos;s neutral layer</source>
+        <translation>отвір або кишеня всередині згину не проходить крізь лист перпендикулярно до нього: лист вирізає його крізь товщину згину перпендикулярно до матеріалу, а розгортка розгортає його на нейтральному шарі згину</translation>
     </message>
     <message>
         <source>a hole table has no levels</source>
@@ -24596,6 +27210,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>приєднане дзеркальне відображення</translation>
     </message>
     <message>
+        <source>a joint cannot hold at the value the saved position gives it: capture the position again where the joints hold</source>
+        <translation>з’єднання не може втриматися на значенні, яке дає йому збережена позиція: зафіксуйте позицію знову там, де з’єднання тримаються</translation>
+    </message>
+    <message>
         <source>a joint connects occurrences: a and b are both the component&apos;s own geometry</source>
         <translation>з’єднання сполучає екземпляри. a і b є власною геометрією компонента</translation>
     </message>
@@ -24630,6 +27248,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a joint origin&apos;s plane: %1</source>
         <translation>площина початку координат з’єднання: %1</translation>
+    </message>
+    <message>
+        <source>a joint the saved position sets does not take its saved value: capture the position again</source>
+        <translation>з’єднання, яке задає збережена позиція, не набуває збереженого значення: зафіксуйте позицію знову</translation>
+    </message>
+    <message>
+        <source>a joint the saved position sets is no longer in the design: capture the position again</source>
+        <translation>з’єднання, яке задає збережена позиція, більше немає в моделі: зафіксуйте позицію знову</translation>
     </message>
     <message>
         <source>a joint with another member is kept along sketch lines only</source>
@@ -24700,6 +27326,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>тип не підтримується під час імпорту</translation>
     </message>
     <message>
+        <source>a knot multiplicity is out of range</source>
+        <translation>кратність вузла поза допустимим діапазоном</translation>
+    </message>
+    <message>
         <source>a knot that did not go in</source>
         <translation>вузол не імпортовано</translation>
     </message>
@@ -24754,6 +27384,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a level its record names</source>
         <translation>рівень, указаний у його записі</translation>
+    </message>
+    <message>
+        <source>a library component is left alone: its bodies come from its library, which keeps their history</source>
+        <translation>бібліотечний компонент не змінюється: його тіла походять із бібліотеки, яка зберігає їхню історію</translation>
     </message>
     <message>
         <source>a library is given only for the profile of Print Printer or Print Process</source>
@@ -24856,12 +27490,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>лінія профілю (%1 mm) не довша за відступи її згинів (%2 mm): подовжте її або зменште радіус згину</translation>
     </message>
     <message>
+        <source>a line of the router bit&apos;s profile is gone</source>
+        <translation>лінії профілю фрези більше немає</translation>
+    </message>
+    <message>
         <source>a line of zero length</source>
         <translation>лінія нульової довжини</translation>
     </message>
     <message>
         <source>a line or an arc</source>
         <translation>лінія або дуга</translation>
+    </message>
+    <message>
+        <source>a line or arc drawn in the view bounds a local section: remove the local section first</source>
+        <translation>лінія чи дуга, накреслена на вигляді, обмежує місцевий розріз: спершу видаліть місцевий розріз</translation>
     </message>
     <message>
         <source>a line or arc of the bead is listed more than once</source>
@@ -24996,12 +27638,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>пов’язане тіло: %1</translation>
     </message>
     <message>
+        <source>a linked component is left alone: its bodies come from its file, which keeps their history; change them in that design</source>
+        <translation>пов’язаний компонент не змінюється: його тіла походять з його файлу, який зберігає їхню історію; змініть їх у тому проєкті</translation>
+    </message>
+    <message>
         <source>a linked copy of the bodies of %1 (FreeCAD&apos;s base feature)</source>
         <translation>пов’язана копія тіл %1 (базова операція FreeCAD)</translation>
     </message>
     <message>
         <source>a linked copy of the bodies of %1 where the assembly shows them</source>
         <translation>пов’язана копія тіл %1 у місцях, де їх показує збірка</translation>
+    </message>
+    <message>
+        <source>a linked view&apos;s scale is a ratio or a number, or its own drawing&apos;s (&quot;parent&quot;)</source>
+        <translation>масштаб пов’язаного вигляду — це співвідношення чи число або масштаб його власного креслення (&quot;parent&quot;)</translation>
     </message>
     <message>
         <source>a list is not closed</source>
@@ -25030,6 +27680,58 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a live command or message is a JSON object</source>
         <translation>команда або повідомлення реального часу є об’єктом JSON</translation>
+    </message>
+    <message>
+        <source>a local section is cut in a base or projected view</source>
+        <translation>місцевий розріз виконують на базовому або проєкційному вигляді</translation>
+    </message>
+    <message>
+        <source>a local section&apos;s boundary crosses itself</source>
+        <translation>межа місцевого розрізу перетинає саму себе</translation>
+    </message>
+    <message>
+        <source>a local section&apos;s boundary encloses no area</source>
+        <translation>межа місцевого розрізу не охоплює жодної площі</translation>
+    </message>
+    <message>
+        <source>a local section&apos;s boundary needs at least three corners</source>
+        <translation>межі місцевого розрізу потрібні щонайменше три кути</translation>
+    </message>
+    <message>
+        <source>a local section&apos;s corners are points</source>
+        <translation>кути місцевого розрізу — це точки</translation>
+    </message>
+    <message>
+        <source>a local section&apos;s depth is given by a pick or by a point on the view, one of them</source>
+        <translation>глибину місцевого розрізу задає або вибір, або точка на вигляді, одне з двох</translation>
+    </message>
+    <message>
+        <source>a local section&apos;s depth is more than zero</source>
+        <translation>глибина місцевого розрізу більша за нуль</translation>
+    </message>
+    <message>
+        <source>a local section&apos;s depth is picked on a view that comes from the same base view as the local section&apos;s</source>
+        <translation>глибину місцевого розрізу вибирають на вигляді, що походить від того самого базового вигляду, що й місцевий розріз</translation>
+    </message>
+    <message>
+        <source>a local section&apos;s depth is picked on a view that looks across the local section&apos;s view, as a view projected to its side does</source>
+        <translation>глибину місцевого розрізу вибирають на вигляді, що перетинає вигляд місцевого розрізу, як це робить вигляд, спроєктований на його бік</translation>
+    </message>
+    <message>
+        <source>a local section&apos;s depth is picked on an edge, an axis or a hole&apos;s center</source>
+        <translation>глибину місцевого розрізу вибирають на ребрі, осі або центрі отвору</translation>
+    </message>
+    <message>
+        <source>a local section&apos;s depth is picked on another view, one that looks across it</source>
+        <translation>глибину місцевого розрізу вибирають на іншому вигляді, що перетинає його</translation>
+    </message>
+    <message>
+        <source>a local section&apos;s depth was picked on something that gives no depth: it cuts at its depth value</source>
+        <translation>глибину місцевого розрізу вибрано на чомусь, що не дає глибини: він розрізає на своїй глибині</translation>
+    </message>
+    <message>
+        <source>a local section&apos;s sides are lines and arcs of a size</source>
+        <translation>сторони місцевого розрізу — це лінії й дуги ненульової довжини</translation>
     </message>
     <message>
         <source>a lock whose path is not its topic&apos;s file</source>
@@ -25062,6 +27764,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a loft of curve sections has only curve sections</source>
         <translation>перехід за перерізами кривих приймає лише перерізи з кривих</translation>
+    </message>
+    <message>
+        <source>a loft of curve sections has only curve sections, and points first or last</source>
+        <translation>перехід за перерізами-кривими містить лише перерізи-криві, а точки — лише першими або останніми</translation>
     </message>
     <message>
         <source>a loft section is one region; of the pieces of %1 the first is used</source>
@@ -25126,6 +27832,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a loop without its first edge</source>
         <translation>контур без першого ребра</translation>
+    </message>
+    <message>
+        <source>a machine-dependent binary form</source>
+        <translation>машинозалежна двійкова форма</translation>
     </message>
     <message>
         <source>a major or minor radius of an ellipse</source>
@@ -25392,6 +28102,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>дзеркально відображене протягування</translation>
     </message>
     <message>
+        <source>a missing surface</source>
+        <translation>відсутня поверхня</translation>
+    </message>
+    <message>
         <source>a miter is cut at the end that meets the profile</source>
         <translation>зріз на вус виконується на торці, що стикується з профілем</translation>
     </message>
@@ -25504,6 +28218,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>переміщеного тіла не знайдено (переміщення граней не підтримується)</translation>
     </message>
     <message>
+        <source>a moved face has no inside point</source>
+        <translation>переміщена грань не має внутрішньої точки</translation>
+    </message>
+    <message>
         <source>a moved face was not found</source>
         <translation>Не знайдено переміщеної грані</translation>
     </message>
@@ -25554,6 +28272,22 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a negative handle or location in the object map</source>
         <translation>від’ємний дескриптор або позиція в карті об’єктів</translation>
+    </message>
+    <message>
+        <source>a negative modeller text length</source>
+        <translation>від’ємна довжина тексту моделювальника</translation>
+    </message>
+    <message>
+        <source>a negative node index</source>
+        <translation>від’ємний індекс вузла</translation>
+    </message>
+    <message>
+        <source>a negative schema name length</source>
+        <translation>від’ємна довжина назви схеми</translation>
+    </message>
+    <message>
+        <source>a negative user field size</source>
+        <translation>від’ємний розмір поля користувача</translation>
     </message>
     <message>
         <source>a neighbor along the normal</source>
@@ -25640,6 +28374,34 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>вузол містить сам себе й тому пропущений</translation>
     </message>
     <message>
+        <source>a node of a negative length</source>
+        <translation>вузол від’ємної довжини</translation>
+    </message>
+    <message>
+        <source>a node of a type the base schema does not have</source>
+        <translation>вузол типу, якого немає в базовій схемі</translation>
+    </message>
+    <message>
+        <source>a node of an invalid type</source>
+        <translation>вузол недопустимого типу</translation>
+    </message>
+    <message>
+        <source>a node type copies more fields than the base schema has</source>
+        <translation>тип вузла копіює більше полів, ніж має базова схема</translation>
+    </message>
+    <message>
+        <source>a node type has another number of fields than its schema says</source>
+        <translation>тип вузла має іншу кількість полів, ніж зазначено в його схемі</translation>
+    </message>
+    <message>
+        <source>a node type has too many fields</source>
+        <translation>тип вузла має забагато полів</translation>
+    </message>
+    <message>
+        <source>a node type&apos;s schema has an unknown edit</source>
+        <translation>схема типу вузла містить невідому зміну</translation>
+    </message>
+    <message>
         <source>a normal alignment keeps an arc&apos;s or circle&apos;s normal across the sketch&apos;s normal</source>
         <translation>вирівнювання нормалі утримує нормаль дуги або кола перпендикулярно до нормалі ескізу</translation>
     </message>
@@ -25686,6 +28448,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a note stays a note, a dimension a dimension</source>
         <translation>Примітка залишається приміткою, а розмір — розміром</translation>
+    </message>
+    <message>
+        <source>a number at %1 in the answer to %2</source>
+        <translation>число в %1 у відповіді на %2</translation>
     </message>
     <message>
         <source>a number in internal units (%1) without a display unit</source>
@@ -25804,12 +28570,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>для коментаря до параметра потрібно вказати його назву</translation>
     </message>
     <message>
+        <source>a parameter the saved position sets does not take its saved value: capture the position again</source>
+        <translation>параметр, який задає збережена позиція, не набуває збереженого значення: зафіксуйте позицію знову</translation>
+    </message>
+    <message>
+        <source>a parameter the saved position sets is no longer in the design: capture the position again</source>
+        <translation>параметра, який задає збережена позиція, більше немає в моделі: зафіксуйте позицію знову</translation>
+    </message>
+    <message>
         <source>a parametric curve has no formula %1: it has x and y</source>
         <translation>Параметрична крива не має формули %1. Наявні формули: x і y</translation>
     </message>
     <message>
         <source>a parametric curve needs the formula %1</source>
         <translation>Для параметричної кривої потрібна формула %1</translation>
+    </message>
+    <message>
+        <source>a part has no shape to draw</source>
+        <translation>деталь не має форми для креслення</translation>
     </message>
     <message>
         <source>a part is added 1 to %1 times, not %2</source>
@@ -25846,6 +28624,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a part of the coordinate system %1</source>
         <translation>частина системи координат %1</translation>
+    </message>
+    <message>
+        <source>a part of the face lies along several edges of the sheet; Bend Edges join each separate part of the face at one edge</source>
+        <translation>частина грані проходить уздовж кількох країв листа; Ребра згину приєднують кожну окрему частину грані до одного краю</translation>
+    </message>
+    <message>
+        <source>a part of the face meets no edge of the sheet; Bend Edges join each separate part of the face at an edge of the sheet</source>
+        <translation>частина грані не торкається жодного краю листа; Ребра згину приєднують кожну окрему частину грані до краю листа</translation>
+    </message>
+    <message>
+        <source>a part of the face no longer meets a free edge of the sheet once the bends of the face&apos;s other parts are made; keep the parts and their bend reliefs apart along the sheet&apos;s edge</source>
+        <translation>частина грані більше не торкається вільного краю листа після того, як зроблено згини інших частин грані; тримайте частини та їхні розвантажувальні вирізи згину окремо вздовж краю листа</translation>
     </message>
     <message>
         <source>a part of the joint is in a component placed more than once, and the joint would change every placement of it</source>
@@ -25906,6 +28696,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a parts list&apos;s column is named</source>
         <translation>укажіть назву стовпця специфікації</translation>
+    </message>
+    <message>
+        <source>a passing or an undercut needs both limits: the upper more than 0, the lower less than 0</source>
+        <translation>перехід або проточка потребує обох меж: верхньої, більшої за 0, і нижньої, меншої за 0</translation>
+    </message>
+    <message>
+        <source>a passing&apos;s limits are more than 0</source>
+        <translation>межі переходу більші за 0</translation>
+    </message>
+    <message>
+        <source>a passing&apos;s lower limit goes with an upper limit more than it</source>
+        <translation>нижня межа переходу має супроводжуватися верхньою межею, більшою за неї</translation>
     </message>
     <message>
         <source>a password is sent only over TLS: %1 is plain text; use mqtts:// or connect without a password</source>
@@ -26016,6 +28818,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>траєкторія не є гвинтовою лінією</translation>
     </message>
     <message>
+        <source>a pattern at points: its points were not decoded</source>
+        <translation>масив за точками: точки не декодовано</translation>
+    </message>
+    <message>
         <source>a pattern cannot depend on its own or a later copy</source>
         <translation>масив не може залежати від власної або пізнішої копії</translation>
     </message>
@@ -26032,6 +28838,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>масив використано кілька разів або має ідентифікатор k0</translation>
     </message>
     <message>
+        <source>a pattern lost its guide</source>
+        <translation>масив утратив напрямну</translation>
+    </message>
+    <message>
+        <source>a pattern lost its size increment</source>
+        <translation>масив утратив приріст розміру</translation>
+    </message>
+    <message>
+        <source>a pattern of %1 places %2</source>
+        <translation>масив %1 розміщує %2</translation>
+    </message>
+    <message>
         <source>a pattern of components is spaced by Spacing or Extent</source>
         <translation>масив компонентів розставляється за інтервалом або межами</translation>
     </message>
@@ -26040,12 +28858,48 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>масив уздовж шляху задається інтервалом або межами, а не до об’єкта</translation>
     </message>
     <message>
+        <source>a pattern repeats a piece of the path: delete the pattern first</source>
+        <translation>масив повторює частину шляху: спочатку видаліть масив</translation>
+    </message>
+    <message>
         <source>a pattern was removed with its last copy</source>
         <translation>масив вилучено разом з останньою копією</translation>
     </message>
     <message>
+        <source>a pattern with a guide curve has one row: set the second quantity to 1</source>
+        <translation>масив із напрямною кривою має один ряд: задайте другу кількість рівною 1</translation>
+    </message>
+    <message>
         <source>a pattern&apos;s copies are now plain sketch geometry</source>
         <translation>копії масиву тепер є звичайною геометрією ескізу</translation>
+    </message>
+    <message>
+        <source>a pattern: Fit to Extent makes %1</source>
+        <translation>масив: Підігнати під межі дає %1</translation>
+    </message>
+    <message>
+        <source>a pattern: the copy at %1 lies %2 mm past the end of the guide a curve</source>
+        <translation>масив: копія в положенні %1 лежить на %2 mm за кінцем напрямної кривої</translation>
+    </message>
+    <message>
+        <source>a pattern: the copy at %1 would measure %2 mm</source>
+        <translation>масив: копія в положенні %1 мала б розмір %2 mm</translation>
+    </message>
+    <message>
+        <source>a pattern: the guide a curve is parallel to the reach</source>
+        <translation>масив: напрямна крива паралельна лінії ковзання</translation>
+    </message>
+    <message>
+        <source>a pattern: the reach of the copy at %1 meets the guide a curve at %2 and %3</source>
+        <translation>масив: лінія ковзання копії в положенні %1 перетинає напрямну криву в %2 і %3</translation>
+    </message>
+    <message>
+        <source>a pattern: the reach of the copy at %1 misses the guide a curve</source>
+        <translation>масив: лінія ковзання копії в положенні %1 не перетинає напрямну криву</translation>
+    </message>
+    <message>
+        <source>a pattern: the size increment&apos;s %1 is no diameter or radius of a patterned circle</source>
+        <translation>масив: розмір %1 приросту розміру не є діаметром чи радіусом кола масиву</translation>
     </message>
     <message>
         <source>a patterned feature was not imported</source>
@@ -26112,6 +28966,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>вказаний згин не має лінії згину на розгортці; вкажіть згини цього листа</translation>
     </message>
     <message>
+        <source>a picked curve feature has no curve: it was suppressed, removed or failed</source>
+        <translation>вибрана операція кривої не має кривої: її було пригнічено, видалено або вона завершилася помилкою</translation>
+    </message>
+    <message>
+        <source>a picked edge is no longer on its body: pick the edges again</source>
+        <translation>вибране ребро більше не належить своєму тілу: виберіть ребра ще раз</translation>
+    </message>
+    <message>
         <source>a picked edge is not an edge of the cage</source>
         <translation>вибране ребро не належить каркасу</translation>
     </message>
@@ -26132,12 +28994,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>вказана пара граней не є двома протилежними гранями стінки; серединна поверхня її не враховує</translation>
     </message>
     <message>
+        <source>a picked free edge bounds a face without a name</source>
+        <translation>вибране вільне ребро обмежує грань без імені</translation>
+    </message>
+    <message>
+        <source>a picked free edge is no longer on its body: pick the edges again</source>
+        <translation>вибране вільне ребро більше не належить своєму тілу: виберіть ребра ще раз</translation>
+    </message>
+    <message>
         <source>a picked point is not a finite place</source>
         <translation>вибрана точка не має скінченного положення</translation>
     </message>
     <message>
         <source>a picked sketch curve is %1: members go along straight lines only; leave it out</source>
         <translation>вибрана крива ескізу має тип %1. Елементи можна розміщувати лише вздовж прямих. Пропустіть цю криву</translation>
+    </message>
+    <message>
+        <source>a picked sketch curve is gone: it was deleted from its sketch, or the sketch was suppressed or failed; pick the curves again</source>
+        <translation>вибраної кривої ескізу більше не існує: її видалено з ескізу, або ескіз пригнічено чи він завершився помилкою; виберіть криві ще раз</translation>
     </message>
     <message>
         <source>a picked sketch line has no length</source>
@@ -26148,6 +29022,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>номер частини після &apos;#&apos;</translation>
     </message>
     <message>
+        <source>a piece of it is neither a line, an arc nor a spline</source>
+        <translation>одна з його частин не є ні лінією, ні дугою, ні сплайном</translation>
+    </message>
+    <message>
+        <source>a piece of it is part of a longer spline: not translated yet</source>
+        <translation>одна з його частин є частиною довшого сплайна: ще не перетворюється</translation>
+    </message>
+    <message>
+        <source>a piece of it was not read</source>
+        <translation>одну з його частин не прочитано</translation>
+    </message>
+    <message>
         <source>a piece of kind %1 at %2</source>
         <translation>частина типу %1 у %2</translation>
     </message>
@@ -26156,8 +29042,32 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>частина без довжини</translation>
     </message>
     <message>
+        <source>a piece of the chain is taken twice: %1</source>
+        <translation>елемент ланцюга використано двічі: %1</translation>
+    </message>
+    <message>
+        <source>a piece of the chain is unknown: %1</source>
+        <translation>елемент ланцюга невідомий: %1</translation>
+    </message>
+    <message>
         <source>a piece of the path</source>
         <translation>частина траєкторії</translation>
+    </message>
+    <message>
+        <source>a piece of the path is an equation curve, which its formulas place</source>
+        <translation>частина шляху є кривою за рівнянням, яку розміщують її формули</translation>
+    </message>
+    <message>
+        <source>a piece of the path is fixed: unfix it first</source>
+        <translation>частину шляху зафіксовано: спочатку зніміть фіксацію</translation>
+    </message>
+    <message>
+        <source>a piece of the path is part of a block instance, which keeps the shape of its block: explode it first (Explode Block)</source>
+        <translation>частина шляху належить екземпляру блока, який зберігає форму свого блока: спочатку розкладіть його («Розкласти блок»)</translation>
+    </message>
+    <message>
+        <source>a piece of the path is projected and keeps the shape of its source: use Convert to Unlinked Sketch Geometry first</source>
+        <translation>частина шляху є спроєктованою й зберігає форму свого джерела: спочатку скористайтеся командою «Перетворити на незв’язану геометрію ескізу»</translation>
     </message>
     <message>
         <source>a piece of the reference&apos;s curve cannot be kept as it is</source>
@@ -26204,12 +29114,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>позиція задається двома числами</translation>
     </message>
     <message>
+        <source>a place of the casework&apos;s hardware</source>
+        <translation>місце фурнітури корпусних меблів</translation>
+    </message>
+    <message>
         <source>a placed type without its transform</source>
         <translation>розміщений тип без його перетворення</translation>
     </message>
     <message>
         <source>a placeholder needs a note</source>
         <translation>для заповнювача потрібна примітка</translation>
+    </message>
+    <message>
+        <source>a placement is not rigid (%1): placed at the origin</source>
+        <translation>розміщення не жорстке (%1): розміщено в початку координат</translation>
     </message>
     <message>
         <source>a placement needs an axis, a point or a face</source>
@@ -26226,6 +29144,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a plain number</source>
         <translation>звичайне число</translation>
+    </message>
+    <message>
+        <source>a plane cuts the other input alone: pick the plane by itself, without faces or bodies beside it</source>
+        <translation>площина розрізає інший вхід лише сама: виберіть площину окремо, без граней чи тіл поруч</translation>
     </message>
     <message>
         <source>a plane datum that is not a plane</source>
@@ -26260,6 +29182,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>площину, розміщену виразами, зафіксовано в її поточному положенні</translation>
     </message>
     <message>
+        <source>a plane square to a reference that is no line or axis, which this import does not resolve</source>
+        <translation>площина, перпендикулярна до посилання, що не є прямою чи віссю, чого цей імпорт не розв&apos;язує</translation>
+    </message>
+    <message>
         <source>a plane surface of a version MitCad does not read</source>
         <translation>версія плоскої поверхні не підтримується в MitCad</translation>
     </message>
@@ -26274,10 +29200,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a plane the bodies move with</source>
         <translation>площина, разом із якою переміщуються тіла</translation>
-    </message>
-    <message>
-        <source>a plane through a line square to a plane is fixed where it is now</source>
-        <translation>площину, що проходить через лінію й перпендикулярна до іншої площини, зафіксовано в поточному положенні</translation>
     </message>
     <message>
         <source>a plane turned about a direction through a pivot of a kind this import does not resolve</source>
@@ -26336,6 +29258,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>екземпляр елемента платформи задається шляхом із принаймні одного екземпляра</translation>
     </message>
     <message>
+        <source>a plate on both sides of its sketch is not translated yet</source>
+        <translation>пластина по обидва боки ескізу ще не перетворюється</translation>
+    </message>
+    <message>
         <source>a plate read as one sheet from the picked face (SolidCraft from 0.45.0 makes it the rule&apos;s thickness, and says so where the plate&apos;s differs)</source>
         <translation>пластину прочитано як один лист із вибраної грані (SolidCraft від 0.45.0 застосовує товщину з правил і зазначає, якщо товщина пластини відрізняється)</translation>
     </message>
@@ -26360,12 +29286,40 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>однією точкою нічого не виміряти. Виберіть також ребро, коло або точку</translation>
     </message>
     <message>
+        <source>a point at a body&apos;s center of mass needs a solid body</source>
+        <translation>точка в центрі мас тіла потребує суцільного тіла</translation>
+    </message>
+    <message>
+        <source>a point at a body&apos;s center of mass needs a solid body; the body picked has no volume</source>
+        <translation>точка в центрі мас тіла потребує суцільного тіла; вибране тіло не має об’єму</translation>
+    </message>
+    <message>
+        <source>a point at a body&apos;s center of mass needs a solid body; the body picked is a mesh body</source>
+        <translation>точка в центрі мас тіла потребує суцільного тіла; вибране тіло є сітковим</translation>
+    </message>
+    <message>
+        <source>a point at a body&apos;s center of mass needs a solid body; the body picked is a surface body</source>
+        <translation>точка в центрі мас тіла потребує суцільного тіла; вибране тіло є поверхневим</translation>
+    </message>
+    <message>
         <source>a point at the center</source>
         <translation>точка в центрі</translation>
     </message>
     <message>
         <source>a point at the circle&apos;s center</source>
         <translation>точка в центрі кола</translation>
+    </message>
+    <message>
+        <source>a point can only be a profile at an end of the path</source>
+        <translation>точка може бути профілем лише на кінці траєкторії</translation>
+    </message>
+    <message>
+        <source>a point can only be a profile at the end of the path away from the profile</source>
+        <translation>точка може бути профілем лише на тому кінці траєкторії, що віддалений від профілю</translation>
+    </message>
+    <message>
+        <source>a point can only be a profile beside a profile that is not a point</source>
+        <translation>точка може бути профілем лише поряд із профілем, що не є точкою</translation>
     </message>
     <message>
         <source>a point can only be the first or the last of the curves one way, without crossing curves</source>
@@ -26390,6 +29344,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a point does not exist</source>
         <translation>Точки не існує</translation>
+    </message>
+    <message>
+        <source>a point has no copy</source>
+        <translation>Точка не має копії</translation>
     </message>
     <message>
         <source>a point is %1 mm off the sketch plane</source>
@@ -26424,8 +29382,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>точку не розв’язано</translation>
     </message>
     <message>
+        <source>a point is selected twice as a profile</source>
+        <translation>точку вибрано двічі як профіль</translation>
+    </message>
+    <message>
         <source>a point is three numbers</source>
         <translation>точка задається трьома числами</translation>
+    </message>
+    <message>
+        <source>a point it snaps to is fixed where it is now</source>
+        <translation>точка, до якої воно прив’язується, фіксується там, де є зараз</translation>
     </message>
     <message>
         <source>a point lies on a face in true 3D, not projected</source>
@@ -26476,6 +29442,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>точка ділянки поверхні має нескінченні або невизначені координати</translation>
     </message>
     <message>
+        <source>a point of the path belongs to a projection, an offset, a pattern or a block: free it first</source>
+        <translation>точка шляху належить проєкції, зміщенню, масиву чи блоку: спочатку звільніть її</translation>
+    </message>
+    <message>
+        <source>a point of the path is fixed: unfix it first</source>
+        <translation>точку шляху зафіксовано: спочатку зніміть фіксацію</translation>
+    </message>
+    <message>
         <source>a point on a curve it defines</source>
         <translation>точка лежить на кривій, яку вона визначає</translation>
     </message>
@@ -26486,6 +29460,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a point on a cut line is two numbers</source>
         <translation>точка на лінії вирізу задається двома числами</translation>
+    </message>
+    <message>
+        <source>a point on a drawn line or arc gives a sketched boundary only</source>
+        <translation>точка на накресленій лінії чи дузі задає лише накреслену межу</translation>
     </message>
     <message>
         <source>a point on a face is a pick of the face alone</source>
@@ -26534,6 +29512,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a point that was left out</source>
         <translation>точку пропущено</translation>
+    </message>
+    <message>
+        <source>a point turns back on itself</source>
+        <translation>траєкторія в точці повертає назад</translation>
     </message>
     <message>
         <source>a point without coordinates</source>
@@ -26606,6 +29588,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a portion to keep is of %1, which is not among the curves</source>
         <translation>Частина, яку слід залишити, належить до %1, якого немає серед кривих</translation>
+    </message>
+    <message>
+        <source>a pose is a rotation and a translation</source>
+        <translation>положення — це поворот і переміщення</translation>
     </message>
     <message>
         <source>a pose is three or four rows of four numbers, or 12 or 16 numbers, not %1</source>
@@ -26696,6 +29682,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>отвір із посадкою з натягом некруглий. Нанесіть розміри його плоских граней або вершин ребер</translation>
     </message>
     <message>
+        <source>a price must be zero or more</source>
+        <translation>ціна має бути не меншою за нуль</translation>
+    </message>
+    <message>
         <source>a print bed face chosen, and the plan, are for the bodies put on the print bed (on_bed)</source>
         <translation>вибрана грань і план платформи друку стосуються тіл, розміщених на платформі (on_bed)</translation>
     </message>
@@ -26760,12 +29750,12 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Профілю з кривих потрібні криві</translation>
     </message>
     <message>
-        <source>a profile of no size</source>
-        <translation>профіль без розміру</translation>
+        <source>a profile of item %1</source>
+        <translation>профіль елемента %1</translation>
     </message>
     <message>
-        <source>a profile offset applies to the sketch profiles of a solid extrusion or revolution, not to thin walls, a surface, a wrapped extrusion or a body face</source>
-        <translation>Зміщення профілю застосовується до профілів ескізу суцільного витягування або обертання, а не до тонких стінок, поверхні, обгорнутого витягування чи грані тіла</translation>
+        <source>a profile of no size</source>
+        <translation>профіль без розміру</translation>
     </message>
     <message>
         <source>a profile offset needs a sketch on a plane; this sketch lies on a curved face</source>
@@ -26820,6 +29810,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>профіль, що не є ескізом (%1), ще не перетворюється</translation>
     </message>
     <message>
+        <source>a profile the path bounds</source>
+        <translation>профіль, обмежений шляхом</translation>
+    </message>
+    <message>
         <source>a profile without an outline</source>
         <translation>профіль без контуру</translation>
     </message>
@@ -26854,6 +29848,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a projected emboss needs the face to project the profiles onto</source>
         <translation>для проєкційного рельєфу потрібна грань, на яку проєктуються профілі</translation>
+    </message>
+    <message>
+        <source>a projected, section or detail view needs its parent view: copy them together to paste it into another drawing</source>
+        <translation>проєкційний, розрізний або виносний вигляд потребує свого батьківського вигляду: скопіюйте їх разом, щоб вставити в інше креслення</translation>
+    </message>
+    <message>
+        <source>a projected, section or detail view needs its parent view: copy them together, or paste it onto its parent&apos;s sheet</source>
+        <translation>проєкційний вигляд, розріз або місцевий вигляд потребує свого батьківського вигляду: скопіюйте їх разом або вставте його на аркуш батьківського вигляду</translation>
     </message>
     <message>
         <source>a projection lists an entity the sketch does not have</source>
@@ -27040,6 +30042,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>для радіуса або діаметра виберіть дугу чи коло</translation>
     </message>
     <message>
+        <source>a radius step needs two circles</source>
+        <translation>крок радіуса потребує двох кіл</translation>
+    </message>
+    <message>
+        <source>a rail crosses or touches itself, so the loft through it would cross itself there; change the curve&apos;s formulas or range so that it does not</source>
+        <translation>напрямна перетинає саму себе або торкається себе, тому перехід за перерізами через неї там перетнув би сам себе; змініть формули або діапазон кривої, щоб цього не було</translation>
+    </message>
+    <message>
         <source>a rail point is only taken with a guide rail</source>
         <translation>точку напрямної задають лише разом із напрямною кривою</translation>
     </message>
@@ -27160,6 +30170,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>після зміни в %2 цій області відповідають області (кількість: %1)</translation>
     </message>
     <message>
+        <source>a region has no picks: pick an area of the body for it, or remove it</source>
+        <translation>область не має вибраних об’єктів: виберіть для неї ділянку тіла або вилучіть її</translation>
+    </message>
+    <message>
         <source>a region is split into %1 after a change in %2; select the profiles again</source>
         <translation>після зміни %2 область поділено на %1. Виберіть профілі знову</translation>
     </message>
@@ -27174,6 +30188,30 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a region needs a lasso, a brush stroke or triangles</source>
         <translation>для області виділіть ділянку ласо чи пензлем або вкажіть трикутники</translation>
+    </message>
+    <message>
+        <source>a region: a brush stroke&apos;s points must be numbers</source>
+        <translation>область: точки мазка пензлем мають бути числами</translation>
+    </message>
+    <message>
+        <source>a region: a color&apos;s parts must each be from 0 to 1</source>
+        <translation>область: кожна складова кольору має бути від 0 до 1</translation>
+    </message>
+    <message>
+        <source>a region: a height band&apos;s bottom must lie below its top</source>
+        <translation>область: низ смуги висоти має бути нижче за її верх</translation>
+    </message>
+    <message>
+        <source>a region: a lasso needs at least 3 points</source>
+        <translation>область: ласо потребує щонайменше 3 точок</translation>
+    </message>
+    <message>
+        <source>a region: an angle growth&apos;s angle must be more than 0 and at most 180 degrees</source>
+        <translation>область: кут зростання за кутом має бути більшим за 0 і не більшим за 180 градусів</translation>
+    </message>
+    <message>
+        <source>a region: each pick is one of a height band, an angle growth, a lasso or a brush stroke</source>
+        <translation>область: кожен вибір — це смуга висоти, зростання за кутом, ласо або мазок пензлем</translation>
     </message>
     <message>
         <source>a registered seam of %1 has no material boundary</source>
@@ -27200,12 +30238,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>зв’язок або розмір використовує спроєктовану криву. У 3D-ескізі спроєктовані криві, крім прямих, зберігаються як опорні. На них можна задавати лише точки й середини. Спочатку скористайтеся командою «Перетворити на геометрію ескізу»</translation>
     </message>
     <message>
+        <source>a release needs a name</source>
+        <translation>випуску потрібна назва</translation>
+    </message>
+    <message>
+        <source>a release&apos;s name is at most %1 characters long</source>
+        <translation>назва випуску має не більше %1 символів</translation>
+    </message>
+    <message>
+        <source>a release&apos;s name is one line of text</source>
+        <translation>назва випуску — один рядок тексту</translation>
+    </message>
+    <message>
         <source>a remaining length not in its shortest form</source>
         <translation>залишкову довжину закодовано не найкоротшим способом</translation>
     </message>
     <message>
         <source>a remaining length of more than four bytes</source>
         <translation>залишкова довжина займає понад чотири байти</translation>
+    </message>
+    <message>
+        <source>a removed face has no inside point</source>
+        <translation>вилучена грань не має внутрішньої точки</translation>
     </message>
     <message>
         <source>a reply of it has no author or no text</source>
@@ -27284,6 +30338,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>обертання з нерівномірним масштабуванням</translation>
     </message>
     <message>
+        <source>a revolved cross-section needs its plane seen edge on in the view its line is drawn on</source>
+        <translation>накладений поперечний переріз потребує, щоб його площину було видно ребром на вигляді, на якому намальовано його лінію</translation>
+    </message>
+    <message>
         <source>a rib along the sketch normal is a web</source>
         <translation>ребро вздовж нормалі ескізу є стінкою за ескізом</translation>
     </message>
@@ -27340,20 +30398,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>жорстка група має принаймні два екземпляри</translation>
     </message>
     <message>
+        <source>a rigid group or a rigid joint of %1 holds %2 together</source>
+        <translation>жорстка група або жорстке з’єднання %1 тримає %2 разом</translation>
+    </message>
+    <message>
+        <source>a rigid group&apos;s member is a component placed in it</source>
+        <translation>учасник жорсткої групи — це компонент, розміщений у ній</translation>
+    </message>
+    <message>
+        <source>a ring edge on an open curve</source>
+        <translation>кільцеве ребро на незамкненій кривій</translation>
+    </message>
+    <message>
         <source>a ring gear and its pinion need the same hand</source>
         <translation>колесо з внутрішніми зубцями та його шестірня мають мати однаковий напрям нахилу зубців</translation>
     </message>
     <message>
         <source>a ring gear needs a rim thickness</source>
         <translation>для колеса з внутрішніми зубцями задайте товщину вінця</translation>
-    </message>
-    <message>
-        <source>a rip along a sketch line takes no edge or offset; those are a single point rip&apos;s</source>
-        <translation>розріз уздовж лінії ескізу не приймає ребра чи зміщення; вони належать розрізу в одній точці</translation>
-    </message>
-    <message>
-        <source>a rip edge is not taken with the bends the body has formed; leave the rips empty</source>
-        <translation>ребро розрізу не можна використати зі згинами, які тіло вже має; залиште розрізи порожніми</translation>
     </message>
     <message>
         <source>a rip edge must lie between two of the converted faces, and not be a bend</source>
@@ -27452,6 +30514,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>фрезі для закруглення, галтелі, гусака або валика потрібен радіус</translation>
     </message>
     <message>
+        <source>a router bit&apos;s profile drawn in a sketch is made of straight lines</source>
+        <translation>профіль фрези, намальований в ескізі, складається з прямих ліній</translation>
+    </message>
+    <message>
+        <source>a router bit&apos;s profile drawn in a sketch needs a line</source>
+        <translation>профілю фрези, намальованому в ескізі, потрібна лінія</translation>
+    </message>
+    <message>
         <source>a ruled loft along guide rails, which MitCad lofts only smooth</source>
         <translation>лінійчатий перехід уздовж напрямних, тоді як MitCad будує за ними лише гладкі переходи</translation>
     </message>
@@ -27492,6 +30562,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>сходовий марш без проступів і підсхідників</translation>
     </message>
     <message>
+        <source>a saved position %1 exists</source>
+        <translation>збережена позиція %1 вже існує</translation>
+    </message>
+    <message>
         <source>a scale center needs a scale</source>
         <translation>для центра масштабування задайте масштаб</translation>
     </message>
@@ -27500,12 +30574,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>коефіцієнт масштабування має бути більшим за нуль. Отримано %1</translation>
     </message>
     <message>
+        <source>a scale factor was not decoded</source>
+        <translation>коефіцієнт масштабу не декодовано</translation>
+    </message>
+    <message>
         <source>a scale is &quot;1:2&quot;, &quot;2:1&quot;, a positive number, &quot;parent&quot; or &quot;fit&quot;, not %1</source>
         <translation>масштаб задається як &quot;1:2&quot;, &quot;2:1&quot;, додатне число, &quot;parent&quot; або &quot;fit&quot;. Отримано %1</translation>
     </message>
     <message>
         <source>a scale is &quot;fit&quot;, &quot;1:2&quot;, &quot;2:1&quot; or a positive number, not %1</source>
         <translation>масштаб задається як &quot;fit&quot;, &quot;1:2&quot;, &quot;2:1&quot; або додатне число. Отримано %1</translation>
+    </message>
+    <message>
+        <source>a scaled body was not found (scales of sketches are not supported)</source>
+        <translation>масштабоване тіло не знайдено (масштабування ескізів не підтримується)</translation>
     </message>
     <message>
         <source>a scaled link: a scaled copy of the body (MitCad&apos;s placements are rigid)</source>
@@ -27556,12 +30638,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>щоб задати другу напрямну, спочатку задайте першу</translation>
     </message>
     <message>
+        <source>a second imported body is not translated yet</source>
+        <translation>друге імпортоване тіло ще не перетворюється</translation>
+    </message>
+    <message>
         <source>a section letter&apos;s gap from its arrow is 0 to %1 mm</source>
         <translation>відступ літери розрізу від її стрілки — від 0 до %1 мм</translation>
     </message>
     <message>
         <source>a section line has a length</source>
         <translation>лінія розрізу має мати довжину</translation>
+    </message>
+    <message>
+        <source>a section line of more than one leg has three corners or more</source>
+        <translation>лінія розрізу з кількох ділянок має три кути або більше</translation>
+    </message>
+    <message>
+        <source>a section line&apos;s corners are points</source>
+        <translation>кути лінії розрізу є точками</translation>
+    </message>
+    <message>
+        <source>a section line&apos;s legs have a length</source>
+        <translation>ділянки лінії розрізу мають довжину</translation>
     </message>
     <message>
         <source>a section map entry out of range</source>
@@ -27604,8 +30702,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Для вигляду розрізу потрібна лінія на батьківському вигляді</translation>
     </message>
     <message>
+        <source>a section&apos;s arrows are its line&apos;s start&apos;s and end&apos;s</source>
+        <translation>стрілки розрізу — це стрілки початку та кінця його лінії</translation>
+    </message>
+    <message>
         <source>a section&apos;s letters are its line&apos;s start&apos;s and end&apos;s</source>
         <translation>літери розрізу — це літери початку й кінця його лінії</translation>
+    </message>
+    <message>
+        <source>a section&apos;s line is two points or a path, not both</source>
+        <translation>лінія розрізу — це дві точки або шлях, але не обидва</translation>
+    </message>
+    <message>
+        <source>a section&apos;s plane holds its parent&apos;s direction</source>
+        <translation>площина розрізу містить напрямок його батьківського вигляду</translation>
+    </message>
+    <message>
+        <source>a section&apos;s plane runs along its line&apos;s first leg</source>
+        <translation>площина розрізу йде вздовж першої ділянки його лінії</translation>
     </message>
     <message>
         <source>a section&apos;s sketch did not come in</source>
@@ -27624,12 +30738,36 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Сегмент, область, ребро, вершина, грань або число</translation>
     </message>
     <message>
+        <source>a selected edge has no length to follow</source>
+        <translation>вибране ребро не має довжини, уздовж якої можна йти</translation>
+    </message>
+    <message>
+        <source>a selected edge stands for several edges; select one edge at a time</source>
+        <translation>вибране ребро означає кілька ребер; вибирайте по одному ребру</translation>
+    </message>
+    <message>
         <source>a selected face lies parallel to the plane on its kept side; it stays as it is</source>
         <translation>вибрана грань лежить паралельно площині з боку, що зберігається; вона залишається без змін</translation>
     </message>
     <message>
         <source>a selected profile is no longer in %1</source>
         <translation>Вибраного профілю більше немає в %1</translation>
+    </message>
+    <message>
+        <source>a selected taper edge is an ellipse or a spline, whose wall only the taper of all edges leans; select lines, arcs and circles, or set Taper Edges to All Edges</source>
+        <translation>вибране конічне ребро є еліпсом або сплайном, стінку якого нахиляє лише конічність усіх ребер; виберіть відрізки, дуги та кола або встановіть для Конічність ребер значення Усі ребра</translation>
+    </message>
+    <message>
+        <source>a selected taper edge is no longer an edge of the profiles; select the edges to lean again, or set Taper Edges to All Edges</source>
+        <translation>вибране конічне ребро більше не є ребром профілів; виберіть ребра для нахилу ще раз або встановіть для Конічність ребер значення Усі ребра</translation>
+    </message>
+    <message>
+        <source>a selected taper edge is not an edge of the face extruded; select edges of its boundary</source>
+        <translation>вибране конічне ребро не є ребром витягнутої грані; виберіть ребра її межі</translation>
+    </message>
+    <message>
+        <source>a selected taper edge is not one of the edges the thin walls follow; select edges among them</source>
+        <translation>вибране ребро конічності не є одним із ребер, за якими йдуть тонкі стінки; виберіть ребра серед них</translation>
     </message>
     <message>
         <source>a selection is an entity (&quot;kind&quot;, &quot;owner&quot;, &quot;name&quot;, &quot;occurrence&quot;) or fields (&quot;body&quot; with &quot;face&quot;, &quot;edge&quot; or &quot;vertex&quot;, or &quot;datum&quot;, with &quot;occurrence&quot;), not both</source>
@@ -27864,6 +31002,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Сторона не є лінією</translation>
     </message>
     <message>
+        <source>a side is on a component the file suppresses</source>
+        <translation>сторона лежить на компоненті, вимкненому у файлі</translation>
+    </message>
+    <message>
         <source>a side of the plane keeps pieces only of a single plane tool: keep pieces by their points with further tools</source>
         <translation>За стороною площини можна зберігати частини лише для одного інструмента розділення у вигляді площини; з додатковими інструментами вибирайте частини за точками</translation>
     </message>
@@ -27874,6 +31016,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a side offset moves the sketch within its plane, whose place MitCad&apos;s sketch frame keeps as numbers</source>
         <translation>Бічне зміщення пересуває ескіз у його площині; MitCad зберігає положення площини числовими параметрами системи координат ескізу</translation>
+    </message>
+    <message>
+        <source>a side&apos;s geometry is kept in a form not read yet</source>
+        <translation>геометрію сторони збережено у формі, яка ще не читається</translation>
+    </message>
+    <message>
+        <source>a side&apos;s geometry was not read</source>
+        <translation>геометрію сторони не прочитано</translation>
     </message>
     <message>
         <source>a single point rip needs its edge</source>
@@ -27936,6 +31086,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Ескіз має або поле &quot;shapes&quot; (у старих файлах), або поле &quot;entities&quot;</translation>
     </message>
     <message>
+        <source>a sketch of another component</source>
+        <translation>ескіз іншого компонента</translation>
+    </message>
+    <message>
+        <source>a sketch on a curved face gives its profiles to features of its own component only</source>
+        <translation>ескіз на криволінійній грані передає свої профілі лише операціям свого компонента</translation>
+    </message>
+    <message>
+        <source>a sketch on a face that is neither cylindrical nor conical is embossed where it lies: no offset along or about an axis, and no rotation</source>
+        <translation>ескіз на грані, що не є ні циліндричною, ні конічною, тиснеться там, де лежить: без зміщення вздовж осі чи навколо неї і без обертання</translation>
+    </message>
+    <message>
         <source>a sketch path</source>
         <translation>Траєкторія ескізу</translation>
     </message>
@@ -27962,6 +31124,34 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a sketch: sketches come with the history</source>
         <translation>Ескіз: ескізи імпортуються з історією</translation>
+    </message>
+    <message>
+        <source>a sketched boundary is picked on a line or arc drawn in the view</source>
+        <translation>накреслену межу вибирають на лінії чи дузі, накресленій на вигляді</translation>
+    </message>
+    <message>
+        <source>a sketched boundary is picked on a line or arc drawn in the view, or given by its lines and arcs, not both</source>
+        <translation>накреслену межу вибирають на лінії чи дузі, накресленій на вигляді, або задають її лініями й дугами, але не обома способами</translation>
+    </message>
+    <message>
+        <source>a sketched boundary needs the lines and arcs it runs along</source>
+        <translation>накресленій межі потрібні лінії й дуги, уздовж яких вона проходить</translation>
+    </message>
+    <message>
+        <source>a sketched boundary runs along each drawn line or arc once</source>
+        <translation>накреслена межа проходить уздовж кожної накресленої лінії чи дуги лише раз</translation>
+    </message>
+    <message>
+        <source>a sketched boundary runs along lines and arcs drawn in its view</source>
+        <translation>накреслена межа проходить уздовж ліній і дуг, накреслених на її вигляді</translation>
+    </message>
+    <message>
+        <source>a sketched boundary runs along the lines drawn in the view: draw its boundary again to change how it runs</source>
+        <translation>накреслена межа йде вздовж ліній, накреслених на вигляді: накресліть межу ще раз, щоб змінити її хід</translation>
+    </message>
+    <message>
+        <source>a sketched boundary takes its lines and arcs, not corners</source>
+        <translation>накреслена межа задається своїми лініями й дугами, а не кутами</translation>
     </message>
     <message>
         <source>a skewed cone is not translated</source>
@@ -27996,6 +31186,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Нахилена ділянка без товщини</translation>
     </message>
     <message>
+        <source>a slot mate&apos;s slot is not read yet (only its two sides&apos; axes)</source>
+        <translation>паз спряження з пазом ще не читається (лише осі двох його сторін)</translation>
+    </message>
+    <message>
         <source>a smooth closed loft needs three or more sections</source>
         <translation>Для плавного замкненого переходу за перерізами потрібно щонайменше три перерізи</translation>
     </message>
@@ -28012,6 +31206,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>плавне з’єднання утримує дотичну сплайна на цьому кінці</translation>
     </message>
     <message>
+        <source>a solid body</source>
+        <translation>суцільне тіло</translation>
+    </message>
+    <message>
         <source>a solid groove weld cuts its preparation into both parts, so both must be parts of the weld&apos;s own component</source>
         <translation>суцільний стиковий шов вирізає підготовку кромок в обох деталях, тому обидві мають належати власному компоненту шва</translation>
     </message>
@@ -28022,10 +31220,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a source has &quot;occurrence&quot; or &quot;link&quot;, not both</source>
         <translation>Джерело має або &quot;occurrence&quot;, або &quot;link&quot;</translation>
-    </message>
-    <message>
-        <source>a source is &quot;origin&quot;, {&quot;body&quot;, &quot;vertex&quot;}, {&quot;body&quot;, &quot;edge&quot;}, {&quot;body&quot;, &quot;face&quot;}, {&quot;sketch&quot;, &quot;point&quot; or &quot;curve&quot;} or {&quot;feature&quot;} (an Intersection Curve), with &quot;at&quot; (the start, end or middle of a curve) and &quot;link&quot; where they apply</source>
-        <translation>Джерело задають як &quot;origin&quot;, {&quot;body&quot;, &quot;vertex&quot;}, {&quot;body&quot;, &quot;edge&quot;}, {&quot;body&quot;, &quot;face&quot;}, {&quot;sketch&quot;, &quot;point&quot; або &quot;curve&quot;} чи {&quot;feature&quot;} (крива перетину), з &quot;at&quot; (початок, кінець або середина кривої) та &quot;link&quot;, де це доречно</translation>
     </message>
     <message>
         <source>a source&apos;s &quot;context&quot; needs its &quot;occurrence&quot;</source>
@@ -28064,6 +31258,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Гвинтову траєкторію серед інших ребер %1 не перетворено</translation>
     </message>
     <message>
+        <source>a spiral bevel gear has no profile shift</source>
+        <translation>спіральне конічне зубчасте колесо не має зміщення профілю</translation>
+    </message>
+    <message>
         <source>a spiral coil has no angle</source>
         <translation>Спіральний виток не має кута</translation>
     </message>
@@ -28094,6 +31292,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a spline has a whole number of teeth from %1 to %2, got %3</source>
         <translation>шліци мають цілу кількість зубців від %1 до %2, отримано %3</translation>
+    </message>
+    <message>
+        <source>a spline has no corners: corner radii belong to a straight curve</source>
+        <translation>сплайн не має кутів: радіуси кутів стосуються прямої кривої</translation>
     </message>
     <message>
         <source>a spline in no plane whose ends are not its end poles is not translated (a 3D sketch&apos;s spline starts and ends at its end control points)</source>
@@ -28208,6 +31410,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>точковий шов не має довжини; крок задає відстань між точками</translation>
     </message>
     <message>
+        <source>a spun surface without its profile</source>
+        <translation>поверхня обертання без профілю</translation>
+    </message>
+    <message>
         <source>a square groove (an angle of 0) needs a root gap</source>
         <translation>для стикового шва без скосу кромок (кут 0) потрібен зазор у корені</translation>
     </message>
@@ -28240,8 +31446,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Крок приводу не дав результату</translation>
     </message>
     <message>
+        <source>a stored body: %1</source>
+        <translation>збережене тіло: %1</translation>
+    </message>
+    <message>
         <source>a stored body: no body record names it</source>
         <translation>Збережене тіло без відповідного запису тіла</translation>
+    </message>
+    <message>
+        <source>a stored copy of a tool does not build</source>
+        <translation>збережена копія інструмента не будується</translation>
     </message>
     <message>
         <source>a stored shape does not decompress: %1</source>
@@ -28252,8 +31466,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Прямозубе конічне колесо не має кута нахилу зубців</translation>
     </message>
     <message>
+        <source>a straight curve&apos;s ends follow their segments: end conditions belong to a spline</source>
+        <translation>кінці прямої кривої йдуть за її відрізками: умови кінців стосуються сплайна</translation>
+    </message>
+    <message>
         <source>a straight or dovetail bit needs the cut&apos;s depth</source>
         <translation>прямій фрезі або фрезі «ластівчин хвіст» потрібна глибина різу</translation>
+    </message>
+    <message>
+        <source>a straight path turns in no plane for the plane to lie in</source>
+        <translation>пряма траєкторія не повертає в жодній площині, в якій могла б лежати площина</translation>
     </message>
     <message>
         <source>a straight sheet cut needs an extent</source>
@@ -28300,6 +31522,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Рядок без довжини</translation>
     </message>
     <message>
+        <source>a sub-assembly could not be read: %1</source>
+        <translation>не вдалося прочитати вкладене складання: %1</translation>
+    </message>
+    <message>
         <source>a subscription asks for a QoS that does not exist</source>
         <translation>Запитано рівень QoS, якого немає</translation>
     </message>
@@ -28324,6 +31550,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Поверхневе тіло не друкується</translation>
     </message>
     <message>
+        <source>a surface cannot be extended up to itself</source>
+        <translation>поверхню не можна подовжити до неї самої</translation>
+    </message>
+    <message>
         <source>a surface curve&apos;s support</source>
         <translation>Не знайдено опорну поверхню кривої на поверхні</translation>
     </message>
@@ -28346,6 +31576,30 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a surface extrusion of curves up to an object</source>
         <translation>Витягування кривих у поверхню до об’єкта</translation>
+    </message>
+    <message>
+        <source>a surface finish symbol has no text of its own: its requirement is its finish&apos;s text</source>
+        <translation>позначення шорсткості не має власного тексту: вимога береться з тексту його шорсткості</translation>
+    </message>
+    <message>
+        <source>a surface finish symbol on the sheet has its finish, a place and a height only</source>
+        <translation>позначення шорсткості на аркуші має лише шорсткість, місце та висоту</translation>
+    </message>
+    <message>
+        <source>a surface finish symbol on the sheet needs its place, `at`</source>
+        <translation>позначенню шорсткості на аркуші потрібне його місце, `at`</translation>
+    </message>
+    <message>
+        <source>a surface finish symbol on the sheet takes its `sheet` and `at`, no picks, points or pen; one on a view its `view` and its pick</source>
+        <translation>позначення шорсткості на аркуші приймає `sheet` і `at`, без вибору, точок і пера; на вигляді — `view` і вибір</translation>
+    </message>
+    <message>
+        <source>a surface finish symbol turns by a number of degrees, at most a whole turn either way</source>
+        <translation>позначення шорсткості повертається на задану кількість градусів, не більше ніж на повний оберт в кожен бік</translation>
+    </message>
+    <message>
+        <source>a surface it knits was not found</source>
+        <translation>поверхню, яку вона зшиває, не знайдено</translation>
     </message>
     <message>
         <source>a surface loft along guide rails is not mapped</source>
@@ -28374,6 +31628,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a surface not read</source>
         <translation>Поверхню не зчитано</translation>
+    </message>
+    <message>
+        <source>a surface of a kind the reader does not know</source>
+        <translation>поверхня невідомого типу</translation>
     </message>
     <message>
         <source>a surface of class %1</source>
@@ -28424,6 +31682,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Протягування фіксованих кривих у поверхню не підтримує закручування, звуження, напрямної, напрямних поверхонь чи системи координат</translation>
     </message>
     <message>
+        <source>a surface sweep takes no points as profiles</source>
+        <translation>протягування поверхні не приймає точок як профілів</translation>
+    </message>
+    <message>
+        <source>a surface whose data is incomplete</source>
+        <translation>поверхня з неповними даними</translation>
+    </message>
+    <message>
         <source>a surface without B-rep data</source>
         <translation>Поверхня без даних B-rep</translation>
     </message>
@@ -28452,6 +31718,22 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Для протягування задають або одну напрямну, або напрямні поверхні</translation>
     </message>
     <message>
+        <source>a sweep takes at most two points as profiles, one at each end of the path</source>
+        <translation>протягування приймає щонайбільше дві точки як профілі, по одній на кожному кінці траєкторії</translation>
+    </message>
+    <message>
+        <source>a sweep to a point takes a profile without holes</source>
+        <translation>протягування до точки приймає профіль без отворів</translation>
+    </message>
+    <message>
+        <source>a sweep to a point takes no guide rail or guide surfaces</source>
+        <translation>протягування до точки не приймає напрямної або напрямних поверхонь</translation>
+    </message>
+    <message>
+        <source>a sweep to a point takes no taper or end scale: the point sizes the profile</source>
+        <translation>протягування до точки не приймає звуження або кінцевого масштабу: розмір профілю задає точка</translation>
+    </message>
+    <message>
         <source>a sweep under a non-uniform scale</source>
         <translation>Протягування з нерівномірним масштабуванням</translation>
     </message>
@@ -28474,6 +31756,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a swept disk under a non-uniform scale</source>
         <translation>Протягнутий диск із нерівномірним масштабуванням</translation>
+    </message>
+    <message>
+        <source>a swept surface without its section</source>
+        <translation>поверхня протягування без перерізу</translation>
     </message>
     <message>
         <source>a swinging follower needs its tip (the knife&apos;s point or the roller&apos;s center)</source>
@@ -28516,12 +31802,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Для симетрії потрібні два об’єкти й лінія</translation>
     </message>
     <message>
+        <source>a symmetry without its centres needs two arcs</source>
+        <translation>Для симетрії без центрів потрібні дві дуги</translation>
+    </message>
+    <message>
         <source>a system page claims %1 bytes from a file of %2</source>
         <translation>Системна сторінка потребує %1 байтів із файлу розміром %2</translation>
     </message>
     <message>
         <source>a system page past the end</source>
         <translation>Системна сторінка за кінцем даних</translation>
+    </message>
+    <message>
+        <source>a tab of an open profile is not translated yet</source>
+        <translation>язичок за незамкненим профілем ще не перетворюється</translation>
     </message>
     <message>
         <source>a table is laid out with its rows (tables::lay_out_table)</source>
@@ -28560,8 +31854,12 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Дотична дуга починається на кінці лінії, дуги або сплайна: p%1 не є кінцем %2</translation>
     </message>
     <message>
-        <source>a tangent distance needs a circle or arc and a line</source>
-        <translation>Для відстані до дотичної потрібні коло чи дуга й лінія</translation>
+        <source>a tangent chain that runs from the sketch&apos;s curves on into its 3D curves, which one MitCad path does not hold</source>
+        <translation>дотичний ланцюг, що йде від кривих ескіза далі до його 3D-кривих, чого одна траєкторія MitCad не вміщує</translation>
+    </message>
+    <message>
+        <source>a tangent end&apos;s point must lie on its support: the marked end point is off the face or plane; move the point onto it or take Perpendicular</source>
+        <translation>дотичний кінець має лежати на своїй опорі: позначена кінцева точка лежить поза гранню чи площиною; перенесіть точку на неї або виберіть перпендикулярність</translation>
     </message>
     <message>
         <source>a tangent goal at an end (0 or 1) of an open spline, finite</source>
@@ -28580,6 +31878,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Дотичність між %1 і %2: %3 (зазор між гранями %4 у положенні екземплярів, заданому у файлі після цього елемента, %5 наприкінці)</translation>
     </message>
     <message>
+        <source>a tangent or curvature %1 of a curve on a face goes on from a curve: give `curve`, not a point, which has no direction</source>
+        <translation>дотичний або %1 з кривиною кривої на грані продовжується від кривої: задайте `curve`, а не точку, яка не має напрямку</translation>
+    </message>
+    <message>
         <source>a tangent plane needs a cylindrical or conical face, not a %1 face</source>
         <translation>Для дотичної площини потрібна циліндрична або конічна грань; отримано %1</translation>
     </message>
@@ -28594,6 +31896,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a tape mark (%), which ends the program there</source>
         <translation>Позначка стрічки (%) завершує програму в цьому місці</translation>
+    </message>
+    <message>
+        <source>a taper edge is selected twice: each edge leans by one angle</source>
+        <translation>конічне ребро вибрано двічі: кожне ребро нахиляється на один кут</translation>
     </message>
     <message>
         <source>a taper on a surface extrusion of curves</source>
@@ -28688,6 +31994,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Шаблон задають ідентифікатором вбудованого шаблону або даними шаблону</translation>
     </message>
     <message>
+        <source>a template is saved to the &apos;user&apos; or the &apos;project&apos; library</source>
+        <translation>шаблон зберігається в бібліотеці &apos;user&apos; або &apos;project&apos;</translation>
+    </message>
+    <message>
         <source>a template needs a name</source>
         <translation>Шаблону потрібна назва</translation>
     </message>
@@ -28756,6 +32066,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Для текстового параметра немає мінімуму, максимуму чи кроку: вилучіть їх або спочатку задайте одиницю вимірювання</translation>
     </message>
     <message>
+        <source>a text runs along %1</source>
+        <translation>текст проходить уздовж %1</translation>
+    </message>
+    <message>
+        <source>a text runs along a piece of the path: move the text off it first</source>
+        <translation>текст проходить уздовж частини шляху: спочатку перенесіть текст з неї</translation>
+    </message>
+    <message>
         <source>a text stands on another frame plane, across the sketch plane</source>
         <translation>Текст лежить в іншій площині системи координат, що перетинає площину ескізу</translation>
     </message>
@@ -28776,8 +32094,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Текстурована полігональна сітка не має координат текстури: текстура проєктується за правилами MitCad</translation>
     </message>
     <message>
+        <source>a thin extrusion of a body face follows the face&apos;s boundary: no curves or edges beside it</source>
+        <translation>тонкостінне витягування грані тіла йде вздовж межі грані: без кривих чи ребер поруч</translation>
+    </message>
+    <message>
+        <source>a thin wall along several open chains is not translated yet</source>
+        <translation>тонка стінка вздовж кількох незамкнених ланцюгів ще не перетворюється</translation>
+    </message>
+    <message>
         <source>a thin wall curve: %1</source>
         <translation>Крива тонкої стінки: %1</translation>
+    </message>
+    <message>
+        <source>a thin wall whose profile starts with a spline is not translated yet</source>
+        <translation>тонка стінка, профіль якої починається зі сплайна, ще не перетворюється</translation>
     </message>
     <message>
         <source>a thread depth of %1</source>
@@ -28786,6 +32116,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a thread from where the tool is not known</source>
         <translation>Різьба з невідомим початковим положенням інструмента</translation>
+    </message>
+    <message>
+        <source>a thread of several starts is not made with rounded crests and roots</source>
+        <translation>багатозахідна різьба не виконується із заокругленими вершинами та западинами</translation>
     </message>
     <message>
         <source>a thread over the whole face has no offset</source>
@@ -28802,6 +32136,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a thread over the whole wall has no room to fade out: give it a depth</source>
         <translation>різьба на всю стінку не має місця для збігу: задайте їй глибину</translation>
+    </message>
+    <message>
+        <source>a thread with rounded crests and roots takes no extra clearance</source>
+        <translation>у різьби із заокругленими вершинами та западинами немає додаткового зазору</translation>
     </message>
     <message>
         <source>a thread with the spindle stopped</source>
@@ -28848,6 +32186,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Різьбова грань: %1</translation>
     </message>
     <message>
+        <source>a throated worm wheel&apos;s face width must be less than its worm&apos;s root diameter (%1 mm), got %2</source>
+        <translation>ширина вінця глобоїдного черв’ячного колеса має бути меншою за діаметр кола западин його черв’яка (%1 мм), отримано %2</translation>
+    </message>
+    <message>
         <source>a tilted part&apos;s foot is cut by its tilt: it takes no miter</source>
         <translation>Низ нахиленої деталі зрізається за її нахилом; зріз на вус не застосовується</translation>
     </message>
@@ -28882,6 +32224,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a tolerance of its geometry is not valid</source>
         <translation>допуск його геометрії некоректний</translation>
+    </message>
+    <message>
+        <source>a tool body</source>
+        <translation>тіло інструмента</translation>
     </message>
     <message>
         <source>a tool body cannot be grown by the clearance: %1</source>
@@ -28934,6 +32280,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a torus whose center is not in the plane</source>
         <translation>Центр тора не лежить у площині</translation>
+    </message>
+    <message>
+        <source>a torus without a tube radius</source>
+        <translation>тор без радіуса трубки</translation>
     </message>
     <message>
         <source>a torus&apos;s section angles are the wrong way round</source>
@@ -28990,6 +32340,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a trim by every curve of a sketch</source>
         <translation>Обрізання всіма кривими ескізу</translation>
+    </message>
+    <message>
+        <source>a trimmed curve without its basis</source>
+        <translation>обрізана крива без базової кривої</translation>
+    </message>
+    <message>
+        <source>a trimmed curve without parameters</source>
+        <translation>обрізана крива без параметрів</translation>
     </message>
     <message>
         <source>a trimmed mullion of class %1</source>
@@ -29064,8 +32422,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>значення нескінченне або невизначене</translation>
     </message>
     <message>
+        <source>a value kept as %1 by an earlier step</source>
+        <translation>значення, збережене як %1 на попередньому кроці</translation>
+    </message>
+    <message>
         <source>a value with units can only be raised to a simple fraction, not %1</source>
         <translation>Значення з одиницями вимірювання можна підносити лише до степеня у вигляді звичайного дробу; отримано %1</translation>
+    </message>
+    <message>
+        <source>a variable fillet with a start and end radius of zero needs a mid radius above zero</source>
+        <translation>змінне заокруглення з нульовим початковим і кінцевим радіусом потребує проміжного радіуса більшого за нуль</translation>
+    </message>
+    <message>
+        <source>a variable fillet&apos;s %1 must not be negative, got %2</source>
+        <translation>%1 змінного заокруглення не може бути від’ємним, отримано %2</translation>
     </message>
     <message>
         <source>a vector has no occurrence</source>
@@ -29080,6 +32450,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Версію задано з недійсним ідентифікатором коміту</translation>
     </message>
     <message>
+        <source>a vertex chamfer&apos;s distance must be a length greater than zero, got %1</source>
+        <translation>відстань фаски вершини має бути довжиною, більшою за нуль, отримано %1</translation>
+    </message>
+    <message>
         <source>a vertex found again after a change in %1</source>
         <translation>вершину знову знайдено після зміни в %1</translation>
     </message>
@@ -29092,12 +32466,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Вершина є точкою і не приймає поле &quot;at&quot;</translation>
     </message>
     <message>
+        <source>a vertex is listed twice</source>
+        <translation>вершину вказано двічі</translation>
+    </message>
+    <message>
         <source>a vertex is not a finite point</source>
         <translation>Вершина має бути точкою зі скінченними координатами</translation>
     </message>
     <message>
         <source>a vertex name like &quot;V%1&quot;</source>
         <translation>Назва вершини на зразок &quot;V%1&quot;</translation>
+    </message>
+    <message>
+        <source>a vertex of a chamfer has either `distance` or `distances`</source>
+        <translation>вершина фаски має або `distance`, або `distances`</translation>
     </message>
     <message>
         <source>a vertex of the mesh is not a finite point</source>
@@ -29124,6 +32506,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Для осі через вершину, допоміжну точку чи початок координат потрібна площина або плоска грань</translation>
     </message>
     <message>
+        <source>a view is oriented in its component only when it shows one occurrence: choose the occurrence to show, or orient it in the assembly</source>
+        <translation>вигляд орієнтується у своєму компоненті, лише коли показує один екземпляр компонента: виберіть екземпляр для показу або орієнтуйте вигляд відносно складання</translation>
+    </message>
+    <message>
+        <source>a view of a linked design&apos;s drawing takes its views and annotations in its own drawing: open it with Edit in Source Drawing</source>
+        <translation>вигляд креслення пов’язаної моделі має свої вигляди й анотації у власному кресленні: відкрийте його командою «Редагувати у вихідному кресленні»</translation>
+    </message>
+    <message>
+        <source>a view to copy is not on this sheet</source>
+        <translation>вигляду для копіювання немає на цьому аркуші</translation>
+    </message>
+    <message>
         <source>a view&apos;s direction and its up direction must not be parallel</source>
         <translation>Напрям вигляду й напрям угору не мають бути паралельними</translation>
     </message>
@@ -29138,6 +32532,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a volume kept as %1 by an earlier step</source>
         <translation>Об’єм збережено як %1 на попередньому кроці</translation>
+    </message>
+    <message>
+        <source>a volume of %1 where the copies make %2 (the body %3 before the copies, the features changed it by %4, their added material %5 and removed %6)</source>
+        <translation>об’єм %1 там, де копії дають %2 (тіло %3 до копій, операції змінили його на %4, їхній доданий матеріал %5 і вилучений %6)</translation>
+    </message>
+    <message>
+        <source>a volume of %1 where the copies make %2 (the body before the copies, the features changed it by %3, their added material %4 and removed %5)</source>
+        <translation>об’єм %1 там, де копії дають %2 (тіло до копій, операції змінили його на %3, їхній доданий матеріал %4 і вилучений %5)</translation>
     </message>
     <message>
         <source>a wall cannot run on towards the other wall</source>
@@ -29200,6 +32602,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Ширина типу %1 (не розпізнано)</translation>
     </message>
     <message>
+        <source>a width mate between other faces than planes is not mapped</source>
+        <translation>спряження ширини між гранями, що не є площинами, не має відповідника</translation>
+    </message>
+    <message>
         <source>a width was not decoded</source>
         <translation>Ширину не розпізнано</translation>
     </message>
@@ -29218,6 +32624,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>a worm drive takes no helix angle: its lead angle slopes the teeth</source>
         <translation>черв’ячна передача не приймає кута нахилу зубців: зубці нахиляє кут підйому витка</translation>
+    </message>
+    <message>
+        <source>a worm makes a throated wheel only when it makes its wheel</source>
+        <translation>черв’як створює глобоїдне колесо лише тоді, коли створює своє колесо</translation>
     </message>
     <message>
         <source>a wrapped extrusion goes a distance, without a taper</source>
@@ -29268,8 +32678,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Навколо кривої, яка не є прямою</translation>
     </message>
     <message>
+        <source>about the place of its point (the point itself was not found)</source>
+        <translation>відносно місця його точки (саму точку не знайдено)</translation>
+    </message>
+    <message>
         <source>accept_deviations: %1 is not all, none or indices</source>
         <translation>accept_deviations: для %1 очікується all, none або індекси</translation>
+    </message>
+    <message>
+        <source>access was denied for more than %1 seconds: another program, such as a sync client or a virus scanner, may hold the file open, or its permissions may not allow writing it (%2)</source>
+        <translation>доступ було заборонено понад %1 с: інша програма, наприклад клієнт синхронізації чи антивірус, може тримати файл відкритим, або права доступу до нього можуть не дозволяти запис (%2)</translation>
+    </message>
+    <message>
+        <source>access was denied for more than %1 seconds: another program, such as a sync client or a virus scanner, may hold the file open, or the folder&apos;s permissions may not allow replacing it (%2)</source>
+        <translation>доступ було заборонено понад %1 с: інша програма, наприклад клієнт синхронізації чи антивірус, може тримати файл відкритим, або права доступу до папки можуть не дозволяти його замінити (%2)</translation>
+    </message>
+    <message>
+        <source>access was denied for more than %1 seconds: the folder may not allow new files in it (%2)</source>
+        <translation>доступ було заборонено понад %1 с: папка може не дозволяти створювати в ній нові файли (%2)</translation>
     </message>
     <message>
         <source>across the flutes</source>
@@ -29294,6 +32720,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>add_feature takes either after or index, not both</source>
         <translation>Для add_feature задають або after, або index</translation>
+    </message>
+    <message>
+        <source>add_missing_balloons is given alone: nothing else changes with it</source>
+        <translation>add_missing_balloons задається окремо: разом із ним нічого іншого не змінюється</translation>
     </message>
     <message>
         <source>added as a user parameter: no feature of this design owns it</source>
@@ -29392,8 +32822,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Уздовж гофр</translation>
     </message>
     <message>
+        <source>along the height</source>
+        <translation>уздовж висоти</translation>
+    </message>
+    <message>
         <source>along the slanted last riser of the run arriving at it</source>
         <translation>Уздовж похилого останнього підсхідця маршу, що доходить сюди</translation>
+    </message>
+    <message>
+        <source>along the width</source>
+        <translation>уздовж ширини</translation>
+    </message>
+    <message>
+        <source>already made by an earlier item: its edges are gone, their material too</source>
+        <translation>уже створено попереднім елементом: її ребер уже немає, як і їхнього матеріалу</translation>
     </message>
     <message>
         <source>already named</source>
@@ -29414,10 +32856,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>an IPv6 address needs its closing ]</source>
         <translation>Для адреси IPv6 потрібна завершальна дужка ]</translation>
-    </message>
-    <message>
-        <source>an ISO 7-1 taper pipe thread cannot be modeled: Mitcad cuts the 60-degree and the trapezoidal profiles; make it cosmetic</source>
-        <translation>Конічну трубну різьбу ISO 7-1 не можна змоделювати: Mitcad нарізає профілі з кутом 60° і трапецеїдальні профілі; задайте умовне позначення різьби</translation>
     </message>
     <message>
         <source>an Identifier of %1</source>
@@ -29454,6 +32892,46 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>an On Face relation&apos;s source is a face of a body, not a point or a curve</source>
         <translation>Джерело зв’язку «На грані» має бути гранню тіла, а не точкою чи кривою</translation>
+    </message>
+    <message>
+        <source>an SP-curve on a blend the reader cannot evaluate</source>
+        <translation>SP-curve на заокругленні, яке неможливо обчислити</translation>
+    </message>
+    <message>
+        <source>an SP-curve on a plane without its frame</source>
+        <translation>SP-curve на площині без системи координат</translation>
+    </message>
+    <message>
+        <source>an SP-curve on a spun surface the reader cannot evaluate</source>
+        <translation>SP-curve на поверхні обертання, яку неможливо обчислити</translation>
+    </message>
+    <message>
+        <source>an SP-curve on a surface the reader cannot evaluate</source>
+        <translation>SP-curve на поверхні, яку неможливо обчислити</translation>
+    </message>
+    <message>
+        <source>an SP-curve on a swept surface the reader cannot evaluate</source>
+        <translation>SP-curve на поверхні протягування, яку неможливо обчислити</translation>
+    </message>
+    <message>
+        <source>an SP-curve on an offset surface the reader cannot evaluate</source>
+        <translation>SP-curve на зміщеній поверхні, яку неможливо обчислити</translation>
+    </message>
+    <message>
+        <source>an SP-curve whose curve is not in 2D</source>
+        <translation>SP-curve, крива якої не в 2D</translation>
+    </message>
+    <message>
+        <source>an SP-curve without its curve</source>
+        <translation>SP-curve без кривої</translation>
+    </message>
+    <message>
+        <source>an SP-curve without its surface</source>
+        <translation>SP-curve без поверхні</translation>
+    </message>
+    <message>
+        <source>an SP-curve&apos;s surface is missing</source>
+        <translation>відсутня поверхня SP-curve</translation>
     </message>
     <message>
         <source>an SVG image has no PDF form here</source>
@@ -29552,6 +33030,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Для кута потрібні дві лінії</translation>
     </message>
     <message>
+        <source>an angle of zero between its sides is not mapped</source>
+        <translation>нульовий кут між сторонами не має відповідника</translation>
+    </message>
+    <message>
         <source>an angle row takes planes and axes, not a %1</source>
         <translation>Рядок кута приймає площини й осі; отримано %1</translation>
     </message>
@@ -29562,6 +33044,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>an angle&apos;s limits must be between 0 and 180 degrees</source>
         <translation>межі кута мають бути в діапазоні від 0 до 180 градусів</translation>
+    </message>
+    <message>
+        <source>an angled section&apos;s legs meet at an angle</source>
+        <translation>ділянки ламаного розрізу сходяться під кутом</translation>
+    </message>
+    <message>
+        <source>an angled section&apos;s line has two legs: three corners</source>
+        <translation>лінія ламаного розрізу має дві ділянки: три кути</translation>
     </message>
     <message>
         <source>an animation has at most %1 frames, not %2</source>
@@ -29592,8 +33082,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Анотація %1 уже існує</translation>
     </message>
     <message>
+        <source>an annotation or a line drawn in a view needs its view: copy them together to paste it into another drawing</source>
+        <translation>примітка або лінія, намальована у вигляді, потребує свого вигляду: скопіюйте їх разом, щоб вставити в інше креслення</translation>
+    </message>
+    <message>
+        <source>an annotation or a line drawn in a view needs its view: copy them together, or paste it onto its view&apos;s sheet</source>
+        <translation>анотація або лінія, накреслена у вигляді, потребує свого вигляду: скопіюйте їх разом або вставте її на аркуш її вигляду</translation>
+    </message>
+    <message>
         <source>an annotation text height is %1 to %2 mm, got %3</source>
         <translation>Висота тексту анотації має бути від %1 до %2 mm, отримано %3</translation>
+    </message>
+    <message>
+        <source>an annotation&apos;s pick: %1</source>
+        <translation>вибір примітки: %1</translation>
     </message>
     <message>
         <source>an answer in a message that is not one</source>
@@ -29824,6 +33326,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Масив без кількості елементів</translation>
     </message>
     <message>
+        <source>an arrow&apos;s move is a number of millimetres</source>
+        <translation>зсув стрілки — це число в міліметрах</translation>
+    </message>
+    <message>
         <source>an as-built joint connects occurrences: a and b are empty</source>
         <translation>«З’єднання на місці» з’єднує екземпляри: a і b порожні</translation>
     </message>
@@ -29928,6 +33434,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Ребро спрямоване по вертикалі</translation>
     </message>
     <message>
+        <source>an edge band goes on the panel&apos;s edges along its width or its height</source>
+        <translation>крайка йде на кромки панелі вздовж її ширини або висоти</translation>
+    </message>
+    <message>
+        <source>an edge band is more than 0 and at most 10 mm thick</source>
+        <translation>крайка має товщину більше 0 і щонайбільше 10 mm</translation>
+    </message>
+    <message>
+        <source>an edge beside an inside corner is too short for the router bit&apos;s bearing</source>
+        <translation>ребро біля внутрішнього кута закоротке для підшипника фрези</translation>
+    </message>
+    <message>
         <source>an edge between %1 faces, its own name on no single edge</source>
         <translation>Ребро між гранями (кількість: %1), його назва не відповідає жодному окремому ребру</translation>
     </message>
@@ -29940,8 +33458,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Ребро між двома незчитаними поверхнями</translation>
     </message>
     <message>
+        <source>an edge break symbol needs its type of edge</source>
+        <translation>символ стану ребра потребує типу ребра</translation>
+    </message>
+    <message>
+        <source>an edge break symbol&apos;s limits are not 0 and at most %1 either way</source>
+        <translation>межі символу стану ребра не дорівнюють 0 і становлять щонайбільше %1 в обидва боки</translation>
+    </message>
+    <message>
         <source>an edge could not be built</source>
         <translation>не вдалося побудувати ребро</translation>
+    </message>
+    <message>
+        <source>an edge does not bound a face</source>
+        <translation>ребро не обмежує грань</translation>
     </message>
     <message>
         <source>an edge does not end a cylindrical face: %1</source>
@@ -29962,6 +33492,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>an edge extension takes one or two straight edges</source>
         <translation>Для продовження ребра потрібні одне або два прямі ребра</translation>
+    </message>
+    <message>
+        <source>an edge flange on a sheet no contour base flange read made is not translated yet</source>
+        <translation>відгин по ребру на листі, не створеному жодним прочитаним контурним базовим відгином, ще не перетворюється</translation>
     </message>
     <message>
         <source>an edge found again after a change in %1</source>
@@ -29996,6 +33530,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>ребро не має довжини</translation>
     </message>
     <message>
+        <source>an edge is gone: its faces are on the body but no longer meet</source>
+        <translation>ребра більше немає: його грані є на тілі, але більше не перетинаються</translation>
+    </message>
+    <message>
+        <source>an edge is gone: the two faces it ran between no longer meet</source>
+        <translation>ребра більше немає: дві грані, між якими воно проходило, більше не перетинаються</translation>
+    </message>
+    <message>
         <source>an edge is in two edge sets</source>
         <translation>Ребро належить двом наборам ребер</translation>
     </message>
@@ -30006,6 +33548,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>an edge is neither straight nor circular (%1)</source>
         <translation>Ребро не є ні прямим, ні круговим (%1)</translation>
+    </message>
+    <message>
+        <source>an edge is not one of the edges the thin walls follow</source>
+        <translation>ребро не є одним із ребер, за якими йдуть тонкі стінки</translation>
     </message>
     <message>
         <source>an edge is not round (a %1): %2</source>
@@ -30040,6 +33586,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Назва відповідає %1 ребрам; виберіть одне за допомогою #k</translation>
     </message>
     <message>
+        <source>an edge names several edges; name one with #k</source>
+        <translation>ребро називає кілька ребер; назвіть одне через #k</translation>
+    </message>
+    <message>
         <source>an edge no longer exists after %1</source>
         <translation>після %1 ребра більше немає</translation>
     </message>
@@ -30068,8 +33618,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>ребро його %1 не знайдено</translation>
     </message>
     <message>
+        <source>an edge of its edge extension is no longer straight</source>
+        <translation>ребро його продовження ребра більше не пряме</translation>
+    </message>
+    <message>
         <source>an edge of no length</source>
         <translation>Ребро нульової довжини</translation>
+    </message>
+    <message>
+        <source>an edge of the face laid flat is a curve the drawing cannot write</source>
+        <translation>ребро розгорнутої грані є кривою, яку креслення не може записати</translation>
     </message>
     <message>
         <source>an edge of the hole&apos;s position is at right angles to the face</source>
@@ -30116,6 +33674,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Напрям ребра протилежний напряму його B-сплайна</translation>
     </message>
     <message>
+        <source>an edge runs against its curve&apos;s sense</source>
+        <translation>ребро йде проти напрямку своєї кривої</translation>
+    </message>
+    <message>
         <source>an edge set without its radius</source>
         <translation>Набір ребер без заданого радіуса</translation>
     </message>
@@ -30126,6 +33688,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>an edge was not found in the replay</source>
         <translation>Не знайдено ребро під час відтворення</translation>
+    </message>
+    <message>
+        <source>an edge without a curve</source>
+        <translation>ребро без кривої</translation>
+    </message>
+    <message>
+        <source>an edge without fins</source>
+        <translation>ребро без напівребер</translation>
     </message>
     <message>
         <source>an edge without its next</source>
@@ -30140,12 +33710,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Для ребра не задано двох сторін</translation>
     </message>
     <message>
+        <source>an edge without vertices on an unknown curve</source>
+        <translation>ребро без вершин на невідомій кривій</translation>
+    </message>
+    <message>
+        <source>an edge&apos;s curve is missing</source>
+        <translation>відсутня крива ребра</translation>
+    </message>
+    <message>
+        <source>an edge&apos;s curve: %1</source>
+        <translation>крива ребра: %1</translation>
+    </message>
+    <message>
         <source>an edge&apos;s knot interval is not positive</source>
         <translation>Інтервал між вузлами ребра має бути додатним</translation>
     </message>
     <message>
         <source>an edge&apos;s line style names its body</source>
         <translation>Для стилю лінії ребра потрібно вказати його тіло</translation>
+    </message>
+    <message>
+        <source>an edge: %1</source>
+        <translation>ребро: %1</translation>
     </message>
     <message>
         <source>an edge: %1 is not a panel&apos;s boundary</source>
@@ -30158,6 +33744,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>an edge: a curved face is converted on its own; bend and rip edges join flat faces only</source>
         <translation>Ребро: криволінійну грань перетворено окремо; ребра згину й розрізу з’єднують лише плоскі грані</translation>
+    </message>
+    <message>
+        <source>an edge: a width extent on a flange whose corners keep a gap of their own (MitCad&apos;s corner gap covers each edge whole)</source>
+        <translation>ребро: протяжність за шириною на фланці, кути якого мають власний зазор (зазор у куті MitCad охоплює кожне ребро цілком)</translation>
     </message>
     <message>
         <source>an edge: faces laid flat by triangulation are converted on their own; bend and rip edges join flat faces only</source>
@@ -30208,6 +33798,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Ребро: параметри [%1, %2] виходять за межі діапазону кривої [%3, %4]</translation>
     </message>
     <message>
+        <source>an edit gives a new text, images to attach or images to remove</source>
+        <translation>редагування задає новий текст, зображення для долучення або зображення для вилучення</translation>
+    </message>
+    <message>
         <source>an edit in place names the sketch and the instance</source>
         <translation>Для редагування на місці вкажіть ескіз і його екземпляр</translation>
     </message>
@@ -30250,6 +33844,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>an ellipse without its end parameters</source>
         <translation>Еліпс без кінцевих параметрів</translation>
+    </message>
+    <message>
+        <source>an ellipse without its radii</source>
+        <translation>еліпс без радіусів</translation>
     </message>
     <message>
         <source>an ellipse without size</source>
@@ -30368,8 +33966,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Заглиблення торцевої кришки задають або довжиною, або відношенням</translation>
     </message>
     <message>
+        <source>an end condition is either Position or Tangent</source>
+        <translation>кінцева умова — це Положення або Дотичність</translation>
+    </message>
+    <message>
+        <source>an end condition is given for a point that is not an end of the path</source>
+        <translation>кінцеву умову задано для точки, що не є кінцем шляху</translation>
+    </message>
+    <message>
         <source>an end cut along the wall</source>
         <translation>Зріз торця вздовж стіни</translation>
+    </message>
+    <message>
+        <source>an end direction %1 has no length</source>
+        <translation>кінцевий напрям %1 не має довжини</translation>
+    </message>
+    <message>
+        <source>an end of %1 at (%2, %3, %4) is within the join tolerance (%5 mm) of ends that are apart</source>
+        <translation>кінець %1 у (%2, %3, %4) лежить у межах допуску з’єднання (%5 mm) від кінців, які розташовані окремо</translation>
     </message>
     <message>
         <source>an end of a thread has a fade or an undercut, not both</source>
@@ -30394,6 +34008,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>an end of its stored body has two faces apart</source>
         <translation>На торці збереженого тіла є дві розділені грані</translation>
+    </message>
+    <message>
+        <source>an end of the path is given two end conditions</source>
+        <translation>кінцю шляху задано дві кінцеві умови</translation>
     </message>
     <message>
         <source>an end point was not read</source>
@@ -30516,10 +34134,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Витягування вздовж напряму починається від площини ескізу або зі зміщенням від неї</translation>
     </message>
     <message>
-        <source>an extrusion of a body face has no thin walls, surface, curves or wrap</source>
-        <translation>Витягування грані тіла не підтримує тонких стінок, поверхні, кривих чи обгортання</translation>
-    </message>
-    <message>
         <source>an extrusion of a body face starts at the face or offset from it</source>
         <translation>Витягування грані тіла починається від грані або зі зміщенням від неї</translation>
     </message>
@@ -30602,6 +34216,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>an import replaced this body with the body its file stores and the sheet-domain adapter could not re-derive its material</source>
         <translation>імпорт замінив це тіло тілом, збереженим у його файлі, й адаптер листової деталі не зміг відновити відомості про матеріал</translation>
+    </message>
+    <message>
+        <source>an imported body after other bodies is not translated yet</source>
+        <translation>імпортоване тіло після інших тіл ще не перетворюється</translation>
     </message>
     <message>
         <source>an imported body that already matches them</source>
@@ -30692,6 +34310,30 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Криві перетину задають лише як {&quot;feature&quot;: &quot;F5&quot;}</translation>
     </message>
     <message>
+        <source>an intersection of fewer than two distinct points</source>
+        <translation>перетин із менш ніж двома різними точками</translation>
+    </message>
+    <message>
+        <source>an intersection of fewer than two points</source>
+        <translation>перетин із менш ніж двома точками</translation>
+    </message>
+    <message>
+        <source>an intersection without its chart</source>
+        <translation>перетин без карти точок</translation>
+    </message>
+    <message>
+        <source>an invalid B-curve</source>
+        <translation>недійсна B-curve</translation>
+    </message>
+    <message>
+        <source>an invalid B-surface</source>
+        <translation>недійсна B-surface</translation>
+    </message>
+    <message>
+        <source>an invalid SP-curve</source>
+        <translation>недійсна SP-curve</translation>
+    </message>
+    <message>
         <source>an isoparametric curve needs a face of a body</source>
         <translation>Для ізопараметричної кривої потрібна грань тіла</translation>
     </message>
@@ -30702,6 +34344,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>an item of the pack has no kind</source>
         <translation>елемент пакета не має виду</translation>
+    </message>
+    <message>
+        <source>an item set aside is fused into the sheet with no trace of the hole it is mounted in: the sheet and the Flat Pattern keep its bore, which may be smaller; cut the mounting hole there with a Hole of its diameter</source>
+        <translation>відкладений елемент злито з листом без сліду отвору, у якому його змонтовано: лист і Розгортка зберігають його отвір, який може бути меншим; виріжте там монтажний отвір Отвором його діаметра</translation>
+    </message>
+    <message>
+        <source>an item to copy is not on this sheet</source>
+        <translation>елемента для копіювання немає на цьому аркуші</translation>
     </message>
     <message>
         <source>an object</source>
@@ -30764,8 +34414,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Криву обчислює зміщення, тому обмеження недоступні: спочатку звільніть зміщення</translation>
     </message>
     <message>
+        <source>an offset curve has no part left at the offset&apos;s distance</source>
+        <translation>у кривої зміщення не лишається жодної частини на відстані зміщення</translation>
+    </message>
+    <message>
         <source>an offset curve is gone</source>
         <translation>Зміщеної кривої більше немає</translation>
+    </message>
+    <message>
+        <source>an offset curve is gone at the offset&apos;s distance</source>
+        <translation>крива зміщення зникла на відстані зміщення</translation>
     </message>
     <message>
         <source>an offset curve was changed; offset again</source>
@@ -30778,6 +34436,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>an offset does not exist</source>
         <translation>Зміщення не існує</translation>
+    </message>
+    <message>
+        <source>an offset follows a piece of the path: delete or free the offset first</source>
+        <translation>зміщення слідує за частиною шляху: спочатку видаліть або звільніть зміщення</translation>
     </message>
     <message>
         <source>an offset is left out of the sketch</source>
@@ -30816,8 +34478,40 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Зміщення кривих (кількість: %1): %2</translation>
     </message>
     <message>
+        <source>an offset of a spline, an ellipse or a conic (MitCad offsets such a curve by a spline it computes itself, not the curve the design has)</source>
+        <translation>зміщення сплайна, еліпса або конічного перерізу (MitCad зміщує таку криву сплайном, який обчислює сам, а не кривою, наявною в моделі)</translation>
+    </message>
+    <message>
+        <source>an offset of curves other than lines and arcs, or of a circle with other curves</source>
+        <translation>зміщення кривих, відмінних від ліній і дуг, або кола разом з іншими кривими</translation>
+    </message>
+    <message>
+        <source>an offset outline the sketch does not have</source>
+        <translation>зміщений контур, якого немає в ескізі</translation>
+    </message>
+    <message>
         <source>an offset runs to one side only: it has no second distance or direction</source>
         <translation>зміщення йде лише в один бік: у нього немає другої відстані чи напрямку</translation>
+    </message>
+    <message>
+        <source>an offset section has legs along its line at two depths at least</source>
+        <translation>східчастий розріз має ділянки вздовж своєї лінії щонайменше на двох глибинах</translation>
+    </message>
+    <message>
+        <source>an offset section has legs along its line at two depths at least, joined across it</source>
+        <translation>східчастий розріз має ділянки вздовж своєї лінії щонайменше на двох глибинах, з’єднані впоперек</translation>
+    </message>
+    <message>
+        <source>an offset section&apos;s legs along its line all run one way</source>
+        <translation>усі ділянки східчастого розрізу вздовж його лінії йдуть в один бік</translation>
+    </message>
+    <message>
+        <source>an offset section&apos;s legs along its line follow one another</source>
+        <translation>ділянки східчастого розрізу вздовж його лінії йдуть одна за одною</translation>
+    </message>
+    <message>
+        <source>an offset section&apos;s legs run along its line or across it</source>
+        <translation>ділянки східчастого розрізу йдуть уздовж його лінії або впоперек</translation>
     </message>
     <message>
         <source>an offset surface</source>
@@ -30828,8 +34522,36 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Для зміщеної поверхні потрібне тіло або грані</translation>
     </message>
     <message>
+        <source>an offset surface without its basis</source>
+        <translation>зміщена поверхня без базової</translation>
+    </message>
+    <message>
+        <source>an offset that does not read</source>
+        <translation>зміщення, яке не вдається прочитати</translation>
+    </message>
+    <message>
+        <source>an offset that does not read: %1</source>
+        <translation>зміщення, яке не вдається прочитати: %1</translation>
+    </message>
+    <message>
         <source>an offset was not made again</source>
         <translation>Не вдалося повторити зміщення</translation>
+    </message>
+    <message>
+        <source>an offset whose corner arcs come and go with its distance</source>
+        <translation>зміщення, дуги кутів якого з’являються й зникають зі зміною відстані</translation>
+    </message>
+    <message>
+        <source>an offset whose curves do not lie at its distance from their sources</source>
+        <translation>зміщення, криві якого лежать не на відстані зміщення від своїх джерел</translation>
+    </message>
+    <message>
+        <source>an offset whose curves do not run end to end</source>
+        <translation>зміщення, криві якого не з’єднуються кінець у кінець</translation>
+    </message>
+    <message>
+        <source>an offset with which the sketch&apos;s relations do not solve as MitCad&apos;s offset</source>
+        <translation>зміщення, із яким зв’язки ескізу не розв’язуються так, як зміщення MitCad</translation>
     </message>
     <message>
         <source>an offset: a corner arc is gone</source>
@@ -30846,6 +34568,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>an open curve</source>
         <translation>Незамкнена крива</translation>
+    </message>
+    <message>
+        <source>an open edge is picked as one edge of its surface: pick it again</source>
+        <translation>відкрите ребро вибирають як одне ребро його поверхні: виберіть його ще раз</translation>
+    </message>
+    <message>
+        <source>an open edge is picked by its opening and one point on it: %1</source>
+        <translation>відкрите ребро вибирають за його отвором і однією точкою на ньому: %1</translation>
+    </message>
+    <message>
+        <source>an open edge is picked by one point on it, &quot;at&quot;: [[x, y, z]]</source>
+        <translation>відкрите ребро вибирають однією точкою на ньому, «at»: [[x, y, z]]</translation>
     </message>
     <message>
         <source>an open edge on a surface not read</source>
@@ -30948,6 +34682,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>B-сплайн без затиснутих вузлів на кінцях: його кінці можуть не збігатися із сусідніми кривими</translation>
     </message>
     <message>
+        <source>an undercut&apos;s limits are less than 0</source>
+        <translation>межі проточки менші за 0</translation>
+    </message>
+    <message>
+        <source>an undercut&apos;s upper limit goes with a lower limit less than it</source>
+        <translation>верхня межа проточки має супроводжуватися нижньою межею, меншою за неї</translation>
+    </message>
+    <message>
         <source>an unknown CONNACK return code</source>
         <translation>Невідомий код повернення CONNACK</translation>
     </message>
@@ -31016,6 +34758,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Опорна грань не є однією з двох різних граней ребра</translation>
     </message>
     <message>
+        <source>and others</source>
+        <translation>та інші</translation>
+    </message>
+    <message>
         <source>angle is for angle rows and inserts with lock_rotation</source>
         <translation>Поле angle застосовується до рядків кута та вставок із lock_rotation</translation>
     </message>
@@ -31034,6 +34780,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>annotation %1 is drawn from its picks: it has no points or pen</source>
         <translation>Анотація %1 будується за вибраними об’єктами й не має точок чи пера</translation>
+    </message>
+    <message>
+        <source>annotation %1 is not on the sheet</source>
+        <translation>анотації %1 немає на аркуші</translation>
     </message>
     <message>
         <source>annotation %1 on view %2</source>
@@ -31068,12 +34818,44 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>видалені анотації: %1</translation>
     </message>
     <message>
+        <source>another body of the component already has this name</source>
+        <translation>інше тіло компонента вже має цю назву</translation>
+    </message>
+    <message>
         <source>another body or operation</source>
         <translation>Інше тіло або операція</translation>
     </message>
     <message>
+        <source>another component already has the name the formula gives</source>
+        <translation>інший компонент уже має назву, яку дає формула</translation>
+    </message>
+    <message>
+        <source>another curve meets the path at a joint: Convert to Curve takes a path whose joints only its own pieces use</source>
+        <translation>інша крива сходиться зі шляхом у стику: «Перетворити на криву» приймає шлях, стики якого використовують лише його власні частини</translation>
+    </message>
+    <message>
+        <source>another curve uses a point of the path</source>
+        <translation>інша крива використовує точку шляху</translation>
+    </message>
+    <message>
         <source>another history</source>
         <translation>Інша історія</translation>
+    </message>
+    <message>
+        <source>another program held the file open for more than %1 seconds (%2)</source>
+        <translation>інша програма тримала файл відкритим понад %1 с (%2)</translation>
+    </message>
+    <message>
+        <source>another of its kind has the same size: their edges are not told apart</source>
+        <translation>інша така сама операція має той самий розмір: їхні ребра не розрізнити</translation>
+    </message>
+    <message>
+        <source>another reference</source>
+        <translation>інше посилання</translation>
+    </message>
+    <message>
+        <source>another release of this design has that name</source>
+        <translation>інший випуск цієї моделі має таку назву</translation>
     </message>
     <message>
         <source>another style changes the shape of the box&apos;s blank: make the box again</source>
@@ -31082,6 +34864,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>appearance %1 of this design is now %2: the library has an appearance %3</source>
         <translation>Зовнішній вигляд %1 цієї моделі перейменовано на %2: у бібліотеці вже є зовнішній вигляд %3</translation>
+    </message>
+    <message>
+        <source>appearance %1: not on a body</source>
+        <translation>зовнішній вигляд %1: не на тілі</translation>
+    </message>
+    <message>
+        <source>appearance %1: not on body %2</source>
+        <translation>зовнішній вигляд %1: не на тілі %2</translation>
     </message>
     <message>
         <source>appearance must be &quot;replace&quot; or &quot;keep&quot;, got &quot;%1&quot;</source>
@@ -31208,6 +34998,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>як збережено</translation>
     </message>
     <message>
+        <source>assembly_positions[%1] (%2, id %3): listed more than once</source>
+        <translation>assembly_positions[%1] (%2, id %3): указано більше одного разу</translation>
+    </message>
+    <message>
         <source>assembly_projections[%1]: no entities</source>
         <translation>assembly_projections[%1]: немає сутностей</translation>
     </message>
@@ -31234,6 +35028,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>at most %1</source>
         <translation>щонайбільше %1</translation>
+    </message>
+    <message>
+        <source>at most %1 part numbers are given at once</source>
+        <translation>за раз надається не більше %1 номерів деталей</translation>
     </message>
     <message>
         <source>at the end</source>
@@ -31480,12 +35278,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>таблиця згинів</translation>
     </message>
     <message>
-        <source>bend_relief.type, corner_relief.type: the rule&apos;s relief shapes are not decoded</source>
-        <translation>bend_relief.type, corner_relief.type: форми розвантажувальних вирізів із правила не розпізнано</translation>
+        <source>bend_relief.type: the rule&apos;s %1 bend relief is cut as a rectangular one</source>
+        <translation>bend_relief.type: розвантажувальний виріз згину %1 з правила вирізається прямокутним</translation>
     </message>
     <message>
         <source>bend_relief.type: the style&apos;s relief shapes (enumerations of record 6bc0d610) are not decoded</source>
         <translation>bend_relief.type: форми розвантажувальних вирізів зі стилю (значення переліку в записі 6bc0d610) не розпізнано</translation>
+    </message>
+    <message>
+        <source>bend_relief.width: not found in the rule; the thickness is taken</source>
+        <translation>bend_relief.width: не знайдено в правилі; береться товщина</translation>
+    </message>
+    <message>
+        <source>beside the assembly</source>
+        <translation>поруч зі складанням</translation>
+    </message>
+    <message>
+        <source>beside the design</source>
+        <translation>поруч із дизайном</translation>
     </message>
     <message>
         <source>between a circle and itself</source>
@@ -31636,12 +35446,36 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>тіл перетворено</translation>
     </message>
     <message>
+        <source>bodies could not be put together: %1</source>
+        <translation>не вдалося зібрати тіла разом: %1</translation>
+    </message>
+    <message>
+        <source>bodies cut from another design, which the file does not hold, and pasted here: the pasted bodies as the file stores them (none of this design&apos;s parameters drives them)</source>
+        <translation>тіла, вирізані з іншого проєкту, якого файл не містить, і вставлені сюди: вставлені тіла такими, якими їх зберігає файл (жоден параметр цього проєкту ними не керує)</translation>
+    </message>
+    <message>
         <source>bodies deleted: %1</source>
         <translation>видалені тіла: %1</translation>
     </message>
     <message>
+        <source>bodies derived from another design in a version of it that is not at hand (its file found is another version): its bodies as the file stores them (none of this design&apos;s parameters drives them)</source>
+        <translation>тіла, похідні від іншого проєкту в його версії, якої немає (знайдений файл — інша версія): його тіла такі, як їх зберігає файл (жоден параметр цього проєкту ними не керує)</translation>
+    </message>
+    <message>
+        <source>bodies derived from another design, which the file does not hold: its bodies as the file stores them (none of this design&apos;s parameters drives them)</source>
+        <translation>Тіла похідні від іншої моделі, якої немає у файлі: її тіла такими, як їх зберігає файл (жоден параметр цієї моделі ними не керує)</translation>
+    </message>
+    <message>
         <source>bodies derived from another design, which the file does not hold: static in the source too, its stored bodies stand in</source>
         <translation>Тіла похідні від іншої моделі, якої немає у файлі: вони статичні й у джерелі, замість них використано збережені тіла</translation>
+    </message>
+    <message>
+        <source>bodies derived from another design, whose file found is of another version than the one the design used: its bodies as the file stores them (none of this design&apos;s parameters drives them)</source>
+        <translation>тіла, похідні від іншої моделі, знайдений файл якої має іншу версію, ніж ту, що використала модель: її тіла такі, як їх зберігає файл (жоден параметр цієї моделі ними не керує)</translation>
+    </message>
+    <message>
+        <source>bodies derived from another design, whose file was not found among the references: its bodies as the file stores them (none of this design&apos;s parameters drives them)</source>
+        <translation>Тіла похідні від іншої моделі, файл якої не знайдено серед посилань: її тіла такими, як їх зберігає файл (жоден параметр цієї моделі ними не керує)</translation>
     </message>
     <message>
         <source>bodies from boundaries</source>
@@ -31664,8 +35498,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Поле bodies задає тіла, ребра яких вимірюються; зараз воно порожнє</translation>
     </message>
     <message>
+        <source>bodies not shown</source>
+        <translation>тіла не показано</translation>
+    </message>
+    <message>
         <source>bodies of other components</source>
         <translation>тіла інших компонентів</translation>
+    </message>
+    <message>
+        <source>bodies stored</source>
+        <translation>збережені тіла</translation>
     </message>
     <message>
         <source>bodies whose geometry changed: %1</source>
@@ -31800,6 +35642,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Тіло %1 (з %2) є твердим; відновлювати обрізану грань на місці можна для поверхневого тіла</translation>
     </message>
     <message>
+        <source>body %1 (from %2) is neither a solid nor a mesh body</source>
+        <translation>тіло %1 (з %2) не є ні твердим тілом, ні сіткою</translation>
+    </message>
+    <message>
         <source>body %1 (from %2) is not a mesh body; %3 works on mesh bodies</source>
         <translation>Тіло %1 (з %2) не є полігональною сіткою; команда %3 працює з тілами-сітками</translation>
     </message>
@@ -31932,8 +35778,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Тіло %1 не є тілом із листового металу в позиції маркера шкали історії</translation>
     </message>
     <message>
+        <source>body %1 is not a solid: the symmetry check checks solid bodies</source>
+        <translation>тіло %1 не є твердим: перевірка симетрії перевіряє тверді тіла</translation>
+    </message>
+    <message>
         <source>body %1 is not in %2 at this point of the timeline</source>
         <translation>Тіла %1 немає у %2 в цій точці шкали історії</translation>
+    </message>
+    <message>
+        <source>body %1 is not in %2 in position %3</source>
+        <translation>тіла %1 немає в %2 у позиції %3</translation>
     </message>
     <message>
         <source>body %1 is not in the preview</source>
@@ -32028,8 +35882,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>типи тіл</translation>
     </message>
     <message>
+        <source>body not shown</source>
+        <translation>тіло не показано</translation>
+    </message>
+    <message>
+        <source>body of another part</source>
+        <translation>тіло іншої деталі</translation>
+    </message>
+    <message>
+        <source>body operation</source>
+        <translation>операція з тілом</translation>
+    </message>
+    <message>
         <source>body record %1: %2</source>
         <translation>Запис тіла %1: %2</translation>
+    </message>
+    <message>
+        <source>body stream</source>
+        <translation>потік тіла</translation>
     </message>
     <message>
         <source>bore clearance</source>
@@ -32042,6 +35912,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>boring bar</source>
         <translation>розточувальний різець</translation>
+    </message>
+    <message>
+        <source>boring head</source>
+        <translation>розточувальна головка</translation>
     </message>
     <message>
         <source>boss&apos;s hole depth</source>
@@ -32072,6 +35946,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Обидва є чотирибайтовими цілими числами; невідомо, яке зі знаком</translation>
     </message>
     <message>
+        <source>both its sides are on one component</source>
+        <translation>обидві його сторони на одному компоненті</translation>
+    </message>
+    <message>
         <source>both picks are at the same end of the curve: pick near the two ends to join</source>
         <translation>Обидва об’єкти вибрано біля одного кінця кривої: вибирайте біля двох кінців, які треба з’єднати</translation>
     </message>
@@ -32082,6 +35960,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>both sides are the component&apos;s own geometry</source>
         <translation>Обидві сторони є власною геометрією компонента</translation>
+    </message>
+    <message>
+        <source>both sides move as one (both are in %1, which is rigid; select Flexible on its row in the Browser so that its parts move apart)</source>
+        <translation>обидві сторони рухаються як одне ціле (обидві в %1, який жорсткий; виберіть «Гнучкий» у його рядку в дереві моделі, щоб його деталі розсунулися)</translation>
     </message>
     <message>
         <source>both sides of the joint are the same body</source>
@@ -32126,6 +36008,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>boundary fill with surfaces and planes</source>
         <translation>заповнення замкненої області поверхнями й площинами</translation>
+    </message>
+    <message>
+        <source>boundary length %1 mm</source>
+        <translation>довжина межі %1 mm</translation>
     </message>
     <message>
         <source>boundary or nonmanifold edge in vertex fan</source>
@@ -32176,6 +36062,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>посилання на B-rep</translation>
     </message>
     <message>
+        <source>build.connector.fasteners[%1]: the hole frame %2 lies %3 mm from its hole&apos;s centre (at most %4 mm)</source>
+        <translation>build.connector.fasteners[%1]: система координат отвору %2 лежить за %3 мм від центра отвору (щонайбільше %4 мм)</translation>
+    </message>
+    <message>
+        <source>build.connector.fasteners[%1]: the hole frame %2 lies on no hole of the design</source>
+        <translation>build.connector.fasteners[%1]: система координат отвору %2 не лежить на жодному отворі моделі</translation>
+    </message>
+    <message>
         <source>builds nothing: it stands for an item of the imported file that did not come in</source>
         <translation>Нічого не будує: позначає елемент імпортованого файлу, який не вдалося імпортувати</translation>
     </message>
@@ -32212,12 +36106,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>за його GUID</translation>
     </message>
     <message>
+        <source>by its names</source>
+        <translation>за його іменами</translation>
+    </message>
+    <message>
         <source>by layer</source>
         <translation>за шаром</translation>
     </message>
     <message>
         <source>by name</source>
         <translation>за назвою</translation>
+    </message>
+    <message>
+        <source>by name in a folder searched</source>
+        <translation>за назвою в одній із переглянутих папок</translation>
+    </message>
+    <message>
+        <source>by name in the assembly&apos;s folders</source>
+        <translation>за назвою в папках складання</translation>
     </message>
     <message>
         <source>by object</source>
@@ -32244,6 +36150,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>c%1 і c%2 вже закінчуються в p%3</translation>
     </message>
     <message>
+        <source>c%1 and c%2 are no corner the chamfer bevels</source>
+        <translation>c%1 і c%2 не утворюють кута, на якому робиться фаска</translation>
+    </message>
+    <message>
         <source>c%1 and c%2 are not both drawn or both construction curves</source>
         <translation>c%1 і c%2 мають бути або обидві накресленими, або обидві допоміжними кривими</translation>
     </message>
@@ -32258,6 +36168,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>c%1 and c%2 end together at p%3 and p%4: pick the corner point to round</source>
         <translation>c%1 і c%2 мають спільні кінці p%3 і p%4: виберіть точку кута для заокруглення</translation>
+    </message>
+    <message>
+        <source>c%1 and c%2 make no corner to chamfer: %3</source>
+        <translation>c%1 і c%2 не утворюють кута для фаски: %3</translation>
     </message>
     <message>
         <source>c%1 cannot be offset exactly</source>
@@ -32286,6 +36200,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>c%1 is a %2, not a line or an arc</source>
         <translation>c%1 має тип %2; потрібна лінія або дуга</translation>
+    </message>
+    <message>
+        <source>c%1 is a %2: Sketch Chamfer bevels corners of lines</source>
+        <translation>c%1 має тип %2. Команда «Фаска ескізу» робить фаски в кутах між лініями</translation>
     </message>
     <message>
         <source>c%1 is a %2: Sketch Fillet rounds corners of lines</source>
@@ -32318,6 +36236,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>c%1 is in the sketch already: not projected again</source>
         <translation>c%1 уже є в ескізі: повторну проєкцію пропущено</translation>
+    </message>
+    <message>
+        <source>c%1 is no curve of the sketch</source>
+        <translation>c%1 не є кривою ескізу</translation>
     </message>
     <message>
         <source>c%1 is no open fit-point spline: only those have tangent handles</source>
@@ -32388,12 +36310,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>c%1: опорна крива з %2: </translation>
     </message>
     <message>
+        <source>c&lt;number&gt;:p&lt;number&gt;:before or after</source>
+        <translation>c&lt;номер&gt;:p&lt;номер&gt;:before або after</translation>
+    </message>
+    <message>
         <source>came in as the file&apos;s stored body: the replayed body differed</source>
         <translation>імпортовано як збережене тіло файлу: відтворене тіло відрізнялося</translation>
     </message>
     <message>
         <source>cannot check %1: %2</source>
         <translation>Не вдалося перевірити %1 (%2)</translation>
+    </message>
+    <message>
+        <source>cannot draw %1 in %2: %3</source>
+        <translation>не вдається побудувати %1 у %2: %3</translation>
     </message>
     <message>
         <source>cannot draw %1: %2</source>
@@ -32420,12 +36350,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>не вдається прочитати %1: це не файл</translation>
     </message>
     <message>
+        <source>cannot work out %1: %2</source>
+        <translation>не вдається визначити %1: %2</translation>
+    </message>
+    <message>
         <source>cannot write %1 without the chat conversation saved in it</source>
         <translation>неможливо записати %1 без збереженої в ньому розмови чату</translation>
     </message>
     <message>
         <source>cannot write the copy of %1 into the project: %2</source>
         <translation>Не вдалося записати копію %1 у проєкт: %2</translation>
+    </message>
+    <message>
+        <source>cap angle</source>
+        <translation>кут вістря</translation>
     </message>
     <message>
         <source>cell grid</source>
@@ -32444,8 +36382,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>фреза для фасок</translation>
     </message>
     <message>
+        <source>character %1 has no size</source>
+        <translation>символ %1 не має розміру</translation>
+    </message>
+    <message>
+        <source>character %1: %2 of its %3 contours have the file&apos;s outline</source>
+        <translation>символ %1: %2 з його %3 контурів мають контур із файлу</translation>
+    </message>
+    <message>
+        <source>character %1: contour %2 out of order</source>
+        <translation>символ %1: контур %2 не на своєму місці</translation>
+    </message>
+    <message>
         <source>check_existing is for URDF export (format urdf)</source>
         <translation>check_existing використовується для експорту URDF (format urdf)</translation>
+    </message>
+    <message>
+        <source>choose an insertion slot length or an exit face or plane</source>
+        <translation>Задайте довжину паза для вставлення або виберіть вихідну грань чи площину</translation>
     </message>
     <message>
         <source>choose at least one occurrence or body of the design to link</source>
@@ -32454,6 +36408,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>choose what the filter does: outliers, noise, or a crop by a box or a lasso</source>
         <translation>Виберіть дію фільтра: відхилення, шум або обрізання паралелепіпедом чи ласо</translation>
+    </message>
+    <message>
+        <source>circular pattern</source>
+        <translation>круговий масив</translation>
     </message>
     <message>
         <source>clamps the B head</source>
@@ -32476,6 +36434,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>закриває патрон протишпинделя</translation>
     </message>
     <message>
+        <source>colors of bodies that did not come in, not set: %1</source>
+        <translation>кольори тіл, яких не імпортовано, не задано: %1</translation>
+    </message>
+    <message>
         <source>component occurrence %1 has no bodies at the timeline marker</source>
         <translation>Екземпляр компонента %1 не має тіл у позиції маркера шкали історії</translation>
     </message>
@@ -32492,8 +36454,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>видалені компоненти: %1</translation>
     </message>
     <message>
+        <source>components of other documents stay empty, their documents not imported: %1; the documents are looked for in the folder next to the design (%2), in the folders and files given for them, and by the GUIDs their files list, last in the design&apos;s own folder</source>
+        <translation>компоненти інших документів залишаються порожніми, їхні документи не імпортовано: %1; документи шукаються в теці поруч із дизайном (%2), у вказаних для них теках і файлах та за GUID, які перелічують їхні файли, востаннє — у власній теці дизайну</translation>
+    </message>
+    <message>
         <source>components[%1]: color must be 0 to %2</source>
         <translation>components[%1]: колір має бути від 0 до %2</translation>
+    </message>
+    <message>
+        <source>compound file</source>
+        <translation>складений файл</translation>
     </message>
     <message>
         <source>cone height</source>
@@ -32544,6 +36514,22 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Суперечливі обмеження: спроєктована геометрія суперечить сама собі</translation>
     </message>
     <message>
+        <source>connector %1 finds no material in front of the plane, so it is left out: move its point within the cut face</source>
+        <translation>з’єднувач %1 не знаходить матеріалу перед площиною, тому його пропущено: перемістіть його точку в межі грані розрізу</translation>
+    </message>
+    <message>
+        <source>connector %1 has too little material around it on one side of the plane, so it is left out: move its point within the cut face or make the connectors smaller</source>
+        <translation>навколо з’єднувача %1 з одного боку площини замало матеріалу, тому його пропущено: перемістіть його точку в межі грані розрізу або зменште з’єднувачі</translation>
+    </message>
+    <message>
+        <source>connector point %1: %2</source>
+        <translation>точка з’єднувача %1: %2</translation>
+    </message>
+    <message>
+        <source>connector points and Flip belong to a cut at a plane: choose the plane too</source>
+        <translation>точки з’єднувачів і Змінити напрям стосуються розрізу за площиною: виберіть також площину</translation>
+    </message>
+    <message>
         <source>constant speed</source>
         <translation>стала частота обертання</translation>
     </message>
@@ -32554,6 +36540,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>construction geometry</source>
         <translation>допоміжна геометрія</translation>
+    </message>
+    <message>
+        <source>construction planes, axes and points (%1)</source>
+        <translation>допоміжні площини, осі та точки (%1)</translation>
     </message>
     <message>
         <source>construction sets</source>
@@ -32574,6 +36564,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>continuity analysis</source>
         <translation>аналіз неперервності</translation>
+    </message>
+    <message>
+        <source>contour %1 is not laid out again</source>
+        <translation>контур %1 не розміщується знову</translation>
     </message>
     <message>
         <source>contour line %1 is too short for a wall centred on it: its corners&apos; faces cross</source>
@@ -32612,12 +36606,60 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Копії з масштабуванням чи віддзеркаленням не можуть бути екземплярами, тому їх імпортовано відразу у відповідні положення: %1</translation>
     </message>
     <message>
+        <source>copy projection: %1 is not the name of a face</source>
+        <translation>копіювання проєкції: %1 не є назвою грані</translation>
+    </message>
+    <message>
         <source>corners is mitre, butt or none, not %1</source>
         <translation>Поле corners приймає mitre, butt або none; отримано %1</translation>
     </message>
     <message>
+        <source>could not create the temporary file beside it: %1</source>
+        <translation>не вдалося створити тимчасовий файл поруч із ним: %1</translation>
+    </message>
+    <message>
+        <source>could not give the temporary file written beside it its name: %1</source>
+        <translation>не вдалося надати тимчасовому файлу, записаному поруч, ім’я файлу: %1</translation>
+    </message>
+    <message>
+        <source>could not open it for writing: %1</source>
+        <translation>не вдалося відкрити файл для запису: %1</translation>
+    </message>
+    <message>
+        <source>could not replace it with the temporary file written beside it: %1</source>
+        <translation>не вдалося замінити файл тимчасовим файлом, записаним поруч: %1</translation>
+    </message>
+    <message>
+        <source>could not write the temporary file beside it: %1</source>
+        <translation>не вдалося записати тимчасовий файл поруч із ним: %1</translation>
+    </message>
+    <message>
+        <source>counter bore</source>
+        <translation>циліндрична зенківка</translation>
+    </message>
+    <message>
+        <source>counter sink</source>
+        <translation>конічна зенківка</translation>
+    </message>
+    <message>
         <source>cove bit</source>
         <translation>фреза для галтелі</translation>
+    </message>
+    <message>
+        <source>created by</source>
+        <translation>створив</translation>
+    </message>
+    <message>
+        <source>created date</source>
+        <translation>дата створення</translation>
+    </message>
+    <message>
+        <source>created on</source>
+        <translation>створено</translation>
+    </message>
+    <message>
+        <source>creation date</source>
+        <translation>дата створення</translation>
     </message>
     <message>
         <source>crown gear</source>
@@ -32644,6 +36686,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Кривина: потрібно 0 % або більше, отримано %1</translation>
     </message>
     <message>
+        <source>curve %1 bounds none of the extrusion&apos;s profiles</source>
+        <translation>крива %1 не обмежує жодного з профілів витягування</translation>
+    </message>
+    <message>
         <source>curve %1 has no solved geometry</source>
         <translation>Крива %1 не має розв’язаної геометрії</translation>
     </message>
@@ -32658,6 +36704,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>curve %1 of the section&apos;s outline</source>
         <translation>крива %1 контуру перерізу</translation>
+    </message>
+    <message>
+        <source>curves Convert to Curve got: %1: %2</source>
+        <translation>криві, отримані командою «Перетворити на криву»: %1: %2</translation>
     </message>
     <message>
         <source>curves of free edges</source>
@@ -32680,8 +36730,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Циклоїдальні колеса зчіплюються, коли твірне коло головки зубця кожного є твірним колом ніжки зубця іншого: діаметри кіл цього колеса %1 і %2 mm, парного — %3 і %4 mm</translation>
     </message>
     <message>
+        <source>cylindrical between %1 and ending on %2</source>
+        <translation>циліндрична між %1, з кінцями на %2</translation>
+    </message>
+    <message>
+        <source>damaged XT data: %1</source>
+        <translation>пошкоджені дані XT: %1</translation>
+    </message>
+    <message>
         <source>depth of the dados, rabbets and grooves</source>
         <translation>глибина поперечних пазів, фальців і пазів</translation>
+    </message>
+    <message>
+        <source>design name</source>
+        <translation>назва моделі</translation>
+    </message>
+    <message>
+        <source>designed by</source>
+        <translation>розробив</translation>
     </message>
     <message>
         <source>developed length</source>
@@ -32736,8 +36802,44 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>distance2 — відстань другого боку лише для two_sides</translation>
     </message>
     <message>
+        <source>doc no</source>
+        <translation>№ док.</translation>
+    </message>
+    <message>
+        <source>document number</source>
+        <translation>номер документа</translation>
+    </message>
+    <message>
         <source>dovetail bit</source>
         <translation>фреза «ластівчин хвіст»</translation>
+    </message>
+    <message>
+        <source>dovetail mill</source>
+        <translation>фреза для ластівчиного хвоста</translation>
+    </message>
+    <message>
+        <source>drag a point &quot;to&quot; a position, or a curve &quot;by&quot; an offset, to a &quot;radius&quot; or &quot;from&quot; a point of it &quot;to&quot; a position</source>
+        <translation>перетягніть точку &quot;to&quot; у позицію, криву &quot;by&quot; на зсув, до &quot;radius&quot; або &quot;from&quot; її точки &quot;to&quot; у позицію</translation>
+    </message>
+    <message>
+        <source>drawing name</source>
+        <translation>назва креслення</translation>
+    </message>
+    <message>
+        <source>drawing no</source>
+        <translation>№ креслення</translation>
+    </message>
+    <message>
+        <source>drawing number</source>
+        <translation>номер креслення</translation>
+    </message>
+    <message>
+        <source>drawing title</source>
+        <translation>заголовок креслення</translation>
+    </message>
+    <message>
+        <source>drawing_snap snaps an add_drawing_annotation, an edit_drawing_annotation or an edit_drawing_view, not %1</source>
+        <translation>drawing_snap прив’язує add_drawing_annotation, edit_drawing_annotation або edit_drawing_view, а не %1</translation>
     </message>
     <message>
         <source>drawings added: %1</source>
@@ -32756,6 +36858,26 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>видалені креслення: %1</translation>
     </message>
     <message>
+        <source>drawn by</source>
+        <translation>виконав</translation>
+    </message>
+    <message>
+        <source>drawn date</source>
+        <translation>дата виконання</translation>
+    </message>
+    <message>
+        <source>dwg no</source>
+        <translation>№ dwg</translation>
+    </message>
+    <message>
+        <source>dwg number</source>
+        <translation>номер dwg</translation>
+    </message>
+    <message>
+        <source>each body&apos;s box holds its own geometry</source>
+        <translation>габаритна рамка кожного тіла вміщує його геометрію</translation>
+    </message>
+    <message>
         <source>each component occurrence must be selected once</source>
         <translation>кожен екземпляр компонента треба вибрати один раз</translation>
     </message>
@@ -32768,24 +36890,92 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>інших копій</translation>
     </message>
     <message>
+        <source>edge %1 does not bound face %2</source>
+        <translation>ребро %1 не обмежує грань %2</translation>
+    </message>
+    <message>
+        <source>edge %1 is gone: its faces %2 and %3 are on the body but no longer meet</source>
+        <translation>ребра %1 більше немає: його грані %2 і %3 є на тілі, але більше не перетинаються</translation>
+    </message>
+    <message>
+        <source>edge %1 is not one of the edges the thin walls follow</source>
+        <translation>ребро %1 не є одним із ребер, за якими йдуть тонкі стінки</translation>
+    </message>
+    <message>
         <source>edge %1 listed more than once</source>
         <translation>ребро %1 указано кілька разів</translation>
+    </message>
+    <message>
+        <source>edge %1: a width extent on a flange whose corners keep a gap of their own (MitCad&apos;s corner gap covers each edge whole)</source>
+        <translation>ребро %1: протяжність за шириною на фланці, кути якого мають власний зазор (зазор у куті MitCad охоплює кожне ребро цілком)</translation>
+    </message>
+    <message>
+        <source>edge break symbol</source>
+        <translation>символ стану ребра</translation>
     </message>
     <message>
         <source>edges of the body and no faces</source>
         <translation>ребра тіла без граней</translation>
     </message>
     <message>
+        <source>endpoint_conditions: %1 for %2: position or tangent</source>
+        <translation>endpoint_conditions: %1 для %2: положення або дотичність</translation>
+    </message>
+    <message>
+        <source>ends of the curves lie too close together at the marked point to tell which of them join</source>
+        <translation>кінці кривих лежать надто близько один до одного в позначеній точці, щоб визначити, які з них з’єднуються</translation>
+    </message>
+    <message>
         <source>engrave mill</source>
         <translation>гравірувальна фреза</translation>
+    </message>
+    <message>
+        <source>every join of the path is a sharp corner: there is no stretch of two or more pieces to convert</source>
+        <translation>кожне з&apos;єднання шляху є гострим кутом: немає ділянки з двох чи більше частин для перетворення</translation>
     </message>
     <message>
         <source>every occurrence where it was after the refused %1</source>
         <translation>кожен екземпляр на своєму місці після відхиленої %1</translation>
     </message>
     <message>
+        <source>every piece of the path has zero length</source>
+        <translation>кожна частина шляху має нульову довжину</translation>
+    </message>
+    <message>
+        <source>every solid valid</source>
+        <translation>усі тверді тіла дійсні</translation>
+    </message>
+    <message>
+        <source>expected the preview to fail with “%1”, its status is %2: %3</source>
+        <translation>очікувалося, що попередній перегляд завершиться помилкою «%1», його стан %2: %3</translation>
+    </message>
+    <message>
         <source>face %1 listed more than once</source>
         <translation>грань %1 указано кілька разів</translation>
+    </message>
+    <message>
+        <source>face %1 of %2 cannot be laid flat: %3</source>
+        <translation>грань %1 тіла %2 не можна розгорнути в площину: %3</translation>
+    </message>
+    <message>
+        <source>face %1: loops of %2 corners, corners twice %3, sharpest corner %4 deg at %5, closest edges not joined %6 mm near %7, edges crossing %8, corners off its plane up to %9 mm, edges %10 to %11 mm, width %12 mm</source>
+        <translation>грань %1: контури з %2 кутами, повторені кути %3, найгостріший кут %4 градусів у %5, найближчі не з’єднані ребра %6 мм біля %7, ребра, що перетинаються: %8, відхилення кутів від її площини до %9 мм, ребра від %10 до %11 мм, ширина %12 мм</translation>
+    </message>
+    <message>
+        <source>face %1: not in the boundary</source>
+        <translation>грань %1: не належить до межі</translation>
+    </message>
+    <message>
+        <source>face %1: not planar</source>
+        <translation>грань %1: неплоска</translation>
+    </message>
+    <message>
+        <source>face centroids</source>
+        <translation>центроїди граней</translation>
+    </message>
+    <message>
+        <source>face colors not set (no face of the body where the file has it): %1</source>
+        <translation>кольори граней не задано (у тіла немає грані в місці, вказаному у файлі): %1</translation>
     </message>
     <message>
         <source>face mill</source>
@@ -32794,6 +36984,30 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>face to cut</source>
         <translation>грань для пропилів</translation>
+    </message>
+    <message>
+        <source>face_width is a crown gear pair&apos;s: the length of the crown gear&apos;s teeth along its radius</source>
+        <translation>face_width належить парі з коронним колесом: довжина зубців коронного колеса вздовж його радіуса</translation>
+    </message>
+    <message>
+        <source>faces at the edges of the sheet lean up to %1 degrees off square to it: the sheet is cut square to its faces there, along the edges of the picked face&apos;s side</source>
+        <translation>грані на краях листа відхиляються до %1 градусів від перпендикулярності до нього: лист там вирізається перпендикулярно до своїх граней уздовж ребер боку вибраної грані</translation>
+    </message>
+    <message>
+        <source>faces laid flat</source>
+        <translation>грані, розгорнуті в площину</translation>
+    </message>
+    <message>
+        <source>faces on both sides of the line lie at the dimension&apos;s distance from it</source>
+        <translation>по обидва боки лінії є грані на відстані розміру від неї</translation>
+    </message>
+    <message>
+        <source>failed in the file, suppressed; it does not build here either; not built or checked against the file&apos;s history</source>
+        <translation>з помилкою у файлі, вимкнено; тут теж не будується; не побудовано й не перевірено за історією файла</translation>
+    </message>
+    <message>
+        <source>feature of an unknown type</source>
+        <translation>операція невідомого типу</translation>
     </message>
     <message>
         <source>features added: %1</source>
@@ -32810,6 +37024,38 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>features moved: %1</source>
         <translation>переміщені операції: %1</translation>
+    </message>
+    <message>
+        <source>features of %1 made bodies that other components hold now (by Create Components from Bodies, a new-component operation or a body transfer): their history cannot be discarded%2</source>
+        <translation>операції %1 створили тіла, які тепер містять інші компоненти (через Створити компоненти з тіл, операцію нового компонента або перенесення тіл): їхню історію не можна відхилити%2</translation>
+    </message>
+    <message>
+        <source>features of other components change bodies of %1: its history cannot be discarded while they do</source>
+        <translation>операції інших компонентів змінюють тіла %1: його історію не можна відхилити, поки вони це роблять</translation>
+    </message>
+    <message>
+        <source>features of the history could not be replayed: the stored bodies come in</source>
+        <translation>операції історії не вдалося відтворити: імпортовано збережені тіла</translation>
+    </message>
+    <message>
+        <source>features that change the bodies are not translated yet</source>
+        <translation>операції, що змінюють тіла, ще не перетворюються</translation>
+    </message>
+    <message>
+        <source>fewer than two curves cross a curve or points lie on it</source>
+        <translation>менш ніж дві криві перетинають криву або на ній лежать точки</translation>
+    </message>
+    <message>
+        <source>fewer than two curves cross c%1 or points lie on it</source>
+        <translation>менш ніж дві криві перетинають c%1 або на ній лежать точки</translation>
+    </message>
+    <message>
+        <source>file name</source>
+        <translation>ім’я файлу</translation>
+    </message>
+    <message>
+        <source>first angle</source>
+        <translation>перший кут</translation>
     </message>
     <message>
         <source>first end</source>
@@ -32852,16 +37098,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>вбудовані у файл плати шрифти, які неможливо прочитати, пропущено, а їхні тексти намальовано шрифтами комп’ютера: %1</translation>
     </message>
     <message>
+        <source>foreign geometry</source>
+        <translation>стороння геометрія</translation>
+    </message>
+    <message>
         <source>formed bend %1 closes a loop of bends at a face: a flat sheet cannot fold into it</source>
         <translation>сформований згин %1 замикає петлю згинів на грані: плоский лист не можна зігнути в таку форму</translation>
     </message>
     <message>
         <source>formed bend %1 closes a loop of bends at face %2: a flat sheet cannot fold into it</source>
         <translation>сформований згин %1 замикає петлю згинів на грані %2: плоский лист не можна зігнути в таку форму</translation>
-    </message>
-    <message>
-        <source>formed bend %1 does not turn between its flat faces by an angle between 0 and 180 degrees</source>
-        <translation>сформований згин %1 не повертає між своїми плоскими гранями на кут від 0 до 180 градусів</translation>
     </message>
     <message>
         <source>formed bend %1 has an inside radius of %2 mm, which the sheet keeps: turn the own bend radius off or give it that radius</source>
@@ -32900,6 +37146,26 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>знайдено й відтворено, але те, чого відтворення не змогло зіставити, замінено збереженими тілами</translation>
     </message>
     <message>
+        <source>free curves of given geometry</source>
+        <translation>вільні криві заданої геометрії</translation>
+    </message>
+    <message>
+        <source>free curves: a point is not a curve</source>
+        <translation>вільні криві: точка не є кривою</translation>
+    </message>
+    <message>
+        <source>free curves: no curves are given</source>
+        <translation>вільні криві: криві не задано</translation>
+    </message>
+    <message>
+        <source>free edge</source>
+        <translation>вільне ребро</translation>
+    </message>
+    <message>
+        <source>free edge of %1 of %2</source>
+        <translation>вільне ребро %1 з %2</translation>
+    </message>
+    <message>
         <source>front past the box on each side</source>
         <translation>виступ фасаду за коробку з кожного боку</translation>
     </message>
@@ -32910,6 +37176,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>gaps between bodies</source>
         <translation>зазори між тілами</translation>
+    </message>
+    <message>
+        <source>give either a splitting plane or cut positions, not both</source>
+        <translation>вкажіть або площину розділення, або позиції розрізів, не обидва</translation>
+    </message>
+    <message>
+        <source>give target or ray</source>
+        <translation>вкажіть ціль або промінь</translation>
+    </message>
+    <message>
+        <source>give target or ray, not both</source>
+        <translation>вкажіть ціль або промінь, не обидва</translation>
     </message>
     <message>
         <source>give the bends to number, or `automatic`</source>
@@ -32940,36 +37218,152 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>нарощено з іншого боку кривих</translation>
     </message>
     <message>
+        <source>handle length</source>
+        <translation>довжина маркера</translation>
+    </message>
+    <message>
         <source>hatch %1: a hatch is drawn in a view</source>
         <translation>штрихування %1: штрихування креслиться на вигляді</translation>
+    </message>
+    <message>
+        <source>held ends of curves on faces</source>
+        <translation>закріплені кінці кривих на гранях</translation>
     </message>
     <message>
         <source>held parallel, the two moving faces of a center are both planar or both cylindrical</source>
         <translation>за паралельності обидві рухомі грані центрування мають бути або плоскими, або циліндричними</translation>
     </message>
     <message>
+        <source>holding each point once would change the sketch&apos;s shape or freedom, or leave the repeats</source>
+        <translation>Утримання кожної точки лише один раз змінило б форму або ступені свободи ескізу чи залишило б повтори</translation>
+    </message>
+    <message>
+        <source>how an assembly comes in is chosen only for a STEP or IGES file</source>
+        <translation>те, як приходить збірка, обирається лише для файлу STEP або IGES</translation>
+    </message>
+    <message>
         <source>hypocycloid disc</source>
         <translation>гіпоциклоїдний диск</translation>
+    </message>
+    <message>
+        <source>image %1 is removed more than once</source>
+        <translation>зображення %1 вилучається більше одного разу</translation>
+    </message>
+    <message>
+        <source>imploded data copying from before its start</source>
+        <translation>дані implode копіюють із місця до свого початку</translation>
+    </message>
+    <message>
+        <source>imploded data ending before its end code</source>
+        <translation>дані implode закінчуються до кінцевого коду</translation>
+    </message>
+    <message>
+        <source>imploded data too large</source>
+        <translation>дані implode завеликі</translation>
+    </message>
+    <message>
+        <source>imploded data with a code too long</source>
+        <translation>дані implode із задовгим кодом</translation>
+    </message>
+    <message>
+        <source>import_sldprt needs a &quot;path&quot;</source>
+        <translation>import_sldprt потребує &quot;path&quot;</translation>
+    </message>
+    <message>
+        <source>imported body</source>
+        <translation>імпортоване тіло</translation>
+    </message>
+    <message>
+        <source>imported feature</source>
+        <translation>імпортована операція</translation>
+    </message>
+    <message>
+        <source>imported features</source>
+        <translation>імпортовані операції</translation>
+    </message>
+    <message>
+        <source>inactive, not met in the file: </source>
+        <translation>неактивне, не виконується у файлі: </translation>
     </message>
     <message>
         <source>included angle</source>
         <translation>кут при вершині</translation>
     </message>
     <message>
+        <source>inner boundary length %1 mm</source>
+        <translation>довжина внутрішньої межі %1 mm</translation>
+    </message>
+    <message>
         <source>inner diameter %1 mm</source>
         <translation>внутрішній діаметр %1 mm</translation>
+    </message>
+    <message>
+        <source>inputs it lost: </source>
+        <translation>втрачені входи: </translation>
+    </message>
+    <message>
+        <source>insertion prism</source>
+        <translation>Призма для вставлення</translation>
+    </message>
+    <message>
+        <source>inside wall thickness</source>
+        <translation>товщина внутрішньої стінки</translation>
     </message>
     <message>
         <source>is an occurrence no longer in the design</source>
         <translation>є екземпляром, якого вже немає в моделі</translation>
     </message>
     <message>
+        <source>it changed nothing in the stored bodies (it failed in the file): it comes in suppressed</source>
+        <translation>вона нічого не змінила в збережених тілах (у файлі з помилкою): імпортується вимкненою</translation>
+    </message>
+    <message>
+        <source>it combines %1 bodies of the %2 the history made</source>
+        <translation>вона об’єднує %1 із %2 тіл, створених історією</translation>
+    </message>
+    <message>
+        <source>it could not be built</source>
+        <translation>її не вдалося побудувати</translation>
+    </message>
+    <message>
         <source>it does not cut through the material in %1, so its walls cannot be made square to the sheet</source>
         <translation>у %1 він не прорізає матеріал наскрізь, тому його стінки не можна зробити перпендикулярними до листа</translation>
     </message>
     <message>
+        <source>it does not fit</source>
+        <translation>він не підходить</translation>
+    </message>
+    <message>
+        <source>it does not hold where the file places the occurrences: the axes are %1 mm apart there</source>
+        <translation>Умова не виконується там, де файл розміщує екземпляри: осі розташовані на відстані %1 mm одна від одної</translation>
+    </message>
+    <message>
+        <source>it does not hold where the file places the occurrences: the centres are %1 mm apart there</source>
+        <translation>Умова не виконується там, де файл розміщує екземпляри: центри розташовані на відстані %1 mm один від одного</translation>
+    </message>
+    <message>
+        <source>it does not hold where the file places the occurrences: the points are %1 mm apart there</source>
+        <translation>Умова не виконується там, де файл розміщує екземпляри: точки розташовані на відстані %1 mm одна від одної</translation>
+    </message>
+    <message>
         <source>it does not say what kind of tool it is</source>
         <translation>не вказано тип інструмента</translation>
+    </message>
+    <message>
+        <source>it fills the volume of surfaces no knit before it closed</source>
+        <translation>вона заповнює об’єм поверхонь, які не замкнуло жодне попереднє зшивання</translation>
+    </message>
+    <message>
+        <source>it fills the volume of the surfaces the knit before it closed: the knit&apos;s solid</source>
+        <translation>вона заповнює об’єм поверхонь, замкнених попереднім зшиванням: тверде тіло зшивання</translation>
+    </message>
+    <message>
+        <source>it follows the wall of a sheet-metal flange</source>
+        <translation>іде вздовж стінки фланця листового металу</translation>
+    </message>
+    <message>
+        <source>it has fewer control points than it says</source>
+        <translation>керуючих точок менше, ніж зазначено</translation>
     </message>
     <message>
         <source>it has no axes of its own: pick a coordinate system, a joint origin or a construction plane</source>
@@ -32986,6 +37380,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>it has no points to follow</source>
         <translation>немає точок, за якими можна слідувати</translation>
+    </message>
+    <message>
+        <source>it is %1 mm deep, shallower than the slot&apos;s %2 mm</source>
+        <translation>глибина %1 мм, менша за %2 мм паза</translation>
+    </message>
+    <message>
+        <source>it is a counterbore, and its pilot&apos;s size is not in the file: add it with Add Tool…</source>
+        <translation>це циліндрична зенківка, а розмір її напрямної цапфи у файлі не вказано: додайте його командою «Додати інструмент…»</translation>
     </message>
     <message>
         <source>it is a holder, not a cutting tool</source>
@@ -33008,12 +37410,8 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>це фрезерний інструмент, а цей токарний верстат не має приводних інструментів</translation>
     </message>
     <message>
-        <source>it is a probe, not a cutting tool</source>
-        <translation>це щуп, а не різальний інструмент</translation>
-    </message>
-    <message>
-        <source>it is a tapered mill, and MitCad has no tapered tools: cut as a straight one it would rub the wall above its tip</source>
-        <translation>це конічна фреза, а в MitCad немає конічних інструментів: як пряма вона терлася б об стінку над вершиною</translation>
+        <source>it is made on a mount frame</source>
+        <translation>створено на системі координат кріплення</translation>
     </message>
     <message>
         <source>it is not a flat plate of the panel thickness behind its face (a slanted wall or a varying thickness)</source>
@@ -33028,8 +37426,56 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>воно відкрите: ребро належить лише одній грані</translation>
     </message>
     <message>
+        <source>it knits fewer than two bodies</source>
+        <translation>вона зшиває менше ніж два тіла</translation>
+    </message>
+    <message>
         <source>it mirrors occurrences of several components</source>
         <translation>віддзеркалює екземпляри кількох компонентів</translation>
+    </message>
+    <message>
+        <source>it moves </source>
+        <translation>воно переміщує </translation>
+    </message>
+    <message>
+        <source>it moves a part inside a component of another document, whose occurrence is flexible for it, as the file&apos;s relationship does</source>
+        <translation>він переміщує деталь усередині компонента іншого документа, екземпляр якого для неї гнучкий, як це робить зв’язок файлу</translation>
+    </message>
+    <message>
+        <source>it runs along a fixed path</source>
+        <translation>проходить уздовж фіксованої траєкторії</translation>
+    </message>
+    <message>
+        <source>it takes a line from the axis of a face, whose sense the component&apos;s axes set</source>
+        <translation>бере лінію з осі грані, напрям якої задають осі компонента</translation>
+    </message>
+    <message>
+        <source>it thickens a surface no surface offset before it made</source>
+        <translation>вона потовщує поверхню, яку не створило жодне попереднє зміщення поверхні</translation>
+    </message>
+    <message>
+        <source>it turns about the axis of a curved face, whose sense the component&apos;s axes set</source>
+        <translation>обертається навколо осі криволінійної грані, напрям якої задають осі компонента</translation>
+    </message>
+    <message>
+        <source>it uses %1, which stays</source>
+        <translation>використовує %1, що залишається</translation>
+    </message>
+    <message>
+        <source>it uses a sketch an earlier feature uses too: which of the sketch&apos;s contours it uses is not read, it is given the whole sketch</source>
+        <translation>вона використовує ескіз, який використовує й попередня операція: які контури ескізу вона бере, не прочитано, тому їй надано весь ескіз</translation>
+    </message>
+    <message>
+        <source>it uses geometry that is missing</source>
+        <translation>використовує відсутню геометрію</translation>
+    </message>
+    <message>
+        <source>item number</source>
+        <translation>номер позиції</translation>
+    </message>
+    <message>
+        <source>its %1 is not a path MitCad takes</source>
+        <translation>%1 не є траєкторією, яку приймає MitCad</translation>
     </message>
     <message>
         <source>its %1 is not at the point it refers to</source>
@@ -33044,8 +37490,52 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 посилається на точку, якої вигляд не показує</translation>
     </message>
     <message>
+        <source>its %1 was on a component inside the replaced one that the replacement has no counterpart for; the drawing reports it as not found until it is picked again</source>
+        <translation>його %1 був на компоненті всередині заміненого, для якого в заміні немає відповідника; креслення повідомляє, що його не знайдено, доки його не буде вибрано знову</translation>
+    </message>
+    <message>
         <source>its Front view is not along the model axes</source>
         <translation>її вигляд спереду не спрямовано вздовж осей моделі</translation>
+    </message>
+    <message>
+        <source>its axes in the plane follow the component&apos;s, and %1 is made on them</source>
+        <translation>осі в площині слідують за осями компонента, а %1 побудовано на них</translation>
+    </message>
+    <message>
+        <source>its axis is not read: it is looked for among its sketch&apos;s lines and the origin axes</source>
+        <translation>вісь не прочитано: її шукають серед ліній ескізу та осей початку координат</translation>
+    </message>
+    <message>
+        <source>its bend does not run along the sheet&apos;s width</source>
+        <translation>згин не йде вздовж ширини листа</translation>
+    </message>
+    <message>
+        <source>its bend was not seen on the stored bodies</source>
+        <translation>згин не виявлено на збережених тілах</translation>
+    </message>
+    <message>
+        <source>its bend&apos;s cylinders are not of one radius</source>
+        <translation>циліндри згину мають різні радіуси</translation>
+    </message>
+    <message>
+        <source>its bend&apos;s radius is no value the file keeps</source>
+        <translation>радіус згину не відповідає жодному значенню у файлі</translation>
+    </message>
+    <message>
+        <source>its bends&apos; cylinders on the stored bodies are not of one radius</source>
+        <translation>циліндри згинів на збережених тілах мають різні радіуси</translation>
+    </message>
+    <message>
+        <source>its bends&apos; radius is no value the file keeps</source>
+        <translation>радіус згинів не відповідає жодному значенню у файлі</translation>
+    </message>
+    <message>
+        <source>its bodies come from another design, whose file was not found among the references</source>
+        <translation>її тіла походять з іншої моделі, файл якої не знайдено серед посилань</translation>
+    </message>
+    <message>
+        <source>its bodies were not read</source>
+        <translation>її тіла не прочитано</translation>
     </message>
     <message>
         <source>its boundary does not lie in its sketch&apos;s plane: such a patch is not decoded</source>
@@ -33076,20 +37566,100 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>плече її позначки центра вкорочене за центр</translation>
     </message>
     <message>
+        <source>its chain of %1 lines does not fit its %2 bends</source>
+        <translation>її ланцюг із %1 ліній не відповідає %2 згинам</translation>
+    </message>
+    <message>
         <source>its component is not placed</source>
         <translation>його компонент не розміщено</translation>
+    </message>
+    <message>
+        <source>its component list is damaged (%1)</source>
+        <translation>список компонентів пошкоджено (%1)</translation>
+    </message>
+    <message>
+        <source>its components could not be told apart (they share a placement)</source>
+        <translation>компоненти не вдалося розрізнити (вони мають спільне розміщення)</translation>
+    </message>
+    <message>
+        <source>its compressed data is cut short</source>
+        <translation>стиснені дані обірвано</translation>
+    </message>
+    <message>
+        <source>its compressed data is damaged</source>
+        <translation>стиснені дані пошкоджено</translation>
+    </message>
+    <message>
+        <source>its configuration</source>
+        <translation>його конфігурація</translation>
+    </message>
+    <message>
+        <source>its copies are not in the stored bodies</source>
+        <translation>її копій немає в збережених тілах</translation>
     </message>
     <message>
         <source>its copies come near free-form faces</source>
         <translation>копії лежать поруч із гранями довільної форми</translation>
     </message>
     <message>
+        <source>its corner gap was not read</source>
+        <translation>його зазор у куті не прочитано</translation>
+    </message>
+    <message>
+        <source>its counterbore depth was not read</source>
+        <translation>глибину циліндричного заглиблення не прочитано</translation>
+    </message>
+    <message>
+        <source>its countersink angle was not read</source>
+        <translation>кут конічної зенківки не прочитано</translation>
+    </message>
+    <message>
+        <source>its curve does not go round its axis</source>
+        <translation>крива не йде навколо осі</translation>
+    </message>
+    <message>
+        <source>its curve has no axis it turns about</source>
+        <translation>крива не має осі обертання</translation>
+    </message>
+    <message>
+        <source>its curve is not a helix of one pitch and radius: not translated yet</source>
+        <translation>крива не є гвинтовою лінією з одним кроком і радіусом: ще не перетворюється</translation>
+    </message>
+    <message>
+        <source>its curve is not one piece</source>
+        <translation>крива складається з кількох частин</translation>
+    </message>
+    <message>
+        <source>its curve starts on its axis</source>
+        <translation>крива починається на осі</translation>
+    </message>
+    <message>
+        <source>its curve was not read</source>
+        <translation>криву не прочитано</translation>
+    </message>
+    <message>
         <source>its curves were not read</source>
         <translation>його криві не прочитано</translation>
     </message>
     <message>
+        <source>its definition does not read</source>
+        <translation>його визначення не читається</translation>
+    </message>
+    <message>
+        <source>its degree is out of range</source>
+        <translation>степінь поза допустимим діапазоном</translation>
+    </message>
+    <message>
         <source>its depth was not read</source>
         <translation>його глибину не прочитано</translation>
+    </message>
+    <message>
+        <source>its diameter was not read</source>
+        <translation>діаметр не прочитано</translation>
+    </message>
+    <message>
+        <source>its direction across the face comes from the component&apos;s axes or a reference whose sense they set</source>
+        <translation>напрям поперек грані визначають осі компонента або посилання, напрям якого вони задають</translation>
     </message>
     <message>
         <source>its direction is along the replacement&apos;s %1 at the same place</source>
@@ -33108,6 +37678,38 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>його напрямок був на компоненті всередині заміненого; напрямок втрачено, і з’єднання не працює, доки йому не задано новий</translation>
     </message>
     <message>
+        <source>its directions were not read</source>
+        <translation>напрямки не прочитано</translation>
+    </message>
+    <message>
+        <source>its distance was not read</source>
+        <translation>відстань не прочитано</translation>
+    </message>
+    <message>
+        <source>its edge extension runs one edge on: no two lines cross</source>
+        <translation>його продовження ребра йде на одне ребро далі: жодні дві лінії не перетинаються</translation>
+    </message>
+    <message>
+        <source>its edge is not in the history state</source>
+        <translation>його ребра немає в цьому стані історії</translation>
+    </message>
+    <message>
+        <source>its edges were not found on the stored bodies</source>
+        <translation>її ребра не знайдено на збережених тілах</translation>
+    </message>
+    <message>
+        <source>its edges were not found on the stored bodies (its faces there: %1)</source>
+        <translation>її ребра не знайдено на збережених тілах (її грані там: %1)</translation>
+    </message>
+    <message>
+        <source>its end condition (up to a face, a vertex or the next face) is not translated yet</source>
+        <translation>кінцева умова (до грані, до вершини або до наступної грані) ще не перетворюється</translation>
+    </message>
+    <message>
+        <source>its end condition was not read</source>
+        <translation>кінцеву умову не прочитано</translation>
+    </message>
+    <message>
         <source>its face was not found in the history state</source>
         <translation>її грань не знайдено в стані історії</translation>
     </message>
@@ -33116,8 +37718,96 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>назву її грані не прочитано</translation>
     </message>
     <message>
+        <source>its faces are not on the stored bodies</source>
+        <translation>її граней немає на збережених тілах</translation>
+    </message>
+    <message>
         <source>its faces do not agree on which side is inside</source>
         <translation>його грані по-різному визначають внутрішній бік</translation>
+    </message>
+    <message>
+        <source>its faces do not lie on its sketch plane: its side is not read</source>
+        <translation>її грані не лежать у площині ескізу: сторону не прочитано</translation>
+    </message>
+    <message>
+        <source>its faces face the other way from FreeCAD&apos;s (signed volume %1 against FreeCAD&apos;s %2)</source>
+        <translation>його грані повернуті в інший бік, ніж у FreeCAD (знаковий об’єм %1, у FreeCAD — %2)</translation>
+    </message>
+    <message>
+        <source>its faces lean both ways from the neutral plane: one pull direction does not draft them</source>
+        <translation>її грані нахилені в обидва боки від нейтральної площини: один напрям витягування не дає їм ухилу</translation>
+    </message>
+    <message>
+        <source>its faces lie on both sides of its sketch</source>
+        <translation>її грані лежать по обидва боки ескізу</translation>
+    </message>
+    <message>
+        <source>its faces moved differently: its motion is not read</source>
+        <translation>її грані переміщено по-різному: переміщення не прочитано</translation>
+    </message>
+    <message>
+        <source>its faces on the stored bodies do not show a plate&apos;s two sides: its thickness is not read</source>
+        <translation>її грані на збережених тілах не показують двох сторін пластини: товщину не прочитано</translation>
+    </message>
+    <message>
+        <source>its faces on the stored bodies do not show its side</source>
+        <translation>її грані на збережених тілах не показують її сторони</translation>
+    </message>
+    <message>
+        <source>its faces sized to the thread&apos;s diameter up to the cones at their ends</source>
+        <translation>його грані мають розмір за діаметром різьби аж до конусів на їхніх кінцях</translation>
+    </message>
+    <message>
+        <source>its faces&apos; distance is no sheet thickness the file keeps: a plate is not what it made</source>
+        <translation>відстань між її гранями не відповідає жодній товщині листа у файлі: вона створила не пластину</translation>
+    </message>
+    <message>
+        <source>its feature id was not read</source>
+        <translation>ідентифікатор операції не прочитано</translation>
+    </message>
+    <message>
+        <source>its feature is gone</source>
+        <translation>його елемента більше немає</translation>
+    </message>
+    <message>
+        <source>its four sides are not two on each of two components</source>
+        <translation>її чотири сторони не розподілено по дві на кожен із двох компонентів</translation>
+    </message>
+    <message>
+        <source>its knots and multiplicities do not match</source>
+        <translation>вузли й кратності не узгоджуються</translation>
+    </message>
+    <message>
+        <source>its knots decrease</source>
+        <translation>вузли спадають</translation>
+    </message>
+    <message>
+        <source>its knots do not fit its control points</source>
+        <translation>вузли не відповідають керуючим точкам</translation>
+    </message>
+    <message>
+        <source>its length %1 mm is no value the file keeps</source>
+        <translation>довжина %1 mm не відповідає жодному значенню у файлі</translation>
+    </message>
+    <message>
+        <source>its line %1 is not in its sketch</source>
+        <translation>лінії %1 немає в її ескізі</translation>
+    </message>
+    <message>
+        <source>its line is not in its sketch</source>
+        <translation>лінії немає в її ескізі</translation>
+    </message>
+    <message>
+        <source>its lines were not decoded</source>
+        <translation>її лінії не декодовано</translation>
+    </message>
+    <message>
+        <source>its material is not on one side of its lines</source>
+        <translation>матеріал не лежить з одного боку від її ліній</translation>
+    </message>
+    <message>
+        <source>its material&apos;s side was not decoded</source>
+        <translation>сторону матеріалу не декодовано</translation>
     </message>
     <message>
         <source>its mirrored occurrences are not in the design</source>
@@ -33128,12 +37818,56 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>його віддзеркалені екземпляри або новий компонент не розміщено</translation>
     </message>
     <message>
+        <source>its neck is %1 mm wide, narrower than the slot&apos;s %2 mm</source>
+        <translation>ширина шийки %1 мм, менша за %2 мм паза</translation>
+    </message>
+    <message>
+        <source>its neutral plane was not read</source>
+        <translation>нейтральну площину не прочитано</translation>
+    </message>
+    <message>
         <source>its new component is not in the design</source>
         <translation>його нового компонента немає в моделі</translation>
     </message>
     <message>
         <source>its new component is the mirrored one</source>
         <translation>його новий компонент — це віддзеркалений компонент</translation>
+    </message>
+    <message>
+        <source>its operation (%1) is not translated yet</source>
+        <translation>дія (%1) ще не перетворюється</translation>
+    </message>
+    <message>
+        <source>its outer surface lies %1 mm beyond the end wall&apos;s end: only the material inside is read</source>
+        <translation>її зовнішня поверхня виходить на %1 mm за край торцевої стінки: прочитано лише матеріал усередині</translation>
+    </message>
+    <message>
+        <source>its path is not a sketch, a helix or a composite curve</source>
+        <translation>траєкторія не є ескізом, гвинтовою лінією чи складеною кривою</translation>
+    </message>
+    <message>
+        <source>its path&apos;s sketch has no curves</source>
+        <translation>ескіз траєкторії не має кривих</translation>
+    </message>
+    <message>
+        <source>its pieces do not join end to end</source>
+        <translation>її частини не стикуються кінець до кінця</translation>
+    </message>
+    <message>
+        <source>its placement sketch was not read</source>
+        <translation>ескіз розміщення не прочитано</translation>
+    </message>
+    <message>
+        <source>its plane faces the other way</source>
+        <translation>його площина повернута в інший бік</translation>
+    </message>
+    <message>
+        <source>its plane is not this sketch&apos;s (%1 mm off)</source>
+        <translation>його площина не є площиною цього ескіза (відхилення %1 мм)</translation>
+    </message>
+    <message>
+        <source>its plane was not read (a face of the body, whose geometry the file does not keep there)</source>
+        <translation>площину не прочитано (це грань тіла, геометрії якої файл там не зберігає)</translation>
     </message>
     <message>
         <source>its point data holds no points</source>
@@ -33156,20 +37890,104 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>її точки є і в моделі, і у файлі даних точок</translation>
     </message>
     <message>
+        <source>its profile is the face as the file keeps it: the face picked is no longer in the design</source>
+        <translation>його профіль — грань такою, якою її зберігає файл: вибраної грані вже немає в проєкті</translation>
+    </message>
+    <message>
+        <source>its profile has no curve</source>
+        <translation>профіль не має кривих</translation>
+    </message>
+    <message>
+        <source>its profile&apos;s first arc has no radius</source>
+        <translation>перша дуга профілю не має радіуса</translation>
+    </message>
+    <message>
+        <source>its profile&apos;s first line has no length</source>
+        <translation>перша лінія профілю не має довжини</translation>
+    </message>
+    <message>
+        <source>its profile&apos;s sketch was not read</source>
+        <translation>ескіз профілю не прочитано</translation>
+    </message>
+    <message>
+        <source>its profiles of the assembly&apos;s sketch</source>
+        <translation>його профілі з ескізу складання</translation>
+    </message>
+    <message>
         <source>its record was not decoded</source>
         <translation>його запис не декодовано</translation>
+    </message>
+    <message>
+        <source>its record was not read</source>
+        <translation>її запис не прочитано</translation>
     </message>
     <message>
         <source>its result comes within the file&apos;s only by its faces, and its bodies lie farther than the geometric tolerance from the file&apos;s</source>
         <translation>результат збігається зі збереженим у файлі лише гранями, а його тіла віддалені від тіл файлу більше, ніж на геометричний допуск</translation>
     </message>
     <message>
+        <source>its second count was not read</source>
+        <translation>другу кількість не прочитано</translation>
+    </message>
+    <message>
+        <source>its second direction or taper is not read: only its first side is taken</source>
+        <translation>другий напрямок або конусність не прочитано: береться лише перша сторона</translation>
+    </message>
+    <message>
+        <source>its sheet has no chain</source>
+        <translation>її лист не має ланцюга</translation>
+    </message>
+    <message>
         <source>its sheet state was removed</source>
         <translation>стан листової деталі вилучено</translation>
     </message>
     <message>
+        <source>its side was not seen on the stored bodies: inwards is taken</source>
+        <translation>її сторону не виявлено на збережених тілах: прийнято всередину</translation>
+    </message>
+    <message>
+        <source>its sides along the edge were not seen within the sheet&apos;s width (%1 in %2..%3)</source>
+        <translation>її сторони вздовж ребра не виявлено в межах ширини листа (%1 у %2..%3)</translation>
+    </message>
+    <message>
+        <source>its sketch has no drawn curves</source>
+        <translation>ескіз не має намальованих кривих</translation>
+    </message>
+    <message>
         <source>its sketch was not read</source>
         <translation>його ескіз не прочитано</translation>
+    </message>
+    <message>
+        <source>its source curves do not join into one chain</source>
+        <translation>її вихідні криві не з&apos;єднуються в один ланцюг</translation>
+    </message>
+    <message>
+        <source>its spacing was not read</source>
+        <translation>крок не прочитано</translation>
+    </message>
+    <message>
+        <source>its thickness and side from its faces on the stored bodies</source>
+        <translation>товщина й сторона за її гранями на збережених тілах</translation>
+    </message>
+    <message>
+        <source>its thickness is not read</source>
+        <translation>товщина не читається</translation>
+    </message>
+    <message>
+        <source>its thickness was not decoded</source>
+        <translation>товщину не декодовано</translation>
+    </message>
+    <message>
+        <source>its tool is not a sketch&apos;s curves: a split by faces is not translated yet</source>
+        <translation>її інструмент не є кривими ескізу: розділення гранями ще не перетворюється</translation>
+    </message>
+    <message>
+        <source>its tools as the file keeps them: the items that made them are no longer in the design</source>
+        <translation>його інструменти в тому вигляді, в якому їх зберігає файл: елементів, що їх створили, у проєкті вже немає</translation>
+    </message>
+    <message>
+        <source>its transform was not read</source>
+        <translation>перетворення не прочитано</translation>
     </message>
     <message>
         <source>its view cannot be drawn, so nothing in it can be referred to</source>
@@ -33180,12 +37998,88 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>його вигляд неможливо накреслити, тому не знайдено те, на що він посилається. Його накреслено там, де його розміщено</translation>
     </message>
     <message>
+        <source>its wall square to the end wall was not seen on the stored bodies</source>
+        <translation>її стінку, перпендикулярну до торцевої, не виявлено на збережених тілах</translation>
+    </message>
+    <message>
+        <source>its wall thickness was not read</source>
+        <translation>товщину стінки не прочитано</translation>
+    </message>
+    <message>
+        <source>its wall was not found on the stored bodies</source>
+        <translation>її стінку не знайдено на збережених тілах</translation>
+    </message>
+    <message>
+        <source>its wall&apos;s far end was not seen on the stored bodies</source>
+        <translation>дальній кінець її стінки не виявлено на збережених тілах</translation>
+    </message>
+    <message>
+        <source>its wall&apos;s side is not told apart on the stored bodies</source>
+        <translation>сторону її стінки не розрізнити на збережених тілах</translation>
+    </message>
+    <message>
+        <source>its walls are not of one thickness</source>
+        <translation>її стінки мають різну товщину</translation>
+    </message>
+    <message>
         <source>its walls cannot be made square to the sheet, so the body is no longer sheet metal: %1</source>
         <translation>його стінки не можна зробити перпендикулярними до листа, тому тіло більше не є листовим металом: %1</translation>
     </message>
     <message>
+        <source>its walls&apos; distance is not a thickness the file keeps</source>
+        <translation>відстань між її стінками не відповідає жодній товщині у файлі</translation>
+    </message>
+    <message>
+        <source>its walls&apos; lines are not one chain</source>
+        <translation>лінії її стінок не утворюють одного ланцюга</translation>
+    </message>
+    <message>
+        <source>its walls&apos; lines branch</source>
+        <translation>лінії її стінок розгалужуються</translation>
+    </message>
+    <message>
+        <source>its walls&apos; lines close: an open profile was expected</source>
+        <translation>лінії її стінок замкнені: очікувався незамкнений профіль</translation>
+    </message>
+    <message>
+        <source>its width does not start at its sketch plane</source>
+        <translation>її ширина не починається від площини ескізу</translation>
+    </message>
+    <message>
+        <source>its width of type %1 is not known</source>
+        <translation>її ширина типу %1 невідома</translation>
+    </message>
+    <message>
+        <source>its width was not seen on the stored bodies</source>
+        <translation>її ширину не виявлено на збережених тілах</translation>
+    </message>
+    <message>
+        <source>joints and other assembly features (%1)</source>
+        <translation>з’єднання та інші операції збірки (%1)</translation>
+    </message>
+    <message>
         <source>kerf width</source>
         <translation>ширина пропилу</translation>
+    </message>
+    <message>
+        <source>laid out from the file&apos;s outlines the text lies %1 mm from them</source>
+        <translation>розташований за контурами з файлу текст лежить на %1 мм від них</translation>
+    </message>
+    <message>
+        <source>less than 0.001 mm</source>
+        <translation>менше ніж 0,001 мм</translation>
+    </message>
+    <message>
+        <source>library_textures[%1]: %2 is listed more than once</source>
+        <translation>library_textures[%1]: %2 є в переліку кілька разів</translation>
+    </message>
+    <message>
+        <source>library_textures[%1]: %2: image %3 is not in `images`</source>
+        <translation>library_textures[%1]: %2: зображення %3 немає в `images`</translation>
+    </message>
+    <message>
+        <source>library_textures[%1]: %2: the image is not embedded</source>
+        <translation>library_textures[%1]: %2: зображення не вбудовано</translation>
     </message>
     <message>
         <source>lid groove below the top edge</source>
@@ -33196,8 +38090,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>товщина кришки</translation>
     </message>
     <message>
+        <source>line or handle</source>
+        <translation>лінія або маркер</translation>
+    </message>
+    <message>
+        <source>linear pattern</source>
+        <translation>лінійний масив</translation>
+    </message>
+    <message>
+        <source>linked, library, BUILD and sheet metal components (%1), placed where they are</source>
+        <translation>пов’язані, бібліотечні, BUILD і листові компоненти (%1), на своїх місцях</translation>
+    </message>
+    <message>
         <source>linking this geometry would make a circular reference: it belongs to this design itself, placed again in the assembly; project it with Link to Assembly off</source>
         <translation>пов’язування цієї геометрії створило б циклічне посилання: вона належить самій цій моделі, повторно розміщеній у складанні; спроєктуйте її з вимкненим «Пов’язати зі складанням»</translation>
+    </message>
+    <message>
+        <source>linking this geometry would make a circular reference: it is made from this design through another design of the assembly; project it with Link to Assembly off</source>
+        <translation>пов’язування цієї геометрії створило б циклічне посилання: її створено з цієї моделі через іншу модель складання; спроєктуйте її з вимкненим «Пов’язати зі складанням»</translation>
     </message>
     <message>
         <source>listed more than once</source>
@@ -33218,6 +38128,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>mate face width (a worm or a crown gear making its mate has)</source>
         <translation>ширина вінця парного колеса (має черв’як або коронне колесо, що створює свою пару)</translation>
+    </message>
+    <message>
+        <source>material added while the face lay flat reaches past the curved face&apos;s development: Refold wraps only material within it</source>
+        <translation>матеріал, доданий, поки грань була розгорнута, виходить за межі розгортки вигнутої грані: «Зігнути знову» загинає лише матеріал у її межах</translation>
     </message>
     <message>
         <source>materials added: %1</source>
@@ -33264,6 +38178,34 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>переміщує сіткове тіло на жорстке переміщення, збережене в кроці</translation>
     </message>
     <message>
+        <source>must be a number, got %1</source>
+        <translation>має бути числом. Отримано %1</translation>
+    </message>
+    <message>
+        <source>must be zero or more, got %1</source>
+        <translation>має бути нулем або більше, отримано %1</translation>
+    </message>
+    <message>
+        <source>name_formulas is not an object</source>
+        <translation>name_formulas не є об’єктом</translation>
+    </message>
+    <message>
+        <source>name_formulas.%1 is not an object</source>
+        <translation>name_formulas.%1 не є об’єктом</translation>
+    </message>
+    <message>
+        <source>name_formulas.%1.%2 is not a text</source>
+        <translation>name_formulas.%1.%2 не є текстом</translation>
+    </message>
+    <message>
+        <source>name_formulas: there is no component %1</source>
+        <translation>name_formulas: компонента %1 немає</translation>
+    </message>
+    <message>
+        <source>name_formulas: unknown field %1</source>
+        <translation>name_formulas: невідоме поле %1</translation>
+    </message>
+    <message>
         <source>named views added: %1</source>
         <translation>додані іменовані вигляди: %1</translation>
     </message>
@@ -33292,12 +38234,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>наступний інструмент</translation>
     </message>
     <message>
+        <source>no Douglas fir set: a flat-sawn softwood</source>
+        <translation>немає набору для дугласової ялиці: м’яка деревина тангентального розпилу</translation>
+    </message>
+    <message>
         <source>no From selected: an end face or an end edge of the board</source>
         <translation>не вибрано «Від»: торцеву грань або торцеве ребро дошки</translation>
     </message>
     <message>
         <source>no Kerf Cuts feature is being previewed</source>
         <translation>жодна операція «Пропили для гнуття» не показується в попередньому перегляді</translation>
+    </message>
+    <message>
+        <source>no MDF set: the finest chipboard</source>
+        <translation>немає набору для MDF: найдрібніша деревностружкова плита</translation>
+    </message>
+    <message>
+        <source>no XT header</source>
+        <translation>немає заголовка XT</translation>
+    </message>
+    <message>
+        <source>no appearance %1</source>
+        <translation>немає зовнішнього вигляду %1</translation>
     </message>
     <message>
         <source>no bend of this height fits the board</source>
@@ -33320,6 +38278,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>не вдалося побудувати жодного граничного контуру грані</translation>
     </message>
     <message>
+        <source>no brass set: a clean gold of brass&apos;s hue</source>
+        <translation>немає набору для латуні: чисте золото відтінку латуні</translation>
+    </message>
+    <message>
+        <source>no cedar set: the closest reddish veneer</source>
+        <translation>немає набору для кедра: найближчий червонуватий шпон</translation>
+    </message>
+    <message>
         <source>no cell inside the boundary has points</source>
         <translation>жодна комірка всередині межі не має точок</translation>
     </message>
@@ -33332,16 +38298,60 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>навколо його точки немає замкненої області: ребра й лінії вигляду там її не замикають</translation>
     </message>
     <message>
+        <source>no component is where the file places a side of it</source>
+        <translation>жоден компонент не розміщено там, де файл розміщує одну з її сторін</translation>
+    </message>
+    <message>
         <source>no contour elevation falls between the ground&apos;s lowest and highest heights: choose a smaller interval</source>
         <translation>жодна висота горизонталі не потрапляє між найнижчою та найвищою висотами ґрунту: виберіть менший інтервал</translation>
+    </message>
+    <message>
+        <source>no counterdrill angle</source>
+        <translation>немає кута ступінчастого отвору</translation>
+    </message>
+    <message>
+        <source>no counterdrill depth</source>
+        <translation>немає глибини ступінчастого отвору</translation>
+    </message>
+    <message>
+        <source>no counterdrill diameter</source>
+        <translation>немає діаметра ступінчастого отвору</translation>
+    </message>
+    <message>
+        <source>no curve crosses a curve and no point lies on it</source>
+        <translation>жодна крива не перетинає криву і жодна точка на ній не лежить</translation>
+    </message>
+    <message>
+        <source>no curve crosses c%1 and no point lies on it</source>
+        <translation>жодна крива не перетинає c%1 і жодна точка на ній не лежить</translation>
     </message>
     <message>
         <source>no ellipse</source>
         <translation>немає еліпса</translation>
     </message>
     <message>
+        <source>no eucalyptus set: okoume, a plywood veneer</source>
+        <translation>немає набору для евкаліпта: окуме, фанерний шпон</translation>
+    </message>
+    <message>
+        <source>no eucalyptus set: the closest pale reddish veneer</source>
+        <translation>немає набору для евкаліпта: найближчий блідо-червонуватий шпон</translation>
+    </message>
+    <message>
+        <source>no feature of the history could be replayed: the stored bodies come in</source>
+        <translation>жодну операцію історії не вдалося відтворити: імпортовано збережені тіла</translation>
+    </message>
+    <message>
+        <source>no features</source>
+        <translation>немає операцій</translation>
+    </message>
+    <message>
         <source>no fixed edge of a drafted face is straight: a face turns about a line</source>
         <translation>жодне нерухоме ребро грані з ухилом не є прямим: грань повертається навколо лінії</translation>
+    </message>
+    <message>
+        <source>no free edge of the opening is near the point</source>
+        <translation>поблизу точки немає вільного ребра отвору</translation>
     </message>
     <message>
         <source>no geometry: %1</source>
@@ -33356,16 +38366,80 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>немає геометрії: його положення належать екземплярам, яких уже немає в моделі</translation>
     </message>
     <message>
+        <source>no line of its sketch carries its walls on the stored bodies</source>
+        <translation>жодна лінія її ескізу не несе її стінок на збережених тілах</translation>
+    </message>
+    <message>
+        <source>no line or arc drawn in the view is there</source>
+        <translation>там немає лінії чи дуги, накресленої на вигляді</translation>
+    </message>
+    <message>
         <source>no material of the face lies beside the rip&apos;s point on its edge</source>
         <translation>біля точки розрізу на його ребрі немає матеріалу грані</translation>
+    </message>
+    <message>
+        <source>no names</source>
+        <translation>немає імен</translation>
+    </message>
+    <message>
+        <source>no other curve crosses this curve and no point lies on it, so there is nowhere to break it</source>
+        <translation>жодна інша крива не перетинає цю криву і жодна точка на ній не лежить, тож розривати її ніде</translation>
+    </message>
+    <message>
+        <source>no outline</source>
+        <translation>немає контуру</translation>
+    </message>
+    <message>
+        <source>no plane</source>
+        <translation>немає площини</translation>
+    </message>
+    <message>
+        <source>no point of its placement sketch lies on a hole of the stored bodies</source>
+        <translation>жодна точка її ескізу розміщення не лежить на отворі збережених тіл</translation>
     </message>
     <message>
         <source>no point of the cloud lies inside the boundary to analyze</source>
         <translation>жодна точка хмари не лежить усередині межі для аналізу</translation>
     </message>
     <message>
+        <source>no profile is bounded by an offset&apos;s outline</source>
+        <translation>жоден профіль не обмежений контуром зміщення</translation>
+    </message>
+    <message>
         <source>no projection of this design is linked to that assembly</source>
         <translation>жодна проєкція цієї моделі не пов’язана з тим складанням</translation>
+    </message>
+    <message>
+        <source>no slot of its width lies at a point of its placement sketch in the stored bodies</source>
+        <translation>на збережених тілах жоден паз її ширини не лежить у точці її ескізу розміщення</translation>
+    </message>
+    <message>
+        <source>no slot was read</source>
+        <translation>жодного паза не прочитано</translation>
+    </message>
+    <message>
+        <source>no smooth curve fits the path</source>
+        <translation>жодна гладка крива не відповідає шляху</translation>
+    </message>
+    <message>
+        <source>no smooth curve keeps the direction of the path at its ends within the tolerance: set the ends to Position or raise the tolerance</source>
+        <translation>жодна гладка крива не зберігає напрям шляху на його кінцях у межах допуску: задайте кінцям Положення або збільшіть допуск</translation>
+    </message>
+    <message>
+        <source>no smooth spline runs through the points in their order</source>
+        <translation>жоден гладкий сплайн не проходить через точки в їхньому порядку</translation>
+    </message>
+    <message>
+        <source>no spline through %1 with the ends %2 and %3</source>
+        <translation>немає сплайна через %1 з кінцями %2 і %3</translation>
+    </message>
+    <message>
+        <source>no spruce set: a light softwood</source>
+        <translation>немає набору для ялини: легка м’яка деревина</translation>
+    </message>
+    <message>
+        <source>no such node</source>
+        <translation>такого вузла немає</translation>
     </message>
     <message>
         <source>no target body selected</source>
@@ -33396,8 +38470,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>не обмеження напрямків</translation>
     </message>
     <message>
+        <source>not a sketch that evaluated</source>
+        <translation>не ескіз, який було обчислено</translation>
+    </message>
+    <message>
         <source>not an ellipse</source>
         <translation>не еліпс</translation>
+    </message>
+    <message>
+        <source>not imploded data</source>
+        <translation>не дані implode</translation>
     </message>
     <message>
         <source>not imported: %1 curves and points</source>
@@ -33472,16 +38554,48 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>не імпортовано: 1 текст</translation>
     </message>
     <message>
+        <source>not mapped</source>
+        <translation>без відповідника</translation>
+    </message>
+    <message>
+        <source>not neutral binary XT data (%1)</source>
+        <translation>не нейтральні двійкові дані XT (%1)</translation>
+    </message>
+    <message>
+        <source>not placed</source>
+        <translation>не розміщено</translation>
+    </message>
+    <message>
         <source>not replayed</source>
         <translation>не відтворено</translation>
+    </message>
+    <message>
+        <source>not valid</source>
+        <translation>недійсне</translation>
     </message>
     <message>
         <source>not_sectioned is true or false, not %1</source>
         <translation>not_sectioned має бути true або false, а не %1</translation>
     </message>
     <message>
+        <source>nothing is selected to copy</source>
+        <translation>нічого не вибрано для копіювання</translation>
+    </message>
+    <message>
+        <source>nothing to connect</source>
+        <translation>нічого з’єднувати</translation>
+    </message>
+    <message>
         <source>nothing to freeze: none of the selected entities follows a source</source>
         <translation>нічого заморожувати: жодна з вибраних сутностей не оновлюється за джерелом</translation>
+    </message>
+    <message>
+        <source>nothing to pick there for a local section&apos;s depth: click an edge, an axis or a hole&apos;s center</source>
+        <translation>там нічого вибирати для глибини місцевого розрізу: клацніть ребро, вісь або центр отвору</translation>
+    </message>
+    <message>
+        <source>nothing was copied to paste</source>
+        <translation>нічого не скопійовано для вставлення</translation>
     </message>
     <message>
         <source>occurrences added: %1</source>
@@ -33504,12 +38618,48 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>фреза «гусак»</translation>
     </message>
     <message>
+        <source>on a face of %1</source>
+        <translation>на грані %1</translation>
+    </message>
+    <message>
+        <source>on the plane of the sketch whose profile it is drawn on</source>
+        <translation>на площині ескіза, чий профіль на ній накреслено</translation>
+    </message>
+    <message>
         <source>one of its choices</source>
         <translation>один із його варіантів</translation>
     </message>
     <message>
+        <source>one of its curves is not in the design at the timeline marker: edit the analysis to choose its curves again</source>
+        <translation>однієї з кривих немає в моделі на позначці шкали операцій. Відредагуйте аналіз і виберіть криві знову</translation>
+    </message>
+    <message>
+        <source>one of its occurrences</source>
+        <translation>одне зі своїх входжень</translation>
+    </message>
+    <message>
         <source>one of the curves to move is a feature that makes no curve: pick a helix curve, an intersection curve or another feature&apos;s 3D curve</source>
         <translation>одна з кривих для переміщення — операція, що не створює кривої: виберіть гвинтову криву, криву перетину або 3D-криву іншої операції</translation>
+    </message>
+    <message>
+        <source>one surface or mesh body is left out: only solid bodies go into the single body</source>
+        <translation>пропущено одне поверхневе або сіткове тіло: до одного тіла потрапляють лише тверді тіла</translation>
+    </message>
+    <message>
+        <source>only 3MF files take the occurrences sent whole</source>
+        <translation>лише файли 3MF приймають входження, надіслані цілими</translation>
+    </message>
+    <message>
+        <source>only a Whitworth thread (BSW, BSF, G) has rounded crests and roots</source>
+        <translation>лише різьба Віттворта (BSW, BSF, G) має заокруглені вершини та западини</translation>
+    </message>
+    <message>
+        <source>only a base view is oriented in a frame of its own; the others take their base view&apos;s</source>
+        <translation>лише базовий вигляд орієнтується у власній системі координат; інші беруть систему свого базового вигляду</translation>
+    </message>
+    <message>
+        <source>only a base view placed with the whole design or component warns when it is out of date: update it from the model first</source>
+        <translation>лише базовий вигляд, розміщений з усією моделлю або компонентом, попереджає про неактуальність: спочатку оновіть його за моделлю</translation>
     </message>
     <message>
         <source>only a center mark or a centerline has ends and a pattern of its own</source>
@@ -33524,8 +38674,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>тут можна використати лише допоміжну площину, вісь або точку</translation>
     </message>
     <message>
+        <source>only a crown gear&apos;s pinion takes a mesh angle: the second gear of another pair is placed on its axis</source>
+        <translation>кут положення зачеплення задається лише шестерні коронного колеса: друге колесо іншої пари розміщується на своїй осі</translation>
+    </message>
+    <message>
         <source>only a custom profile has points</source>
         <translation>точки має лише власний профіль</translation>
+    </message>
+    <message>
+        <source>only a custom profile is drawn in a sketch</source>
+        <translation>в ескізі малюється лише власний профіль</translation>
     </message>
     <message>
         <source>only a cut chooses the walls it leaves in sheet metal</source>
@@ -33560,12 +38718,32 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>посилання приймає лише лінія або дуга, накреслена на вигляді, а кут та інтервал — лише штрихування</translation>
     </message>
     <message>
+        <source>only a linear, a diameter or an angle dimension has its arrows inside or outside by choice</source>
+        <translation>лише лінійний розмір, розмір діаметра або кута має стрілки всередині чи ззовні на вибір</translation>
+    </message>
+    <message>
         <source>only a modeled thread fades out at its end</source>
         <translation>збіг на кінці має лише змодельована різьба</translation>
     </message>
     <message>
+        <source>only a modeled thread has rounded crests and roots</source>
+        <translation>лише змодельована різьба має заокруглені вершини та западини</translation>
+    </message>
+    <message>
         <source>only a panel has a grain to set</source>
         <translation>напрямок волокон можна задати лише для панелі</translation>
+    </message>
+    <message>
+        <source>only a panel has edge banding</source>
+        <translation>крайкування має лише панель</translation>
+    </message>
+    <message>
+        <source>only a parts list adds its missing balloons</source>
+        <translation>лише специфікація додає свої відсутні номери позицій</translation>
+    </message>
+    <message>
+        <source>only a parts list adds its missing balloons, not a %1</source>
+        <translation>лише специфікація додає свої відсутні номери позицій, а не %1</translation>
     </message>
     <message>
         <source>only a path&apos;s cut has stopped ends</source>
@@ -33576,6 +38754,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>лише масив розміщує компоненти у своїх елементах</translation>
     </message>
     <message>
+        <source>only a projection of a body&apos;s geometry can be seen in a saved position</source>
+        <translation>у збереженій позиції можна бачити лише проєкцію геометрії тіла</translation>
+    </message>
+    <message>
+        <source>only a projection of another component&apos;s geometry can be seen in a saved position</source>
+        <translation>у збереженій позиції можна бачити лише проєкцію геометрії іншого компонента</translation>
+    </message>
+    <message>
         <source>only a reference of faces or edges is detached</source>
         <translation>від’єднати можна лише опорні грані або ребра</translation>
     </message>
@@ -33584,24 +38770,92 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>з джерелами можна пов’язати лише опорні грані або ребра</translation>
     </message>
     <message>
+        <source>only a section view has arrows on a cutting line</source>
+        <translation>лише розріз має стрілки на січній лінії</translation>
+    </message>
+    <message>
         <source>only a section view has letters on a cutting line</source>
         <translation>літери на лінії розрізу має лише розріз</translation>
+    </message>
+    <message>
+        <source>only a sketched boundary has sides of its own</source>
+        <translation>власні сторони має лише накреслена межа</translation>
+    </message>
+    <message>
+        <source>only a sketched boundary runs along lines drawn in the view</source>
+        <translation>лише накреслена межа проходить уздовж ліній, накреслених на вигляді</translation>
     </message>
     <message>
         <source>only a sliding lid uses the field lid_offset</source>
         <translation>поле lid_offset використовує лише розсувна кришка</translation>
     </message>
     <message>
-        <source>only edges and faces of the assembly&apos;s bodies can be linked to the assembly; project this geometry with Link to Assembly off</source>
-        <translation>зі складанням можна пов’язати лише ребра й грані тіл складання; спроєктуйте цю геометрію з вимкненим «Пов’язати зі складанням»</translation>
+        <source>only a surface extrusion of sketch curves runs them as they were drawn</source>
+        <translation>лише поверхневе витягування кривих ескізу проходить їх так, як їх накреслено</translation>
+    </message>
+    <message>
+        <source>only an edge break symbol has a type of edge and limits</source>
+        <translation>лише символ стану ребра має тип ребра й межі</translation>
+    </message>
+    <message>
+        <source>only an edge, a face or a vertex of another component&apos;s body can be projected in a saved position</source>
+        <translation>у збереженій позиції можна проєктувати лише ребро, грань або вершину тіла іншого компонента</translation>
+    </message>
+    <message>
+        <source>only an extrusion of two sides has Taper Edges of side 2; a symmetric one leans side 2 as side 1</source>
+        <translation>лише витягування у два боки має Конічність ребер боку 2; симетричне нахиляє бік 2 так само, як бік 1</translation>
+    </message>
+    <message>
+        <source>only geometry of another component can be seen in a saved position: pick it where its occurrence shows it</source>
+        <translation>у збереженій позиції можна бачити лише геометрію іншого компонента: виберіть її там, де її показує екземпляр компонента</translation>
+    </message>
+    <message>
+        <source>only one point can be a profile at each end of the path</source>
+        <translation>лише одна точка може бути профілем на кожному кінці траєкторії</translation>
+    </message>
+    <message>
+        <source>options are for a design file or a library part, not for a STEP, IGES or circuit board file</source>
+        <translation>параметри стосуються файлу моделі або деталі з бібліотеки, а не файлу STEP, IGES чи друкованої плати</translation>
     </message>
     <message>
         <source>ordinary modeling added material to this body and the sheet-domain adapter could not re-derive its material</source>
         <translation>звичайна операція моделювання додала матеріал до цього тіла, й адаптер листової деталі не зміг відновити відомості про матеріал</translation>
     </message>
     <message>
+        <source>other feature</source>
+        <translation>інша операція</translation>
+    </message>
+    <message>
+        <source>other geometry holds the loop at more than one joint: a closed loop converts through one joint only</source>
+        <translation>інша геометрія утримує контур більш ніж в одному стику: замкнений контур перетворюється лише через один стик</translation>
+    </message>
+    <message>
+        <source>outer boundary length %1 mm</source>
+        <translation>довжина зовнішньої межі %1 mm</translation>
+    </message>
+    <message>
         <source>outer diameter %1 mm, tube radius %2 mm</source>
         <translation>зовнішній діаметр %1 mm, радіус трубки %2 mm</translation>
+    </message>
+    <message>
+        <source>p%1 is an end its arc keeps</source>
+        <translation>p%1 є кінцем, прив’язаним до своєї дуги</translation>
+    </message>
+    <message>
+        <source>p%1 is no point of the originals</source>
+        <translation>p%1 не є точкою оригіналів</translation>
+    </message>
+    <message>
+        <source>p%1 is not the corner of two lines (%2 curves end there)</source>
+        <translation>p%1 не є кутом двох ліній (кривих, що там закінчуються: %2)</translation>
+    </message>
+    <message>
+        <source>p%1 is not the corner of two lines (no curve ends there)</source>
+        <translation>p%1 не є кутом двох ліній (жодна крива там не закінчується)</translation>
+    </message>
+    <message>
+        <source>p%1 is not the corner of two lines (one curve ends there)</source>
+        <translation>p%1 не є кутом двох ліній (там закінчується одна крива)</translation>
     </message>
     <message>
         <source>panel %1 of a face is not a plate of thickness %2 mm: its volume over the face&apos;s area is %3 mm, or the sheet of the face differs from it</source>
@@ -33644,12 +38898,164 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>видалені параметри: %1</translation>
     </message>
     <message>
+        <source>part axis</source>
+        <translation>Вісь деталі</translation>
+    </message>
+    <message>
+        <source>part name</source>
+        <translation>назва деталі</translation>
+    </message>
+    <message>
+        <source>part no</source>
+        <translation>№ деталі</translation>
+    </message>
+    <message>
+        <source>part nr</source>
+        <translation>№ дет.</translation>
+    </message>
+    <message>
+        <source>part numbering is off: %1</source>
+        <translation>нумерацію деталей вимкнено: %1</translation>
+    </message>
+    <message>
+        <source>part numbering is off: turn it on in Project Settings first</source>
+        <translation>нумерацію деталей вимкнено: спершу увімкніть її в налаштуваннях проєкту</translation>
+    </message>
+    <message>
+        <source>part numbering must be an object with &quot;prefix&quot;, &quot;suffix&quot; and &quot;digits&quot;</source>
+        <translation>нумерація деталей має бути об’єктом із &quot;prefix&quot;, &quot;suffix&quot; і &quot;digits&quot;</translation>
+    </message>
+    <message>
+        <source>part numbering off</source>
+        <translation>нумерацію деталей вимкнено</translation>
+    </message>
+    <message>
+        <source>part numbering on, %1</source>
+        <translation>нумерацію деталей увімкнено, %1</translation>
+    </message>
+    <message>
+        <source>part numbers are being given out in another window: try again in a moment</source>
+        <translation>номери деталей зараз надаються в іншому вікні: спробуйте ще раз за мить</translation>
+    </message>
+    <message>
+        <source>part numbers have %1 to %2 digits</source>
+        <translation>номери деталей мають від %1 до %2 цифр</translation>
+    </message>
+    <message>
+        <source>part numbers like %1</source>
+        <translation>номери деталей на зразок %1</translation>
+    </message>
+    <message>
+        <source>passing or undercut</source>
+        <translation>перехід або проточка</translation>
+    </message>
+    <message>
         <source>pasted into the component it was cut from: the copy stays and the body cut leaves the design, as the file&apos;s design has it (its history keeps the body)</source>
         <translation>вставлено в компонент, з якого вирізано: копія залишається, а вирізане тіло вилучається з моделі, як у моделі файлу (його історія зберігає тіло)</translation>
     </message>
     <message>
+        <source>pattern %1 lost its guide</source>
+        <translation>масив %1 утратив напрямну</translation>
+    </message>
+    <message>
+        <source>pattern %1 lost its size increment</source>
+        <translation>масив %1 утратив приріст розміру</translation>
+    </message>
+    <message>
+        <source>pattern %1: Fit to Extent makes %2</source>
+        <translation>масив %1: Підігнати під межі дає %2</translation>
+    </message>
+    <message>
+        <source>pattern %1: the copy at %2 lies %3 mm past the end of the guide c%4</source>
+        <translation>масив %1: копія в положенні %2 лежить на %3 mm за кінцем напрямної кривої c%4</translation>
+    </message>
+    <message>
+        <source>pattern %1: the copy at %2 would measure %3 mm</source>
+        <translation>масив %1: копія в положенні %2 мала б розмір %3 mm</translation>
+    </message>
+    <message>
+        <source>pattern %1: the guide c%2 is parallel to the reach</source>
+        <translation>масив %1: напрямна крива c%2 паралельна лінії ковзання</translation>
+    </message>
+    <message>
+        <source>pattern %1: the reach of the copy at %2 meets the guide c%3 at %4 and %5</source>
+        <translation>масив %1: лінія ковзання копії в положенні %2 перетинає напрямну криву c%3 в %4 і %5</translation>
+    </message>
+    <message>
+        <source>pattern %1: the reach of the copy at %2 misses the guide c%3</source>
+        <translation>масив %1: лінія ковзання копії в положенні %2 не перетинає напрямну криву c%3</translation>
+    </message>
+    <message>
+        <source>pattern %1: the size increment&apos;s %2 is no diameter or radius of a patterned circle</source>
+        <translation>масив %1: розмір %2 приросту розміру не є діаметром чи радіусом кола масиву</translation>
+    </message>
+    <message>
+        <source>pattern occurrence %1, position %2</source>
+        <translation>екземпляр компонента масиву %1, позиція %2</translation>
+    </message>
+    <message>
+        <source>pick %1 repeats an earlier pick</source>
+        <translation>вибір %1 повторює попередній вибір</translation>
+    </message>
+    <message>
         <source>pick %1: its face lies on no solid or sheet of the body</source>
         <translation>вибір %1: його грань не лежить на жодному твердому тілі чи поверхні тіла</translation>
+    </message>
+    <message>
+        <source>pick a circular edge at the end of the existing hole</source>
+        <translation>Виберіть кругле ребро на кінці наявного отвору</translation>
+    </message>
+    <message>
+        <source>pick a component to pose</source>
+        <translation>виберіть компонент, щоб задати його положення</translation>
+    </message>
+    <message>
+        <source>pick a flat face for the insertion slot&apos;s exit</source>
+        <translation>Виберіть плоску грань для виходу паза для вставлення</translation>
+    </message>
+    <message>
+        <source>pick a flat face or plane for the insertion slot&apos;s exit</source>
+        <translation>Виберіть плоску грань або площину для виходу паза для вставлення</translation>
+    </message>
+    <message>
+        <source>pick a hole rim or give an axis and its offset face</source>
+        <translation>Виберіть край отвору або вкажіть вісь і грань відліку зміщення</translation>
+    </message>
+    <message>
+        <source>pick a seating face on the part</source>
+        <translation>Виберіть посадкову грань деталі</translation>
+    </message>
+    <message>
+        <source>pick a single flat face or a plane for the insertion slot&apos;s exit</source>
+        <translation>Виберіть одну плоску грань або площину для виходу паза для вставлення</translation>
+    </message>
+    <message>
+        <source>pick at least two joined pieces of a path to convert</source>
+        <translation>виберіть щонайменше дві з’єднані частини шляху для перетворення</translation>
+    </message>
+    <message>
+        <source>pick the circular rim of a hole in the target</source>
+        <translation>Виберіть круглий край отвору на цілі</translation>
+    </message>
+    <message>
+        <source>pick the circular rim of an existing hole for the nut pocket</source>
+        <translation>Виберіть круглий край наявного отвору для кишені під гайку</translation>
+    </message>
+    <message>
+        <source>pick the curves to join</source>
+        <translation>виберіть криві для з’єднання</translation>
+    </message>
+    <message>
+        <source>pick the exit face on the target body</source>
+        <translation>Виберіть вихідну грань цільового тіла</translation>
+    </message>
+    <message>
+        <source>pick the face to measure the offset from</source>
+        <translation>Виберіть грань, від якої відлічуватиметься зміщення</translation>
+    </message>
+    <message>
+        <source>pick two points or more for the curve to run through</source>
+        <translation>виберіть дві точки або більше, через які пройде крива</translation>
     </message>
     <message>
         <source>pieces to keep</source>
@@ -33664,8 +39070,48 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>ширина вінця шестерні</translation>
     </message>
     <message>
+        <source>point %1 has no copy</source>
+        <translation>Точка %1 не має копії</translation>
+    </message>
+    <message>
+        <source>point %1 turns back on itself</source>
+        <translation>траєкторія в точці %1 повертає назад</translation>
+    </message>
+    <message>
+        <source>points %1 and %2 are both at %3</source>
+        <translation>точки %1 і %2 обидві розташовані в %3</translation>
+    </message>
+    <message>
+        <source>points %1 and %2 need %3 mm of the %4 mm between them</source>
+        <translation>точкам %1 і %2 потрібно %3 mm із %4 mm між ними</translation>
+    </message>
+    <message>
+        <source>points are both at %1</source>
+        <translation>обидві точки розташовані в %1</translation>
+    </message>
+    <message>
+        <source>points need %1 mm of the %2 mm between them</source>
+        <translation>точкам потрібно %1 mm із %2 mm між ними</translation>
+    </message>
+    <message>
         <source>portions to keep are for the curves of a boundary loop; a network runs through whole curves</source>
         <translation>Частини, які слід залишити, задаються для кривих граничного контуру. Сітка проходить через цілі криві</translation>
+    </message>
+    <message>
+        <source>position %1 (id %2): %3 fails at its %4 value %5</source>
+        <translation>позиція %1 (id %2): %3 не вдається за значення %4 %5</translation>
+    </message>
+    <message>
+        <source>position %1: occurrence %2 is not in the design or not flexible</source>
+        <translation>позиція %1: екземпляра %2 немає в проєкті, або він не гнучкий</translation>
+    </message>
+    <message>
+        <source>position %1: there is no joint %2 with %3</source>
+        <translation>позиція %1: немає з’єднання %2 з %3</translation>
+    </message>
+    <message>
+        <source>position %1: there is no parameter %2</source>
+        <translation>позиція %1: немає параметра %2</translation>
     </message>
     <message>
         <source>print profiles added: %1</source>
@@ -33692,12 +39138,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>зміщення профілів</translation>
     </message>
     <message>
+        <source>profiles raised on a face</source>
+        <translation>профілі, піднесені на грані</translation>
+    </message>
+    <message>
         <source>program end</source>
         <translation>кінець програми</translation>
     </message>
     <message>
+        <source>projection of %1 of %2: %3</source>
+        <translation>проєкція %1 з %2: %3</translation>
+    </message>
+    <message>
         <source>projection of %1: %2 is not a construction plane, axis or point</source>
         <translation>проєкція %1: %2 не є допоміжною площиною, віссю чи точкою</translation>
+    </message>
+    <message>
+        <source>projection of %1: an open edge&apos;s projection names its body</source>
+        <translation>проєкція %1: проєкція відкритого ребра називає його тіло</translation>
     </message>
     <message>
         <source>property forms</source>
@@ -33712,12 +39170,64 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>радіусна фреза</translation>
     </message>
     <message>
+        <source>read: there is no item %1 (items run from 0 to %2)</source>
+        <translation>read: немає елемента %1 (елементи від 0 до %2)</translation>
+    </message>
+    <message>
+        <source>record container</source>
+        <translation>контейнер записів</translation>
+    </message>
+    <message>
+        <source>recorded bodies gone</source>
+        <translation>записані тіла зникли</translation>
+    </message>
+    <message>
+        <source>recorded body gone</source>
+        <translation>записане тіло зникло</translation>
+    </message>
+    <message>
         <source>references come with the points they are for, `points`</source>
         <translation>посилання задаються разом із точками, до яких вони належать, `points`</translation>
     </message>
     <message>
         <source>references on other components and followed patterns are for patterns of components</source>
         <translation>посилання на інших компонентах і масиви, за якими розміщують, призначені для масивів компонентів</translation>
+    </message>
+    <message>
+        <source>region %1 has no picks: pick an area of the body for it, or remove it</source>
+        <translation>область %1 не має вибраних об’єктів: виберіть для неї ділянку тіла або вилучіть її</translation>
+    </message>
+    <message>
+        <source>region %1: a brush stroke&apos;s points must be numbers</source>
+        <translation>область %1: точки мазка пензлем мають бути числами</translation>
+    </message>
+    <message>
+        <source>region %1: a color&apos;s parts must each be from 0 to 1</source>
+        <translation>область %1: кожна складова кольору має бути від 0 до 1</translation>
+    </message>
+    <message>
+        <source>region %1: a height band&apos;s bottom must lie below its top</source>
+        <translation>область %1: низ смуги висоти має бути нижче за її верх</translation>
+    </message>
+    <message>
+        <source>region %1: a lasso needs at least 3 points</source>
+        <translation>область %1: ласо потребує щонайменше 3 точок</translation>
+    </message>
+    <message>
+        <source>region %1: an angle growth&apos;s angle must be more than 0 and at most 180 degrees</source>
+        <translation>область %1: кут зростання за кутом має бути більшим за 0 і не більшим за 180 градусів</translation>
+    </message>
+    <message>
+        <source>region %1: each pick is one of a height band, an angle growth, a lasso or a brush stroke</source>
+        <translation>область %1: кожен вибір — це смуга висоти, зростання за кутом, ласо або мазок пензлем</translation>
+    </message>
+    <message>
+        <source>rename_body takes a name or a formula, not both</source>
+        <translation>rename_body приймає назву або формулу, але не обидві разом</translation>
+    </message>
+    <message>
+        <source>rename_component takes a name or a formula, not both</source>
+        <translation>rename_component приймає назву або формулу, але не обидві разом</translation>
     </message>
     <message>
         <source>replay differs</source>
@@ -33732,12 +39242,12 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>відтворення замінено збереженими тілами</translation>
     </message>
     <message>
-        <source>rip edge %1 is not taken with the bends the body has formed; leave the rips empty</source>
-        <translation>ребро розрізу %1 не можна використати зі згинами, які тіло вже має; залиште розрізи порожніми</translation>
+        <source>replayed, its result is the stored bodies</source>
+        <translation>відтворено, результат — збережені тіла</translation>
     </message>
     <message>
-        <source>rip edges are not taken with the bends the body has formed; leave Rip Edges empty</source>
-        <translation>ребра розрізу не можна використати зі згинами, які тіло вже має; залиште «Ребра розрізу» порожнім</translation>
+        <source>rev no</source>
+        <translation>№ зміни</translation>
     </message>
     <message>
         <source>rolled at a neutral radius of %1 mm: the blank is %2 mm long and %3 mm wide</source>
@@ -33754,6 +39264,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>router edge</source>
         <translation>фрезерування краю</translation>
+    </message>
+    <message>
+        <source>ruled bands</source>
+        <translation>лінійчаті стрічки</translation>
     </message>
     <message>
         <source>save the design first: the assembly&apos;s file is found from its folder</source>
@@ -33780,6 +39294,38 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>переріз %1: %2переріз не є профілем ескізу, а порожнистому переходу за перерізами потрібен у кожному перерізі профіль з одним отвором</translation>
     </message>
     <message>
+        <source>section type</source>
+        <translation>тип розрізу</translation>
+    </message>
+    <message>
+        <source>several files in the design&apos;s folder could be this document</source>
+        <translation>кілька файлів у теці дизайну можуть бути цим документом</translation>
+    </message>
+    <message>
+        <source>several stored bodies carry the moved body&apos;s faces</source>
+        <translation>кілька збережених тіл містять грані переміщеного тіла</translation>
+    </message>
+    <message>
+        <source>sheet corner exceeds its adjacent material boundaries (%1 rounds tangent to the straight side and the arc)</source>
+        <translation>кут листа виходить за прилеглі межі матеріалу (%1 заокруглень по дотичній до прямого боку й дуги)</translation>
+    </message>
+    <message>
+        <source>sheet metal</source>
+        <translation>листовий метал</translation>
+    </message>
+    <message>
+        <source>sheet metal bodies (%1) with the features their flat patterns are built from</source>
+        <translation>листові тіла (%1) з операціями, з яких побудовано їхні розгортки</translation>
+    </message>
+    <message>
+        <source>sheet no</source>
+        <translation>№ аркуша</translation>
+    </message>
+    <message>
+        <source>sheet number</source>
+        <translation>номер аркуша</translation>
+    </message>
+    <message>
         <source>sheet part %1 has left the sheet list: %2</source>
         <translation>листова деталь %1 вилучена зі списку листових деталей: %2</translation>
     </message>
@@ -33792,16 +39338,100 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>помилка правил обробки листа %1: </translation>
     </message>
     <message>
+        <source>sheet scale</source>
+        <translation>масштаб аркуша</translation>
+    </message>
+    <message>
+        <source>sheet size</source>
+        <translation>розмір аркуша</translation>
+    </message>
+    <message>
         <source>shells of the mesh cross each other (parts of the surface pass through one another); Faceted solid needs shells that lie apart or wholly inside one another</source>
         <translation>оболонки сітки перетинаються (частини поверхні проходять одна крізь одну); для «Гранованого тіла» потрібні оболонки, що лежать окремо або повністю одна всередині одної</translation>
+    </message>
+    <message>
+        <source>shells whose wall follows a thread</source>
+        <translation>оболонки, стінка яких слідує за різьбою</translation>
+    </message>
+    <message>
+        <source>signed volume</source>
+        <translation>знаковий об’єм</translation>
+    </message>
+    <message>
+        <source>signed volume of its faces %1 against FreeCAD&apos;s %2</source>
+        <translation>знаковий об’єм його граней %1, у FreeCAD — %2</translation>
+    </message>
+    <message>
+        <source>signed volume of its faces against FreeCAD&apos;s %1</source>
+        <translation>знаковий об’єм його граней, у FreeCAD — %1</translation>
+    </message>
+    <message>
+        <source>sketch angles are shown with 0 to %1 decimal places, not %2</source>
+        <translation>кути ескізу показуються з 0–%1 десятковими знаками, не %2</translation>
+    </message>
+    <message>
+        <source>sketch curves, an edge, a face, a body or a plane</source>
+        <translation>криві ескізу, ребро, грань, тіло чи площина</translation>
     </message>
     <message>
         <source>sketch lengths are shown with 0 to %1 decimal places, not %2</source>
         <translation>довжини ескізу показуються з 0–%1 десятковими знаками, не %2</translation>
     </message>
     <message>
+        <source>sketch pattern</source>
+        <translation>масив за ескізом</translation>
+    </message>
+    <message>
         <source>sketch.project of a construction plane, axis or point takes no body</source>
         <translation>sketch.project для допоміжної площини, осі чи точки не приймає тіла</translation>
+    </message>
+    <message>
+        <source>sketch.project of an open edge names its body once: the source&apos;s body and the command&apos;s are not the same</source>
+        <translation>sketch.project відкритого ребра називає його тіло один раз: тіло джерела й тіло команди не збігаються</translation>
+    </message>
+    <message>
+        <source>sketch.project of an open edge needs its body</source>
+        <translation>sketch.project відкритого ребра потребує його тіла</translation>
+    </message>
+    <message>
+        <source>sketch.project of an open edge needs its body, &quot;body&quot;: &quot;F2.b0&quot;</source>
+        <translation>sketch.project відкритого ребра потребує його тіла, &quot;body&quot;: &quot;F2.b0&quot;</translation>
+    </message>
+    <message>
+        <source>sketch.project of an open edge of a surface projects it; a section of it is not made</source>
+        <translation>sketch.project відкритого ребра поверхні проєктує його; переріз його не створюється</translation>
+    </message>
+    <message>
+        <source>sketch.project takes a position or assembly_link, not both</source>
+        <translation>sketch.project приймає position або assembly_link, не обидва</translation>
+    </message>
+    <message>
+        <source>sketch_length_decimals is an object of units</source>
+        <translation>sketch_length_decimals — це об’єкт одиниць</translation>
+    </message>
+    <message>
+        <source>slide direction</source>
+        <translation>напрямок ковзання</translation>
+    </message>
+    <message>
+        <source>slide_direction is for slider joints</source>
+        <translation>slide_direction призначено для поступальних з’єднань</translation>
+    </message>
+    <message>
+        <source>slide_direction: a line takes no frame override</source>
+        <translation>slide_direction: лінія не приймає заміни системи координат</translation>
+    </message>
+    <message>
+        <source>slide_reverse needs a slide_direction</source>
+        <translation>slide_reverse потребує slide_direction</translation>
+    </message>
+    <message>
+        <source>slot %1: a number from 1, or each</source>
+        <translation>паз %1: число від 1 або each</translation>
+    </message>
+    <message>
+        <source>slot %1: slots are counted from 1</source>
+        <translation>паз %1: пази нумеруються від 1</translation>
     </message>
     <message>
         <source>slot mill</source>
@@ -33820,6 +39450,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>вихідне тіло %1%2: %3</translation>
     </message>
     <message>
+        <source>spherical involute teeth are for bevel gears, not for a %1</source>
+        <translation>сферичні евольвентні зубці призначені для конічних зубчастих коліс, а не для %1</translation>
+    </message>
+    <message>
+        <source>spherical involute teeth are for bevel gears: a gear pair is spur or helical</source>
+        <translation>сферичні евольвентні зубці призначені для конічних зубчастих коліс: зубчаста пара є прямозубою або косозубою</translation>
+    </message>
+    <message>
         <source>spindle limit</source>
         <translation>обмеження обертів шпинделя</translation>
     </message>
@@ -33836,8 +39474,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>коди шпинделя, охолодження й подачі</translation>
     </message>
     <message>
+        <source>spiral angle (a bevel gear has)</source>
+        <translation>кут спіралі (його має конічне зубчасте колесо)</translation>
+    </message>
+    <message>
         <source>spot drill</source>
         <translation>свердло для точкового засвердлювання</translation>
+    </message>
+    <message>
+        <source>start or end given with the straight form</source>
+        <translation>початок або кінець задано разом із прямою формою</translation>
+    </message>
+    <message>
+        <source>stored body</source>
+        <translation>збережене тіло</translation>
     </message>
     <message>
         <source>straight router bit</source>
@@ -33854,6 +39504,46 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>stress_strain_curve: the file states no unit of %1</source>
         <translation>stress_strain_curve: у файлі не вказано одиницю для %1</translation>
+    </message>
+    <message>
+        <source>suppressed in the file: a face of the edge is in no state of its component&apos;s history (an item suppressed before it would make it)</source>
+        <translation>пригнічено у файлі: грань ребра не належить до жодного стану історії свого компонента (операція, пригнічена раніше, створила б її)</translation>
+    </message>
+    <message>
+        <source>sub-assemblies nest too deep: the deepest are left out</source>
+        <translation>вкладені складання мають завелику глибину: найглибші пропущено</translation>
+    </message>
+    <message>
+        <source>suppressed in the file: it comes in suppressed, without its definition (%1)</source>
+        <translation>вимкнено у файлі: імпортується вимкненою, без визначення (%1)</translation>
+    </message>
+    <message>
+        <source>suppressed in the file: left out of the history, its definition not read</source>
+        <translation>вимкнено у файлі: пропущено в історії, визначення не прочитано</translation>
+    </message>
+    <message>
+        <source>surface extensions up to an object</source>
+        <translation>подовження поверхонь до об’єкта</translation>
+    </message>
+    <message>
+        <source>surface finish symbol %1</source>
+        <translation>позначення шорсткості %1</translation>
+    </message>
+    <message>
+        <source>surface knit</source>
+        <translation>зшивання поверхонь</translation>
+    </message>
+    <message>
+        <source>surface offset</source>
+        <translation>зміщення поверхні</translation>
+    </message>
+    <message>
+        <source>sweeping from the axis leaves material in the way; choose Back for the full clearance</source>
+        <translation>Під час протягування від осі на шляху вставлення залишається матеріал. Виберіть «Задній бік», щоб звільнити весь шлях</translation>
+    </message>
+    <message>
+        <source>symmetry check</source>
+        <translation>перевірка симетрії</translation>
     </message>
     <message>
         <source>tables added: %1</source>
@@ -33876,6 +39566,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>конічна фреза</translation>
     </message>
     <message>
+        <source>target axis</source>
+        <translation>Вісь цілі</translation>
+    </message>
+    <message>
+        <source>texts drawn with the file&apos;s own letters (%1), which the installed font draws otherwise</source>
+        <translation>тексти, намальовані власними літерами файлу (%1), які встановлений шрифт малює інакше</translation>
+    </message>
+    <message>
         <source>texts in a font this computer does not have are drawn in the default font: %1</source>
         <translation>тексти шрифтом, якого немає на цьому комп’ютері, накреслено шрифтом за замовчуванням: %1</translation>
     </message>
@@ -33884,8 +39582,64 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>тексти, літери яких не вдається побудувати їхнім шрифтом, пропущено: %1</translation>
     </message>
     <message>
+        <source>texture: it has no image: give the base color or another map an image, or remove the texture</source>
+        <translation>текстура: у неї немає зображення. Задайте зображення для базового кольору чи іншої карти або вилучіть текстуру</translation>
+    </message>
+    <message>
+        <source>that version deleted the design: it has nothing to release</source>
+        <translation>ця версія видалила модель: у ній немає чого випускати</translation>
+    </message>
+    <message>
+        <source>that version is not a saved version of this design</source>
+        <translation>ця версія не є збереженою версією цієї моделі</translation>
+    </message>
+    <message>
+        <source>the %1 a point is %2 mm off its support %3</source>
+        <translation>точка (%1) відхиляється від своєї опори %3 на %2 mm</translation>
+    </message>
+    <message>
+        <source>the %1 at %2 has its neighbour along the normal of %3</source>
+        <translation>%1 у %2 має сусідню точку вздовж нормалі до %3</translation>
+    </message>
+    <message>
+        <source>the %1 between a spline handle and %2</source>
+        <translation>обмеження %1 між маркером сплайна і %2</translation>
+    </message>
+    <message>
+        <source>the %1 between two spline handles</source>
+        <translation>обмеження %1 між двома маркерами сплайна</translation>
+    </message>
+    <message>
+        <source>the %1 of a curve on a face takes `end` only with a curve</source>
+        <translation>%1 кривої на грані приймає `end` лише з кривою</translation>
+    </message>
+    <message>
+        <source>the %1 of part numbers is text of at most %2 characters without spaces around it</source>
+        <translation>%1 номерів деталей – це текст щонайбільше з %2 символів без пробілів на початку й у кінці</translation>
+    </message>
+    <message>
+        <source>the %1 of the curve on the face is held but meets nothing</source>
+        <translation>%1 кривої на грані закріплений, але нічого не зустрічає</translation>
+    </message>
+    <message>
+        <source>the %1 on a spline handle</source>
+        <translation>обмеження %1 на маркері сплайна</translation>
+    </message>
+    <message>
         <source>the %1 planar faces of the mesh do not build a closed solid (%2 left out; %3); no geometry was converted</source>
         <translation>плоскі грані сітки (кількість: %1, пропущено: %2; %3) не утворюють замкненого твердого тіла. Геометрію не перетворено</translation>
+    </message>
+    <message>
+        <source>the %1 point %2 is %3 mm off its support %4</source>
+        <translation>%1: точка %2 відхиляється від своєї опори %4 на %3 mm</translation>
+    </message>
+    <message>
+        <source>the %1&apos;s support %2 has no normal there</source>
+        <translation>опора %2 (%1) не має там нормалі</translation>
+    </message>
+    <message>
+        <source>the 3D curves did not come in</source>
+        <translation>3D-криві не було імпортовано</translation>
     </message>
     <message>
         <source>the 3D model folders are not an object of names and folders: %1</source>
@@ -33988,6 +39742,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>обмеження «Перпендикулярність» частково дублює інші обмеження, але усуває один ступінь вільності</translation>
     </message>
     <message>
+        <source>the Rho of %1 follows a parameter</source>
+        <translation>параметр Ро для %1 задається параметром</translation>
+    </message>
+    <message>
+        <source>the Rho of a conic of the path follows a parameter: give it a plain value first</source>
+        <translation>параметр Ро конічної кривої шляху задається параметром: спочатку задайте йому звичайне значення</translation>
+    </message>
+    <message>
         <source>the Symmetry partly repeats the others; it still removes %1 degrees of freedom</source>
         <translation>обмеження «Симетрія» частково дублює інші обмеження, але усуває %1 ступенів вільності</translation>
     </message>
@@ -34004,12 +39766,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>обмеження «Дотичність» частково дублює інші обмеження, але усуває один ступінь вільності</translation>
     </message>
     <message>
+        <source>the Unfold has no face of this sheet laid flat to fold back</source>
+        <translation>операція «Розігнути» не розгорнула жодної грані цього листа, яку можна знову зігнути</translation>
+    </message>
+    <message>
+        <source>the Unfold laid a curved face flat and opened no bends: leave the bends empty to fold the face back</source>
+        <translation>операція «Розігнути» розгорнула вигнуту грань і не розігнула згинів: залиште згини порожніми, щоб знову зігнути грань</translation>
+    </message>
+    <message>
         <source>the Vertical partly repeats the others; it still removes %1 degrees of freedom</source>
         <translation>обмеження «Вертикальний» частково дублює інші обмеження, але усуває %1 ступенів вільності</translation>
     </message>
     <message>
         <source>the Vertical partly repeats the others; it still removes one degree of freedom</source>
         <translation>обмеження «Вертикальний» частково дублює інші обмеження, але усуває один ступінь вільності</translation>
+    </message>
+    <message>
+        <source>the XT data ends early</source>
+        <translation>дані XT закінчуються передчасно</translation>
     </message>
     <message>
         <source>the activated constraints can&apos;t hold</source>
@@ -34030,6 +39804,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the activated constraints would over-constrain the sketch: they take no freedom away, the others already fix all they constrain</source>
         <translation>активовані обмеження надмірно обмежать ескіз: усі відповідні ступені свободи вже усунено іншими обмеженнями</translation>
+    </message>
+    <message>
+        <source>the allowances must be zero or more</source>
+        <translation>припуски мають бути не меншими за нуль</translation>
     </message>
     <message>
         <source>the analysis cell must be greater than zero, got %1 mm</source>
@@ -34100,6 +39878,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>автоматичний порядок згинів не приймає згинів чи першого номера</translation>
     </message>
     <message>
+        <source>the axes do not meet: a crown gear&apos;s pinion&apos;s axis must cross the crown gear&apos;s axis</source>
+        <translation>осі не перетинаються: вісь шестерні коронного колеса має перетинати вісь коронного колеса</translation>
+    </message>
+    <message>
         <source>the axis is a curve of the profile: the profile turns about another sketch line</source>
         <translation>вісь є кривою профілю: профіль обертається навколо іншої лінії ескізу</translation>
     </message>
@@ -34114,6 +39896,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the axis line has no length</source>
         <translation>лінія осі має нульову довжину</translation>
+    </message>
+    <message>
+        <source>the axis picked for the depth runs toward the eye of the local section&apos;s view: pick an axis that lies across it, an edge or a hole&apos;s center</source>
+        <translation>вісь, вибрана для глибини, спрямована в око вигляду місцевого розрізу: виберіть вісь, що перетинає його, ребро або центр отвору</translation>
     </message>
     <message>
         <source>the back must be thinner than the cabinet is deep</source>
@@ -34134,6 +39920,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the bend needs %1 kerfs, more than %2: use a wider tool, a larger radius or a smaller angle</source>
         <translation>вигину потрібно %1 пропилів, більше ніж %2: використайте ширший інструмент, більший радіус або менший кут</translation>
+    </message>
+    <message>
+        <source>the bend radius (a plate has no bend: the thickness)</source>
+        <translation>радіус згину (пластина не має згину: товщина)</translation>
     </message>
     <message>
         <source>the bend runs %1 mm past the end of the board</source>
@@ -34182,6 +39972,34 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the best fit stopped after 1 iteration before it settled; the mesh may lie a little off</source>
         <translation>найкраще суміщення зупинилося після 1 ітерації до збіжності, тому сітка може бути трохи зміщена</translation>
+    </message>
+    <message>
+        <source>the bevel gear&apos;s generating teeth are pointed: use a smaller pressure angle</source>
+        <translation>твірні зубці конічного зубчастого колеса загострені: використайте менший кут зачеплення</translation>
+    </message>
+    <message>
+        <source>the bevel gear&apos;s generating teeth have no room for their root fillet</source>
+        <translation>твірні зубці конічного зубчастого колеса не мають місця для заокруглення ніжки</translation>
+    </message>
+    <message>
+        <source>the bevel gear&apos;s root fillet folds over: the gear has too few teeth</source>
+        <translation>заокруглення ніжки конічного зубчастого колеса перекривається: у колеса замало зубців</translation>
+    </message>
+    <message>
+        <source>the bevel gear&apos;s roots reach its axis: it needs more teeth</source>
+        <translation>ніжки зубців конічного зубчастого колеса сягають його осі: потрібно більше зубців</translation>
+    </message>
+    <message>
+        <source>the bevel gear&apos;s teeth are pointed below their tips</source>
+        <translation>зубці конічного зубчастого колеса загострені нижче вершин</translation>
+    </message>
+    <message>
+        <source>the bevel gear&apos;s teeth have no involute flank below their tip</source>
+        <translation>зубці конічного зубчастого колеса не мають евольвентного профілю нижче вершини</translation>
+    </message>
+    <message>
+        <source>the bevel gear&apos;s teeth reach past square to its axis: make its pitch angle smaller (fewer teeth than its mate, or a smaller shaft angle)</source>
+        <translation>зубці конічного зубчастого колеса виходять за перпендикуляр до його осі: зменште кут ділильного конуса (менше зубців, ніж у спряженого колеса, або менший кут між валами)</translation>
     </message>
     <message>
         <source>the bit&apos;s diameter</source>
@@ -34236,6 +40054,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>крива спряження надмірно обмежить ескіз: усі відповідні ступені свободи вже усунено іншими обмеженнями</translation>
     </message>
     <message>
+        <source>the blend&apos;s end in the sketch: %1</source>
+        <translation>кінець сполучення в ескізі: %1</translation>
+    </message>
+    <message>
         <source>the board can rise at most %1 mm</source>
         <translation>дошка може піднятися щонайбільше на %1 мм</translation>
     </message>
@@ -34272,8 +40094,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>тіл</translation>
     </message>
     <message>
+        <source>the bodies it joins are one already: the extrusions it unites joined them</source>
+        <translation>тіла, які вона з’єднує, уже є одним: їх з’єднали витягування, які вона об’єднує</translation>
+    </message>
+    <message>
         <source>the bodies of a pack item: %1</source>
         <translation>тіла елемента пакета: %1</translation>
+    </message>
+    <message>
+        <source>the bodies share no open edges to sew; to join solids use Combine</source>
+        <translation>тіла не мають спільних відкритих ребер для зшивання; щоб з’єднати суцільні тіла, використайте Об’єднати</translation>
     </message>
     <message>
         <source>the body %1</source>
@@ -34288,12 +40118,32 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>тіло %1 не належить жодному компоненту виду</translation>
     </message>
     <message>
+        <source>the body a local section&apos;s depth was picked on is not shown any more: it cuts at its depth value</source>
+        <translation>тіло, на якому вибрано глибину місцевого розрізу, більше не показано: він розрізає на своїй глибині</translation>
+    </message>
+    <message>
+        <source>the body could not be copied at this step of the timeline</source>
+        <translation>тіло не вдалося скопіювати на цьому кроці шкали операцій</translation>
+    </message>
+    <message>
+        <source>the body does not exist at the timeline marker</source>
+        <translation>тіла немає на позначці шкали операцій</translation>
+    </message>
+    <message>
         <source>the body has no extent</source>
         <translation>тіло не має розмірів</translation>
     </message>
     <message>
+        <source>the body has no planar face</source>
+        <translation>тіло не має плоскої грані</translation>
+    </message>
+    <message>
         <source>the body has no solid or sheet to keep</source>
         <translation>тіло не має твердого тіла чи поверхні для збереження</translation>
+    </message>
+    <message>
+        <source>the body has no triangles with area</source>
+        <translation>тіло не має трикутників із площею</translation>
     </message>
     <message>
         <source>the body in %1</source>
@@ -34336,12 +40186,44 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>тіло не з листового металу</translation>
     </message>
     <message>
+        <source>the body is not shown anywhere in the design</source>
+        <translation>тіло ніде не показане в моделі</translation>
+    </message>
+    <message>
+        <source>the body it is projected from is not there in the saved position</source>
+        <translation>тіла, з якого воно спроєктоване, немає у збереженій позиції</translation>
+    </message>
+    <message>
+        <source>the body it moves was not found among the stored bodies</source>
+        <translation>тіло, яке вона переміщує, не знайдено серед збережених тіл</translation>
+    </message>
+    <message>
         <source>the body lies in no component of the view</source>
         <translation>тіло не належить жодному компоненту виду</translation>
     </message>
     <message>
+        <source>the body of a picked edge has no result: it was suppressed, removed or failed</source>
+        <translation>тіло вибраного ребра не має результату: його було пригнічено, видалено або воно завершилося помилкою</translation>
+    </message>
+    <message>
+        <source>the body splits into %1 pieces; Print Regions makes at most %2</source>
+        <translation>тіло розпадається на %1 частин; Області друку створюють не більше %2</translation>
+    </message>
+    <message>
         <source>the body the geometry was projected from is no longer in the assembly</source>
         <translation>тіла, з якого спроєктовано геометрію, більше немає у складанні</translation>
+    </message>
+    <message>
+        <source>the body&apos;s center of mass cannot be measured: %1</source>
+        <translation>центр мас тіла виміряти неможливо: %1</translation>
+    </message>
+    <message>
+        <source>the body&apos;s kind: %1</source>
+        <translation>вид тіла: %1</translation>
+    </message>
+    <message>
+        <source>the body&apos;s placement turns the plane of symmetry into none</source>
+        <translation>розміщення тіла перетворює площину симетрії на ніщо</translation>
     </message>
     <message>
         <source>the bore reaches the output holes: it must stay within %1 mm of the axis</source>
@@ -34416,12 +40298,36 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>ширина шафи має перевищувати сумарну товщину двох бічних стінок</translation>
     </message>
     <message>
+        <source>the cap angle must be more than 0° and less than 180°, got %1°</source>
+        <translation>кут вістря має бути більшим за 0° і меншим за 180°, отримано %1°</translation>
+    </message>
+    <message>
         <source>the casework&apos;s %1: %2</source>
         <translation>поле %1 корпусних меблів: %2</translation>
     </message>
     <message>
+        <source>the casework&apos;s hinges could not be placed: %1</source>
+        <translation>не вдалося розмістити завіси корпусних меблів: %1</translation>
+    </message>
+    <message>
+        <source>the casework&apos;s slides could not be placed: %1</source>
+        <translation>не вдалося розмістити напрямні корпусних меблів: %1</translation>
+    </message>
+    <message>
+        <source>the center line crosses or touches itself, so the loft along it would cross itself there; change the curve&apos;s formulas or range so that it does not</source>
+        <translation>осьова лінія перетинає саму себе або торкається себе, тому перехід за перерізами вздовж неї там перетнув би сам себе; змініть формули або діапазон кривої, щоб цього не було</translation>
+    </message>
+    <message>
         <source>the center lines&apos; extra reach is at most %1 mm either way</source>
         <translation>додатковий виліт осьових ліній — щонайбільше %1 мм у кожен бік</translation>
+    </message>
+    <message>
+        <source>the centre of an edge, face or curve it snaps to is fixed where it is now</source>
+        <translation>центр ребра, грані або кривої, до якого воно прив’язується, фіксується там, де є зараз</translation>
+    </message>
+    <message>
+        <source>the chain branches at (%1, %2, %3): %4</source>
+        <translation>ланцюг розгалужується в (%1, %2, %3): %4</translation>
     </message>
     <message>
         <source>the chamfer can&apos;t hold</source>
@@ -34440,8 +40346,36 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>неможливо застосувати фаску через спроєктовану геометрію</translation>
     </message>
     <message>
+        <source>the chamfer does not fit on a %1 mm line: it takes %2 mm of it</source>
+        <translation>фаска не вміщується на лінії довжиною %1 mm: вона займає %2 mm</translation>
+    </message>
+    <message>
+        <source>the chamfer does not fit on a curve: its corner with %1 takes %2 mm of its %3 mm</source>
+        <translation>фаска не вміщується на кривій: її кут із %1 займає %2 mm із %3 mm</translation>
+    </message>
+    <message>
+        <source>the chamfer does not fit on c%1: its corner with %2 takes %3 mm of its %4 mm</source>
+        <translation>фаска не вміщується на c%1: її кут із %2 займає %3 mm із %4 mm</translation>
+    </message>
+    <message>
         <source>the chamfer would over-constrain the sketch: it takes no freedom away, the others already fix all it constrains</source>
         <translation>фаска надмірно обмежить ескіз: усі відповідні ступені свободи вже усунено іншими обмеженнями</translation>
+    </message>
+    <message>
+        <source>the chamfer&apos;s dimension has no parameter</source>
+        <translation>розмір фаски не має параметра</translation>
+    </message>
+    <message>
+        <source>the chamfers do not fit on a %1 mm line: its two corners take %2 mm of it</source>
+        <translation>фаски не вміщуються на лінії довжиною %1 mm: два її кути займають %2 mm</translation>
+    </message>
+    <message>
+        <source>the chamfers do not fit on a curve: its corners with %1 take %2 mm of its %3 mm</source>
+        <translation>фаски не вміщуються на кривій: її кути з %1 займають %2 mm із %3 mm</translation>
+    </message>
+    <message>
+        <source>the chamfers do not fit on c%1: its corners with %2 take %3 mm of its %4 mm</source>
+        <translation>фаски не вміщуються на c%1: її кути з %2 займають %3 mm із %4 mm</translation>
     </message>
     <message>
         <source>the change can&apos;t hold</source>
@@ -34476,6 +40410,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>вибране складання не можна пов’язати: %1</translation>
     </message>
     <message>
+        <source>the chosen assembly lists no components</source>
+        <translation>вибране складання не містить компонентів</translation>
+    </message>
+    <message>
         <source>the chosen file cannot take the place of the assembly: %1</source>
         <translation>вибраний файл не може замінити складання: %1</translation>
     </message>
@@ -34484,8 +40422,32 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>вибраний файл нічого для неї не дав</translation>
     </message>
     <message>
+        <source>the chosen occurrence is not in the design any more</source>
+        <translation>вибраного екземпляра вже немає в моделі</translation>
+    </message>
+    <message>
+        <source>the chosen occurrence shows no solid body to save as a single body: show the bodies to keep first</source>
+        <translation>вибраний екземпляр не показує жодного твердого тіла, щоб зберегти його як одне тіло: спершу покажіть тіла, які треба залишити</translation>
+    </message>
+    <message>
+        <source>the chosen occurrence shows only surface or mesh bodies: only solid bodies go into a single body</source>
+        <translation>вибраний екземпляр показує лише поверхневі або сіткові тіла: до одного тіла потрапляють лише тверді тіла</translation>
+    </message>
+    <message>
         <source>the clearance must not be negative</source>
         <translation>зазор не може бути від’ємним</translation>
+    </message>
+    <message>
+        <source>the clone&apos;s component was not made</source>
+        <translation>компонент клона не було створено</translation>
+    </message>
+    <message>
+        <source>the closest smooth curve is %1 off the path, more than the tolerance of %2: raise the tolerance or convert fewer pieces</source>
+        <translation>найближча гладка крива відхиляється від шляху на %1, більше за допуск %2: збільште допуск або перетворюйте менше частин</translation>
+    </message>
+    <message>
+        <source>the closest smooth curve with at most %1 control points is %2 off the path, more than the tolerance of %3: raise the tolerance or Maximum Control Points</source>
+        <translation>найближча гладка крива з не більше ніж %1 контрольними точками відхиляється від шляху на %2, більше за допуск %3: збільште допуск або Максимум контрольних точок</translation>
     </message>
     <message>
         <source>the coil&apos;s %1 must be an angle of zero or more</source>
@@ -34496,8 +40458,44 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>спіраль: значення %1 має бути меншим за повний оберт, інакше спіраль накладається сама на себе</translation>
     </message>
     <message>
+        <source>the color %1 was not made: %2</source>
+        <translation>колір %1 не створено: %2</translation>
+    </message>
+    <message>
+        <source>the color of a body was not set: %1</source>
+        <translation>колір тіла не задано: %1</translation>
+    </message>
+    <message>
+        <source>the color of body %1 was not set: %2</source>
+        <translation>колір тіла %1 не задано: %2</translation>
+    </message>
+    <message>
+        <source>the colored mesh body: %1</source>
+        <translation>розфарбована сітка: %1</translation>
+    </message>
+    <message>
+        <source>the colors of faces of a body were not set: %1</source>
+        <translation>кольори граней тіла не задано: %1</translation>
+    </message>
+    <message>
+        <source>the colors of faces of body %1 were not set: %2</source>
+        <translation>кольори граней тіла %1 не задано: %2</translation>
+    </message>
+    <message>
+        <source>the component</source>
+        <translation>компонент</translation>
+    </message>
+    <message>
         <source>the component has no drawings</source>
         <translation>компонент не має креслень</translation>
+    </message>
+    <message>
+        <source>the component is not in the design any more</source>
+        <translation>компонента більше немає в проєкті</translation>
+    </message>
+    <message>
+        <source>the component is not placed in the design, so the components in it have no placement to flatten</source>
+        <translation>компонент не розміщений у проєкті, тож компоненти в ньому не мають розміщення для сплощення</translation>
     </message>
     <message>
         <source>the component places no bodies</source>
@@ -34508,8 +40506,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>компонент не розміщує тіла з листового металу</translation>
     </message>
     <message>
+        <source>the component was made by combining bodies outside it, which needs its history: Discard History cannot run on it</source>
+        <translation>компонент створено об’єднанням тіл ззовні, що потребує його історії: Відхилити історію не може виконатися для нього</translation>
+    </message>
+    <message>
         <source>the component&apos;s options cannot be worked out</source>
         <translation>параметри компонента не вдається обчислити</translation>
+    </message>
+    <message>
+        <source>the composite curve has no pieces</source>
+        <translation>складена крива не має елементів</translation>
+    </message>
+    <message>
+        <source>the configuration taken keeps no bodies: the file was saved without that configuration&apos;s geometry</source>
+        <translation>вибрана конфігурація не містить тіл: файл збережено без геометрії цієї конфігурації</translation>
     </message>
     <message>
         <source>the construction axis is parallel to the sketch&apos;s plane, so it does not cross it</source>
@@ -34624,6 +40634,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>не вдалося вилучити копії: %1</translation>
     </message>
     <message>
+        <source>the copies of a feature that makes a new body hold no material to make bodies of</source>
+        <translation>копії операції, що створює нове тіло, не містять матеріалу, з якого можна створити тіла</translation>
+    </message>
+    <message>
         <source>the copper of the board&apos;s bottom could not be built, so it is left out: %1</source>
         <translation>мідь нижньої сторони плати не вдалося побудувати, тому її пропущено: %1</translation>
     </message>
@@ -34640,16 +40654,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>у міді верхньої сторони плати бракує %1 з її %2 контурів (контактні площадки, доріжки й намальовані фігури): геометричне ядро не змогло їх побудувати</translation>
     </message>
     <message>
-        <source>the copy at element %1 has no face %2 of area %3 (the copy&apos;s faces of that area: %4; the result&apos;s new faces of it: %5; the features&apos; faces of it: %6)</source>
-        <translation>копія в елементі %1 не має грані %2 площею %3 (грані копії з такою площею: %4; нові грані результату з нею: %5; грані операцій з нею: %6)</translation>
+        <source>the corner angle must be from 0 to 180 degrees</source>
+        <translation>кут зламу має бути від 0 до 180 градусів</translation>
     </message>
     <message>
-        <source>the copy at element %1 has no face of area %2 (the copy&apos;s faces of that area: %3; the result&apos;s new faces of it: %4; the features&apos; faces of it: %5)</source>
-        <translation>копія в елементі %1 не має грані площею %2 (грані копії з такою площею: %3; нові грані результату з нею: %4; грані операцій з нею: %5)</translation>
+        <source>the corner of c%1 and c%2 is no corner of two lines: c%3 is a %4</source>
+        <translation>кут між c%1 і c%2 не є кутом двох ліній: c%3 має тип %4</translation>
+    </message>
+    <message>
+        <source>the corner of curves is no corner of two lines: a curve is a %1</source>
+        <translation>кут кривих не є кутом двох ліній: крива має тип %1</translation>
     </message>
     <message>
         <source>the corner seam</source>
         <translation>кутовий шов</translation>
+    </message>
+    <message>
+        <source>the corners of a curve with %1 are at the same end of it</source>
+        <translation>кути кривої з %1 розташовані на одному її кінці</translation>
+    </message>
+    <message>
+        <source>the corners of c%1 with %2 are at the same end of it</source>
+        <translation>кути c%1 з %2 розташовані на одному її кінці</translation>
     </message>
     <message>
         <source>the cross-section&apos;s lines are not joined end to end: %1 of them do not join the chain that starts on the edge</source>
@@ -34704,8 +40730,12 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>значення коронного колеса мають бути скінченними числами</translation>
     </message>
     <message>
-        <source>the curve crosses or touches itself: a sweep or pipe along it cannot make a valid solid there</source>
-        <translation>крива перетинає або торкається сама себе: протягування чи труба вздовж неї не може утворити там коректне тверде тіло</translation>
+        <source>the curvature comb needs a sketch curve or an edge</source>
+        <translation>гребінці кривини потрібна крива ескізу або ребро</translation>
+    </message>
+    <message>
+        <source>the curvature comb: %1</source>
+        <translation>гребінка кривини: %1</translation>
     </message>
     <message>
         <source>the curve needs the end of its range</source>
@@ -34720,6 +40750,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>кривій потрібен початок її діапазону</translation>
     </message>
     <message>
+        <source>the curve of %1 has no pieces</source>
+        <translation>крива %1 не має частин</translation>
+    </message>
+    <message>
+        <source>the curve of %1 is not one continuous curve: %2 and %3 do not join end to end</source>
+        <translation>крива %1 не є однією неперервною кривою: %2 і %3 не з’єднуються кінець до кінця</translation>
+    </message>
+    <message>
         <source>the curve of the blend&apos;s first end is no longer in its sketch: pick the end again</source>
         <translation>кривої першого кінця спряження більше немає в її ескізі: вкажіть кінець ще раз</translation>
     </message>
@@ -34728,8 +40766,72 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>кривої другого кінця спряження більше немає в її ескізі: вкажіть кінець ще раз</translation>
     </message>
     <message>
+        <source>the curve on the face&apos;s %1 is free: it takes no curve, end, point or flip</source>
+        <translation>%1 кривої на грані вільний: він не приймає кривої, кінця, точки чи розвороту</translation>
+    </message>
+    <message>
         <source>the curve runs through %1 points of its formulas, within %2 mm of them</source>
         <translation>крива проходить через %1 точок своїх формул у межах %2 мм від них</translation>
+    </message>
+    <message>
+        <source>the curve the %1 meets has no pieces</source>
+        <translation>крива, яку зустрічає %1, не має частин</translation>
+    </message>
+    <message>
+        <source>the curve the %1 meets is closed or has no direction at its %2</source>
+        <translation>крива, яку зустрічає %1, замкнена або не має напрямку в %2</translation>
+    </message>
+    <message>
+        <source>the curve the %1 meets: %2</source>
+        <translation>крива, яку зустрічає %1: %2</translation>
+    </message>
+    <message>
+        <source>the curve the %1 of the curve on the face meets: %2</source>
+        <translation>крива, яку зустрічає %1 кривої на грані: %2</translation>
+    </message>
+    <message>
+        <source>the curve the curve&apos;s end meets has no curves now: pick it again</source>
+        <translation>крива, яку зустрічає кінець кривої, тепер не має кривих: виберіть її знову</translation>
+    </message>
+    <message>
+        <source>the curve the curve&apos;s end meets has no end with a direction there: a closed curve has no end to meet; pick an open curve</source>
+        <translation>крива, яку зустрічає кінець кривої, не має там кінця з напрямком: замкнена крива не має кінця, який можна зустріти; виберіть відкриту криву</translation>
+    </message>
+    <message>
+        <source>the curve the curve&apos;s end meets has no result now: pick it again</source>
+        <translation>крива, яку зустрічає кінець кривої, тепер не має результату: виберіть її знову</translation>
+    </message>
+    <message>
+        <source>the curve the curve&apos;s start meets has no curves now: pick it again</source>
+        <translation>крива, яку зустрічає початок кривої, тепер не має кривих: виберіть її знову</translation>
+    </message>
+    <message>
+        <source>the curve the curve&apos;s start meets has no end with a direction there: a closed curve has no end to meet; pick an open curve</source>
+        <translation>крива, яку зустрічає початок кривої, не має там кінця з напрямком: замкнена крива не має кінця, який можна зустріти; виберіть відкриту криву</translation>
+    </message>
+    <message>
+        <source>the curve the curve&apos;s start meets has no result now: pick it again</source>
+        <translation>крива, яку зустрічає початок кривої, тепер не має результату: виберіть її знову</translation>
+    </message>
+    <message>
+        <source>the curved face the Unfold laid flat is not flat any more: there is nothing to fold back</source>
+        <translation>вигнута грань, яку розгорнула операція «Розігнути», більше не плоска: немає чого згинати знову</translation>
+    </message>
+    <message>
+        <source>the curves and points that cut this closed curve are all at one place</source>
+        <translation>криві та точки, що перерізають цю замкнену криву, усі в одному місці</translation>
+    </message>
+    <message>
+        <source>the curves are not one connected chain: a curve&apos;s end is held at another curve&apos;s end by a Coincident constraint that is inactive; turn the constraint on to join them</source>
+        <translation>криві не утворюють одного зв’язного ланцюга: кінець кривої утримується біля кінця іншої кривої неактивним обмеженням «Збіг»; увімкніть обмеження, щоб з’єднати їх</translation>
+    </message>
+    <message>
+        <source>the curves are not one connected chain: a point of a curve is held at a point of a curve by the inactive Coincident %1; turn it on to join them</source>
+        <translation>криві не утворюють одного зв’язного ланцюга: точка кривої утримується біля точки кривої неактивним обмеженням «Збіг» %1; увімкніть його, щоб з’єднати криві</translation>
+    </message>
+    <message>
+        <source>the curves are not one connected chain: p%1 of c%2 is held at p%3 of c%4 by the inactive Coincident %5; turn it on to join them</source>
+        <translation>криві не утворюють одного зв’язного ланцюга: p%1 кривої c%2 утримується біля p%3 кривої c%4 неактивним обмеженням «Збіг» %5; увімкніть його, щоб з’єднати криві</translation>
     </message>
     <message>
         <source>the curves close into a loop more than one way at %1: choose the portion of each cut curve to keep (the cut curves: %2)</source>
@@ -34738,6 +40840,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the curves close into a loop more than one way where one curve cuts another: choose the portion of each cut curve to keep</source>
         <translation>Криві замикаються в контур кількома способами там, де одна крива перетинає іншу. Виберіть частину кожної розрізаної кривої, яку слід залишити</translation>
+    </message>
+    <message>
+        <source>the curves do not make one chain: there is a gap between them at the marked ends</source>
+        <translation>криві не утворюють одного ланцюга: між ними є розрив на позначених кінцях</translation>
+    </message>
+    <message>
+        <source>the curves do not make one chain: they make separate loops</source>
+        <translation>криві не утворюють одного ланцюга: вони утворюють окремі контури</translation>
+    </message>
+    <message>
+        <source>the curves do not make one chain: three or more of them meet at the marked point</source>
+        <translation>криві не утворюють одного ланцюга: у позначеній точці сходяться три або більше з них</translation>
     </message>
     <message>
         <source>the curves of %1 go in one entry of the profile</source>
@@ -34756,12 +40870,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>криві його межі: %1</translation>
     </message>
     <message>
+        <source>the cut at the plane: %1</source>
+        <translation>розріз за площиною: %1</translation>
+    </message>
+    <message>
         <source>the cut is deeper than the bit&apos;s cutting edge</source>
         <translation>пропил глибший за різальну кромку фрези</translation>
     </message>
     <message>
         <source>the cut is deeper than the router bit&apos;s cutting length</source>
         <translation>різ глибший за довжину різальної частини фрези</translation>
+    </message>
+    <message>
+        <source>the cut keeps the cutter&apos;s walls outside the bends, and they do not go through the sheet&apos;s thickness square to the material, so the sheet cannot be flattened; choose the Sheet Walls Square to Sheet to keep it sheet metal</source>
+        <translation>виріз залишає стінки різального тіла поза згинами, і вони не проходять крізь товщину листа перпендикулярно до матеріалу, тож лист не можна розгорнути; виберіть для Стінок листа Перпендикулярно до листа, щоб він залишався листовим</translation>
     </message>
     <message>
         <source>the cut keeps the cutter&apos;s walls, which are not square to the material, so the sheet cannot be flattened; choose the Sheet Walls Square to Sheet to keep it sheet metal</source>
@@ -34772,8 +40894,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>глибина різу має бути більшою за нуль</translation>
     </message>
     <message>
+        <source>the cuts of a curve are all at one place</source>
+        <translation>перерізи кривої усі в одному місці</translation>
+    </message>
+    <message>
+        <source>the cuts of c%1 are all at one place</source>
+        <translation>перерізи c%1 усі в одному місці</translation>
+    </message>
+    <message>
         <source>the datum elevation must be a number</source>
         <translation>опорна позначка має бути числом</translation>
+    </message>
+    <message>
+        <source>the decimal places of sketch angles are damaged: 0 to %1</source>
+        <translation>десяткові знаки кутів ескізу пошкоджено: від 0 до %1</translation>
     </message>
     <message>
         <source>the decimal places of sketch lengths are damaged: each length unit has 0 to %1</source>
@@ -34790,6 +40924,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the default of %1 is not %2</source>
         <translation>типове значення поля %1 некоректне (очікується: %2)</translation>
+    </message>
+    <message>
+        <source>the density must be from %1 to %2 teeth, got %3</source>
+        <translation>щільність має бути від %1 до %2 зубців, отримано %3</translation>
     </message>
     <message>
         <source>the depth must be greater than zero</source>
@@ -34820,6 +40958,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>модель не має креслень</translation>
     </message>
     <message>
+        <source>the design has no panels or parts joined by wood joints to draw</source>
+        <translation>у моделі немає панелей або деталей, з’єднаних з’єднаннями дерев’яних деталей, для креслення</translation>
+    </message>
+    <message>
         <source>the design has no purchased item %1</source>
         <translation>модель не має закупного виробу %1</translation>
     </message>
@@ -34832,12 +40974,32 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>модель ще не збережено, тож проєкція не може пов’язатися з її складанням</translation>
     </message>
     <message>
+        <source>the design shows no solid body to save as a single body: show the bodies to keep first</source>
+        <translation>модель не показує жодного твердого тіла, щоб зберегти його як одне тіло: спершу покажіть тіла, які треба залишити</translation>
+    </message>
+    <message>
+        <source>the design shows only surface or mesh bodies: only solid bodies go into a single body</source>
+        <translation>модель показує лише поверхневі або сіткові тіла: до одного тіла потрапляють лише тверді тіла</translation>
+    </message>
+    <message>
         <source>the design&apos;s display of lengths is unknown to this version: lengths are shown as decimals</source>
         <translation>ця версія не знає способу відображення довжин моделі: довжини показано десятковими дробами</translation>
     </message>
     <message>
         <source>the design&apos;s property forms are damaged</source>
         <translation>форми властивостей моделі пошкоджено</translation>
+    </message>
+    <message>
+        <source>the design&apos;s saved positions are damaged</source>
+        <translation>збережені позиції моделі пошкоджено</translation>
+    </message>
+    <message>
+        <source>the design&apos;s saved positions are damaged: two have one name or id</source>
+        <translation>збережені позиції моделі пошкоджено: дві мають однакову назву або id</translation>
+    </message>
+    <message>
+        <source>the diameter must be more than 0 mm, got %1 mm</source>
+        <translation>діаметр має бути більшим за 0 мм, отримано %1 мм</translation>
     </message>
     <message>
         <source>the diameter partly repeats the others; it still removes %1 degrees of freedom</source>
@@ -34852,12 +41014,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>розмір не є радіусом чи діаметром</translation>
     </message>
     <message>
+        <source>the dimension now measures how far the circle reaches across the line, a positive value: what uses its value reads that from now on</source>
+        <translation>розмір тепер вимірює, наскільки коло сягає за лінію, додатним значенням: те, що використовує його значення, відтепер читає саме його</translation>
+    </message>
+    <message>
+        <source>the dimension of the pattern&apos;s size increment is gone: its copies have the original&apos;s size again</source>
+        <translation>розміру для приросту розміру масиву більше немає: його копії знову мають розмір оригіналу</translation>
+    </message>
+    <message>
         <source>the direction down onto the print bed must have a length</source>
         <translation>напрямок донизу, до платформи друку, має мати ненульову довжину</translation>
     </message>
     <message>
         <source>the direction has no length</source>
         <translation>напрямок не має довжини</translation>
+    </message>
+    <message>
+        <source>the direction must be a unit vector</source>
+        <translation>напрям має бути одиничним вектором</translation>
     </message>
     <message>
         <source>the disc must be no wider than the lantern gear&apos;s pins are long between its discs (%1 mm), got %2 mm</source>
@@ -34884,12 +41058,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>відстань до об’єкта, до якого будувати масив, не є скінченною</translation>
     </message>
     <message>
+        <source>the doors are too low for their hinges</source>
+        <translation>дверцята занизькі для своїх завіс</translation>
+    </message>
+    <message>
         <source>the doors&apos; gaps are higher than the cabinet</source>
         <translation>зазори дверцят перевищують висоту шафи</translation>
     </message>
     <message>
         <source>the doors&apos; gaps are wider than the cabinet</source>
         <translation>зазори дверцят перевищують ширину шафи</translation>
+    </message>
+    <message>
+        <source>the drawer fronts&apos; gaps are higher than the cabinet</source>
+        <translation>зазори фасадів шухляд перевищують висоту шафи</translation>
+    </message>
+    <message>
+        <source>the drawer fronts&apos; gaps are wider than the cabinet</source>
+        <translation>зазори фасадів шухляд перевищують ширину шафи</translation>
     </message>
     <message>
         <source>the drawer is too low for its bottom</source>
@@ -34932,16 +41118,52 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>ексцентриситет має бути більшим за нуль і меншим за половину модуля (%1 мм), за якої виступи стали б гострими; отримано %2 мм</translation>
     </message>
     <message>
+        <source>the edge %1 to extend up to gives no curve on body %2</source>
+        <translation>ребро %1, до якого подовжити, не дає кривої на тілі %2</translation>
+    </message>
+    <message>
         <source>the edge a single point rip starts from must be an edge of the face it rips</source>
         <translation>ребро, від якого починається розріз в одній точці, має бути ребром грані, яку він розрізає</translation>
     </message>
     <message>
-        <source>the edge or face the geometry was projected from is no longer in the assembly</source>
-        <translation>ребра або грані, з якої спроєктовано геометрію, більше немає у складанні</translation>
+        <source>the edge extension whose lines crossed there is gone</source>
+        <translation>продовження ребра, лінії якого там перетиналися, зникло</translation>
+    </message>
+    <message>
+        <source>the edge is not one curve in the sketch&apos;s plane: pick an edge that is not seen end on</source>
+        <translation>ребро не є однією кривою в площині ескіза: виберіть ребро, яке не видно з торця</translation>
+    </message>
+    <message>
+        <source>the edge or axis a local section&apos;s depth was picked on is gone from the model: it cuts at its depth value</source>
+        <translation>ребро або вісь, на яких вибрано глибину місцевого розрізу, зникли з моделі: він розрізає на своїй глибині</translation>
+    </message>
+    <message>
+        <source>the edge or axis a local section&apos;s depth was picked on no longer lies across the view: it cuts at its depth value</source>
+        <translation>ребро або вісь, на яких вибрано глибину місцевого розрізу, більше не перетинають вигляд: він розрізає на своїй глибині</translation>
+    </message>
+    <message>
+        <source>the edge picked for the depth is not on its body</source>
+        <translation>ребро, вибране для глибини, не належить своєму тілу</translation>
+    </message>
+    <message>
+        <source>the edge picked for the depth runs toward the eye of the local section&apos;s view: pick an edge that lies across it, an axis or a hole&apos;s center</source>
+        <translation>ребро, вибране для глибини, спрямоване в око вигляду місцевого розрізу: виберіть ребро, що перетинає його, вісь або центр отвору</translation>
+    </message>
+    <message>
+        <source>the edge to extend up to gives no curve on a body</source>
+        <translation>ребро, до якого подовжити, не дає кривої на тілі</translation>
+    </message>
+    <message>
+        <source>the edge to extend up to is no longer there</source>
+        <translation>ребра, до якого подовжити, більше немає</translation>
     </message>
     <message>
         <source>the edges do not join end to end into one chain: edit the reference and select edges that follow one another</source>
         <translation>ребра не з’єднуються кінець до кінця в один ланцюжок: відредагуйте опорну геометрію й виберіть ребра, що йдуть одне за одним</translation>
+    </message>
+    <message>
+        <source>the edges of a picked edge&apos;s body cannot be listed for Chain Selection</source>
+        <translation>не вдається скласти список ребер тіла вибраного ребра для функції «Вибір ланцюга»</translation>
     </message>
     <message>
         <source>the end of the range cannot be evaluated: %1</source>
@@ -34962,6 +41184,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the ends are %1 mm apart</source>
         <translation>кінці розташовані на відстані %1 mm один від одного</translation>
+    </message>
+    <message>
+        <source>the ends at (%1, %2, %3) and (%4, %5, %6) are %7 mm apart, more than the join tolerance (%8 mm)</source>
+        <translation>кінці в (%1, %2, %3) і (%4, %5, %6) віддалені на %7 mm, що більше за допуск з’єднання (%8 mm)</translation>
     </message>
     <message>
         <source>the equal spacing can&apos;t hold</source>
@@ -35004,6 +41230,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>крива за рівнянням надмірно обмежить ескіз: усі відповідні ступені свободи вже усунено іншими обмеженнями</translation>
     </message>
     <message>
+        <source>the exit face must open away from the seated part</source>
+        <translation>Вихідна грань має відкриватися назовні від установленої деталі</translation>
+    </message>
+    <message>
         <source>the extended face&apos;s material domain is unavailable</source>
         <translation>область матеріалу подовженої грані недоступна</translation>
     </message>
@@ -35024,8 +41254,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>неможливо застосувати подовження через спроєктовану геометрію</translation>
     </message>
     <message>
+        <source>the extension must not be zero (a negative one sets the boundary back), got %1</source>
+        <translation>довжина продовження не може бути нульовою (від’ємна відсуває межу назад), отримано %1</translation>
+    </message>
+    <message>
         <source>the extension would over-constrain the sketch: it takes no freedom away, the others already fix all it constrains</source>
         <translation>подовження надмірно обмежить ескіз: усі відповідні ступені свободи вже усунено іншими обмеженнями</translation>
+    </message>
+    <message>
+        <source>the extent holds only the selected objects: there is no room for a copy</source>
+        <translation>межі вміщують лише вибрані об’єкти: для копії немає місця</translation>
     </message>
     <message>
         <source>the extrusion of the helix was not replayed</source>
@@ -35040,8 +41278,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>грань не стикається зі згином по одному прямому ребру</translation>
     </message>
     <message>
+        <source>the face does not reach the sketch&apos;s plane: there is no line where the plane cuts it to measure from</source>
+        <translation>грань не досягає площини ескізу: немає лінії, де площина її перетинає, від якої можна виміряти</translation>
+    </message>
+    <message>
+        <source>the face has no outline to lay flat</source>
+        <translation>грань не має контуру для розгортання в площину</translation>
+    </message>
+    <message>
         <source>the face has no straight edge on or near a free straight edge of the sheet, where Bend Edges would join it</source>
         <translation>грань не має прямого ребра на вільному прямому ребрі листа чи поблизу нього, де «Ребра згину» могли б її приєднати</translation>
+    </message>
+    <message>
+        <source>the face has too many parts</source>
+        <translation>грань має забагато частин</translation>
     </message>
     <message>
         <source>the face is shorter than the bend&apos;s setback from the sheet&apos;s edge</source>
@@ -35052,12 +41302,32 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>грань, на якій він закінчується, не знайдено</translation>
     </message>
     <message>
+        <source>the face it wraps onto was not found on the stored bodies</source>
+        <translation>грань, на яку вона обгортає, не знайдено на збережених тілах</translation>
+    </message>
+    <message>
+        <source>the face its end condition goes up to was not found on the stored bodies</source>
+        <translation>грань, до якої йде кінцева умова, не знайдено на збережених тілах</translation>
+    </message>
+    <message>
+        <source>the face laid flat is no longer the sheet&apos;s one face (a flange, a bend or another face was added to it): Refold folds a curved face back only on its own</source>
+        <translation>розгорнута грань більше не єдина грань листа (до неї додано фланець, згин або іншу грань): «Зігнути знову» згинає вигнуту грань лише окремо</translation>
+    </message>
+    <message>
         <source>the face lies along several edges of the sheet; Bend Edges join it at one</source>
         <translation>грань лежить уздовж кількох ребер листа. «Ребра згину» приєднують її лише до одного</translation>
     </message>
     <message>
         <source>the face lies too far from the sheet&apos;s edge for a bend of the rules&apos; radius; draw it from the edge</source>
         <translation>грань лежить надто далеко від ребра листа для згину радіуса за правилами. Накресліть її від ребра</translation>
+    </message>
+    <message>
+        <source>the face passes an end of the sheet&apos;s edge, where Bend Edges cut it back beside the bend by the depth of the rules&apos; bend relief; give that relief a depth</source>
+        <translation>грань виходить за кінець краю листа, де Ребра згину обрізають її біля згину на глибину розвантажувального вирізу згину з правил; задайте цьому вирізу глибину</translation>
+    </message>
+    <message>
+        <source>the face picked for the depth is not on its body</source>
+        <translation>грань, вибрана для глибини, не належить своєму тілу</translation>
     </message>
     <message>
         <source>the face the router sits on has no normal</source>
@@ -35084,24 +41354,76 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>грань для пропилів має бути плоскою</translation>
     </message>
     <message>
-        <source>the face&apos;s edge at the bend is not as long as the sheet&apos;s edge it bends from; Bend Edges join edges of the same length</source>
-        <translation>ребро грані біля згину має іншу довжину, ніж ребро листа, від якого вона відгинається. «Ребра згину» з’єднують ребра однакової довжини</translation>
+        <source>the face&apos;s body is not in the model</source>
+        <translation>тіла грані немає в моделі</translation>
+    </message>
+    <message>
+        <source>the face&apos;s centroid could not be measured</source>
+        <translation>не вдалося виміряти центроїд грані</translation>
+    </message>
+    <message>
+        <source>the face&apos;s outline laid flat: %1</source>
+        <translation>контур грані, розгорнутої в площину: %1</translation>
     </message>
     <message>
         <source>the face&apos;s plane holds no direction</source>
         <translation>площина грані не має напрямку</translation>
     </message>
     <message>
+        <source>the face&apos;s section has no line in the sketch&apos;s plane</source>
+        <translation>переріз грані не має лінії в площині ескізу</translation>
+    </message>
+    <message>
+        <source>the face&apos;s surface is not supported: a vertex blend stored without its surface</source>
+        <translation>поверхня грані не підтримується: перехід у вершині, збережений без своєї поверхні</translation>
+    </message>
+    <message>
+        <source>the faces it offsets lie on more than one body</source>
+        <translation>грані, які вона зміщує, лежать на кількох тілах</translation>
+    </message>
+    <message>
+        <source>the faces it offsets were not decoded</source>
+        <translation>грані, які вона зміщує, не декодовано</translation>
+    </message>
+    <message>
+        <source>the faces it offsets were not read</source>
+        <translation>грані, які вона зміщує, не прочитано</translation>
+    </message>
+    <message>
         <source>the faceted solid is not valid (%1); no geometry was converted</source>
         <translation>тіло з плоскими гранями некоректне (%1), геометрію не перетворено</translation>
+    </message>
+    <message>
+        <source>the feature history is not used: %1</source>
+        <translation>історія операцій не використовується: %1</translation>
     </message>
     <message>
         <source>the feature the components follow is not a Rectangular, Circular or Path Pattern or a Pattern at Points</source>
         <translation>елемент, за яким розміщуються компоненти, не є прямокутним, круговим масивом, масивом уздовж траєкторії чи масивом за точками</translation>
     </message>
     <message>
+        <source>the features it copies were not found</source>
+        <translation>операції, які вона копіює, не знайдено</translation>
+    </message>
+    <message>
+        <source>the features it copies were not read</source>
+        <translation>операції, які вона копіює, не прочитано</translation>
+    </message>
+    <message>
+        <source>the field %1 names a library&apos;s part: its library id, url and component</source>
+        <translation>поле %1 називає деталь бібліотеки: її ідентифікатор бібліотеки, url і компонент</translation>
+    </message>
+    <message>
         <source>the file cannot be read: %1</source>
         <translation>не вдається прочитати файл: %1</translation>
+    </message>
+    <message>
+        <source>the file chosen for it</source>
+        <translation>файл, вибраний для нього</translation>
+    </message>
+    <message>
+        <source>the file could not be written: %1</source>
+        <translation>не вдалося записати файл: %1</translation>
     </message>
     <message>
         <source>the file is %1 MB, more than the %2 MB a point cloud is read from in memory</source>
@@ -35112,16 +41434,36 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>файл має %1 MB, більше ніж %2 MB, до яких хмара точок читається в пам’ять: натомість задайте шлях до нього</translation>
     </message>
     <message>
+        <source>the file is neither of the two known containers</source>
+        <translation>файл не є жодним із двох відомих контейнерів</translation>
+    </message>
+    <message>
         <source>the file is no point data file</source>
         <translation>файл не є файлом даних точок</translation>
+    </message>
+    <message>
+        <source>the file is read-only</source>
+        <translation>файл доступний лише для читання</translation>
+    </message>
+    <message>
+        <source>the file keeps no list of its components</source>
+        <translation>файл не містить списку своїх компонентів</translation>
     </message>
     <message>
         <source>the file keeps no standard Front view</source>
         <translation>файл не містить стандартного вигляду спереду</translation>
     </message>
     <message>
+        <source>the file keeps no state %1</source>
+        <translation>файл не містить стану %1</translation>
+    </message>
+    <message>
         <source>the file read is not the assembly these projections are linked to</source>
         <translation>прочитаний файл — не те складання, з яким пов’язані ці проєкції</translation>
+    </message>
+    <message>
+        <source>the file stores no distance</source>
+        <translation>файл не зберігає відстані</translation>
     </message>
     <message>
         <source>the file&apos;s body adds material outside the sheet&apos;s flat faces</source>
@@ -35132,8 +41474,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>тіло з файлу не є матеріалом листа, зміненим на всю товщину</translation>
     </message>
     <message>
+        <source>the file&apos;s container is damaged: %1</source>
+        <translation>контейнер файла пошкоджено: %1</translation>
+    </message>
+    <message>
         <source>the file&apos;s own sketch does not follow the projected geometry they tie it to</source>
         <translation>власний ескіз файлу не відповідає спроєктованій геометрії, з якою вони його пов’язують</translation>
+    </message>
+    <message>
+        <source>the file&apos;s place could not be found: %1</source>
+        <translation>не вдалося знайти розташування файлу: %1</translation>
+    </message>
+    <message>
+        <source>the file&apos;s schema is neither the base schema nor embedded in it</source>
+        <translation>схема файла не є базовою схемою і не вбудована в неї</translation>
     </message>
     <message>
         <source>the fillet can&apos;t hold</source>
@@ -35156,6 +41510,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>заокруглення надмірно обмежить ескіз: усі відповідні ступені свободи вже усунено іншими обмеженнями</translation>
     </message>
     <message>
+        <source>the first and the last point have no corner: a corner radius belongs to an inner point</source>
+        <translation>перша й остання точки не мають кута: радіус кута стосується внутрішньої точки</translation>
+    </message>
+    <message>
+        <source>the first face: %1</source>
+        <translation>перша грань: %1</translation>
+    </message>
+    <message>
         <source>the first number of the picked bends is from 1 to %1: the sheet&apos;s bends are numbered up to %2</source>
         <translation>перший номер вказаних згинів має бути від 1 до %1: згини листа пронумеровано до %2</translation>
     </message>
@@ -35164,8 +41526,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>першу вибрану криву спроєктовано, і вона зберігає форму свого джерела. Спочатку перетворіть її командою «Перетворити на незв’язану геометрію ескізу»</translation>
     </message>
     <message>
+        <source>the first point: %1</source>
+        <translation>перша точка: %1</translation>
+    </message>
+    <message>
         <source>the first side cannot be offset: %1</source>
         <translation>перший бік не вдається змістити: %1</translation>
+    </message>
+    <message>
+        <source>the fit of the path failed: %1</source>
+        <translation>не вдалося апроксимувати шлях: %1</translation>
+    </message>
+    <message>
+        <source>the fit with %1 control points (at most %2) is %3 mm off, tolerance %4 mm</source>
+        <translation>апроксимація з %1 контрольними точками (не більше %2) відхиляється на %3 мм, допуск %4 мм</translation>
+    </message>
+    <message>
+        <source>the fit with %1 control points is %2 mm off, tolerance %3 mm</source>
+        <translation>апроксимація з контрольними точками (%1) відхиляється на %2 mm, допуск %3 mm</translation>
+    </message>
+    <message>
+        <source>the fit with %1 control points turns back at an end kept tangent</source>
+        <translation>апроксимація з %1 контрольними точками завертає назад на кінці, залишеному дотичним</translation>
     </message>
     <message>
         <source>the fix can&apos;t hold</source>
@@ -35188,12 +41570,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>фіксація надмірно обмежить ескіз: усі відповідні ступені свободи вже усунено іншими обмеженнями</translation>
     </message>
     <message>
-        <source>the flat faces on the two sides of a formed bend do not both run its whole length</source>
-        <translation>плоскі грані з обох боків сформованого згину не проходять обидві вздовж усієї його довжини</translation>
+        <source>the fixed face is already laid flat by an earlier Unfold</source>
+        <translation>нерухому грань уже розгорнуто попередньою операцією «Розігнути»</translation>
     </message>
     <message>
-        <source>the flat faces on the two sides of formed bend %1 do not both run its whole length</source>
-        <translation>плоскі грані з обох боків сформованого згину %1 не проходять обидві вздовж усієї його довжини</translation>
+        <source>the fixed face is flat: select the bends to open</source>
+        <translation>нерухома грань плоска: виберіть згини, які треба розігнути</translation>
+    </message>
+    <message>
+        <source>the fixed face is flat: select the bends to open; Unfold with no bends lays a curved face flat</source>
+        <translation>нерухома грань плоска: виберіть згини, які треба розігнути; «Розігнути» без згинів розгортає вигнуту грань</translation>
+    </message>
+    <message>
+        <source>the font %1 its text asks for is not installed, and a substitute font&apos;s letters stand in for its own</source>
+        <translation>шрифт %1, якого вимагає текст, не встановлено, і літери замінного шрифту стоять замість його власних</translation>
+    </message>
+    <message>
+        <source>the fonts %1 its texts ask for are not installed, and a substitute font&apos;s letters stand in for their own</source>
+        <translation>шрифти %1, яких вимагають тексти, не встановлено, і літери замінного шрифту стоять замість їхніх власних</translation>
     </message>
     <message>
         <source>the form %1 has %2 fields, not %3</source>
@@ -35252,6 +41646,22 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>формули дають ту саму точку при t = %1 і t = %2: криву, що стоїть на місці, неможливо накреслити; змініть діапазон або формули</translation>
     </message>
     <message>
+        <source>the formulas of component and body names are damaged</source>
+        <translation>формули назв компонентів і тіл пошкоджено</translation>
+    </message>
+    <message>
+        <source>the free edge of %1</source>
+        <translation>вільне ребро %1</translation>
+    </message>
+    <message>
+        <source>the free edges of %1 picked are %2 edges</source>
+        <translation>вказані вільні ребра %1 — це ребра: %2</translation>
+    </message>
+    <message>
+        <source>the free edges of %1 picked are not one point on one opening</source>
+        <translation>вибрані вільні ребра %1 не є однією точкою на одному отворі</translation>
+    </message>
+    <message>
         <source>the front&apos;s overlay must not be negative</source>
         <translation>напуск фасаду має бути невід’ємним</translation>
     </message>
@@ -35264,6 +41674,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>зазор навколо дверцят має бути невід’ємним</translation>
     </message>
     <message>
+        <source>the gap round the drawer fronts must not be negative</source>
+        <translation>зазор навколо фасадів шухляд має бути невід’ємним</translation>
+    </message>
+    <message>
         <source>the gear&apos;s %1 is no number</source>
         <translation>значення %1 колеса не є числом</translation>
     </message>
@@ -35274,6 +41688,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the geometry its direction was along is gone: its component was replaced or its file changed, and nothing there matches it; pick a new direction in Edit Joint</source>
         <translation>геометрії, уздовж якої йшов його напрямок, більше немає: її компонент замінено або його файл змінився, і там немає нічого відповідного; вкажіть новий напрямок у «Редагувати з’єднання»</translation>
+    </message>
+    <message>
+        <source>the geometry kernel cannot read the body&apos;s faces</source>
+        <translation>геометричне ядро не може прочитати грані тіла</translation>
+    </message>
+    <message>
+        <source>the geometry kernel finds it not valid</source>
+        <translation>геометричне ядро вважає його недійсним</translation>
     </message>
     <message>
         <source>the geometry kernel&apos;s checker found a fault it does not name</source>
@@ -35292,6 +41714,58 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>волокна йдуть уздовж ширини або висоти панелі</translation>
     </message>
     <message>
+        <source>the groove is deeper than the router bit&apos;s cutting length</source>
+        <translation>паз глибший за робочу довжину фрези</translation>
+    </message>
+    <message>
+        <source>the groove&apos;s face has no normal</source>
+        <translation>грань паза не має нормалі</translation>
+    </message>
+    <message>
+        <source>the guide a curve is patterned</source>
+        <translation>напрямна крива входить до об’єктів масиву</translation>
+    </message>
+    <message>
+        <source>the guide c%1 is patterned</source>
+        <translation>напрямна крива c%1 входить до об’єктів масиву</translation>
+    </message>
+    <message>
+        <source>the guide curve cannot be one of the patterned objects</source>
+        <translation>напрямна крива не може бути одним з об’єктів масиву</translation>
+    </message>
+    <message>
+        <source>the guide curve crosses the second direction through a copy at two places equally near: the copy&apos;s place is ambiguous</source>
+        <translation>напрямна крива перетинає другий напрямок через копію у двох однаково близьких місцях: положення копії неоднозначне</translation>
+    </message>
+    <message>
+        <source>the guide curve does not cross the second direction through every copy</source>
+        <translation>напрямна крива не перетинає другий напрямок через кожну копію</translation>
+    </message>
+    <message>
+        <source>the guide curve does not reach every copy of the pattern</source>
+        <translation>напрямна крива досягає не кожної копії масиву</translation>
+    </message>
+    <message>
+        <source>the guide curve is not a curve of the sketch</source>
+        <translation>напрямна крива не є кривою ескізу</translation>
+    </message>
+    <message>
+        <source>the guide is a %1</source>
+        <translation>тип напрямної: %1</translation>
+    </message>
+    <message>
+        <source>the guide line runs along the second direction: the copies cannot slide onto it</source>
+        <translation>напрямна лінія йде вздовж другого напрямку: копії не можуть ковзати на неї</translation>
+    </message>
+    <message>
+        <source>the guided point must be a point of the patterned objects</source>
+        <translation>ведена точка має бути точкою об’єктів масиву</translation>
+    </message>
+    <message>
+        <source>the guided point must not be the end of an arc: pick its center or a free point</source>
+        <translation>ведена точка не може бути кінцем дуги: вкажіть її центр або вільну точку</translation>
+    </message>
+    <message>
         <source>the hatch spacing is %1 to %2 mm on the sheet</source>
         <translation>інтервал штрихування на аркуші — від %1 до %2 мм</translation>
     </message>
@@ -35304,12 +41778,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>висота має бути більшою за нуль</translation>
     </message>
     <message>
+        <source>the history holds no feature that makes a body</source>
+        <translation>історія не містить жодної операції, що створює тіло</translation>
+    </message>
+    <message>
         <source>the history state before it was not read</source>
         <translation>стан історії перед ним не прочитано</translation>
     </message>
     <message>
+        <source>the history&apos;s design is not well formed: %1</source>
+        <translation>модель в історії сформовано неправильно: %1</translation>
+    </message>
+    <message>
         <source>the hole does not cut into any participant body: its bodies have no material where it goes; the file&apos;s history shows no change by it beyond the geometric tolerance (%1 mm)</source>
         <translation>отвір не врізається в жодне тіло-учасника: його тіла не мають матеріалу там, де він розташований. В історії файлу цей елемент не дає змін, що перевищують геометричний допуск (%1 mm)</translation>
+    </message>
+    <message>
+        <source>the hole in a bend</source>
+        <translation>отвір у згині</translation>
     </message>
     <message>
         <source>the horizontal distance partly repeats the others; it still removes %1 degrees of freedom</source>
@@ -35352,8 +41838,60 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>імпорт зупинено до повороту моделі</translation>
     </message>
     <message>
+        <source>the imported body the history starts from was not built</source>
+        <translation>імпортоване тіло, з якого починається історія, не побудовано</translation>
+    </message>
+    <message>
+        <source>the imported body the history starts from was not read</source>
+        <translation>імпортоване тіло, з якого починається історія, не прочитано</translation>
+    </message>
+    <message>
+        <source>the insertion context must be the feature&apos;s assembly</source>
+        <translation>Контекст вставлення має бути складанням, до якого належить ця операція</translation>
+    </message>
+    <message>
+        <source>the insertion slot cannot reach the exit plane sideways</source>
+        <translation>Паз для вставлення не може дійти до вихідної площини в бічному напрямку</translation>
+    </message>
+    <message>
+        <source>the insertion slot could not be swept to the exit face</source>
+        <translation>Не вдалося протягнути паз для вставлення до вихідної грані</translation>
+    </message>
+    <message>
+        <source>the insertion slot has no axis</source>
+        <translation>Паз для вставлення не має осі</translation>
+    </message>
+    <message>
+        <source>the insertion slot needs an exit away from its axis</source>
+        <translation>Вихід паза для вставлення має бути на відстані від його осі</translation>
+    </message>
+    <message>
+        <source>the insertion slot&apos;s exit must lie past the nut pocket</source>
+        <translation>Вихід паза для вставлення має бути за кишенею для гайки</translation>
+    </message>
+    <message>
         <source>the instances of the pattern the components follow could not be numbered</source>
         <translation>не вдалося пронумерувати екземпляри масиву, за яким розміщуються компоненти</translation>
+    </message>
+    <message>
+        <source>the inward profile offset makes a hole reach the face&apos;s outline from %1 mm on, which would open up or split the face: use a smaller offset</source>
+        <translation>внутрішнє зміщення профілю призводить до того, що отвір, починаючи з %1 мм, сягає контуру грані, через що грань відкрилася б або розділилася: використайте менше зміщення</translation>
+    </message>
+    <message>
+        <source>the inward profile offset makes a hole reach the face&apos;s outline, which would open up or split the face: use a smaller offset</source>
+        <translation>внутрішнє зміщення профілю призводить до того, що отвір сягає контуру грані, через що грань відкрилася б або розділилася: використайте менше зміщення</translation>
+    </message>
+    <message>
+        <source>the inward profile offset makes a hole reach the profile&apos;s outline from %1 mm on, which would open up or split the profile: use a smaller offset</source>
+        <translation>внутрішнє зміщення профілю призводить до того, що отвір, починаючи з %1 мм, сягає контуру профілю, через що профіль відкрився б або розділився: використайте менше зміщення</translation>
+    </message>
+    <message>
+        <source>the inward profile offset makes a hole reach the profile&apos;s outline, which would open up or split the profile: use a smaller offset</source>
+        <translation>внутрішнє зміщення профілю призводить до того, що отвір сягає контуру профілю, через що профіль відкрився б або розділився: використайте менше зміщення</translation>
+    </message>
+    <message>
+        <source>the item has no curve to read</source>
+        <translation>елемент не має кривої для читання</translation>
     </message>
     <message>
         <source>the items from timeline item %1 on took the stored bodies</source>
@@ -35362,6 +41900,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the joint (%1 mm deep with the clearance) goes through the other part (%2 mm thick)</source>
         <translation>з’єднання (глибина із зазором %1 mm) проходить крізь іншу деталь (товщина %2 mm)</translation>
+    </message>
+    <message>
+        <source>the joint would move a component from where the file places it</source>
+        <translation>з’єднання зсунуло б компонент із місця, де його розміщує файл</translation>
+    </message>
+    <message>
+        <source>the joint: %1</source>
+        <translation>з’єднання: %1</translation>
     </message>
     <message>
         <source>the joints must be shallower than the panels are thick</source>
@@ -35424,6 +41970,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>кут підйому витка має бути від 1 до 45 градусів</translation>
     </message>
     <message>
+        <source>the leaned walls of the selected taper edges cross the walls beside them before the end of the extrusion; make the angles or the distance smaller</source>
+        <translation>нахилені стінки вибраних конічних ребер перетинають сусідні стінки до кінця витягування; зменште кути або відстань</translation>
+    </message>
+    <message>
         <source>the length cannot be worked out: %1</source>
         <translation>довжину не вдається обчислити: %1</translation>
     </message>
@@ -35448,6 +41998,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>довжина частково дублює інші обмеження, але усуває один ступінь вільності</translation>
     </message>
     <message>
+        <source>the license %1 is not one MitCad accepts for shared libraries</source>
+        <translation>ліцензія %1 не належить до тих, які MitCad приймає для спільних бібліотек</translation>
+    </message>
+    <message>
         <source>the lid&apos;s groove must be below the top edge</source>
         <translation>паз кришки має бути під верхнім краєм</translation>
     </message>
@@ -35460,8 +42014,48 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>не вдалося побудувати пряму ребра</translation>
     </message>
     <message>
+        <source>the line the slider slides along cannot be found or is not straight: pick another direction in the joint&apos;s panel</source>
+        <translation>лінію, уздовж якої ковзає з’єднання, не знайдено, або вона не пряма: виберіть інший напрямок на панелі з’єднання</translation>
+    </message>
+    <message>
+        <source>the line the slider slides along is gone: its component was replaced or changed, and nothing there matches it; pick a new direction in the joint&apos;s panel</source>
+        <translation>лінія, уздовж якої ковзає з’єднання, зникла: її компонент замінено або змінено, і нічого там їй не відповідає; виберіть новий напрямок на панелі з’єднання</translation>
+    </message>
+    <message>
+        <source>the line was left out</source>
+        <translation>лінію пропущено</translation>
+    </message>
+    <message>
+        <source>the lines and arcs drawn there branch: a boundary is one closed loop</source>
+        <translation>лінії й дуги, накреслені там, розгалужуються: межа — це один замкнений контур</translation>
+    </message>
+    <message>
+        <source>the lines and arcs drawn there do not close a boundary</source>
+        <translation>лінії й дуги, накреслені там, не замикають межу</translation>
+    </message>
+    <message>
+        <source>the lines and arcs given for a sketched boundary close it before the last one: give only those of one closed loop</source>
+        <translation>лінії й дуги, задані для накресленої межі, замикають її раніше за останню: задайте лише лінії й дуги одного замкненого контуру</translation>
+    </message>
+    <message>
+        <source>the lines of a corner are parallel: they make no corner to chamfer</source>
+        <translation>лінії кута паралельні: кута для фаски немає</translation>
+    </message>
+    <message>
+        <source>the link of the selected geometry is not switched here: section curves, a sketch&apos;s face outline and geometry seen in a saved Position keep theirs</source>
+        <translation>зв’язок вибраної геометрії тут не перемикається: криві перерізу, контур грані ескіза та геометрія, видима в збереженому положенні, зберігають свій</translation>
+    </message>
+    <message>
+        <source>the linked drawing view</source>
+        <translation>пов’язаний вигляд креслення</translation>
+    </message>
+    <message>
         <source>the lobes reach past the pins: a pin ring would hold less than half of each pin; give the pins more than %1 mm across, or make the eccentricity smaller</source>
         <translation>виступи заходять за штифти: кільце штифтів утримувало б менше половини кожного штифта; задайте штифтам діаметр понад %1 мм або зменште ексцентриситет</translation>
+    </message>
+    <message>
+        <source>the loop&apos;s curves, cut near an end</source>
+        <translation>криві контуру, обрізані біля кінця</translation>
     </message>
     <message>
         <source>the machine has %1 tools already</source>
@@ -35474,6 +42068,38 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the major radius partly repeats the others; it still removes one degree of freedom</source>
         <translation>великий радіус частково дублює інші обмеження, але усуває один ступінь вільності</translation>
+    </message>
+    <message>
+        <source>the mate does not hold where the file places its components</source>
+        <translation>спряження не виконується там, де файл розміщує його компоненти</translation>
+    </message>
+    <message>
+        <source>the mates leave %1 free motions of a kind no joint has</source>
+        <translation>спряження залишають вільні рухи (%1) такого типу, якого немає в жодного з’єднання</translation>
+    </message>
+    <message>
+        <source>the mates leave %1 slides without turns, which no joint has</source>
+        <translation>спряження залишають ковзання без обертань (%1), яких немає в жодного з’єднання</translation>
+    </message>
+    <message>
+        <source>the mates leave a screw motion, which no joint has</source>
+        <translation>спряження залишають гвинтовий рух, якого немає в жодного з’єднання</translation>
+    </message>
+    <message>
+        <source>the mates leave a turn and slides no joint has</source>
+        <translation>спряження залишають обертання й ковзання, яких немає в жодного з’єднання</translation>
+    </message>
+    <message>
+        <source>the mates leave three turns, not about one point</source>
+        <translation>спряження залишають три обертання не навколо однієї точки</translation>
+    </message>
+    <message>
+        <source>the mesh cannot be oriented: across %1 edges its triangles do not agree on a side (a surface with one side only); Repair Mesh removes the triangles where the surface turns over onto its other side</source>
+        <translation>сітку не можна орієнтувати: на %1 ребрах її трикутники не узгоджуються щодо сторони (поверхня лише з одним боком); «Відновити сітку» видаляє трикутники, де поверхня перегортається на інший бік</translation>
+    </message>
+    <message>
+        <source>the mesh cannot be oriented: across 1 edge its triangles do not agree on a side (a surface with one side only); Repair Mesh removes the triangles where the surface turns over onto its other side</source>
+        <translation>сітку не можна орієнтувати: на 1 ребрі її трикутники не узгоджуються щодо сторони (поверхня лише з одним боком); «Відновити сітку» видаляє трикутники, де поверхня перегортається на інший бік</translation>
     </message>
     <message>
         <source>the mesh encloses no volume: after welding fewer than 4 of its triangles are neither degenerate nor copies of others</source>
@@ -35502,6 +42128,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the mesh&apos;s shells do not nest inside one another consistently; Faceted solid needs shells that lie apart or wholly inside one another</source>
         <translation>оболонки сітки вкладені одна в одну непослідовно; для «Гранованого тіла» потрібні оболонки, що лежать окремо або повністю одна всередині одної</translation>
+    </message>
+    <message>
+        <source>the middle of an edge, face or curve it snaps to is fixed where it is now</source>
+        <translation>середина ребра, грані або кривої, до якої воно прив’язується, фіксується там, де є зараз</translation>
     </message>
     <message>
         <source>the midpoint of %1</source>
@@ -35548,6 +42178,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>тіла віддзеркаленого компонента перенесено як похідні в новий компонент, там віддзеркалено відносно площини елемента, а копії вилучено</translation>
     </message>
     <message>
+        <source>the missing file is a part, but the chosen file is not one</source>
+        <translation>відсутній файл — деталь, але вибраний файл не є деталлю</translation>
+    </message>
+    <message>
+        <source>the missing file is an assembly, but the chosen file is not one</source>
+        <translation>відсутній файл — складання, але вибраний файл не є складанням</translation>
+    </message>
+    <message>
         <source>the move can&apos;t hold</source>
         <translation>неможливо застосувати переміщення</translation>
     </message>
@@ -35566,6 +42204,22 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the move would over-constrain the sketch: it takes no freedom away, the others already fix all it constrains</source>
         <translation>переміщення надмірно обмежить ескіз: усі відповідні ступені свободи вже усунено іншими обмеженнями</translation>
+    </message>
+    <message>
+        <source>the name has not followed its formula yet</source>
+        <translation>назва ще не відповідає своїй формулі</translation>
+    </message>
+    <message>
+        <source>the name&apos;s formula cannot be evaluated: %1</source>
+        <translation>формулу назви не можна обчислити: %1</translation>
+    </message>
+    <message>
+        <source>the name&apos;s formula gives an empty name</source>
+        <translation>формула назви дає порожню назву</translation>
+    </message>
+    <message>
+        <source>the name&apos;s formula is empty</source>
+        <translation>формула назви порожня</translation>
     </message>
     <message>
         <source>the new constraint can&apos;t hold</source>
@@ -35628,8 +42282,36 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>нове значення надмірно обмежить ескіз: усі відповідні ступені свободи вже усунено іншими обмеженнями</translation>
     </message>
     <message>
+        <source>the next part number is a whole number from 1 on</source>
+        <translation>наступний номер деталі – ціле число від 1</translation>
+    </message>
+    <message>
         <source>the number of output holes must be whole and at least 2, got %1</source>
         <translation>кількість вихідних отворів має бути цілою і не меншою за 2, отримано %1</translation>
+    </message>
+    <message>
+        <source>the nut pocket has no hole axis</source>
+        <translation>Для кишені під гайку не задано вісь отвору</translation>
+    </message>
+    <message>
+        <source>the nut pocket must be shallower than the existing hole</source>
+        <translation>Кишеня для гайки має бути мілкішою за наявний отвір</translation>
+    </message>
+    <message>
+        <source>the nut pocket&apos;s clearance must not be negative</source>
+        <translation>Зазор кишені для гайки не може бути від’ємним</translation>
+    </message>
+    <message>
+        <source>the object it goes up to was not decoded</source>
+        <translation>об&apos;єкт, до якого вона сягає, не було декодовано</translation>
+    </message>
+    <message>
+        <source>the object it goes up to was not found</source>
+        <translation>об&apos;єкт, до якого вона сягає, не знайдено</translation>
+    </message>
+    <message>
+        <source>the object to extend up to: %1</source>
+        <translation>об’єкт, до якого подовжити: %1</translation>
     </message>
     <message>
         <source>the object to measure from</source>
@@ -35642,6 +42324,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the object to pattern to</source>
         <translation>об’єкт, до якого будувати масив</translation>
+    </message>
+    <message>
+        <source>the objects have no width along the pattern direction: enter a Minimum Gap greater than zero</source>
+        <translation>об’єкти не мають ширини вздовж напрямку масиву: введіть Мінімальний проміжок, більший за нуль</translation>
+    </message>
+    <message>
+        <source>the occurrence it is projected from, or the one of this sketch, is no longer in the design</source>
+        <translation>екземпляра компонента, з якого воно спроєктоване, або екземпляра цього ескізу більше немає в моделі</translation>
     </message>
     <message>
         <source>the occurrence that placed the source of this reference is gone: edit the reference and select its geometry again where it is placed now</source>
@@ -35668,6 +42358,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>екземпляра, на якому вибрано площину, уже немає в моделі</translation>
     </message>
     <message>
+        <source>the occurrence the profiles were picked at is no longer in the design</source>
+        <translation>екземпляра, у якому вказано профілі, вже немає в моделі</translation>
+    </message>
+    <message>
+        <source>the occurrence the profiles were picked at no longer shows their sketch</source>
+        <translation>екземпляр, у якому вказано профілі, більше не показує їхній ескіз</translation>
+    </message>
+    <message>
+        <source>the offset MitCad computes of its source curves is not where the file has its offset curves</source>
+        <translation>зміщення, яке MitCad обчислює з її вихідних кривих, не збігається з тим, де файл має свої криві зміщення</translation>
+    </message>
+    <message>
         <source>the offset along the edge must be a number, got %1</source>
         <translation>зміщення вздовж ребра має бути числом, отримано %1</translation>
     </message>
@@ -35688,12 +42390,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>неможливо застосувати зміщення через спроєктовану геометрію</translation>
     </message>
     <message>
+        <source>the offset curve could not be made</source>
+        <translation>не вдалося створити зміщену криву</translation>
+    </message>
+    <message>
         <source>the offset distance must be above zero</source>
         <translation>відстань зміщення має бути більшою за нуль</translation>
     </message>
     <message>
+        <source>the offset falls into several outlines</source>
+        <translation>зміщення розпадається на кілька контурів</translation>
+    </message>
+    <message>
         <source>the offset is as long as the distance to the object to pattern to, or longer</source>
         <translation>зміщення дорівнює відстані до об’єкта, до якого будувати масив, або більше за неї</translation>
+    </message>
+    <message>
+        <source>the offset no longer computes it</source>
+        <translation>зміщення більше її не обчислює</translation>
     </message>
     <message>
         <source>the offset runs to one side only: it has no second distance or direction</source>
@@ -35718,6 +42432,42 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the offsets leave no width of the edge: %1 and %2 mm on an edge %3 mm long</source>
         <translation>зміщення не залишають ширини ребра: %1 і %2 mm на ребрі завдовжки %3 mm</translation>
+    </message>
+    <message>
+        <source>the one distance that other relations give an offset of several curves (each curve follows its source on its own: MitCad&apos;s offset sets its curves by a distance of its own)</source>
+        <translation>єдина відстань, яку інші зв’язки задають для зміщення кількох кривих (кожна крива слідує за своїм джерелом окремо: зміщення MitCad задає свої криві на власній відстані)</translation>
+    </message>
+    <message>
+        <source>the open edge cannot be reached from the sketch</source>
+        <translation>до відкритого ребра не можна дістатися з ескіза</translation>
+    </message>
+    <message>
+        <source>the open edge is of another component: pick it where that component is shown</source>
+        <translation>відкрите ребро належить іншому компоненту: виберіть його там, де цей компонент показано</translation>
+    </message>
+    <message>
+        <source>the open edge of the blend&apos;s first end is no longer on its surface: pick the end again</source>
+        <translation>відкрите ребро першого кінця спряження більше не лежить на його поверхні: вкажіть кінець знову</translation>
+    </message>
+    <message>
+        <source>the open edge of the blend&apos;s second end is no longer on its surface: pick the end again</source>
+        <translation>відкрите ребро другого кінця спряження більше не лежить на його поверхні: вкажіть кінець знову</translation>
+    </message>
+    <message>
+        <source>the open edges of the blend&apos;s first end are several edges: pick one edge near the end to join</source>
+        <translation>відкриті ребра першого кінця спряження — це кілька ребер: вкажіть одне ребро біля кінця для з’єднання</translation>
+    </message>
+    <message>
+        <source>the open edges of the blend&apos;s second end are several edges: pick one edge near the end to join</source>
+        <translation>відкриті ребра другого кінця спряження — це кілька ребер: вкажіть одне ребро біля кінця для з’єднання</translation>
+    </message>
+    <message>
+        <source>the opening of an open edge names the faces it runs along</source>
+        <translation>отвір відкритого ребра називає грані, уздовж яких воно проходить</translation>
+    </message>
+    <message>
+        <source>the opening picks no free edges of %1</source>
+        <translation>проріз не містить вільних ребер %1</translation>
     </message>
     <message>
         <source>the other part is not made from a library part</source>
@@ -35792,6 +42542,38 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>товщина панелей має бути більшою за нуль</translation>
     </message>
     <message>
+        <source>the part and target must move independently in this assembly</source>
+        <translation>У цьому складанні деталь і ціль мають рухатися незалежно одна від одної</translation>
+    </message>
+    <message>
+        <source>the part has no configuration &quot;%1&quot;: its active one is taken</source>
+        <translation>деталь не має конфігурації «%1»: взято активну</translation>
+    </message>
+    <message>
+        <source>the part has no solid body to make a pocket</source>
+        <translation>Деталь не має твердого тіла, за яким можна створити кишеню</translation>
+    </message>
+    <message>
+        <source>the part keeps no bodies</source>
+        <translation>деталь не містить тіл</translation>
+    </message>
+    <message>
+        <source>the part keeps no configuration</source>
+        <translation>деталь не містить конфігурації</translation>
+    </message>
+    <message>
+        <source>the part keeps no feature tree for its configuration</source>
+        <translation>деталь не містить дерева операцій для своєї конфігурації</translation>
+    </message>
+    <message>
+        <source>the part must be placed inside the insertion&apos;s assembly</source>
+        <translation>Деталь має бути розміщена в складанні, у якому виконується вставлення</translation>
+    </message>
+    <message>
+        <source>the part number sequence has no free numbers left</source>
+        <translation>у послідовності номерів деталей не лишилося вільних номерів</translation>
+    </message>
+    <message>
         <source>the part with the edge must be a panel</source>
         <translation>деталь із ребром має бути панеллю</translation>
     </message>
@@ -35800,8 +42582,36 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>деталь із ребром має бути розміщеною панеллю BUILD</translation>
     </message>
     <message>
+        <source>the parts list&apos;s view is hidden: show it again to add balloons on it</source>
+        <translation>вигляд специфікації приховано: покажіть його знову, щоб додати на ньому номери позицій</translation>
+    </message>
+    <message>
+        <source>the path comes within %1 mm of itself, closer than the pipe&apos;s section of %2 mm is wide, so the pipe would pass through itself there; make the section smaller than %3 mm or keep the parts of the curve further apart</source>
+        <translation>траєкторія наближається до самої себе на %1 мм, ближче, ніж ширина перерізу труби %2 мм, тому труба там пройшла б крізь саму себе; зробіть переріз меншим за %3 мм або розведіть частини кривої далі одна від одної</translation>
+    </message>
+    <message>
+        <source>the path comes within %1 mm of itself, closer than the profile&apos;s %2 mm width around the path, so the sweep would pass through itself there; keep the parts of the curve further apart or make the profile narrower around the path</source>
+        <translation>траєкторія наближається до самої себе на %1 мм, ближче, ніж ширина профілю навколо траєкторії %2 мм, тому протягування там пройшло б крізь саме себе; розведіть частини кривої далі одна від одної або зробіть профіль вужчим навколо траєкторії</translation>
+    </message>
+    <message>
+        <source>the path has no direction at the point</source>
+        <translation>траєкторія не має напрямку в цій точці</translation>
+    </message>
+    <message>
+        <source>the path mixes construction and ordinary curves: make them all one kind first</source>
+        <translation>шлях поєднує допоміжні та звичайні криві: спочатку зробіть їх усі одного виду</translation>
+    </message>
+    <message>
         <source>the path must lie in a plane parallel to the face the router sits on</source>
         <translation>траєкторія має лежати в площині, паралельній грані, на яку спирається фрезер</translation>
+    </message>
+    <message>
+        <source>the path runs square to the plane it turns in at the point, so no plane lies along it there</source>
+        <translation>траєкторія в цій точці перпендикулярна до площини, в якій вона повертає, тож там жодна площина не лежить уздовж неї</translation>
+    </message>
+    <message>
+        <source>the path turns straight back at the marked point: no arc rounds that corner; give it no radius or move a point</source>
+        <translation>траєкторія розвертається просто назад у позначеній точці: жодна дуга не заокруглює цей кут; не вказуйте радіус або перенесіть точку</translation>
     </message>
     <message>
         <source>the path&apos;s curves must join end to end</source>
@@ -35832,6 +42642,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>зміщення масиву має бути скінченним</translation>
     </message>
     <message>
+        <source>the pattern that made %1 is gone</source>
+        <translation>масиву, що створив %1, більше немає</translation>
+    </message>
+    <message>
         <source>the pattern the components follow has no result here: it failed or is suppressed</source>
         <translation>масив, за яким розміщуються компоненти, тут не має результату: він не вдався або вимкнений</translation>
     </message>
@@ -35856,6 +42670,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>масив, за яким розміщуються компоненти, масштабує або віддзеркалює свої копії; компоненти слідують лише за переміщеними й повернутими копіями</translation>
     </message>
     <message>
+        <source>the pattern would make more than 1000 instances</source>
+        <translation>масив створив би понад 1000 копій</translation>
+    </message>
+    <message>
         <source>the pattern would over-constrain the sketch: it takes no freedom away, the others already fix all it constrains</source>
         <translation>масив надмірно обмежить ескіз: усі відповідні ступені свободи вже усунено іншими обмеженнями</translation>
     </message>
@@ -35868,8 +42686,32 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>не вдалося пронумерувати копії масиву</translation>
     </message>
     <message>
+        <source>the pattern&apos;s guide curve is gone: its copies are plain copies again</source>
+        <translation>напрямної кривої масиву більше немає: його копії знову звичайні копії</translation>
+    </message>
+    <message>
         <source>the picked geometry has no lasting name in the assembly, so it cannot be linked; project it with Link to Assembly off</source>
         <translation>вибрана геометрія не має сталого імені у складанні, тож її не можна пов’язати; спроєктуйте її з вимкненим «Пов’язати зі складанням»</translation>
+    </message>
+    <message>
+        <source>the pieces do not join into one path: pick pieces that join end to end</source>
+        <translation>частини не з’єднуються в один шлях: виберіть частини, що з’єднуються кінець до кінця</translation>
+    </message>
+    <message>
+        <source>the pieces fork: Convert to Curve takes one path without branches</source>
+        <translation>частини розгалужуються: «Перетворити на криву» приймає один шлях без розгалужень</translation>
+    </message>
+    <message>
+        <source>the pieces of the path have no length</source>
+        <translation>частини шляху не мають довжини</translation>
+    </message>
+    <message>
+        <source>the pinion&apos;s axis lies behind the crown gear&apos;s back: pick the crown gear&apos;s axis so that it points towards the pinion</source>
+        <translation>вісь шестерні лежить за тильним боком коронного колеса: виберіть вісь коронного колеса так, щоб вона вказувала на шестерню</translation>
+    </message>
+    <message>
+        <source>the pinion&apos;s axis must lie in front of the crown gear&apos;s back, got %1 mm</source>
+        <translation>вісь шестерні має лежати перед тильним боком коронного колеса, отримано %1 мм</translation>
     </message>
     <message>
         <source>the pinion&apos;s bore must be greater than zero</source>
@@ -35884,6 +42726,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>штифти надто товсті для цих виступів: контур диска перетнув би сам себе; діаметр штифтів має бути меншим за %1 мм (або зменште ексцентриситет)</translation>
     </message>
     <message>
+        <source>the place to paste at is not a point</source>
+        <translation>місце вставлення не є точкою</translation>
+    </message>
+    <message>
         <source>the placement of this design the projection was made in is no longer in the assembly</source>
         <translation>розміщення цієї моделі, у якому створено проєкцію, більше немає у складанні</translation>
     </message>
@@ -35896,12 +42742,36 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>не вдалося побудувати площину грані</translation>
     </message>
     <message>
+        <source>the plane of symmetry has no normal</source>
+        <translation>площина симетрії не має нормалі</translation>
+    </message>
+    <message>
+        <source>the plane of symmetry needs one plane or planar face</source>
+        <translation>площина симетрії потребує однієї площини або плоскої грані</translation>
+    </message>
+    <message>
+        <source>the plane of symmetry needs two planar faces</source>
+        <translation>площина симетрії потребує двох плоских граней</translation>
+    </message>
+    <message>
+        <source>the plane of symmetry needs two points</source>
+        <translation>площина симетрії потребує двох точок</translation>
+    </message>
+    <message>
+        <source>the plane of symmetry: %1</source>
+        <translation>площина симетрії: %1</translation>
+    </message>
+    <message>
         <source>the plane would cut into the bend of a selected face; Sheet Cut to a plane trims only the free ends of flat faces, so pick a plane that leaves the bend whole, or turn Flip to keep the bend&apos;s side of it</source>
         <translation>площина врізалася б у згин вибраної грані; «Різання листа» до площини обрізає лише вільні кінці плоских граней, тож виберіть площину, яка залишає згин цілим, або увімкніть «Змінити напрям», щоб зберегти бік згину</translation>
     </message>
     <message>
         <source>the plane would remove a selected face whole; Sheet Cut to a plane trims only the free ends of flat faces, so turn Flip to keep the face&apos;s side of the plane, or pick another plane</source>
         <translation>площина вилучила б вибрану грань повністю; «Різання листа» до площини обрізає лише вільні кінці плоских граней, тож увімкніть «Змінити напрям», щоб зберегти бік грані, або виберіть іншу площину</translation>
+    </message>
+    <message>
+        <source>the pocket&apos;s seating frames could not be resolved</source>
+        <translation>Не вдалося визначити системи координат для посадки в кишеню</translation>
     </message>
     <message>
         <source>the point cloud %1 keeps its points in the design</source>
@@ -35936,12 +42806,44 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>дані точок не прочитано до кінця</translation>
     </message>
     <message>
+        <source>the point it scales about was not decoded</source>
+        <translation>точку, відносно якої масштабує, не декодовано</translation>
+    </message>
+    <message>
+        <source>the point it scales about was not found</source>
+        <translation>точку, відносно якої масштабує, не знайдено</translation>
+    </message>
+    <message>
         <source>the point its %1 refers to is no longer in the view; it is drawn where it was placed</source>
         <translation>точки, на яку посилається %1, більше немає на вигляді. Його накреслено там, де його розміщено</translation>
     </message>
     <message>
+        <source>the point next to the marked tangent end lies straight off its support along the normal: there is no direction along the support to leave in; move a point or take Perpendicular</source>
+        <translation>точка поруч із позначеним дотичним кінцем лежить від опори прямо вздовж нормалі: немає напрямку вздовж опори, у якому можна вийти; перенесіть точку або виберіть перпендикулярність</translation>
+    </message>
+    <message>
         <source>the point of the portion of %1 to keep is not finite</source>
         <translation>Точка частини %1, яку слід залишити, нескінченна або невизначена</translation>
+    </message>
+    <message>
+        <source>the point picked on the cut of the round face lies on no piece of it</source>
+        <translation>точка, вибрана на перерізі круглої грані, не лежить на жодній її частині</translation>
+    </message>
+    <message>
+        <source>the point that picks an open edge is not finite</source>
+        <translation>точка, що вибирає відкрите ребро, не є скінченною</translation>
+    </message>
+    <message>
+        <source>the point the %1 meets: %2</source>
+        <translation>точка, яку зустрічає %1: %2</translation>
+    </message>
+    <message>
+        <source>the point the curve&apos;s end meets has no place now: pick it again</source>
+        <translation>точка, яку зустрічає кінець кривої, тепер не має місця: виберіть її знову</translation>
+    </message>
+    <message>
+        <source>the point the curve&apos;s start meets has no place now: pick it again</source>
+        <translation>точка, яку зустрічає початок кривої, тепер не має місця: виберіть її знову</translation>
     </message>
     <message>
         <source>the points cannot be kept: %1</source>
@@ -35986,6 +42888,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the points to draw must be at least 1</source>
         <translation>кількість точок для малювання має бути щонайменше 1</translation>
+    </message>
+    <message>
+        <source>the position needs a name</source>
+        <translation>позиції потрібна назва</translation>
     </message>
     <message>
         <source>the print plates write the bodies they hold: leave out visible</source>
@@ -36080,8 +42986,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Криві профілю не утворюють контурів: більше ніж дві з них сходяться в одній точці</translation>
     </message>
     <message>
+        <source>the profile&apos;s curves, cut near an end</source>
+        <translation>криві профілю, обрізані біля кінця</translation>
+    </message>
+    <message>
         <source>the profile&apos;s sketch lies on a curved face: a contour roll&apos;s profile lies in a sketch plane</source>
         <translation>ескіз профілю лежить на криволінійній грані: профіль вальцювання контуру має лежати в площині ескізу</translation>
+    </message>
+    <message>
+        <source>the profiles of %1 sketches as one profile of their curves</source>
+        <translation>профілі %1 ескізів як один профіль їхніх кривих</translation>
+    </message>
+    <message>
+        <source>the profiles of one sketch must be picked at one place of the design</source>
+        <translation>профілі одного ескізу потрібно вказати в одному місці моделі</translation>
     </message>
     <message>
         <source>the projected geometry belongs to this design itself, placed again in the assembly: a circular reference cannot be updated</source>
@@ -36090,6 +43008,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the projected geometry could not be read: %1</source>
         <translation>не вдалося прочитати спроєктовану геометрію: %1</translation>
+    </message>
+    <message>
+        <source>the projection of the edge made %1 curves and used %2 the sketch had</source>
+        <translation>проєкція ребра створила %1 кривих і використала %2, які мав ескіз</translation>
     </message>
     <message>
         <source>the projections of the assembly are up to date</source>
@@ -36128,6 +43050,38 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>кількість не є числом</translation>
     </message>
     <message>
+        <source>the radii at the two marked corners overlap: their arcs together need more than the straight segment between them; give smaller radii</source>
+        <translation>радіуси в двох позначених кутах перекриваються: їхні дуги разом потребують більше, ніж є на прямому відрізку між ними; вкажіть менші радіуси</translation>
+    </message>
+    <message>
+        <source>the radius %1 mm at a point reaches %2 mm along each side; the shorter side is %3 mm</source>
+        <translation>радіус %1 mm у точці сягає на %2 mm вздовж кожного боку; коротший бік має %3 mm</translation>
+    </message>
+    <message>
+        <source>the radius %1 mm at point %2 reaches %3 mm along each side; the shorter side is %4 mm</source>
+        <translation>радіус %1 mm у точці %2 сягає на %3 mm вздовж кожного боку; коротший бік має %4 mm</translation>
+    </message>
+    <message>
+        <source>the radius at a point is %1</source>
+        <translation>радіус у точці становить %1</translation>
+    </message>
+    <message>
+        <source>the radius at a point is %1 mm</source>
+        <translation>радіус у точці становить %1 mm</translation>
+    </message>
+    <message>
+        <source>the radius at point %1 is %2</source>
+        <translation>радіус у точці %1 становить %2</translation>
+    </message>
+    <message>
+        <source>the radius at point %1 is %2 mm</source>
+        <translation>радіус у точці %1 становить %2 mm</translation>
+    </message>
+    <message>
+        <source>the radius at the marked corner does not fit: its arc would run past the end of a straight segment beside it; give a smaller radius</source>
+        <translation>радіус у позначеному куті не вміщується: його дуга вийшла б за кінець сусіднього прямого відрізка; вкажіть менший радіус</translation>
+    </message>
+    <message>
         <source>the radius partly repeats the others; it still removes %1 degrees of freedom</source>
         <translation>радіус частково дублює інші обмеження, але усуває %1 ступенів вільності</translation>
     </message>
@@ -36136,8 +43090,16 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>радіус частково дублює інші обмеження, але усуває один ступінь вільності</translation>
     </message>
     <message>
+        <source>the radius step must be finite</source>
+        <translation>крок радіуса має бути скінченним</translation>
+    </message>
+    <message>
         <source>the range of t is empty or reversed: its end (%1) must be greater than its start (%2)</source>
         <translation>діапазон t порожній або обернений: його кінець (%1) має бути більшим за початок (%2)</translation>
+    </message>
+    <message>
+        <source>the ray must be finite and have a direction</source>
+        <translation>промінь має бути скінченним і мати напрям</translation>
     </message>
     <message>
         <source>the rebuilt solid is not valid (%1); no geometry was converted</source>
@@ -36184,8 +43146,32 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>область, яку замикає його межа, не виміряно</translation>
     </message>
     <message>
+        <source>the release cannot be recorded: %1</source>
+        <translation>не вдалося записати випуск: %1</translation>
+    </message>
+    <message>
+        <source>the reliefs (round, of the thickness)</source>
+        <translation>розвантажувальні вирізи (круглі, на товщину)</translation>
+    </message>
+    <message>
+        <source>the replacement has no %1 that matches it by name or by place; the drawing reports it as not found until it is picked again</source>
+        <translation>у заміні немає %1, що відповідав би йому за назвою або за місцем; креслення повідомляє, що його не знайдено, доки його не буде вибрано знову</translation>
+    </message>
+    <message>
         <source>the replacement has no %1 that matches its direction by name or by place; the direction is lost, and the joint fails until it is given a new one</source>
         <translation>заміна не має елемента (%1), що відповідає його напрямку за назвою чи розташуванням; напрямок втрачено, і з’єднання не працює, доки йому не задано новий</translation>
+    </message>
+    <message>
+        <source>the replay was stopped before its end: the stored bodies come in</source>
+        <translation>відтворення зупинено до кінця: імпортовано збережені тіла</translation>
+    </message>
+    <message>
+        <source>the replayed history does not give the stored bodies: they come in as stored</source>
+        <translation>відтворена історія не дає збережених тіл: їх імпортовано як збережені</translation>
+    </message>
+    <message>
+        <source>the repository is not a MitCad library at that version</source>
+        <translation>у цій версії репозиторій не є бібліотекою MitCad</translation>
     </message>
     <message>
         <source>the result is not the sheet&apos;s material changed through its thickness</source>
@@ -36214,10 +43200,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the rip&apos;s gap must be above 0, got %1</source>
         <translation>зазор розрізу має бути більше 0, отримано %1</translation>
-    </message>
-    <message>
-        <source>the rip&apos;s point lies off its edge: the offset from the edge&apos;s middle must leave the rip on the edge</source>
-        <translation>точка розрізу лежить поза його ребром: зміщення від середини ребра має залишати розріз на ребрі</translation>
     </message>
     <message>
         <source>the rip&apos;s sketch line has no length</source>
@@ -36268,6 +43250,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>кореневий компонент зберігає власний колір</translation>
     </message>
     <message>
+        <source>the round face has no axis</source>
+        <translation>у круглої грані немає осі</translation>
+    </message>
+    <message>
+        <source>the round face the section cuts is not seen from the side: the section&apos;s plane leaves too little of it behind to show its diameter; dimension it in a view that sees it whole</source>
+        <translation>кругла грань, яку перетинає переріз, не видна збоку: площина перерізу залишає за собою замало неї, щоб показати її діаметр; поставте розмір на вигляді, де її видно повністю</translation>
+    </message>
+    <message>
         <source>the router bit&apos;s %1 must be greater than zero</source>
         <translation>фреза: значення %1 має бути більшим за нуль</translation>
     </message>
@@ -36280,12 +43270,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>кут фрези має бути від 0 до 90 градусів</translation>
     </message>
     <message>
+        <source>the router bit&apos;s bearing cannot reach into an inside corner of the edges</source>
+        <translation>підшипник фрези не дістає до внутрішнього кута ребер</translation>
+    </message>
+    <message>
+        <source>the router bit&apos;s profile lines must join end to end into one open line</source>
+        <translation>лінії профілю фрези мають з&apos;єднуватися кінець до кінця в одну відкриту лінію</translation>
+    </message>
+    <message>
         <source>the rules bend with an inside radius of %1 mm, but formed bend %2 has %3 mm: choose rules that bend with the body&apos;s radius</source>
         <translation>правила згинають із внутрішнім радіусом %1 mm, а сформований згин %2 має %3 mm: виберіть правила, що згинають із радіусом тіла</translation>
     </message>
     <message>
         <source>the rules bend with an inside radius of %1 mm, but the formed bend has %2 mm: choose rules that bend with the body&apos;s radius</source>
         <translation>правила згинають із внутрішнім радіусом %1 mm, а сформований згин має %2 mm: виберіть правила, що згинають із радіусом тіла</translation>
+    </message>
+    <message>
+        <source>the same curve is taken more than once: remove the repeated pick</source>
+        <translation>ту саму криву використано більше ніж раз: видаліть повторний вибір</translation>
     </message>
     <message>
         <source>the saved conversation has no list of entries</source>
@@ -36308,6 +43310,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>збережену розмову записано новішою версією MitCad</translation>
     </message>
     <message>
+        <source>the saved position it uses is no longer in the design: pick another position or capture it again</source>
+        <translation>збереженої позиції, яку воно використовує, більше немає в моделі: виберіть іншу позицію або зафіксуйте її знову</translation>
+    </message>
+    <message>
         <source>the scale can&apos;t hold</source>
         <translation>неможливо застосувати масштабування</translation>
     </message>
@@ -36328,10 +43334,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>масштабування надмірно обмежить ескіз: усі відповідні ступені свободи вже усунено іншими обмеженнями</translation>
     </message>
     <message>
-        <source>the seam would cut into the bend of a wall; the walls&apos; bends must end short of the seam (give the flanges offsets from the corner)</source>
-        <translation>шов урізався б у згин стінки; згини стінок мають закінчуватися до шва (задайте фланцям зміщення від кута)</translation>
-    </message>
-    <message>
         <source>the seam would remove a wall whole; make the gap smaller</source>
         <translation>шов видалив би стінку повністю; зменште зазор</translation>
     </message>
@@ -36340,20 +43342,96 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>зазор шва займає весь оберт: зменште його</translation>
     </message>
     <message>
+        <source>the seating axis has no direction</source>
+        <translation>Посадкова вісь не має напрямку</translation>
+    </message>
+    <message>
+        <source>the seating axis must cross the selected face</source>
+        <translation>Посадкова вісь має перетинати вибрану грань</translation>
+    </message>
+    <message>
+        <source>the seating offset and angle must be finite</source>
+        <translation>Зміщення та кут посадки мають бути скінченними числами</translation>
+    </message>
+    <message>
+        <source>the second face: %1</source>
+        <translation>друга грань: %1</translation>
+    </message>
+    <message>
         <source>the second picked curve is projected and keeps the shape of its source; convert it with Convert to Unlinked Sketch Geometry first</source>
         <translation>другу вибрану криву спроєктовано, і вона зберігає форму свого джерела. Спочатку перетворіть її командою «Перетворити на незв’язану геометрію ескізу»</translation>
+    </message>
+    <message>
+        <source>the second point: %1</source>
+        <translation>друга точка: %1</translation>
     </message>
     <message>
         <source>the second side cannot be offset: %1</source>
         <translation>другий бік не вдається змістити: %1</translation>
     </message>
     <message>
+        <source>the section&apos;s plane no longer cuts the round face along its axis</source>
+        <translation>площина перерізу більше не перетинає круглу грань уздовж її осі</translation>
+    </message>
+    <message>
+        <source>the selected edge of the sheet runs in several separate pieces: select the piece you mean in the view again</source>
+        <translation>вибране ребро листа складається з кількох окремих ділянок: виберіть у вигляді потрібну ділянку ще раз</translation>
+    </message>
+    <message>
+        <source>the selected geometry does not follow its source already</source>
+        <translation>вибрана геометрія вже не стежить за своїм джерелом</translation>
+    </message>
+    <message>
+        <source>the selected geometry follows its source already</source>
+        <translation>вибрана геометрія вже стежить за своїм джерелом</translation>
+    </message>
+    <message>
+        <source>the selected geometry has no recorded source to link to: project its source again</source>
+        <translation>вибрана геометрія не має записаного джерела, з яким можна зв’язати: спроєктуйте її джерело ще раз</translation>
+    </message>
+    <message>
+        <source>the selected geometry is linked to the assembly&apos;s file: Freeze Projection or Update Assembly Projections change it</source>
+        <translation>вибрана геометрія пов’язана з файлом складання: Заморозити проєкцію або Оновити проєкції складання змінюють її</translation>
+    </message>
+    <message>
+        <source>the selected objects do not fit in the extent: enter an extent at least as long as they are wide</source>
+        <translation>вибрані об’єкти не вміщуються в межі: введіть межі, не коротші за ширину об’єктів</translation>
+    </message>
+    <message>
+        <source>the selected piece of the sheet&apos;s edge is no longer there: select the edge again</source>
+        <translation>вибраної ділянки ребра листа більше немає: виберіть ребро ще раз</translation>
+    </message>
+    <message>
+        <source>the selection has no corner where two lines end together</source>
+        <translation>у виборі немає кута, де закінчуються разом дві лінії</translation>
+    </message>
+    <message>
+        <source>the sense of its directions was not read</source>
+        <translation>орієнтацію напрямків не прочитано</translation>
+    </message>
+    <message>
+        <source>the sense of its turn was not read</source>
+        <translation>напрям обертання не прочитано</translation>
+    </message>
+    <message>
         <source>the separate pieces of a body</source>
         <translation>окремі частини тіла</translation>
     </message>
     <message>
+        <source>the setup %1 machines a nest the design does not keep</source>
+        <translation>установ %1 обробляє розкладку, якої модель не містить</translation>
+    </message>
+    <message>
+        <source>the share of the triangles to keep</source>
+        <translation>частка трикутників, яку треба зберегти</translation>
+    </message>
+    <message>
         <source>the sheet cannot be the form&apos;s own tool or cutting body</source>
         <translation>лист не може бути власним тілом-інструментом або ріжучим тілом елемента</translation>
+    </message>
+    <message>
+        <source>the sheet is laid flat approximately, by triangles: Unfold lays flat only a face that develops exactly</source>
+        <translation>лист розгортається лише наближено, трикутниками: «Розігнути» розгортає лише грань, яка розгортається точно</translation>
     </message>
     <message>
         <source>the sheet rules of its sheet parts are not available before it in the timeline</source>
@@ -36428,6 +43506,34 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>у шовкографії верхньої сторони плати бракує %1 з її %2 контурів (контактні площадки, доріжки й намальовані фігури): геометричне ядро не змогло їх побудувати</translation>
     </message>
     <message>
+        <source>the size increment makes a copy&apos;s size zero or less</source>
+        <translation>приріст розміру робить розмір копії нульовим або від’ємним</translation>
+    </message>
+    <message>
+        <source>the size increment needs a driving diameter or radius dimension of a patterned circle</source>
+        <translation>приріст розміру потребує керувального розміру діаметра або радіуса кола масиву</translation>
+    </message>
+    <message>
+        <source>the sketch display is an object of its settings</source>
+        <translation>відображення ескізу — це об’єкт його налаштувань</translation>
+    </message>
+    <message>
+        <source>the sketch display is not JSON: %1</source>
+        <translation>відображення ескізу не є JSON: %1</translation>
+    </message>
+    <message>
+        <source>the sketch does not solve</source>
+        <translation>Ескіз не розв’язується</translation>
+    </message>
+    <message>
+        <source>the sketch it uses was not read</source>
+        <translation>ескіз, який вона використовує, не прочитано</translation>
+    </message>
+    <message>
+        <source>the sketch it wraps was not read</source>
+        <translation>ескіз, який вона обгортає, не прочитано</translation>
+    </message>
+    <message>
         <source>the sketch of the blend&apos;s first end has no result: it was suppressed, removed or failed</source>
         <translation>ескіз першого кінця спряження не має результату: його пригнічено, видалено або він завершився з помилкою</translation>
     </message>
@@ -36436,8 +43542,48 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>ескіз другого кінця спряження не має результату: його пригнічено, видалено або він завершився з помилкою</translation>
     </message>
     <message>
+        <source>the sketch&apos;s curves, cut near an end</source>
+        <translation>криві ескізу, обрізані біля кінця</translation>
+    </message>
+    <message>
+        <source>the sketch&apos;s face bends in two directions, so it cannot be unrolled flat: sketch on a plane, or on a face that is straight in one direction, such as a cylinder&apos;s, a cone&apos;s or a loft&apos;s to a point</source>
+        <translation>грань ескізу вигнута у двох напрямках, тому її не можна розгорнути в площину: створіть ескіз на площині або на грані, прямій в одному напрямку, наприклад на грані циліндра, конуса чи переходу за перерізами до точки</translation>
+    </message>
+    <message>
+        <source>the sketch&apos;s face is flat, neither cylindrical nor conical: sketch on it as on a plane</source>
+        <translation>грань ескізу плоска, не циліндрична й не конічна: створюйте на ній ескіз як на площині</translation>
+    </message>
+    <message>
+        <source>the sketch&apos;s face is made of straight lines but twists along them, so it cannot be unrolled flat</source>
+        <translation>грань ескізу складається з прямих ліній, але закручена вздовж них, тому її не можна розгорнути в площину</translation>
+    </message>
+    <message>
+        <source>the sketch&apos;s face is not known</source>
+        <translation>грань ескізу невідома</translation>
+    </message>
+    <message>
+        <source>the sketch&apos;s face is too small or runs into its apex where its middle is</source>
+        <translation>грань ескізу надто мала або в її середині доходить до вершини</translation>
+    </message>
+    <message>
+        <source>the sketch&apos;s face: %1</source>
+        <translation>грань ескізу: %1</translation>
+    </message>
+    <message>
+        <source>the sketch&apos;s plane does not cut the face: %1</source>
+        <translation>площина ескізу не перетинає грань: %1</translation>
+    </message>
+    <message>
+        <source>the slider&apos;s direction is a curved edge: a slider slides along a straight edge, a sketch line or an axis; pick one of these as Slide Direction in the joint&apos;s panel</source>
+        <translation>напрямок повзунка — криве ребро: повзунок ковзає вздовж прямого ребра, лінії ескіза або осі; виберіть одне з них як Напрямок ковзання на панелі з’єднання</translation>
+    </message>
+    <message>
         <source>the sliding lid&apos;s groove meets the bottom: make the box higher</source>
         <translation>паз розсувної кришки доходить до дна: збільште висоту коробки</translation>
+    </message>
+    <message>
+        <source>the solids could not be put together: %1</source>
+        <translation>не вдалося об’єднати тверді тіла: %1</translation>
     </message>
     <message>
         <source>the source body of this reference is no longer in the design: edit the reference and select the edges again</source>
@@ -36452,12 +43598,32 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>западини між зубцями коронного колеса змикаються над їхніми основами: збільште кількість зубців коронного колеса</translation>
     </message>
     <message>
+        <source>the spaces between the throated worm wheel&apos;s teeth close above their roots</source>
+        <translation>западини між зубцями глобоїдного черв’ячного колеса змикаються над своїм дном</translation>
+    </message>
+    <message>
+        <source>the spacing of its second direction was not read</source>
+        <translation>крок другого напрямку не прочитано</translation>
+    </message>
+    <message>
         <source>the spacing partly repeats the others; it still removes %1 degrees of freedom</source>
         <translation>інтервал частково дублює інші обмеження, але усуває %1 ступенів вільності</translation>
     </message>
     <message>
         <source>the spacing partly repeats the others; it still removes one degree of freedom</source>
         <translation>інтервал частково дублює інші обмеження, але усуває один ступінь вільності</translation>
+    </message>
+    <message>
+        <source>the spiral angle must be at least 0 and less than %1 degrees, got %2 degrees</source>
+        <translation>кут спіралі має бути не менше 0 і менше %1 градусів, отримано %2 градусів</translation>
+    </message>
+    <message>
+        <source>the spiral bevel gear&apos;s teeth could not be cut to its blank</source>
+        <translation>не вдалося нарізати зубці спірального конічного зубчастого колеса в його заготовці</translation>
+    </message>
+    <message>
+        <source>the spline has no tangent direction at a fit point</source>
+        <translation>сплайн не має напрямку дотичної в точці проходження</translation>
     </message>
     <message>
         <source>the split can&apos;t hold</source>
@@ -36478,6 +43644,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the split would over-constrain the sketch: it takes no freedom away, the others already fix all it constrains</source>
         <translation>розділення надмірно обмежить ескіз: усі відповідні ступені свободи вже усунено іншими обмеженнями</translation>
+    </message>
+    <message>
+        <source>the splitting plane does not cross the body: choose a plane through it</source>
+        <translation>площина розділення не перетинає тіло: виберіть площину, що проходить через нього</translation>
+    </message>
+    <message>
+        <source>the splitting plane: %1</source>
+        <translation>площина розділення: %1</translation>
     </message>
     <message>
         <source>the start frame has no Z axis</source>
@@ -36520,6 +43694,50 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>початок діапазону не є скінченним значенням</translation>
     </message>
     <message>
+        <source>the straight lines of faces</source>
+        <translation>прямі лінії граней</translation>
+    </message>
+    <message>
+        <source>the support has no normal at the end</source>
+        <translation>опора не має нормалі в кінці</translation>
+    </message>
+    <message>
+        <source>the surface has no open edge where it was picked: pick the edge again</source>
+        <translation>поверхня не має відкритого ребра там, де її вибрано: виберіть ребро ще раз</translation>
+    </message>
+    <message>
+        <source>the surface it thickens was not found</source>
+        <translation>поверхню, яку вона потовщує, не знайдено</translation>
+    </message>
+    <message>
+        <source>the surface of the open edge is not there before the sketch</source>
+        <translation>поверхні відкритого ребра немає перед ескізом</translation>
+    </message>
+    <message>
+        <source>the surfaces it knits were not decoded</source>
+        <translation>поверхні, які вона зшиває, не декодовано</translation>
+    </message>
+    <message>
+        <source>the symmetry check found no faces</source>
+        <translation>перевірка симетрії не знайшла граней</translation>
+    </message>
+    <message>
+        <source>the symmetry check has more occurrences than references</source>
+        <translation>перевірка симетрії має більше входжень, ніж посилань</translation>
+    </message>
+    <message>
+        <source>the symmetry check lists a body more than once</source>
+        <translation>перевірка симетрії перелічує одне тіло більш ніж раз</translation>
+    </message>
+    <message>
+        <source>the symmetry check needs a solid body</source>
+        <translation>перевірка симетрії потребує твердого тіла</translation>
+    </message>
+    <message>
+        <source>the symmetry check: %1</source>
+        <translation>перевірка симетрії: %1</translation>
+    </message>
+    <message>
         <source>the sync would change %1 in the folder, which has changes no version holds: record it as a version (or undo the changes), then sync again</source>
         <translation>Синхронізація змінить %1 у папці, але ці зміни не записано в жодній версії. Запишіть їх як версію (або скасуйте зміни) і синхронізуйте знову</translation>
     </message>
@@ -36542,6 +43760,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the tangent would over-constrain the sketch: it takes no freedom away, the others already fix all it constrains</source>
         <translation>дотична надмірно обмежить ескіз: усі відповідні ступені свободи вже усунено іншими обмеженнями</translation>
+    </message>
+    <message>
+        <source>the taper closes the whole profile before the emboss reaches its Depth; make the Depth smaller or the Taper Angle closer to zero</source>
+        <translation>конічність замикає весь профіль, ще до того як тиснення досягне своєї глибини; зменште глибину або наблизьте кут конічності до нуля</translation>
+    </message>
+    <message>
+        <source>the target body</source>
+        <translation>цільове тіло</translation>
     </message>
     <message>
         <source>the target frame has no Z axis</source>
@@ -36574,6 +43800,22 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the target mesh&apos;s faces do not build a closed solid for the boolean (%1 of %2 left out)</source>
         <translation>грані цільової сітки не утворюють замкненого твердого тіла для булевої операції (пропущено %1 з %2)</translation>
+    </message>
+    <message>
+        <source>the target must be inside the insertion&apos;s assembly</source>
+        <translation>Ціль має бути в складанні, у якому виконується вставлення</translation>
+    </message>
+    <message>
+        <source>the target occurrence no longer holds the selected body</source>
+        <translation>Екземпляр цілі більше не містить вибраного тіла</translation>
+    </message>
+    <message>
+        <source>the text form</source>
+        <translation>текстова форма</translation>
+    </message>
+    <message>
+        <source>the thin nut comes in screw sizes M3 to M12</source>
+        <translation>Низькі гайки доступні для гвинтів розмірів від M3 до M12</translation>
     </message>
     <message>
         <source>the thread reaches the end of the face where it is to fade out: a fade needs face past the thread</source>
@@ -36616,6 +43858,34 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>проточка різьби виходить за кінець стінки: звузьте проточку або скоротіть різьбу</translation>
     </message>
     <message>
+        <source>the throated worm wheel is made for a worm of %1 starts, the worm has %2</source>
+        <translation>глобоїдне черв’ячне колесо зроблене для черв’яка з %1 заходами, черв’як має %2</translation>
+    </message>
+    <message>
+        <source>the throated worm wheel&apos;s teeth are undercut by its worm so far that no flank is left: give the wheel more teeth</source>
+        <translation>черв’як підрізає зубці глобоїдного колеса так глибоко, що бокової поверхні не лишається: дайте колесу більше зубців</translation>
+    </message>
+    <message>
+        <source>the throated worm wheel&apos;s teeth cannot be cut by its worm here: give the wheel more teeth or a smaller face width</source>
+        <translation>черв’як не може нарізати тут зубці глобоїдного колеса: дайте колесу більше зубців або меншу ширину вінця</translation>
+    </message>
+    <message>
+        <source>the throated worm wheel&apos;s teeth come to a point below their tips: make the pressure angle smaller</source>
+        <translation>зубці глобоїдного черв’ячного колеса загострюються нижче своїх вершин: зменште кут зачеплення</translation>
+    </message>
+    <message>
+        <source>the throated worm wheel&apos;s teeth would be undercut by its worm: give the wheel more teeth</source>
+        <translation>черв’як підрізав би зубці глобоїдного колеса: дайте колесу більше зубців</translation>
+    </message>
+    <message>
+        <source>the tolerance must be a length greater than zero, got %1</source>
+        <translation>допуск має бути довжиною, більшою за нуль, отримано %1</translation>
+    </message>
+    <message>
+        <source>the tolerance must be at least %1 mm: finer distances cannot be told apart, got %2</source>
+        <translation>допуск має бути не менше %1 мм: дрібніші відстані не розрізняються, отримано %2</translation>
+    </message>
+    <message>
         <source>the tongue (%1 mm) must be thinner than the panel (%2 mm)</source>
         <translation>гребінь (%1 mm) має бути тоншим за панель (%2 mm)</translation>
     </message>
@@ -36628,12 +43898,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>товщина гребеня має бути більшою за нуль</translation>
     </message>
     <message>
+        <source>the tool bodies</source>
+        <translation>тіла інструментів</translation>
+    </message>
+    <message>
         <source>the tool mesh as a solid: %1</source>
         <translation>сітка інструмента як тверде тіло: %1</translation>
     </message>
     <message>
         <source>the tool mesh&apos;s faces do not build a closed solid for the boolean (%1 of %2 left out)</source>
         <translation>грані сітки інструмента не утворюють замкненого твердого тіла для булевої операції (пропущено %1 з %2)</translation>
+    </message>
+    <message>
+        <source>the trailing zeros of sketch numbers are damaged: true or false</source>
+        <translation>кінцеві нулі чисел ескізу пошкоджено: true або false</translation>
     </message>
     <message>
         <source>the trim can&apos;t hold</source>
@@ -36656,8 +43934,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>обрізання надмірно обмежить ескіз: усі відповідні ступені свободи вже усунено іншими обмеженнями</translation>
     </message>
     <message>
+        <source>the two faces are not parallel: they give no plane of symmetry</source>
+        <translation>дві грані не паралельні: вони не задають площини симетрії</translation>
+    </message>
+    <message>
+        <source>the two faces give no plane of symmetry</source>
+        <translation>дві грані не задають площини симетрії</translation>
+    </message>
+    <message>
+        <source>the two faces of a center lie in one plane, so there is no width between them</source>
+        <translation>дві грані центрування лежать в одній площині, тож між ними немає ширини</translation>
+    </message>
+    <message>
         <source>the two moving faces of a center are not parallel</source>
         <translation>дві рухомі грані центрування не паралельні</translation>
+    </message>
+    <message>
+        <source>the two points are at the same place: they give no plane of symmetry</source>
+        <translation>дві точки збігаються: вони не задають площини симетрії</translation>
+    </message>
+    <message>
+        <source>the two points give no plane of symmetry</source>
+        <translation>дві точки не задають площини симетрії</translation>
     </message>
     <message>
         <source>the two walls are parallel, so they meet at no corner</source>
@@ -36682,6 +43980,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>the uncut wood must be thinner than the board</source>
         <translation>непрорізана деревина має бути тоншою за дошку</translation>
+    </message>
+    <message>
+        <source>the undercut of so few teeth leaves the bevel gear no involute flank</source>
+        <translation>підрізання такої малої кількості зубців не залишає конічному зубчастому колесу евольвентного профілю</translation>
     </message>
     <message>
         <source>the undercut table has no row for this thread&apos;s pitch: give the undercut&apos;s width, diameter and radius</source>
@@ -36712,6 +44014,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>ширина проточки має перевищувати нуль. Отримано %1</translation>
     </message>
     <message>
+        <source>the union of target %1 and tools %2 lost %3: %4</source>
+        <translation>об’єднання цілі %1 та інструментів %2 втратило %3: %4</translation>
+    </message>
+    <message>
+        <source>the vertex its end condition goes up to was not read</source>
+        <translation>вершину, до якої йде кінцева умова, не прочитано</translation>
+    </message>
+    <message>
         <source>the vertical distance partly repeats the others; it still removes %1 degrees of freedom</source>
         <translation>вертикальна відстань частково дублює інші обмеження, але усуває %1 ступенів вільності</translation>
     </message>
@@ -36720,12 +44030,36 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>вертикальна відстань частково дублює інші обмеження, але усуває один ступінь вільності</translation>
     </message>
     <message>
+        <source>the view a local section&apos;s depth was picked on is gone: it cuts at its depth value</source>
+        <translation>вигляд, на якому вибрано глибину місцевого розрізу, зник: він розрізає на своїй глибині</translation>
+    </message>
+    <message>
+        <source>the view a local section&apos;s depth was picked on no longer looks across it: it cuts at its depth value</source>
+        <translation>вигляд, на якому вибрано глибину місцевого розрізу, більше не перетинає його: він розрізає на своїй глибині</translation>
+    </message>
+    <message>
+        <source>the view the depth is picked on cannot be drawn, so nothing on it can be picked</source>
+        <translation>вигляд, на якому вибирають глибину, неможливо накреслити, тому на ньому нічого не можна вибрати</translation>
+    </message>
+    <message>
+        <source>the view the depth is picked on does not show that body</source>
+        <translation>вигляд, на якому вибирають глибину, не показує це тіло</translation>
+    </message>
+    <message>
+        <source>the view&apos;s sheet is gone</source>
+        <translation>аркуш вигляду зник</translation>
+    </message>
+    <message>
         <source>the visible bodies are written when no bodies are listed: give the bodies or visible, not both</source>
         <translation>видимі тіла записуються, коли тіла не перелічено: вкажіть тіла (bodies) або visible, не обидва</translation>
     </message>
     <message>
         <source>the wall thickness and the clearance are a housing&apos;s: the drive has no housing</source>
         <translation>товщина стінки та зазор стосуються корпусу: у передачі немає корпусу</translation>
+    </message>
+    <message>
+        <source>the walls of the selected taper edges could not be leaned by their angles; make the angles smaller</source>
+        <translation>не вдалося нахилити стінки вибраних конічних ребер на їхні кути; зменште кути</translation>
     </message>
     <message>
         <source>the walls run side by side, so neither can end against the other; choose Miter</source>
@@ -36768,12 +44102,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>кількість заходів черв’яка має бути цілим числом від 1 до 8</translation>
     </message>
     <message>
+        <source>the worm&apos;s threads come to a point above the depth that cuts the throated wheel&apos;s roots: make the pressure angle smaller</source>
+        <translation>витки черв’яка загострюються вище глибини, на якій вони нарізають западини глобоїдного колеса: зменште кут зачеплення</translation>
+    </message>
+    <message>
         <source>the zone of this kind of geometric tolerance is no cylinder (Ø)</source>
         <translation>зона цього виду геометричного допуску не є циліндром (Ø)</translation>
     </message>
     <message>
         <source>there are no visible bodies to export</source>
         <translation>немає видимих тіл для експорту</translation>
+    </message>
+    <message>
+        <source>there are not two bodies to knit</source>
+        <translation>немає двох тіл для зшивання</translation>
     </message>
     <message>
         <source>there are two forms named %1</source>
@@ -36784,24 +44126,92 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>там немає тіла виду</translation>
     </message>
     <message>
+        <source>there is no body to change</source>
+        <translation>немає тіла для зміни</translation>
+    </message>
+    <message>
+        <source>there is no body to copy</source>
+        <translation>немає тіла для копіювання</translation>
+    </message>
+    <message>
+        <source>there is no body to cut</source>
+        <translation>немає тіла для вирізання</translation>
+    </message>
+    <message>
+        <source>there is no body to drill</source>
+        <translation>немає тіла для свердління</translation>
+    </message>
+    <message>
+        <source>there is no body to mirror</source>
+        <translation>немає тіла для дзеркального відображення</translation>
+    </message>
+    <message>
+        <source>there is no body to round</source>
+        <translation>немає тіла для заокруглення</translation>
+    </message>
+    <message>
+        <source>there is no body to split</source>
+        <translation>немає тіла для розділення</translation>
+    </message>
+    <message>
+        <source>there is no body to wrap onto</source>
+        <translation>немає тіла, на яке обгортати</translation>
+    </message>
+    <message>
         <source>there is no conversation to save</source>
         <translation>немає розмови для збереження</translation>
+    </message>
+    <message>
+        <source>there is no folder outside the project to keep it in</source>
+        <translation>поза проєктом немає папки, у якій її можна зберегти</translation>
     </message>
     <message>
         <source>there is no property form %1</source>
         <translation>немає форми властивостей %1</translation>
     </message>
     <message>
+        <source>there is no saved position %1</source>
+        <translation>немає збереженої позиції %1</translation>
+    </message>
+    <message>
+        <source>there is no slot %1 on that side of %2: slots on it: %3</source>
+        <translation>на цій стороні %2 немає паза %1: пазів на ній: %3</translation>
+    </message>
+    <message>
+        <source>there is no solid body to check</source>
+        <translation>немає твердого тіла для перевірки</translation>
+    </message>
+    <message>
+        <source>there is no such view on the sheet to pick a local section&apos;s depth on</source>
+        <translation>на аркуші немає такого вигляду, на якому можна вибрати глибину місцевого розрізу</translation>
+    </message>
+    <message>
         <source>there is no wood under the kerf %1 mm from the end</source>
         <translation>під пропилом за %1 мм від краю немає деревини</translation>
+    </message>
+    <message>
+        <source>there is nothing to capture: the design has no joint that moves and no parameter was chosen</source>
+        <translation>нічого фіксувати: у моделі немає рухомого з’єднання і не вибрано жодного параметра</translation>
     </message>
     <message>
         <source>thermal conductivities</source>
         <translation>коефіцієнти теплопровідності</translation>
     </message>
     <message>
+        <source>thin extrusion</source>
+        <translation>тонкостінне витягування</translation>
+    </message>
+    <message>
+        <source>third angle</source>
+        <translation>третій кут</translation>
+    </message>
+    <message>
         <source>this body is no longer sheet metal: %1 changed it in a way its sheet metal cannot hold (%2); to add material to sheet metal, use Face, Flange or Extend instead</source>
         <translation>це тіло більше не є листовою деталлю: %1 змінила його так, що листова деталь цього не витримує (%2); щоб додати матеріал до листової деталі, використовуйте натомість Грань, Фланець або Подовжити</translation>
+    </message>
+    <message>
+        <source>this body is no longer sheet metal: the import could not rebuild %1 (%2) and took the body the file stores for it, which its sheet metal cannot hold (%3); to unfold the finished part, convert it with Convert to Sheet Metal</source>
+        <translation>це тіло більше не є листовою деталлю: імпорт не зміг перебудувати %1 (%2) і взяв тіло, яке файл зберігає для цієї операції, а листова деталь цього не витримує (%3); щоб розгорнути готову деталь, перетворіть її командою Перетворити на листовий метал</translation>
     </message>
     <message>
         <source>this body is no longer sheet metal: the import could not rebuild %1 and took the body the file stores for it, which its sheet metal cannot hold (%2); the feature&apos;s import note says why it was not rebuilt; to unfold the finished part, convert it with Convert to Sheet Metal</source>
@@ -36814,6 +44224,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>this design was written by a newer MitCad: the fields %1 were not read</source>
         <translation>цю модель записано новішою версією MitCad: поля %1 не прочитано</translation>
+    </message>
+    <message>
+        <source>this design&apos;s geometry kernel cannot draw linked views</source>
+        <translation>геометричне ядро цієї моделі не може будувати пов’язані вигляди</translation>
     </message>
     <message>
         <source>this is not a property forms file</source>
@@ -36932,6 +44346,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>кінчик (радіус сфери)</translation>
     </message>
     <message>
+        <source>too many nodes</source>
+        <translation>забагато вузлів</translation>
+    </message>
+    <message>
+        <source>too many numbers</source>
+        <translation>забагато номерів</translation>
+    </message>
+    <message>
         <source>too many panels in one step</source>
         <translation>забагато панелей в одному кроці</translation>
     </message>
@@ -36948,8 +44370,48 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>два гіпоциклоїдні диски не зачеплюються: гіпоциклоїдний диск котиться в штифтах цівкового колеса</translation>
     </message>
     <message>
+        <source>two nests have the same id</source>
+        <translation>дві розкладки мають однаковий ідентифікатор</translation>
+    </message>
+    <message>
+        <source>two nodes have the same index</source>
+        <translation>два вузли мають однаковий індекс</translation>
+    </message>
+    <message>
+        <source>two of the corners are at the same end of a line</source>
+        <translation>два кути розташовані на одному кінці лінії</translation>
+    </message>
+    <message>
+        <source>two of the curves overlap at the marked place: a composite curve&apos;s curves may meet only at their ends</source>
+        <translation>дві криві перекриваються в позначеному місці: криві складеної кривої можуть сходитися лише кінцями</translation>
+    </message>
+    <message>
+        <source>two points one after the other are at the same place</source>
+        <translation>дві точки поспіль розташовані в одному місці</translation>
+    </message>
+    <message>
+        <source>two points one after the other are at the same place: the curve cannot run from a point to itself; pick each point once or move one</source>
+        <translation>дві точки поспіль розташовані в одному місці: крива не може йти від точки до неї самої; вибирайте кожну точку один раз або перенесіть одну з них</translation>
+    </message>
+    <message>
         <source>unknown annotation type %1: %2, %3, text, line, arc or hatch</source>
         <translation>Невідомий тип анотації %1: очікується %2, %3, text, line, arc або hatch</translation>
+    </message>
+    <message>
+        <source>vertex blend</source>
+        <translation>перехід у вершині</translation>
+    </message>
+    <message>
+        <source>where it was relative to the assembly</source>
+        <translation>там, де він був відносно складання</translation>
+    </message>
+    <message>
+        <source>where the assembly saved it</source>
+        <translation>там, де його зберегло складання</translation>
+    </message>
+    <message>
+        <source>“%1” is no map: base_color, normal, roughness, metalness, occlusion or displacement</source>
+        <translation>«%1» не є картою: base_color, normal, roughness, metalness, occlusion або displacement</translation>
     </message>
     <message>
         <source>cuts that reach the sheet&apos;s edge cross each other: make them one cut</source>
@@ -37194,14 +44656,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>feature %1 is not a sketch</source>
         <translation>Операція %1 не є ескізом</translation>
-    </message>
-    <message>
-        <source>fewer than two curves cross a curve</source>
-        <translation>Менш ніж дві криві перетинають криву</translation>
-    </message>
-    <message>
-        <source>fewer than two curves cross c%1</source>
-        <translation>Менш ніж дві криві перетинають c%1</translation>
     </message>
     <message>
         <source>flange corner reliefs</source>
@@ -38112,10 +45566,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Завелика вкладеність компонентів</translation>
     </message>
     <message>
-        <source>components of other documents stay empty, their documents not imported: %1; the documents are looked for in the folder next to the design (%2), in the folders and files given for them, and by the GUIDs their files list</source>
-        <translation>Компоненти з інших документів залишаються порожніми без імпорту їхніх документів: %1. Документи шукаються в папці поруч із моделлю (%2), у вказаних для них папках і файлах, а також за GUID, зазначеними в їхніх файлах</translation>
-    </message>
-    <message>
         <source>components require Pattern at Points</source>
         <translation>Для компонентів потрібна команда «Масив за точками»</translation>
     </message>
@@ -38848,10 +46298,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Перетягніть об’єкти &quot;entities&quot;, задавши зміщення в &quot;by&quot;</translation>
     </message>
     <message>
-        <source>drag a point &quot;to&quot; a position, or a curve &quot;by&quot; an offset or to a &quot;radius&quot;</source>
-        <translation>Перетягніть точку в положення &quot;to&quot;, змістіть криву на &quot;by&quot; або змініть її радіус на &quot;radius&quot;</translation>
-    </message>
-    <message>
         <source>draw sheet %1 of %2</source>
         <translation>Креслення аркуша %1 із %2</translation>
     </message>
@@ -38874,10 +46320,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>drawing_snap snaps a placing click: the command has no `at`</source>
         <translation>drawing_snap прив’язує точку клацання під час розміщення: команда не має поля `at`</translation>
-    </message>
-    <message>
-        <source>drawing_snap snaps an add_drawing_annotation or an edit_drawing_annotation, not %1</source>
-        <translation>drawing_snap прив’язує дії add_drawing_annotation або edit_drawing_annotation; отримано %1</translation>
     </message>
     <message>
         <source>drawings[%1]: drawing %2 is listed more than once</source>
@@ -39666,10 +47108,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>extra field</source>
         <translation>зайве поле</translation>
-    </message>
-    <message>
-        <source>extrude distance must be greater than zero, got %1</source>
-        <translation>Відстань витягування має бути більшою за нуль, отримано %1</translation>
     </message>
     <message>
         <source>extrude distance must not be zero</source>
@@ -44230,10 +51668,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 — точка, яка не задає напрямку осі</translation>
     </message>
     <message>
-        <source>%1 is neither a face nor a body</source>
-        <translation>%1 не є ні гранню, ні тілом</translation>
-    </message>
-    <message>
         <source>%1 is neither planar nor round about an axis: it gives no direction</source>
         <translation>%1 не має ані площини, ані осі обертання, за якою можна визначити напрямок</translation>
     </message>
@@ -45064,20 +52498,12 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Перетворити на операції</translation>
     </message>
     <message>
-        <source>More than two of the flange&apos;s edges meet at one corner; a flange&apos;s edges make one chain, each corner joining two of them.</source>
-        <translation>Понад два ребра відгину сходяться в одному куті. Ребра відгину мають утворювати один ланцюжок, у кожному куті якого сходяться два ребра.</translation>
-    </message>
-    <message>
         <source>The Corner Gap must not be negative.</source>
         <translation>Зазор у куті не може бути від’ємним.</translation>
     </message>
     <message>
         <source>The flange&apos;s edges include the same edge twice.</source>
         <translation>Те саме ребро відгину вказано двічі.</translation>
-    </message>
-    <message>
-        <source>The flange&apos;s edges must be connected at their ends, at a common corner or across the side of a bend between their faces; one of them meets none of the others.</source>
-        <translation>Ребра відгину мають з’єднуватися кінцями у спільному куті або через бічну сторону згину між їхніми гранями. Одне з ребер не з’єднується з жодним іншим.</translation>
     </message>
     <message>
         <source>These two walls of the flange run side by side at their corner, so neither can run past the other; choose Bisect for that corner.</source>
@@ -51114,10 +58540,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>не є обмеженням рівних проміжків</translation>
     </message>
     <message>
-        <source>not an index entry of a format this MitCad reads (%1, version 1)</source>
-        <translation>не є записом покажчика у форматі, який підтримує ця версія MitCad (%1, версія 1)</translation>
-    </message>
-    <message>
         <source>not an object</source>
         <translation>не є об’єктом</translation>
     </message>
@@ -51792,10 +59214,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>one-sided: its second angle not used</source>
         <translation>однобічно: другий кут не використовується</translation>
-    </message>
-    <message>
-        <source>only 3MF files take the occurrences to write and those sent whole</source>
-        <translation>перелік екземплярів для запису й відомості про ті, які слід передати цілком, підтримує лише формат 3MF</translation>
     </message>
     <message>
         <source>only 3MF, STL and OBJ files put the bodies on the print bed</source>
@@ -52478,6 +59896,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 (накладка %2)</translation>
     </message>
     <message>
+        <source>%1 are two lines on top of each other</source>
+        <translation>%1 — це два відрізки один на одному</translation>
+    </message>
+    <message>
         <source>%1 bodies have no material: their masses are from the default density (%2, %3 g/cm³)</source>
         <translation>матеріал тіл не задано (кількість тіл: %1). Їхні маси обчислено за типовою густиною (%2, %3 g/cm³)</translation>
     </message>
@@ -52494,6 +59916,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 не можна перебудувати зі значеннями рядка: його копії зберігають власні розміри</translation>
     </message>
     <message>
+        <source>%1 close on themselves</source>
+        <translation>%1 замикаються самі на себе</translation>
+    </message>
+    <message>
         <source>%1 closes a loop, which URDF cannot hold (it holds a tree): left out</source>
         <translation>%1 утворює замкнений контур, а URDF підтримує лише дерево. Пропущено</translation>
     </message>
@@ -52506,12 +59932,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 не узгоджується з поточними положеннями деталей. Записано за положеннями систем координат обох боків</translation>
     </message>
     <message>
+        <source>%1 exists already.</source>
+        <translation>%1 уже існує.</translation>
+    </message>
+    <message>
         <source>%1 features, the design has %2</source>
         <translation>операцій: %1, у моделі: %2</translation>
     </message>
     <message>
         <source>%1 gives no sketch</source>
         <translation>%1 не дає ескізу</translation>
+    </message>
+    <message>
+        <source>%1 grips shanks of %2 to %3 mm, not %4 mm.</source>
+        <translation>%1 затискає хвостовики від %2 до %3 mm, а не %4 mm.</translation>
+    </message>
+    <message>
+        <source>%1 has more than one end condition</source>
+        <translation>%1 має більше однієї кінцевої умови</translation>
     </message>
     <message>
         <source>%1 has no baseplate grid for %2 to stand on</source>
@@ -52606,12 +60044,20 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 не є допустимим uid операції в моделі</translation>
     </message>
     <message>
+        <source>%1 is not a holder of the holder library: name it as taper, system and gauge length, such as BT40-ER32-70.</source>
+        <translation>%1 — не тримач із бібліотеки тримачів: назвіть його як конус, система й базова довжина, наприклад BT40-ER32-70.</translation>
+    </message>
+    <message>
         <source>%1 is not a library part or a linked design</source>
         <translation>%1 не є бібліотечним компонентом або пов’язаною моделлю</translation>
     </message>
     <message>
         <source>%1 is not a path inside the course</source>
         <translation>%1 не є шляхом усередині курсу</translation>
+    </message>
+    <message>
+        <source>%1 is not a spindle taper of the holder library (%2).</source>
+        <translation>%1 — не конус шпинделя з бібліотеки тримачів (%2).</translation>
     </message>
     <message>
         <source>%1 is not a user parameter of no group</source>
@@ -52632,6 +60078,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>%1 is not an option of the configurations nor a published parameter (options: %2)</source>
         <translation>%1 не є ні варіантом конфігурацій, ні опублікованим параметром (варіанти: %2)</translation>
+    </message>
+    <message>
+        <source>%1 is not in the holder library: the simulation draws the machine&apos;s spindle nose above the tool.</source>
+        <translation>%1 немає в бібліотеці тримачів: симуляція малює носок шпинделя верстата над інструментом.</translation>
     </message>
     <message>
         <source>%1 is not in the parameter group %2</source>
@@ -52664,6 +60114,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>%1 joins parts that move as one: left out</source>
         <translation>%1 з’єднує деталі, які рухаються як одне ціле. Пропущено</translation>
+    </message>
+    <message>
+        <source>%1 mm/min is the machine&apos;s fastest feed: the chip is thinner than the table&apos;s.</source>
+        <translation>%1 mm/min — максимальна подача верстата: стружка тонша, ніж у таблиці.</translation>
+    </message>
+    <message>
+        <source>%1 mm/min is the machine&apos;s fastest feed: the feed per turn is less than the table&apos;s.</source>
+        <translation>%1 mm/min — максимальна подача верстата: подача на оберт менша, ніж у таблиці.</translation>
     </message>
     <message>
         <source>%1 of %2 is not kept per occurrence: set_component_parameters changes it for the component (its design marks a parameter per_occurrence)</source>
@@ -52702,6 +60160,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1 частин, кожна %2 × %3 × %4 мм, у межах %5 × %6 мм (стіл без відступу).</translation>
     </message>
     <message>
+        <source>%1 rpm is the machine&apos;s slowest speed: this %2 mm tool runs at %3 m/min instead of %4, so it wears faster.</source>
+        <translation>%1 rpm — мінімальна частота обертання верстата: цей інструмент %2 mm працює на %3 m/min замість %4, тому швидше зношується.</translation>
+    </message>
+    <message>
+        <source>%1 rpm is the machine&apos;s slowest speed: this %2 mm tool runs faster than the table&apos;s %3 m/min, so it wears faster.</source>
+        <translation>%1 rpm — мінімальна частота обертання верстата: цей інструмент %2 mm працює швидше, ніж %3 m/min у таблиці, тому швидше зношується.</translation>
+    </message>
+    <message>
+        <source>%1 rpm is the machine&apos;s top speed: this %2 mm tool runs at %3 m/min instead of %4; the feed follows.</source>
+        <translation>%1 rpm — максимальна частота обертання верстата: цей інструмент %2 mm працює на %3 m/min замість %4; подача змінюється відповідно.</translation>
+    </message>
+    <message>
         <source>%1 sketch patterns are left out of the sketch</source>
         <translation>в ескізі пропущено масиви ескізу: %1</translation>
     </message>
@@ -52720,6 +60190,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>%1 vertices were smoothed along sharp edges</source>
         <translation>Уздовж гострих ребер згладжено вершини: %1</translation>
+    </message>
+    <message>
+        <source>%1 was changed elsewhere since you opened it (it is at version %2, you had %3): open it again and repeat the change.</source>
+        <translation>%1 було змінено деінде після того, як ви його відкрили (він має версію %2, у вас була %3): відкрийте його ще раз і повторіть зміну.</translation>
     </message>
     <message>
         <source>%1 was made by BUILD</source>
@@ -52748,10 +60222,6 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>%1: %2 is an inner control point of a spline that an offset of a spline or an ellipse computes: hold the point on the offset&apos;s curve or at its end instead</source>
         <translation>%1: %2 — внутрішня контрольна точка сплайна, отриманого зміщенням сплайна або еліпса. Закріпіть точку на кривій зміщення або на її кінці</translation>
-    </message>
-    <message>
-        <source>%1: %2 is computed from an offset of a spline or an ellipse: it takes only a Coincident of a point of the sketch (on its curve or at its end); constrain its source for the rest</source>
-        <translation>%1: %2 обчислюється зміщенням сплайна або еліпса. Доступне лише обмеження збігу з точкою ескізу (на кривій або її кінці). Решту обмежень застосуйте до вихідної кривої</translation>
     </message>
     <message>
         <source>%1: %2; it shows as a %3</source>
@@ -52806,6 +60276,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>%1: його визначення: %2</translation>
     </message>
     <message>
+        <source>%1: run on its own from uncut stock, a rapid move takes the cutter into the stock.</source>
+        <translation>%1: якщо виконати окремо з необробленої заготовки, прискорений хід уводить фрезу в заготовку.</translation>
+    </message>
+    <message>
         <source>%1: the file is outside the project, so the link is not followed and it keeps the bodies saved with the project; to follow it, move the file into the project, or make the folder that holds both a project (File › New Project…), then Update Link</source>
         <translation>%1: файл поза проєктом, тому посилання не відстежується і зберігає тіла, збережені з проєктом; щоб відстежувати його, перемістіть файл у проєкт або зробіть проєктом папку, що містить обидва (Файл › Новий проєкт…), потім «Оновити посилання»</translation>
     </message>
@@ -52816,6 +60290,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>%1: the parameter has no value</source>
         <translation>%1: параметр не має значення</translation>
+    </message>
+    <message>
+        <source>%1: the player takes turning in X and Z for now; live tools come with mill-turn.</source>
+        <translation>%1: програвач поки що відтворює точіння в X і Z; приводні інструменти з’являться разом із токарно-фрезерною обробкою.</translation>
+    </message>
+    <message>
+        <source>%1: the tool cuts into the part, %2 mm deep%3.</source>
+        <translation>%1: інструмент врізається в деталь на %2 mm%3.</translation>
     </message>
     <message>
         <source>%1: the value %2 cannot be worked out: %3</source>
@@ -52848,6 +60330,26 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>404 Not Found</source>
         <translation>404 Не знайдено</translation>
+    </message>
+    <message>
+        <source>A %1 %2 holder needs a gauge length of %3 to %4 mm.</source>
+        <translation>Тримачу %1 %2 потрібна базова довжина від %3 до %4 mm.</translation>
+    </message>
+    <message>
+        <source>A 2D Chamfer has no Bottom, Stepdown or Stock to Leave: its Chamfer Width and Chamfer Tip Offset set how deep it goes.</source>
+        <translation>У «2D-фаски» немає «Дна», «Глибини проходу» чи «Припуску на обробку»: її глибину задають «Ширина фаски» та «Зміщення вершини фаски».</translation>
+    </message>
+    <message>
+        <source>A 2D Chamfer is cut on a mill.</source>
+        <translation>«2D-фаска» виконується на фрезерному верстаті.</translation>
+    </message>
+    <message>
+        <source>A 2D Chamfer is cut outside or inside its edges.</source>
+        <translation>«2D-фаска» виконується ззовні або зсередини своїх ребер.</translation>
+    </message>
+    <message>
+        <source>A 2D Chamfer needs a chamfer mill (a V-bit).</source>
+        <translation>«2D-фасці» потрібна фаскова фреза (V-подібна).</translation>
     </message>
     <message>
         <source>A blob is not stored.</source>
@@ -52890,6 +60392,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Моделі немає в проєкті.</translation>
     </message>
     <message>
+        <source>A drill, a tap or a reamer makes holes: calculate it for a hole.</source>
+        <translation>Свердло, мітчик або розгортка роблять отвори: розраховуйте для отвору.</translation>
+    </message>
+    <message>
+        <source>A face mill is calculated for facing.</source>
+        <translation>Торцева фреза розраховується для підрізання торця.</translation>
+    </message>
+    <message>
+        <source>A face mill is not calculated for wood.</source>
+        <translation>Торцева фреза не розраховується для деревини.</translation>
+    </message>
+    <message>
         <source>A fillet on the edges of a shelled body fails.</source>
         <translation>Заокруглення ребер тіла з оболонкою не вдається.</translation>
     </message>
@@ -52902,8 +60416,28 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Папка у вашому власному просторі — лише місце для ваших проєктів: надайте доступ до проєктів у ній.</translation>
     </message>
     <message>
+        <source>A group of tools is empty.</source>
+        <translation>Група інструментів порожня.</translation>
+    </message>
+    <message>
+        <source>A holder&apos;s id is 1 to 64 letters, digits, underscores or hyphens.</source>
+        <translation>Id тримача — від 1 до 64 літер, цифр, підкреслень або дефісів.</translation>
+    </message>
+    <message>
         <source>A lathe&apos;s axes are its own: the orientation, a Y pick and the flips are a mill&apos;s; Reverse Z turns a lathe&apos;s part round.</source>
         <translation>Токарний верстат має власні осі: орієнтація, вибір Y і обертання напрямків стосуються фрезерного верстата. «Зворотний напрямок Z» перевертає деталь на токарному верстаті.</translation>
+    </message>
+    <message>
+        <source>A lead at the entry position runs into the part; move the entry position or make the lead smaller.</source>
+        <translation>Захід у позиції входу врізається в деталь; перемістіть позицію входу або зробіть захід меншим.</translation>
+    </message>
+    <message>
+        <source>A library&apos;s id is 1 to 64 letters, digits, underscores or hyphens.</source>
+        <translation>Id бібліотеки — від 1 до 64 літер, цифр, підкреслень або дефісів.</translation>
+    </message>
+    <message>
+        <source>A new operation needs its kind.</source>
+        <translation>Новій операції потрібен її різновид.</translation>
     </message>
     <message>
         <source>A pattern: %1 constraints follow from the others</source>
@@ -52962,6 +60496,22 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Підставка для набору шестигранних ключів, від найменшого до найбільшого.</translation>
     </message>
     <message>
+        <source>A standard library holds at most %1 tools.</source>
+        <translation>Стандартна бібліотека вміщує щонайбільше %1 інструментів.</translation>
+    </message>
+    <message>
+        <source>A standard library holds milling tools only.</source>
+        <translation>Стандартна бібліотека вміщує лише фрезерні інструменти.</translation>
+    </message>
+    <message>
+        <source>A straight lead needs a linear distance of more than zero.</source>
+        <translation>Прямий захід потребує лінійної відстані більше нуля.</translation>
+    </message>
+    <message>
+        <source>A tool library needs a name.</source>
+        <translation>Бібліотеці інструментів потрібна назва.</translation>
+    </message>
+    <message>
         <source>A two-part case for a small single-board computer with vents and a snap fit.</source>
         <translation>Корпус із двох частин для малого одноплатного комп’ютера, з вентиляційними отворами й защіпкою.</translation>
     </message>
@@ -52978,8 +60528,24 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Команда «Вирівняти» працює із сітковими тілами (трикутниками з файла STL, OBJ або 3MF), а вибране тіло має інший тип</translation>
     </message>
     <message>
+        <source>Alloy steel 4140</source>
+        <translation>Легована сталь 4140</translation>
+    </message>
+    <message>
         <source>An attachment has not arrived.</source>
         <translation>Вкладення не надійшло.</translation>
+    </message>
+    <message>
+        <source>An edge is chamfered on its outside or its inside.</source>
+        <translation>Ребро обробляється фаскою ззовні або зсередини.</translation>
+    </message>
+    <message>
+        <source>An entry position is a point: pick a vertex or a sketch point.</source>
+        <translation>Позиція входу — це точка: виберіть вершину або точку ескізу.</translation>
+    </message>
+    <message>
+        <source>An entry position is not a point.</source>
+        <translation>Позиція входу не є точкою.</translation>
     </message>
     <message>
         <source>An offset: %1 constraints follow from the others</source>
@@ -53128,6 +60694,22 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Choose a licence for the project: everyone will be able to see and download what you save in it.</source>
         <translation>Виберіть ліцензію для проєкту: усі зможуть бачити й завантажувати те, що ви в ньому зберігаєте.</translation>
+    </message>
+    <message>
+        <source>Choose operations of the setup to simulate: simulate the operations of each setup from that setup.</source>
+        <translation>Виберіть операції установу для симуляції: операції кожного установу симулюйте з цього установу.</translation>
+    </message>
+    <message>
+        <source>Choose the machine the tool runs on.</source>
+        <translation>Виберіть верстат, на якому працює інструмент.</translation>
+    </message>
+    <message>
+        <source>Choose the setup&apos;s Stock Material first (the setup&apos;s Stock tab).</source>
+        <translation>Спершу виберіть «Матеріал заготовки» установу (вкладка «Заготовка» установу).</translation>
+    </message>
+    <message>
+        <source>Choose the work material.</source>
+        <translation>Виберіть оброблюваний матеріал.</translation>
     </message>
     <message>
         <source>Cleo Example</source>
@@ -53312,6 +60894,18 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Редагувати групу параметрів %1</translation>
     </message>
     <message>
+        <source>Entry position not used: an open edge starts at its end.</source>
+        <translation>Позицію входу не використано: відкрите ребро починається зі свого кінця.</translation>
+    </message>
+    <message>
+        <source>Entry position not used: an open outline starts at its end.</source>
+        <translation>Позицію входу не використано: відкритий контур починається зі свого кінця.</translation>
+    </message>
+    <message>
+        <source>Entry position not used: with the tool on the line the cut starts at an end or where the tool is nearest.</source>
+        <translation>Позицію входу не використано: коли інструмент на лінії, різання починається з кінця або там, де інструмент найближче.</translation>
+    </message>
+    <message>
         <source>Every project is public, from its first save.</source>
         <translation>Кожен проєкт публічний з першого збереження.</translation>
     </message>
@@ -53340,6 +60934,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Безкоштовні проєкти публічні. Приватні проєкти доступні з Pro.</translation>
     </message>
     <message>
+        <source>Give a tool and a machine, or an operation&apos;s setup.</source>
+        <translation>Вкажіть інструмент і верстат або установ операції.</translation>
+    </message>
+    <message>
         <source>Give the library a name of 1 to 200 characters.</source>
         <translation>Дайте бібліотеці назву від 1 до 200 символів.</translation>
     </message>
@@ -53350,6 +60948,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Hex key holder</source>
         <translation>Тримач шестигранних ключів</translation>
+    </message>
+    <message>
+        <source>Holes in %1 are not in the table: give the speeds by hand.</source>
+        <translation>Отворів у %1 немає в таблиці: вкажіть швидкості вручну.</translation>
     </message>
     <message>
         <source>ISO 14 has no such size: give the number of keys, the minor and the major diameter of its light or medium series, as 6x23x26</source>
@@ -53402,6 +61004,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Mia Example</source>
         <translation>Mia Example</translation>
+    </message>
+    <message>
+        <source>Mild steel 1040</source>
+        <translation>Вуглецева сталь 1040</translation>
     </message>
     <message>
         <source>MitCad Cloud</source>
@@ -53512,6 +61118,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Вкажіть записи або all.</translation>
     </message>
     <message>
+        <source>Name the holder.</source>
+        <translation>Дайте тримачу назву.</translation>
+    </message>
+    <message>
         <source>No Content</source>
         <translation>Немає вмісту</translation>
     </message>
@@ -53536,6 +61146,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Принтер не вибрано: використовується стіл %1 × %2 мм.</translation>
     </message>
     <message>
+        <source>No tool was given.</source>
+        <translation>Інструмент не вказано.</translation>
+    </message>
+    <message>
         <source>Not Found</source>
         <translation>Не знайдено</translation>
     </message>
@@ -53558,6 +61172,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>Nothing is grounded and the design has no bodies of its own: %1 is the base link</source>
         <translation>Немає закріплених компонентів, і модель не має власних тіл. Базова ланка: %1</translation>
+    </message>
+    <message>
+        <source>Only a Contour or a 2D Chamfer runs on past the ends of an open outline.</source>
+        <translation>Лише «Контур» або «2D-фаска» продовжується за кінці відкритого контуру.</translation>
+    </message>
+    <message>
+        <source>Only a Contour&apos;s or a 2D Chamfer&apos;s outlines are flipped to their other side.</source>
+        <translation>Лише контури «Контуру» або «2D-фаски» перевертаються на інший бік.</translation>
     </message>
     <message>
         <source>Only a Manager may move, rename or delete it.</source>
@@ -53588,6 +61210,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Змінювати мітки моделі може лише редактор.</translation>
     </message>
     <message>
+        <source>Only drills, taps and reamers are calculated for a hole.</source>
+        <translation>Для отвору розраховуються лише свердла, мітчики й розгортки.</translation>
+    </message>
+    <message>
         <source>Only projects and designs have tags.</source>
         <translation>Мітки мають лише проєкти й моделі.</translation>
     </message>
@@ -53608,8 +61234,8 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>Початок координат B не знайдено: екземпляр компонента на його шляху розміщено в іншому компоненті, ніж той, через який проходить шлях</translation>
     </message>
     <message>
-        <source>Perpendicular takes lines, circles and arcs, not a conic</source>
-        <translation>Перпендикулярність підтримує лінії, кола й дуги. Для конічних кривих вона недоступна</translation>
+        <source>Outlines are flipped to their other side only in a Contour or a 2D Chamfer on a mill.</source>
+        <translation>Контури перевертаються на інший бік лише в «Контурі» або «2D-фасці» на фрезерному верстаті.</translation>
     </message>
     <message>
         <source>Pieces %1 are alike: a print plate prints %2 copies of piece %3.</source>
@@ -54144,6 +61770,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>коло й еліпс не мають кінців, до яких можна прив’язати точку зміщення</translation>
     </message>
     <message>
+        <source>a closed curve breaks between two places where curves cross it or points lie on it, and this one has fewer</source>
+        <translation>замкнена крива розривається між двома місцями, де криві перетинають її або на ній лежать точки, а в цієї їх менше</translation>
+    </message>
+    <message>
         <source>a closed face is opened at its seam to lie flat: the corner gap there must be above 0</source>
         <translation>замкнена грань розрізається по шву для розгортання. Зазор на шві має бути більшим за 0</translation>
     </message>
@@ -54324,6 +61954,14 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>для відхилення потрібна причина</translation>
     </message>
     <message>
+        <source>a rip edge lies where no two walls of the sheet meet without a bend between them</source>
+        <translation>ребро розрізу лежить там, де жодні дві стінки листа не сходяться без згину між ними</translation>
+    </message>
+    <message>
+        <source>a rip edge must lie where two walls of the sheet meet without a bend between them</source>
+        <translation>ребро розрізу має лежати там, де дві стінки листа сходяться без згину між ними</translation>
+    </message>
+    <message>
         <source>a round corner is between fixed places of its curves</source>
         <translation>заокруглений кут лежить між фіксованими точками його кривих</translation>
     </message>
@@ -54398,6 +62036,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
     <message>
         <source>an attachment has no upload</source>
         <translation>вкладення не має вивантаження</translation>
+    </message>
+    <message>
+        <source>an item on the sheet is set aside as a forming operation: hardware pressed into it, or a feature formed into it; the sheet and the Flat Pattern keep the hole it leaves through the sheet</source>
+        <translation>елемент на листі виокремлено як операцію формування: кріпильну деталь, запресовану в лист, або форму, утворену в ньому; лист і розгортка зберігають отвір, який він залишає в листі</translation>
     </message>
     <message>
         <source>an offset curve has no parts</source>
@@ -54556,6 +62198,10 @@ The license&apos;s text: https://spdx.org/licenses/%2.html
         <translation>не вдається записати версію</translation>
     </message>
     <message>
+        <source>choose the bodies or components to copy</source>
+        <translation>виберіть тіла або компоненти для копіювання</translation>
+    </message>
+    <message>
         <source>cmake_minimum_required(VERSION 3.8)
 project(%1)
 find_package(ament_cmake REQUIRED)
@@ -54680,6 +62326,14 @@ ament_package()
     <message>
         <source>form: values are tried on a library&apos;s component (library); an inserted component&apos;s are tried with parameters</source>
         <translation>form: значення пробуються на компоненті бібліотеки (library); значення вставленого компонента — через parameters</translation>
+    </message>
+    <message>
+        <source>formed bend %1: a rip where walls meet without a bend leaves no room for it; make the corner gap smaller</source>
+        <translation>сформований згин %1: розріз там, де стінки сходяться без згину, не залишає для нього місця; зменште Зазор у куті</translation>
+    </message>
+    <message>
+        <source>formed bend %1: a rip where walls meet without a bend would take all of it; make the corner gap smaller</source>
+        <translation>сформований згин %1: розріз там, де стінки сходяться без згину, забрав би його повністю; зменште Зазор у куті</translation>
     </message>
     <message>
         <source>give the bed&apos;s size along both X and Y, or neither (the printer&apos;s)</source>
@@ -55292,6 +62946,10 @@ ament_package()
     <message>
         <source>nothing is left: tool mesh %1 takes the whole target away</source>
         <translation>результат порожній: сітка інструмента %1 повністю видаляє цільову сітку</translation>
+    </message>
+    <message>
+        <source>nothing was copied to paste: copy bodies or components first</source>
+        <translation>нічого не скопійовано для вставлення: спершу скопіюйте тіла або компоненти</translation>
     </message>
     <message>
         <source>object %1 (%2): triangle %3 refers to a vertex beyond the %4 vertices</source>
@@ -55918,10 +63576,6 @@ ament_package()
         <translation>надто глибока вкладеність профілів</translation>
     </message>
     <message>
-        <source>profiles of offset boundaries are not translated</source>
-        <translation>профілі зміщених контурів не перенесено</translation>
-    </message>
-    <message>
         <source>profiles projected onto faces</source>
         <translation>профілі спроєктовано на грані</translation>
     </message>
@@ -56422,10 +64076,6 @@ ament_package()
     <message>
         <source>reversed faces</source>
         <translation>грані з оберненою орієнтацією</translation>
-    </message>
-    <message>
-        <source>reviewed version %1 is no commit id (40 hex digits)</source>
-        <translation>перевірена версія %1 не є ідентифікатором коміту (40 шістнадцяткових цифр)</translation>
     </message>
     <message>
         <source>revolution extent %1 is not known</source>
@@ -57012,10 +64662,6 @@ ament_package()
         <translation>в операції розгинання %1 немає розігнутих згинів цього листа, які можна відновити</translation>
     </message>
     <message>
-        <source>sheet Unfold needs an explicit nonempty set of bends</source>
-        <translation>для розгинання листа потрібно явно задати непорожній набір згинів</translation>
-    </message>
-    <message>
         <source>sheet bend angle must be nonzero and at most 180 degrees</source>
         <translation>кут згину листа має бути ненульовим і не перевищувати 180 градусів</translation>
     </message>
@@ -57030,10 +64676,6 @@ ament_package()
     <message>
         <source>sheet boundary is not closed</source>
         <translation>межа листа незамкнена</translation>
-    </message>
-    <message>
-        <source>sheet boundary reference is ambiguous; select an explicit piece and parameter range</source>
-        <translation>посилання на межу листа неоднозначне. Виберіть конкретну ділянку й діапазон параметрів</translation>
     </message>
     <message>
         <source>sheet boundary reference is unavailable</source>
@@ -57094,18 +64736,6 @@ ament_package()
     <message>
         <source>sheet domain trimming</source>
         <translation>обрізання області листа</translation>
-    </message>
-    <message>
-        <source>sheet endpoint relief must extend behind the tangent</source>
-        <translation>розвантажувальний виріз на кінці листа має заходити за дотичну</translation>
-    </message>
-    <message>
-        <source>sheet endpoint relief requires a positive explicit clearance</source>
-        <translation>для розвантажувального вирізу на кінці потрібно явно задати додатний зазор</translation>
-    </message>
-    <message>
-        <source>sheet endpoint relief requires positive width and depth</source>
-        <translation>ширина й глибина розвантажувального вирізу на кінці листа мають бути додатними</translation>
     </message>
     <message>
         <source>sheet flange bend angle must be nonzero and less than 360 degrees</source>
@@ -61724,14 +69354,6 @@ ament_package()
         <translation>не вдалося зчитати запис: %1</translation>
     </message>
     <message>
-        <source>the entry has no URL</source>
-        <translation>запис не має URL</translation>
-    </message>
-    <message>
-        <source>the entry names no license</source>
-        <translation>у записі не вказано ліцензії</translation>
-    </message>
-    <message>
         <source>the envelope at a detail size of %1 mm has %2 triangles, more than %3; use a larger detail size</source>
         <translation>габаритна оболонка з розміром дрібних елементів %1 mm містить %2 трикутників, що перевищує обмеження %3. Збільште розмір дрібних елементів</translation>
     </message>
@@ -61798,10 +69420,6 @@ ament_package()
     <message>
         <source>the extension</source>
         <translation>розширення</translation>
-    </message>
-    <message>
-        <source>the extension must be longer than zero, got %1</source>
-        <translation>довжина продовження має бути більшою за нуль, отримано %1</translation>
     </message>
     <message>
         <source>the extension&apos;s sides follow the surface (the file keeps them square to the edge)</source>
@@ -61970,14 +69588,6 @@ ament_package()
     <message>
         <source>the corner gap must not be negative</source>
         <translation>зазор у куті не може бути від’ємним</translation>
-    </message>
-    <message>
-        <source>a reference to the center of an edge, face or curve (a snap point), which this import does not resolve</source>
-        <translation>посилання на центр ребра, грані або кривої (точку прив’язки), яке не обробляється під час імпорту</translation>
-    </message>
-    <message>
-        <source>a reference to the middle of an edge, face or curve (a snap point), which this import does not resolve</source>
-        <translation>посилання на середину ребра, грані або кривої (точку прив’язки), яке не обробляється під час імпорту</translation>
     </message>
     <message>
         <source>an occurrence placed where the file saved it: its moves typed as expressions are not kept</source>
@@ -62276,36 +69886,12 @@ ament_package()
         <translation>%1 пов’язував масштабовану геометрію з рештою, але умова більше не виконується. Видалено</translation>
     </message>
     <message>
-        <source>%1: %2 is a %3, expected line, circle or arc</source>
-        <translation>%1: %2 має тип «%3», очікувалися пряма, коло або дуга</translation>
-    </message>
-    <message>
         <source>%1: keep the values, or change the parameter instead</source>
         <translation>%1: збережіть значення або змініть сам параметр</translation>
     </message>
     <message>
         <source>A hem goes only on a straight edge of the sheet.</source>
         <translation>Підгин крайки можна зробити лише на прямому ребрі листової деталі.</translation>
-    </message>
-    <message>
-        <source>Perpendicular takes lines, circles and arcs, not a fitted spline</source>
-        <translation>Для обмеження «Перпендикулярність» вибирайте прямі, кола або дуги. Сплайн за точками проходження не підтримується</translation>
-    </message>
-    <message>
-        <source>Perpendicular takes lines, circles and arcs, not a point</source>
-        <translation>Для обмеження «Перпендикулярність» вибирайте прямі, кола або дуги. Точки не підтримуються</translation>
-    </message>
-    <message>
-        <source>Perpendicular takes lines, circles and arcs, not a spline</source>
-        <translation>Для обмеження «Перпендикулярність» вибирайте прямі, кола або дуги. Сплайни не підтримуються</translation>
-    </message>
-    <message>
-        <source>Perpendicular takes lines, circles and arcs, not an ellipse</source>
-        <translation>Для обмеження «Перпендикулярність» вибирайте прямі, кола або дуги. Еліпси не підтримуються</translation>
-    </message>
-    <message>
-        <source>Perpendicular takes lines, circles and arcs, not an elliptical arc</source>
-        <translation>Для обмеження «Перпендикулярність» вибирайте прямі, кола або дуги. Еліптичні дуги не підтримуються</translation>
     </message>
     <message>
         <source>a dimension of the selection takes its value from a parameter: keep the dimensions&apos; values, or change the parameter instead</source>
@@ -62432,20 +70018,8 @@ ament_package()
         <translation>жоден блок не редагується</translation>
     </message>
     <message>
-        <source>no curve crosses a curve</source>
-        <translation>жодна крива не перетинає криву</translation>
-    </message>
-    <message>
-        <source>no curve crosses c%1</source>
-        <translation>жодна крива не перетинає c%1</translation>
-    </message>
-    <message>
         <source>no entities selected</source>
         <translation>не вибрано жодної сутності</translation>
-    </message>
-    <message>
-        <source>no other curve crosses this curve, so there is nowhere to break it</source>
-        <translation>жодна інша крива не перетинає цю криву, тому її неможливо розірвати</translation>
     </message>
     <message>
         <source>none of the plates meet: a finger joint needs plates that overlap at their edges or touch end to face</source>
@@ -62460,6 +70034,10 @@ ament_package()
         <translation>немає геометрії для створення блока. Виберіть точки й криві ескізу</translation>
     </message>
     <message>
+        <source>  folders hidden as in the file: %1 Sketches, %2 Bodies, %3 Construction</source>
+        <translation>  папки, приховані як у файлі: «Ескізи» — %1, «Тіла» — %2, «Допоміжна геометрія» — %3</translation>
+    </message>
+    <message>
         <source>  light bulbs in the components: %1 sketches and construction features copied, %2 shown or hidden otherwise than in their parts
 </source>
         <translation>  стан видимості в компонентах: скопійовано ескізів і допоміжних операцій %1, показаних чи прихованих інакше, ніж у їхніх деталях: %2
@@ -62470,16 +70048,48 @@ ament_package()
         <translation>  видимість (показано / показано у файлі): ескізів %1 / %2, допоміжних операцій %3 / %4; показаних чи прихованих інакше, ніж у файлі: %5</translation>
     </message>
     <message>
+        <source>  occurrences inside components of other documents hidden as in the file: %1 (%2 not found)</source>
+        <translation>  екземпляри всередині компонентів інших документів, приховані як у файлі: %1 (не знайдено — %2)</translation>
+    </message>
+    <message>
         <source> (more helices)</source>
         <translation> (є ще гвинтові лінії)</translation>
+    </message>
+    <message>
+        <source>&quot;datum&quot; is a construction point&apos;s uid like &quot;F7&quot;</source>
+        <translation>&quot;datum&quot; — це uid допоміжної точки, наприклад &quot;F7&quot;</translation>
+    </message>
+    <message>
+        <source>&quot;include_view_warnings&quot; must be true or false</source>
+        <translation>&quot;include_view_warnings&quot; має бути true або false</translation>
     </message>
     <message>
         <source>&quot;preset&quot; is for an empty design, not with &quot;text&quot;</source>
         <translation>&quot;preset&quot; призначено для порожньої моделі, а не разом із &quot;text&quot;</translation>
     </message>
     <message>
+        <source>&quot;sketch_display&quot; is for an empty design, not with &quot;text&quot;</source>
+        <translation>&quot;sketch_display&quot; призначено для порожньої моделі, не разом із &quot;text&quot;</translation>
+    </message>
+    <message>
         <source>%1 %2; it stays where it was, as this design uses it</source>
         <translation>%1 %2. Елемент залишається на попередньому місці, бо його використовує ця модель</translation>
+    </message>
+    <message>
+        <source>%1 (%2) holds a tangent handle of a fit point spline, which a 3D sketch does not take: delete it before the conversion</source>
+        <translation>%1 (%2) утримує маркер дотичної сплайна за точками проходження, якого 3D-ескіз не підтримує: видаліть його перед перетворенням</translation>
+    </message>
+    <message>
+        <source>%1 (%2) is not a construction point</source>
+        <translation>%1 (%2) не є допоміжною точкою</translation>
+    </message>
+    <message>
+        <source>%1 (%2) makes no curve: a curve of a network names a feature that makes one, such as a blend curve or an intersection curve</source>
+        <translation>%1 (%2) не створює кривої: крива мережі має називати операцію, що створює криву, наприклад спряження кривих або криву перетину</translation>
+    </message>
+    <message>
+        <source>%1 (%2) uses %3 of %4, which Convert to Curve replaces</source>
+        <translation>%1 (%2) використовує %3 з %4, який замінює команда «Перетворити на криву»</translation>
     </message>
     <message>
         <source>%1 are drawn in a PNG only: leave them out of an SVG</source>
@@ -62490,12 +70100,36 @@ ament_package()
         <translation>Файли %1 більші за 100 MiB. Хостинги на кшталт GitHub відхиляють такі великі файли, а історія зберігає кожну копію файлу назавжди. Записуйте їх попри це, лише якщо проєкт залишається на цьому комп’ютері або на сервері, що приймає такі файли (allow_large)</translation>
     </message>
     <message>
+        <source>%1 are not all construction or all ordinary</source>
+        <translation>%1 не є всі допоміжними або всі звичайними</translation>
+    </message>
+    <message>
+        <source>%1 are not one connected path</source>
+        <translation>%1 не утворюють одного зв’язного шляху</translation>
+    </message>
+    <message>
         <source>%1 at two places</source>
         <translation>%1 у двох місцях</translation>
     </message>
     <message>
         <source>%1 bodies are not valid as the file has them: they came in as they are</source>
         <translation>Тіла, недійсні у файлі, імпортовано без змін: %1</translation>
+    </message>
+    <message>
+        <source>%1 cannot be drawn in %2: %3</source>
+        <translation>не вдається побудувати %1 у %2: %3</translation>
+    </message>
+    <message>
+        <source>%1 cannot be linked in these options: %2</source>
+        <translation>%1 не можна пов’язати з такими варіантами: %2</translation>
+    </message>
+    <message>
+        <source>%1 cannot be read in its options now (%2); change its options first</source>
+        <translation>%1 зараз не можна прочитати з його варіантами (%2); спершу змініть його варіанти</translation>
+    </message>
+    <message>
+        <source>%1 cannot be removed</source>
+        <translation>%1 не можна вилучити</translation>
     </message>
     <message>
         <source>%1 cannot take its origin from %2: %3 comes after %4 in the timeline, and a sketch&apos;s origin must be made before it</source>
@@ -62534,6 +70168,14 @@ ament_package()
         <translation>%1 не існувало до операцій</translation>
     </message>
     <message>
+        <source>%1 distances to faces or construction planes measured from where they cross the sketch&apos;s plane</source>
+        <translation>Відстаней до граней або допоміжних площин, виміряних від місць, де вони перетинають площину ескізу: %1</translation>
+    </message>
+    <message>
+        <source>%1 does not make copies of components</source>
+        <translation>%1 не створює копій компонентів</translation>
+    </message>
+    <message>
         <source>%1 faces where the copies make %2</source>
         <translation>граней: %1, а копії дають %2</translation>
     </message>
@@ -62558,8 +70200,20 @@ ament_package()
         <translation>%1 не має власних закупних виробів: вони є в моделі та в компонентах, вставлених із моделі, що їх має</translation>
     </message>
     <message>
+        <source>%1 has no result here, so it cannot be fixed where it is; fix it first</source>
+        <translation>%1 тут не має результату, тому його не можна заморозити на місці; спочатку виправте його</translation>
+    </message>
+    <message>
+        <source>%1 has no solved position</source>
+        <translation>%1 не має розв’язаного положення</translation>
+    </message>
+    <message>
         <source>%1 has no tool</source>
         <translation>%1 не має інструмента</translation>
+    </message>
+    <message>
+        <source>%1 have %2 free ends</source>
+        <translation>%1 мають вільні кінці: %2</translation>
     </message>
     <message>
         <source>%1 holds only curves, which %2 files cannot hold: export it to STEP, IGES or BRep</source>
@@ -62570,6 +70224,30 @@ ament_package()
         <translation>%1 містить лише частину тіл своєї бібліотечної моделі; після перетворення він міститиме й інші</translation>
     </message>
     <message>
+        <source>%1 is Flexible: drag its free parts, or place them with joints and constraints of this design</source>
+        <translation>%1 гнучкий: перетягніть його вільні деталі або розмістіть їх за допомогою з’єднань і обмежень цього проєкту</translation>
+    </message>
+    <message>
+        <source>%1 is a %2, which Convert to Curve does not take</source>
+        <translation>%1 — це %2; команда «Перетворити на криву» такого не приймає</translation>
+    </message>
+    <message>
+        <source>%1 is a cut sheet: it holds components only, nothing is pasted onto it</source>
+        <translation>%1 — це лист розкрою: він містить лише компоненти, на нього нічого не вставляється</translation>
+    </message>
+    <message>
+        <source>%1 is a cut sheet: it keeps one sheet, which is not duplicated</source>
+        <translation>%1 — це лист розкрою: він має один аркуш, який не дублюється</translation>
+    </message>
+    <message>
+        <source>%1 is a cut sheet: it shows components, not views</source>
+        <translation>%1 — це лист розкрою: він показує компоненти, а не вигляди</translation>
+    </message>
+    <message>
+        <source>%1 is a cut sheet: its components are not copied as drawing items</source>
+        <translation>%1 — це лист розкрою: його компоненти не копіюються як елементи креслення</translation>
+    </message>
+    <message>
         <source>%1 is a rectangular pattern: no radial rows</source>
         <translation>%1 — прямокутний масив: радіальних рядів немає</translation>
     </message>
@@ -62578,12 +70256,44 @@ ament_package()
         <translation>%1 — виріз із заданою областю дії</translation>
     </message>
     <message>
+        <source>%1 is a whole number of decimal places</source>
+        <translation>%1 — ціла кількість десяткових знаків</translation>
+    </message>
+    <message>
+        <source>%1 is after the timeline marker; move the marker after it first</source>
+        <translation>%1 розташовано після маркера шкали операцій; спочатку перемістіть маркер за нього</translation>
+    </message>
+    <message>
         <source>%1 is already in the folder; it was left as it is</source>
         <translation>%1 уже є в папці; його залишено без змін</translation>
     </message>
     <message>
+        <source>%1 is an equation curve</source>
+        <translation>%1 — це крива за рівнянням</translation>
+    </message>
+    <message>
+        <source>%1 is an original or a copy of a pattern</source>
+        <translation>%1 є оригіналом або копією масиву</translation>
+    </message>
+    <message>
+        <source>%1 is closed</source>
+        <translation>%1 замкнено</translation>
+    </message>
+    <message>
         <source>%1 is drawn in a PNG only: leave it out of an SVG</source>
         <translation>%1 малюється лише в PNG: не включайте до SVG</translation>
+    </message>
+    <message>
+        <source>%1 is fixed</source>
+        <translation>%1 зафіксовано</translation>
+    </message>
+    <message>
+        <source>%1 is grounded in %2</source>
+        <translation>%1 закріплений у %2</translation>
+    </message>
+    <message>
+        <source>%1 is held at %2 joints</source>
+        <translation>%1 утримується в стиках: %2</translation>
     </message>
     <message>
         <source>%1 is larger than 100 MiB: hosting services such as GitHub refuse files that large, and the history keeps every copy of a file for good; record it anyway only if this project stays on this computer or on a server that takes them (allow_large)</source>
@@ -62598,6 +70308,34 @@ ament_package()
         <translation>%1 не є заокругленням або фаскою</translation>
     </message>
     <message>
+        <source>%1 is no longer in %2 of %3</source>
+        <translation>%1 більше немає в %2 з %3</translation>
+    </message>
+    <message>
+        <source>%1 is no longer in the design of %2; Update Link reads it again</source>
+        <translation>%1 більше немає в моделі %2; «Оновити посилання» зчитає його знову</translation>
+    </message>
+    <message>
+        <source>%1 is no longer linked in this design</source>
+        <translation>%1 більше не пов’язано в цій моделі</translation>
+    </message>
+    <message>
+        <source>%1 is not a construction plane, axis or point; only those are frozen in place</source>
+        <translation>%1 не є допоміжною площиною, віссю чи точкою; на місці заморожуються лише вони</translation>
+    </message>
+    <message>
+        <source>%1 is not a construction point</source>
+        <translation>%1 не є допоміжною точкою</translation>
+    </message>
+    <message>
+        <source>%1 is not a copy made by a pattern; only a pattern&apos;s copy is released</source>
+        <translation>%1 не є копією, створеною масивом; від’єднується лише копія масиву</translation>
+    </message>
+    <message>
+        <source>%1 is not a design linked in this design: insert it as a linked component first</source>
+        <translation>%1 не є моделлю, пов’язаною в цій моделі: спочатку вставте її як пов’язаний компонент</translation>
+    </message>
+    <message>
         <source>%1 is not a design preset</source>
         <translation>%1 не є попереднім налаштуванням моделі</translation>
     </message>
@@ -62610,12 +70348,40 @@ ament_package()
         <translation>%1 не є заокругленням, фаскою, різьбою або ухилом</translation>
     </message>
     <message>
+        <source>%1 is not a handle of a fit point spline</source>
+        <translation>%1 не є маркером сплайна за точками проходження</translation>
+    </message>
+    <message>
+        <source>%1 is not a handle of a planar sketch</source>
+        <translation>%1 не є маркером плоского ескізу</translation>
+    </message>
+    <message>
+        <source>%1 is not an end of %2</source>
+        <translation>%1 не є кінцем %2</translation>
+    </message>
+    <message>
+        <source>%1 is not in %2 in the configuration row %3: choose another row or untick it</source>
+        <translation>%1 немає в %2 у рядку конфігурації %3: виберіть інший рядок або зніміть позначку</translation>
+    </message>
+    <message>
+        <source>%1 is not in %2 in the preset %3: choose another preset or untick it</source>
+        <translation>%1 немає в %2 у попередньому налаштуванні %3: виберіть інше попереднє налаштування або зніміть позначку</translation>
+    </message>
+    <message>
+        <source>%1 is not in %2 in these options: choose other values or untick it</source>
+        <translation>%1 немає в %2 з такими варіантами: виберіть інші значення або зніміть позначку</translation>
+    </message>
+    <message>
         <source>%1 is not on %2</source>
         <translation>%1 не лежить на %2</translation>
     </message>
     <message>
         <source>%1 is not one curve of a sketch or one edge of a body</source>
         <translation>%1 не є однією кривою ескізу або одним ребром тіла</translation>
+    </message>
+    <message>
+        <source>%1 is not placed now: %2 has no result here. Fix or unsuppress %3, or move the timeline marker after it, first</source>
+        <translation>%1 зараз не розміщено: %2 тут не має результату. Спочатку виправте %3 або скасуйте його пригнічення чи перемістіть маркер шкали операцій за нього</translation>
     </message>
     <message>
         <source>%1 is not repeated where the copies lack its edges (element %2)</source>
@@ -62626,8 +70392,20 @@ ament_package()
         <translation>%1 не повторюється там, де в копіях немає відповідних ребер (елементи %2)</translation>
     </message>
     <message>
+        <source>%1 is not repeated where the copies lack the corners it cuts off (element %2)</source>
+        <translation>%1 не повторюється там, де в копіях немає вершин, які воно зрізає (елемент %2)</translation>
+    </message>
+    <message>
+        <source>%1 is not repeated where the copies lack the corners it cuts off (elements %2)</source>
+        <translation>%1 не повторюється там, де в копіях немає вершин, які воно зрізає (елементи %2)</translation>
+    </message>
+    <message>
         <source>%1 is not sheet rules</source>
         <translation>%1 не є правилами обробки листа</translation>
+    </message>
+    <message>
+        <source>%1 is not there</source>
+        <translation>%1 немає</translation>
     </message>
     <message>
         <source>%1 is not there at the pattern</source>
@@ -62642,8 +70420,16 @@ ament_package()
         <translation>%1 перебудовується інакше в елементі %2</translation>
     </message>
     <message>
+        <source>%1 is rigid in %2, which changes only in its own design</source>
+        <translation>%1 жорсткий у %2, який змінюється лише у власному проєкті</translation>
+    </message>
+    <message>
         <source>%1 lies on a curved face: the face sets its origin</source>
         <translation>%1 лежить на криволінійній грані: її початок координат задає грань</translation>
+    </message>
+    <message>
+        <source>%1 links chosen parts of its design, so its occurrences share its options: change them for all its occurrences</source>
+        <translation>%1 пов’язує вибрані деталі своєї моделі, тому його екземпляри мають спільні варіанти: змініть їх для всіх його екземплярів</translation>
     </message>
     <message>
         <source>%1 mm sheet, radius %2 mm, %3°</source>
@@ -62678,8 +70464,8 @@ ament_package()
         <translation>Габаритний паралелепіпед %1 має бути збереженим як %2, масштабованим на %3, %4 .. %5. Отримано %6</translation>
     </message>
     <message>
-        <source>%1 to have the volume kept as %2 times %3, %4, got %5</source>
-        <translation>Об’єм %1 має бути збереженим як %2, помноженим на %3, %4. Отримано %5</translation>
+        <source>%1 turn by more than the corner angle at every join</source>
+        <translation>%1 повертають у кожному з&apos;єднанні більше за кут зламу</translation>
     </message>
     <message>
         <source>%1 uses a part that this choice would leave out</source>
@@ -62698,12 +70484,36 @@ ament_package()
         <translation>%1 вилучено, бо його деталі або пов’язані з’єднання не вибрано</translation>
     </message>
     <message>
+        <source>%1 was made Flexible by an earlier version: make it rigid and Flexible again to free %2</source>
+        <translation>%1 зробила гнучким попередня версія: зробіть його жорстким і знову гнучким, щоб звільнити %2</translation>
+    </message>
+    <message>
         <source>%1 would no longer work with these linked parts</source>
         <translation>%1 більше не працюватиме з цими зв’язаними деталями</translation>
     </message>
     <message>
+        <source>%1&apos;s own geometry moves only with %2</source>
+        <translation>власна геометрія %1 рухається лише разом з %2</translation>
+    </message>
+    <message>
         <source>%1, a surface extrusion of a 3D sketch&apos;s curves along the direction</source>
         <translation>%1 — витягування поверхні з кривих 3D-ескізу вздовж напрямку</translation>
+    </message>
+    <message>
+        <source>%1: %2 is a %3, expected line, circle, arc or spline</source>
+        <translation>%1: %2 — це %3, очікувалася лінія, коло, дуга або сплайн</translation>
+    </message>
+    <message>
+        <source>%1: %2 is a round corner of an offset</source>
+        <translation>%1: %2 — округлений кут зміщення</translation>
+    </message>
+    <message>
+        <source>%1: %2 is a spline and %3 no line</source>
+        <translation>%1: %2 — сплайн, а %3 не лінія</translation>
+    </message>
+    <message>
+        <source>%1: %2 is computed from an offset of a spline or an ellipse: it takes only a Coincident of a point of the sketch (on its curve or at its end), a Tangent of a circle or an arc to its curve and a Perpendicular of a line of the sketch; constrain its source for the rest</source>
+        <translation>%1: %2 обчислюється із зміщення сплайна або еліпса: він приймає лише Збіг точки ескіза (на його кривій або в її кінці), Дотичність кола чи дуги до його кривої та Перпендикулярність лінії ескіза; решту задайте обмеженнями його джерела</translation>
     </message>
     <message>
         <source>%1: %2 of the bodies this part names are not in its design in these options</source>
@@ -62742,6 +70552,10 @@ ament_package()
         <translation>%1: %2: тіло не входить до жодної деталі; деталі вставляються без нього</translation>
     </message>
     <message>
+        <source>%1: %2: the mount frame %3 can be of the systems %4 in the manifest and %5 in the design</source>
+        <translation>%1: %2: система координат кріплення %3 може бути систем %4 у маніфесті та %5 у моделі</translation>
+    </message>
+    <message>
         <source>%1: %2: the part %3 names the body %4, which the design does not name; give the body that name in the design</source>
         <translation>%1: %2: деталь %3 називає тіло %4, якого модель не називає; дайте тілу цю назву в моделі</translation>
     </message>
@@ -62770,8 +70584,24 @@ ament_package()
         <translation>%1: власне значення %2 вилучено, оскільки %3</translation>
     </message>
     <message>
+        <source>%1: mount frame %2: system is no name</source>
+        <translation>%1: система координат кріплення %2: system не є назвою</translation>
+    </message>
+    <message>
+        <source>%1: mount frame %2: system_options is no list of names</source>
+        <translation>%1: система координат кріплення %2: system_options не є списком назв</translation>
+    </message>
+    <message>
+        <source>%1: mount frame %2: systems is no list of names</source>
+        <translation>%1: система координат кріплення %2: systems не є списком назв</translation>
+    </message>
+    <message>
         <source>%1: only Turn Roughing and Turn Finishing follow a points profile.</source>
         <translation>%1: профіль за точками використовують лише «Чорнове точіння» і «Чистове точіння».</translation>
+    </message>
+    <message>
+        <source>%1: only the displacement map takes an amount</source>
+        <translation>%1: величину приймає лише карта зміщення</translation>
     </message>
     <message>
         <source>%1: parts[%2]: %3 is no part id (2 to 64 of a-z, 0-9 and -)</source>
@@ -62780,6 +70610,10 @@ ament_package()
     <message>
         <source>%1: that version of %2 no longer has this part</source>
         <translation>%1: у цій версії %2 цієї деталі вже немає</translation>
+    </message>
+    <message>
+        <source>%1: the amount must be from 0 to %2 mm, got %3</source>
+        <translation>%1: величина має бути від 0 до %2 mm, отримано %3</translation>
     </message>
     <message>
         <source>%1: the body %2 is in the parts %3 and %4</source>
@@ -62870,8 +70704,32 @@ ament_package()
         <translation>1 розміщений блок не відповідає формі свого блока (масштабований, віддзеркалений або змінений після розміщення): його імпортовано як тіло там, де його розміщує файл</translation>
     </message>
     <message>
+        <source>A Rectangular bend relief needs a width and a depth above 0. Give it a size, or choose Tear for a relief that removes no material.</source>
+        <translation>Прямокутний розвантажувальний виріз згину потребує ширини й глибини більше за 0. Задайте йому розмір або виберіть «Розрив» — виріз, що не видаляє матеріал.</translation>
+    </message>
+    <message>
+        <source>A Round bend relief needs a width and a depth above 0. Give it a size, or choose Tear for a relief that removes no material.</source>
+        <translation>Круглий розвантажувальний виріз згину потребує ширини й глибини більше за 0. Задайте йому розмір або виберіть «Розрив» — виріз, що не видаляє матеріал.</translation>
+    </message>
+    <message>
         <source>A Weld Gap corner needs a Corner Gap above 0; at 0 the walls would touch along a line.</source>
         <translation>Для кута «Зазор для зварювання» потрібен «Зазор у куті» більший за 0; при 0 стінки торкалися б по лінії.</translation>
+    </message>
+    <message>
+        <source>A chosen body</source>
+        <translation>Вибране тіло</translation>
+    </message>
+    <message>
+        <source>A chosen body is not in %1 in the configuration row %2: choose another row or untick it</source>
+        <translation>Вибраного тіла немає в %1 у рядку конфігурації %2: виберіть інший рядок або зніміть позначку</translation>
+    </message>
+    <message>
+        <source>A chosen body is not in %1 in the preset %2: choose another preset or untick it</source>
+        <translation>Вибраного тіла немає в %1 у попередньому налаштуванні %2: виберіть інше попереднє налаштування або зніміть позначку</translation>
+    </message>
+    <message>
+        <source>A chosen body is not in %1 in these options: choose other values or untick it</source>
+        <translation>Вибраного тіла немає в %1 з такими варіантами: виберіть інші значення або зніміть позначку</translation>
     </message>
     <message>
         <source>A component has a hole or notch narrower than the kerf: the torch cannot cut it to size. Make it wider or the kerf smaller.</source>
@@ -62912,6 +70770,10 @@ ament_package()
     <message>
         <source>A corner of the contour flange names edges it does not have; a corner is two different edges of the flange.</source>
         <translation>Кут відгину за контуром посилається на ребра, яких у відгину немає; кут — це два різні ребра відгину.</translation>
+    </message>
+    <message>
+        <source>A corner relief is Rectangular, Round or Tear: the slit of a bend relief&apos;s Tear does not relieve a corner.</source>
+        <translation>Кутовий розвантажувальний виріз буває «Прямокутний», «Круглий» або «Розрив». Щілина «Розриву» розвантажувального вирізу згину не розвантажує кут.</translation>
     </message>
     <message>
         <source>A curve has no knot between its ends to remove with a point</source>
@@ -63038,12 +70900,60 @@ ament_package()
         <translation>Під цим кутом від вибраної грані чи площини стінка лежала б пласко в площині панелі; змініть кут.</translation>
     </message>
     <message>
+        <source>Cabinet drawer %1: %2</source>
+        <translation>Шухляда шафи %1: %2</translation>
+    </message>
+    <message>
+        <source>Cabinet gap round the drawer fronts</source>
+        <translation>Зазор шафи навколо фасадів шухляд</translation>
+    </message>
+    <message>
+        <source>Cabinet room for a drawer slide on each side</source>
+        <translation>Місце в шафі для напрямної шухляди з кожного боку</translation>
+    </message>
+    <message>
+        <source>Convert to Curve takes joined lines, arcs, elliptical arcs, open splines and conics</source>
+        <translation>Перетворити на криву приймає з&apos;єднані відрізки, дуги, еліптичні дуги, відкриті сплайни та конічні криві</translation>
+    </message>
+    <message>
         <source>Every cutting setting needs a number.</source>
         <translation>Для кожного параметра різання потрібне числове значення.</translation>
     </message>
     <message>
         <source>Finishing passes run beside the outline: choose Outside or Inside.</source>
         <translation>Чистові проходи йдуть поруч із контуром: виберіть Зовні або Усередині.</translation>
+    </message>
+    <message>
+        <source>Fit to Extent does not work with a Guide Curve or a Size Increment, which change the size of each copy: use Spacing or Extent</source>
+        <translation>Підігнати під межі не працює з напрямною кривою чи приростом розміру, які змінюють розмір кожної копії: використайте Інтервал або Межі</translation>
+    </message>
+    <message>
+        <source>Fit to Extent with a guide or a size increment</source>
+        <translation>Підігнати під межі з напрямною або приростом розміру</translation>
+    </message>
+    <message>
+        <source>Fit to Extent would make more than 1000 instances: enter a larger Minimum Gap or a shorter extent</source>
+        <translation>Підігнати під межі створило б понад 1000 копій: введіть більший Мінімальний проміжок або коротші межі</translation>
+    </message>
+    <message>
+        <source>Fit to Extent: %1 copies after the objects</source>
+        <translation>Підігнати під межі: %1 копій після об’єктів</translation>
+    </message>
+    <message>
+        <source>Fit to Extent: the objects measure %1 mm, the extent %2 mm</source>
+        <translation>Підігнати під межі: об’єкти мають %1 мм, межі — %2 мм</translation>
+    </message>
+    <message>
+        <source>Fit to Extent: width %1 mm and gap %2 mm give no pitch</source>
+        <translation>Підігнати під межі: ширина %1 мм і проміжок %2 мм не дають кроку</translation>
+    </message>
+    <message>
+        <source>Give the setup a machine: Router Edge milling takes the router bit from its tool library.</source>
+        <translation>Призначте установу верстат: обробка «Фрезерування краю» бере фрезу з його бібліотеки інструментів.</translation>
+    </message>
+    <message>
+        <source>Hide Origins</source>
+        <translation>Приховати початки координат</translation>
     </message>
     <message>
         <source>Holding tabs and multiple finishing passes do not go together yet: use one finishing pass with tabs.</source>
@@ -63054,12 +70964,20 @@ ament_package()
         <translation>Імпортовано колір %1 %2 %3</translation>
     </message>
     <message>
+        <source>Keep Sharp Corners takes an open path: turn it off to convert a closed loop</source>
+        <translation>Залишити гострі кути стосується відкритого шляху: вимкніть, щоб перетворити замкнений контур</translation>
+    </message>
+    <message>
         <source>Kerf %1 mm: the paths are moved half of it off the parts</source>
         <translation>Ширина різу %1 mm: траєкторії зміщено від контурів деталей назовні на половину цієї ширини</translation>
     </message>
     <message>
         <source>Lock Aspect keeps the image&apos;s proportions: give the decal&apos;s width or its height, not %1 by %2 (or turn Lock Aspect off)</source>
         <translation>«Зберегти пропорції» фіксує співвідношення сторін зображення. Задайте тільки ширину або тільки висоту деколі замість %1 на %2 чи вимкніть «Зберегти пропорції»</translation>
+    </message>
+    <message>
+        <source>Maximum Control Points must be a whole number from 4 to 60</source>
+        <translation>Максимум контрольних точок має бути цілим числом від 4 до 60</translation>
     </message>
     <message>
         <source>MitCad does not run git in this project: its repository&apos;s own configuration (%1) sets %2, which could start programs or send your sign-in elsewhere. If you set it yourself, remove it from the project (git config --local --unset &lt;key&gt;) and keep what you need in your own configuration (git config --global). The versions on this computer are not affected.</source>
@@ -63088,10 +71006,6 @@ ament_package()
     <message>
         <source>On the sub-spindle an operation turns the part&apos;s back or cuts it with a live tool.</source>
         <translation>На контршпинделі операція обробляє задній торець деталі точінням або приводним інструментом.</translation>
-    </message>
-    <message>
-        <source>Only a Contour runs on past the ends of an open outline.</source>
-        <translation>Лише операція «Контур» продовжує прохід за кінці незамкненого контуру.</translation>
     </message>
     <message>
         <source>Plasma cutting for grbl 1.1: the torch on M3, off M5</source>
@@ -63162,12 +71076,64 @@ ament_package()
         <translation>Запропонувати позначення шва %1 у %2</translation>
     </message>
     <message>
+        <source>Router Edge</source>
+        <translation>Фрезерування краю</translation>
+    </message>
+    <message>
+        <source>Router Edge cannot stop the profile against a side that is neither straight nor round</source>
+        <translation>Фрезерування краю не може зупинити профіль біля сторони, яка не є ні прямою, ні круглою</translation>
+    </message>
+    <message>
+        <source>Router Edge milling cuts from its Router Edge&apos;s face down to its depth: leave Top and Bottom empty.</source>
+        <translation>Обробка «Фрезерування краю» ріже від грані свого Фрезерування краю до його глибини: залиште «Верхня грань» і «Дно» порожніми.</translation>
+    </message>
+    <message>
+        <source>Router Edge milling runs a Router Edge: choose one of the design&apos;s Router Edges.</source>
+        <translation>Обробка «Фрезерування краю» виконує Фрезерування краю: виберіть одне з Фрезерувань краю моделі.</translation>
+    </message>
+    <message>
+        <source>Router Edge milling runs its bit along its Router Edge&apos;s cut: it has no stepover and leaves no stock.</source>
+        <translation>Обробка «Фрезерування краю» веде фрезу вздовж вирізу свого Фрезерування краю: вона не має бічного кроку й не залишає припуску.</translation>
+    </message>
+    <message>
+        <source>Router Edge milling takes its edges and paths from its Router Edge: it has no picks of its own.</source>
+        <translation>Обробка «Фрезерування краю» бере ребра й шляхи зі свого Фрезерування краю: власних вибраних об’єктів вона не має.</translation>
+    </message>
+    <message>
         <source>Save or discard the pending source edits before finishing.</source>
         <translation>Перед завершенням збережіть або відкиньте незбережені зміни джерела.</translation>
     </message>
     <message>
         <source>Sheet %1 x %2 mm; work zero: its lower left corner on its top surface</source>
         <translation>Лист %1 x %2 mm, нуль деталі в нижньому лівому куті верхньої поверхні</translation>
+    </message>
+    <message>
+        <source>Show Origins</source>
+        <translation>Показати початки координат</translation>
+    </message>
+    <message>
+        <source>Taper Edges leans the walls of sketch profiles, of a planar body face, or the thin walls along curves or edges; this extrusion has none of them: set Taper Edges to All Edges</source>
+        <translation>Конічність ребер нахиляє стінки профілів ескіза, плоскої грані тіла або тонкі стінки вздовж кривих чи ребер; у цьому витягуванні їх немає: установіть Конічність ребер на «Усі ребра»</translation>
+    </message>
+    <message>
+        <source>Taper Edges of a body face or of body edges takes their edges, not sketch curves</source>
+        <translation>Конічність ребер грані тіла або ребер тіла бере їхні ребра, а не криві ескіза</translation>
+    </message>
+    <message>
+        <source>Taper Edges of sketch profiles or sketch curves takes curves of their sketch, not body edges</source>
+        <translation>Конічність ребер профілів ескіза або кривих ескіза бере криві їхнього ескіза, а не ребра тіла</translation>
+    </message>
+    <message>
+        <source>The Router Edge has nothing to cut.</source>
+        <translation>Фрезеруванню краю нічого вирізати.</translation>
+    </message>
+    <message>
+        <source>The Router Edge operation has nothing to cut.</source>
+        <translation>Операції «Фрезерування краю» нічого вирізати.</translation>
+    </message>
+    <message>
+        <source>The Router Edge the operation runs is not built or failed: fix it or move the timeline marker past it.</source>
+        <translation>Фрезерування краю, яке виконує операція, не побудовано або воно не вдалося: виправте його або пересуньте маркер шкали операцій за нього.</translation>
     </message>
     <message>
         <source>The bar (%1 mm) is shorter than the part and the stock in front of its face (%2 mm).</source>
@@ -63188,6 +71154,10 @@ ament_package()
     <message>
         <source>The cut height must be above the sheet: more than 0 mm.</source>
         <translation>Висота різання має бути над листом, тобто більшою за 0 mm.</translation>
+    </message>
+    <message>
+        <source>The cut is deeper than the router bit&apos;s cutting length.</source>
+        <translation>Виріз глибший за довжину різальної частини фрези.</translation>
     </message>
     <message>
         <source>The cut sheet cannot be cut yet. %1</source>
@@ -63214,12 +71184,20 @@ ament_package()
         <translation>Грань або площина, від якої відраховується кут фланця, не має нормалі.</translation>
     </message>
     <message>
+        <source>The face the Router Edge&apos;s router sits on does not face up the setup&apos;s Z axis: set the setup&apos;s work axes so that the router comes down onto it.</source>
+        <translation>Грань, на якій стоїть фрезерний верстат Фрезерування краю, не спрямована вгору вздовж осі Z установу: налаштуйте робочі осі установу так, щоб верстат опускався на неї.</translation>
+    </message>
+    <message>
         <source>The faces are too close together for a Full Radius double bend: they must lie more than the sheet&apos;s thickness apart.</source>
         <translation>Грані розташовані надто близько для подвійного згину «Повний радіус»: відстань між ними має перевищувати товщину листа.</translation>
     </message>
     <message>
         <source>The faces&apos; edges lie where no double bend of at most 90 degrees reaches from one to the other; move a face, or choose another shape.</source>
         <translation>Ребра граней розташовані так, що жоден подвійний згин не більше ніж на 90 градусів не з’єднує одне з одним; перемістіть грань або виберіть іншу форму.</translation>
+    </message>
+    <message>
+        <source>The feature the operation runs is gone or is not a Router Edge.</source>
+        <translation>Операція, яку виконує обробка, зникла або не є Фрезеруванням краю.</translation>
     </message>
     <message>
         <source>The finish feedrate must be more than zero.</source>
@@ -63250,6 +71228,10 @@ ament_package()
         <translation>Профілю за точками цієї операції більше немає в установі: виберіть іншу геометрію.</translation>
     </message>
     <message>
+        <source>The operation&apos;s tool is not the router bit its Router Edge cuts with: choose a router bit of the same profile and sizes.</source>
+        <translation>Інструмент операції не є фрезою, якою ріже її Фрезерування краю: виберіть фрезу з тим самим профілем і розмірами.</translation>
+    </message>
+    <message>
         <source>The pierce delay must be from 0 to 60 seconds.</source>
         <translation>Затримка пробиття має бути від 0 до 60 секунд.</translation>
     </message>
@@ -63270,12 +71252,20 @@ ament_package()
         <translation>Кількість точок у профілі за точками %1 перевищує %2.</translation>
     </message>
     <message>
+        <source>The saved designs&apos; Tear slot is no longer available for new bend reliefs. Choose Rectangular, Round or Tear (the type slit), which removes no material.</source>
+        <translation>Паз «Розрив» зі збережених моделей більше недоступний для нових розвантажувальних вирізів згину. Виберіть «Прямокутний», «Круглий» або «Розрив» (тип щілина), що не видаляє матеріал.</translation>
+    </message>
+    <message>
         <source>The setup has no bodies to turn: choose a points profile as the operation&apos;s geometry.</source>
         <translation>В установі немає тіл для точіння: виберіть профіль за точками як геометрію операції.</translation>
     </message>
     <message>
         <source>The setup has no bodies to turn: give the bar&apos;s diameter and length to turn points profiles without a model.</source>
         <translation>В установі немає тіл для точіння: задайте діаметр і довжину прутка, щоб обточувати профілі за точками без моделі.</translation>
+    </message>
+    <message>
+        <source>The setup&apos;s machine has no router bit like the one the Router Edge cuts with: add it to the machine&apos;s tool library.</source>
+        <translation>Верстат установу не має такої фрези, якою ріже Фрезерування краю: додайте її до бібліотеки інструментів верстата.</translation>
     </message>
     <message>
         <source>The sub-spindle takes a part over only in a setup with bodies to turn.</source>
@@ -63346,6 +71336,22 @@ ament_package()
         <translation>Це тіло перестає бути листовим металом: результат витягування неможливо інтерпретувати як матеріал листа. Додайте матеріал до листа командою «Грань» чи «Подовжити» або приєднайте його на всю товщину листа в площині плоскої грані.</translation>
     </message>
     <message>
+        <source>This component is made for another grid system than the grid it is placed on.</source>
+        <translation>Цей компонент зроблено для іншої системи сітки, ніж сітка, на яку його розміщено.</translation>
+    </message>
+    <message>
+        <source>This saved Tear bend relief cuts a rectangular slot. Choose Rectangular, Round or Tear to replace it.</source>
+        <translation>Цей збережений розвантажувальний виріз згину типу «Розрив» вирізає прямокутний паз. Виберіть «Прямокутний», «Круглий» або «Розрив», щоб замінити його.</translation>
+    </message>
+    <message>
+        <source>Three Distances needs one distance for each of the vertex&apos;s three edges</source>
+        <translation>Для трьох відстаней потрібна одна відстань для кожного з трьох ребер вершини</translation>
+    </message>
+    <message>
+        <source>Tool %1 is a shaped router bit, which only Router Edge milling cuts with.</source>
+        <translation>%1 є фасонною фрезою, якою ріже лише обробка «Фрезерування краю».</translation>
+    </message>
+    <message>
         <source>Trace Image into %1</source>
         <translation>Трасувати зображення в %1</translation>
     </message>
@@ -63382,12 +71388,16 @@ ament_package()
         <translation>`parts` вибирає деталі пов’язаного файлу моделі; одна деталь бібліотечної моделі з кількох деталей — це `library.part`</translation>
     </message>
     <message>
-        <source>a %1 has no pressure angle: the pins shape the teeth</source>
-        <translation>%1 не має кута тиску: форму зубців задають цівки</translation>
+        <source>a %1 frame has no system (a grid&apos;s)</source>
+        <translation>система координат %1 не має системи (сітки)</translation>
     </message>
     <message>
-        <source>a %1 has no tip to slide along its edge: a datum label&apos;s triangle, a feature control frame&apos;s arrow and a note&apos;s or a balloon&apos;s arrow slide</source>
-        <translation>%1 не має вістря, яке можна пересувати вздовж ребра: пересуваються трикутник позначення бази, стрілка рамки геометричного допуску та стрілка примітки або номера позиції</translation>
+        <source>a %1 frame has no systems (a foot&apos;s)</source>
+        <translation>система координат %1 не має систем (ніжки)</translation>
+    </message>
+    <message>
+        <source>a %1 has no pressure angle: the pins shape the teeth</source>
+        <translation>%1 не має кута тиску: форму зубців задають цівки</translation>
     </message>
     <message>
         <source>a %1 spline needs %2</source>
@@ -63404,6 +71414,10 @@ ament_package()
     <message>
         <source>a 3D sketch cannot be pasted as a new sketch: only a planar sketch can</source>
         <translation>3D-ескіз не можна вставити як новий ескіз: це можна лише з плоским ескізом</translation>
+    </message>
+    <message>
+        <source>a 3D sketch, which lies on no plane</source>
+        <translation>3D-ескіз, що не лежить в жодній площині</translation>
     </message>
     <message>
         <source>a CMYK JPEG image cannot be traced</source>
@@ -63458,6 +71472,58 @@ ament_package()
         <translation>тілу, яке це посилання бере цілим, не потрібні ще й вибрані грані чи ребра</translation>
     </message>
     <message>
+        <source>a boundary curve is sketch curves, a body&apos;s edges, a feature&apos;s curve or a point, one of them</source>
+        <translation>гранична крива — це криві ескізу, ребра тіла, крива операції або точка, щось одне з цього</translation>
+    </message>
+    <message>
+        <source>a cabinet has at most %1 drawers</source>
+        <translation>максимальна кількість шухляд у шафі: %1</translation>
+    </message>
+    <message>
+        <source>a cabinet has doors or drawers in front, not both</source>
+        <translation>шафа має спереду дверцята або шухляди, а не те й інше</translation>
+    </message>
+    <message>
+        <source>a cabinet without doors or drawers does not use the field door_gap</source>
+        <translation>шафа без дверцят і шухляд не використовує поле door_gap</translation>
+    </message>
+    <message>
+        <source>a cabinet without drawers does not use the field slide_clearance</source>
+        <translation>шафа без шухляд не використовує поле slide_clearance</translation>
+    </message>
+    <message>
+        <source>a cabinet&apos;s drawers fill it: it has no shelves</source>
+        <translation>шухляди заповнюють шафу: полиць у ній немає</translation>
+    </message>
+    <message>
+        <source>a chamfer has either `edges`, `size` and `flip`, `sets` or `vertices`</source>
+        <translation>фаска має або `edges`, `size` і `flip`, або `sets`, або `vertices`</translation>
+    </message>
+    <message>
+        <source>a chamfer has either edge sets or vertices, not both</source>
+        <translation>фаска має або набори ребер, або вершини, не обидва разом</translation>
+    </message>
+    <message>
+        <source>a chamfer keeps its type: an edit cannot make the %1 chamfer %2 a %3 chamfer</source>
+        <translation>фаска зберігає свій тип: редагування не може зробити фаску %1 %2 фаскою %3</translation>
+    </message>
+    <message>
+        <source>a closed fit has no ends to keep directions at</source>
+        <translation>замкнена апроксимація не має кінців, де зберігати напрями</translation>
+    </message>
+    <message>
+        <source>a closed loop has no ends to give end conditions to</source>
+        <translation>замкнений контур не має кінців, яким можна задати кінцеві умови</translation>
+    </message>
+    <message>
+        <source>a closed path of lines converts only when it is three lines or more</source>
+        <translation>замкнений шлях із відрізків перетворюється лише за трьох чи більше відрізків</translation>
+    </message>
+    <message>
+        <source>a component&apos;s origin datum that is not an axis</source>
+        <translation>базова точка початку компонента, що не є віссю</translation>
+    </message>
+    <message>
         <source>a constraint lost its geometry with the edit of the block</source>
         <translation>після редагування блока обмеження втратило свою геометрію</translation>
     </message>
@@ -63468,6 +71534,26 @@ ament_package()
     <message>
         <source>a constraint or dimension of the block left out: a turned instance has no horizontal or vertical of its block</source>
         <translation>пропущено обмеження або розмір блока: повернутий екземпляр не має горизонтальних і вертикальних обмежень свого блока</translation>
+    </message>
+    <message>
+        <source>a construction point</source>
+        <translation>допоміжна точка</translation>
+    </message>
+    <message>
+        <source>a construction point is a point: it takes no &quot;at&quot;</source>
+        <translation>допоміжна точка є точкою: вона не приймає &quot;at&quot;</translation>
+    </message>
+    <message>
+        <source>a copy of the sketch keeps no distance to a face or plane</source>
+        <translation>копія ескізу не зберігає відстань до грані чи площини</translation>
+    </message>
+    <message>
+        <source>a corner is listed twice in the setbacks</source>
+        <translation>кут указано двічі у відступах</translation>
+    </message>
+    <message>
+        <source>a corner&apos;s setback must be greater than zero, got %1</source>
+        <translation>відступ кута має бути більшим за нуль, отримано %1</translation>
     </message>
     <message>
         <source>a curved face develops at the neutral surface of the rules&apos; K-factor; these rules give fold allowances by a bend table or an equation, which do not apply to rolled material: use a K-factor</source>
@@ -63506,16 +71592,36 @@ ament_package()
         <translation>радіус згину вдавлення має бути більшим за нуль</translation>
     </message>
     <message>
+        <source>a distance to a face or plane needs a point of the sketch</source>
+        <translation>відстань до грані чи площини потребує точки ескізу</translation>
+    </message>
+    <message>
+        <source>a distance to a face or plane needs a point of the sketch and the face or plane</source>
+        <translation>відстань до грані чи площини потребує точки ескізу та грані чи площини</translation>
+    </message>
+    <message>
+        <source>a face beside face is cone-shaped (a countersink): a sheet&apos;s edges and holes are cut square to its faces</source>
+        <translation>грань поруч із гранню конічна (зенківка): краї й отвори листа вирізають перпендикулярно до його граней</translation>
+    </message>
+    <message>
+        <source>a face beside face is cut %1 degrees off square to it: a sheet&apos;s edges, holes and rounded corners are cut square to its faces</source>
+        <translation>грань поруч із гранню відхилена на %1 градусів від перпендикуляра до неї: краї, отвори та округлені кути листа вирізають перпендикулярно до його граней</translation>
+    </message>
+    <message>
         <source>a face named %1 that is no face name</source>
         <translation>грань з назвою %1, яка не є назвою грані</translation>
     </message>
     <message>
-        <source>a face the features made has a name of another feature (%1)</source>
-        <translation>грань, створена операціями, має назву іншої операції (%1)</translation>
+        <source>a face of the body beside one of its flat faces is cone-shaped (a countersink): a sheet&apos;s edges and holes are cut square to its faces, so the body is no such sheet there</source>
+        <translation>грань тіла поруч з однією з його плоских граней конічна (зенківка): краї й отвори листа вирізають перпендикулярно до його граней, тому тіло там не є таким листом</translation>
     </message>
     <message>
-        <source>a face the features made is split (%1)</source>
-        <translation>грань, створену операціями, розділено (%1)</translation>
+        <source>a face of the body beside one of its flat faces is cut %1 degrees off square to it: a sheet&apos;s edges, holes and rounded corners are cut square to its faces, so the body is no such sheet there</source>
+        <translation>грань тіла поруч з однією з його плоских граней відхилена на %1 градусів від перпендикуляра до неї: краї, отвори та округлені кути листа вирізають перпендикулярно до його граней, тому тіло там не є таким листом</translation>
+    </message>
+    <message>
+        <source>a face the features made has a name of another feature (%1)</source>
+        <translation>грань, створена операціями, має назву іншої операції (%1)</translation>
     </message>
     <message>
         <source>a face: its edges meet inside it at or after its line across %1 of %2 along the strip, not on a rung (every %3th line); split the face where its edges meet</source>
@@ -63538,12 +71644,28 @@ ament_package()
         <translation>отвір з відбортовкою задається діаметром, висотою й ухилом</translation>
     </message>
     <message>
+        <source>a flat face beside a formed bend touches it along no length</source>
+        <translation>плоска грань поруч із формованим згином не має з ним спільної довжини дотику</translation>
+    </message>
+    <message>
+        <source>a flat face beside formed bend %1 touches it along no length</source>
+        <translation>плоска грань поруч із формованим згином %1 не має з ним спільної довжини дотику</translation>
+    </message>
+    <message>
         <source>a fold bent %1° has no bend deduction: the bend table of deductions does not apply to it; give the table as allowances</source>
         <translation>згин на %1° не має віднімання на згин: таблиця віднімань до нього не застосовується; задайте таблицю як припуски</translation>
     </message>
     <message>
         <source>a form&apos;s draft must be at least 0 and less than 90 degrees</source>
         <translation>ухил штампованого елемента має бути щонайменше 0 і менше 90 градусів</translation>
+    </message>
+    <message>
+        <source>a formed bend does not turn between its flat faces by an angle of more than 0 and at most 180 degrees about its axis</source>
+        <translation>формований згин не повертає між своїми плоскими гранями на кут, більший за 0 і не більший за 180 градусів навколо своєї осі</translation>
+    </message>
+    <message>
+        <source>a formed bend is not the strip between the edges of its flat faces: a cylindrical face of it covers %1 mm², the strip %2 mm²; a hole or a cut-out in the bend, or ends not cut square across the sheet, keep it from developing exactly</source>
+        <translation>формований згин не є смугою між ребрами його плоских граней: його циліндрична грань займає %1 mm², смуга %2 mm²; отвір чи виріз у згині або кінці, зрізані не перпендикулярно до листа, не дають розгорнути його точно</translation>
     </message>
     <message>
         <source>a gear with lantern teeth meshes only with a lantern gear</source>
@@ -63666,12 +71788,24 @@ ament_package()
         <translation>грані частини не прочитано</translation>
     </message>
     <message>
+        <source>a plane square to a curve that is not a straight line, which this import does not resolve</source>
+        <translation>площина, перпендикулярна до кривої, що не є прямою, яку цей імпорт не розв&apos;язує</translation>
+    </message>
+    <message>
+        <source>a point at the average of points needs two or more points</source>
+        <translation>точка в середньому точок потребує двох або більше точок</translation>
+    </message>
+    <message>
         <source>a point of the punch is listed more than once</source>
         <translation>точку штампування вказано більше одного разу</translation>
     </message>
     <message>
         <source>a point of the punch is no longer in its sketch</source>
         <translation>точки штампування більше немає в її ескізі</translation>
+    </message>
+    <message>
+        <source>a point offset from a plane or face takes either at (on a plane or a planar face) or face with near (on any face)</source>
+        <translation>точка зі зсувом від площини або грані приймає або at (на площині чи плоскій грані), або face з near (на будь-якій грані)</translation>
     </message>
     <message>
         <source>a polygon region needs at least three corners</source>
@@ -63682,8 +71816,16 @@ ament_package()
         <translation>відгин за перерізами, сформований гнуттям на пресі, складається з плоских граней і розгортається точно. Розгортка методом триангуляції призначена для формування в матриці</translation>
     </message>
     <message>
+        <source>a preview of several features takes no `fit_faces` or `auto_operation`</source>
+        <translation>попередній перегляд кількох операцій не приймає `fit_faces` або `auto_operation`</translation>
+    </message>
+    <message>
         <source>a profile has no length</source>
         <translation>профіль не має довжини</translation>
+    </message>
+    <message>
+        <source>a profile offset applies to the sketch profiles of a solid extrusion or revolution and to the body face of a solid extrusion, not to thin walls, a surface, a wrapped extrusion or a revolved body face</source>
+        <translation>зміщення профілю застосовується до профілів ескізу суцільного витягування або обертання та до грані тіла суцільного витягування, а не до тонких стінок, поверхні, обгорнутого витягування чи грані тіла обертання</translation>
     </message>
     <message>
         <source>a profile&apos;s curves could not be followed along it</source>
@@ -63730,6 +71872,10 @@ ament_package()
         <translation>прямокутний масив не має радіальних рядів</translation>
     </message>
     <message>
+        <source>a rip along a sketch line takes no edge or offset, and no point; those are a single point rip&apos;s</source>
+        <translation>розріз уздовж лінії ескізу не приймає ребра, зміщення чи точки; вони належать розрізу в одній точці</translation>
+    </message>
+    <message>
         <source>a rounding on faces the pattern does not copy (%1)</source>
         <translation>заокруглення на гранях, які масив не копіює (%1)</translation>
     </message>
@@ -63766,6 +71912,10 @@ ament_package()
         <translation>ширина фланця між вибраними елементами зчитується до його побудови</translation>
     </message>
     <message>
+        <source>a single point rip starts from one point: a picked point or a place on its edge, not both</source>
+        <translation>розріз в одній точці починається з однієї точки: вибраної точки або місця на його ребрі, не обох</translation>
+    </message>
+    <message>
         <source>a sketch on a curved face takes no origin of its own: the face sets it</source>
         <translation>ескіз на криволінійній грані не має власного початку координат: його задає грань</translation>
     </message>
@@ -63778,6 +71928,22 @@ ament_package()
         <translation>тверде тіло, що не належить жодному елементу</translation>
     </message>
     <message>
+        <source>a source is &quot;origin&quot;, {&quot;body&quot;, &quot;vertex&quot;}, {&quot;body&quot;, &quot;edge&quot;}, {&quot;body&quot;, &quot;face&quot;}, {&quot;sketch&quot;, &quot;point&quot; or &quot;curve&quot;}, {&quot;feature&quot;} (an Intersection Curve) or {&quot;datum&quot;} (a construction point), with &quot;at&quot; (the start, end or middle of a curve) and &quot;link&quot; where they apply</source>
+        <translation>джерело — це &quot;origin&quot;, {&quot;body&quot;, &quot;vertex&quot;}, {&quot;body&quot;, &quot;edge&quot;}, {&quot;body&quot;, &quot;face&quot;}, {&quot;sketch&quot;, &quot;point&quot; або &quot;curve&quot;}, {&quot;feature&quot;} (крива перетину) або {&quot;datum&quot;} (допоміжна точка), з &quot;at&quot; (початок, кінець або середина кривої) і &quot;link&quot;, де вони застосовні</translation>
+    </message>
+    <message>
+        <source>a system&apos;s name has at most %1 characters</source>
+        <translation>назва системи має щонайбільше %1 символів</translation>
+    </message>
+    <message>
+        <source>a system&apos;s name is empty</source>
+        <translation>назва системи порожня</translation>
+    </message>
+    <message>
+        <source>a tangent distance needs a circle or arc and a line, a circle, an arc or a point</source>
+        <translation>дотична відстань потребує кола або дуги та лінії, кола, дуги або точки</translation>
+    </message>
+    <message>
         <source>a two-sided pattern has no third direction</source>
         <translation>двобічний масив не має третього напрямку</translation>
     </message>
@@ -63786,8 +71952,8 @@ ament_package()
         <translation>двобічному масиву потрібен другий напрямок</translation>
     </message>
     <message>
-        <source>a volume of %1 where the copies make %2</source>
-        <translation>об’єм %1, а копії дають %2</translation>
+        <source>a vertex is listed twice in the setbacks</source>
+        <translation>вершину указано двічі у відступах</translation>
     </message>
     <message>
         <source>a weld symbol counts 1 to %1 welds</source>
@@ -63830,6 +71996,10 @@ ament_package()
         <translation>для шліців %1 не вказують %2</translation>
     </message>
     <message>
+        <source>an ISO 7-1 thread cannot be modeled straight: MitCad cuts it tapered; make it cosmetic or tapered</source>
+        <translation>різьбу ISO 7-1 не можна змоделювати прямою: MitCad нарізає її конічною; зробіть її умовною або конічною</translation>
+    </message>
+    <message>
         <source>an area of %1 where the copies make %2</source>
         <translation>площа %1, а копії дають %2</translation>
     </message>
@@ -63850,6 +72020,10 @@ ament_package()
         <translation>еліпс може бути дотичним лише до кола або дуги</translation>
     </message>
     <message>
+        <source>an extrusion of a body face has no surface, curves or wrap</source>
+        <translation>витягування грані тіла не має поверхні, кривих чи обгортання</translation>
+    </message>
+    <message>
         <source>an image of the format %1 cannot be traced</source>
         <translation>зображення формату %1 не можна трасувати</translation>
     </message>
@@ -63866,6 +72040,14 @@ ament_package()
         <translation>перетин</translation>
     </message>
     <message>
+        <source>an offset curve needs a face of a body to measure along</source>
+        <translation>зміщеній кривій потрібна грань тіла, уздовж якої вимірювати</translation>
+    </message>
+    <message>
+        <source>an origin axis that is not one</source>
+        <translation>вісь початку, що нею не є</translation>
+    </message>
+    <message>
         <source>another feature changes bodies between them</source>
         <translation>інша операція між ними змінює тіла</translation>
     </message>
@@ -63876,6 +72058,10 @@ ament_package()
     <message>
         <source>back weld</source>
         <translation>підварювальний шов</translation>
+    </message>
+    <message>
+        <source>bend_relief.type: the rule&apos;s bend relief shape is not decoded</source>
+        <translation>bend_relief.type: форма розвантажувального вирізу згину в правилі не розшифрована</translation>
     </message>
     <message>
         <source>bevel butt</source>
@@ -63890,8 +72076,32 @@ ament_package()
         <translation>блок %1 не можна видалити: він має екземпляр. Спочатку розкладіть або видаліть його</translation>
     </message>
     <message>
+        <source>both inputs are planes, which meet in a straight line: cut faces or bodies with the plane, or make a construction axis where two planes meet</source>
+        <translation>обидва входи є площинами, що перетинаються по прямій: розріжте грані або тіла площиною або створіть допоміжну вісь там, де перетинаються дві площини</translation>
+    </message>
+    <message>
+        <source>construction point %1</source>
+        <translation>допоміжна точка %1</translation>
+    </message>
+    <message>
         <source>copies of edges</source>
         <translation>копії ребер</translation>
+    </message>
+    <message>
+        <source>corner_relief.type: the rule&apos;s %1 corner has no MitCad relief type</source>
+        <translation>corner_relief.type: кут %1 правила не має типу розвантажувального вирізу MitCad</translation>
+    </message>
+    <message>
+        <source>corner_relief.type: the rule&apos;s shape is not decoded</source>
+        <translation>corner_relief.type: форма правила не розшифрована</translation>
+    </message>
+    <message>
+        <source>curve on face: %1</source>
+        <translation>крива на грані: %1</translation>
+    </message>
+    <message>
+        <source>curves on faces</source>
+        <translation>криві на гранях</translation>
     </message>
     <message>
         <source>duration is 0 minutes</source>
@@ -63900,6 +72110,10 @@ ament_package()
     <message>
         <source>each body this reference lists needs the whole body, or faces or edges of it, selected</source>
         <translation>для кожного тіла цього посилання треба вибрати ціле тіло або його грані чи ребра</translation>
+    </message>
+    <message>
+        <source>edge %1 names several edges; name one with #k</source>
+        <translation>ребро %1 називає кілька ребер; назвіть одне через #k</translation>
     </message>
     <message>
         <source>edges in %1 planes, each a surface extrusion along the direction</source>
@@ -63918,6 +72132,22 @@ ament_package()
         <translation>контур виготовлення</translation>
     </message>
     <message>
+        <source>face %1 beside face %2 is cone-shaped (a countersink): a sheet&apos;s edges and holes are cut square to its faces</source>
+        <translation>грань %1 поруч із гранню %2 конічна (зенківка): краї й отвори листа вирізають перпендикулярно до його граней</translation>
+    </message>
+    <message>
+        <source>face %1 beside face %2 is cut %3 degrees off square to it: a sheet&apos;s edges, holes and rounded corners are cut square to its faces</source>
+        <translation>грань %1 поруч із гранню %2 відхилена на %3 градусів від перпендикуляра до неї: краї, отвори та округлені кути листа вирізають перпендикулярно до його граней</translation>
+    </message>
+    <message>
+        <source>face %1 has no boundary edges to follow</source>
+        <translation>грань %1 не має межових ребер, уздовж яких можна йти</translation>
+    </message>
+    <message>
+        <source>face %1 is not planar: Thin Extrude follows a planar face</source>
+        <translation>грань %1 не плоска: Тонкостінне витягування йде вздовж плоскої грані</translation>
+    </message>
+    <message>
         <source>face %1: its edges meet inside it at or after its line across %2 of %3 along the strip, not on a rung (every %4th line); split the face where its edges meet</source>
         <translation>грань %1: її ребра сходяться всередині неї на поперечній лінії %2 з %3 уздовж смуги або далі, а не на поперечині (кожна %4-та лінія); розділіть грань там, де сходяться її ребра</translation>
     </message>
@@ -63926,12 +72156,28 @@ ament_package()
         <translation>грані переміщуються до тіла, а не крізь нього</translation>
     </message>
     <message>
+        <source>faces or planes on several sides of the point lie at the dimension&apos;s distance from it</source>
+        <translation>грані чи площини з кількох боків від точки лежать на відстані розміру від неї</translation>
+    </message>
+    <message>
         <source>field weld</source>
         <translation>монтажний шов</translation>
     </message>
     <message>
         <source>flare bevel</source>
         <translation>стиковий шов з однією заокругленою крайкою</translation>
+    </message>
+    <message>
+        <source>formed bend %1 does not turn between its flat faces by an angle of more than 0 and at most 180 degrees about its axis</source>
+        <translation>формований згин %1 не повертає між своїми плоскими гранями на кут, більший за 0 і не більший за 180 градусів навколо своєї осі</translation>
+    </message>
+    <message>
+        <source>formed bend %1: a cylindrical face covers %2 mm², the strip between the edges of its flat faces %3 mm²: a hole or a cut-out in the bend, or ends not cut square across the sheet</source>
+        <translation>формований згин %1: циліндрична грань займає %2 mm², смуга між ребрами його плоских граней %3 mm²: отвір чи виріз у згині або кінці, зрізані не перпендикулярно до листа</translation>
+    </message>
+    <message>
+        <source>formed bend %1: cylindrical face %2 covers %3 mm², the strip between the edges of its flat faces %4 mm²: a hole or a cut-out in the bend, or ends not cut square across the sheet</source>
+        <translation>формований згин %1: циліндрична грань %2 займає %3 mm², смуга між ребрами його плоских граней %4 mm²: отвір чи виріз у згині або кінці, зрізані не перпендикулярно до листа</translation>
     </message>
     <message>
         <source>free curves</source>
@@ -64026,6 +72272,10 @@ ament_package()
         <translation>задайте одну ціль вирівнювання хмари точок: `body` або `target_cloud`</translation>
     </message>
     <message>
+        <source>glued joins</source>
+        <translation>приклеєні з’єднання</translation>
+    </message>
+    <message>
         <source>guide curves are for a boundary loop; a network runs through its curves</source>
         <translation>напрямні криві використовуються з граничним контуром. Поверхня за сіткою кривих проходить через свої криві</translation>
     </message>
@@ -64072,6 +72322,18 @@ ament_package()
     <message>
         <source>it changes the sheet other than by holes and cuts through its thickness from the front</source>
         <translation>операція змінює лист не лише отворами й вирізами наскрізь із лицьового боку</translation>
+    </message>
+    <message>
+        <source>it is a tap without its pitch</source>
+        <translation>це мітчик без кроку</translation>
+    </message>
+    <message>
+        <source>it is a tapered mill with a corner radius, which MitCad does not have</source>
+        <translation>це конічна фреза із заокругленим кутом, яких у MitCad немає</translation>
+    </message>
+    <message>
+        <source>it is a tapered mill without its flute length</source>
+        <translation>це конічна фреза без довжини різальної частини</translation>
     </message>
     <message>
         <source>it parts the lofted flange&apos;s sheet in pieces: its sheet stays one piece</source>
@@ -64156,6 +72418,10 @@ ament_package()
     <message>
         <source>its joint to the assembly</source>
         <translation>його з’єднання зі складанням</translation>
+    </message>
+    <message>
+        <source>its length is not whole</source>
+        <translation>її довжина не є цілою</translation>
     </message>
     <message>
         <source>its margin is left out: the file keeps one only with whole cells, not %1</source>
@@ -64358,6 +72624,14 @@ ament_package()
         <translation>немає прохідного отвору для гвинта розміру %1. Доступні метричні розміри: %2; дюймові розміри: %3</translation>
     </message>
     <message>
+        <source>no copy of the corners %1 cuts off is on a body</source>
+        <translation>жодна копія вершин, які зрізає %1, не лежить на тілі</translation>
+    </message>
+    <message>
+        <source>no copy of the corners cuts off is on a body</source>
+        <translation>жодна копія зрізаних вершин не лежить на тілі</translation>
+    </message>
+    <message>
         <source>no copy of the faces %1 drafts is on a body</source>
         <translation>жодна копія граней, на які %1 наносить ухил, не лежить на тілі</translation>
     </message>
@@ -64426,6 +72700,10 @@ ament_package()
         <translation>жодна частина не лежить перед площиною</translation>
     </message>
     <message>
+        <source>no planar face or construction plane square to the sketch&apos;s plane lies at the dimension&apos;s distance</source>
+        <translation>на відстані розміру немає плоскої грані чи допоміжної площини, перпендикулярної до площини ескізу</translation>
+    </message>
+    <message>
         <source>no sketch of a cap came out</source>
         <translation>ескіз жодного торця не вийшов</translation>
     </message>
@@ -64436,6 +72714,10 @@ ament_package()
     <message>
         <source>no tool feature</source>
         <translation>немає операції-інструмента</translation>
+    </message>
+    <message>
+        <source>no tool of the copies to glue (%1)</source>
+        <translation>немає інструмента копій для приклеювання (%1)</translation>
     </message>
     <message>
         <source>no vertex of the mesh is free to move: each lies on a rim, a sharp corner or outside the region</source>
@@ -64450,6 +72732,10 @@ ament_package()
         <translation>жодної частини з попереднього вибору (%1) не залишилося. Виберіть частини, які потрібно зберегти</translation>
     </message>
     <message>
+        <source>not a picture of MitCad Cloud</source>
+        <translation>не зображення з MitCad Cloud</translation>
+    </message>
+    <message>
         <source>not a solid extrusion</source>
         <translation>не витягування твердого тіла</translation>
     </message>
@@ -64458,12 +72744,24 @@ ament_package()
         <translation>не є аналізом поверхні</translation>
     </message>
     <message>
+        <source>not a tool library: %1</source>
+        <translation>не бібліотека інструментів: %1</translation>
+    </message>
+    <message>
+        <source>not a tool library: its format is %1</source>
+        <translation>не бібліотека інструментів: її формат — %1</translation>
+    </message>
+    <message>
         <source>not from the profile plane</source>
         <translation>не від площини профілю</translation>
     </message>
     <message>
         <source>not one side</source>
         <translation>не в один бік</translation>
+    </message>
+    <message>
+        <source>not read</source>
+        <translation>не прочитано</translation>
     </message>
     <message>
         <source>nothing is selected: select bodies, faces or edges</source>
@@ -64476,6 +72774,10 @@ ament_package()
     <message>
         <source>nothing to align: pick point pairs, start by the shape, or use the best fit</source>
         <translation>немає даних для вирівнювання. Виберіть пари точок, почніть зіставлення з форми або скористайтеся «Найкраще суміщення»</translation>
+    </message>
+    <message>
+        <source>nothing to mirror</source>
+        <translation>нічого віддзеркалювати</translation>
     </message>
     <message>
         <source>nothing to scale: the sketch&apos;s origin point and axes stay where they are</source>
@@ -64492,6 +72794,14 @@ ament_package()
     <message>
         <source>of another shape</source>
         <translation>іншої форми</translation>
+    </message>
+    <message>
+        <source>offset curve: %1</source>
+        <translation>зміщена крива: %1</translation>
+    </message>
+    <message>
+        <source>offset curves on faces</source>
+        <translation>зміщені криві на гранях</translation>
     </message>
     <message>
         <source>on a flat with the Y axis</source>
@@ -64516,6 +72826,10 @@ ament_package()
     <message>
         <source>on the face with the Y axis</source>
         <translation>на торці з віссю Y</translation>
+    </message>
+    <message>
+        <source>one flange on all its edges, mitred where they meet; corner relief: %1</source>
+        <translation>один фланець на всіх його ребрах, зрізаний на вус там, де вони зустрічаються; кутовий розвантажувальний виріз: %1</translation>
     </message>
     <message>
         <source>one helix</source>
@@ -64548,10 +72862,6 @@ ament_package()
     <message>
         <source>only a helix is a helix curve</source>
         <translation>гвинтовою кривою може бути лише гвинтова лінія</translation>
-    </message>
-    <message>
-        <source>only a linked design takes chosen parts; a copy takes the whole design</source>
-        <translation>вибрати окремі деталі можна лише для зв’язаної моделі, а копія містить усю модель</translation>
     </message>
     <message>
         <source>only a linked insert takes one part of a library design of several parts; a copy takes the whole design</source>
@@ -64600,6 +72910,10 @@ ament_package()
     <message>
         <source>only curves of the face&apos;s outline that the sketch got when it was made can be chosen to bound profiles</source>
         <translation>межі профілів можна задавати лише тими кривими контуру грані, які ескіз отримав під час створення</translation>
+    </message>
+    <message>
+        <source>only edges, faces and vertices of the assembly&apos;s bodies can be linked to the assembly; project this geometry with Link to Assembly off</source>
+        <translation>зі складанням можна пов’язати лише ребра, грані й вершини тіл складання; спроєктуйте цю геометрію з вимкненим «Пов’язати зі складанням»</translation>
     </message>
     <message>
         <source>only fillets, chamfers, threads and drafts are repeated on copies</source>
@@ -64782,6 +73096,10 @@ ament_package()
         <translation>правий напрямок</translation>
     </message>
     <message>
+        <source>rip edge %1 lies where no two walls of the sheet meet without a bend between them</source>
+        <translation>ребро розрізу %1 лежить там, де жодні дві стінки листа не сходяться без згину між ними</translation>
+    </message>
+    <message>
         <source>saving over this design drops the field %1 that a newer MitCad wrote and this MitCad did not read</source>
         <translation>під час перезаписування цієї моделі буде вилучено поле %1, записане новішою версією MitCad, яке ця версія MitCad не прочитала</translation>
     </message>
@@ -64804,6 +73122,14 @@ ament_package()
     <message>
         <source>selection_sets[%1]: the name is empty</source>
         <translation>selection_sets[%1]: назва порожня</translation>
+    </message>
+    <message>
+        <source>setback distances of chamfer corners</source>
+        <translation>відстані відступу кутів фасок</translation>
+    </message>
+    <message>
+        <source>setback distances of fillet corners</source>
+        <translation>відстані відступу кутів заокруглень</translation>
     </message>
     <message>
         <source>several features are named %1: give its uid</source>
@@ -64908,6 +73234,14 @@ ament_package()
     <message>
         <source>t%1 runs along %2: scale the curve with it</source>
         <translation>текст t%1 проходить уздовж %2. Масштабуйте криву разом із текстом</translation>
+    </message>
+    <message>
+        <source>tap left hand</source>
+        <translation>мітчик лівий</translation>
+    </message>
+    <message>
+        <source>tap right hand</source>
+        <translation>мітчик правий</translation>
     </message>
     <message>
         <source>teeth must be from %1 to %2, not %3</source>
@@ -65122,6 +73456,10 @@ ament_package()
         <translation>складання навколо %1 у %2</translation>
     </message>
     <message>
+        <source>the axis is square to the plane, so no plane at an angle from it goes through the axis</source>
+        <translation>вісь перпендикулярна до площини, тому жодна площина під кутом до неї не проходить через вісь</translation>
+    </message>
+    <message>
         <source>the axis picks no free edge</source>
         <translation>вісь не вибирає вільного ребра</translation>
     </message>
@@ -65136,6 +73474,10 @@ ament_package()
     <message>
         <source>the backlash must not be negative</source>
         <translation>бічний зазор не може бути від’ємним</translation>
+    </message>
+    <message>
+        <source>the base of a point offset from a plane is a point on a plane or a planar face</source>
+        <translation>основа точки зі зсувом від площини — це точка на площині або плоскій грані</translation>
     </message>
     <message>
         <source>the base point must be finite, got %1</source>
@@ -65286,6 +73628,18 @@ ament_package()
         <translation>тіло не належить до моделі</translation>
     </message>
     <message>
+        <source>the body is not a plate of even thickness behind a face outside the items and countersinks the conversion takes</source>
+        <translation>тіло не є пластиною однакової товщини за гранню поза елементами та конічними зенківками, які враховує перетворення</translation>
+    </message>
+    <message>
+        <source>the body is not a plate of even thickness behind face %1 outside the items and countersinks the conversion takes</source>
+        <translation>тіло не є пластиною однакової товщини за гранню %1 поза елементами та конічними зенківками, які враховує перетворення</translation>
+    </message>
+    <message>
+        <source>the body is not a plate of even thickness behind the face, besides the items set aside and the countersunk holes: the sheet of that face differs from it elsewhere</source>
+        <translation>тіло не є пластиною однакової товщини за гранню, окрім виокремлених елементів та отворів із конічною зенківкою: лист цієї грані в іншому місці відрізняється від неї</translation>
+    </message>
+    <message>
         <source>the body is not a plate of its rules&apos; thickness %1 mm behind faces %2 (volume %3 mm³, the faces&apos; area times the thickness %4 mm³)</source>
         <translation>тіло не є листом завтовшки %1 mm за правилом позаду граней %2 (об’єм %3 mm³, добуток площі граней на товщину %4 mm³)</translation>
     </message>
@@ -65296,6 +73650,18 @@ ament_package()
     <message>
         <source>the body is not a plate of its rules&apos; thickness %1 mm behind the faces (its volume is %2 mm³, the faces&apos; area times the thickness %3 mm³): pick every face of its front, or split the body first</source>
         <translation>тіло не є листом завтовшки %1 mm за правилом позаду граней (об’єм тіла %2 mm³, добуток площі граней на товщину %3 mm³). Виберіть усі лицьові грані або спочатку розділіть тіло</translation>
+    </message>
+    <message>
+        <source>the body is not a sheet of even thickness across its formed bends, besides the walls ripped where they meet, the items set aside and the countersunk holes: faces or walls elsewhere that are not normal to the sheet keep it from converting</source>
+        <translation>тіло не є листом однакової товщини через сформовані згини, окрім стінок, розрізаних там, де вони сходяться, виокремлених елементів та отворів із конічною зенківкою: грані або стінки в інших місцях, не перпендикулярні до листа, не дають виконати перетворення</translation>
+    </message>
+    <message>
+        <source>the body is not a sheet of even thickness behind a face across its formed bends outside the rips, items and countersinks the conversion takes (the sheet %1 mm³, the body %2 mm³)</source>
+        <translation>тіло не є листом однакової товщини за гранню через сформовані згини поза розрізами, елементами та конічними зенківками, які враховує перетворення (лист %1 мм³, тіло %2 мм³)</translation>
+    </message>
+    <message>
+        <source>the body is not a sheet of even thickness behind face %1 across its formed bends outside the rips, items and countersinks the conversion takes (the sheet %2 mm³, the body %3 mm³)</source>
+        <translation>тіло не є листом однакової товщини за гранню %1 через сформовані згини поза розрізами, елементами та конічними зенківками, які враховує перетворення (лист %2 мм³, тіло %3 мм³)</translation>
     </message>
     <message>
         <source>the body of a face could not be split into its %1 segments at the planes of its %2 mitre joints (%3 pieces)</source>
@@ -65320,6 +73686,14 @@ ament_package()
     <message>
         <source>the body of the blend&apos;s second end has no result: it was suppressed, removed or failed</source>
         <translation>тіло другого кінця спряження не має результату: його пригнічено, вилучено або воно не побудувалося</translation>
+    </message>
+    <message>
+        <source>the body of the line is gone</source>
+        <translation>тіла лінії більше немає</translation>
+    </message>
+    <message>
+        <source>the body of the path is gone</source>
+        <translation>тіла шляху більше немає</translation>
     </message>
     <message>
         <source>the body picked as the object has no flat face parallel to the faces to move in front of them; pick one of its faces, a vertex or a plane instead</source>
@@ -65414,6 +73788,10 @@ ament_package()
         <translation>фаска (%1 mm) менша за радіус заокруглення кутів (%2 mm). Задайте принаймні %3 mm</translation>
     </message>
     <message>
+        <source>the chamfer sets no corner back: listed setbacks need the Blend corner type</source>
+        <translation>фаска не відсуває жодного кута: вказані відступи потребують типу кута Спряження</translation>
+    </message>
+    <message>
         <source>the chord tolerance must be positive, got %1</source>
         <translation>допуск хорди має бути додатним, отримано %1</translation>
     </message>
@@ -65506,12 +73884,24 @@ ament_package()
         <translation>копія в елементі %1 наближається до іншого тіла</translation>
     </message>
     <message>
+        <source>the copy at element %1 has no face %2 of area %3 (the copy&apos;s faces of that area: %4; the result&apos;s new faces of it: %5; the features&apos; faces of it: %6; the result&apos;s faces of these names: %7)</source>
+        <translation>копія в елементі %1 не має грані %2 з площею %3 (грані копії такої площі: %4; нові грані результату такої площі: %5; грані операцій такої площі: %6; грані результату з цими іменами: %7)</translation>
+    </message>
+    <message>
+        <source>the copy at element %1 has no face of area %2 (the copy&apos;s faces of that area: %3; the result&apos;s new faces of it: %4; the features&apos; faces of it: %5; the result&apos;s faces of these names: %6)</source>
+        <translation>копія в елементі %1 не має грані з площею %2 (грані копії такої площі: %3; нові грані результату такої площі: %4; грані операцій такої площі: %5; грані результату з цими іменами: %6)</translation>
+    </message>
+    <message>
         <source>the copy at element %1 is off the body</source>
         <translation>копія в елементі %1 розташована поза тілом</translation>
     </message>
     <message>
         <source>the copy of %1 at element %2 has no place</source>
         <translation>копія %1 в елементі %2 не має місця</translation>
+    </message>
+    <message>
+        <source>the copy of %1 at element %2 is lost</source>
+        <translation>копію %1 в елементі %2 втрачено</translation>
     </message>
     <message>
         <source>the copy of the sketch cannot be added: %1</source>
@@ -65566,14 +73956,6 @@ ament_package()
         <translation>після обрізання не залишилося точок</translation>
     </message>
     <message>
-        <source>the crossings of a curve are all at one place</source>
-        <translation>усі перетини кривої припадають на одну точку</translation>
-    </message>
-    <message>
-        <source>the crossings of c%1 are all at one place</source>
-        <translation>усі перетини c%1 припадають на одну точку</translation>
-    </message>
-    <message>
         <source>the curvature of faces</source>
         <translation>кривина граней</translation>
     </message>
@@ -65586,6 +73968,10 @@ ament_package()
         <translation>крива вже закінчується там</translation>
     </message>
     <message>
+        <source>the curve crosses or touches itself: a sweep or pipe along it, or a loft through it, would cross itself there and is refused</source>
+        <translation>крива перетинає саму себе або торкається себе: протягування чи труба вздовж неї або перехід за перерізами через неї там перетнули б самі себе, тому їх відхилено</translation>
+    </message>
+    <message>
         <source>the curve has no direction at its end to blend from</source>
         <translation>за кінцем кривої не можна визначити напрямок для спряження</translation>
     </message>
@@ -65594,8 +73980,12 @@ ament_package()
         <translation>крива належить екземпляру блока й повторює його форму. Спочатку виконайте «Розкласти блок» або скористайтеся командою «Редагувати блок»</translation>
     </message>
     <message>
-        <source>the curves crossing this closed curve meet it at one place only</source>
-        <translation>усі криві, що перетинають цю замкнену криву, сходяться з нею в одній точці</translation>
+        <source>the curve on a face links %1, which none of its ends meets</source>
+        <translation>крива на грані пов&apos;язує %1, якого не зустрічає жоден її кінець</translation>
+    </message>
+    <message>
+        <source>the curve on a face links a body that is not the one of its face or of an edge or a vertex its ends meet</source>
+        <translation>крива на грані пов&apos;язує тіло, яке не є тілом її грані чи ребра або вершини, які зустрічають її кінці</translation>
     </message>
     <message>
         <source>the curves meet only where one of them would shrink to nothing or close on itself</source>
@@ -65818,6 +74208,18 @@ ament_package()
         <translation>чутливість до країв має бути від 0 до 1</translation>
     </message>
     <message>
+        <source>the edge, face or vertex the geometry was projected from is no longer in the assembly</source>
+        <translation>ребра, грані або вершини, з яких спроєктовано геометрію, більше немає у складанні</translation>
+    </message>
+    <message>
+        <source>the edges do not lie in one plane</source>
+        <translation>ребра не лежать в одній площині</translation>
+    </message>
+    <message>
+        <source>the edges lie on one line and in no planar face of the body: no plane for the walls</source>
+        <translation>ребра лежать на одній лінії й у жодній плоскій грані тіла: немає площини для стінок</translation>
+    </message>
+    <message>
         <source>the edit of %1 changes its operation: edit it on its own</source>
         <translation>редагування %1 змінює його операцію. Редагуйте його окремо</translation>
     </message>
@@ -65938,6 +74340,10 @@ ament_package()
         <translation>грань не має осі: %1</translation>
     </message>
     <message>
+        <source>the face has no boundary edges to follow</source>
+        <translation>грань не має межових ребер, уздовж яких можна йти</translation>
+    </message>
+    <message>
         <source>the face has no closed outline to start a Form from</source>
         <translation>грань не має замкненого контуру, потрібного для створення форми</translation>
     </message>
@@ -65968,6 +74374,10 @@ ament_package()
     <message>
         <source>the face has no normal there</source>
         <translation>грань не має нормалі там</translation>
+    </message>
+    <message>
+        <source>the face has no normal where the point is placed</source>
+        <translation>грань не має нормалі там, де розміщено точку</translation>
     </message>
     <message>
         <source>the face is a %1, not a cylinder</source>
@@ -66110,6 +74520,18 @@ ament_package()
         <translation>вісь грані не має напрямку</translation>
     </message>
     <message>
+        <source>the face&apos;s bend</source>
+        <translation>згин грані</translation>
+    </message>
+    <message>
+        <source>the face&apos;s boundary edges do not close</source>
+        <translation>межові ребра грані не замикаються</translation>
+    </message>
+    <message>
+        <source>the face&apos;s boundary edges do not make loops</source>
+        <translation>межові ребра грані не утворюють контурів</translation>
+    </message>
+    <message>
         <source>the face&apos;s center chosen as the sketch&apos;s origin is not found: %1</source>
         <translation>не знайдено центр грані, вибраний як початок координат ескізу: %1</translation>
     </message>
@@ -66146,6 +74568,14 @@ ament_package()
         <translation>діаметр грані визначається кількома розмірами %1</translation>
     </message>
     <message>
+        <source>the face&apos;s edge at the bend does not run along the part of the sheet&apos;s edge the bend joins</source>
+        <translation>ребро грані біля згину не проходить уздовж тієї частини краю листа, до якої приєднується згин</translation>
+    </message>
+    <message>
+        <source>the face&apos;s edge at the bend stops short of an end of the sheet&apos;s edge where the bend starts; draw it to that end, past it, or inside the sheet&apos;s edge</source>
+        <translation>ребро грані біля згину не доходить до кінця краю листа, де починається згин; проведіть його до цього кінця, за нього або всередину краю листа</translation>
+    </message>
+    <message>
         <source>the face&apos;s edges do not enclose any of its surface</source>
         <translation>ребра грані не обмежують жодної ділянки її поверхні</translation>
     </message>
@@ -66164,6 +74594,10 @@ ament_package()
     <message>
         <source>the face&apos;s outline was not projected: %1</source>
         <translation>не вдалося спроєктувати контур грані: %1</translation>
+    </message>
+    <message>
+        <source>the face&apos;s panel at the bend is not in its part</source>
+        <translation>панель грані біля згину не лежить у її частині</translation>
     </message>
     <message>
         <source>the face&apos;s surface has no valid values</source>
@@ -66710,6 +75144,10 @@ ament_package()
         <translation>у файлі немає результату у власному компоненті (зміни стосуються інших компонентів), і там не знайдено жодної його частини</translation>
     </message>
     <message>
+        <source>the file records no placement of it</source>
+        <translation>файл не містить розміщення цього елемента</translation>
+    </message>
+    <message>
         <source>the file starts with %1, not a drawing version</source>
         <translation>файл починається з %1, а не з версії креслення</translation>
     </message>
@@ -66816,6 +75254,10 @@ ament_package()
     <message>
         <source>the fillet radius must be positive, got %1</source>
         <translation>радіус заокруглення має бути додатним, отримано %1</translation>
+    </message>
+    <message>
+        <source>the fillet sets no corner back: listed setbacks need the Setback corner type or a curvature continuous (G2) set</source>
+        <translation>заокруглення не відсуває жодного кута: вказані відступи потребують типу кута Відступ або набору з неперервністю за кривиною (G2)</translation>
     </message>
     <message>
         <source>the fillet&apos;s tangency weight must be between 0.1 and 2, got %1</source>
@@ -68158,6 +76600,10 @@ ament_package()
         <translation>ядро виміряло іншу кількість точок</translation>
     </message>
     <message>
+        <source>the kernel ordered the pieces wrongly</source>
+        <translation>ядро неправильно впорядкувало частини</translation>
+    </message>
+    <message>
         <source>the kernel&apos;s offset</source>
         <translation>зміщення ядра</translation>
     </message>
@@ -68366,14 +76812,6 @@ ament_package()
         <translation>робоча копія бібліотеки не має проєкту</translation>
     </message>
     <message>
-        <source>the license %1 is not one a community index accepts</source>
-        <translation>каталог спільноти не приймає ліцензію %1</translation>
-    </message>
-    <message>
-        <source>the license %1 is not one the index accepts</source>
-        <translation>каталог не приймає ліцензію %1</translation>
-    </message>
-    <message>
         <source>the lid&apos;s tuck must be deeper than 0 and end above the base: at most %1 mm, got %2</source>
         <translation>глибина клапана кришки має бути більшою за 0, а клапан має закінчуватися над основою. Максимум %1 mm, отримано %2</translation>
     </message>
@@ -68468,6 +76906,10 @@ ament_package()
     <message>
         <source>the live events stopped: %1</source>
         <translation>живі події зупинилися: %1</translation>
+    </message>
+    <message>
+        <source>the local section overlaps another of the view</source>
+        <translation>місцевий розріз перекриває інший розріз вигляду</translation>
     </message>
     <message>
         <source>the location curve: %1</source>
@@ -68718,10 +77160,6 @@ ament_package()
         <translation>два розміщення тіла сітки відрізняються</translation>
     </message>
     <message>
-        <source>the mesh cannot be oriented: its triangles do not agree on a side (a one-sided surface)</source>
-        <translation>сітку неможливо орієнтувати: її трикутники не мають узгодженого боку (однобічна поверхня)</translation>
-    </message>
-    <message>
         <source>the mesh container ends in its header</source>
         <translation>дані контейнера сітки обриваються в заголовку</translation>
     </message>
@@ -68860,6 +77298,10 @@ ament_package()
     <message>
         <source>the mesh&apos;s triangles: %1</source>
         <translation>трикутники сітки: %1</translation>
+    </message>
+    <message>
+        <source>the mesh&apos;s vertices: %1</source>
+        <translation>вершини сітки: %1</translation>
     </message>
     <message>
         <source>the message</source>
@@ -69326,6 +77768,10 @@ ament_package()
         <translation>глибина вкладення екземплярів компонентів перевищує %1</translation>
     </message>
     <message>
+        <source>the occurrences in %1 are not where the plane reflects those in %2</source>
+        <translation>екземпляри в %1 розташовані не там, де площина відображає екземпляри в %2</translation>
+    </message>
+    <message>
         <source>the occurrences of one captured position are placed in one component</source>
         <translation>екземпляри компонентів з одного збереженого положення розміщено в одному компоненті</translation>
     </message>
@@ -69336,6 +77782,22 @@ ament_package()
     <message>
         <source>the offset</source>
         <translation>зміщення</translation>
+    </message>
+    <message>
+        <source>the offset curve&apos;s distance is zero: it would lie on its source; give a distance</source>
+        <translation>відстань зміщеної кривої нульова: вона лежала б на своєму джерелі; задайте відстань</translation>
+    </message>
+    <message>
+        <source>the offset curve&apos;s distance must be a finite length, got %1</source>
+        <translation>відстань зміщеної кривої має бути скінченною довжиною, отримано %1</translation>
+    </message>
+    <message>
+        <source>the offset curve&apos;s source has no curves</source>
+        <translation>джерело зміщеної кривої не має кривих</translation>
+    </message>
+    <message>
+        <source>the offset curve&apos;s source: %1</source>
+        <translation>джерело зміщеної кривої: %1</translation>
     </message>
     <message>
         <source>the offset distance is not negative; flip the side instead</source>
@@ -69490,6 +77952,10 @@ ament_package()
         <translation>операцію скасовано</translation>
     </message>
     <message>
+        <source>the order of a split face&apos;s pieces</source>
+        <translation>порядок частин розділеної грані</translation>
+    </message>
+    <message>
         <source>the order of the parameter group %1 leaves out %2: it is not in the group</source>
         <translation>порядок групи параметрів %1 пропускає %2: його немає в групі</translation>
     </message>
@@ -69516,6 +77982,10 @@ ament_package()
     <message>
         <source>the other document has no history, and %1 of its stored bodies have an entity of these names</source>
         <translation>інший документ не містить історії моделювання, а %1 збережених у ньому тіл мають об’єкт із такими іменами</translation>
+    </message>
+    <message>
+        <source>the other document has no history, and %1 of its stored bodies have an entity of these names: their %2 places kept for the occurrence</source>
+        <translation>інший документ не містить історії моделювання, а %1 збережених у ньому тіл мають об’єкт із такими іменами: їхні %2 положень збережено для екземпляра</translation>
     </message>
     <message>
         <source>the other part&apos;s face does not reach under the weld&apos;s toe; a fillet weld needs a corner between the parts</source>
@@ -69882,6 +78352,14 @@ ament_package()
         <translation>траєкторія розгалужується: в одній точці сходяться %1 кривих</translation>
     </message>
     <message>
+        <source>the path crosses or touches itself, so the pipe along it would cross itself there; change the curve&apos;s formulas or range so that it does not</source>
+        <translation>траєкторія перетинає саму себе або торкається себе, тому труба вздовж неї там перетнула б саму себе; змініть формули або діапазон кривої, щоб цього не було</translation>
+    </message>
+    <message>
+        <source>the path crosses or touches itself, so the sweep along it would cross itself there; change the curve&apos;s formulas or range so that it does not</source>
+        <translation>траєкторія перетинає саму себе або торкається себе, тому протягування вздовж неї там перетнуло б саме себе; змініть формули або діапазон кривої, щоб цього не було</translation>
+    </message>
+    <message>
         <source>the path has no curves</source>
         <translation>траєкторія не містить кривих</translation>
     </message>
@@ -70098,6 +78576,10 @@ ament_package()
         <translation>вибраний об’єкт не є колом або круглою гранню</translation>
     </message>
     <message>
+        <source>the picked edge is not in its chain</source>
+        <translation>вибраного ребра немає в його ланцюгу</translation>
+    </message>
+    <message>
         <source>the picked edges are not on one body</source>
         <translation>обрані ребра не належать одному тілу</translation>
     </message>
@@ -70170,6 +78652,14 @@ ament_package()
         <translation>ділянка конічної кривої не має плеча: вона сягнула б асимптоти або описала б половину еліпса</translation>
     </message>
     <message>
+        <source>the pieces of %1 are not all there where they were numbered</source>
+        <translation>частини %1 розташовані не всі там, де їх пронумеровано</translation>
+    </message>
+    <message>
+        <source>the pieces of %1 are on no body of the features</source>
+        <translation>частини %1 не лежать на жодному тілі операцій</translation>
+    </message>
+    <message>
         <source>the pinion&apos;s bore reaches its tooth roots: make it smaller</source>
         <translation>отвір шестерні сягає западин між зубцями. Зменште отвір</translation>
     </message>
@@ -70234,6 +78724,10 @@ ament_package()
         <translation>положення має бути скінченним, отримано %1 у %2</translation>
     </message>
     <message>
+        <source>the place on the edge must be from 0 at its start to 1 at its end, got %1</source>
+        <translation>місце на ребрі має бути від 0 на його початку до 1 на його кінці, отримано %1</translation>
+    </message>
+    <message>
         <source>the placement of %1 was distorted and has been straightened to a rotation and a translation</source>
         <translation>спотворене розміщення %1 виправлено до повороту й перенесення</translation>
     </message>
@@ -70268,6 +78762,10 @@ ament_package()
     <message>
         <source>the plane along the line was not found</source>
         <translation>Не знайдено площини вздовж лінії</translation>
+    </message>
+    <message>
+        <source>the plane does not cut the faces or bodies: they have no curve in common</source>
+        <translation>площина не розрізає грані чи тіла: вони не мають спільної кривої</translation>
     </message>
     <message>
         <source>the plane does not reach the material of a selected face; it stays as it is</source>
@@ -70312,6 +78810,10 @@ ament_package()
     <message>
         <source>the plane of a relation: %1</source>
         <translation>площина зв’язку: %1</translation>
+    </message>
+    <message>
+        <source>the plane of a sketch on a developed face, which this import does not resolve</source>
+        <translation>площина ескіза на розгорнутій грані, яку цей імпорт не розв&apos;язує</translation>
     </message>
     <message>
         <source>the plane of another component is where that component stands now, where the file keeps it where it stood when it was picked</source>
@@ -70602,8 +79104,16 @@ ament_package()
         <translation>вибрана точка на перерізі грані об’єкта %1 не лежить на жодній ділянці перерізу</translation>
     </message>
     <message>
+        <source>the point was left out</source>
+        <translation>точку пропущено</translation>
+    </message>
+    <message>
         <source>the point&apos;s coordinates must be finite</source>
         <translation>Координати точки мають бути скінченними</translation>
+    </message>
+    <message>
+        <source>the point&apos;s distance from the plane is its own offset, not the placement&apos;s</source>
+        <translation>відстань точки від площини — це її власний зсув, а не зсув розміщення</translation>
     </message>
     <message>
         <source>the point&apos;s position is missing</source>
@@ -70652,6 +79162,10 @@ ament_package()
     <message>
         <source>the points must be finite</source>
         <translation>Координати точок мають бути скінченними</translation>
+    </message>
+    <message>
+        <source>the points of a curve on a face must be finite</source>
+        <translation>точки кривої на грані мають бути скінченними</translation>
     </message>
     <message>
         <source>the points of the cells must be finite</source>
@@ -70882,6 +79396,10 @@ ament_package()
         <translation>профіль, прочитаний з його результату в історії файлу (у файлі вже немає його ескізу)</translation>
     </message>
     <message>
+        <source>the profile read from its result in the file&apos;s history (the file no longer has the sketch texts it was made of)</source>
+        <translation>профіль, прочитаний з його результату в історії файлу (у файлі вже немає текстів ескізу, з якого його створено)</translation>
+    </message>
+    <message>
         <source>the profile shift is too large for the root fillet</source>
         <translation>зміщення профілю завелике для заокруглення в западині між зубцями</translation>
     </message>
@@ -71032,6 +79550,10 @@ ament_package()
     <message>
         <source>the project&apos;s versions that the remote lacks include a merge made with git (%1), which Mitcad does not replay: sync with git (git pull) instead</source>
         <translation>серед версій проєкту, відсутніх у віддаленому репозиторії, є злиття Git (%1), яке MitCad не відтворює. Виконайте синхронізацію через Git (git pull)</translation>
+    </message>
+    <message>
+        <source>the projected geometry is made from this design through another design of the assembly: a circular reference cannot be updated</source>
+        <translation>спроєктовану геометрію створено з цієї моделі через іншу модель складання: циклічне посилання не можна оновити</translation>
     </message>
     <message>
         <source>the projection direction has no length</source>
@@ -71666,10 +80188,6 @@ ament_package()
         <translation>звіту потрібна назва</translation>
     </message>
     <message>
-        <source>the repository is neither a library nor an index at that version</source>
-        <translation>У цій версії сховище не є бібліотекою чи покажчиком</translation>
-    </message>
-    <message>
         <source>the repository stores data with Git LFS, but git-lfs is not installed. Install it (https://git-lfs.com) and try again.</source>
         <translation>Сховище використовує Git LFS, але git-lfs не встановлено. Установіть його (https://git-lfs.com) і повторіть спробу.</translation>
     </message>
@@ -71800,6 +80318,10 @@ ament_package()
     <message>
         <source>the ring&apos;s rim must be greater than zero</source>
         <translation>Товщина обода вінця має бути більшою за нуль</translation>
+    </message>
+    <message>
+        <source>the rip&apos;s point lies off its edge, or so near an end of it that the rip would not fit: pick a point on the edge, away from its ends, or change the offset</source>
+        <translation>точка розрізу лежить поза його ребром або так близько до його кінця, що розріз не вміститься: виберіть точку на ребрі далі від його кінців або змініть зміщення</translation>
     </message>
     <message>
         <source>the root component cannot be filled with a copy</source>
@@ -72050,12 +80572,32 @@ ament_package()
         <translation>Сценарій пропускає операції (кількість: %1): %2</translation>
     </message>
     <message>
+        <source>the seam cannot trim a wall&apos;s bend: %1</source>
+        <translation>шов не може обрізати згин стінки: %1</translation>
+    </message>
+    <message>
         <source>the seam is a fraction of the first profile&apos;s length, 0 to 1, got %1</source>
         <translation>Шов задають часткою довжини першого профілю від 0 до 1, отримано %1</translation>
     </message>
     <message>
+        <source>the seam leaves nothing of the wall&apos;s end to cut</source>
+        <translation>шов не залишає від кінця стінки нічого для різання</translation>
+    </message>
+    <message>
         <source>the seam points are left out: MitCad pairs the chains itself</source>
         <translation>Точки шва пропущено. MitCad сам зіставляє ланцюжки</translation>
+    </message>
+    <message>
+        <source>the seam would cut across where a wall joins a flat face beside it in its plane; a corner seam trims the walls and their bends only</source>
+        <translation>шов перетнув би місце, де стінка з’єднується із сусідньою пласкою гранню в її площині; кутовий шов обрізає лише стінки та їхні згини</translation>
+    </message>
+    <message>
+        <source>the seam would cut into a bend of a wall that is not a round bend; only round bends can be trimmed with the seam</source>
+        <translation>шов урізався б у згин стінки, який не є круглим; швом можна обрізати лише круглі згини</translation>
+    </message>
+    <message>
+        <source>the seam would remove the whole bend that joins a wall to the rest of the sheet; make the gap smaller</source>
+        <translation>шов видалив би весь згин, що з’єднує стінку з рештою листа; зменште зазор</translation>
     </message>
     <message>
         <source>the seam&apos;s gap is longer than a profile</source>
@@ -72228,6 +80770,18 @@ ament_package()
     <message>
         <source>the selected edge is not an edge of the cage</source>
         <translation>Вибране ребро не належить контрольній сітці</translation>
+    </message>
+    <message>
+        <source>the selected edges do not lie in one plane: Thin Extrude walls lie in one plane</source>
+        <translation>вибрані ребра не лежать в одній площині: стінки Тонкостінного витягування лежать в одній площині</translation>
+    </message>
+    <message>
+        <source>the selected edges lie on one straight line and bound no planar face: select edges that turn, or the face itself</source>
+        <translation>вибрані ребра лежать на одній прямій і не обмежують жодної плоскої грані: виберіть ребра, що повертають, або саму грань</translation>
+    </message>
+    <message>
+        <source>the selected face has no boundary edges to follow</source>
+        <translation>вибрана грань не має межових ребер, уздовж яких можна йти</translation>
     </message>
     <message>
         <source>the selected occurrence does not own the %1</source>
@@ -72408,6 +80962,10 @@ ament_package()
     <message>
         <source>the shell needs an inside or an outside thickness greater than zero</source>
         <translation>Для оболонки потрібна внутрішня або зовнішня товщина понад нуль</translation>
+    </message>
+    <message>
+        <source>the shell&apos;s wall of %1 is not thicker than the modeled thread&apos;s depth of %2 under a threaded face: the thread would cut through the wall; make the wall thicker than the thread is deep</source>
+        <translation>стінка оболонки %1 не товща за глибину %2 змодельованої різьби під гранню з різьбою: різьба прорізала б стінку наскрізь; зробіть стінку товщою, ніж глибина різьби</translation>
     </message>
     <message>
         <source>the shelled body was not found</source>
@@ -73196,6 +81754,14 @@ ament_package()
         <translation>дотична</translation>
     </message>
     <message>
+        <source>the tangent chain branches at a point, so it has no one way round</source>
+        <translation>ланцюг дотичних розгалужується в точці, тому не має єдиного напрямку обходу</translation>
+    </message>
+    <message>
+        <source>the tangent chain branches at a vertex, so it has no one way round</source>
+        <translation>ланцюг дотичних розгалужується у вершині, тому не має єдиного напрямку обходу</translation>
+    </message>
+    <message>
         <source>the tangent of a point is at no fit point of the spline</source>
         <translation>дотична задана в точці, яка не є точкою проходження сплайна</translation>
     </message>
@@ -73964,6 +82530,10 @@ ament_package()
         <translation>На вигляді не показано тіло%1</translation>
     </message>
     <message>
+        <source>the view has no such local section</source>
+        <translation>вигляд не має такого місцевого розрізу</translation>
+    </message>
+    <message>
         <source>the view looks at the model from an angle: its lengths along x and y, ordinates and angles would be foreshortened; an aligned dimension measures the true length</source>
         <translation>Модель показано під кутом, тому довжини вздовж x і y, ординатні розміри й кути спотворюються. Вирівняний розмір дає справжню довжину</translation>
     </message>
@@ -74026,6 +82596,10 @@ ament_package()
     <message>
         <source>the wall %1 fills the section; it must be less than %2</source>
         <translation>Стінка %1 заповнює переріз. Потрібне значення, менше за %2</translation>
+    </message>
+    <message>
+        <source>the wall has no material beside the seam to its bend</source>
+        <translation>стінка не має матеріалу біля шва до свого згину</translation>
     </message>
     <message>
         <source>the wall is found at its point in the feature&apos;s component (the file&apos;s occurrence paths to it are not translated)</source>
@@ -74250,10 +82824,6 @@ ament_package()
     <message>
         <source>there is no %1: not a tutorials repository</source>
         <translation>немає %1. Це не репозиторій навчальних матеріалів</translation>
-    </message>
-    <message>
-        <source>there is no %1: not an index</source>
-        <translation>немає %1. Це не каталог</translation>
     </message>
     <message>
         <source>there is no LICENSE file with the license&apos;s text or a note of it</source>
@@ -74520,8 +83090,28 @@ ament_package()
         <translation>Крива тонкої стінки %1: %2</translation>
     </message>
     <message>
+        <source>thin walls along body edges have no surface, sketch curves or wrap</source>
+        <translation>тонкі стінки вздовж ребер тіла не мають поверхні, кривих ескізу чи обгортання</translation>
+    </message>
+    <message>
+        <source>thin walls along body edges start in the edges&apos; plane or offset from it</source>
+        <translation>тонкі стінки вздовж ребер тіла починаються в площині ребер або зі зміщенням від неї</translation>
+    </message>
+    <message>
+        <source>thin walls along body edges take no profiles, face or profile curves beside them</source>
+        <translation>тонкі стінки вздовж ребер тіла не приймають поруч профілів, грані чи кривих профілю</translation>
+    </message>
+    <message>
+        <source>thin walls along body edges work on the bodies of their own component, without cut_scope</source>
+        <translation>тонкі стінки вздовж ребер тіла діють на тіла власного компонента, без cut_scope</translation>
+    </message>
+    <message>
         <source>thin walls along curves take no profiles</source>
         <translation>Для тонких стінок уздовж кривих не задають профілі</translation>
+    </message>
+    <message>
+        <source>thin walls follow sketch curves or body edges, not both</source>
+        <translation>тонкі стінки йдуть уздовж кривих ескізу або ребер тіла, не обох</translation>
     </message>
     <message>
         <source>this application&apos;s session is %1, not %2</source>
@@ -74668,6 +83258,10 @@ ament_package()
         <translation>Ці точки не утримуються в площині ескізу</translation>
     </message>
     <message>
+        <source>thread mill</source>
+        <translation>різьбова фреза</translation>
+    </message>
+    <message>
         <source>thread type %1 is not supported</source>
         <translation>Тип різьби %1 не підтримується</translation>
     </message>
@@ -74722,6 +83316,10 @@ ament_package()
     <message>
         <source>timeline index %1 is out of range (0 to %2)</source>
         <translation>Індекс шкали історії %1 поза діапазоном від 0 до %2</translation>
+    </message>
+    <message>
+        <source>timeline index %1, placements %2, a later captured position places it: %3</source>
+        <translation>індекс на шкалі операцій %1, розміщень: %2, його розміщує пізніша зафіксована позиція: %3</translation>
     </message>
     <message>
         <source>timeline item %1; it takes the file&apos;s bodies</source>
@@ -75152,6 +83750,10 @@ ament_package()
         <translation>Дві точки конічного перерізу збігаються</translation>
     </message>
     <message>
+        <source>two points of the curve on the face, one after the other, are at the same place: pick each point once</source>
+        <translation>дві послідовні точки кривої на грані розташовані в одному місці: вибирайте кожну точку один раз</translation>
+    </message>
+    <message>
         <source>two rounds meeting at a sharp side edge meet as MitCad&apos;s fillet makes them (the file sweeps them round the edge where that builds)</source>
         <translation>Два заокруглення, що стикаються на гострому бічному ребрі, з’єднуються так, як їх будує команда заокруглення MitCad (у файлі їх протягнуто навколо ребра там, де це вдається побудувати)</translation>
     </message>
@@ -75170,6 +83772,18 @@ ament_package()
     <message>
         <source>two vertices of the cage have the same id</source>
         <translation>Дві вершини контрольної сітки мають однаковий ідентифікатор</translation>
+    </message>
+    <message>
+        <source>two walls of the sheet lie against each other face to face: a sheet cannot be ripped there</source>
+        <translation>дві стінки листа прилягають одна до одної гранями: лист тут не можна розрізати</translation>
+    </message>
+    <message>
+        <source>two walls of the sheet meet at a corner that neither ends at: a sheet cannot be ripped there</source>
+        <translation>дві стінки листа сходяться в куті, на якому жодна не закінчується: лист тут не можна розрізати</translation>
+    </message>
+    <message>
+        <source>two walls of the sheet pass through each other: a sheet cannot be ripped there</source>
+        <translation>дві стінки листа проходять одна крізь одну: лист тут не можна розрізати</translation>
     </message>
     <message>
         <source>two-sided: its second angle on the other side of the plane</source>
@@ -75556,6 +84170,10 @@ ament_package()
         <translation>зв’язки розірвано, криві залишено фіксованими опорними: проєкції %1</translation>
     </message>
     <message>
+        <source>unlinked_projections[%1]: no entities</source>
+        <translation>unlinked_projections[%1]: немає сутностей</translation>
+    </message>
+    <message>
         <source>unnamed edge</source>
         <translation>ребро без назви</translation>
     </message>
@@ -75708,12 +84326,24 @@ ament_package()
         <translation>версія %1, версія meta.json %2</translation>
     </message>
     <message>
+        <source>vertex %1 is listed twice</source>
+        <translation>вершину %1 вказано двічі</translation>
+    </message>
+    <message>
+        <source>vertex %1 is listed twice in the setbacks</source>
+        <translation>вершину %1 указано двічі у відступах</translation>
+    </message>
+    <message>
         <source>vertex %1 is not a finite point</source>
         <translation>Вершина %1 має бути точкою зі скінченними координатами</translation>
     </message>
     <message>
         <source>vertex attribute at float %1</source>
         <translation>атрибут вершини у позиції числа з рухомою комою %1</translation>
+    </message>
+    <message>
+        <source>vertex chamfer</source>
+        <translation>фаска вершини</translation>
     </message>
     <message>
         <source>vertex fan does not close on its anchor</source>
@@ -75736,6 +84366,10 @@ ament_package()
         <translation>Індекс вершини %1 із %2 вершин</translation>
     </message>
     <message>
+        <source>vertex mean</source>
+        <translation>середнє вершин</translation>
+    </message>
+    <message>
         <source>vertex positions</source>
         <translation>координати вершин</translation>
     </message>
@@ -75746,6 +84380,14 @@ ament_package()
     <message>
         <source>vertical distance</source>
         <translation>вертикальна відстань</translation>
+    </message>
+    <message>
+        <source>vertices[%1] lists %2 distances; a vertex has three edges</source>
+        <translation>vertices[%1] перелічує %2 відстаней; вершина має три ребра</translation>
+    </message>
+    <message>
+        <source>vertices[%1] lists %2 distances; vertex %3 has three edges</source>
+        <translation>vertices[%1] перелічує %2 відстаней; вершина %3 має три ребра</translation>
     </message>
     <message>
         <source>view %1 does not see it</source>
@@ -75768,8 +84410,24 @@ ament_package()
         <translation>Вигляд %1 не має %2</translation>
     </message>
     <message>
+        <source>view %1 has no line on a parent view to draw again</source>
+        <translation>вигляд %1 не має лінії на батьківському вигляді, яку можна перемалювати</translation>
+    </message>
+    <message>
         <source>view %1 has no line on a parent view to limit its section to</source>
         <translation>Для вигляду %1 немає лінії на батьківському вигляді, що обмежує його розріз</translation>
+    </message>
+    <message>
+        <source>view %1 has no line on a parent view to revolve onto</source>
+        <translation>вигляд %1 не має лінії на батьківському вигляді, на яку можна накласти</translation>
+    </message>
+    <message>
+        <source>view %1 is a view of a linked design&apos;s drawing: it is moved, scaled, hidden or deleted here, and edited in its own drawing</source>
+        <translation>вигляд %1 є виглядом креслення пов’язаної моделі: тут його переміщують, масштабують, приховують або видаляють, а редагують у власному кресленні</translation>
+    </message>
+    <message>
+        <source>view %1 is in the drawing copied from</source>
+        <translation>вигляд %1 є в кресленні, з якого скопійовано</translation>
     </message>
     <message>
         <source>view %1 is its own parent</source>
@@ -75778,6 +84436,14 @@ ament_package()
     <message>
         <source>view %1 is not drawn: %2</source>
         <translation>Вигляд %1 не накреслено: %2</translation>
+    </message>
+    <message>
+        <source>view %1 is not on the sheet</source>
+        <translation>вигляду %1 немає на аркуші</translation>
+    </message>
+    <message>
+        <source>view %1 leaves out everything the 3D view shows: check what it is to show in its Shows</source>
+        <translation>вигляд %1 пропускає все, що показує 3D-вигляд: перевірте в полі «Показує», що він має показувати</translation>
     </message>
     <message>
         <source>view %1 of %2 does not draw %3</source>
@@ -75790,6 +84456,10 @@ ament_package()
     <message>
         <source>view %1 would show nothing</source>
         <translation>Вигляд %1 нічого не показуватиме</translation>
+    </message>
+    <message>
+        <source>view %1&apos;s parent view %2 is not there</source>
+        <translation>батьківського вигляду %2 вигляду %1 немає</translation>
     </message>
     <message>
         <source>view %1: the camera must be finite</source>
@@ -75842,6 +84512,10 @@ ament_package()
     <message>
         <source>view.projection must be a text</source>
         <translation>view.projection має бути текстом</translation>
+    </message>
+    <message>
+        <source>views and items attached to the model are pasted only into a drawing of the design they were copied from; text notes and lines drawn on the sheet can be pasted into another design</source>
+        <translation>вигляди й елементи, прив’язані до моделі, вставляються лише в креслення того проєкту, з якого їх скопійовано; текстові примітки та лінії, намальовані на аркуші, можна вставити в інший проєкт</translation>
     </message>
     <message>
         <source>views must be a list of views or view objects</source>
@@ -75908,6 +84582,18 @@ ament_package()
         <translation>Стінки кінців або отворів грані не перпендикулярні до матеріалу. Лист прорізає їх перпендикулярно, як у контурі розкрою, тому відрізняється від тіла на %1 mm³</translation>
     </message>
     <message>
+        <source>walls of the sheet meet without a bend between them: ripping them needs a Corner Gap above 0</source>
+        <translation>стінки листа сходяться без згину між ними: щоб розрізати їх, потрібен Зазор у куті, більший за 0</translation>
+    </message>
+    <message>
+        <source>walls of the sheet that meet without a bend between them are ripped apart by the Corner Gap at %1 places, each wall cut there and the bends beside it ending where the rip lets them</source>
+        <translation>стінки листа, що сходяться без згину між ними, розділяє Зазор у куті в місцях: %1; кожну стінку там розрізано, а сусідні згини закінчуються там, де їм дозволяє розріз</translation>
+    </message>
+    <message>
+        <source>walls of the sheet that meet without a bend between them are ripped apart by the Corner Gap at one place, each wall cut there and the bends beside it ending where the rip lets them</source>
+        <translation>стінки листа, що сходяться без згину між ними, розділяє Зазор у куті в одному місці; кожну стінку там розрізано, а сусідні згини закінчуються там, де їм дозволяє розріз</translation>
+    </message>
+    <message>
         <source>warning: %1 links %2 (component %3), outside the project: other copies of the project do not have it</source>
         <translation>Попередження: %1 посилається на %2 (компонент %3) поза проєктом. Цього джерела немає в інших копіях проєкту</translation>
     </message>
@@ -75956,6 +84642,10 @@ ament_package()
         <translation>Об’єкта, до якого було прив’язано вузол, більше немає. Вузол лишається на місці</translation>
     </message>
     <message>
+        <source>what is chosen shows no bodies to copy: show the bodies to copy first</source>
+        <translation>вибране не містить показаних тіл для копіювання: спершу покажіть тіла для копіювання</translation>
+    </message>
+    <message>
         <source>what it is pinned to cannot be read</source>
         <translation>Не вдалося зчитати об’єкт, до якого його закріплено</translation>
     </message>
@@ -75968,8 +84658,28 @@ ament_package()
         <translation>ширина вінця колеса</translation>
     </message>
     <message>
+        <source>where an edge extension&apos;s lines cross is a point: an angle, a radius or a diameter does not measure to it</source>
+        <translation>де перетинаються лінії продовження ребра, там точка: кут, радіус чи діаметр не вимірюється до неї</translation>
+    </message>
+    <message>
+        <source>where an edge extension&apos;s lines cross is picked by its first edge alone</source>
+        <translation>місце, де перетинаються лінії продовження ребра, обирається лише його першим ребром</translation>
+    </message>
+    <message>
         <source>where its thickness lies was not read</source>
         <translation>розташування його товщини не прочитано</translation>
+    </message>
+    <message>
+        <source>where walls of the sheet meet without a bend, the rip leaves no room for a formed bend; make the Corner Gap smaller</source>
+        <translation>там, де стінки листа сходяться без згину, розріз не залишає місця для сформованого згину; зменште Зазор у куті</translation>
+    </message>
+    <message>
+        <source>where walls of the sheet meet without a bend, the rip would take all of a formed bend; make the Corner Gap smaller</source>
+        <translation>там, де стінки листа сходяться без згину, розріз забрав би весь сформований згин; зменште Зазор у куті</translation>
+    </message>
+    <message>
+        <source>whether it scales alike along every axis was not decoded</source>
+        <translation>чи масштабує однаково вздовж кожної осі, не декодовано</translation>
     </message>
     <message>
         <source>which side of a cut that reaches the sheet&apos;s edge was taken away could not be told</source>
@@ -76170,12 +84880,12 @@ ament_package()
         <translation>«%1» не є бібліотекою. Потрібно base, user або project</translation>
     </message>
     <message>
-        <source>“%1” is no machine library: user or project</source>
-        <translation>«%1» не є бібліотекою верстатів. Потрібно user або project</translation>
+        <source>“%1” is no library: user or project</source>
+        <translation>«%1» — не бібліотека; допустимі: користувача або проєкту</translation>
     </message>
     <message>
-        <source>“%1” is no map: base_color, normal, roughness, metalness or occlusion</source>
-        <translation>«%1» не є картою. Потрібно base_color, normal, roughness, metalness або occlusion</translation>
+        <source>“%1” is no machine library: user or project</source>
+        <translation>«%1» не є бібліотекою верстатів. Потрібно user або project</translation>
     </message>
     <message>
         <source>“%1” is no mount frame name (1 to 64 of letters, digits, _ - + .)</source>
@@ -76192,6 +84902,10 @@ ament_package()
     <message>
         <source>“%1” is no set of print settings: printer, process or filament</source>
         <translation>«%1» не є набором параметрів друку. Потрібно printer, process або filament</translation>
+    </message>
+    <message>
+        <source>“%1” is no tool field.</source>
+        <translation>«%1» — не поле інструмента.</translation>
     </message>
     <message>
         <source>“%1” is no value</source>
@@ -76264,6 +84978,14 @@ ament_package()
     <message>
         <source>“%1” is not a session (a UUID)</source>
         <translation>«%1» не є сеансом (UUID)</translation>
+    </message>
+    <message>
+        <source>“%1” is not a sketch display setting</source>
+        <translation>«%1» не є параметром відображення ескізу</translation>
+    </message>
+    <message>
+        <source>“%1” is not a tool id.</source>
+        <translation>«%1» — не id інструмента.</translation>
     </message>
     <message>
         <source>“%1” is not a topic prefix (letters, digits, -, _ and /)</source>
@@ -76494,6 +85216,14 @@ ament_package()
         </translation>
     </message>
     <message numerus="yes">
+        <source>A mirror&apos;s symmetries hold some points twice: %n constraints follow from the others</source>
+        <translation>
+            <numerusform>Симетрії дзеркального відображення утримують деякі точки двічі: %n обмеження випливає з інших</numerusform>
+            <numerusform>Симетрії дзеркального відображення утримують деякі точки двічі: %n обмеження випливають з інших</numerusform>
+            <numerusform>Симетрії дзеркального відображення утримують деякі точки двічі: %n обмежень випливає з інших</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>A pattern: %n constraints follow from the others</source>
         <translation>
             <numerusform>Масив: %n обмеження випливає з інших</numerusform>
@@ -76523,6 +85253,14 @@ ament_package()
             <numerusform>Зміщення: %n розмір випливає з інших</numerusform>
             <numerusform>Зміщення: %n розміри випливають з інших</numerusform>
             <numerusform>Зміщення: %n розмірів випливає з інших</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Colored %n regions of the body</source>
+        <translation>
+            <numerusform>Розфарбовано %n область тіла</numerusform>
+            <numerusform>Розфарбовано %n області тіла</numerusform>
+            <numerusform>Розфарбовано %n областей тіла</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -76662,6 +85400,14 @@ ament_package()
         </translation>
     </message>
     <message numerus="yes">
+        <source>Removed %n triangles where the surface turned over onto its other side</source>
+        <translation>
+            <numerusform>Видалено %n трикутник, де поверхня перегорнулася на інший бік</numerusform>
+            <numerusform>Видалено %n трикутники, де поверхня перегорнулася на інший бік</numerusform>
+            <numerusform>Видалено %n трикутників, де поверхня перегорнулася на інший бік</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <source>Removed %n triangles without area</source>
         <translation>
             <numerusform>Видалено %n трикутник без площі</numerusform>
@@ -76691,6 +85437,14 @@ ament_package()
             <numerusform>Згладжено %n вершину (проходи: %1). Зміщення до %2 mm</numerusform>
             <numerusform>Згладжено %n вершини (проходи: %1). Зміщення до %2 mm</numerusform>
             <numerusform>Згладжено %n вершин (проходи: %1). Зміщення до %2 mm</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Split the body into %n closed pieces; the smallest holds %1 mm³</source>
+        <translation>
+            <numerusform>Тіло розділено на %n замкнену частину; найменша має %1 mm³</numerusform>
+            <numerusform>Тіло розділено на %n замкнені частини; найменша має %1 mm³</numerusform>
+            <numerusform>Тіло розділено на %n замкнених частин; найменша має %1 mm³</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -77011,6 +85765,14 @@ ament_package()
             <numerusform>великий радіус частково дублює інші обмеження, але усуває %n ступінь вільності</numerusform>
             <numerusform>великий радіус частково дублює інші обмеження, але усуває %n ступені вільності</numerusform>
             <numerusform>великий радіус частково дублює інші обмеження, але усуває %n ступенів вільності</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>the mesh cannot be oriented: across %n edges its triangles do not agree on a side (a surface with one side only); Repair Mesh removes the triangles where the surface turns over onto its other side</source>
+        <translation>
+            <numerusform>сітку не можна орієнтувати: на %n ребрі її трикутники не узгоджуються щодо сторони (поверхня лише з одним боком); «Відновити сітку» видаляє трикутники, де поверхня перегортається на інший бік</numerusform>
+            <numerusform>сітку не можна орієнтувати: на %n ребрах її трикутники не узгоджуються щодо сторони (поверхня лише з одним боком); «Відновити сітку» видаляє трикутники, де поверхня перегортається на інший бік</numerusform>
+            <numerusform>сітку не можна орієнтувати: на %n ребрах її трикутники не узгоджуються щодо сторони (поверхня лише з одним боком); «Відновити сітку» видаляє трикутники, де поверхня перегортається на інший бік</numerusform>
         </translation>
     </message>
     <message numerus="yes">

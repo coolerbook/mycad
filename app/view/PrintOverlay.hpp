@@ -43,7 +43,8 @@ public:
   // Shows what the overlay has of it; an empty overlay hides it.
   void setOverlay(const PrintOverlay& overlay);
   // The categories' colours for another background (mitcad#1041); `draft`
-  // Draft Analysis' classes (mitcad#2166).
+  // Draft Analysis' classes (mitcad#2166), or a Symmetry Check's
+  // (mitcad#3867) when the overlay is one.
   void setColors(const QColor& overhang, const QColor& thin, const QColor& gap, const std::array<QColor, 3>& draft);
 
 private:
@@ -66,6 +67,16 @@ private:
   std::optional<gp_Pnt> m_thickPoint;
   QString m_thickLabel;
   QColor m_thickColor;
+  // A Curvature Comb's markers (mitcad#3636, PrintOverlay::markers): each
+  // one's point, label and color, and the cards made for them (kept for
+  // the next overlay, the ones not needed hidden).
+  struct Marker {
+    gp_Pnt point;
+    QString label;
+    QColor color;
+  };
+  std::vector<Marker> m_markers;
+  std::vector<occ::handle<AIS_InteractiveObject>> m_markerCards;
   bool m_shown = false;
   std::optional<gp_Pnt> m_point; // the thinnest point, in the design
   QString m_label;

@@ -521,6 +521,10 @@ if(BUILD_TESTING)
   # A font file of the model's tests, added to the installed fonts (mitcad#3488).
   set_property(SOURCE tests/test_text.cpp APPEND PROPERTY COMPILE_DEFINITIONS
                "MITCAD_TEST_FONT_DIR=\"${PROJECT_SOURCE_DIR}/core/model/data/fonts\"")
+  # The lettering font, a family whose face has its style in its only style
+  # name (mitcad#3514).
+  set_property(SOURCE tests/test_text.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+               "MITCAD_TEST_LETTERING_FONT=\"${PROJECT_SOURCE_DIR}/third_party/fonts/iso-lettering/lettering.ttf\"")
   # Lofts with end conditions and rails, curve and surface fitting (P2).
   target_sources(test_geometry PRIVATE tests/test_skin.cpp)
   # Shapes with their names as bytes (P7d).
@@ -718,6 +722,14 @@ if(BUILD_TESTING)
     add_test(NAME geometry.port.${test_part} COMMAND test_port_patches --part ${test_part})
     set_tests_properties(geometry.port.${test_part} PROPERTIES TIMEOUT 300)
   endforeach()
+  # Keep the wall-clock check of the 40,000-edge face off the
+  # ordinary test lane, where concurrent work can exhaust its 8 s limit.
+  set_tests_properties(geometry.port.0007 PROPERTIES RUN_SERIAL TRUE LABELS timing)
+  # Port patch 4171's test rounds a hollow's rim on both its chains (a full
+  # round, both loops over 2 m long) three times and checks two of the
+  # results for self-interferences: minutes on a loaded check machine,
+  # inherent to its case (mitcad#4269; the test file's header says more).
+  set_tests_properties(geometry.port.4171 PROPERTIES TIMEOUT 600)
 endif()
 
 if(BUILD_TESTING)
@@ -732,6 +744,11 @@ endif()
 if(BUILD_TESTING)
   mitcad_include_bundled_tests("${CMAKE_CURRENT_SOURCE_DIR}/tests/bundled")
 endif()
+
+# Pocket Insert's projected slot and axis coverage (mitcad#3672).
+target_sources(mitcad_geometry PRIVATE
+  src/insertion_prism.cpp
+  include/mitcad/geometry/insertion_prism.hpp)
 
 if(BUILD_TESTING)
   # How far a lofted body's side stands out beyond its two mirrored rails
@@ -806,3 +823,104 @@ target_sources(mitcad_geometry PRIVATE
 target_sources(mitcad_geometry PRIVATE
   src/edge_copies.cpp
   include/mitcad/geometry/edge_copies.hpp)
+
+# Curves on faces: a free curve through points on a face and a curve offset
+# from a source along a face, both lying on the face's surface (mitcad#3532).
+target_sources(mitcad_geometry PRIVATE
+  src/curve_on_face.cpp
+  include/mitcad/geometry/curve_on_face.hpp)
+
+# Free curves of given geometry: a sketch's curves as one shape of free
+# edges, which File › Export writes to IGES files (mitcad#3540).
+target_sources(mitcad_geometry PRIVATE
+  src/free_curves.cpp
+  include/mitcad/geometry/free_curves.hpp)
+
+# Seams moved away from a tool body: a boolean whose tool lies on a face of
+# revolution across its seam, made again with the seam elsewhere
+# (mitcad#3678).
+target_sources(mitcad_geometry PRIVATE
+  src/moved_seams.cpp
+  src/moved_seams.hpp)
+
+# The order of a split face's pieces: a pattern built once numbers its
+# copies' pieces as the copy-by-copy build does (mitcad#3751).
+target_sources(mitcad_geometry PRIVATE
+  src/piece_order.cpp
+  include/mitcad/geometry/piece_order.hpp)
+
+# Symmetry Check: each face of a body by how its mirror image in a plane lies
+# on the body's own faces (mitcad#3867).
+target_sources(mitcad_geometry PRIVATE
+  src/symmetry_check.cpp
+  include/mitcad/geometry/symmetry_check.hpp)
+
+# Offset and angled sections: a section view along a cutting line of more
+# than one leg on its parent (mitcad#3954).
+target_sources(mitcad_geometry PRIVATE
+  src/drawing_section_path.cpp
+  src/drawing_section_path.hpp)
+
+# Walls of an extrusion leaned one by one, each by its own angle (Taper
+# Edges, mitcad#3910).
+target_sources(mitcad_geometry PRIVATE
+  src/wall_taper.cpp
+  include/mitcad/geometry/wall_taper.hpp)
+
+# Vertex chamfers: corners of a solid cut off by the triangle through points
+# on their three edges, the rest of the edges left sharp (mitcad#3943).
+target_sources(mitcad_geometry PRIVATE
+  src/vertex_chamfer.cpp
+  include/mitcad/geometry/vertex_chamfer.hpp)
+
+# Lines where a body touches itself held inside faces: fillets and chamfers
+# on the body with them left out, and a dressup refusal's words
+# (mitcad#4111).
+target_sources(mitcad_geometry PRIVATE
+  src/touching_lines.cpp
+  src/touching_lines.hpp
+  src/dressup_words.hpp)
+
+# The filling of the corner patches and its tolerances, shared by the
+# setback and blend corners and the patches over a dressup's remnants
+# (mitcad#4222).
+target_sources(mitcad_geometry PRIVATE
+  src/corner_filling.hpp)
+
+if(BUILD_TESTING)
+  # A rounding's tangent loop round a narrow tip on an import's dressup dump
+  # (mitcad#4255): the new faces of the file's result and of the replay's,
+  # how far apart. Not a test: run by hand for the diagnosis.
+  add_executable(test_probe_fillet_tip_loop tests/probe_fillet_tip_loop.cpp)
+  target_link_libraries(test_probe_fillet_tip_loop PRIVATE mitcad_geometry mitcad_warnings)
+endif()
+
+# A chamfer along a straight run of edges across wedges left by earlier
+# bevels: one bevel along the whole line (mitcad#4224).
+target_sources(mitcad_geometry PRIVATE
+  src/straight_run_dressup.cpp
+  src/straight_run_dressup.hpp)
+
+if(BUILD_TESTING)
+  # Port patch 4043's test rounds the spline plate's rim on both its chains (a
+  # full round, both loops over 2 m long) three times and each chain alone
+  # twice, each of a hollow of its own: minutes on a loaded check machine,
+  # inherent to its case (mitcad#4272; the test file's header says more).
+  set_tests_properties(geometry.port.4043 PROPERTIES TIMEOUT 600)
+endif()
+
+if(BUILD_TESTING)
+  # How far each edge's 3D curve lies from its curves on its faces, on a
+  # body exported as .brep (mitcad#3986), with its solids and validity. Not
+  # registered as a test of its own: cli.fillet_thickened_sweep_reported
+  # runs it on the reported design of mitcad#3711.
+  add_executable(test_probe_edge_curve_gaps tests/probe_edge_curve_gaps.cpp)
+  target_link_libraries(test_probe_edge_curve_gaps PRIVATE mitcad_geometry mitcad_warnings)
+endif()
+
+# Sketches on general cones and cylinders: how a face is made of straight
+# lines, regions raised on such a face and bands along curves on it
+# (mitcad#4290).
+target_sources(mitcad_geometry PRIVATE
+  src/face_rulings.cpp
+  include/mitcad/geometry/face_rulings.hpp)

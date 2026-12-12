@@ -36,6 +36,11 @@ std::shared_ptr<geometry::Shape> hole_tool(rust::Str feature, const HoleInput& i
                                            const ShapeList& bodies);
 std::shared_ptr<geometry::Shape> modeled_thread(rust::Str feature, const geometry::Shape& body,
                                                 const ThreadInput& input);
+// The shell `shell` of a body threaded by `thread` whose wall follows the
+// thread (mitcad#3733, geometry::threaded_shell).
+std::shared_ptr<geometry::Shape> threaded_shell(rust::Str shell, rust::Str thread, const geometry::Shape& threaded,
+                                                const geometry::Shape& plain, const geometry::Shape& hollow_plain,
+                                                const ThreadInput& input, double wall);
 PlaneOutput face_plane(const geometry::Shape& shape, rust::Str face);
 CylinderOutput face_cylinder(const geometry::Shape& shape, rust::Str face);
 
@@ -43,6 +48,12 @@ CylinderOutput face_cylinder(const geometry::Shape& shape, rust::Str face);
 // (Rust's `profile_feature::bound`); none for an unset one. Shared with the
 // extrusions of body faces (mitcad#2033).
 std::optional<geometry::Target> target_of(const TargetInput& input, const ShapeList& bodies);
+
+// A side's walls leaned one by one (Taper Edges, mitcad#3910) as Rust's
+// `profile_feature::wall_tapers` gives them; none unless `selected`.
+// Shared with the extrusions of body faces.
+std::optional<geometry::WallTapers> wall_tapers(bool selected, const rust::Vec<rust::String>& faces,
+                                                const rust::Vec<double>& tapers);
 
 // The geometry library's spec of an extrusion (thin extrusions along
 // curves add their chains, mitcad#463).

@@ -12,6 +12,7 @@
 #include <QtLogging>
 
 #include "LineArcs.hpp"
+#include "LineAxisAngle.hpp"
 #include "SketchController.hpp"
 #include "SketchTool.hpp"
 #include "TextCommands.hpp"
@@ -263,6 +264,8 @@ std::optional<V2> arcSource(const SketchModel& model, const QString& point, bool
 class LineTool : public SketchTool {
 public:
   using SketchTool::SketchTool;
+
+  bool usesConstruction() const override { return true; } // mitcad#3652
 
   QString name() const override { return QObject::tr("Line"); }
   AutoKind autoKind() const override { return AutoKind::Line; }
@@ -547,6 +550,36 @@ private:
     return dot(a, want) >= dot(b, want) ? a : b;
   }
 
+  // A typed Angle of a chain's first line kept as its angle dimension
+  // (mitcad#3598): from the sketch's x axis (made now when the sketch lacks
+  // it), the reference typedDirection placed the line from, to the line,
+  // over the sector the line lies in (`reverse_a` and `reverse_b` false, so
+  // that a new value keeps the side): the typed angle above the axis, 360
+  // degrees less it below, the typed expression kept (axisAngleDimension).
+  // Not for a line along an axis, which Horizontal or Vertical holds; a
+  // refused one is left out and said (SketchOp::attempt).
+  void dimensionAxisAngle(SketchOp& op, const QString& line, double angle) {
+    const auto dimension = axisAngleDimension(angle, m_c.fieldExpression(QStringLiteral("angle")));
+    if (!dimension || op.model().curve(line) == nullptr) {
+      return;
+    }
+    const QString axis = op.axisInput(axisPick(QStringLiteral("x")));
+    if (axis.isEmpty()) {
+      qDebug().noquote() << QStringLiteral("Line %1: no sketch x axis for its angle dimension: %2").arg(line, op.error());
+      return;
+    }
+    op.addDimension({{QStringLiteral("type"), QStringLiteral("angle")},
+                     {QStringLiteral("a"), axis},
+                     {QStringLiteral("b"), line},
+                     {QStringLiteral("reverse_a"), false},
+                     {QStringLiteral("reverse_b"), false}},
+                    dimension->expression);
+    // For UI tests.
+    qDebug().noquote() << QStringLiteral("Line %1: angle dimension %2 deg from the sketch x axis (%3)")
+                              .arg(line, QString::number(dimension->value * 180.0 / kPi, 'g', 10),
+                                   dimension->expression);
+  }
+
   double displayAngle() const {
     const V2 d = m_end - m_start;
     if (norm(d) <= 0.0) {
@@ -761,6 +794,8 @@ private:
                        {QStringLiteral("a"), m_previous},
                        {QStringLiteral("b"), line}},
                       m_c.fieldExpression(QStringLiteral("angle")));
+    } else if (angle && m_previous.isEmpty() && inferred.isEmpty()) {
+      dimensionAxisAngle(op, line, *angle);
     }
     if (!m_c.applyAutoConstraints(op, line, QObject::tr("line"))) {
       takenBack(m_c, op, name());
@@ -1068,6 +1103,8 @@ class MidpointLineTool : public StepTool {
 public:
   using StepTool::StepTool;
 
+  bool usesConstruction() const override { return true; } // mitcad#3652
+
   QString name() const override { return QObject::tr("Midpoint Line"); }
 
   void paint(ToolPreview& preview) const override {
@@ -1229,6 +1266,8 @@ class RectangleTool : public StepTool {
 public:
   RectangleTool(SketchController& c, const QString& mode, bool rounded = false)
       : StepTool(c), m_mode(mode), m_rounded(rounded) {}
+
+  bool usesConstruction() const override { return true; } // mitcad#3652
 
   QString name() const override {
     if (m_rounded) {
@@ -1580,6 +1619,8 @@ private:
 class CircleTool : public StepTool {
 public:
   CircleTool(SketchController& c, const QString& mode) : StepTool(c), m_mode(mode) {}
+
+  bool usesConstruction() const override { return true; } // mitcad#3652
 
   QString name() const override {
     if (m_mode == QStringLiteral("two_point")) {
@@ -1971,6 +2012,8 @@ class ArcTool : public StepTool {
 public:
   ArcTool(SketchController& c, const QString& mode) : StepTool(c), m_mode(mode) {}
 
+  bool usesConstruction() const override { return true; } // mitcad#3652
+
   QString name() const override {
     if (m_mode == QStringLiteral("center")) {
       return QObject::tr("Center Point Arc");
@@ -2294,6 +2337,8 @@ class PolygonTool : public StepTool {
 public:
   PolygonTool(SketchController& c, const QString& mode) : StepTool(c), m_mode(mode) {}
 
+  bool usesConstruction() const override { return true; } // mitcad#3652
+
   QString name() const override {
     if (m_mode == QStringLiteral("inscribed")) {
       return QObject::tr("Inscribed Polygon");
@@ -2521,6 +2566,8 @@ private:
 class SlotTool : public StepTool {
 public:
   SlotTool(SketchController& c, const QString& mode) : StepTool(c), m_mode(mode) {}
+
+  bool usesConstruction() const override { return true; } // mitcad#3652
 
   QString name() const override {
     if (m_mode == QStringLiteral("overall")) {
@@ -2855,6 +2902,8 @@ class EllipseTool : public StepTool {
 public:
   using StepTool::StepTool;
 
+  bool usesConstruction() const override { return true; } // mitcad#3652
+
   QString name() const override { return QObject::tr("Ellipse"); }
 
   void press(const Snap& snap) override {
@@ -3020,6 +3069,8 @@ class ConicTool : public StepTool {
 public:
   using StepTool::StepTool;
 
+  bool usesConstruction() const override { return true; } // mitcad#3652
+
   QString name() const override { return QObject::tr("Conic Curve"); }
 
   void start() override {
@@ -3166,6 +3217,8 @@ private:
 class SplineTool : public SketchTool {
 public:
   SplineTool(SketchController& c, bool control) : SketchTool(c), m_control(control) {}
+
+  bool usesConstruction() const override { return true; } // mitcad#3652
 
   QString name() const override {
     return m_control ? QObject::tr("Control Point Spline") : QObject::tr("Fit Point Spline");
@@ -3649,6 +3702,139 @@ private:
   bool m_placed = false;
 };
 
+// ---------------------------------------------------------------------------
+// Printable Circle (mitcad#3791)
+
+// A circle with a pointed cap, the profile of a hole printed lying down:
+// placed as Center Diameter Circle is (the center, then a point on the
+// circle or a typed Diameter), with a Cap Angle field, the angle between
+// the two flanks at the tip (90 degrees at first, then the last one used).
+// The model's `sketch.printable_circle` makes the major arc, the two
+// tangent flanks, the vertical construction axis to the tip along the
+// sketch's +Y, and the driving Diameter and Cap Angle dimensions; it
+// refuses a value that makes no shape before adding anything.
+class PrintableCircleTool : public StepTool {
+public:
+  using StepTool::StepTool;
+
+  bool usesConstruction() const override { return true; }
+
+  QString name() const override { return QObject::tr("Printable Circle"); }
+
+  void paint(ToolPreview& preview) const override {
+    if (clicked() == 0) {
+      return;
+    }
+    const V2 center = click(0);
+    const V2 p = cursor();
+    const double r = dist(center, p);
+    if (r <= 0.0) {
+      return;
+    }
+    preview.line(center, p, Style::Guide);
+    fieldRadius(preview, m_c, QStringLiteral("diameter"), center, r, p - center, true);
+    const double angle = capAngle();
+    if (!(angle > 0.0 && angle < kPi)) {
+      // No cap fits: the circle only, as a guide.
+      preview.curve(Curve2::circle(center, r), step(), Style::Guide);
+      return;
+    }
+    const double half = angle / 2.0;
+    const V2 tip = center + V2{0.0, r / std::sin(half)};
+    const V2 right = center + V2{r * std::cos(half), r * std::sin(half)};
+    const V2 left = center + V2{-r * std::cos(half), r * std::sin(half)};
+    preview.curve(Curve2::arc(center, r, angleOf(left - center), angleOf(right - center)), step());
+    preview.line(tip, right);
+    preview.line(tip, left);
+    preview.line(center, tip, Style::Construction);
+    fieldAngle(preview, m_c, tip, right - tip, left - tip, dist(tip, right) * 0.65);
+  }
+
+protected:
+  int clicks() const override { return 2; }
+
+  QString prompt(int clicked) const override {
+    return clicked == 0 ? QObject::tr("Printable Circle: click the center; the cap points along the sketch's +Y.")
+                        : QObject::tr("Printable Circle: click a point on the circle, or type the diameter "
+                                      "(Tab: cap angle).");
+  }
+
+  QVector<FieldSpec> fields(int clicked) const override {
+    if (clicked == 0) {
+      return {};
+    }
+    return {{QStringLiteral("diameter"), QObject::tr("Diameter"), FieldSpec::Kind::Length, 0.0, true},
+            {QStringLiteral("angle"), QObject::tr("Cap Angle"), FieldSpec::Kind::Angle, 0.0, true}};
+  }
+
+  V2 cursor() const override {
+    V2 p = m_snap.at;
+    if (clicked() == 1) {
+      if (const auto d = m_c.fieldValue(QStringLiteral("diameter"))) {
+        p = click(0) + unit(p - click(0)) * (*d / 2.0);
+      }
+    }
+    return p;
+  }
+
+  void live() override {
+    if (clicked() == 1) {
+      m_c.setLive(QStringLiteral("diameter"), 2.0 * dist(click(0), cursor()));
+      m_c.setLive(QStringLiteral("angle"), m_angle);
+    }
+  }
+
+  // The cap angle in radians: the typed one, else the last one used.
+  double capAngle() const { return m_c.fieldValue(QStringLiteral("angle")).value_or(m_angle); }
+
+  void commit() override {
+    const double r = dist(click(0), click(1));
+    if (r <= 0.0) {
+      return;
+    }
+    SketchOp op(m_c);
+    QJsonObject cmd = op.command(QStringLiteral("sketch.printable_circle"));
+    // The centre: an existing point it snapped onto is the centre.
+    cmd.insert(QStringLiteral("center"), op.pointInput(snapOf(0)));
+    cmd.insert(QStringLiteral("diameter"), m_c.typed(QStringLiteral("diameter"))
+                                               ? QJsonValue(m_c.fieldExpression(QStringLiteral("diameter")))
+                                               : QJsonValue(2.0 * r));
+    cmd.insert(QStringLiteral("cap_angle"), m_c.typed(QStringLiteral("angle"))
+                                                ? QJsonValue(m_c.fieldExpression(QStringLiteral("angle")))
+                                                : QJsonValue(m_angle));
+    cmd.insert(QStringLiteral("construction"), m_c.construction());
+    QJsonObject result;
+    if (!op.run(cmd, &result)) {
+      refuse(m_c, op, name());
+      return;
+    }
+    const QStringList outline = made(result);
+    QString center;
+    if (const CurveData* arc = op.model().curve(outline.value(0))) {
+      center = arc->center;
+    }
+    // A centre that snapped onto geometry without being a point there is
+    // held where it snapped, as Center Diameter Circle's is.
+    if (!center.isEmpty() && !shares(snapOf(0))) {
+      op.constrain(center, snapOf(0));
+    }
+    op.commit();
+    // The next one starts with this cap angle.
+    m_angle = capAngle();
+    qDebug().noquote() << QStringLiteral("Added printable circle, diameter %1 mm, cap angle %2 deg at (%3, %4) [%5]%6")
+                              .arg(2.0 * r, 0, 'g', 10)
+                              .arg(m_angle * 180.0 / kPi, 0, 'g', 10)
+                              .arg(click(0).x, 0, 'g', 10)
+                              .arg(click(0).y, 0, 'g', 10)
+                              .arg(outline.join(QStringLiteral(", ")),
+                                   m_c.construction() ? QStringLiteral(", construction") : QString());
+  }
+
+private:
+  // The cap angle while none is typed, radians.
+  double m_angle = kPi / 2.0;
+};
+
 } // namespace
 
 std::unique_ptr<SketchTool> lineTool(SketchController& c) { return std::make_unique<LineTool>(c); }
@@ -3695,5 +3881,9 @@ std::unique_ptr<SketchTool> splineTool(SketchController& c, bool controlPoints) 
 std::unique_ptr<SketchTool> pointTool(SketchController& c) { return std::make_unique<PointTool>(c); }
 
 std::unique_ptr<SketchTool> textTool(SketchController& c) { return std::make_unique<TextTool>(c); }
+
+std::unique_ptr<SketchTool> printableCircleTool(SketchController& c) {
+  return std::make_unique<PrintableCircleTool>(c);
+}
 
 } // namespace mitcad::sketch

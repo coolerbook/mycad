@@ -20,3 +20,10 @@ mod joint_motion_cut_tests;
 mod inserted_cut_scope_tests;
 // Profile offsets of a solid Extrude and Revolve (mitcad#3211).
 mod profile_offset_tests;
+// Thin Extrude of a body face or body edges (mitcad#3535).
+mod thin_source_tests;
+// Taper Edges: walls of picked profile edges leaned (mitcad#3910).
+mod taper_edges_tests;
+// Taper Edges of Thin Extrude of body geometry or sketch curves, and with
+// a profile offset (mitcad#4001).
+mod taper_edges_thin_tests;

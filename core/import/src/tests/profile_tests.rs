@@ -899,3 +899,177 @@ fn an_extrusion_from_a_cylindrical_face_comes_in_as_a_feature() {
         "{asked:?}"
     );
 }
+
+/// An extrusion whose profiles the file takes from two sketches on one
+/// plane (mitcad#3770: a cut of a hinge slot drawn in each of two
+/// sketches). The decoder names the last profile source's sketch and lists
+/// the first source's loops, and since mitcad#3770 each source's sketch and
+/// loops (`_f3d_profile_sources`): the extrusion's profile is the small
+/// rectangle of each sketch, as one profile of their curves
+/// (`profile_curves`), the named sketch first.
+#[test]
+fn profiles_of_two_sketches_come_in_as_one_profile_of_their_curves() {
+    let items = decoded_small_rectangle();
+    let loops = items[1]["detail"]["_f3d_profile_loops"].clone();
+    // The second sketch: the same rectangles 3 cm further along y.
+    let mut second = items[0].clone();
+    second["index"] = json!(1);
+    second["name"] = json!("Sketch2");
+    for p in second["detail"]["points"].as_array_mut().unwrap() {
+        p["xyz"][1] = json!(p["xyz"][1].as_f64().unwrap() + 3.0);
+    }
+    for c in second["detail"]["curves"].as_array_mut().unwrap() {
+        for end in ["startPoint", "endPoint"] {
+            c["geometry"][end][1] = json!(c["geometry"][end][1].as_f64().unwrap() + 3.0);
+        }
+    }
+    let mut extrusion = extrude(2, 1, "NewBodyFeatureOperation", "d2");
+    extrusion["detail"]["profile"][0]["sketch"] = json!("Sketch2");
+    extrusion["detail"]["_f3d_profile_loops"] = loops.clone();
+    extrusion["detail"]["_f3d_profile_sources"] = json!([
+        {"sketch": "Sketch1", "sketch_timeline_index": 0, "loops": loops},
+        {"sketch": "Sketch2", "sketch_timeline_index": 1, "loops": loops}
+    ]);
+    let items = vec![items[0].clone(), second, extrusion];
+    let mut doc = Document::new(TestKernel::default());
+    let report = import_design(
+        &mut doc,
+        &timeline_dump(items),
+        &mut NoGeometry,
+        &Options::default(),
+    );
+    assert_eq!(
+        report.items[2].outcome,
+        Outcome::Parametric,
+        "{}",
+        report.text()
+    );
+    let def: Value =
+        serde_json::from_str(&doc.query(r#"{"query": "feature", "uid": "F3"}"#).unwrap()).unwrap();
+    let small = json!(["c13", "c14", "c15", "c16"]);
+    assert_eq!(
+        def["def"]["profile_curves"],
+        json!([{"sketch": "F2", "curves": small}, {"sketch": "F1", "curves": small}]),
+        "{def}"
+    );
+    assert!(def["def"].get("profiles").is_none(), "{def}");
+    assert_eq!(def["def"]["extent"]["distance"], "d2", "{def}");
+    assert_eq!(doc.status(FeatureUid(3)).and_then(|s| s.error()), None);
+}
+
+/// A revolve with two side angles (mitcad#3975): the rectangle (10, 0) to
+/// (20, 30) mm beside a centre line from the origin up the Y axis, turned
+/// 60 degrees to the first side and 30 to the second. The file's dump.
+fn two_sided_revolve_dump(with_revolve: bool) -> Dump {
+    let p = |id: &str, x: f64, y: f64| json!({"id": id, "xyz": [x, y, 0.0]});
+    let line = |id: &str, a: &str, b: &str, centre: bool| {
+        json!({"id": id, "type": "SketchLine", "startSketchPoint": a, "endSketchPoint": b,
+               "isCenterLine": centre})
+    };
+    let sketch = json!({
+        "index": 0, "name": "Section", "objectType": "Sketch",
+        "detail": {
+            "referencePlane": {"kind": "construction_plane", "name": "XY", "origin": "XY"},
+            "model_frame": {"sketch_to_model": [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0],
+                                                [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]]},
+            "points": [p("p0", 0.0, 0.0), p("p1", 1.0, 0.0), p("p2", 2.0, 0.0),
+                       p("p3", 2.0, 3.0), p("p4", 1.0, 3.0), p("p5", 0.0, 3.0)],
+            "curves": [line("c0", "p1", "p2", false), line("c1", "p2", "p3", false),
+                       line("c2", "p3", "p4", false), line("c3", "p4", "p1", false),
+                       line("c4", "p0", "p5", true)]
+        }
+    });
+    let (sixty, thirty) = (std::f64::consts::FRAC_PI_3, std::f64::consts::FRAC_PI_6);
+    let revolve = json!({
+        "index": 1, "name": "Revolve1", "objectType": "RevolveFeature",
+        "detail": {
+            "operation": "NewBodyFeatureOperation",
+            "profile": [{"kind": "profile", "sketch": "Section", "sketch_timeline_index": 0}],
+            "axis": {"kind": "sketch_entity", "objectType": "SketchLine", "sketch": "Section",
+                     "sketch_timeline_index": 0, "id": "c4"},
+            "extentDefinition": {"_type": "TwoSidesAngleExtentDefinition",
+                                 "angleOne": param("d1", "60 deg", sixty, "deg"),
+                                 "angleTwo": param("d2", "30 deg", thirty, "deg")},
+            "isSolid": true
+        }
+    });
+    dump(json!({
+        "schema": "mitcad-f3d-dump", "schema_version": 2,
+        "source": {"mode": "f3d_stream", "file": "test.f3d"},
+        "parameters": {"model": [
+            {"name": "d1", "expression": "60 deg", "value": sixty, "unit": "deg"},
+            {"name": "d2", "expression": "30 deg", "value": thirty, "unit": "deg"}
+        ]},
+        "timeline": {"items": if with_revolve { vec![sketch, revolve] } else { vec![sketch] }}
+    }))
+}
+
+/// The revolve's definition as the import made it.
+fn revolve_def(doc: &Document<TestKernel>, report: &DesignReport) -> Value {
+    let uid = report.items[1].features.first().expect("a feature");
+    let value: Value = serde_json::from_str(
+        &doc.query(&format!(r#"{{"query": "feature", "uid": "{uid}"}}"#))
+            .unwrap(),
+    )
+    .unwrap();
+    value["def"].clone()
+}
+
+/// The file's first side turns the way MitCad counts as negative about the
+/// axis line (mitcad#3975, the reference model fell back): its first angle
+/// is MitCad's second, tried first; where the history holds the turn in the
+/// file's order, that order, the guess after it, gives the state.
+#[test]
+fn a_two_sided_revolve_turns_its_first_angle_the_files_way() {
+    // Without history the first candidate comes in: the file's way.
+    let mut doc = Document::new(TestKernel::default());
+    let report = import_design(
+        &mut doc,
+        &two_sided_revolve_dump(true),
+        &mut NoGeometry,
+        &Options::default(),
+    );
+    let text = report.text();
+    assert_eq!(report.items[1].outcome, Outcome::Parametric, "{text}");
+    let first = revolve_def(&doc, &report);
+    assert_eq!(first["axis"]["sketch"], "F1", "{first}");
+    assert_eq!(
+        first["extent"],
+        json!({"type": "two_sides", "angle1": "d2", "angle2": "d1"}),
+        "{first}"
+    );
+    // A history state turned in the file's order: the second candidate.
+    let mut reference = Document::new(TestKernel::default());
+    import_design(
+        &mut reference,
+        &two_sided_revolve_dump(false),
+        &mut NoGeometry,
+        &Options::default(),
+    );
+    // (By the parameters' names, as the import gives them: π/3 as a
+    // number in the definition turned 1.0471975511965979 rad, a few units
+    // in the last place off the parameter's, and the mock's print of the
+    // turn holds every digit.)
+    let mut def = first.clone();
+    def["extent"] = json!({"type": "two_sides", "angle1": "d1", "angle2": "d2"});
+    add(&mut reference, def);
+    let mut geometry = TestGeometry {
+        states: vec![Vec::new(), shapes(&reference)],
+        items: HashMap::from([(1, 1)]),
+        ..TestGeometry::default()
+    };
+    let mut doc = Document::new(TestKernel::default());
+    let report = import_design(
+        &mut doc,
+        &two_sided_revolve_dump(true),
+        &mut geometry,
+        &Options::default(),
+    );
+    let text = report.text();
+    assert_eq!(report.items[1].outcome, Outcome::Parametric, "{text}");
+    assert_eq!(
+        revolve_def(&doc, &report)["extent"],
+        json!({"type": "two_sides", "angle1": "d1", "angle2": "d2"}),
+        "{text}"
+    );
+}

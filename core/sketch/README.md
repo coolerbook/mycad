@@ -12,7 +12,7 @@ commands make (`SketchEdit`). It sits below the model's core, on
 |---|---|
 | `lib.rs` | Entities, constraints, dimensions, projections, texts and their file forms |
 | `def` | The sketch feature's definition (`SketchDef`, `SketchPlane`, `FrameDef`), its checks and solve, and its evaluated output (`SketchOutput`) |
-| `geometry`, `intersect`, `regions` | 2D curves, their intersections, the profile regions |
+| `geometry`, `intersect`, `regions` | 2D curves, their intersections (a touching pair one point where their tangents are parallel, mitcad#3744), the profile regions |
 | `solve` | The solve and its status |
 | `edit`, `modify`, `tools`, `points`, `cleanup`, `stale`, `convert`, `axes` | Sketch edits (`SketchEdit`) |
 | `fillet` | The tangent circle of a sketch fillet at a corner of a circular arc with a line or an arc (mitcad#1192), of a conic (mitcad#2255) or of an elliptical arc (mitcad#3233) |
@@ -25,9 +25,15 @@ commands make (`SketchEdit`). It sits below the model's core, on
 | `text_overlap` | A glyph's overlapping strokes merged into the outline of the area the font fills, before the profile arrangement (mitcad#3465): every letter one region with its counters as holes |
 | `point_file`, `point_fit`, `bspline` | Insert Points (mitcad#2232): x y coordinates of a point file and airfoils (Selig, Lednicer) into the sketch, the least-squares cubic spline fit, the cubic B-spline basis it shares with the mesh tools' surface fit |
 | `legacy` | The shapes of early version 2 files |
-| `offset_hold` | Points held on derived offsets (mitcad#2278): a `coincident` with what a derived offset computes, solved as the exact offset of its source curve (`PointOnOffset`, `PointOnOffsetCorner` of the solver) |
+| `offset_hold` | Points held on derived offsets (mitcad#2278): a `coincident` with what a derived offset computes, solved as the exact offset of its source curve (`PointOnOffset`, `PointOnOffsetCorner` of the solver); a `tangent` of a circle or an arc with one of its curves (mitcad#3847), its centre on the exact offset by the distance plus or minus its radius (`TangentToOffset`) |
 | `size_switch` | A placed radius made a diameter and back (mitcad#3213, `SketchEdit::set_diameter`): the value scaled or wrapped in `2 * (…)` / `0.5 * (…)`, which switching back takes off, and what uses its parameter kept at its scale |
 | `spline_tangents` | Tangent handles of fit point splines (mitcad#2627): a fit point's own tangent (`FitTangent`, `dC/ds` in the chord length), solved through `System::add_fitted_spline_with_tangents`; the handles the sketch query lists (`tangent_handles`) and their drags (`SketchEdit::set_spline_tangent`) |
+| `mirror_holds` | Mirror's constraints for copied lines, circles and arcs, each point held once (mitcad#3491, `hold`: each candidate kept only when the sketch's solve loses as much freedom as it has equations, nothing more redundant); the warning of a sketch whose older Mirror held points twice (`repeats_warning`) and Auto Fix's rewrite of it (`hold_once`) |
+| `offset_labels` | One sketch dimension label per offset distance (mitcad#3468): the dimensions an exact offset holds its distance with, grouped by the offset whose distance they show (a Symmetric pair one, Two Sides two) and ranked for the label (`offset_labels`, the `sketch` query's `offset_label`); `SketchEdit::set_dimension` of one edits the offset |
+| `printable_circle` | Printable Circle (mitcad#3791): a major arc around a centre and two flanks tangent to it meeting at a tip along +Y, a vertical construction axis to the tip, the arc's Diameter and the Cap Angle between the flanks as driving dimensions (`SketchEdit::printable_circle`); a diameter or cap angle that makes no shape is refused before anything is added |
+| `offset_joins` | Offset's joins through the sketch's own Coincident constraints (mitcad#3832): an active point-to-point `coincident` between ends of two curves that keep a point each (a drawn line held at a linked projection's end) joins them in the `OffsetPointAliases` the evaluation gives Offset, with the linked projections' joins (`with_coincident_joins`) |
+| `offset_construction` | Offset's Maintain Source Construction Mode (mitcad#3835, `SketchOffset::keep_construction`): each result made takes its source curves' construction flag (with those `merged` into it; a corner arc both joined results' sources'), a result kept when the offset is made again keeps its flag (`MadeFlags`, taken at `tear_down`); an all-construction copy of an automatic outline loop leaves its profiles as they were (`SketchEdit::offset_cornered_keeping`, `offset_both_sides_keeping`) |
+| `to_curve` | Convert to Curve (mitcad#3633, mitcad#4133): a path of joined lines, arcs, elliptical arcs, open splines and conics replaced by a cubic spline fitted with `point_fit` (`fit_with`, its `EndTangents` for Tangent ends and kept corners); `ConvertOptions`: Keep Originals, Maximum Control Points, Keep Sharp Corners (`corner_stretches`) and end conditions |
 
 The model re-exports the crate as `mitcad_model::sketch` and the
 definition as `mitcad_model::features::sketch`, so code above the model

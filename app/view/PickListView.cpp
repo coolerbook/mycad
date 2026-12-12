@@ -6,6 +6,7 @@
 // reports it as a click on it would, so the selection, a command's active
 // input or the sketch takes it as such a click.
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <map>
 #include <optional>
@@ -23,6 +24,7 @@
 #include <StdSelect_ViewerSelector3d.hxx>
 
 #include "../OcctViewer.hpp"
+#include "PickCloseUp.hpp"
 #include "PickList.hpp"
 
 namespace mitcad {
@@ -102,10 +104,12 @@ std::vector<OcctViewer::PickListEntry> OcctViewer::pickListAt(const QPointF& pos
     // takes the picks of its body's item).
     const auto same = std::find_if(entries.begin(), entries.end(),
                                    [&item](const PickListEntry& entry) { return entry.item == *item; });
+    // The point a click on it takes, for Move/Copy's close-up (mitcad#3544).
+    const std::optional<gp_Pnt> point = m_pointPickInput.isEmpty() ? std::nullopt : pointPickAt(owner);
     if (same == entries.end()) {
-      entries.push_back({*item, owner, depth});
+      entries.push_back({*item, owner, depth, point});
     } else if (depth < same->depth) {
-      *same = {*item, owner, depth};
+      *same = {*item, owner, depth, point};
     }
   }
   m_context->ClearDetected(false);
@@ -163,6 +167,10 @@ void OcctViewer::openPickList() {
                               .arg(QString::number(row + 1), logged.at(row), QString::number(middle.x()),
                                    QString::number(middle.y()));
   }
+  // Move/Copy's points: the close-up beside the list (mitcad#3544).
+  if (!m_pointPickInput.isEmpty()) {
+    openPickCloseUp();
+  }
 }
 
 void OcctViewer::closePickList(const QString& why) {
@@ -173,6 +181,7 @@ void OcctViewer::closePickList(const QString& why) {
   if (m_pickList != nullptr) {
     m_pickList->dismiss();
   }
+  closePickCloseUp(); // with the list (mitcad#3544)
   m_context->MainPrsMgr()->ClearImmediateDraw();
   m_pickListEntries.clear();
   requestFrame();
@@ -194,15 +203,41 @@ void OcctViewer::hoverPickListRow(int row) {
                        : object->HasHilightMode() ? object->HilightMode()
                        : object->HasDisplayMode() ? object->DisplayMode()
                                                   : m_context->DisplayMode();
+      // In sight as the view's hover draws it, against the scene's depth;
+      // then again through the bodies (mitcad#4237, GitHub
+      // mitcad/Mitcad#1460): an item behind a body is why the list was
+      // opened, so the whole edge, face, vertex or sketch item shows, its
+      // hidden part too, in the hover's colour (a face fainter there, its
+      // boundary opaque), as the Browser's hover draws a row's bodies.
+      // That layer writes no depth and nothing in it can be picked.
+      const std::array<occ::handle<Prs3d_Drawer>, 2> looks{{style, hoverThroughStyle(style)}};
       manager->BeginImmediateDraw();
-      if (entry.owner->IsAutoHilight()) {
-        entry.owner->HilightWithColor(manager, style, mode);
-      } else {
-        object->HilightOwnerWithColor(manager, style, entry.owner);
+      for (const occ::handle<Prs3d_Drawer>& look : looks) {
+        if (entry.owner->IsAutoHilight()) {
+          entry.owner->HilightWithColor(manager, look, mode);
+        } else {
+          object->HilightOwnerWithColor(manager, look, entry.owner);
+        }
       }
       manager->EndImmediateDraw(m_viewer);
     }
     qDebug().noquote() << QStringLiteral("Pick list hover %1").arg(entry.item.logDescription());
+  }
+  // The same point marked in the close-up and in the view (mitcad#3544).
+  if (m_pickCloseUp != nullptr && m_pickCloseUp->isOpen()) {
+    const bool inList = row >= 0 && row < static_cast<int>(m_pickListEntries.size());
+    const int shown = inList ? row : -1;
+    m_pickCloseUp->showRow(shown);
+    if (inList) {
+      const PickListEntry& entry = m_pickListEntries[static_cast<std::size_t>(row)];
+      setPointCueAt(entry.point, entry.item.logDescription());
+    } else {
+      setPointCueAt(std::nullopt, QString());
+    }
+    if (shown != m_loggedCloseUpRow) {
+      m_loggedCloseUpRow = shown;
+      qDebug().noquote() << QStringLiteral("Pick close-up shows %1").arg(shown + 1);
+    }
   }
   requestFrame();
 }

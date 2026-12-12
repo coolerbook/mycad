@@ -26,6 +26,18 @@
 //!   stays, fails, and is marked on the timeline until it is given other
 //!   geometry. Never deleted.
 //!
+//! An origin on a component inside the old one (a board's footprint, a
+//! component of a linked design: mitcad#4154) goes to the replacement's
+//! component paired with it ([`inner::InnerMap`]: of the same reference,
+//! else at the same place), on its geometry matched the same way; without
+//! one it is marked. In all occurrences the components the insert made
+//! inside the replacement take back the names of those they stand for
+//! once the old ones are gone (`R1`, not `R1 (1)`). Other features' picks
+//! through a path into such a component (a sketch on a footprint's face)
+//! and, in all occurrences, drawings' references to its bodies follow the
+//! same pairing (mitcad#4178, [`inner_refs::InnerRefs`]); what has no
+//! counterpart is marked or listed as unmatched.
+//!
 //! The other features' picks of the old component's geometry through a
 //! replaced occurrence (a sketch's plane and projections, a derive's
 //! bodies, construction geometry, tools, a move's points: [`picks`],
@@ -51,7 +63,18 @@
 //! stores beside the timeline (drawings' recorded picks, comments, print
 //! plate items, decals) follow the bodies and faces. The whole is one undo
 //! step, `Replace Bracket with Bracket_v2`.
+//!
+//! A STEP or IGES file (mitcad#4113, [`ReplaceWith::Import`]) comes in as
+//! Import's New Component brings it in: a copy in a new component named
+//! after the file, a STEP assembly as components or as one base feature
+//! as asked. A `.kicad_pcb` file ([`ReplaceWith::Board`]) comes in as
+//! Insert Board links it, with the replaced component's board options when
+//! it was a board, else Insert Board's defaults; its link records the new
+//! path, so a board whose file moved is linked to it again. What held the
+//! old component moves to them as to a design: by name, else by place.
 
+mod inner;
+mod inner_refs;
 mod picks;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -60,12 +83,15 @@ use std::sync::Arc;
 
 use picks::{Landed, Picked, Picks, Through};
 
+use super::board_link::BoardInsert;
 use super::components::InsertOptions;
 use super::follow_paths::Follow;
 use super::library_parts::LibraryPart;
 use super::{DocState, Document, ModelError, invalid};
-use crate::assembly::{Assembly, Flex};
+use crate::assembly::{Assembly, BoardLink, Flex};
 use crate::datum::{CurveGeometry, SurfaceGeometry, Vec3};
+use crate::drawing::def::DrawingUid;
+use crate::exchange::{ImportStructure, ReadOptions};
 use crate::features::constraint_set::row_label;
 use crate::features::{FeatureDef, FeatureEntry, GeomRef, JointOrigin, OccurrencePath, ValueInput};
 use crate::ids::{BodyUid, ComponentUid, FeatureUid, OccurrenceUid};
@@ -92,6 +118,30 @@ pub enum ReplaceWith {
     Library { part: LibraryPart, link: bool },
     /// Another component of this design.
     Component(ComponentUid),
+    /// A STEP or IGES file (mitcad#4113), always copied: imported as
+    /// Import's New Component imports it, a STEP assembly as `structure`
+    /// says.
+    Import {
+        path: String,
+        structure: ImportStructure,
+    },
+    /// A circuit board's `.kicad_pcb` file (mitcad#4113), always linked, as
+    /// Insert Board links it.
+    Board { path: String },
+}
+
+/// Whether Replace Component takes the file at `path` as a copy of a STEP
+/// or IGES file ([`ReplaceWith::Import`], mitcad#4113): `.step`, `.stp`,
+/// `.iges` or `.igs`, in any case.
+pub fn is_import_replacement_path(path: &str) -> bool {
+    std::path::Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| {
+            ["step", "stp", "iges", "igs"]
+                .iter()
+                .any(|known| e.eq_ignore_ascii_case(known))
+        })
 }
 
 /// What [`Document::replace_component`] replaces and with what.
@@ -144,10 +194,17 @@ impl ReplaceMatch {
 /// it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReplacedReference {
-    pub feature: FeatureUid,
+    /// The feature that refers to it; None for a drawing's reference.
+    pub feature: Option<FeatureUid>,
+    /// The drawing that refers to it (mitcad#4178: its views, annotations
+    /// and dimensions on a component inside the replaced one); None for a
+    /// feature's.
+    pub drawing: Option<DrawingUid>,
+    /// The feature's name, or the drawing's.
     pub feature_name: String,
     /// Which of the feature's origins: `a`, `b`, `origin`, `from`, `to`,
-    /// `row 2 (insert): a`, `origin 1` (a motion link's).
+    /// `row 2 (insert): a`, `origin 1` (a motion link's); a drawing's view
+    /// and annotation (`view 1, annotation 3`).
     pub slot: String,
     /// None: unmatched, the feature stays and is marked broken.
     pub matched: Option<ReplaceMatch>,
@@ -241,6 +298,17 @@ impl<K: Kernel> Document<K> {
                  the design",
             ));
         }
+        if options.parameters.is_some()
+            && matches!(
+                options.with,
+                ReplaceWith::Import { .. } | ReplaceWith::Board { .. }
+            )
+        {
+            return Err(invalid(
+                "options are for a design file or a library part, not for a STEP, IGES or \
+                 circuit board file",
+            ));
+        }
         let a = &self.state.assembly;
         let picked = a
             .occurrence(options.occurrence)
@@ -267,9 +335,12 @@ impl<K: Kernel> Document<K> {
         }
         let old_name = a.name(old);
         let old_kind = kind_of(a, old);
+        // A board replaced by a board keeps its options (mitcad#4113).
+        let old_board = self.board_options(old);
         let before: BTreeSet<FeatureUid> = self.state.features.iter().map(|f| f.uid).collect();
+        let components: BTreeSet<ComponentUid> = a.components.iter().map(|c| c.uid).collect();
         self.as_one_step(|doc| {
-            let (new, inserted) = doc.replacement(options)?;
+            let (new, inserted) = doc.replacement(options, old_board)?;
             check_replacement(&doc.state.assembly, old, new, &targets, options.all)?;
             let new_name = doc.state.assembly.name(new);
             let keep_name = options.all
@@ -282,6 +353,7 @@ impl<K: Kernel> Document<K> {
                 new,
                 inserted,
                 before: &before,
+                components: &components,
                 targets: &targets,
                 all: options.all,
                 keep_name: keep_name.then_some(old_name.as_str()),
@@ -292,10 +364,13 @@ impl<K: Kernel> Document<K> {
     }
 
     /// The replacement: a file or library part inserted (its component and
-    /// the occurrence the insert made), or the component given.
+    /// the occurrence the insert made), or the component given. A board
+    /// file is read with `old_board`, the replaced component's options when
+    /// it was a board.
     fn replacement(
         &mut self,
         options: &ReplaceOptions,
+        old_board: Option<BoardLink>,
     ) -> Result<(ComponentUid, Option<OccurrenceUid>), ModelError> {
         // Relative paths from the design file's folder when no other is
         // given.
@@ -324,6 +399,29 @@ impl<K: Kernel> Document<K> {
                 Ok((inserted.component, Some(inserted.occurrence)))
             }
             ReplaceWith::Component(component) => Ok((*component, None)),
+            // As Import's New Component (mitcad#4113): a copy in a component
+            // named after the file, placed in the active component.
+            ReplaceWith::Import { path, structure } => {
+                let file = super::components::resolve_path(path, base.as_deref());
+                let file = file.to_string_lossy().into_owned();
+                let (_, wrapper) =
+                    self.import_file_wrapped(&file, &ReadOptions::default(), None, *structure)?;
+                if let Some(name) = &options.name {
+                    self.rename_component(wrapper.component, name)?;
+                }
+                Ok((wrapper.component, Some(wrapper.occurrence)))
+            }
+            // As Insert Board (mitcad#4113): linked by the new path.
+            ReplaceWith::Board { path } => {
+                let board = BoardInsert {
+                    options: old_board.unwrap_or_default(),
+                    name: options.name.clone(),
+                    base: base.clone(),
+                    ..BoardInsert::default()
+                };
+                let inserted = self.insert_board(path, &board)?;
+                Ok((inserted.component, Some(inserted.occurrence)))
+            }
         }
     }
 
@@ -370,6 +468,7 @@ impl<K: Kernel> Document<K> {
                         name: entry.name.clone(),
                         slot,
                         path: path.0[..=at].to_vec(),
+                        tail: path.0[at + 1..].to_vec(),
                         deeper,
                         direction,
                         geometry: geometry.clone(),
@@ -475,6 +574,46 @@ impl<K: Kernel> Document<K> {
             }
         }
         let matches = self.match_elements(&wanted, &new_bodies);
+        // The picks and the drawings' references read through paths inside
+        // the replaced occurrences, on the replacement's components paired
+        // with the old ones inside it (mitcad#4178).
+        let mut inner_refs = inner_refs::InnerRefs::new(self, old, new);
+        for other in &others {
+            for pick in &other.found.picks {
+                let Some(tail) = sets.tail(pick.through) else {
+                    continue;
+                };
+                if let Picked::Element { body, element } = &pick.picked {
+                    inner_refs.want(self, tail, *body, element);
+                } else {
+                    inner_refs.land(self, tail);
+                }
+            }
+            let keyed = other.found.keyed.iter().map(|(_, through)| *through);
+            let keyed_features = other.found.keyed_features.iter().map(|(_, t)| *t);
+            for through in keyed.chain(keyed_features) {
+                if let Some(tail) = sets.tail(through) {
+                    inner_refs.land(self, tail);
+                }
+            }
+        }
+        let drawing_refs = self.drawing_refs(old, &sets);
+        for r in &drawing_refs {
+            match (&r.element, r.body) {
+                (Some(element), body) => inner_refs.want(self, &r.tail, body, element),
+                (None, _) => {
+                    inner_refs.land(self, &r.tail);
+                }
+            }
+        }
+        inner_refs.solve(self);
+        // Where a pick through such a path is marked: the paired
+        // component's first body (None: the path has no counterpart, the
+        // pick is marked on the replacement as before).
+        let inner_mark = |through: Through| -> Option<(&[OccurrenceUid], BodyUid)> {
+            let tail = sets.tail(through)?;
+            Some((tail, inner_refs.marker_body(tail)?))
+        };
         // The renames of the texts beside the timeline (all occurrences):
         // bodies by the feature map, faces, edges and vertices as matched.
         let mut renames: HashMap<String, String> = HashMap::new();
@@ -496,12 +635,19 @@ impl<K: Kernel> Document<K> {
                     ))
                 })
         };
+        // The origins on components inside the replaced one, on the
+        // replacement's matching components (mitcad#4154).
+        let mut inside = self.inner_edits(old, new, &found);
         let mut edits = Vec::new();
-        for f in found {
+        for (i, f) in found.into_iter().enumerate() {
             let word = kind_word(&f.geometry);
             let element = Element::of(&f.geometry);
+            let mut path = f.path;
             let matched: Option<(GeomRef, ReplaceMatch)> = if f.deeper {
-                None
+                inside[i].take().map(|(tail, geometry, how)| {
+                    path.extend(tail);
+                    (geometry, how)
+                })
             } else if let Some((body, el)) = &element {
                 index
                     .get(&(*body, el.text()))
@@ -531,7 +677,7 @@ impl<K: Kernel> Document<K> {
                 feature: f.feature,
                 name: f.name,
                 slot: f.slot,
-                path: f.path,
+                path,
                 geometry,
                 matched: how,
                 message,
@@ -547,26 +693,53 @@ impl<K: Kernel> Document<K> {
         let mut body_outcome = |body: BodyUid,
                                 through: Through|
          -> Result<(BodyUid, Option<ReplaceMatch>), ModelError> {
+            let inner = inner_mark(through);
+            // Inside, the paired component's body (mitcad#4178).
+            if let Some((tail, _)) = inner
+                && let Some((b, how)) = inner_refs.body(tail, body)
+            {
+                return Ok((b, Some(how)));
+            }
             let mapped = map_body(body, &features)
                 .filter(|b| new_bodies.contains(b) && through == Through::Replaced);
             if let Some(b) = mapped {
                 return Ok((b, Some(ReplaceMatch::Name)));
             }
             let n = u32::try_from(missing.len()).unwrap_or(u32::MAX);
-            let feature = marker_body(None)?.feature;
+            let feature = match inner {
+                Some((_, mark)) => mark.feature,
+                None => marker_body(None)?.feature,
+            };
             let marked = *missing
                 .entry((body, through))
                 .or_insert_with(|| BodyUid::missing(feature, n));
             Ok((marked, None))
         };
         // A sketch or construction geometry without a counterpart: a face
-        // of the replacement no face is (mitcad#2707).
-        let feature_marker = || -> Result<picks::Marker, ModelError> {
-            let body = marker_body(None)?;
+        // of the replacement no face is (mitcad#2707); inside, of the paired
+        // component's first body (`inner`, mitcad#4178).
+        let feature_marker = |inner: Option<BodyUid>| -> Result<picks::Marker, ModelError> {
+            let body = match inner {
+                Some(body) => body,
+                None => marker_body(None)?,
+            };
             Ok(picks::Marker {
                 body,
                 face: FaceName::new(body.feature, crate::topo::REPLACED_ROLE, None),
             })
+        };
+        // A sketch or construction geometry by the feature map: the
+        // replacement's, or inside the paired component's (mitcad#4178).
+        let mapped_feature = |uid: FeatureUid, through: Through| match inner_mark(through) {
+            Some((tail, _)) => {
+                let how = inner_refs.path(tail).map_or(ReplaceMatch::Name, |l| l.how);
+                inner_refs.feature(tail, uid).map(|to| (to, how))
+            }
+            None => features
+                .get(&uid)
+                .copied()
+                .filter(|_| through == Through::Replaced)
+                .map(|to| (to, ReplaceMatch::Name)),
         };
         let mut rows_of: HashMap<FeatureUid, Vec<ReplacedReference>> = HashMap::new();
         for other in &others {
@@ -577,21 +750,47 @@ impl<K: Kernel> Document<K> {
                     return;
                 }
                 rows.push(ReplacedReference {
-                    feature: other.feature,
+                    feature: Some(other.feature),
+                    drawing: None,
                     feature_name: other.name.clone(),
                     slot: pick.slot.clone(),
                     matched,
                     message,
                 });
             };
-            let inside = |pick: &picks::Pick| pick.through == Through::Inside;
+            // On a component inside the replaced one that the replacement
+            // has no counterpart for.
+            let inside = |pick: &picks::Pick| {
+                matches!(pick.through, Through::Inside(_)) && inner_mark(pick.through).is_none()
+            };
             for pick in &other.found.picks {
                 match &pick.picked {
                     Picked::Element { body, element } => {
                         let key = (*body, pick.text.clone(), pick.through);
-                        let landed = match outcomes.elements.get(&key) {
-                            Some(landed) => landed.clone(),
-                            None => {
+                        let landed = match (outcomes.elements.get(&key), inner_mark(pick.through)) {
+                            (Some(landed), _) => landed.clone(),
+                            // Inside, on the paired component (mitcad#4178).
+                            (None, Some((tail, mark))) => {
+                                let landed = match inner_refs.element(self, tail, *body, element) {
+                                    Some((b, e, how)) => Landed {
+                                        body: b,
+                                        text: e.text(),
+                                        matched: Some(how),
+                                    },
+                                    None => Landed {
+                                        body: mark,
+                                        text: geometry_text(&marked(&element.geom_ref(mark), mark))
+                                            .unwrap_or_else(|| pick.text.clone()),
+                                        matched: None,
+                                    },
+                                };
+                                if landed.matched.is_some() && inner_refs.renames(tail) {
+                                    renames.entry(element.text()).or_insert(landed.text.clone());
+                                }
+                                outcomes.elements.insert(key, landed.clone());
+                                landed
+                            }
+                            (None, None) => {
                                 let on = body.or_else(|| body_of(element));
                                 let matched = on
                                     .filter(|_| pick.through == Through::Replaced)
@@ -635,20 +834,16 @@ impl<K: Kernel> Document<K> {
                     }
                     Picked::Feature(uid) => {
                         let word = feature_word(&self.state, *uid);
-                        let mapped = features
-                            .get(uid)
-                            .copied()
-                            .filter(|_| pick.through == Through::Replaced);
-                        match mapped {
-                            Some(to) => {
+                        let inner = inner_mark(pick.through);
+                        match mapped_feature(*uid, pick.through) {
+                            Some((to, how)) => {
                                 outcomes.features.insert((*uid, pick.through), to);
-                                let how = Some(ReplaceMatch::Name);
+                                let how = Some(how);
                                 row(pick, how, reference_message(word, how, false));
                             }
                             None => {
-                                outcomes
-                                    .marked
-                                    .insert((*uid, pick.through), feature_marker()?);
+                                let marker = feature_marker(inner.map(|(_, mark)| mark))?;
+                                outcomes.marked.insert((*uid, pick.through), marker);
                                 row(pick, None, feature_message(word, inside(pick)));
                             }
                         }
@@ -660,16 +855,68 @@ impl<K: Kernel> Document<K> {
                 outcomes.bodies.insert((*body, *through), landed);
             }
             for (uid, through) in &other.found.keyed_features {
-                match features.get(uid).filter(|_| *through == Through::Replaced) {
-                    Some(to) => {
-                        outcomes.features.insert((*uid, *through), *to);
+                match mapped_feature(*uid, *through) {
+                    Some((to, _)) => {
+                        outcomes.features.insert((*uid, *through), to);
                     }
                     None => {
-                        outcomes.marked.insert((*uid, *through), feature_marker()?);
+                        let inner = inner_mark(*through).map(|(_, mark)| mark);
+                        outcomes
+                            .marked
+                            .insert((*uid, *through), feature_marker(inner)?);
                     }
                 }
             }
             rows_of.insert(other.feature, rows);
+        }
+        // Their paths go through the paired components (mitcad#4178).
+        outcomes.tails = inner_refs.tails();
+        // The drawings' references inside: their rows, and the renames of
+        // their bodies, faces and edges matched (mitcad#4178).
+        let mut drawing_rows: Vec<ReplacedReference> = Vec::new();
+        let mut seen_rows: BTreeSet<(DrawingUid, String, String)> = BTreeSet::new();
+        for r in &drawing_refs {
+            let renamed = inner_refs.renames(&r.tail);
+            let (word, matched) = match (&r.element, r.body) {
+                (Some(element), body) => {
+                    let found = inner_refs.element(self, &r.tail, body, element);
+                    if let Some((b, e, _)) = &found
+                        && renamed
+                    {
+                        if let Some(body) = body {
+                            renames.entry(body.to_string()).or_insert(b.to_string());
+                        }
+                        renames.entry(element.text()).or_insert(e.text());
+                    }
+                    (element.word(), found.map(|(_, _, how)| how))
+                }
+                (None, Some(body)) => {
+                    let found = inner_refs.body(&r.tail, body);
+                    ("body", found.map(|(_, how)| how))
+                }
+                (None, None) => ("component", inner_refs.path(&r.tail).map(|land| land.how)),
+            };
+            // A body follows by the feature map, its faces matched or not.
+            if renamed
+                && let Some(body) = r.body
+                && let Some((b, _)) = inner_refs.body(&r.tail, body)
+            {
+                renames.entry(body.to_string()).or_insert(b.to_string());
+            }
+            if (r.quiet && matched.is_some())
+                || !seen_rows.insert((r.drawing, r.slot.clone(), r.text.clone()))
+            {
+                continue;
+            }
+            let without = inner_refs.path(&r.tail).is_none();
+            drawing_rows.push(ReplacedReference {
+                feature: None,
+                drawing: Some(r.drawing),
+                feature_name: r.name.clone(),
+                slot: r.slot.clone(),
+                matched,
+                message: drawing_message(word, matched, without),
+            });
         }
         // The old faces inside the derived names further down: the
         // replacement's face each matched, else a face no face is.
@@ -762,7 +1009,8 @@ impl<K: Kernel> Document<K> {
                     Some(ReplaceMatch::Name)
                 };
                 rows.push(ReplacedReference {
-                    feature: entry.uid,
+                    feature: Some(entry.uid),
+                    drawing: None,
                     feature_name: entry.name.clone(),
                     slot: name.slot.clone(),
                     matched,
@@ -784,6 +1032,7 @@ impl<K: Kernel> Document<K> {
             edits,
             renames,
             others: other_edits,
+            drawings: drawing_rows,
         })
     }
 
@@ -836,6 +1085,73 @@ impl<K: Kernel> Document<K> {
         Ok(out)
     }
 
+    /// The drawings' references to the bodies of components inside `old`
+    /// through a path into it (mitcad#4178): a view's bodies or occurrence,
+    /// an annotation's or a dimension's picks, a drawn line's. Drawings of
+    /// a component inside it go with that component and are left out.
+    fn drawing_refs(&self, old: ComponentUid, sets: &OtherScope) -> Vec<DrawingRef> {
+        let a = &self.state.assembly;
+        let mut out = Vec::new();
+        for drawing in &self.state.drawings {
+            if drawing.component != old && sets.subtree.contains(&drawing.component) {
+                continue;
+            }
+            for view in drawing.sheets.iter().flat_map(|s| &s.views) {
+                let Ok(serde_json::Value::Object(fields)) = serde_json::to_value(view) else {
+                    continue;
+                };
+                for (key, item) in &fields {
+                    // What the view records it shows (its chosen or
+                    // recorded bodies, its occurrence, those taken out of
+                    // it) is listed only when it has no match.
+                    let quiet = matches!(key.as_str(), "subject" | "scope");
+                    // An annotation's picks by its number, the rest the
+                    // view's.
+                    let parts: Vec<(String, &serde_json::Value)> = match item {
+                        serde_json::Value::Array(list) if key == "annotations" => list
+                            .iter()
+                            .map(|annotation| {
+                                let slot = match annotation.get("id").and_then(|i| i.as_u64()) {
+                                    Some(id) => format!("view {}, annotation {id}", view.id),
+                                    None => format!("view {}", view.id),
+                                };
+                                (slot, annotation)
+                            })
+                            .collect(),
+                        _ => vec![(format!("view {}", view.id), item)],
+                    };
+                    for (slot, part) in parts {
+                        let mut objects = Vec::new();
+                        json_objects(part, &mut objects);
+                        for object in objects {
+                            let made =
+                                |tail: Vec<OccurrenceUid>,
+                                 body: Option<BodyUid>,
+                                 element: Option<Element>| {
+                                    DrawingRef {
+                                        drawing: drawing.uid,
+                                        name: drawing.name.clone(),
+                                        slot: slot.clone(),
+                                        text: element
+                                            .as_ref()
+                                            .map(Element::text)
+                                            .or_else(|| body.map(|b| b.to_string()))
+                                            .unwrap_or_default(),
+                                        tail,
+                                        body,
+                                        element,
+                                        quiet,
+                                    }
+                                };
+                            out.extend(drawing_ref(a, old, sets, object, made));
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// The derives among `others` whose bodies now derive the
     /// replacement's (mitcad#2707): by derive, each derived body's index
     /// with the old body it derived.
@@ -876,6 +1192,103 @@ impl<K: Kernel> Document<K> {
             }
         }
         derived
+    }
+
+    /// Where each of `found` on a component inside the replaced one goes
+    /// (mitcad#4154), by its index: its path inside the replacement, its
+    /// geometry there and how both were matched. The occurrence on its
+    /// path is the replacement's of the same reference (a board's
+    /// footprint, a design's component), else the one at the same place
+    /// ([`inner::InnerMap`]); its face, edge or vertex is that component's
+    /// of the same name, else at the same place, as on the replacement
+    /// itself. None where either has no match: it is marked as before.
+    fn inner_edits(
+        &self,
+        old: ComponentUid,
+        new: ComponentUid,
+        found: &[Found],
+    ) -> Vec<Option<InnerEdit>> {
+        let a = &self.state.assembly;
+        let mut out: Vec<Option<InnerEdit>> = vec![None; found.len()];
+        if !found.iter().any(|f| f.deeper) {
+            return out;
+        }
+        let map = inner::InnerMap::new(a, old, new);
+        let component =
+            |o: Option<&OccurrenceUid>| o.and_then(|o| a.occurrence(*o)).map(|o| o.component);
+        // By the old component inside and the replacement's for it.
+        type Group = Vec<(usize, Vec<OccurrenceUid>, ReplaceMatch)>;
+        let mut groups: BTreeMap<(ComponentUid, ComponentUid), Group> = BTreeMap::new();
+        for (i, f) in found.iter().enumerate().filter(|(_, f)| f.deeper) {
+            let Some((tail, how)) = map.path(a, new, &f.tail) else {
+                continue;
+            };
+            let (Some(from), Some(to)) = (component(f.tail.last()), component(tail.last())) else {
+                continue;
+            };
+            groups.entry((from, to)).or_default().push((i, tail, how));
+        }
+        for ((from, to), refs) in groups {
+            let features = feature_map(&self.state, from, to);
+            let mut bodies = self.component_bodies(to);
+            bodies.sort();
+            let mut wanted: Vec<Wanted> = Vec::new();
+            let mut index: HashMap<(BodyUid, String), usize> = HashMap::new();
+            for (i, _, _) in &refs {
+                let Some((body, element)) = Element::of(&found[*i].geometry) else {
+                    continue;
+                };
+                let key = (body, element.text());
+                if index.contains_key(&key) {
+                    continue;
+                }
+                let place = self
+                    .body_shape(body)
+                    .and_then(|shape| element.place(self.kernel(), shape));
+                let by_name = map_body(body, &features)
+                    .filter(|b| bodies.contains(b))
+                    .zip(element.mapped(&features));
+                index.insert(key, wanted.len());
+                wanted.push(Wanted {
+                    element,
+                    place,
+                    by_name,
+                });
+            }
+            let matches = self.match_elements(&wanted, &bodies);
+            for (i, tail, how) in refs {
+                let geometry = &found[i].geometry;
+                let own = matches!(
+                    geometry,
+                    GeomRef::Origin(_)
+                        | GeomRef::FixedPlane { .. }
+                        | GeomRef::FixedAxis { .. }
+                        | GeomRef::FixedPoint(_)
+                );
+                let landed = if from == to || own {
+                    // The same component inside both, or the occurrence's
+                    // own geometry: it stays as it is.
+                    Some((geometry.clone(), ReplaceMatch::Name))
+                } else if let Some((body, element)) = Element::of(geometry) {
+                    index
+                        .get(&(body, element.text()))
+                        .and_then(|k| matches[*k].clone())
+                        .map(|(b, e, m)| (e.geom_ref(b), m))
+                } else {
+                    mapped_reference(geometry, &features).map(|g| (g, ReplaceMatch::Name))
+                };
+                out[i] = landed.map(|(geometry, matched)| {
+                    let how = if how == ReplaceMatch::Geometry || matched == ReplaceMatch::Geometry
+                    {
+                        ReplaceMatch::Geometry
+                    } else {
+                        ReplaceMatch::Name
+                    };
+                    (tail, geometry, how)
+                });
+            }
+        }
+        out
     }
 
     /// Matches each wanted face, edge and vertex to the replacement's
@@ -995,6 +1408,7 @@ impl<K: Kernel> Document<K> {
             new,
             inserted,
             before,
+            components,
             targets,
             all,
             keep_name,
@@ -1068,11 +1482,27 @@ impl<K: Kernel> Document<K> {
             let mut removed = false;
             let mut inserted_name = None;
             if all {
-                follow_renamed(state, &plan.renames)?;
+                // The paths inside the old component go through the
+                // replacement's components paired with theirs (mitcad#4178).
+                let inner_map = inner::InnerMap::new(&state.assembly, old, new);
+                let paths = inner_map.paths(&state.assembly, old, new);
+                follow_renamed(state, &plan.renames, &paths)?;
+                // A view of a component inside it, too.
+                for drawing in &mut state.drawings {
+                    for path in drawing.occurrence_paths_mut() {
+                        if let Some(new_path) = repath(&path.0, &paths) {
+                            path.0 = new_path;
+                        }
+                    }
+                }
                 // Its drawings are the replacement's now.
                 state.move_drawings(old, new);
+                let held = inner_map.names(&state.assembly);
                 remove_old(state, old, &old_name)?;
                 removed = true;
+                // The components the insert made inside the replacement
+                // take back the names the old ones had (mitcad#4154).
+                inner::take_back_names(state, &held, components);
                 if let Some(name) = keep_name
                     && state.check_component_name(name, new).is_ok()
                     && let Some(c) = state.assembly.component_mut(new)
@@ -1111,7 +1541,8 @@ impl<K: Kernel> Document<K> {
                 .edits
                 .iter()
                 .map(|e| ReplacedReference {
-                    feature: e.feature,
+                    feature: Some(e.feature),
+                    drawing: None,
                     feature_name: e.name.clone(),
                     slot: e.slot.clone(),
                     matched: e.matched,
@@ -1119,7 +1550,16 @@ impl<K: Kernel> Document<K> {
                 })
                 .chain(plan.others.iter().flat_map(|o| o.rows.iter().cloned()))
                 .collect();
-            references.sort_by_key(|r| state.position(r.feature).unwrap_or(usize::MAX));
+            references.sort_by_key(|r| {
+                r.feature
+                    .and_then(|f| state.position(f))
+                    .unwrap_or(usize::MAX)
+            });
+            // The drawings' references inside the replaced component, after
+            // the features' (mitcad#4178): they follow in all occurrences.
+            if all {
+                references.extend(plan.drawings.iter().cloned());
+            }
             let done = ReplacedComponent {
                 component: new,
                 name: state.assembly.name(new),
@@ -1187,6 +1627,8 @@ struct Step<'a> {
     inserted: Option<OccurrenceUid>,
     /// The features before the insert.
     before: &'a BTreeSet<FeatureUid>,
+    /// The components before the insert.
+    components: &'a BTreeSet<ComponentUid>,
     targets: &'a [OccurrenceUid],
     all: bool,
     /// The old component's name, for the replacement to take.
@@ -1201,6 +1643,8 @@ struct Found {
     slot: String,
     /// Its path up to the replaced occurrence.
     path: Vec<OccurrenceUid>,
+    /// Its path inside the replaced occurrence (empty unless `deeper`).
+    tail: Vec<OccurrenceUid>,
     /// Its geometry is in a component inside the replaced one.
     deeper: bool,
     /// A joint origin's direction (mitcad#3388), not its geometry.
@@ -1215,6 +1659,9 @@ struct Plan {
     edits: Vec<Edit>,
     renames: HashMap<String, String>,
     others: Vec<OtherEdit>,
+    /// The rows of the drawings' references on components inside the
+    /// replaced one (mitcad#4178), for all occurrences.
+    drawings: Vec<ReplacedReference>,
 }
 
 impl Plan {
@@ -1250,6 +1697,10 @@ struct OtherScope {
     own: BTreeSet<FeatureUid>,
     inside: BTreeSet<FeatureUid>,
     subtree: BTreeSet<ComponentUid>,
+    /// The paths inside the old component (mitcad#4178), sorted, and each
+    /// one's index among them.
+    paths: Vec<Vec<OccurrenceUid>>,
+    tails: HashMap<Vec<OccurrenceUid>, u32>,
 }
 
 impl OtherScope {
@@ -1264,10 +1715,18 @@ impl OtherScope {
                 inside.insert(f.uid);
             }
         }
+        let paths = inner::inner_paths(&state.assembly, old);
+        let tails = paths
+            .iter()
+            .enumerate()
+            .filter_map(|(i, path)| Some((path.clone(), u32::try_from(i).ok()?)))
+            .collect();
         Self {
             own,
             inside,
             subtree,
+            paths,
+            tails,
         }
     }
 
@@ -1276,6 +1735,15 @@ impl OtherScope {
             replaced,
             own: &self.own,
             inside: &self.inside,
+            tails: &self.tails,
+        }
+    }
+
+    /// The path inside the old component a pick is seen through.
+    fn tail(&self, through: Through) -> Option<&[OccurrenceUid]> {
+        match through {
+            Through::Inside(Some(i)) => self.paths.get(usize::try_from(i).ok()?).map(Vec::as_slice),
+            Through::Replaced | Through::Inside(None) => None,
         }
     }
 }
@@ -1348,6 +1816,23 @@ fn feature_message(word: &str, inside: bool) -> String {
     )
 }
 
+/// What became of a drawing's reference on a component inside the replaced
+/// one, in words (mitcad#4178); `without`: the replacement has no
+/// component paired with that one.
+fn drawing_message(word: &str, matched: Option<ReplaceMatch>, without: bool) -> String {
+    match matched {
+        Some(_) => reference_message(word, matched, false),
+        None if without => format!(
+            "its {word} was on a component inside the replaced one that the replacement has no \
+             counterpart for; the drawing reports it as not found until it is picked again"
+        ),
+        None => format!(
+            "the replacement has no {word} that matches it by name or by place; the drawing \
+             reports it as not found until it is picked again"
+        ),
+    }
+}
+
 /// A face, edge or vertex of a body derived from the replaced component,
 /// renamed after the replacement's, in words (mitcad#2707).
 fn derived_message(word: &str, matched: Option<ReplaceMatch>) -> String {
@@ -1377,6 +1862,11 @@ fn name_word(text: &str) -> &'static str {
     }
 }
 
+/// Where an origin on a component inside the replaced one goes
+/// (mitcad#4154): its path inside the replacement, its geometry and how
+/// they were matched.
+type InnerEdit = (Vec<OccurrenceUid>, GeomRef, ReplaceMatch);
+
 struct Edit {
     feature: FeatureUid,
     name: String,
@@ -1385,6 +1875,104 @@ struct Edit {
     geometry: GeomRef,
     matched: Option<ReplaceMatch>,
     message: String,
+}
+
+/// A drawing's reference to a body of a component inside the replaced
+/// one, or to an occurrence there, through a path into it (mitcad#4178).
+struct DrawingRef {
+    drawing: DrawingUid,
+    /// The drawing's name.
+    name: String,
+    slot: String,
+    /// Its face's, edge's or body's text, to tell its rows apart.
+    text: String,
+    /// Its path inside the replaced component (`O7`, `O7/O9`).
+    tail: Vec<OccurrenceUid>,
+    body: Option<BodyUid>,
+    element: Option<Element>,
+    /// What the view records it shows (its subject's bodies or
+    /// occurrence, its scope's): a row only when it has no match, not one
+    /// for each footprint a view of the board shows.
+    quiet: bool,
+}
+
+/// Every object in `value`, itself included.
+fn json_objects<'v>(
+    value: &'v serde_json::Value,
+    out: &mut Vec<&'v serde_json::Map<String, serde_json::Value>>,
+) {
+    match value {
+        serde_json::Value::Object(map) => {
+            out.push(map);
+            for item in map.values() {
+                json_objects(item, out);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                json_objects(item, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The references of one object of a drawing's view (a pick, a body, a
+/// view's occurrence) through its `occurrence` path into a component inside
+/// `old` (mitcad#4178): its body of that component, if any, with each of
+/// its faces, edges and vertices, each made by `made` (its path inside
+/// `old`, its body and the element). None when it is not one.
+fn drawing_ref(
+    a: &Assembly,
+    old: ComponentUid,
+    sets: &OtherScope,
+    object: &serde_json::Map<String, serde_json::Value>,
+    made: impl Fn(Vec<OccurrenceUid>, Option<BodyUid>, Option<Element>) -> DrawingRef,
+) -> Vec<DrawingRef> {
+    let path: Option<Vec<OccurrenceUid>> = object
+        .get("occurrence")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|text| {
+            text.split('/')
+                .map(|part| part.trim().parse::<OccurrenceUid>().ok())
+                .collect()
+        });
+    let Some(path) = path else {
+        return Vec::new();
+    };
+    let Some(at) = path
+        .iter()
+        .position(|o| a.occurrence(*o).is_some_and(|o| o.parent == old))
+    else {
+        return Vec::new();
+    };
+    let tail = &path[at..];
+    if !sets.tails.contains_key(tail) {
+        return Vec::new();
+    }
+    let body = match object.get("body").and_then(serde_json::Value::as_str) {
+        Some(text) => match text.parse::<BodyUid>() {
+            Ok(body) if sets.inside.contains(&body.feature) => Some(body),
+            _ => return Vec::new(),
+        },
+        None => None,
+    };
+    let elements: Vec<Element> = ["face", "edge", "vertex"]
+        .iter()
+        .filter_map(|key| object.get(*key)?.as_str()?.parse::<TopoName>().ok())
+        .map(|name| match name {
+            TopoName::Face(face) => Element::Face(face),
+            TopoName::Edge(edge) => Element::Edge(edge),
+            TopoName::Vertex(vertex) => Element::Vertex(vertex),
+        })
+        .collect();
+    if elements.is_empty() {
+        return vec![made(tail.to_vec(), body, None)];
+    }
+    elements
+        .into_iter()
+        .map(|element| made(tail.to_vec(), body, Some(element)))
+        .collect()
 }
 
 /// A face, edge or vertex of a body.
@@ -2018,10 +2606,17 @@ fn origins_mut(def: &mut FeatureDef) -> Vec<OriginRefs<'_>> {
             OriginRefs::joint("a".to_owned(), &mut joint.a),
             OriginRefs::joint("b".to_owned(), &mut joint.b),
         ],
+        // With the slide's line (mitcad#3856).
         FeatureDef::AsBuiltJoint(joint) => joint
             .origin
             .iter_mut()
             .map(|o| OriginRefs::joint("origin".to_owned(), o))
+            .chain(
+                joint
+                    .slide_direction
+                    .iter_mut()
+                    .map(|o| OriginRefs::joint("slide direction".to_owned(), o)),
+            )
             .collect(),
         FeatureDef::ConstraintSet(set) => {
             let mut out = Vec::new();
@@ -2110,19 +2705,62 @@ fn subtree(a: &Assembly, component: ComponentUid) -> BTreeSet<ComponentUid> {
     inside
 }
 
+/// `path` through a component inside the replaced one (`O3/O7`) through
+/// the replacement's paired with it (`O3/O15`, mitcad#4178): `paths` are
+/// those inside the old component with their new ones
+/// ([`inner::InnerMap::paths`]). None when it goes through none.
+fn repath(
+    path: &[OccurrenceUid],
+    paths: &HashMap<Vec<OccurrenceUid>, Vec<OccurrenceUid>>,
+) -> Option<Vec<OccurrenceUid>> {
+    if paths.is_empty() {
+        return None;
+    }
+    (0..path.len()).find_map(|at| {
+        let new = paths.get(&path[at..])?;
+        Some(path[..at].iter().chain(new).copied().collect())
+    })
+}
+
+/// [`repath`] of a path written as text (`O3/O7`).
+fn repath_text(
+    text: &str,
+    paths: &HashMap<Vec<OccurrenceUid>, Vec<OccurrenceUid>>,
+) -> Option<String> {
+    if paths.is_empty() || !text.starts_with('O') {
+        return None;
+    }
+    let path: Vec<OccurrenceUid> = text
+        .split('/')
+        .map(|part| part.trim().parse().ok())
+        .collect::<Option<_>>()?;
+    let new = repath(&path, paths)?;
+    Some(
+        new.iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("/"),
+    )
+}
+
 /// The stores beside the timeline (drawings' recorded bodies and picks,
 /// comments, print plate items, decals) and the annotations' picks follow
-/// the old component's bodies and faces to the replacement's.
+/// the old component's bodies and faces to the replacement's, and their
+/// paths into components inside it the paired ones (`paths`, mitcad#4178).
 fn follow_renamed(
     state: &mut DocState,
     renames: &HashMap<String, String>,
+    paths: &HashMap<Vec<OccurrenceUid>, Vec<OccurrenceUid>>,
 ) -> Result<(), ModelError> {
-    if renames.is_empty() {
+    if renames.is_empty() && paths.is_empty() {
         return Ok(());
     }
     let rename = |text: &str| -> Option<String> {
         if let Some(new) = renames.get(text) {
             return Some(new.clone());
+        }
+        if let Some(new) = repath_text(text, paths) {
+            return Some(new);
         }
         // A body named with a face: `F3.b0` beside `F3:import(2)` are
         // separate texts; a name parsed renames what it names.

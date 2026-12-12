@@ -24,6 +24,7 @@
 #include "../framework/CommandRegistry.hpp"
 #include "../framework/Dialogs.hpp"
 #include "../framework/Json.hpp"
+#include "../framework/ModelMessages.hpp"
 #include "../projects/ProjectBrowser.hpp"
 #include "../projects/ProjectsPanel.hpp"
 #include "../projects/ProjectsTree.hpp"
@@ -322,14 +323,29 @@ bool MainWindow::handleNewProject(const std::optional<NewProjectResult>& result,
     }
   }
   const bool sendAtOnce = projectSync(root).sendAtOnce;
-  showHint(state.kind == ProjectState::Kind::Cloud
-               ? (sendAtOnce ? tr("Git project %1 is in %2: New Design adds a design; every save records a version "
-                                 "and sends it.")
-                             : tr("Git project %1 is in %2: New Design adds a design; Sync Now sends recorded "
-                                  "versions."))
-                     .arg(state.name(), QDir::toNativeSeparators(root))
-               : tr("Local project %1 is in %2: New Design adds a design; every save records a version.")
-                     .arg(state.name(), QDir::toNativeSeparators(root)));
+  QString made = state.kind == ProjectState::Kind::Cloud
+                     ? (sendAtOnce ? tr("Git project %1 is in %2: New Design adds a design; every save records a "
+                                       "version and sends it.")
+                                   : tr("Git project %1 is in %2: New Design adds a design; Sync Now sends recorded "
+                                        "versions."))
+                           .arg(state.name(), QDir::toNativeSeparators(root))
+                     : tr("Local project %1 is in %2: New Design adds a design; every save records a version.")
+                           .arg(state.name(), QDir::toNativeSeparators(root));
+  // What the first version says about the designs it took in, such as a
+  // chat conversation saved in one, kept in a copy outside the project
+  // (mitcad#3472).
+  QStringList warnings;
+  for (const QJsonValue& warning : result->answer.value(QStringLiteral("warnings")).toArray()) {
+    qWarning().noquote() << QStringLiteral("New project warning: %1").arg(warning.toString());
+    warnings << mitcad::modelMessage(warning.toString());
+  }
+  if (!warnings.isEmpty()) {
+    made += QLatin1Char(' ') + warnings.join(QStringLiteral("; "));
+    if (!made.endsWith(QLatin1Char('.'))) {
+      made += QLatin1Char('.');
+    }
+  }
+  showHint(made);
   return true;
 }
 
@@ -680,6 +696,14 @@ void MainWindow::showProjectSettings() {
 bool MainWindow::saveToProject() {
   if (m_nativeUi && m_session) {
     showHint(tr("Finish the current command before saving."));
+    return false;
+  }
+  // Edit in Place: Save writes the linked source, which has its place
+  // already (mitcad#4278).
+  if (m_inPlaceHolder) {
+    qInfo().noquote() << QStringLiteral("Save to Project: refused during Edit in Place of %1")
+                             .arg(QFileInfo(m_inPlaceFile).fileName());
+    showHint(tr("Finish Edit in Place first: Save writes %1.").arg(QFileInfo(m_inPlaceFile).fileName()));
     return false;
   }
   const QString path = m_filePath;

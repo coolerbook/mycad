@@ -247,5 +247,40 @@ CommandDef equationCurve3dCommand(const CommandContext& context);
 // tab's Modify group beside Fillet and Chamfer, a router bit's profile
 // along edges of a face or a groove along a path on it.
 CommandDef routerEdgeCommand(const CommandContext& context);
+// MoveCommands.cpp (mitcad#3494): Pose Component in the Assembly tab's
+// Assemble group, Move/Copy's panel and handles on components, posing them
+// for the session without a timeline feature (the model's pose_by_move).
+CommandDef poseCommand(const CommandContext& context);
+// JointCommands.cpp (mitcad#3395): Capture Position and Show Position in
+// the Assembly tab's Assemble group, the saved Positions of an assembly
+// that Project and Intersect see other components' geometry in.
+CommandDef capturePositionCommand(const CommandContext& context);
+CommandDef showPositionCommand(const CommandContext& context);
+
+// SweepCommands.cpp (mitcad#3532): Curve on Face and Offset Curve in the
+// Surface tab's Curves group, a free curve through points picked on a face
+// and a curve at a distance from a source curve measured along a face.
+CommandDef curveOnFaceCommand(const CommandContext& context);
+CommandDef offsetCurveCommand(const CommandContext& context);
+
+// SweepCommands.cpp (mitcad#3866): Composite Curve in the Solid tab's
+// Create group, Curves submenu, sketch curves, edges and curve features
+// joined end to end into one curve feature.
+CommandDef compositeCurveCommand(const CommandContext& context);
+
+// PrintRegionsCommands.cpp (mitcad#3837): Print Regions on 3D Print's
+// Prepare group, areas of a body picked by angle, height, lasso and brush
+// for multicolour printing or split into closed pieces.
+CommandDef printRegionsCommand(const CommandContext& context);
+
+// MoveCommands.cpp (mitcad#3834): Clone Body in the Solid tab's Modify
+// group beside Move/Copy, a copy of a body where it is made into a new
+// component of its own (the model's clone_body).
+CommandDef cloneBodyCommand(const CommandContext& context);
+
+// CurveThroughPointsCommand.cpp (mitcad#4130): Curve Through Points in the
+// Solid tab's Create group, Curves submenu, a spline or a straight path
+// with corner radii through points picked in order, without a sketch.
+CommandDef curveThroughPointsCommand(const CommandContext& context);
 
 } // namespace mitcad::cmd

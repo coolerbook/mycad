@@ -281,10 +281,22 @@ if [ ! -d "$HOME/Qt/$QT_VERSION/macos" ]; then
   (cd "$WORK" && "$HOME/tools/aqt/bin/aqt" install-qt mac desktop "$QT_VERSION" clang_64 \
     -O "$HOME/Qt" > /dev/null)
 fi
+# The chat's WebP and PDF references (mitcad#3550): Qt's WebP image plugin
+# (qtimageformats) and Qt PDF (qtpdf), added to an installation made
+# before them as well (aqt's --noarchives: the modules alone).
+if [ ! -d "$HOME/Qt/$QT_VERSION/macos/lib/QtPdf.framework" ] || \
+   ! ls "$HOME/Qt/$QT_VERSION/macos/plugins/imageformats/"*qwebp* > /dev/null 2>&1; then
+  if [ ! -x "$HOME/tools/aqt/bin/aqt" ]; then
+    "$PYTHON_HOME/bin/python3" -m venv "$HOME/tools/aqt"
+    "$HOME/tools/aqt/bin/pip" install --quiet "$AQT_SPEC"
+  fi
+  (cd "$WORK" && "$HOME/tools/aqt/bin/aqt" install-qt mac desktop "$QT_VERSION" clang_64 \
+    -m qtimageformats qtpdf --noarchives -O "$HOME/Qt" > /dev/null)
+fi
 # The interface languages (mitcad#1460) need Qt's Linguist tools (lrelease,
 # lupdate) and Qt's translations (qtbase_<code>.qm), which aqt's base
 # install has (qttools, qttranslations).
-for file in bin/lrelease bin/lupdate translations/qtbase_fi.qm translations/qtbase_it.qm translations/qtbase_ja.qm translations/qtbase_zh_CN.qm translations/qtbase_uk.qm translations/qtbase_pt_BR.qm translations/qtbase_es.qm translations/qtbase_de.qm translations/qtbase_fr.qm translations/qtbase_pl.qm; do
+for file in bin/lrelease bin/lupdate translations/qtbase_fi.qm translations/qtbase_it.qm translations/qtbase_ja.qm translations/qtbase_zh_CN.qm translations/qtbase_uk.qm translations/qtbase_pt_BR.qm translations/qtbase_es.qm translations/qtbase_de.qm translations/qtbase_fr.qm translations/qtbase_pl.qm translations/qtbase_hu.qm translations/qtbase_cs.qm translations/qtbase_ko.qm translations/qtbase_bg.qm translations/qtbase_hr.qm translations/qtbase_nl.qm translations/qtbase_lv.qm translations/qt_lt.qm translations/qtbase_sv.qm translations/qtbase_sk.qm translations/qt_sl.qm translations/qtbase_da.qm; do
   [ -e "$HOME/Qt/$QT_VERSION/macos/$file" ] || { echo "Qt $QT_VERSION has no $file" >&2; exit 1; }
 done
 # Qt's macOS binaries are universal: the same Qt serves both builds, and an

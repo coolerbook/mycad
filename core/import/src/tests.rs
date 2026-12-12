@@ -9,6 +9,12 @@
 //! into `support` (items `pub(super)`) and into the `use support::{..}`
 //! list below, which lets every module reach it through `use super::*`.
 
+// The api and the model for the mock kernel, and the replay for it, come
+// compiled from these crates instead of being compiled again here
+// (mitcad#3741); the tests' `TestKernel` still compiles them for itself.
+use mitcad_model_tests_support as _;
+use mitcad_model_tests_support_import as _;
+
 #[allow(unused_imports)]
 use mitcad_dump::Dump;
 #[allow(unused_imports)]
@@ -132,3 +138,25 @@ mod upright_tests;
 mod ipt_hole_tests;
 // Ribs and boundary patches of the `.ipt` decoder (mitcad#2790).
 mod rib_patch_tests;
+// Holes up to an object: `OneSideToExtentDefinition` (mitcad#3960).
+mod f3d_hole_extent_tests;
+// Offsets of chains with an elliptical arc as sharp derived offsets
+// (mitcad#4014).
+mod ellipse_offset_4014_tests;
+// An offset's source chain joined where two curves end at one place with
+// a point each (mitcad#4134).
+mod offset_chain_join_4134_tests;
+// A derive made in a version of its source design that is not at hand
+// (mitcad#4185).
+mod derive_other_version_4185_tests;
+// A relationship set between two free occurrences moves the one the file
+// moves (mitcad#4245).
+mod relationship_side_4245_tests;
+// An extrusion of a face no history state holds, by the stored copy the
+// file keeps of it (mitcad#4225).
+mod stored_profile_face_4225_tests;
+// Mid planes between a plane and a sketch the file no longer has
+// (mitcad#4227).
+mod deleted_sketch_mid_plane_4227_tests;
+// A text's letters that overlap their neighbours as profiles (mitcad#2930).
+mod text_letters_tests;

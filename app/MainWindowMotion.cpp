@@ -11,6 +11,7 @@
 #include "MainWindow.hpp"
 
 #include <exception>
+#include <utility>
 
 #include <QJsonArray>
 #include <QJsonObject>
@@ -33,20 +34,28 @@ QString MainWindow::contactText(const QJsonObject& contact) {
   return tr("%1 in %2").arg(bodies.join(tr(" and ")), contact.value(QStringLiteral("set")).toString());
 }
 
-void MainWindow::showPreviewPlacements(const QJsonObject& report, const std::vector<BodyDisplay>& shown) {
+void MainWindow::showPreviewPlacements(const QJsonObject& report, const std::vector<BodyDisplay>& shown,
+                                       OcctViewer::BodiesUpdate update) {
   QHash<QString, QJsonArray> placed;
   for (const QJsonValue& value : report.value(QStringLiteral("placements")).toArray()) {
     placed.insert(value.toObject().value(QStringLiteral("path")).toString(),
                   value.toObject().value(QStringLiteral("transform")).toArray());
   }
   std::vector<BodyDisplay> bodies = shown;
+  // The nested copies among them stay on their sheets (mitcad#3758): their
+  // placement is the nest's, not their source's occurrence's.
   for (BodyDisplay& body : bodies) {
+    if (!body.nestCopy.empty()) {
+      continue;
+    }
     const auto moved = placed.constFind(QString::fromStdString(body.occurrence));
     if (moved != placed.cend()) {
       body.placement = isIdentity(moved.value()) ? TopLoc_Location() : TopLoc_Location(trsfOf(moved.value()));
     }
   }
-  m_viewer->setBodies(bodies);
+  logPoseNestCopies(bodies, update == OcctViewer::BodiesUpdate::PlaybackPose ? QStringLiteral("a playback frame")
+                                                                              : QStringLiteral("a drag"));
+  m_viewer->setBodies(bodies, update);
 }
 
 void MainWindow::openMotionStudy(const QString& name) {
@@ -71,28 +80,40 @@ void MainWindow::openMotionStudy(const QString& name) {
   host.run = [this](const QJsonObject& command, QJsonObject* result) { return runModelCommand(command, result); };
   host.preview = [this](const QJsonObject& request) {
     const QJsonObject report = modelPreview(compactJson(request), tr("Motion Study"));
-    showPreviewPlacements(report, m_motionBodies);
+    // A frame of the playback: View › Turntable turns on (mitcad#3568).
+    showPreviewPlacements(report, m_motionBodies, OcctViewer::BodiesUpdate::PlaybackPose);
     return report;
   };
   host.endPreview = [this] {
     if (!modelBusy()) {
       clearModelPreview();
       if (m_mode == Mode::Idle) {
-        m_viewer->setBodies(modelBodies()); // the design as it is
+        // The design as it is: the pose it had, back after the playback,
+        // with the nested copies (mitcad#3758).
+        m_viewer->setBodies(poseBackBodies(), OcctViewer::BodiesUpdate::PlaybackPose);
       }
     }
   };
-  host.ready = [this] { return m_mode == Mode::Idle && !m_session && !modelBusy(); };
+  // A job in the background gives way to a frame, as to a command
+  // (mitcad#1121): a slider move is not refused while it computes
+  // (mitcad#3728).
+  host.ready = [this] {
+    return m_mode == Mode::Idle && !m_session && (!modelBusy() || m_documentSession->yieldBackgroundJob());
+  };
   host.status = [this](const QString& message, bool error) {
     showStatus(message, error ? NoticeLevel::Error : NoticeLevel::Information);
   };
+  host.refusal = [this] { return lastError(); };
   auto* dialog = new MotionStudyDialog(std::move(host), name, this);
   m_motionStudy = dialog;
   // The design changed while it was open (a key, Keep): the bodies shown
   // as they are now are the next frames' base.
   connect(m_documentSession, &DocumentSession::busyChanged, dialog, [this](bool busy) {
     if (!busy && m_motionStudy && m_mode == Mode::Idle) {
-      m_motionBodies = modelBodies();
+      // With the nested copies as the design has them now (mitcad#3758).
+      std::vector<BodyDisplay> bodies = modelBodies();
+      appendNestCopies(bodies);
+      m_motionBodies = std::move(bodies);
     }
   });
   dialog->show();

@@ -136,6 +136,18 @@ impl<K: Kernel> Document<K> {
         drawn_at(&datum, fitted, stored)
     }
 
+    /// Where the previewed Plane Along Path's path begins and ends as the
+    /// plane reaches them (mitcad#3529), in the coordinates of its datum;
+    /// None for another feature or when the preview failed.
+    pub fn preview_path_limits(&self) -> Option<crate::features::construction::PathLimits> {
+        let preview = self.preview.as_ref()?;
+        let output = preview.result.result(preview.uid)?.output.as_deref()?;
+        if output.result.is_err() {
+            return None;
+        }
+        output.path_limits
+    }
+
     /// The datum of the previewed construction feature.
     pub fn preview_datum(&self) -> Option<Datum> {
         let preview = self.preview.as_ref()?;
@@ -155,6 +167,43 @@ impl<K: Kernel> Document<K> {
         output.curve.clone()
     }
 
+    /// How the previewed Composite Curve runs (mitcad#3866): its length,
+    /// whether it closes, its start and its direction there, for its
+    /// panel's readout and start marker; None for another feature or when
+    /// the preview failed.
+    pub fn preview_composite_run(&self) -> Option<crate::features::CurveRun> {
+        let preview = self.preview.as_ref()?;
+        let entry = preview
+            .state
+            .features
+            .iter()
+            .find(|entry| entry.uid == preview.uid)?;
+        if !matches!(entry.def, crate::features::FeatureDef::CompositeCurve(_)) {
+            return None;
+        }
+        crate::features::curve_run(&self.preview_curve()?)
+    }
+
+    /// How the previewed Curve Through Points runs (mitcad#4130): its
+    /// length, its start and end and its direction at the start, for its
+    /// panel's readout and its Start and End markers; None for another
+    /// feature or when the preview failed.
+    pub fn preview_through_points_run(&self) -> Option<crate::features::CurveRun> {
+        let preview = self.preview.as_ref()?;
+        let entry = preview
+            .state
+            .features
+            .iter()
+            .find(|entry| entry.uid == preview.uid)?;
+        if !matches!(
+            entry.def,
+            crate::features::FeatureDef::CurveThroughPoints(_)
+        ) {
+            return None;
+        }
+        crate::features::curve_run(&self.preview_curve()?)
+    }
+
     pub fn resolver(&self) -> DocResolver<'_, K> {
         DocResolver { document: self }
     }
@@ -172,6 +221,17 @@ impl<K: Kernel> Document<K> {
     /// A point reference at the marker.
     pub fn resolve_point(&self, reference: &GeomRef) -> Result<Vec3, String> {
         geom_ref::resolve_point(&mut self.resolver(), reference)
+    }
+
+    /// A point of a path and its tangent at the marker, as a Plane Along
+    /// Path reads it (mitcad#3981: an import reads a curve's ends and its
+    /// directions there).
+    pub fn resolve_path_point(
+        &self,
+        path: &crate::features::PathRef,
+        at: crate::datum::PathParameter,
+    ) -> Result<crate::datum::PathPoint, String> {
+        geom_ref::resolve_path(&mut self.resolver(), path, at)
     }
 }
 

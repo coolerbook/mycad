@@ -81,6 +81,7 @@
 #include "platform/GpuPreference.hpp"
 #include "platform/MacChrome.hpp"
 #include "platform/MacTestApplication.hpp"
+#include "platform/PresentDiagnostics.hpp"
 #include "platform/WindowsTheme.hpp"
 #include "print/MaterialProperties.hpp"
 #include "sketch/SketchPreferences.hpp"
@@ -88,6 +89,10 @@
 #include "report/ReportCenter.hpp"
 #include "update/InstallationCheck.hpp"
 #include "update/OpenSslConfiguration.hpp"
+#ifdef Q_OS_MACOS
+#include "update/UpdateInstaller.hpp"
+#include "update/UpdateSettings.hpp"
+#endif
 #include "view/SmallCirclesPreference.hpp"
 #include "view/ComponentColorsPreference.hpp"
 #include "webbrowser/BrowserComponent.hpp"
@@ -434,8 +439,8 @@ int runApplication(int argc, char* argv[]) {
   // The preferred temperature unit, which every temperature of materials
   // follows (mitcad#1213).
   mitcad::applyTemperaturePreference();
-  // Whether a sketch hides when a feature uses it (mitcad#2393).
-  mitcad::sketch::applyHideUsedSketches();
+  // Which features hide a sketch they use (mitcad#2393, mitcad#3414).
+  mitcad::sketch::applyUsedSketchHiding();
   // The folders for the variables of circuit boards' 3D model paths
   // (mitcad#3110).
   mitcad::applyBoardModelFolders();
@@ -497,7 +502,7 @@ int runApplication(int argc, char* argv[]) {
       QStringLiteral("Open <file> at start-up: a MitCad design (.mitcad), an .f3d or .f3z design, "
                      "a FreeCAD document (.FCStd), an .ipt part, an .iam assembly, an IFC file (.ifc, .ifczip), an "
                      ".rvt project or .rfa family, a SolidCraft design (.sc, .solidcraft), a .dwg drawing's 3D content, "
-                     "a .3dm model, "
+                     "a .3dm model, a .sldprt part or .sldasm assembly, "
                      "STEP, IGES, BRep, STL, OBJ, glTF (.glb, .gltf) or DXF as a new document."),
       QStringLiteral("file"));
   const QCommandLineOption qtDialogsOption(
@@ -598,6 +603,21 @@ int runApplication(int argc, char* argv[]) {
   // The interface language (mitcad#1460): its catalogues installed before
   // any window or command definition takes its texts.
   mitcad::startInterfaceLanguage(parser.value(languageOption));
+#ifdef Q_OS_MACOS
+  const QString installing = mitcad::macUpdateInProgress(mitcad::UpdateSource::fromEnvironment().currentVersion);
+  if (!installing.isEmpty()) {
+    qInfo().noquote() << "Update: installation already in progress, closing this start for" << installing;
+    if (!mitcad::headlessUiTest()) {
+      QMessageBox message(QMessageBox::Information, QStringLiteral("MitCad"),
+                          QCoreApplication::translate("Update", "MitCad is being updated to %1. It will reopen after the update.")
+                              .arg(installing),
+                          QMessageBox::Ok);
+      QTimer::singleShot(3000, &message, &QDialog::accept);
+      message.exec();
+    }
+    return 0;
+  }
+#endif
 
   if (parser.isSet(uiOption)) {
     const QString ui = parser.value(uiOption);
@@ -629,6 +649,11 @@ int runApplication(int argc, char* argv[]) {
   for (const QString& line : gpuLog) {
     qInfo().noquote() << line;
   }
+  // How the window's frames reach the screen, and the MITCAD_DIAG_*
+  // switches set (mitcad#2874).
+  for (const QString& line : mitcad::present::startLines()) {
+    qInfo().noquote() << line;
+  }
 #endif
 #ifdef __linux__
   qInfo().noquote() << QStringLiteral("Display platform: %1")
@@ -642,6 +667,13 @@ int runApplication(int argc, char* argv[]) {
   for (const QString& line : std::as_const(graphicsLog)) {
     qInfo().noquote() << line;
   }
+#ifdef __linux__
+  // NVIDIA's libraries updated while the running kernel keeps the older
+  // module (mitcad#3155): after the graphics check, which loaded them.
+  if (const QString mismatch = mitcad::currentNvidiaDriverMismatch(); !mismatch.isEmpty()) {
+    qWarning().noquote() << QStringLiteral("Graphics driver: %1").arg(mismatch);
+  }
+#endif
 
   // The layout (mitcad#419): --chrome for this run, else Preferences' Layout,
   // else the platform's. The native macOS frontend has a layout of its own.
@@ -860,7 +892,15 @@ int runApplication(int argc, char* argv[]) {
         // sketches only: A (V is Hide/Show Bodies there).
         {"sketch.toggle_annotations", "A"},
         // Cycle Bodies in the 3D view (mitcad#3251); End Cycle has no key.
-        {"view.cycle_bodies", "N"},                           {"view.end_body_cycle", ""}};
+        {"view.cycle_bodies", "N"},                           {"view.end_body_cycle", ""},
+        // Command Search and Recent Commands (mitcad#3492): Ctrl+R (Cmd+R)
+        // everywhere, sketches included (mitcad#4127), and R as its
+        // alternate outside sketches only (2-Point Rectangle's there).
+        {"tools.search", "S"},                                {"tools.recent", "Ctrl+R"},
+        // Invert Visibility and the quick selection filters (mitcad#3857):
+        // no key; the user binds them.
+        {"view.invert_visibility", ""},                       {"view.selection_filter_unrestricted", ""},
+        {"view.selection_filter_only_faces", ""},             {"view.selection_filter_only_bodies", ""}};
     bool expectedKeys = true;
     for (const auto& entry : expected) {
       const QString id = QString::fromLatin1(entry[0]);
@@ -883,8 +923,26 @@ int runApplication(int argc, char* argv[]) {
         qCritical().noquote() << QStringLiteral("%1 is not in the Sketch and Command Panel contexts").arg(id);
         expectedKeys = false;
       }
+      // Ctrl+R in every context, R only in the 3D view and over a
+      // command's panel, never in a sketch (mitcad#4127).
+      if (id == QLatin1String("tools.recent")) {
+        const mitcad::CommandDef* recent = registry->find(id);
+        if (registry->shortcutContexts(id) != unsigned(mitcad::AllShortcutContexts)) {
+          qCritical().noquote() << QStringLiteral("%1 is not in every context").arg(id);
+          expectedKeys = false;
+        }
+        if (recent == nullptr || recent->alternates != QList<QKeySequence>{QKeySequence(Qt::Key_R)} ||
+            recent->alternateContexts != unsigned(mitcad::ModelShortcutContext | mitcad::CommandShortcutContext)) {
+          qCritical().noquote()
+              << QStringLiteral("%1 has not R as its alternate in the 3D View and Command Panel contexts only").arg(id);
+          expectedKeys = false;
+        }
+      }
     }
     if (!expectedKeys) return 1;
+    qInfo().noquote() << QStringLiteral("Default keys: tools.search %1, tools.recent %2 (R outside sketches)")
+                             .arg(registry->defaultShortcut(QStringLiteral("tools.search")).toString(QKeySequence::PortableText),
+                                  registry->defaultShortcut(QStringLiteral("tools.recent")).toString(QKeySequence::PortableText));
     qInfo() << "Registered default shortcuts have no conflicts";
     return 0;
   }
@@ -1017,9 +1075,23 @@ int runApplication(int argc, char* argv[]) {
 
   // Unsaved work of sessions that did not end normally (P8c), once the
   // window shows; a screenshot run asks nothing.
-  if (!parser.isSet(noRecoveryOption) && !parser.isSet(screenshotOption)) {
-    QTimer::singleShot(0, &window, [&window] { window.recoverAtStart(); });
-  }
+  // Then Preferences' Start action (mitcad#3546), in the same turn so that it
+  // never runs while the recovery question waits: not when the launch opens
+  // a link (its own or one the system sends) or a file the system sends, nor
+  // when recovery found work to offer.
+  const bool recoverAtStart = !parser.isSet(noRecoveryOption) && !parser.isSet(screenshotOption);
+  QTimer::singleShot(0, &window, [&window, &fileOpenFilter, recoverAtStart, linkAtStart = !startLink.isEmpty()] {
+    if (recoverAtStart) {
+      window.recoverAtStart();
+    }
+    QString before;
+    if (linkAtStart) {
+      before = QStringLiteral("a link opens");
+    } else if (fileOpenFilter.received()) {
+      before = QStringLiteral("the system opens a file");
+    }
+    window.runStartActionAtLaunch(before);
+  });
   // The point data of full imports that earlier runs closed without saving
   // or left behind (mitcad#3434), in the background; what the recovery
   // folder's autosaved designs name stays.

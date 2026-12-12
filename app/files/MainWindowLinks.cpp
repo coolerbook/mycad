@@ -20,7 +20,9 @@
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QMessageBox>
 #include <QPoint>
+#include <QPushButton>
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -29,33 +31,31 @@
 #include <QtLogging>
 
 #include "../WindowManager.hpp"
+#include "../framework/Dialogs.hpp"
 #include "../framework/GlassCard.hpp"
 #include "../framework/Json.hpp"
 #include "../framework/MessageBand.hpp"
 #include "BoardInsert.hpp"
 #include "FileDialogs.hpp"
+#include "LinkLines.hpp"
 #include "LinkWatcher.hpp"
 #include "LinkedFiles.hpp"
+#include "LinkedSource.hpp"
 
 namespace mitcad {
 namespace {
 
 QString fileName(const QString& path) { return QFileInfo(path).fileName(); }
 
-// A line of `update_links` or `update_link` about a file that was not
-// taken (not followed, not read, not a design): a warning; the others
-// (taken, up to date) are information.
-bool linkProblem(const QString& line) {
-  return !line.contains(QStringLiteral(" is updated from ")) && !line.contains(QStringLiteral(" is up to date"));
-}
-
 } // namespace
 
 void MainWindow::showActionStatus(const QString& message, NoticeLevel level, const QString& action,
-                                  std::function<void()> run, const QString& source, const QString& tooltip) {
+                                  std::function<void()> run, const QString& source, const QString& tooltip,
+                                  MessageButton lead) {
   m_statusActionLabel = action;
   m_statusActionTooltip = tooltip;
   m_statusActionRun = std::move(run);
+  m_statusLead = std::move(lead); // mitcad#3617
   m_nextStatusSource = source; // showFeatureStatus takes it (mitcad#2090)
   showFeatureStatus(message, level, QString());
 }
@@ -76,6 +76,18 @@ void MainWindow::logStatusActionPlace() {
       qDebug().noquote() << line;
     }
   }
+  // Its second button's (mitcad#3617), logged the same way.
+  QString lead;
+  if (m_statusLeadButton != nullptr && m_statusLeadButton->isVisible()) {
+    const QPoint at = GlassCard::mapToHost(m_statusLeadButton, m_statusLeadButton->rect().center());
+    lead = QStringLiteral("Message band action %1 at %2,%3").arg(m_statusLeadButton->text()).arg(at.x()).arg(at.y());
+  }
+  if (lead != m_loggedStatusLead) {
+    m_loggedStatusLead = lead;
+    if (!lead.isEmpty()) {
+      qDebug().noquote() << lead;
+    }
+  }
 }
 
 bool MainWindow::showLinkedRefusal(const QString& message) {
@@ -83,15 +95,73 @@ bool MainWindow::showLinkedRefusal(const QString& message) {
   if (!refusal) {
     return false;
   }
-  showLinkedNotice(refusal->component, refusal->path);
+  // The linked design it names, resolved against the snapshot (mitcad#3617):
+  // none when no linked design or several match, never guessed.
+  const QString owner = linkedRefusalOwner(m_snapshot, refusal->owner, refusal->path);
+  if (refusal->part.isEmpty()) {
+    showLinkedNotice(refusal->component, refusal->path, owner, QString(), QString(), refusal->more);
+  } else {
+    // A component inside a design linked with its components (mitcad#3894):
+    // the notice names the linked design that owns it, and Edit in Place
+    // makes it active there when it is the one component of that name.
+    showLinkedNotice(refusal->owner, refusal->path, owner, refusal->part,
+                     linkedRefusalPart(m_snapshot, owner, refusal->part), refusal->more);
+  }
   return true;
 }
 
-void MainWindow::showLinkedNotice(const QString& component, const QString& path) {
-  qInfo().noquote() << QStringLiteral("Edit of linked %1 refused; Open Linked Design offered (%2)").arg(component, path);
+void MainWindow::showLinkedNotice(const QString& component, const QString& path, const QString& owner,
+                                  const QString& part, const QString& target, const QString& more) {
   const QString file = linkedFilePath(m_filePath, path);
-  showActionStatus(tr("%1 is linked from %2").arg(component, fileName(path)), NoticeLevel::Information,
-                   tr("Open Linked Design"), [this, target = file.isEmpty() ? path : file] { openLinkedFile(target); });
+  // The component Edit in Place starts with: the one inside the linked
+  // design when it is known (mitcad#3894), else the linked design.
+  const QString edited = target.isEmpty() ? owner : target;
+  // Edit in Place before Open Linked Design (mitcad#3617,
+  // docs/ui-conventions.md "The message band": the one notice with two
+  // buttons) where it is available for the owner, as the context menus
+  // offer it: a linked design, not a library part, readable, the window not
+  // read-only, no Edit in Place under way.
+  const auto available = [this](const QString& uid) {
+    return !m_inPlaceHolder &&
+           linkedSourceCommands(m_snapshot, uid, windowReadOnly(), [this](const QString& link) {
+             return linkWithoutAccess(link);
+           }).editInPlace;
+  };
+  MessageButton edit;
+  if (!owner.isEmpty() && available(owner)) {
+    edit.label = tr("Edit in Place");
+    edit.tooltip = tr("Edit the linked design inside this design");
+    // Checked again when it is pressed: the component may have gone or the
+    // window turned read-only; editInPlace checks the file, the lock and
+    // the session.
+    edit.run = [this, owner, edited, available] {
+      if (!available(owner)) {
+        qInfo().noquote() << QStringLiteral("Edit in Place from the notice: %1 not available any more").arg(owner);
+        showHint(tr("Edit in Place is not available for this component now."));
+        return;
+      }
+      editInPlace(edited);
+    };
+  }
+  qInfo().noquote() << QStringLiteral("Edit of linked %1 refused; %2 offered (%3)")
+                           .arg(part.isEmpty() ? component : part + QStringLiteral(" in ") + component,
+                                edit.label.isEmpty() ? QStringLiteral("Open Linked Design")
+                                                     : QStringLiteral("Edit in Place and Open Linked Design"),
+                                path);
+  // A component inside a design linked with its components names the
+  // linked design that owns it (mitcad#3894), as the model's refusal does.
+  QString message = part.isEmpty()
+                        ? tr("%1 is linked from %2").arg(component, fileName(path))
+                        : tr("%1 is part of %2, which is linked from %3").arg(part, component, fileName(path));
+  // The model's pointer after its refusal (mitcad#4005: Flexible on the
+  // linked design's placement lets its parts move in this design).
+  if (!more.isEmpty()) {
+    qInfo().noquote() << QStringLiteral("Linked notice adds: %1").arg(more);
+    message += QStringLiteral(". ") + more;
+  }
+  showActionStatus(message, NoticeLevel::Information, tr("Open Linked Design"),
+                   [this, target = file.isEmpty() ? path : file] { openLinkedFile(target); }, QString(), QString(),
+                   std::move(edit));
 }
 
 void MainWindow::openLinkedDesign(const QString& component) {
@@ -154,35 +224,43 @@ void MainWindow::openLibrarySource(const QString& source) {
   openReadOnlyFile(file);
 }
 
-void MainWindow::openLinkedFile(const QString& path) {
+void MainWindow::openLinkedFile(const QString& path) { openLinkedWindow(path); }
+
+MainWindow* MainWindow::openLinkedWindow(const QString& path) {
   const QString file = linkedFilePath(m_filePath, path);
   if (file.isEmpty()) {
     showWarning(tr("%1 cannot be opened: this design is not saved yet, so its link has no folder.").arg(path));
-    return;
+    return nullptr;
   }
   if (!QFileInfo::exists(file)) {
     showWarning(tr("%1 is not there (%2).").arg(fileName(path), QDir::toNativeSeparators(file)));
-    return;
+    return nullptr;
   }
   qInfo().noquote() << QStringLiteral("Open Linked Design: %1").arg(file);
   QString error;
+  MainWindow* opened = nullptr;
   if (m_windowManager != nullptr) {
     if (MainWindow* source = m_windowManager->openFileBeside(this, file, error)) {
       source->m_openedAsLinkedSource = true;
       source->updateWindowTitle();
       source->showHint(tr("Editing shared source %1. Saving it affects other assemblies that link it.")
                            .arg(fileName(file)));
+      opened = source;
     }
   } else {
     // One window only: the linked design takes this one's place.
     if (!maybeSave()) {
-      return;
+      return nullptr;
     }
-    openFile(file, error);
+    if (openFile(file, error)) {
+      opened = this;
+    }
   }
   if (!error.isEmpty()) {
     showError(tr("Could not open %1: %2").arg(fileName(file), error));
+    return nullptr;
   }
+  return opened;
 }
 
 void MainWindow::updateLink(const QString& component) {
@@ -199,14 +277,38 @@ void MainWindow::updateLink(const QString& component) {
   if (!component.isEmpty()) {
     command.insert(QStringLiteral("component"), component);
   }
+  // What the update would leave broken, asked first (mitcad#3643): the
+  // model holds an update that would, and lists the items; Cancel leaves
+  // the design and its undo history as they were.
+  command.insert(QStringLiteral("hold_if_breaking"), true);
   QJsonObject result;
   if (!runModelCommand(command, &result)) {
     return; // the model's refusal is shown
   }
+  if (result.value(QStringLiteral("held")).toBool()) {
+    const QJsonArray broken = result.value(QStringLiteral("broken")).toArray();
+    if (!confirmLinkUpdateBreaks(component.isEmpty(), broken)) {
+      qInfo().noquote() << QStringLiteral("%1: cancelled, %2 items would be broken")
+                               .arg(component.isEmpty() ? QStringLiteral("Update All Links")
+                                                        : QStringLiteral("Update Link %1").arg(component))
+                               .arg(broken.size());
+      return;
+    }
+    command.remove(QStringLiteral("hold_if_breaking"));
+    result = QJsonObject();
+    if (!runModelCommand(command, &result)) {
+      return;
+    }
+  }
+  // A line may carry the agents' detail after its words (mitcad#3920: why
+  // a linked file is not a design, which may name the file): the log
+  // keeps it, the status bar shows the words.
   QStringList lines;
+  QStringList logged;
   bool problem = false;
   for (const QJsonValue& value : result.value(QStringLiteral("messages")).toArray()) {
-    lines << value.toString();
+    lines << userText(value.toString());
+    logged << agentText(value.toString());
     problem = problem || linkProblem(value.toString());
   }
   const int updated = static_cast<int>(result.value(QStringLiteral("updated")).toArray().size());
@@ -214,7 +316,7 @@ void MainWindow::updateLink(const QString& component) {
                            .arg(component.isEmpty() ? QStringLiteral("Update All Links")
                                                     : QStringLiteral("Update Link %1").arg(component))
                            .arg(updated)
-                           .arg(lines.join(QStringLiteral(" | ")));
+                           .arg(logged.join(QStringLiteral(" | ")));
   // A linked board taken without a layer that could not be built
   // (mitcad#3161): a warning each; the board's line above says why, and
   // the status bar shows it.
@@ -222,6 +324,139 @@ void MainWindow::updateLink(const QString& component) {
     qWarning().noquote() << line;
   }
   showStatus(lines.join(QStringLiteral("; ")), problem ? NoticeLevel::Warning : NoticeLevel::Information);
+}
+
+bool MainWindow::confirmLinkUpdateBreaks(bool all, const QJsonArray& broken) {
+  // Update Link's preview (mitcad#3643): the joints, constraints, other
+  // features and annotations that would use a face of the linked design
+  // that is no longer there, by the names the Browser and the drawing
+  // panel show; Update makes the update, Cancel keeps everything.
+  QStringList items;
+  const qsizetype shown = std::min<qsizetype>(broken.size(), 12);
+  for (qsizetype i = 0; i < shown; ++i) {
+    const QJsonObject item = broken.at(i).toObject();
+    const QString kind = item.value(QStringLiteral("kind")).toString();
+    const QString name = item.value(QStringLiteral("name")).toString();
+    if (kind == QStringLiteral("drawing_annotation")) {
+      const QString type = item.value(QStringLiteral("type")).toString();
+      const bool dimension = type == QStringLiteral("linear") || type == QStringLiteral("angle") ||
+                             type == QStringLiteral("radius") || type == QStringLiteral("diameter") ||
+                             type == QStringLiteral("ordinate");
+      const QString what = dimension ? tr("Dimension %1") : tr("Annotation %1");
+      items << tr("%1, %2: %3")
+                   .arg(name, item.value(QStringLiteral("sheet")).toString(),
+                        what.arg(item.value(QStringLiteral("annotation")).toInt()));
+    } else if (kind == QStringLiteral("annotation")) {
+      items << tr("Annotation %1").arg(name);
+    } else {
+      items << name;
+    }
+  }
+  if (broken.size() > shown) {
+    items << tr("and %n more", nullptr, static_cast<int>(broken.size() - shown));
+  }
+  QMessageBox box(QMessageBox::Question, all ? tr("Update All Links") : tr("Update Link"),
+                  tr("Updating leaves %n item(s) broken: they use geometry that is no longer in the linked design.",
+                     nullptr, static_cast<int>(broken.size())),
+                  QMessageBox::NoButton, this);
+  box.setInformativeText(items.join(QLatin1Char('\n')) + QStringLiteral("\n\n") +
+                         tr("They stay in the design, marked as broken, until Re-attach… gives them new geometry."));
+  QPushButton* update = box.addButton(tr("&Update"), QMessageBox::AcceptRole);
+  QPushButton* cancel = box.addButton(QMessageBox::Cancel);
+  box.setDefaultButton(cancel);
+  box.setEscapeButton(cancel);
+  prepareModal(&box);
+  execDialog(&box);
+  return box.clickedButton() == update;
+}
+
+namespace {
+
+// The faces, edges and vertices `now` names where `was` named others (the
+// proposed ones, mitcad#3643), as places a notice paints: each with its
+// body and the occurrence the reference is seen through.
+void proposedPlaces(const QJsonValue& was, const QJsonValue& now, const QString& occurrence, QJsonArray& places) {
+  if (now.isObject() && was.isObject()) {
+    const QJsonObject before = was.toObject();
+    const QJsonObject after = now.toObject();
+    const QString through = after.value(QStringLiteral("occurrence")).isString()
+                                ? after.value(QStringLiteral("occurrence")).toString()
+                                : occurrence;
+    for (auto it = after.begin(); it != after.end(); ++it) {
+      const bool named = it.key() == QStringLiteral("face") || it.key() == QStringLiteral("edge") ||
+                         it.key() == QStringLiteral("vertex");
+      if (named && it.value().isString() && before.value(it.key()) != it.value()) {
+        places.append(QJsonObject{{QStringLiteral("kind"), it.key()},
+                                  {QStringLiteral("body"), after.value(QStringLiteral("body")).toString()},
+                                  {QStringLiteral("name"), it.value().toString()},
+                                  {QStringLiteral("occurrence"), through}});
+      } else {
+        proposedPlaces(before.value(it.key()), it.value(), through, places);
+      }
+    }
+  } else if (now.isArray() && was.isArray()) {
+    const QJsonArray before = was.toArray();
+    const QJsonArray after = now.toArray();
+    for (qsizetype i = 0; i < after.size() && i < before.size(); ++i) {
+      proposedPlaces(before.at(i), after.at(i), occurrence, places);
+    }
+  }
+}
+
+} // namespace
+
+void MainWindow::reattachFeature(const QString& uid) {
+  // Re-attach… (mitcad#3643): a joint (or another feature) that uses
+  // geometry a linked design no longer has. The geometry proposed for it
+  // (at the same place among the linked part's faces) is highlighted and
+  // taken on Use Proposed, its other settings kept; Pick Again… opens Edit
+  // Feature, whose panel marks the pick that is gone. Nothing proposed:
+  // Edit Feature at once.
+  if (m_mode != Mode::Idle || !canChangeModel()) {
+    return;
+  }
+  QJsonObject feature;
+  QJsonValue proposed;
+  try {
+    feature = queryObject({{QStringLiteral("query"), QStringLiteral("feature")}, {QStringLiteral("uid"), uid}});
+    proposed = queryObject({{QStringLiteral("query"), QStringLiteral("reattach_proposal")},
+                            {QStringLiteral("pick"), feature.value(QStringLiteral("def"))}})
+                   .value(QStringLiteral("pick"));
+  } catch (const std::exception& e) {
+    showError(errorText(e));
+    return;
+  }
+  const QString name = feature.value(QStringLiteral("name")).toString();
+  QJsonArray places;
+  if (proposed.isObject()) {
+    proposedPlaces(feature.value(QStringLiteral("def")), proposed, QString(), places);
+  }
+  qInfo().noquote() << QStringLiteral("Re-attach %1 (%2): %3 proposed").arg(name, uid).arg(places.size());
+  if (places.isEmpty()) {
+    editFeature(uid);
+    return;
+  }
+  hoverNoticePlaces(QStringLiteral("reattach"), places, {});
+  QMessageBox box(QMessageBox::Question, tr("Re-attach %1").arg(name),
+                  tr("%1 uses geometry that is no longer in the linked design. The geometry at the same place "
+                     "among the linked part's faces is highlighted.")
+                      .arg(name),
+                  QMessageBox::NoButton, this);
+  box.setInformativeText(
+      tr("Use Proposed re-attaches it there; Pick Again… opens it to pick the geometry. Its other settings stay."));
+  QPushButton* use = box.addButton(tr("&Use Proposed"), QMessageBox::AcceptRole);
+  QPushButton* again = box.addButton(tr("&Pick Again…"), QMessageBox::ActionRole);
+  QPushButton* cancel = box.addButton(QMessageBox::Cancel);
+  box.setDefaultButton(use);
+  box.setEscapeButton(cancel);
+  prepareModal(&box);
+  execDialog(&box);
+  hoverNoticePlaces(QStringLiteral("reattach"), QJsonArray(), {});
+  if (box.clickedButton() == use) {
+    runModelCommand({{QStringLiteral("cmd"), QStringLiteral("reattach_feature")}, {QStringLiteral("uid"), uid}});
+  } else if (box.clickedButton() == again) {
+    editFeature(uid);
+  }
 }
 
 void MainWindow::chooseLinkedParts(const QString& component) {
@@ -275,11 +510,22 @@ void MainWindow::chooseLinkedParts(const QString& component) {
 }
 
 void MainWindow::showLinkMessages(const QJsonArray& messages) {
-  for (const QJsonValue& value : messages) {
-    const QString line = value.toString();
-    if (!line.isEmpty()) {
-      showStatus(line, linkProblem(line) ? NoticeLevel::Warning : NoticeLevel::Information);
-    }
+  // Its words; the agents' detail after them stays in the log
+  // (mitcad#3920).
+  for (const LinkLine& line : linkLines(messages)) {
+    showStatus(line.text, line.level);
+  }
+}
+
+void MainWindow::noteLinkMessages(const QString& command, const QJsonObject& result) {
+  // As Update Link shows its lines (mitcad#4253): what Edit Options or a
+  // parameter edit lost in a design linked with its options, a warning in
+  // the message area and its history each.
+  for (const LinkLine& line : commandLinkLines(result)) {
+    showStatus(line.text, line.level);
+    // "Link line (set_parameter): slide:1: its own value of Joint1 is
+    // dropped, …", for UI tests.
+    qInfo().noquote() << QStringLiteral("Link line (%1): %2").arg(command, line.text);
   }
 }
 
@@ -359,6 +605,7 @@ void MainWindow::linkedDesignSaved(const QString& path) {
     if (sameFile(file, path)) {
       qInfo().noquote() << QStringLiteral("Linked design saved in another tab: %1").arg(fileName(path));
       checkLinkedFiles(file);
+      refreshLinkedDrawing();
       return;
     }
   }
@@ -379,7 +626,10 @@ void MainWindow::refreshLinkWatch() {
   }
   if (m_linkWatcher == nullptr) {
     m_linkWatcher = new LinkWatcher(this);
-    connect(m_linkWatcher, &LinkWatcher::changed, this, [this](const QString& file) { checkLinkedFiles(file); });
+    connect(m_linkWatcher, &LinkWatcher::changed, this, [this](const QString& file) {
+      checkLinkedFiles(file);
+      refreshLinkedDrawing();
+    });
   }
   m_linkWatcher->setFiles(files);
 }

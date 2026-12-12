@@ -12,27 +12,34 @@
 #include <utility>
 #include <vector>
 
+#include <QClipboard>
 #include <QColor>
 #include <QColorDialog>
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QEvent>
+#include <QFileInfo>
 #include <QFormLayout>
+#include <QGuiApplication>
 #include <QHash>
 #include <QInputDialog>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QLineEdit>
 #include <QMap>
 #include <QMenu>
 #include <QMessageBox>
+#include <QMimeData>
 #include <QPair>
 #include <QPushButton>
 #include <QSet>
 #include <QToolButton>
+#include <QUuid>
 #include <QWidget>
 #include <QtLogging>
 
@@ -43,14 +50,19 @@
 #include "BrowserVariants.hpp"
 #include "ComponentOrigin.hpp"
 #include "ConvertToFeatures.hpp"
+#include "DiscardHistory.hpp"
 #include "../framework/Dialogs.hpp"
+#include "../framework/FormulaEditor.hpp"
+#include "../framework/ParameterField.hpp"
 #include "../framework/GlassCard.hpp"
 #include "../framework/Icons.hpp"
+#include "../framework/MenuSort.hpp"
 #include "../framework/MoveOccurrenceDialog.hpp"
 #include "../framework/TestSync.hpp"
 #include "../framework/Theme.hpp"
 #include "../framework/UserText.hpp"
 #include "../commands/SurfaceAnalysis.hpp"
+#include "../files/FileDialogs.hpp"
 #include "../files/Libraries.hpp"
 #include "../files/LibraryDialogs.hpp"
 #include "../cam/CamManualCode.hpp"
@@ -84,12 +96,28 @@ QJsonObject cmd(const char* name, QJsonObject fields = {}) {
   return fields;
 }
 
+// The system clipboard's format of copied bodies (mitcad#4094): the
+// `copy_bodies` answer with the design (DocumentHost::designId) and the
+// copy (an id of its own) it came from.
+QString bodiesMime() { return QStringLiteral("application/x-mitcad-bodies"); }
+
 // A context menu whose entries are logged ("Context menu: A | B") for the
 // UI tests, which choose entries by their place; those that cannot be
-// chosen also as "Context menu disabled: B".
+// chosen also as "Context menu disabled: B". One with a name (the
+// browser's and the timeline's context menus, "browser menu", "timeline
+// menu") shows sorted while Preferences > General > Sort menus
+// alphabetically is on (mitcad#3498, execMenu's sorted copy), logged
+// "Menu sorted <name>: …"; the entries logged here stay in the order they
+// were added. One without (the warnings badge's list of features) keeps
+// its order.
 class Menu {
 public:
-  explicit Menu(QWidget* parent) : m_menu(parent) {}
+  explicit Menu(QWidget* parent, const QString& name = QString()) : m_menu(parent) {
+    if (!name.isEmpty()) {
+      m_menu.setObjectName(name);
+      setMenuSortable(&m_menu);
+    }
+  }
 
   // The entries with this icon are left out, unlogged (mitcad#2219: a
   // selection set's member row has none of its item's Delete entries).
@@ -352,12 +380,26 @@ BrowserController::BrowserController(DocumentHost& host, QWidget* window)
   m_browser->setHighlightActive(browserHighlightActive());
   connect(&BrowserPreferencesNotifier::instance(), &BrowserPreferencesNotifier::highlightActiveChanged, this,
           [this] { m_browser->setHighlightActive(browserHighlightActive()); });
+  // The design policy's badges (mitcad#4042): as Preferences has them, and
+  // every change at once.
+  m_browser->setShowDesignPolicy(browserShowDesignPolicy());
+  connect(&BrowserPreferencesNotifier::instance(), &BrowserPreferencesNotifier::showDesignPolicyChanged, this,
+          [this] { m_browser->setShowDesignPolicy(browserShowDesignPolicy()); });
   // The feature rows' sketch buttons and their click (mitcad#3199): as
   // Preferences has them, and every window's rows laid out again at once
   // when they change.
   m_browser->setSketchButtons(browserSketchButtons(), browserSketchButtonClick());
   connect(&BrowserPreferencesNotifier::instance(), &BrowserPreferencesNotifier::sketchButtonsChanged, this,
           [this] { m_browser->setSketchButtons(browserSketchButtons(), browserSketchButtonClick()); });
+  // A linked component's row (mitcad#3617): the control in its Activate
+  // radio button's place, as Preferences › Assembly has it, and every
+  // window's rows built again at once when that changes.
+  m_browser->setLinkedRows([this](const QString& component) { return linkedRowControl(component); });
+  connect(&BrowserPreferencesNotifier::instance(), &BrowserPreferencesNotifier::linkedRowEditChanged, this, [this] {
+    if (m_shown) {
+      m_browser->rebuild(m_snapshot, m_originShown);
+    }
+  });
   m_timeline = new TimelineWidget(host.model(), window);
   // The component colour palette (mitcad#3134, Preferences › Display ›
   // Component colors): every window's bars, bands, History list and search
@@ -408,9 +450,21 @@ BrowserController::BrowserController(DocumentHost& host, QWidget* window)
   follow(m_browser, &BrowserPanel::rowsPicked, &BrowserController::pickRows);
   follow(m_browser, &BrowserPanel::renameClicked, &BrowserController::renameClicked, true);
   follow(m_browser, &BrowserPanel::eyeClicked, &BrowserController::toggleVisibility);
+  follow(m_browser, &BrowserPanel::assemblyPoseClicked, &BrowserController::toggleAssemblyPose); // mitcad#3494
   follow(m_browser, &BrowserPanel::activateClicked, &BrowserController::activate);
+  // The Root row's preset icon (mitcad#3547): Design Policy for the root.
+  // Queued as follow()'s, and dropped while the model is busy.
+  connect(
+      m_browser, &BrowserPanel::rootPresetClicked, this,
+      [this] {
+        if (!m_host.modelBusy()) {
+          openPolicy(QStringLiteral("C0"), true);
+        }
+      },
+      Qt::QueuedConnection);
   follow(m_browser, &BrowserPanel::optionsClicked, &BrowserController::optionsClicked); // mitcad#2778
   follow(m_browser, &BrowserPanel::renamed, &BrowserController::rename);
+  follow(m_browser, &BrowserPanel::nameFormulaRequested, &BrowserController::editNameFormula); // mitcad#3861
   follow(m_browser, &BrowserPanel::doubleClicked, &BrowserController::browserDoubleClicked);
   follow(m_browser, &BrowserPanel::deleteRequested, &BrowserController::deleteKeyed);
   follow(m_browser, &BrowserPanel::contextMenuRequested, &BrowserController::browserMenu, true);
@@ -423,6 +477,9 @@ BrowserController::BrowserController(DocumentHost& host, QWidget* window)
   // Component rows dragged into another parent (mitcad#3194): the model's
   // verdict on each parent while they are dragged.
   m_browser->setParentCheck([this](const QStringList& occurrences) { return parentVerdicts(occurrences); });
+  // Body, sketch and construction rows dragged into a component
+  // (mitcad#3413): Move to Component's verdict on each destination.
+  m_browser->setMoveCheck([this](const QVector<BrowserNode>& sources) { return moveVerdicts(sources); });
   connect(m_browser, &BrowserPanel::camOperationSelected, this,
           [this](int operation) { m_host.setCurrentCamOperation(operation); });
 
@@ -556,12 +613,24 @@ void BrowserController::setShownExplodeView(const QString& name) {
 void BrowserController::refresh(const DocumentSnapshot& snapshot) {
   const bool origin = m_host.originShown();
   if (!m_shown || snapshot.key != m_snapshot.key || origin != m_originShown) {
+    // Component activation action (mitcad#3417): only a switch asked for
+    // in this design, shown now.
+    const QString previous = m_shown ? m_snapshot.activeComponent : QString();
+    const bool switched = m_shown && snapshot.activeComponent != previous;
     m_shown = true;
     m_snapshot = snapshot;
     m_originShown = origin;
     m_browser->rebuild(snapshot, origin);
     m_timeline->rebuild(snapshot);
     updateFailures();
+    if (switched) {
+      const ActivationFollow::Switch next = m_activationFollow.switched(snapshot.activeComponent);
+      if (next.apply) {
+        m_activationFollow.shown(m_browser->foldForActivation(componentActivationAction(), previous,
+                                                              next.previousOccurrence, snapshot.activeComponent,
+                                                              next.targetOccurrence));
+      }
+    }
   }
   if (m_parameters && m_parameters->isVisible()) {
     m_parameters->refresh();
@@ -606,6 +675,7 @@ void BrowserController::refresh(const DocumentSnapshot& snapshot) {
 
 void BrowserController::designOpened() {
   m_shown = false; // rebuilt, also when it reads as the design before did
+  m_activationFollow.designOpened(); // its first refresh is no switch (mitcad#3417)
   m_browser->designOpened();
 }
 
@@ -672,6 +742,23 @@ void BrowserController::showOwners(const Selection& items, bool scroll) {
     }
     return SelectionItem{SelectKind::Body, body, QString(), QString()}.creatingFeature();
   };
+  // The picked bodies and occurrences, for the features that insert, move
+  // or join them (mitcad#3536): a body seen through a placed component
+  // stands for that occurrence too.
+  QJsonArray picks;
+  QSet<QString> picksListed;
+  const auto addPick = [&picks, &picksListed](const QString& occurrence, const QString& body) {
+    const QString key = occurrence + QLatin1Char('|') + body;
+    if ((occurrence.isEmpty() && body.isEmpty()) || picksListed.contains(key)) {
+      return;
+    }
+    picksListed.insert(key);
+    QJsonObject pick{{QStringLiteral("occurrence"), occurrence}};
+    if (!body.isEmpty()) {
+      pick.insert(QStringLiteral("body"), body);
+    }
+    picks.append(pick);
+  };
   for (const SelectionItem& item : items) {
     switch (item.kind) {
     case SelectKind::Face:
@@ -682,6 +769,7 @@ void BrowserController::showOwners(const Selection& items, bool scroll) {
       // it; an edge, a vertex or a face of an import the body's last.
       const QString made = item.creatingFeature();
       addFeature(m_snapshot.feature(made) != nullptr ? made : bodyFeature(item.owner));
+      addPick(item.occurrence, item.owner);
       break;
     }
     case SelectKind::Profile:
@@ -694,8 +782,10 @@ void BrowserController::showOwners(const Selection& items, bool scroll) {
       break;
     case SelectKind::Body:
       addFeature(bodyFeature(item.owner));
+      addPick(item.occurrence, item.owner);
       break;
     case SelectKind::Component:
+      addPick(item.occurrence, QString());
       break;
     default:
       // A sketch, a construction feature or a feature: itself.
@@ -713,8 +803,46 @@ void BrowserController::showOwners(const Selection& items, bool scroll) {
                              occurrence});
     }
   }
+  // Beside the features that made what is picked, those that insert, move
+  // or join it (mitcad#3536): its insertion, its Move/Copy and its joints;
+  // those of a sibling placement stay unmarked.
+  for (const QString& uid : placementFeatures(picks)) {
+    addFeature(uid);
+  }
   m_browser->setOwnerMarks(occurrences + owners, scroll);
   m_timeline->setMarkedFeatures(features);
+}
+
+QStringList BrowserController::placementFeatures(const QJsonArray& picks) {
+  if (picks.isEmpty()) {
+    return {};
+  }
+  if (picks == m_placementPicks && m_snapshot.key == m_placementKey) {
+    return m_placementFeatures;
+  }
+  // Only placements and Move/Copy of bodies have any: a design with
+  // neither asks nothing.
+  const bool moves = std::any_of(m_snapshot.features.cbegin(), m_snapshot.features.cend(),
+                                 [](const DocumentSnapshot::Feature& f) { return f.type == QStringLiteral("move"); });
+  QStringList found;
+  if (!m_snapshot.occurrences.isEmpty() || moves) {
+    try {
+      const QJsonObject answer = m_host.model().queryObject(
+          {{QStringLiteral("query"), QStringLiteral("placement_features")}, {QStringLiteral("picks"), picks}});
+      for (const QJsonValue& uid : answer.value(QStringLiteral("features")).toArray()) {
+        found << uid.toString();
+      }
+    } catch (const std::exception& e) {
+      // Not kept: asked again with the next selection shown.
+      qWarning().noquote() << QStringLiteral("Placement features: %1").arg(QString::fromUtf8(e.what()));
+      m_placementPicks = QJsonArray();
+      return {};
+    }
+  }
+  m_placementPicks = picks;
+  m_placementKey = m_snapshot.key;
+  m_placementFeatures = found;
+  return found;
 }
 
 bool BrowserController::cancelEditing() {
@@ -937,6 +1065,8 @@ bool BrowserController::visibilityInEveryMode(const BrowserNode& node) {
   case BrowserNode::Type::CamSetup:
   // mitcad#2767: a lathe setup's points profile, as its setup.
   case BrowserNode::Type::CamPointsProfile:
+  // S4b: an operation's toolpath, as its setup's.
+  case BrowserNode::Type::CamOperation:
   // mitcad#1802: a folder of a Bodies folder, its bodies' light bulbs.
   case BrowserNode::Type::BodyFolder:
   // mitcad#2103: a folder of a component's occurrences, theirs.
@@ -947,6 +1077,21 @@ bool BrowserController::visibilityInEveryMode(const BrowserNode& node) {
     return true;
   default:
     return false;
+  }
+}
+
+void BrowserController::toggleAssemblyPose(const BrowserNode& node) {
+  const DocumentSnapshot::Occurrence* placed = occurrence(node.occurrence);
+  if (placed == nullptr || !canChange()) {
+    return;
+  }
+  // (Before the command: the snapshot is read again after it.)
+  const bool on = !placed->assemblyPoseOn;
+  const QString name = placed->name;
+  if (m_host.runModelCommand(cmd("set_assembly_pose", {{QStringLiteral("occurrence"), node.occurrence},
+                                                       {QStringLiteral("on"), on}}))) {
+    qDebug().noquote() << QStringLiteral("Assembly Pose %1 %2").arg(on ? QStringLiteral("on") : QStringLiteral("off"),
+                                                                    name);
   }
 }
 
@@ -970,6 +1115,18 @@ void BrowserController::toggleVisibility(const BrowserNode& node) {
   if (showHiddenParents(node)) {
     return;
   }
+  // A joint origin of a component whose origins are hidden for it alone
+  // (mitcad#3997): its eye shows them, as the occurrence's Show Origins.
+  if (show && node.type == BrowserNode::Type::Datum && node.featureType == QStringLiteral("joint_origin") &&
+      !m_snapshot.folderShown(node.component, DocumentSnapshot::Folder::Origins)) {
+    if (m_host.runModelCommand(cmd("set_folder_visible", {{QStringLiteral("component"), node.component},
+                                                          {QStringLiteral("folder"), QStringLiteral("origins")},
+                                                          {QStringLiteral("visible"), true}}))) {
+      qDebug().noquote() << QStringLiteral("Show Origins of %1 from %2's eye")
+                                .arg(m_snapshot.componentName(node.component), node.name);
+    }
+    return;
+  }
   bool done = false;
   // The light bulbs of every mode: one undo step, outside a command's.
   QJsonArray commands;
@@ -980,6 +1137,13 @@ void BrowserController::toggleVisibility(const BrowserNode& node) {
     // one undo step (Hide Setup 1) as a body's.
     commands.append(cmd("cam_setup_edit", {{QStringLiteral("setup"), node.uid.toInt()},
                                            {QStringLiteral("changes"), QJsonObject{{QStringLiteral("visible"), show}}}}));
+    break;
+  case BrowserNode::Type::CamOperation:
+    // Its toolpath in the view (S4b): the eye kept in the design, one undo
+    // step (Hide Adaptive 1); it still posts and simulates.
+    commands.append(cmd("cam_operation_edit",
+                        {{QStringLiteral("operation"), node.uid.toInt()},
+                         {QStringLiteral("changes"), QJsonObject{{QStringLiteral("visible"), show}}}}));
     break;
   case BrowserNode::Type::CamPointsProfile: {
     // Its faint contour in the view (mitcad#2767): the profile's `visible`
@@ -1580,15 +1744,114 @@ void BrowserController::optionsClicked(const BrowserNode& node) {
 }
 
 void BrowserController::activate(const BrowserNode& node) {
-  if (node.type != BrowserNode::Type::Component || !canChange()) {
+  if (node.type != BrowserNode::Type::Component) {
+    return;
+  }
+  // A linked component is never activated here (mitcad#3617): its control
+  // is disabled and does nothing, or, with Preferences › Assembly's Start
+  // Edit in Place from a linked component's row, it starts Edit in Place.
+  // A component inside a design linked with its components (mitcad#3894):
+  // that design edited in place with the component active.
+  if (const QString owner = linkedOwnerOf(node); !owner.isEmpty()) {
+    const QString component = node.component.isEmpty() ? node.uid : node.component;
+    if (linkedRowControl(component).control == BrowserPanel::LinkedControl::EditInPlace) {
+      editLinkedInPlace(component, QStringLiteral("row button"));
+    } else {
+      qDebug().noquote() << QStringLiteral("Browser linked control unavailable: %1").arg(node.path);
+    }
+    return;
+  }
+  if (!canChange()) {
     return;
   }
   if (m_snapshot.activeComponent == node.uid) {
     return;
   }
+  // The Browser's folds follow from this row (mitcad#3417): a selection
+  // set's link stands for the component's own row in its occurrence.
+  expectActivation(node.uid, node.occurrence);
   if (m_host.runModelCommand(cmd("activate_component", {{QStringLiteral("component"), node.uid}}))) {
     qDebug().noquote() << QStringLiteral("Activated %1").arg(m_snapshot.componentName(node.uid));
+  } else {
+    dropActivation();
   }
+}
+
+QString BrowserController::linkedOwnerOf(const BrowserNode& node) const {
+  if (node.type != BrowserNode::Type::Component || node.occurrence.isEmpty()) {
+    return QString(); // the root is the design itself
+  }
+  return linkedSourceOwner(m_snapshot, node.component.isEmpty() ? node.uid : node.component);
+}
+
+LinkedSourceCommands BrowserController::linkedCommandsOf(const QString& owner) const {
+  return linkedSourceCommands(m_snapshot, owner, m_host.designReadOnly(),
+                              [this](const QString& link) { return m_host.linkWithoutAccess(link); });
+}
+
+BrowserPanel::LinkedRowControl BrowserController::linkedRowControl(const QString& component) const {
+  BrowserPanel::LinkedRowControl row;
+  const QString owner = linkedSourceOwner(m_snapshot, component);
+  if (owner.isEmpty() || component == QStringLiteral("C0")) {
+    return row;
+  }
+  const LinkedSourceCommands commands = linkedCommandsOf(owner);
+  if (commands.editInPlace && browserLinkedRowEditInPlace()) {
+    row.control = BrowserPanel::LinkedControl::EditInPlace;
+    row.tooltip = tr("Edit in Place");
+    return row;
+  }
+  // Disabled: what it is linked from, and the menu's source commands.
+  row.control = BrowserPanel::LinkedControl::Unavailable;
+  const DocumentSnapshot::Component* def = m_snapshot.component(owner);
+  const QString name = def != nullptr && !def->name.isEmpty() ? def->name : m_snapshot.componentName(owner);
+  const QString file = def != nullptr ? QFileInfo(def->link).fileName() : QString();
+  // A component inside a design linked with its components (mitcad#3894):
+  // the linked design that owns it named too.
+  if (component != owner) {
+    const DocumentSnapshot::Component* inner = m_snapshot.component(component);
+    const QString part =
+        inner != nullptr && !inner->name.isEmpty() ? inner->name : m_snapshot.componentName(component);
+    if (commands.editInPlace) {
+      row.tooltip =
+          tr("%1, part of %2 from %3, cannot be activated here; its menu has Edit in Place and Open Linked Design")
+              .arg(part, name, file);
+    } else if (commands.open) {
+      row.tooltip =
+          tr("%1, part of %2 from %3, cannot be activated here; its menu has Open Linked Design").arg(part, name, file);
+    } else {
+      row.tooltip = tr("%1, part of %2 from %3, cannot be activated here").arg(part, name, file);
+    }
+    return row;
+  }
+  if (commands.editInPlace) {
+    row.tooltip =
+        tr("%1, linked from %2, cannot be activated here; its menu has Edit in Place and Open Linked Design")
+            .arg(name, file);
+  } else if (commands.open) {
+    row.tooltip = tr("%1, linked from %2, cannot be activated here; its menu has Open Linked Design").arg(name, file);
+  } else {
+    row.tooltip = tr("%1, linked from %2, cannot be activated here").arg(name, file);
+  }
+  return row;
+}
+
+void BrowserController::editLinkedInPlace(const QString& component, const QString& how) {
+  // Checked again now (mitcad#3617): the owner may have gone, the window
+  // turned read-only or the link lost its access since the row was built;
+  // MainWindow::editInPlace checks the file, the lock and the session. A
+  // component inside a design linked with its components is edited as that
+  // design with it active (mitcad#3657, mitcad#3894).
+  const QString owner = linkedSourceOwner(m_snapshot, component);
+  if (owner.isEmpty() || !linkedCommandsOf(owner).editInPlace) {
+    qDebug().noquote() << QStringLiteral("Browser linked Edit in Place %1 (%2): not available").arg(component, how);
+    return;
+  }
+  if (!canChange()) {
+    return;
+  }
+  qDebug().noquote() << QStringLiteral("Browser linked Edit in Place %1 (%2)").arg(component, how);
+  m_host.editInPlace(component);
 }
 
 void BrowserController::rename(const BrowserNode& node, const QString& name) {
@@ -1622,6 +1885,10 @@ void BrowserController::rename(const BrowserNode& node, const QString& name) {
     break;
   case BrowserNode::Type::ContactSet:
     command = cmd("edit_contact_set", {{QStringLiteral("name"), node.uid}, {QStringLiteral("new_name"), name}});
+    break;
+  case BrowserNode::Type::Position: // mitcad#3705: the projections made in it keep it
+    command = cmd("rename_assembly_position",
+                  {{QStringLiteral("position"), node.name}, {QStringLiteral("new_name"), name}});
     break;
   case BrowserNode::Type::Drawing: // mitcad#707
     command = cmd("edit_drawing", {{QStringLiteral("drawing"), node.uid}, {QStringLiteral("name"), name}});
@@ -1683,6 +1950,62 @@ void BrowserController::rename(const BrowserNode& node, const QString& name) {
   }
 }
 
+void BrowserController::editNameFormula(const BrowserNode& node) {
+  const bool component = node.type == BrowserNode::Type::Component;
+  if ((!component && node.type != BrowserNode::Type::Body) || !canChange()) {
+    return;
+  }
+  const ParameterSource* source = parameterSourceOf(m_browser);
+  if (source == nullptr || !source->query) {
+    return;
+  }
+  QString name;
+  QString formula;
+  if (component) {
+    const DocumentSnapshot::Component* def = m_snapshot.component(node.uid);
+    name = def != nullptr ? def->name : m_snapshot.componentName(node.uid);
+    formula = def != nullptr ? def->nameFormula : QString();
+  } else {
+    const auto body = m_snapshot.bodies.constFind(node.uid);
+    name = body != m_snapshot.bodies.cend() ? body->name : node.name;
+    formula = body != m_snapshot.bodies.cend() ? body->nameFormula : QString();
+  }
+  // A name without a formula yet starts as a text of itself, to be built on
+  // (`'Panel'` → `'Panel ' & Width`).
+  if (formula.isEmpty()) {
+    QString quoted = name;
+    quoted.replace(QLatin1Char('\''), QStringLiteral("''"));
+    formula = QLatin1Char('\'') + quoted + QLatin1Char('\'');
+  }
+  ParameterFieldOptions options;
+  options.kind = ParameterKind::Text;
+  options.label = component ? tr("Component name") : tr("Body name");
+  // A dialog would end the Formula Editor's own: no Add User Parameter….
+  options.create = false;
+  FormulaEditor dialog(*source, options, formula, m_browser->window());
+  qDebug().noquote() << QStringLiteral("Browser name formula of %1: %2").arg(name, formula);
+  while (execDialog(&dialog) == QDialog::Accepted) {
+    const QString chosen = dialog.expression();
+    const QJsonObject command =
+        component ? cmd("rename_component", {{QStringLiteral("component"), node.uid}, {QStringLiteral("formula"), chosen}})
+                  : cmd("rename_body", {{QStringLiteral("uid"), node.uid}, {QStringLiteral("formula"), chosen}});
+    QJsonObject result;
+    if (m_host.runPreviewCommand(command, &result)) {
+      m_host.commandApplied(command);
+      qDebug().noquote() << QStringLiteral("Named %1 by the formula %2: %3")
+                                .arg(name, chosen, result.value(QStringLiteral("name")).toString());
+      return;
+    }
+    if (m_host.lastCancelled()) {
+      return;
+    }
+    // Refused (it cannot be evaluated, gives an empty name or a taken one):
+    // the name stays, and the editor stays open with the reason.
+    qDebug().noquote() << QStringLiteral("Name formula refused: %1").arg(m_host.lastError());
+    sheetWarning(&dialog, dialog.windowTitle(), modelMessage(m_host.lastError()));
+  }
+}
+
 void BrowserController::renameFeature(const QString& uid, const QString& name) {
   const DocumentSnapshot::Feature* feature = m_snapshot.feature(uid);
   if (feature == nullptr || feature->name == name || !canChange()) {
@@ -1703,8 +2026,25 @@ void BrowserController::browserDoubleClicked(const BrowserNode& node) {
   case BrowserNode::Type::SheetRules:
     m_host.editFeature(node.uid);
     break;
-  case BrowserNode::Type::Body:
   case BrowserNode::Type::Component:
+    // A linked component's row in a design whose preset is Assembly
+    // (mitcad#3617, by its root's policy): Edit in Place, when Preferences ›
+    // Assembly starts it from the row and it is available; a rename
+    // otherwise, as on every other row.
+    // A component inside a design linked with its components: that design
+    // with it active (mitcad#3894).
+    if (const QString owner = linkedOwnerOf(node);
+        !owner.isEmpty() && m_snapshot.designPreset == QStringLiteral("assembly") &&
+        linkedRowControl(node.component.isEmpty() ? node.uid : node.component).control ==
+            BrowserPanel::LinkedControl::EditInPlace) {
+      editLinkedInPlace(node.component.isEmpty() ? node.uid : node.component, QStringLiteral("double-click"));
+      break;
+    }
+    if (canChange()) {
+      m_browser->startRename(node);
+    }
+    break;
+  case BrowserNode::Type::Body:
     if (canChange()) {
       m_browser->startRename(node);
     }
@@ -1729,6 +2069,9 @@ void BrowserController::browserDoubleClicked(const BrowserNode& node) {
     break;
   case BrowserNode::Type::ContactSet:
     m_host.editContactSet(node.uid);
+    break;
+  case BrowserNode::Type::Position: // mitcad#3705: the design shown there
+    showPosition(node);
     break;
   case BrowserNode::Type::Drawing: // mitcad#707: its sheet over the view
     m_host.openDrawing(node.uid);
@@ -1766,6 +2109,20 @@ void BrowserController::browserDoubleClicked(const BrowserNode& node) {
     break;
   default:
     break;
+  }
+}
+
+void BrowserController::showPosition(const BrowserNode& node) {
+  if (canChange() &&
+      m_host.runModelCommand(cmd("show_assembly_position", {{QStringLiteral("position"), node.name}}))) {
+    qDebug().noquote() << QStringLiteral("Showed position %1").arg(node.name);
+  }
+}
+
+void BrowserController::capturePositionAgain(const BrowserNode& node) {
+  if (canChange() &&
+      m_host.runModelCommand(cmd("recapture_assembly_position", {{QStringLiteral("position"), node.name}}))) {
+    qDebug().noquote() << QStringLiteral("Captured position %1 again").arg(node.name);
   }
 }
 
@@ -1926,6 +2283,10 @@ void BrowserController::deleteNodes(const QVector<BrowserNode>& allNodes) {
     case BrowserNode::Type::ContactSet:
       command = cmd("delete_contact_set", {{QStringLiteral("name"), node.uid}});
       name = tr("contact set %1").arg(node.name);
+      break;
+    case BrowserNode::Type::Position: // mitcad#3705: its projections stay where they are shown
+      command = cmd("delete_assembly_position", {{QStringLiteral("position"), node.name}});
+      name = tr("position %1").arg(node.name);
       break;
     case BrowserNode::Type::Drawing: // mitcad#707
       command = cmd("delete_drawing", {{QStringLiteral("drawing"), node.uid}});
@@ -2662,6 +3023,11 @@ void BrowserController::rowsDropped(const QVector<BrowserNode>& sources, const B
     moveCamManualCode(sources.first(), target, place);
     return;
   }
+  if (place == BrowserDrop::Into && BrowserPanel::movesToComponent(sources.first())) {
+    // Body, sketch and construction rows into a component (mitcad#3413).
+    moveDropped(sources, target);
+    return;
+  }
   if (place == BrowserDrop::Into) {
     // Into another parent (mitcad#3194).
     reparentDropped(sources, target);
@@ -2799,6 +3165,142 @@ void BrowserController::reparentDropped(const QVector<BrowserNode>& sources, con
   pick({item}, QStringList());
 }
 
+namespace {
+
+// The `move_to_component` selection of dragged body, sketch or
+// construction rows of one occurrence (mitcad#3413): their component, the
+// occurrence and the bodies or the features, each once.
+QJsonObject movedSelection(const QVector<BrowserNode>& sources) {
+  const BrowserNode& first = sources.first();
+  QJsonArray uids;
+  for (const BrowserNode& source : sources) {
+    if (!uids.contains(source.uid)) {
+      uids.append(source.uid);
+    }
+  }
+  return {{QStringLiteral("component"), first.component},
+          {QStringLiteral("source_occurrence"), first.occurrence},
+          {first.type == BrowserNode::Type::Body ? QStringLiteral("bodies") : QStringLiteral("features"), uids}};
+}
+
+// The uids of what a `move_to_component` plan moves of `key` (`features`,
+// `bodies`): its groups', or the kept-together ones'.
+QSet<QString> plannedUids(const QJsonObject& plan, const QString& key, bool together) {
+  QSet<QString> uids;
+  const QJsonValue groups = plan.value(together ? QStringLiteral("together") : QStringLiteral("groups"));
+  for (const QJsonValue& group : groups.toArray()) {
+    for (const QJsonValue& value : group.toObject().value(key).toArray()) {
+      uids.insert(value.toObject().value(QStringLiteral("uid")).toString());
+    }
+  }
+  return uids;
+}
+
+} // namespace
+
+browser_order::ParentVerdicts BrowserController::moveVerdicts(const QVector<BrowserNode>& sources) {
+  browser_order::ParentVerdicts verdicts;
+  if (sources.isEmpty()) {
+    return verdicts;
+  }
+  if (!m_host.canChangeModel()) {
+    const QString readOnly = m_host.readOnlyReason();
+    verdicts.problems << (readOnly.isEmpty() ? m_host.changeBlockedReason() : readOnly);
+    return verdicts;
+  }
+  try {
+    QJsonObject query = movedSelection(sources);
+    query.insert(QStringLiteral("query"), QStringLiteral("move_to_component"));
+    verdicts = browser_order::parentVerdicts(m_host.model().queryObject(query));
+  } catch (const std::exception& e) {
+    verdicts.problems = QStringList{QString::fromUtf8(e.what())};
+  }
+  // In the interface language, as Move to Component shows them.
+  verdicts.problems = modelMessages(verdicts.problems);
+  for (auto it = verdicts.parents.begin(); it != verdicts.parents.end(); ++it) {
+    it->reasons = modelMessages(it->reasons);
+  }
+  return verdicts;
+}
+
+void BrowserController::moveDropped(const QVector<BrowserNode>& sources, const BrowserNode& target) {
+  if (sources.isEmpty() || !canChange()) {
+    return;
+  }
+  QStringList names;
+  for (const BrowserNode& source : sources) {
+    if (!names.contains(source.name)) {
+      names << source.name;
+    }
+  }
+  const QString moved = names.join(QStringLiteral(", "));
+  const QJsonObject selection = movedSelection(sources);
+  const QJsonObject destination{{QStringLiteral("component"), target.uid},
+                                {QStringLiteral("occurrence"), target.occurrence}};
+  // A refusal changes nothing; the status line says why.
+  const auto refuse = [this, &target](const QStringList& problems) {
+    const QString why = problems.isEmpty() ? tr("This destination is unavailable.")
+                                           : modelMessages(problems).join(QStringLiteral("; "));
+    m_host.showStatus(tr("Cannot move there: %1").arg(why), NoticeLevel::Error);
+    qDebug().noquote() << QStringLiteral("Browser drop into %1 refused by the model: %2")
+                              .arg(target.path, problems.join(QStringLiteral("; ")));
+  };
+  // Checked again at the release, as Move to Component checks before its
+  // command: the design may have changed since the drag began.
+  QJsonObject plan;
+  try {
+    QJsonObject query = selection;
+    query.insert(QStringLiteral("query"), QStringLiteral("move_to_component"));
+    QJsonObject existing = destination;
+    existing.insert(QStringLiteral("kind"), QStringLiteral("existing"));
+    query.insert(QStringLiteral("destination"), existing);
+    plan = m_host.model().queryObject(query);
+  } catch (const std::exception& e) {
+    refuse(QStringList{QString::fromUtf8(e.what())});
+    return;
+  }
+  QStringList problems;
+  for (const QJsonValue& problem : plan.value(QStringLiteral("problems")).toArray()) {
+    problems << problem.toString();
+  }
+  if (!problems.isEmpty()) {
+    refuse(problems);
+    return;
+  }
+  // More goes than was dragged, or bodies a feature ties need a choice:
+  // the dialog lists it on this destination, for the user to confirm.
+  const bool bodies = sources.first().type == BrowserNode::Type::Body;
+  QSet<QString> dragged;
+  for (const BrowserNode& source : sources) {
+    dragged.insert(source.uid);
+  }
+  const QSet<QString> goingBodies = plannedUids(plan, QStringLiteral("bodies"), false);
+  const QSet<QString> goingFeatures = plannedUids(plan, QStringLiteral("features"), false);
+  const bool more = !plan.value(QStringLiteral("conflicts")).toArray().isEmpty() ||
+                    (bodies ? !dragged.contains(goingBodies)
+                            : !goingBodies.isEmpty() || !dragged.contains(goingFeatures));
+  if (more) {
+    qDebug().noquote() << QStringLiteral("Browser drop into %1 asks: more goes with %2").arg(target.path, moved);
+    if (mitcad::moveToComponent(m_window, hybridModel(), selection, destination)) {
+      qDebug().noquote() << QStringLiteral("Moved %1 to %2").arg(moved, target.path);
+    } else {
+      qDebug().noquote() << QStringLiteral("Browser drop into %1 cancelled").arg(target.path);
+    }
+    return;
+  }
+  QJsonObject command = selection;
+  command.insert(QStringLiteral("cmd"), QStringLiteral("move_to_component"));
+  QJsonObject existing = destination;
+  existing.insert(QStringLiteral("kind"), QStringLiteral("existing"));
+  command.insert(QStringLiteral("destination"), existing);
+  QJsonObject result;
+  if (!m_host.runModelCommand(command, &result)) {
+    qDebug().noquote() << QStringLiteral("Browser drop into %1 refused: %2").arg(target.path, m_host.lastError());
+    return;
+  }
+  qDebug().noquote() << QStringLiteral("Moved %1 to %2").arg(moved, target.path);
+}
+
 void BrowserController::newComponent(const BrowserNode& node) {
   if (!canChange()) {
     return;
@@ -2831,24 +3333,36 @@ HybridModel BrowserController::hybridModel() {
   return model;
 }
 
-// Create Components from Bodies on a body: asked first when the body is
-// one of the root's (mitcad#171); moved, it takes the features that made
-// it along.
+// Create Components from Bodies on a body: for every selected body when
+// the row is one of them, else the row's alone (mitcad#3824), a component
+// each, in one step, as New Component's From Bodies makes them. Asked
+// first when one of them is the root's (mitcad#171); moved, each takes the
+// features that made it along.
 void BrowserController::componentsFromBodies(const BrowserNode& node) {
   if (!canChange()) {
     return;
   }
+  const QStringList uids = menuBodies(node);
+  const QJsonArray bodies = QJsonArray::fromStringList(uids);
   ComponentRequest request;
   request.kind = ComponentRequest::Kind::FromBodies;
-  request.bodies = QJsonArray{node.uid};
+  request.bodies = bodies;
   const ComponentAnswer answer = askHybridAssembly(m_window, hybridModel(), request);
   if (answer.outcome != ComponentAnswer::Outcome::Proceed) {
     return;
   }
   QJsonObject result;
-  if (m_host.runModelCommand(cmd("components_from_bodies", {{QStringLiteral("bodies"), QJsonArray{node.uid}}}),
-                             &result)) {
-    qDebug().noquote() << QStringLiteral("Component from %1").arg(node.name);
+  if (m_host.runModelCommand(cmd("components_from_bodies", {{QStringLiteral("bodies"), bodies}}), &result)) {
+    if (uids.size() == 1) {
+      qDebug().noquote() << QStringLiteral("Component from %1").arg(node.name);
+      return;
+    }
+    QStringList names;
+    for (const QString& uid : uids) {
+      const auto body = m_snapshot.bodies.constFind(uid);
+      names << (body != m_snapshot.bodies.constEnd() ? body->name : uid);
+    }
+    qDebug().noquote() << QStringLiteral("Components from %1").arg(names.join(QStringLiteral(", ")));
   }
 }
 
@@ -2938,8 +3452,32 @@ void BrowserController::moveHistory(const QString& uid) {
 // and Move/Copy opens on it (P9). OK leaves it where it was moved to, as
 // its own placement (no Move in the timeline): paste and placement are one
 // undo step. Cancel takes the paste back.
-void BrowserController::paste(bool asNew) {
+//
+// The copy goes into the active component (the model's rule for
+// `copy_occurrence` and `paste_new`, commands.md), whichever row was
+// right-clicked.
+// A row that is not the active component is refused here, before anything
+// is made and before Move/Copy opens, with what to do (mitcad#3658, GitHub
+// mitcad/Mitcad#1257): Paste there never went into the row chosen. On the
+// active component's row the model decides; a read-only active component
+// or a copy that would contain itself is its refusal, which
+// runModelCommand shows.
+void BrowserController::paste(bool asNew, const QString& target, const QString& targetName) {
   if (m_clipboard.isEmpty() || !canChange()) {
+    return;
+  }
+  if (target != m_snapshot.activeComponent) {
+    const QString shown = targetName.isEmpty() ? m_snapshot.componentName(target) : targetName;
+    m_host.showStatus(asNew ? tr("Could not paste a new component into %1: it is not the active component. Choose "
+                                 "Activate Component on its row first, then Paste New again.")
+                                  .arg(shown)
+                            : tr("Could not paste into %1: it is not the active component. Choose Activate "
+                                 "Component on its row first, then Paste again.")
+                                  .arg(shown),
+                      NoticeLevel::Error);
+    qDebug().noquote() << QStringLiteral("%1 of %2 into %3 refused: not the active component")
+                              .arg(asNew ? QStringLiteral("Paste New") : QStringLiteral("Paste"), m_clipboardName,
+                                   shown);
     return;
   }
   const auto undoDepth = [this] {
@@ -2949,10 +3487,18 @@ void BrowserController::paste(bool asNew) {
         .toInt();
   };
   const int depth = undoDepth();
+  // The copy's rows open and fold as the copied component's do
+  // (mitcad#3665): their states are taken now, before the paste's rebuild
+  // makes the copy's rows.
+  m_browser->carryFoldFrom(m_clipboard);
   QJsonObject result;
   if (!m_host.runModelCommand(cmd(asNew ? "paste_new" : "copy_occurrence",
                                   {{QStringLiteral("occurrence"), m_clipboard}}),
                               &result)) {
+    m_browser->carryFoldTo(QString());
+    qDebug().noquote() << QStringLiteral("%1 of %2 refused: %3")
+                              .arg(asNew ? QStringLiteral("Paste New") : QStringLiteral("Paste"), m_clipboardName,
+                                   m_host.lastError());
     return;
   }
   const QString uid = result.value(QStringLiteral("occurrence")).toString();
@@ -2974,6 +3520,7 @@ void BrowserController::paste(bool asNew) {
     return nullptr;
   };
   const DocumentSnapshot::Occurrence* pasted = find(m_snapshot.occurrences);
+  m_browser->carryFoldTo(pasted != nullptr ? pasted->path : QString());
   if (pasted == nullptr) {
     return;
   }
@@ -3032,6 +3579,11 @@ void BrowserController::copySketch(const QString& uid) {
   m_sketchClipboardName = sketch->name;
   m_clipboard.clear();
   m_clipboardName.clear();
+  // Nor bodies this window copied before (mitcad#4094).
+  if (!m_ownCopy.isEmpty() && bodyClip().value(QStringLiteral("copy")).toString() == m_ownCopy) {
+    QGuiApplication::clipboard()->clear();
+  }
+  m_ownCopy.clear();
   qDebug().noquote() << QStringLiteral("Copied %1").arg(sketch->name);
 }
 
@@ -3064,6 +3616,218 @@ void BrowserController::pasteSketch() {
   }
 }
 
+// Copy and Paste of bodies between designs (mitcad#4094: a hardware
+// library's screw and nut pasted into another design). Copy puts the bodies, placed as they are now, on the
+// system clipboard (`copy_bodies`); any design window of the application
+// pastes them into its active component (`paste_bodies`) and opens
+// Move/Copy on them, as Paste of an occurrence does.
+bool BrowserController::offersCopy(const Selection& items) {
+  return std::any_of(items.begin(), items.end(), [](const SelectionItem& item) {
+    return (item.kind == SelectKind::Body && !item.owner.isEmpty()) ||
+           (item.kind == SelectKind::Component && !item.occurrence.isEmpty());
+  });
+}
+
+void BrowserController::copyItems(const Selection& items) {
+  QJsonArray bodies;
+  QJsonArray occurrences;
+  QStringList shown;
+  for (const SelectionItem& item : items) {
+    if (item.kind == SelectKind::Body && !item.owner.isEmpty()) {
+      const QJsonObject body{{QStringLiteral("body"), item.owner}, {QStringLiteral("occurrence"), item.occurrence}};
+      if (!bodies.contains(body)) {
+        bodies.append(body);
+      }
+    } else if (item.kind == SelectKind::Component && !item.occurrence.isEmpty() &&
+               !occurrences.contains(item.occurrence)) {
+      occurrences.append(item.occurrence);
+    }
+  }
+  if (bodies.isEmpty() && occurrences.isEmpty()) {
+    return;
+  }
+  // One occurrence alone: Paste and Paste New in this design place it
+  // again as before (mitcad#3658), also one that shows no bodies (nothing
+  // for another design then); one thing copied at a time, so a sketch
+  // copied before is not pasted any more (mitcad#2904).
+  const bool single = bodies.isEmpty() && occurrences.size() == 1;
+  QJsonObject copied;
+  try {
+    copied = m_host.model().queryObject({{QStringLiteral("query"), QStringLiteral("copy_bodies")},
+                                         {QStringLiteral("bodies"), bodies},
+                                         {QStringLiteral("occurrences"), occurrences}});
+  } catch (const std::exception& e) {
+    qDebug().noquote() << QStringLiteral("Copy of bodies refused: %1").arg(QString::fromUtf8(e.what()));
+    if (!single) {
+      m_host.showStatus(tr("Could not copy: %1").arg(modelMessage(QString::fromUtf8(e.what()))),
+                        NoticeLevel::Error);
+      return;
+    }
+  }
+  m_clipboard = single ? occurrences.first().toString() : QString();
+  m_clipboardName.clear();
+  if (single) {
+    const std::function<QString(const QVector<DocumentSnapshot::Occurrence>&)> nameOf =
+        [&](const QVector<DocumentSnapshot::Occurrence>& level) -> QString {
+      for (const DocumentSnapshot::Occurrence& placed : level) {
+        if (placed.path == m_clipboard) {
+          return placed.name;
+        }
+        if (const QString inside = nameOf(placed.children); !inside.isEmpty()) {
+          return inside;
+        }
+      }
+      return QString();
+    };
+    m_clipboardName = nameOf(m_snapshot.occurrences);
+  }
+  m_sketchClipboard.clear();
+  m_sketchClipboardName.clear();
+  m_ownCopy = QUuid::createUuid().toString(QUuid::WithoutBraces);
+  QJsonObject clip = copied;
+  clip.insert(QStringLiteral("copy"), m_ownCopy);
+  clip.insert(QStringLiteral("design"), m_host.designId());
+  clip.insert(QStringLiteral("occurrence"), m_clipboard);
+  auto* data = new QMimeData;
+  data->setData(bodiesMime(), QJsonDocument(clip).toJson(QJsonDocument::Compact));
+  QGuiApplication::clipboard()->setMimeData(data);
+  for (const QJsonValue& name : copied.value(QStringLiteral("names")).toArray()) {
+    shown << name.toString();
+  }
+  const int count = copied.value(QStringLiteral("count")).toInt();
+  if (single) {
+    qDebug().noquote() << QStringLiteral("Copied %1").arg(m_clipboardName);
+  }
+  qDebug().noquote() << QStringLiteral("Copied bodies for a paste: %1 (%2)")
+                            .arg(count)
+                            .arg(shown.join(QStringLiteral(", ")));
+  if (count == 0) {
+    return;
+  }
+  m_host.showStatus(count == 1 ? tr("Copied 1 body: Paste puts it into this design or another open design.")
+                               : tr("Copied %1 bodies: Paste puts them into this design or another open design.")
+                                     .arg(count),
+                    NoticeLevel::Information);
+}
+
+QJsonObject BrowserController::bodyClip() {
+  const QMimeData* data = QGuiApplication::clipboard()->mimeData();
+  if (data == nullptr || !data->hasFormat(bodiesMime())) {
+    return {};
+  }
+  return QJsonDocument::fromJson(data->data(bodiesMime())).object();
+}
+
+BrowserController::PasteKind BrowserController::pasteKind() const {
+  const QJsonObject clip = bodyClip();
+  if (clip.isEmpty()) {
+    // Nothing of ours there (text copied since): the occurrence copied
+    // here, as before.
+    return m_clipboard.isEmpty() ? PasteKind::None : PasteKind::Occurrence;
+  }
+  // This window's own copy of one occurrence: placed again as before.
+  if (!m_clipboard.isEmpty() && clip.value(QStringLiteral("copy")).toString() == m_ownCopy &&
+      clip.value(QStringLiteral("occurrence")).toString() == m_clipboard) {
+    return PasteKind::Occurrence;
+  }
+  return clip.value(QStringLiteral("bodies")).toArray().isEmpty() ? PasteKind::None : PasteKind::Bodies;
+}
+
+void BrowserController::pasteHere() {
+  const QString active = m_snapshot.activeComponent;
+  const QString name = m_snapshot.componentName(active);
+  switch (pasteKind()) {
+  case PasteKind::Occurrence:
+    paste(false, active, name);
+    break;
+  case PasteKind::Bodies:
+    pasteBodies(active, name);
+    break;
+  case PasteKind::None:
+    break;
+  }
+}
+
+QString BrowserController::activeOccurrencePath() const {
+  const QString active = m_snapshot.activeComponent;
+  if (m_snapshot.components.isEmpty() || active == m_snapshot.components.first().uid) {
+    return QString();
+  }
+  // The row it was activated on, else its first placement.
+  const QString& row = m_activationFollow.activeOccurrence();
+  if (!row.isEmpty() && m_snapshot.occurrenceComponent(row) == active) {
+    return row;
+  }
+  return m_snapshot.firstOccurrence(active);
+}
+
+void BrowserController::pasteBodies(const QString& target, const QString& targetName) {
+  const QJsonObject clip = bodyClip();
+  const QJsonArray copied = clip.value(QStringLiteral("bodies")).toArray();
+  if (copied.isEmpty() || !canChange()) {
+    return;
+  }
+  // Into the active component, as Paste of an occurrence (mitcad#3658).
+  if (!target.isEmpty() && target != m_snapshot.activeComponent) {
+    const QString shown = targetName.isEmpty() ? m_snapshot.componentName(target) : targetName;
+    m_host.showStatus(tr("Could not paste into %1: it is not the active component. Choose Activate "
+                         "Component on its row first, then Paste again.")
+                          .arg(shown),
+                      NoticeLevel::Error);
+    qDebug().noquote() << QStringLiteral("Paste of copied bodies into %1 refused: not the active component").arg(shown);
+    return;
+  }
+  const auto undoDepth = [this] {
+    return m_host.model()
+        .queryObject({{QStringLiteral("query"), QStringLiteral("document")}})
+        .value(QStringLiteral("undo_depth"))
+        .toInt();
+  };
+  const int depth = undoDepth();
+  const bool otherDesign = clip.value(QStringLiteral("design")).toString() != m_host.designId();
+  const QString source = clip.value(QStringLiteral("source")).toString();
+  QJsonObject result;
+  if (!m_host.runModelCommand(
+          cmd("paste_bodies", {{QStringLiteral("bodies"), copied}, {QStringLiteral("source"), source}}), &result)) {
+    qDebug().noquote() << QStringLiteral("Paste of copied bodies refused: %1").arg(m_host.lastError());
+    return;
+  }
+  const QJsonArray pasted = result.value(QStringLiteral("bodies")).toArray();
+  QStringList names;
+  for (const QJsonValue& name : result.value(QStringLiteral("names")).toArray()) {
+    names << name.toString();
+  }
+  const auto count = static_cast<int>(pasted.size());
+  const QString label = count == 1 ? tr("Paste %1").arg(names.value(0)) : tr("Paste %1 Bodies").arg(count);
+  qDebug().noquote() << QStringLiteral("Pasted %1 bodies %2 from %3 (%4) as %5")
+                            .arg(count)
+                            .arg(names.join(QStringLiteral(", ")),
+                                 source.isEmpty() ? QStringLiteral("a design") : source,
+                                 otherDesign ? QStringLiteral("another design") : QStringLiteral("this design"),
+                                 result.value(QStringLiteral("feature_name")).toString());
+  // Move/Copy on them where the active component is shown (P9): OK keeps
+  // where they were moved to, Cancel takes the paste back; one undo step.
+  const QString path = activeOccurrencePath();
+  Selection items;
+  for (const QJsonValue& uid : pasted) {
+    SelectionItem item;
+    item.kind = SelectKind::Body;
+    item.owner = uid.toString();
+    item.occurrence = path;
+    items.append(item);
+  }
+  m_host.startCommand(QStringLiteral("solid.move"), items, [this, depth, label, count, undoDepth](bool committed) {
+    if (!committed) {
+      while (undoDepth() > depth && m_host.runModelCommand(cmd("undo"))) {
+      }
+      qDebug().noquote() << QStringLiteral("Paste of %1 copied bodies cancelled").arg(count);
+      return;
+    }
+    m_host.runModelCommand(cmd("merge_undo", {{QStringLiteral("depth"), depth}, {QStringLiteral("label"), label}}));
+    qDebug().noquote() << QStringLiteral("Placed %1 pasted bodies (%2)").arg(count).arg(label);
+  });
+}
+
 void BrowserController::changeUnits() {
   if (!canChange()) {
     return;
@@ -3080,6 +3844,9 @@ void BrowserController::changeUnits() {
   QString before = m_snapshot.lengthUnit;
   QString display = lengthDisplayName(m_snapshot.lengthDisplay);
   QHash<QString, int> saved = m_snapshot.sketchLengthDecimalsByUnit;
+  // The trailing zeros of lengths, the angles' places and their trailing
+  // zeros (mitcad#3618).
+  sketch::SketchNumberStyles numbers = m_snapshot.sketchNumbers;
   try {
     const QJsonObject units = m_host.model()
                                   .queryObject({{QStringLiteral("query"), QStringLiteral("document")}})
@@ -3091,6 +3858,7 @@ void BrowserController::changeUnits() {
     for (auto it = byUnit.begin(); it != byUnit.end(); ++it) {
       saved.insert(it.key(), it.value().toInt(UnitsDialog::kDefaultDecimals));
     }
+    numbers = sketch::SketchNumberStyles::fromUnits(units);
   } catch (const std::exception&) {
     // The model busy: the snapshot's, which the window read last.
   }
@@ -3100,7 +3868,8 @@ void BrowserController::changeUnits() {
                             .arg(display, displays.join(QStringLiteral(" | ")));
   // Nothing changes before OK; then one set_units for the unit and the
   // places, one undo step, and set_length_display for another display.
-  UnitsDialog dialog(m_window, kLengthUnits, before, saved, display);
+  UnitsDialog dialog(m_window, kLengthUnits, before, saved, display, numbers.length.trim, numbers.angle.places,
+                     numbers.angle.trim);
   prepareModal(&dialog);
   if (execDialog(&dialog) != QDialog::Accepted) {
     return;
@@ -3108,7 +3877,12 @@ void BrowserController::changeUnits() {
   const QString unit = dialog.unit();
   const QHash<QString, int> changed = dialog.changedDecimals();
   const QString chosen = dialog.display();
-  if (unit != before || !changed.isEmpty()) {
+  const bool lengthTrim = dialog.lengthTrim();
+  const int angleDecimals = dialog.angleDecimals();
+  const bool angleTrim = dialog.angleTrim();
+  const bool numbersChange = lengthTrim != numbers.length.trim || angleDecimals != numbers.angle.places ||
+                             angleTrim != numbers.angle.trim;
+  if (unit != before || !changed.isEmpty() || numbersChange) {
     QJsonObject command = cmd("set_units", {{QStringLiteral("length"), unit}});
     QJsonObject places;
     QStringList logged;
@@ -3121,6 +3895,21 @@ void BrowserController::changeUnits() {
     if (!places.isEmpty()) {
       command.insert(QStringLiteral("sketch_length_decimals"), places);
     }
+    // Only what changed (mitcad#3618), in the same undo step.
+    QStringList numbersLogged;
+    const auto onOff = [](bool on) { return on ? QStringLiteral("on") : QStringLiteral("off"); };
+    if (lengthTrim != numbers.length.trim) {
+      command.insert(QStringLiteral("sketch_length_trim"), lengthTrim);
+      numbersLogged << QStringLiteral("trim lengths %1").arg(onOff(lengthTrim));
+    }
+    if (angleDecimals != numbers.angle.places) {
+      command.insert(QStringLiteral("sketch_angle_decimals"), angleDecimals);
+      numbersLogged << QStringLiteral("sketch angle decimal places %1").arg(angleDecimals);
+    }
+    if (angleTrim != numbers.angle.trim) {
+      command.insert(QStringLiteral("sketch_angle_trim"), angleTrim);
+      numbersLogged << QStringLiteral("trim angles %1").arg(onOff(angleTrim));
+    }
     if (!m_host.runModelCommand(command)) {
       return;
     }
@@ -3129,6 +3918,9 @@ void BrowserController::changeUnits() {
     }
     if (!logged.isEmpty()) {
       qDebug().noquote() << QStringLiteral("Units: sketch length decimal places %1").arg(logged.join(QStringLiteral(", ")));
+    }
+    if (!numbersLogged.isEmpty()) {
+      qDebug().noquote() << QStringLiteral("Units: %1").arg(numbersLogged.join(QStringLiteral(", ")));
     }
   }
   if (chosen != display &&
@@ -3169,6 +3961,20 @@ Selection BrowserController::menuMoveItems(const BrowserNode& node) const {
   return items;
 }
 
+QStringList BrowserController::menuMoveBodies(const BrowserNode& node) const {
+  // As a drag takes them (BrowserPanel::dropFor): bodies of one component
+  // in one occurrence; selected bodies elsewhere stay out.
+  const DocumentSnapshot::Component* def = m_snapshot.component(node.component);
+  QStringList bodies{node.uid};
+  for (const SelectionItem& item : menuMoveItems(node)) {
+    if (item.kind == SelectKind::Body && item.occurrence == node.occurrence && def != nullptr &&
+        def->bodies.contains(item.owner) && !bodies.contains(item.owner)) {
+      bodies << item.owner;
+    }
+  }
+  return bodies;
+}
+
 void BrowserController::drawingMenu(const QString& drawing, const QString& component, const QString& name,
                                     const QPoint& at, const std::function<void()>& startRename) {
   BrowserNode node;
@@ -3204,7 +4010,7 @@ void BrowserController::renameDrawing(const QString& drawing, const QString& nam
 }
 
 void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
-  Menu menu(m_window);
+  Menu menu(m_window, QStringLiteral("browser menu"));
   // A selection set's member row (mitcad#2219): its Remove from Set is the
   // link's Delete, as the Delete key there; the item's own Delete, Delete
   // Body, is on the item's own row.
@@ -3417,6 +4223,13 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
       qDebug().noquote() << QStringLiteral("Export disabled: %1").arg(exportReason);
     }
     menu.separator();
+    // Save as Holder… (TL6b): a body's row alone, modelled as a tool holder
+    // sits in the spindle, into the user's CAM library; before Export… so
+    // that Save as Mesh… stays the last entry before Collapse All.
+    if (own.kind == SelectKind::Body && meshItems.size() == 1 && !own.owner.isEmpty()) {
+      const QString body = own.owner;
+      menu.add(QStringLiteral("export"), tr("Save as Holder…"), [this, body] { m_host.saveBodyAsHolder(body); });
+    }
     menu.add(QStringLiteral("export"), tr("Export…"), [this, meshItems] { m_host.exportItems(meshItems); },
              exportReason);
     menu.add(QStringLiteral("export"), tr("Save as Mesh…"), [this, meshItems] { m_host.saveAsMesh(meshItems); },
@@ -3426,7 +4239,27 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
   switch (node.type) {
   case BrowserNode::Type::Component: {
     const bool root = node.occurrence.isEmpty();
-    if (m_snapshot.activeComponent != node.uid) {
+    // A linked component (mitcad#3617): its source commands where Activate
+    // Component is, which it never is here: Edit in Place, then Open Linked
+    // Design (each once in the menu; not offered where unavailable).
+    // A component inside a design linked with its components (mitcad#3657,
+    // mitcad#3894): Edit in Place edits that design with this component
+    // active, Open Linked Design opens that design.
+    if (const QString owner = linkedOwnerOf(node); !owner.isEmpty()) {
+      const LinkedSourceCommands commands = linkedCommandsOf(owner);
+      if (commands.editInPlace) {
+        const QString component = node.component.isEmpty() ? node.uid : node.component;
+        menu.add(QStringLiteral("edit"), tr("Edit in Place"),
+                 [this, component] { editLinkedInPlace(component, QStringLiteral("menu")); });
+      }
+      if (commands.open) {
+        menu.add(QStringLiteral("open"), tr("Open Linked Design"), [this, owner] {
+          if (linkedCommandsOf(owner).open) {
+            m_host.openLinkedDesign(owner);
+          }
+        });
+      }
+    } else if (m_snapshot.activeComponent != node.uid) {
       menu.add(QStringLiteral("radio-on"), tr("Activate Component"), [this, node] { activate(node); });
     }
     menu.add(QStringLiteral("component"), tr("New Component"), [this, node] { newComponent(node); });
@@ -3448,6 +4281,15 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
                  [this, component, name] { m_host.saveComponentAsDesign(component, name); });
       }
     }
+    // The solids it shows, placed as they are now, as one body of a design
+    // file of its own (mitcad#3421): the root and every occurrence, linked
+    // and library ones too.
+    {
+      const QString occurrence = node.occurrence;
+      const QString name = node.name;
+      menu.add(QStringLiteral("export"), tr("Save as Single Body…"),
+               [this, occurrence, name] { m_host.saveAsSingleBody(occurrence, name); });
+    }
     // Its modelled bodies with their features into a component of their
     // own (mitcad#171).
     for (const DocumentSnapshot::Component& c : std::as_const(m_snapshot.components)) {
@@ -3459,19 +4301,31 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
       }
     }
     if (!root) {
-      menu.add(QStringLiteral("copy"), tr("Copy"), [this, node] {
-        m_clipboard = node.occurrence;
-        m_clipboardName = node.name;
-        // One thing copied at a time: a sketch copied before is not pasted
-        // any more (mitcad#2904).
-        m_sketchClipboard.clear();
-        m_sketchClipboardName.clear();
-        qDebug().noquote() << QStringLiteral("Copied %1").arg(node.name);
-      });
+      // The occurrence, with the bodies and components selected with it
+      // when its row is one of them (mitcad#4094): onto the clipboard, for
+      // a Paste here or in another design. One occurrence alone is also
+      // this design's Paste and Paste New as before.
+      const Selection copied = rowTargets();
+      menu.add(QStringLiteral("copy"), tr("Copy"), [this, copied] { copyItems(copied); });
     }
-    if (!m_clipboard.isEmpty()) {
-      menu.add(QStringLiteral("paste"), tr("Paste"), [this] { paste(false); });
-      menu.add(QStringLiteral("paste"), tr("Paste New"), [this] { paste(true); });
+    // Offered on every component row; the row's component is checked
+    // against the active one when chosen (mitcad#3658).
+    const QString target = node.uid;
+    const QString targetName = node.name;
+    switch (pasteKind()) {
+    case PasteKind::Occurrence:
+      menu.add(QStringLiteral("paste"), tr("Paste"),
+               [this, target, targetName] { paste(false, target, targetName); });
+      menu.add(QStringLiteral("paste"), tr("Paste New"),
+               [this, target, targetName] { paste(true, target, targetName); });
+      break;
+    case PasteKind::Bodies:
+      // Copied bodies, of this design or another (mitcad#4094).
+      menu.add(QStringLiteral("paste"), tr("Paste"),
+               [this, target, targetName] { pasteBodies(target, targetName); });
+      break;
+    case PasteKind::None:
+      break;
     }
     // Another parent for the occurrence, with what is in it (mitcad#219),
     // named as the body's structure move so that it is not taken for
@@ -3527,6 +4381,22 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
                                                             node.name);
         }
       });
+      // A copy a pattern of components made (mitcad#3657): an ordinary
+      // occurrence where it is, which the pattern no longer makes.
+      if (placed != nullptr && !placed->pattern.isEmpty()) {
+        menu.add(QStringLiteral("rectangular-pattern"), tr("Release from Pattern"), [this, node] {
+          if (!canChange()) {
+            return;
+          }
+          if (!m_host.runModelCommand(cmd("release_pattern_copy", {{QStringLiteral("occurrence"), node.occurrence}}))) {
+            qDebug().noquote() << QStringLiteral("Release from Pattern of %1 refused: %2")
+                                      .arg(node.name, m_host.lastError());
+            m_host.showStatus(mitcad::modelMessage(m_host.lastError()), NoticeLevel::Warning);
+            return;
+          }
+          qDebug().noquote() << QStringLiteral("Release from Pattern of %1: done").arg(node.name);
+        });
+      }
       visibility();
       // Shown while a condition holds (mitcad#809).
       menu.add(QStringLiteral("eye"), tr("Show When…"), [this, node] { showOccurrenceWhen(node.occurrence); });
@@ -3537,6 +4407,24 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
         seeThroughEntry(SeeThroughGroup::inOccurrence(node.occurrence));
       }
       selectableEntry();
+      // Its origins (mitcad#3997): the component's origin and joint origins
+      // (a library component's mount frames), hidden or shown for it
+      // alone, in every occurrence; one undo step.
+      {
+        const bool originsShown = m_snapshot.folderShown(node.uid, DocumentSnapshot::Folder::Origins);
+        menu.add(QStringLiteral("origin"), originsShown ? tr("Hide Origins") : tr("Show Origins"),
+                 [this, node, originsShown] {
+                   if (canChange() &&
+                       m_host.runModelCommand(cmd("set_folder_visible",
+                                                  {{QStringLiteral("component"), node.uid},
+                                                   {QStringLiteral("folder"), QStringLiteral("origins")},
+                                                   {QStringLiteral("visible"), !originsShown}}))) {
+                     qDebug().noquote() << QStringLiteral("%1 Origins of %2")
+                                               .arg(originsShown ? QStringLiteral("Hide") : QStringLiteral("Show"),
+                                                    node.name);
+                   }
+                 });
+      }
       // Flexible (mitcad#1793): an occurrence of a component with joints
       // of its own moves them in its parent, for it alone; one of a
       // component with components in it, joints of its own or not, lets
@@ -3662,6 +4550,10 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
         }
       }
     }
+    // A component inside a design linked with its components, a
+    // sub-assembly of it (mitcad#3657): its Edit in Place, that design
+    // edited in place with this component active, is at the menu's top with
+    // Open Linked Design, once (mitcad#3894).
     // A linked design (mitcad#1416): opened in a tab of its own, and its
     // file read again now, this one's or every linked design's.
     for (const DocumentSnapshot::Component& c : std::as_const(m_snapshot.components)) {
@@ -3670,14 +4562,9 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
       if (!root && c.uid == node.uid && c.linked && !c.library && !m_host.linkWithoutAccess(c.link)) {
         const QString component = c.uid;
         menu.separator();
-        menu.add(QStringLiteral("open"), tr("Open Linked Design"),
-                 [this, component] { m_host.openLinkedDesign(component); });
-        // Its design edited inside this one (mitcad#2321).
-        menu.add(QStringLiteral("edit"), tr("Edit in Place"), [this, component] {
-          if (canChange()) {
-            m_host.editInPlace(component);
-          }
-        });
+        // Open Linked Design and Edit in Place (mitcad#1416, mitcad#2321)
+        // are at the menu's top, where Activate Component is on other rows
+        // (mitcad#3617).
         menu.add(QStringLiteral("update"), tr("Update Link"), [this, component] {
           if (canChange()) {
             m_host.updateLink(component);
@@ -3747,6 +4634,29 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
     if (!root) {
       menu.addSubmenu(colorMenu(menu.widget(), node.uid), tr("Color"));
     }
+    // Assembly Pose (mitcad#3494), for this session: turned on or off;
+    // Pose Component… (Move/Copy's handles, no timeline feature) for one
+    // that joints do not hold; Reset Pose while it is posed. After the
+    // entries above, which keep their places.
+    if (const DocumentSnapshot::Occurrence* placed = root ? nullptr : occurrence(node.occurrence)) {
+      menu.addCheckable(tr("Assembly Pose", "assembly: a component shown where it is posed or joined, or as built"),
+                        placed->assemblyPoseOn, [this, node] { toggleAssemblyPose(node); });
+      const Selection posed{node.item()};
+      if (!placed->joined && !placed->grounded && m_host.offersCommand(QStringLiteral("assemble.pose"), posed)) {
+        menu.add(QStringLiteral("move"), tr("Pose Component…"),
+                 [this, posed] { m_host.startCommand(QStringLiteral("assemble.pose"), posed, nullptr); });
+      }
+      if (placed->posed) {
+        const QString path = node.occurrence;
+        const QString name = placed->name;
+        menu.add(QString(), tr("Reset Pose"), [this, path, name] {
+          if (canChange() && m_host.runModelCommand(cmd("reset_assembly_pose",
+                                                        {{QStringLiteral("occurrence"), path}}))) {
+            qDebug().noquote() << QStringLiteral("Reset pose of %1").arg(name);
+          }
+        });
+      }
+    }
     // A placed library part to its library design's own features
     // (mitcad#1815), before Export… and Save as Mesh… too (mitcad#3373).
     if (!root && isDerivedPartComponent(m_snapshot, node.uid)) {
@@ -3754,6 +4664,21 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
       const QString name = node.name;
       menu.add(QStringLiteral("convert-mesh"), convertToFeaturesText(),
                [this, component, name] { convertToFeatures(m_host, m_window, component, name); });
+    }
+    // Discard History (mitcad#3720): the root's and every component's of
+    // its own (a linked or library component keeps its file's history).
+    {
+      bool own = root;
+      for (const DocumentSnapshot::Component& c : std::as_const(m_snapshot.components)) {
+        if (c.uid == node.uid) {
+          own = !c.linked && !c.library && c.linkedIn.isEmpty();
+        }
+      }
+      if (own) {
+        const QString component = root ? QString() : node.uid;
+        menu.add(QStringLiteral("base-feature"), discardHistoryText(),
+                 [this, component] { discardHistory(m_host, m_window, component); });
+      }
     }
     saveAsMeshEntry();
     break;
@@ -3791,6 +4716,13 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
     }
     isolate();
     selectableEntry();
+    // The body, with the bodies and components selected with it when its
+    // row is one of them, onto the clipboard for a Paste in this design or
+    // another (mitcad#4094).
+    {
+      const Selection copied = rowTargets();
+      menu.add(QStringLiteral("copy"), tr("Copy"), [this, copied] { copyItems(copied); });
+    }
     menu.add(QStringLiteral("component"), tr("Create Components from Bodies"),
              [this, node] { componentsFromBodies(node); });
     // The copies among an imported base feature's bodies as occurrences of
@@ -3799,11 +4731,17 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
       menu.add(QStringLiteral("component"), tr("Find Repeated Parts"),
                [this, feature] { findRepeatedParts(feature); });
     }
-    // The body with the features that made it (mitcad#171).
+    // The body with the features that made it (mitcad#171); with the
+    // selected bodies of its component in its occurrence when the row is
+    // one of them, all into one destination (mitcad#3824).
     menu.add(QStringLiteral("component"), tr("Move to Component…"), [this, node] {
+      const QStringList moved = menuMoveBodies(node);
+      if (moved.size() > 1) {
+        qDebug().noquote() << QStringLiteral("Move to Component on %1 selected bodies").arg(moved.size());
+      }
       moveToComponent({{QStringLiteral("component"), node.component},
                        {QStringLiteral("source_occurrence"), node.occurrence},
-                       {QStringLiteral("bodies"), QJsonArray{node.uid}}});
+                       {QStringLiteral("bodies"), QJsonArray::fromStringList(moved)}});
     });
     // Organization only (mitcad#2103): the selected bodies of its
     // component into a folder of its Bodies folder, or out of them.
@@ -3880,6 +4818,16 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
     menu.add(QStringLiteral("delete"), bodies.size() > 1 ? tr("Delete Bodies") : tr("Delete Body"),
              [this, node] { deleteNode(node); });
     timelineEntry(feature);
+    // The timeline's filter on the body's own steps (mitcad#3834): this
+    // window's view, the strip's and the History list's; Show All in
+    // Timeline clears it, as a component's.
+    menu.add(QStringLiteral("filter"), tr("Show in Timeline Only"), [this, node] {
+      m_timeline->setFilter(TimelineWidget::bodyFilter(node.uid), m_timeline->filterSubcomponents());
+    });
+    if (m_timeline->hidesFeatures()) {
+      menu.add(QString(), tr("Show All in Timeline"),
+               [this] { m_timeline->setFilter(QString(), m_timeline->filterSubcomponents()); });
+    }
     // A comment for an AI agent on the body (mitcad#1119), before Save as
     // Mesh…, which stays the last entry before Collapse All.
     menu.add(QStringLiteral("comment"), tr("Add Comment…"), [this, node] {
@@ -3955,6 +4903,16 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
     if (plane) {
       menu.add(QStringLiteral("sketch"), tr("Create Sketch"), [this, item] { m_host.createSketchOn(item); });
       menu.add(QStringLiteral("look-at"), tr("Look At"), [this, item] { m_host.lookAt(item); });
+    }
+    // The timeline's Move to Component on construction geometry
+    // (mitcad#3413, GitHub mitcad/Mitcad#1141): the feature from the
+    // occurrence of the row, with what goes with it, as a sketch's row.
+    if (node.featureType != QStringLiteral("joint_origin")) {
+      menu.add(QStringLiteral("component"), tr("Move to Component…"), [this, node] {
+        moveToComponent({{QStringLiteral("component"), node.component},
+                         {QStringLiteral("features"), QJsonArray{node.uid}},
+                         {QStringLiteral("source_occurrence"), node.occurrence}});
+      });
     }
     menu.separator();
     visibility();
@@ -4113,6 +5071,18 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
         m_host.startCommand(QStringLiteral("inspect.thickness_analysis"), {}, nullptr);
       }
     });
+    // mitcad#3636: opens Inspect › Curvature Comb, whose OK keeps it here.
+    menu.add(QStringLiteral("curvature-comb"), tr("New Curvature Comb…"), [this] {
+      if (canChange()) {
+        m_host.startCommand(QStringLiteral("inspect.curvature_comb"), {}, nullptr);
+      }
+    });
+    // mitcad#3867
+    menu.add(QStringLiteral("symmetry-check"), tr("New Symmetry Check"), [this] {
+      if (canChange()) {
+        m_host.startCommand(QStringLiteral("inspect.symmetry_check"), {}, nullptr);
+      }
+    });
     break;
   case BrowserNode::Type::Joints:
     // Joints (mitcad#55): in the component the folder is in, when active.
@@ -4172,6 +5142,8 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
              // A kept check runs again in its panel (mitcad#2664).
              : node.featureType == QStringLiteral("interference")          ? tr("Run Interference")
              : node.featureType == QStringLiteral("thickness")             ? tr("Edit Thickness Analysis") // mitcad#2639
+             : node.featureType == QStringLiteral("curvature_comb")        ? tr("Edit Curvature Comb") // mitcad#3636
+             : node.featureType == QStringLiteral("symmetry")              ? tr("Edit Symmetry Check") // mitcad#3867
                                                                            : tr("Edit Section Analysis"),
              [this, node] { m_host.editAnalysis(node.uid); });
     // A section's other side (mitcad#1975: here, no longer in the
@@ -4243,6 +5215,21 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
     menu.add(QStringLiteral("delete"), tr("Delete"), [this, node] { deleteNode(node); });
     break;
   }
+  // Saved Positions of the assembly (mitcad#3705).
+  case BrowserNode::Type::Positions:
+    menu.add(QStringLiteral("position"), tr("Capture Position"), [this] {
+      if (canChange()) {
+        m_host.startCommand(QStringLiteral("assemble.capture_position"), {}, nullptr);
+      }
+    });
+    break;
+  case BrowserNode::Type::Position:
+    menu.add(QStringLiteral("position"), tr("Show %1").arg(node.name), [this, node] { showPosition(node); });
+    menu.add(QStringLiteral("position"), tr("Capture Again"), [this, node] { capturePositionAgain(node); });
+    menu.separator();
+    renameEntry();
+    menu.add(QStringLiteral("delete"), tr("Delete"), [this, node] { deleteNode(node); });
+    break;
   case BrowserNode::Type::Feature:
     // The timeline's menu of the feature (mitcad#177).
     // (its own menu ends with Collapse All).
@@ -4343,6 +5330,16 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
         m_host.startPointCloudTool(QStringLiteral("inspect.terrain_volume"), node.uid);
       }
     });
+    // How the view draws it for the session (mitcad#3533), also in a 2D
+    // sketch: nothing in the design changes, so no canChange(). Its clip
+    // turned off and on again, once one is given.
+    menu.add(QStringLiteral("point-cloud-display"), tr("Point Cloud Display"),
+             [this, node] { m_host.editPointCloudDisplay(node.uid); });
+    if (const std::optional<bool> clipping = m_host.pointCloudClipping(node.uid)) {
+      const bool on = *clipping;
+      menu.add(QStringLiteral("point-cloud-display"), on ? tr("Show All Points") : tr("Clip Points"),
+               [this, node, on] { m_host.setPointCloudClipping(node.uid, !on); });
+    }
     menu.separator();
     visibility();
     renameEntry();
@@ -4440,6 +5437,10 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
     menu.add(QStringLiteral("cnc-simulate"), tr("Simulate"),
              [this, id] { m_host.runCamAction(QStringLiteral("simulate"), id); });
     menu.add(QStringLiteral("cnc-post"), tr("Post Process…"), [this, id] { m_host.runCamAction(QStringLiteral("post"), id); });
+    // Its machine's tools against their crib (Tool Library…): the changes
+    // shown, the design's tools updated when agreed.
+    menu.add(QStringLiteral("cnc-tool-library"), tr("Update Tools from Crib…"),
+             [this, id] { m_host.runCamAction(QStringLiteral("update_tools"), id); });
     menu.separator();
     const int index = camIndex(node);
     const int count = static_cast<int>(m_snapshot.camSetups.size());
@@ -4494,9 +5495,8 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
     menu.add(QStringLiteral("cnc-generate"), tr("Generate"), [this, node] {
       m_host.runCamAction(QStringLiteral("generate"), node.camSetup.toInt());
     });
-    // A program of its own (mitcad#2806): the operations of its setup
-    // selected with it, else it alone.
-    menu.add(QStringLiteral("cnc-post"), tr("Post Process…"), [this, node] {
+    // The operations of its setup selected with it, else it alone.
+    const auto chosen = [this, node] {
       QList<int> operations;
       bool withIt = false;
       for (const BrowserNode& selected : m_browser->selectedNodes()) {
@@ -4505,11 +5505,19 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
           withIt = withIt || selected.uid == node.uid;
         }
       }
-      if (!withIt) {
-        operations = {node.uid.toInt()};
-      }
-      m_host.postCamOperations(node.camSetup.toInt(), operations);
+      return withIt ? operations : QList<int>{node.uid.toInt()};
+    };
+    // Simulate of them in the player: from the stock the operations left
+    // out before them leave (as Post takes it), or from the raw stock.
+    menu.add(QStringLiteral("cnc-simulate"), tr("Simulate"), [this, node, chosen] {
+      m_host.simulateCamOperations(node.camSetup.toInt(), chosen(), false);
     });
+    menu.add(QStringLiteral("cnc-simulate"), tr("Simulate from Raw Stock"), [this, node, chosen] {
+      m_host.simulateCamOperations(node.camSetup.toInt(), chosen(), true);
+    });
+    // A program of its own (mitcad#2806).
+    menu.add(QStringLiteral("cnc-post"), tr("Post Process…"),
+             [this, node, chosen] { m_host.postCamOperations(node.camSetup.toInt(), chosen()); });
     menu.add(QStringLiteral("suppress"), suppressed ? tr("Unsuppress") : tr("Suppress"), [this, node, suppressed] {
       if (canChange() &&
           m_host.runModelCommand(cmd("cam_operation_edit",
@@ -4529,6 +5537,9 @@ void BrowserController::browserMenu(const BrowserNode& node, const QPoint& at) {
     menu.add(QStringLiteral("view-arrow-down"), tr("Move Down"),
              [this, node, index] { moveCamOperation(node, node.camSetup.toInt(), index + 1); },
              index + 1 < count ? QString() : tr("It is the setup's last operation"));
+    menu.separator();
+    // Its eye's Show or Hide (S4b).
+    visibility();
     // A copy right below it, to change and use again (mitcad#3019).
     menu.add(QStringLiteral("copy"), tr("Duplicate"), [this, node] {
       if (canChange() &&
@@ -5044,7 +6055,10 @@ void BrowserController::featureMenu(const QString& uid, const QPoint& at, const 
   if (feature == nullptr) {
     return;
   }
-  Menu menu(m_window);
+  // The timeline's menu, or a browser row's (sorted under its name while
+  // Sort menus is on, mitcad#3498).
+  Menu menu(m_window, row.type == BrowserNode::Type::None ? QStringLiteral("timeline menu")
+                                                          : QStringLiteral("browser menu"));
   // A selection set's member row (mitcad#2219): no Delete of the feature.
   if (row.isSetMember()) {
     menu.leaveOut(QStringLiteral("delete"));
@@ -5054,6 +6068,22 @@ void BrowserController::featureMenu(const QString& uid, const QPoint& at, const 
   menu.add(feature->isAnySketch() ? QStringLiteral("sketch") : QStringLiteral("edit"),
            feature->isAnySketch() ? tr("Edit Sketch") : tr("Edit Feature"),
            [this, uid] { m_host.editFeature(uid); });
+  // Re-attach… (mitcad#3643): a failing feature that uses geometry a
+  // linked design no longer has (a joint's origin after Update Link).
+  if (feature->level == QStringLiteral("error") && !feature->isAnySketch()) {
+    bool gone = false;
+    try {
+      const QJsonObject answer = m_host.model().queryObject(
+          {{QStringLiteral("query"), QStringLiteral("feature")}, {QStringLiteral("uid"), uid}});
+      gone = QString::fromUtf8(QJsonDocument(answer.value(QStringLiteral("def")).toObject()).toJson())
+                 .contains(QStringLiteral(":replaced("));
+    } catch (const std::exception&) {
+      gone = false;
+    }
+    if (gone) {
+      menu.add(QStringLiteral("edit"), tr("Re-attach…"), [this, uid] { m_host.reattachFeature(uid); });
+    }
+  }
   // Another plane or face, an offset and a rotation on it (mitcad#787).
   if (feature->isSketch()) {
     menu.add(QStringLiteral("offset-plane"), tr("Redefine Sketch Plane"), [this, uid] {
@@ -5096,6 +6126,25 @@ void BrowserController::featureMenu(const QString& uid, const QPoint& at, const 
     menu.add(QStringLiteral("link"), tr("Detach from Source"), [this, uid] { setReferenceLinked(uid, false); });
   } else if (feature->sourceLink == QStringLiteral("detached")) {
     menu.add(QStringLiteral("link"), tr("Link to Source"), [this, uid] { setReferenceLinked(uid, true); });
+  }
+  // Freeze in Place (mitcad#3657): a construction plane, axis or point on
+  // other components' geometry fixed where it is, so that it stays when
+  // they are deleted.
+  if ((feature->type == QStringLiteral("construction_plane") || feature->type == QStringLiteral("construction_axis") ||
+       feature->type == QStringLiteral("construction_point")) &&
+      !feature->geometryLinks.isEmpty()) {
+    const QString name = feature->name;
+    menu.add(QStringLiteral("link"), tr("Freeze in Place"), [this, uid, name] {
+      if (!canChange()) {
+        return;
+      }
+      if (!m_host.runModelCommand(cmd("freeze_datum", {{QStringLiteral("feature"), uid}}))) {
+        qDebug().noquote() << QStringLiteral("Freeze in Place of %1 refused: %2").arg(name, m_host.lastError());
+        m_host.showStatus(mitcad::modelMessage(m_host.lastError()), NoticeLevel::Warning);
+        return;
+      }
+      qDebug().noquote() << QStringLiteral("Freeze in Place of %1: done").arg(name);
+    });
   }
   // Show Dimensions (mitcad#1772): as the sketch's row in the browser has it.
   if (feature->isSketch()) {
@@ -5158,6 +6207,13 @@ void BrowserController::featureMenu(const QString& uid, const QPoint& at, const 
     }
     menu.add(QStringLiteral("convert-mesh"), convertToFeaturesText(),
              [this, component, name] { convertToFeatures(m_host, m_window, component, name); });
+  }
+  // Discard History (mitcad#3720) of the feature's component, in the
+  // timeline's menu.
+  if (row.type == BrowserNode::Type::None) {
+    const QString component = feature->component;
+    menu.add(QStringLiteral("base-feature"), discardHistoryText(),
+             [this, component] { discardHistory(m_host, m_window, component); });
   }
   // Acknowledged warnings (mitcad#1935): the timeline's selection when the
   // feature is in it, else the feature; its warned features acknowledged,
@@ -5271,7 +6327,7 @@ void BrowserController::groupFeatures(const QStringList& uids) {
 }
 
 void BrowserController::groupMenu(const QString& name, const QPoint& at) {
-  Menu menu(m_window);
+  Menu menu(m_window, QStringLiteral("timeline menu"));
   const bool collapsed = m_timeline->isGroupCollapsed(name);
   menu.add(QStringLiteral("folder"), collapsed ? tr("Expand Group") : tr("Collapse Group"),
            [this, name, collapsed] { m_timeline->setGroupCollapsed(name, !collapsed); });
@@ -6539,14 +7595,16 @@ void BrowserController::openPurgeVolumes(const QStringList& bodies) {
   m_purgeVolumes->setBodies(bodies);
 }
 
-void BrowserController::openPolicy(const QString& component) {
+void BrowserController::openPolicy(const QString& component, bool presetChecks) {
   if (!canChange()) {
     return;
   }
   PolicyDialog dialog([this](const QJsonObject& query) { return m_host.model().queryObject(query); }, component,
-                      m_window);
+                      m_window, presetChecks);
   prepareModal(&dialog);
-  qDebug().noquote() << QStringLiteral("Design Policy dialog opened for %1").arg(m_snapshot.componentName(component));
+  qDebug().noquote() << QStringLiteral("Design Policy dialog opened for %1%2")
+                            .arg(m_snapshot.componentName(component),
+                                 presetChecks ? QStringLiteral(" from the preset icon") : QString());
   if (execDialog(&dialog) != QDialog::Accepted || !dialog.changed()) {
     qDebug() << "Design Policy dialog closed without a change";
     return;
@@ -6837,13 +7895,17 @@ void BrowserController::openReorient() {
   if (!canChange()) {
     return;
   }
+  // Its previews (mitcad#3715): a refused turn is said in the dialog's
+  // details, not left in the message band for a turn never applied; OK puts
+  // right an earlier refusal of Reorient Design, as its success would.
   ReorientDialog dialog([this](const QJsonObject& command,
-                               QJsonObject* result) { return m_host.runModelCommand(command, result); },
+                               QJsonObject* result) { return m_host.runPreviewCommand(command, result); },
                         [this] { return mitcad::modelMessage(m_host.lastError()); }, m_window);
   prepareModal(&dialog);
   if (execDialog(&dialog) != QDialog::Accepted) {
     return;
   }
+  m_host.commandApplied(dialog.command());
   const QJsonObject result = dialog.result();
   qDebug().noquote() << QStringLiteral("Reorient Design: %1").arg(result.value(QStringLiteral("turn")).toString());
   // Where each body is now, for the log (UI tests read it).
@@ -6904,12 +7966,33 @@ void BrowserController::openReplaceComponent(const QString& path) {
   setup.occurrences = std::max(1, occurrencesOf(m_snapshot.occurrences, replaced));
   setup.base = m_host.documentFolder();
   const QString start = m_host.projectFolder().isEmpty() ? m_host.documentFolder() : m_host.projectFolder();
+  // A design, a STEP or IGES file or a circuit board (mitcad#4113).
   setup.chooseFile = [this, start] {
-    return dialogOpenFileName(m_window, tr("Replacement Design"), start, tr("MitCad designs (*.mitcad)"));
+    return dialogOpenFileName(m_window, tr("Replacement File"), start, ReplaceComponentDialog::fileFilter());
+  };
+  // A STEP assembly comes in as Import asks (mitcad#4113), without Find
+  // Repeated Parts.
+  setup.chooseStructure = [this, folder = setup.base](const QString& file) -> std::optional<QString> {
+    const QString path = folder.isEmpty() ? QFileInfo(file).absoluteFilePath() : QDir(folder).absoluteFilePath(file);
+    bool assembly = false;
+    try {
+      assembly = m_host.model()
+                     .queryObject({{QStringLiteral("query"), QStringLiteral("file_structure")},
+                                   {QStringLiteral("path"), path}})
+                     .value(QStringLiteral("assembly"))
+                     .toBool();
+    } catch (const std::exception& e) {
+      // The replacement's preview says what is wrong with the file.
+      qDebug().noquote() << QStringLiteral("file_structure of %1: %2").arg(path, QString::fromUtf8(e.what()));
+    }
+    if (!assembly) {
+      return QString();
+    }
+    return askStepStructure(m_window, path, nullptr);
   };
   // A library part from the component browser of Insert from Library.
   setup.chooseLibrary = [this] {
-    LibraryBrowser browser(LibraryBrowser::View::Installed, m_window);
+    LibraryBrowser browser(m_window);
     prepareModal(&browser);
     if (execDialog(&browser) != QDialog::Accepted || !browser.choice()) {
       return QJsonObject();
@@ -7248,6 +8331,160 @@ void BrowserController::timelineEye(const QString& uid) {
     qDebug().noquote() << QStringLiteral("Visibility History/%1: %2")
                               .arg(feature->name, show ? QStringLiteral("shown") : QStringLiteral("hidden"));
   }
+}
+
+// ---------------------------------------------------------------------------
+// Invert Visibility (mitcad#3857)
+
+QVector<BrowserController::VisibilityTarget> BrowserController::inversionTargets() const {
+  QVector<VisibilityTarget> targets;
+  const QString active = m_snapshot.activeComponent;
+  if (const DocumentSnapshot::Component* component = m_snapshot.component(active)) {
+    for (const QString& uid : component->bodies) {
+      if (m_snapshot.bodies.contains(uid)) {
+        targets.append(bodyTarget(uid));
+      }
+    }
+  }
+  // The occurrences placed in the active component: the root's top level,
+  // or the children of every occurrence that places it.
+  const bool root = m_snapshot.components.isEmpty() || m_snapshot.components.first().uid == active;
+  QSet<QString> seen;
+  const auto add = [this, &targets, &seen](const DocumentSnapshot::Occurrence& o) {
+    if (!o.path.isEmpty() && !seen.contains(o.path)) {
+      seen.insert(o.path);
+      targets.append(occurrenceTarget(o.path));
+    }
+  };
+  if (root) {
+    for (const DocumentSnapshot::Occurrence& o : m_snapshot.occurrences) {
+      add(o);
+    }
+    return targets;
+  }
+  std::function<void(const QVector<DocumentSnapshot::Occurrence>&)> visit =
+      [&](const QVector<DocumentSnapshot::Occurrence>& level) {
+        for (const DocumentSnapshot::Occurrence& o : level) {
+          if (o.component == active) {
+            for (const DocumentSnapshot::Occurrence& child : o.children) {
+              add(child);
+            }
+          }
+          visit(o.children);
+        }
+      };
+  visit(m_snapshot.occurrences);
+  return targets;
+}
+
+bool BrowserController::inversionStillApplied() const {
+  for (const VisibilityTarget& before : m_invertedBefore) {
+    bool visible = before.visible;
+    if (before.kind == VisibilityTarget::Kind::Body) {
+      if (!m_snapshot.bodies.contains(before.id)) {
+        continue;
+      }
+      visible = m_snapshot.bodies.value(before.id).visible;
+    } else if (const DocumentSnapshot::Occurrence* found = occurrence(before.id)) {
+      visible = found->visible;
+    }
+    if (visible != before.visible) {
+      return true;
+    }
+  }
+  return false;
+}
+
+BrowserController::Inversion BrowserController::invertVisibility() {
+  const QString during = m_host.activeCommandName();
+  const auto logged = [&during](const QString& what, const QStringList& shown, const QStringList& hidden) {
+    QStringList parts;
+    if (!shown.isEmpty()) {
+      parts << QStringLiteral("shown %1").arg(shown.join(QStringLiteral(", ")));
+    }
+    if (!hidden.isEmpty()) {
+      parts << QStringLiteral("hidden %1").arg(hidden.join(QStringLiteral(", ")));
+    }
+    QString line = QStringLiteral("Visibility %1: %2").arg(what, parts.join(QStringLiteral("; ")));
+    if (!during.isEmpty()) {
+      line += QStringLiteral(" (during %1)").arg(during);
+    }
+    qDebug().noquote() << line;
+  };
+  // The second use: every remembered light bulb back as it was, and the
+  // isolation too.
+  if (!m_invertedBefore.isEmpty() && inversionStillApplied()) {
+    QJsonArray commands;
+    QStringList shown;
+    QStringList hidden;
+    for (const VisibilityTarget& before : m_invertedBefore) {
+      VisibilityTarget now;
+      if (before.kind == VisibilityTarget::Kind::Body) {
+        if (!m_snapshot.bodies.contains(before.id)) {
+          continue; // gone meanwhile
+        }
+        now = bodyTarget(before.id);
+      } else {
+        if (occurrence(before.id) == nullptr) {
+          continue;
+        }
+        now = occurrenceTarget(before.id);
+      }
+      if (now.visible == before.visible) {
+        continue;
+      }
+      commands.append(targetCommand(before, before.visible));
+      (before.visible ? shown : hidden) << now.name;
+    }
+    if (!m_invertedIsolation.isEmpty() && m_host.isolation() != m_invertedIsolation) {
+      commands.append(isolationCommand(m_invertedIsolation));
+    }
+    if (!m_host.runVisibilityCommands(commands, commands.size() == 1 ? QString() : tr("Restore Visibility"))) {
+      qDebug().noquote() << "Restore Visibility refused";
+      return Inversion::Refused;
+    }
+    forgetVisibilityInversion();
+    logged(QStringLiteral("restored"), shown, hidden);
+    return Inversion::Restored;
+  }
+  // Undone or set back by hand meanwhile: a new inversion.
+  forgetVisibilityInversion();
+  const QVector<VisibilityTarget> targets = inversionTargets();
+  QJsonArray commands;
+  QVector<VisibilityTarget> before;
+  QStringList shown;
+  QStringList hidden;
+  QStringList kept;
+  for (const VisibilityTarget& target : targets) {
+    if (!target.condition.isEmpty()) {
+      kept << target.name;
+      continue;
+    }
+    commands.append(targetCommand(target, !target.visible));
+    (target.visible ? hidden : shown) << target.name;
+    before.append(target);
+  }
+  const QString label = tr("Invert Visibility");
+  if (!kept.isEmpty()) {
+    keptByConditions(label, QString(), kept);
+  }
+  if (commands.isEmpty()) {
+    return Inversion::Nothing;
+  }
+  // What it shows is seen: an isolation ends with it, and comes back with
+  // the second use.
+  const Selection isolation = m_host.isolation();
+  if (!isolation.isEmpty()) {
+    commands.append(isolationCommand({}));
+  }
+  if (!m_host.runVisibilityCommands(commands, commands.size() == 1 ? QString() : label)) {
+    qDebug().noquote() << "Invert Visibility refused";
+    return Inversion::Refused;
+  }
+  m_invertedBefore = before;
+  m_invertedIsolation = isolation;
+  logged(QStringLiteral("inverted"), shown, hidden);
+  return Inversion::Inverted;
 }
 
 } // namespace mitcad

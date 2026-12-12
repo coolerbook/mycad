@@ -63,3 +63,43 @@ mod click_drawn_tests;
 // section along the line, and new sections cut along their line by the
 // drawing's settings (mitcad#3466).
 mod section_letter_tests;
+// A local section of a view: an in-place cut within a boundary and a
+// depth (mitcad#3519).
+mod local_section_tests;
+// One automatic centreline per axis of a stepped shaft and its bore
+// (mitcad#3526).
+mod stepped_axis_tests;
+// A plain click takes hidden and tangent lines only where the view draws
+// them; a held press lists them (mitcad#3499).
+mod click_hidden_tests;
+// Ordinate series from one origin and along either axis (mitcad#3566).
+mod ordinate_series_tests;
+// A local section's boundary drawn as a thin line: freehand, spline,
+// straight or sketched (mitcad#3589).
+mod local_section_boundary_tests;
+// Orient In: a base view of one occurrence in its component's own axes or
+// the assembly's (mitcad#3661).
+mod view_frame_tests;
+// Edge break symbols by ISO 13715 (mitcad#3793).
+mod edge_break_symbol_tests;
+// A local section's depth picked on a view across it: an edge, an axis or
+// a hole's centre, kept and followed, and its boundary drawn again in
+// place (mitcad#3854).
+mod local_section_depth_tests;
+// Offset and angled sections, a section line drawn again and its arrows
+// moved (mitcad#3954).
+mod section_path_tests;
+// Cross-sections beside section views, removed or revolved (mitcad#3892).
+mod cross_section_tests;
+// A cross hole whose ends are no circles, seen from the side and cut along
+// its axis in a section and its detail (mitcad#4047).
+mod cross_hole_tests;
+// Where an edge extension's lines cross, as a dimension's point
+// (mitcad#4117).
+mod extension_crossing_tests;
+// Surface finish symbols on an edge's extension line, square to their
+// edge, turned and on the sheet (mitcad#4170).
+mod finish_symbol_tests;
+// Snap to Grid: views on the sheet's grid, annotations on their view's
+// (mitcad#4137).
+mod grid_snap_tests;

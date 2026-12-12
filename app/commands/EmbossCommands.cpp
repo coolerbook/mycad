@@ -364,19 +364,20 @@ CommandDef embossCommand(const CommandContext& context) {
           .withVisible(wraps),
       selectionInput(QStringLiteral("objects"), QObject::tr("Objects"), SelectKind::Body, 0, 0)
           .withTooltip(QObject::tr("The bodies it joins or cuts; none: the face's body, or all"))
-          .withoutMeshes(),
+          .withoutMeshes()
+          .withTargetScope(), // none picked: every eligible body (mitcad#3545)
   };
   def.init = [](CommandState& state, const CommandContext& model) { newestProfile(state, model); };
   def.enabled = [&context] { return hasProfiles(context) && hasBodies(context); };
 
-  def.build = [](const CommandState& state, const CommandContext&) {
+  def.build = [](const CommandState& state, const CommandContext& model) {
     Built result;
     const Selection& profiles = state.items(QStringLiteral("profiles"));
     if (oneSketch(profiles, result, QStringLiteral("profiles")).isEmpty()) {
       return result;
     }
     result.def = {{QStringLiteral("type"), QStringLiteral("emboss")},
-                  {QStringLiteral("profiles"), refsOf(profiles)},
+                  {QStringLiteral("profiles"), profileRefsOf(profiles, state, model)},
                   {QStringLiteral("depth"), state.expression(QStringLiteral("depth"))}};
     // Taper Angle (mitcad#1547), only when it tilts the walls.
     if (offsetGiven(state, kTaper)) {
@@ -414,7 +415,7 @@ CommandDef embossCommand(const CommandContext& context) {
   };
 
   def.load = [](const QJsonObject& feature, CommandState& state, const CommandContext& context) {
-    state.setItems(QStringLiteral("profiles"), profilesOf(feature.value(QStringLiteral("profiles")).toArray()));
+    loadProfiles(state, QStringLiteral("profiles"), feature.value(QStringLiteral("profiles")).toArray());
     const SelectionItem face = itemOf(feature.value(QStringLiteral("face")), context);
     if (face.isValid()) {
       state.setItems(QStringLiteral("face"), {face});

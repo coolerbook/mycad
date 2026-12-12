@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: MIT
 //! Thread: a screw thread on cylindrical faces.
 //! A cosmetic thread changes no geometry; it is data on the faces that the
-//! `threads` query lists for display. A modelled thread builds the
-//! 60-degree profile on the faces (ISO metric, Unified and NPT threads;
-//! Whitworth and ISO 7-1 threads are cosmetic only): the basic profile of
+//! `threads` query lists for display. A modelled thread builds its
+//! standard's profile on the faces: the 60-degree one (ISO metric, Unified
+//! and NPT threads), or the 55-degree one of the Whitworth (BSW, BSF, G)
+//! and ISO 7-1 (R, Rc) threads, flanks at 27.5 degrees to the radius,
+//! whose crests and roots are flat (P/6 wide at the size's d and d1; the
+//! standard's rounding, r = 0.137329 P, is left out; mitcad#3606): the
+//! basic profile of
 //! the size, or the profile of given diameters (a tolerance class's, as
 //! .f3d designs store them), turned about its axis by an angle, with
 //! optional extra radial and flank clearance for a looser fit (mitcad#195).
@@ -391,9 +395,10 @@ pub struct ThreadDef<P = ParamId> {
     #[serde(default = "Default::default", skip_serializing_if = "Option::is_none")]
     pub chamfer_diameter: Option<P>,
     /// A taper pipe thread (`npt`, `iso_taper`) tapered 1:16 on the
-    /// diameter (mitcad#733): its cone is cut even when cosmetic, and NPT
-    /// may be modelled. Without it (threads saved before) a taper pipe
-    /// thread is a straight one, as it was: cosmetic only, no cone.
+    /// diameter (mitcad#733): its cone is cut even when cosmetic, and it
+    /// may be modelled (NPT; ISO 7-1 since mitcad#3606). Without it
+    /// (threads saved before) a taper pipe thread is a straight one, as it
+    /// was: cosmetic only, no cone.
     #[serde(default, skip_serializing_if = "is_false")]
     pub taper: bool,
     /// A custom thread's size (`thread.standard` `custom`, mitcad#893): its
@@ -422,6 +427,15 @@ pub struct ThreadDef<P = ParamId> {
     /// geometry; none without (threads saved before).
     #[serde(default = "Default::default", skip_serializing_if = "Option::is_none")]
     pub undercut: Option<ThreadUndercut<P>>,
+    /// A modelled Whitworth thread's crests and roots rounded as the
+    /// standard's profile has them (mitcad#4160, r = 0.137329 P): each crest
+    /// one arc tangent to both flanks that touches the crest diameter, each
+    /// root two arcs that touch the root diameter, with a flat between them
+    /// where the diameters leave room. Flat crests and roots (P/6 wide at
+    /// the basic diameters, mitcad#3606) without. A straight thread of one
+    /// start without extra clearance only.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub rounded: bool,
 }
 
 /// A modelled straight thread's fade (mitcad#3136): past the asked ends of
@@ -611,6 +625,7 @@ impl<P> ThreadDef<P> {
                 .as_ref()
                 .map(|undercut| undercut.map_params("undercut.", &mut *f))
                 .transpose()?,
+            rounded: self.rounded,
         })
     }
 
@@ -756,17 +771,11 @@ fn check_chamfer_angle(angle: f64) -> Result<(), String> {
     }
 }
 
-/// Whether a thread of `standard` can be modelled: an NPT thread only
-/// tapered (`taper`, mitcad#733), as the threads saved before knew it.
+/// Whether a thread of `standard` can be modelled: a taper pipe thread
+/// (NPT, ISO 7-1) only tapered (`taper`, mitcad#733, mitcad#3606), as the
+/// threads saved before knew it ([`ThreadStandard::check_modeled`]).
 pub(crate) fn check_modeled(standard: ThreadStandard, taper: bool) -> Result<(), String> {
-    if standard == ThreadStandard::Npt && !taper {
-        return Err(
-            "an NPT thread cannot be modeled straight: Mitcad cuts it tapered (`taper`); make \
-             it cosmetic or tapered"
-                .to_owned(),
-        );
-    }
-    standard.check_modeled()
+    standard.check_modeled(taper)
 }
 
 /// The narrowest crest a flank clearance may leave, in pitches.
@@ -1001,6 +1010,23 @@ impl FeatureInfo for ThreadDef {
                 return Err("an end of a thread has a fade or an undercut, not both".to_owned());
             }
         }
+        // Rounded crests and roots (mitcad#4160): a modelled straight
+        // Whitworth thread's, without extra clearance.
+        if self.rounded {
+            if !self.modeled {
+                return Err("only a modeled thread has rounded crests and roots".to_owned());
+            }
+            if self.thread.standard.rounding().is_none() || self.custom.is_some() {
+                return Err(
+                    "only a Whitworth thread (BSW, BSF, G) has rounded crests and roots".to_owned(),
+                );
+            }
+            if self.radial_clearance.is_some() || self.flank_clearance.is_some() {
+                return Err(
+                    "a thread with rounded crests and roots takes no extra clearance".to_owned(),
+                );
+            }
+        }
         check_custom(&self.thread, self.custom.is_some())?;
         if self.custom.is_some() {
             return Ok(());
@@ -1132,6 +1158,15 @@ type ThreadTargets<S> = Vec<(BodyUid, S, FaceName, Option<Transform>)>;
 /// faces that do not fit the thread (mitcad#1632).
 type Threaded<S> = (Vec<(BodyUid, S)>, Vec<ThreadFitMiss>);
 
+/// What builds a thread in place of the kernel's
+/// [`Kernel::modeled_thread`] (mitcad#3733): given the kernel, the body
+/// and the thread's input.
+pub(crate) type ApplyThread<'a, K> = &'a mut dyn FnMut(
+    &K,
+    &<K as Kernel>::Shape,
+    &ThreadSpec<'_>,
+) -> Result<<K as Kernel>::Shape, String>;
+
 /// What gives a thread its faces, read once the thread's own values are
 /// checked ([`ThreadDef::threaded`]).
 type TargetsOf<'a, K> =
@@ -1163,6 +1198,72 @@ impl ThreadDef {
             .map_or_else(|| shape.clone(), |(_, shape)| shape))
     }
 
+    /// As [`ThreadDef::thread_on`] without patterns' copies, the kernel's
+    /// thread replaced by `apply` (given the kernel, `shape` and the
+    /// thread's input for it): the Shell of a body whose wall follows its
+    /// thread (mitcad#3733) builds the thread's input as the thread does.
+    pub(crate) fn thread_on_by<K: Kernel>(
+        &self,
+        ctx: &mut EvalContext<'_, K>,
+        feature: FeatureUid,
+        body: BodyUid,
+        shape: &K::Shape,
+        faces: &[FaceName],
+        apply: ApplyThread<'_, K>,
+    ) -> Result<K::Shape, String> {
+        let targets: ThreadTargets<K::Shape> = faces
+            .iter()
+            .map(|f| (body, shape.clone(), f.clone(), None))
+            .collect();
+        let (mut threaded, _) =
+            self.threaded_by(ctx, feature, &mut |_| Ok(targets.clone()), Some(apply))?;
+        Ok(threaded
+            .pop()
+            .map_or_else(|| shape.clone(), |(_, shape)| shape))
+    }
+
+    /// How deep the modelled thread cuts into the material behind a face of
+    /// `cylinder` (mitcad#3703): from the face to the profile's root (moved
+    /// by the radial clearance), or to the end chamfer's or the undercut's
+    /// bottom diameter where that lies deeper. The Shell of a body whose last changes are
+    /// modelled threads hollows the body before them and threads it again
+    /// only where its wall is thicker than this.
+    pub(crate) fn modelled_depth<K: Kernel>(
+        &self,
+        ctx: &mut EvalContext<'_, K>,
+        cylinder: &Cylinder,
+    ) -> Result<f64, String> {
+        let size = size_of(ctx, &self.thread, self.custom.as_ref(), None)?;
+        let (major, minor) = match &self.diameters {
+            Some(d) => (ctx.positive(d.major)?, ctx.positive(d.minor)?),
+            None => {
+                let (major, minor, _) = size.profile(cylinder.internal);
+                (major, minor)
+            }
+        };
+        let (radial, _) = thread_clearance(ctx, self.radial_clearance, self.flank_clearance)?;
+        // The root's diameter.
+        let root = if cylinder.internal {
+            major + 2.0 * radial
+        } else {
+            minor - 2.0 * radial
+        };
+        let mut depth = (root / 2.0 - cylinder.radius).abs();
+        if self.chamfer.is_some() {
+            let chamfer = match self.chamfer_diameter {
+                Some(id) => ctx.positive(id)?,
+                None => default_chamfer_diameter(&size, cylinder.internal, Some(root)),
+            };
+            depth = depth.max((chamfer / 2.0 - cylinder.radius).abs());
+        }
+        // An undercut's groove (mitcad#3787) to its bottom's diameter.
+        if let Some(undercut) = &self.undercut {
+            let groove = undercut.size_of(ctx, &size, cylinder.internal)?;
+            depth = depth.max((groove.diameter / 2.0 - cylinder.radius).abs());
+        }
+        Ok(depth)
+    }
+
     /// The thread on the faces `targets` gives (read after the thread's own
     /// values are checked), its new faces named after `feature`: each
     /// body's new shape, and the faces whose diameter does not fit the
@@ -1172,6 +1273,18 @@ impl ThreadDef {
         ctx: &mut EvalContext<'_, K>,
         feature: FeatureUid,
         targets: TargetsOf<'_, K>,
+    ) -> Result<Threaded<K::Shape>, String> {
+        self.threaded_by(ctx, feature, targets, None)
+    }
+
+    /// [`ThreadDef::threaded`], each body's thread built by `apply` where
+    /// given, else by the kernel's [`Kernel::modeled_thread`] (mitcad#3733).
+    fn threaded_by<K: Kernel>(
+        &self,
+        ctx: &mut EvalContext<'_, K>,
+        feature: FeatureUid,
+        targets: TargetsOf<'_, K>,
+        mut apply: Option<ApplyThread<'_, K>>,
     ) -> Result<Threaded<K::Shape>, String> {
         let part = thread_part(
             ctx,
@@ -1183,6 +1296,11 @@ impl ThreadDef {
         // number of starts.
         let size = size_of(ctx, &self.thread, self.custom.as_ref(), None)?;
         let starts = thread_starts(ctx, self.starts, &size)?;
+        if self.rounded && starts != 1 {
+            return Err(
+                "a thread of several starts is not made with rounded crests and roots".to_owned(),
+            );
+        }
         let lead = size.pitch * f64::from(starts);
         // The profile's diameters: given, or the size's (`ThreadData::profile`).
         let diameters = match &self.diameters {
@@ -1578,6 +1696,11 @@ impl ThreadDef {
                     angle: size.angle,
                     ends: vec![ends; faces.len()],
                 }),
+                // Rounded crests and roots (mitcad#4160).
+                rounding: match self.thread.standard.rounding() {
+                    Some(ratio) if self.rounded && self.modeled => ratio * data.pitch,
+                    _ => 0.0,
+                },
             };
             if !self.modeled
                 && spec.taper.is_none()
@@ -1589,10 +1712,13 @@ impl ThreadDef {
             {
                 continue;
             }
-            let threaded = ctx
-                .kernel
-                .modeled_thread(&shape, &spec)
-                .map_err(|e| e.to_string())?;
+            let threaded = match apply.as_mut() {
+                Some(apply) => apply(ctx.kernel, &shape, &spec)?,
+                None => ctx
+                    .kernel
+                    .modeled_thread(&shape, &spec)
+                    .map_err(|e| e.to_string())?,
+            };
             // How many solids the body held and holds (mitcad#1262; none
             // where the kernel cannot count them).
             if self.modeled

@@ -4,6 +4,8 @@
 #include "invalid_result.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -318,9 +320,13 @@ InvalidCause invalid_boolean_cause(const CheckFinding& finding, const TopoDS_Sha
   // modelling tolerance: OCCT takes the seam for an edge lying on the
   // tool's face and builds the faces on both sides of it wrong, widening
   // the edges there where it does (a hole leaving a wall of 1e-7 mm beside
-  // a cylinder's side, on its seam, cuts right with the seam turned away;
-  // notches 1e-6 mm clear of a spline plate's seam are refused, 1e-5 mm
-  // clear they cut). The cause, where the widened edges are what it left.
+  // a cylinder's side, on its seam, cuts right with the seam turned away).
+  // Since port patch 3382 that hole and a notch across a spline plate's
+  // closing point are built, and since port patch 3638 the notch whose side
+  // crosses the plate's side 1e-6 mm past its closing point too (OCCT's
+  // face/face step found no section line beside the seam there and the cut
+  // was refused with these words, mitcad#3620, mitcad#3638). The cause,
+  // where the widened edges are what it left.
   if (const std::optional<SeamRun> run = tool_along_seam(inputs)) {
     cause.words = "the tool body runs along a curved face of the body right on its seam, the line where the "
                   "face's surface closes on itself, within a few times the geometry kernel's modelling tolerance "
@@ -363,6 +369,37 @@ InvalidCause invalid_boolean_cause(const CheckFinding& finding, const TopoDS_Sha
     cause.places.push_back(point_place(*at));
   }
   return cause;
+}
+
+double stretched_vertex(const TopoDS_Shape& result, const std::vector<TopoDS_Shape>& operands, double fuzzy) {
+  if (result.IsNull()) {
+    return 0.0;
+  }
+  const double largest = BRep_Tool::MaxTolerance(result, TopAbs_VERTEX);
+  if (largest <= kWidenedTolerance) {
+    return 0.0;
+  }
+  double smallest = std::numeric_limits<double>::infinity();
+  double operand_tolerance = 0.0;
+  for (const TopoDS_Shape& operand : operands) {
+    if (operand.IsNull()) {
+      continue;
+    }
+    Bnd_Box box;
+    BRepBndLib::Add(operand, box, false);
+    if (box.IsVoid()) {
+      continue;
+    }
+    smallest = std::min(smallest, std::sqrt(box.SquareExtent()));
+    operand_tolerance = std::max({operand_tolerance, BRep_Tool::MaxTolerance(operand, TopAbs_VERTEX),
+                                  BRep_Tool::MaxTolerance(operand, TopAbs_EDGE)});
+  }
+  if (!std::isfinite(smallest)) {
+    return 0.0;
+  }
+  const double limit =
+      std::max({kStretchedShare * smallest, kWidenedTolerance, 10.0 * operand_tolerance, 10.0 * fuzzy});
+  return largest > limit ? largest : 0.0;
 }
 
 } // namespace mitcad::geometry::detail

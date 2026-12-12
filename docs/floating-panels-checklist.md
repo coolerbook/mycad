@@ -111,9 +111,61 @@ With both panels tiled on the second monitor:
       system's. Write down where they come back and whether one on the
       second monitor goes back into its dock.
 
+## Panel layouts and several designs
+
+Captured panel layouts and the designs' colors (mitcad#3634, app/COMMANDS.md
+"Panel layouts and design tags"). `tools/ui-panel-layouts-test.sh` covers
+them on one Xvfb screen; these need the second monitor and a window
+manager. Lines to look for: `Panel layout captured: …`,
+`Panel layout '<name>' restored: …`, `Design panel layout kept: …`,
+`Design panel layout: <file> opens with its own`, `Floating panels hidden
+with their design`, `Floating panels covered by the active design's: …`.
+
+- [ ] Float the Browser and the Command panel onto the second monitor
+      (tiled or not), then Preferences › Display › Panel layouts ›
+      Capture…. Window › New Window, File › New Design and opening a saved
+      design without an arrangement of its own all put both panels on the
+      second monitor at the captured places.
+- [ ] Each floating panel's system title reads `Browser — <design>` and
+      its title row shows the design's color dot beside its name; the
+      dot's color is the one on the design's tab. Two designs open as tabs
+      have two colors; Tab Color in a tab's menu changes the dot on the
+      tab and on its floating panels at once.
+- [ ] With two designs as tabs, each with its floating panels on the
+      second monitor: switching tabs shows the chosen design's panels at
+      their places and hides the other's; the system's tiling of the
+      shown panels is kept.
+- [ ] With designs in separate windows (Preferences › General › Open
+      designs in: Windows) whose floating panels lie at the same place:
+      the active design's panels are shown, the other's are hidden; a
+      panel of the other design elsewhere on the screen stays shown.
+      Activating the other window swaps them.
+- [ ] Close a saved design whose panels were moved away from the default
+      capture, reopen it: its panels come back where they were. Put them
+      back with Apply, close and reopen: the default again (the log says
+      `its own forgotten`).
+- [ ] No panel layout captured (mitcad#3900): float the Browser and the
+      Command panel onto the second monitor with a design open, then File ›
+      New Design, open a saved design, Open Beside and Window › New Window
+      in turn. Each new design shows both panels on the second monitor at
+      the same places, View › Panels › Browser and Command checked, with no
+      trip through View › Panels; a panel closed with its × stays closed.
+      Choosing the older design's tab shows its panels there and hides the
+      new one's; choosing the new tab again swaps them back.
+- [ ] The same with the second monitor unplugged before File › New
+      Design: none of the new design's panels is off screen. Each is where
+      the system moved the older design's panel on the monitor still
+      connected, or docked (`<panel> docked: screen gone`) where its place
+      is not wholly on a connected screen.
+- [ ] Quit with the default capture's panels on the second monitor,
+      disconnect it, start: only the panels on that monitor are docked
+      (`<panel> docked: screen gone`); a panel captured on the first
+      monitor stays floating.
+
 ## Writing the results
 
 Per system: the table of the items above with "works / does not work /
 not offered by the system", and for each item that does not work what
-happened instead, with the log's `Floating panel`, `Dock state saved`
-and `Dock state restored` lines of that run.
+happened instead, with the log's `Floating panel`, `Dock state saved`,
+`Dock state restored`, `Panel layout` and `Floating panels` lines of that
+run.

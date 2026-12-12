@@ -185,6 +185,15 @@ pub(super) struct MeasureQuery {
     /// the picks are measured where it shows them.
     #[serde(default)]
     explode: Option<ShownExplode>,
+    /// Where a click hit `a` and `b` (mitcad#3551: Measure's callout of the
+    /// last pick points there), in the coordinates of the pick's body (its
+    /// component's); answered as the pick's `at` in the design's
+    /// coordinates, placed as the pick is measured (its occurrence, the
+    /// explode view).
+    #[serde(default)]
+    a_at: Option<[f64; 3]>,
+    #[serde(default)]
+    b_at: Option<[f64; 3]>,
 }
 
 /// An explode view at a time of its animation, as the 3D view shows it.
@@ -573,6 +582,14 @@ fn measurement_json(m: &Measurement) -> Value {
     if let Some(c) = m.circle {
         value["circle"] = json!({"center": c.center, "axis": c.axis, "radius": c.radius,
                                  "sweep": c.sweep});
+    }
+    if let Some(v) = m.boundary_length {
+        value["boundary_length"] = json!(v);
+    }
+    // A planar face's outline and holes apart (mitcad#4132).
+    if let (Some(outer), Some(inner)) = (m.outer_boundary_length, m.inner_boundary_length) {
+        value["outer_boundary_length"] = json!(outer);
+        value["inner_boundary_length"] = json!(inner);
     }
     value
 }
@@ -1476,6 +1493,7 @@ impl<K: Kernel> AnalysisOps<K> for Document<K> {
         add_torus_json(&mut value["a"], torus_of(kernel, &a));
         add_plane_json(&mut value["a"], a.element.as_ref());
         add_occurrence_json(&mut value["a"], a.occurrence.as_ref());
+        add_click_json(&mut value["a"], query.a_at, &a.placed);
         if let Some(b_input) = &query.b {
             let b = resolve(b_input)?;
             value["b"] = measurement_json(&measure_resolved(kernel, &b, &b_input.describe())?);
@@ -1483,6 +1501,7 @@ impl<K: Kernel> AnalysisOps<K> for Document<K> {
             add_torus_json(&mut value["b"], torus_of(kernel, &b));
             add_plane_json(&mut value["b"], b.element.as_ref());
             add_occurrence_json(&mut value["b"], b.occurrence.as_ref());
+            add_click_json(&mut value["b"], query.b_at, &b.placed);
             let (shape_a, shape_b, placed) = common_frame(kernel, &a, &b, "measure")?;
             let in_frame_a = Selection {
                 shape: &shape_a,
@@ -1687,6 +1706,11 @@ impl<K: Kernel> AnalysisOps<K> for Document<K> {
         if !attributes.visible {
             value["visible"] = json!(false);
         }
+        // Named by a text formula (mitcad#3861): the formula, and why the
+        // name is not its value now (null when it is).
+        if let Some(formula) = self.body_name_formula(uid) {
+            value["name_formula"] = json!({"formula": formula.formula, "problem": formula.problem});
+        }
         // Drawn see-through (mitcad#1093).
         if attributes.transparent {
             value["transparent"] = json!(true);
@@ -1737,6 +1761,11 @@ impl<K: Kernel> AnalysisOps<K> for Document<K> {
             if self.appearance_set_by_hand(uid) {
                 value["appearance_set_by_hand"] = json!(true);
             }
+        }
+        // The way its wood grain runs when its Build panel sets it
+        // (mitcad#2604): the views lay their wood textures along it.
+        if let Some(grain) = self.body_grain(uid) {
+            value["grain"] = json!(grain);
         }
         // Faces with their own appearance (mitcad#53), with the faces each
         // finds at the marker.
@@ -3281,6 +3310,14 @@ fn add_occurrence_json(value: &mut Value, occurrence: Option<&OccurrencePath>) {
     }
 }
 
+/// A pick's click (mitcad#3551) in the design's coordinates, placed as the
+/// pick is (its occurrence, the explode view); none without a finite click.
+fn add_click_json(value: &mut Value, at: Option<[f64; 3]>, placed: &Transform) {
+    if let Some(at) = at.filter(|p| p.iter().all(|c| c.is_finite())) {
+        value["at"] = json!(placed.apply_point(at));
+    }
+}
+
 /// The offset of two parallel planes (mitcad#646): the distance between
 /// them along their normal, never negative; None unless their normals are
 /// parallel or opposite within [`PARALLEL`].
@@ -3426,6 +3463,18 @@ fn measurement_text(text: &mut String, label: &str, m: &Value) {
         if let Some(v) = m[key].as_f64() {
             parts.push(format!("{key} {v:.6} {unit}"));
         }
+    }
+    // A face's outer boundary and holes together (mitcad#3551).
+    if let Some(v) = m["boundary_length"].as_f64() {
+        parts.push(format!("boundary length {v:.6} mm"));
+    }
+    // A planar face's outline and holes apart (mitcad#4132).
+    if let (Some(outer), Some(inner)) = (
+        m["outer_boundary_length"].as_f64(),
+        m["inner_boundary_length"].as_f64(),
+    ) {
+        parts.push(format!("outer boundary length {outer:.6} mm"));
+        parts.push(format!("inner boundary length {inner:.6} mm"));
     }
     if m.get("point").is_some() {
         parts.push(format!("at {}", point(vec3(&m["point"]))));
@@ -3611,5 +3660,53 @@ mod interference_warning_tests {
         // The bodies given: what was asked for, no warning.
         assert_eq!(interference_warning(false, 100), None);
         assert_eq!(interference_warning(true, 0), None);
+    }
+}
+
+#[cfg(test)]
+mod boundary_split_tests {
+    use super::{Measurement, measurement_json, measurement_text};
+
+    // A planar face with holes (mitcad#4132): the measure query gives its
+    // outline and its holes apart beside the total; the CLI's text names
+    // them after it. A face without holes keeps the total alone.
+    #[test]
+    fn a_face_with_holes_has_its_outline_and_holes_apart() {
+        let inner = 12.0 * std::f64::consts::PI;
+        let drilled = Measurement {
+            kind: "face".to_owned(),
+            area: Some(537.168),
+            boundary_length: Some(100.0 + inner),
+            outer_boundary_length: Some(100.0),
+            inner_boundary_length: Some(inner),
+            ..Measurement::default()
+        };
+        let value = measurement_json(&drilled);
+        assert_eq!(value["boundary_length"].as_f64(), Some(100.0 + inner));
+        assert_eq!(value["outer_boundary_length"].as_f64(), Some(100.0));
+        assert_eq!(value["inner_boundary_length"].as_f64(), Some(inner));
+        let mut text = String::new();
+        measurement_text(&mut text, "top", &value);
+        assert!(
+            text.contains(
+                "boundary length 137.699112 mm, outer boundary length 100.000000 mm, \
+                 inner boundary length 37.699112 mm"
+            ),
+            "{text}"
+        );
+
+        let plain = Measurement {
+            kind: "face".to_owned(),
+            area: Some(600.0),
+            boundary_length: Some(100.0),
+            ..Measurement::default()
+        };
+        let value = measurement_json(&plain);
+        assert_eq!(value["boundary_length"].as_f64(), Some(100.0));
+        assert!(value.get("outer_boundary_length").is_none());
+        assert!(value.get("inner_boundary_length").is_none());
+        let mut text = String::new();
+        measurement_text(&mut text, "top", &value);
+        assert!(!text.contains("outer boundary length"), "{text}");
     }
 }

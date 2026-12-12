@@ -27,6 +27,7 @@
 #include "browser/ConvertToFeatures.hpp"
 #include "browser/SelectionSets.hpp"
 #include "build/BuildModel.hpp"
+#include "files/LinkedSource.hpp"
 #include "framework/CommandRegistry.hpp"
 #include "framework/Icons.hpp"
 #include "framework/MenuSort.hpp"
@@ -138,6 +139,22 @@ private:
 
 } // namespace
 
+QString MainWindow::editableFeatureOf(const SelectionItem& item, QString* name) const {
+  const QString feature = item.creatingFeature();
+  if (feature.isEmpty()) {
+    return QString();
+  }
+  // A Form opens in Edit Form, which edits no definition (mitcad#1757).
+  const DocumentSnapshot::Feature* made = m_snapshot.feature(feature);
+  if (made != nullptr && made->type == QStringLiteral("form")) {
+    if (name != nullptr) {
+      *name = made->name;
+    }
+    return feature;
+  }
+  return editorOf(feature, name) != nullptr ? feature : QString();
+}
+
 bool MainWindow::isPrintBedFace(const SelectionItem& face, const QStringList& bedFaces,
                                 const std::shared_ptr<geometry::Shape>& shape) {
   if (bedFaces.contains(face.name)) {
@@ -193,16 +210,34 @@ void MainWindow::fillModelContextMenu(QMenu& menu, QStringList& entries, const S
   // Isolate (BrowserController::componentIsolationTarget, its full path),
   // offered when they all lie in one placed occurrence; not for the root's
   // geometry.
-  const auto addIsolation = [this, &addCall](const Selection& items) {
+  // Their tooltips (mitcad#3603, GitHub mitcad/Mitcad#1212) tell the two
+  // apart before either runs: on body geometry alone Isolate keeps the
+  // selected bodies and Isolate Component the picked placement; beside a
+  // component or other items Isolate's own description. Shown in the
+  // sorted copy too (it shares the actions and copies the menu's tooltip
+  // visibility); "Context menu tip Isolate: …" logged as an entry becomes
+  // the active one.
+  const auto withTip = [&menu](const QString& tip) {
+    QAction* action = menu.actions().constLast();
+    action->setToolTip(tip);
+    menu.setToolTipsVisible(true);
+    const QString label = action->text();
+    connect(action, &QAction::hovered, &menu, [label, tip] {
+      qDebug().noquote() << QStringLiteral("Context menu tip %1: %2").arg(label, tip);
+    });
+  };
+  const auto addIsolation = [this, &addCall, &withTip](const Selection& items) {
     if (m_controller == nullptr) {
       return;
     }
     if (const CommandDef* def = m_registry->find(QStringLiteral("view.isolate"));
         def != nullptr && !items.isEmpty() && m_controller->offersIsolate(items)) {
       addCall(def->icon, def->name, [this, items] { m_controller->isolateItems(items); });
+      withTip(std::all_of(items.begin(), items.end(), onBody) ? tr("Shows only the selected bodies") : def->tooltip);
       if (const SelectionItem component = m_controller->componentIsolationTarget(items); component.isValid()) {
         addCall(def->icon, tr("Isolate Component"),
                 [this, component] { m_controller->isolateItems(Selection{component}); });
+        withTip(tr("Shows the picked component placement, including its visible bodies and nested components"));
       }
     }
     if (const CommandDef* def = m_registry->find(QStringLiteral("view.unisolate"));
@@ -212,6 +247,12 @@ void MainWindow::fillModelContextMenu(QMenu& menu, QStringList& entries, const S
   };
   if (m_selection.isEmpty()) {
     addIsolation(Selection());
+    // Paste (mitcad#4094) over empty space: what was copied, bodies of this
+    // design or another, into the active component, as its Browser row's
+    // Paste.
+    if (m_controller != nullptr && !windowReadOnly() && m_controller->offersPaste()) {
+      addCall(QStringLiteral("paste"), tr("Paste"), [this] { m_controller->pasteHere(); });
+    }
     add(m_registry->action(QStringLiteral("edit.undo")));
     return;
   }
@@ -316,13 +357,10 @@ void MainWindow::fillModelContextMenu(QMenu& menu, QStringList& entries, const S
   }
   const QString feature = first.creatingFeature();
   QString name;
-  // A Form opens in Edit Form, which edits no definition (mitcad#1757).
-  const DocumentSnapshot::Feature* made = feature.isEmpty() ? nullptr : m_snapshot.feature(feature);
-  const bool form = made != nullptr && made->type == QStringLiteral("form");
-  if (form) {
-    name = made->name;
-  }
-  if (selection.size() == 1 && !feature.isEmpty() && (form || editorOf(feature, &name) != nullptr)) {
+  // A Form opens in Edit Form, which edits no definition (mitcad#1757); a
+  // double-click on the item opens the same edit (mitcad#4143,
+  // featureDoubleClicked).
+  if (selection.size() == 1 && !editableFeatureOf(first, &name).isEmpty()) {
     addCall(QStringLiteral("edit"), tr("Edit %1").arg(name), [this, feature] { editFeature(feature); });
   }
   // An imported Form body's kept cage as an editable Form (mitcad#1757).
@@ -347,8 +385,10 @@ void MainWindow::fillModelContextMenu(QMenu& menu, QStringList& entries, const S
     addCall(QStringLiteral("export"), tr("Export DXF…"), [this, sketch] { exportSketch(sketch); });
   }
   // A planar face's outline for cutting (mitcad#1049): the Make tab's
-  // Export Face as DXF…, here too.
-  if (selection.size() == 1 && first.kind == SelectKind::Face && first.geometry == QStringLiteral("plane")) {
+  // Export Face as DXF…, here too; a cylindrical or conical face's laid
+  // flat at its own size (mitcad#4131), an oblique cone's too (mitcad#4205):
+  // the faces the command's Face input takes.
+  if (selection.size() == 1 && exportsAsDxf(first)) {
     add(m_registry->action(QStringLiteral("make.export_face_dxf")));
   }
   // Look At the right-clicked plane, planar face (also of an occurrence, a
@@ -597,6 +637,11 @@ void MainWindow::fillModelContextMenu(QMenu& menu, QStringList& entries, const S
               [this, setMembers] { m_controller->createSelectionSet(setMembers); });
     }
   }
+  // Copy (mitcad#4094): the selected bodies and components, placed as they
+  // are, for a Paste in this design or another open one.
+  if (m_controller != nullptr && BrowserController::offersCopy(selection)) {
+    addCall(QStringLiteral("copy"), tr("Copy"), [this, selection] { m_controller->copyItems(selection); });
+  }
   // A feature selected as its faces (mitcad#28) has no row of its own.
   if (selection.size() == 1 && first.kind != SelectKind::Feature && (onBody(first) || !feature.isEmpty())) {
     addCall(QStringLiteral("browser"), tr("Find in Browser"), [this, first] { m_controller->findInBrowser(first); });
@@ -643,6 +688,20 @@ void MainWindow::fillModelContextMenu(QMenu& menu, QStringList& entries, const S
         break;
       }
     }
+    // A component inside a design linked with its components, or a body of
+    // it (mitcad#3894): the linked design that owns it opened in a tab of
+    // its own, or edited here with this component active (mitcad#3657).
+    const QString owner = linkedSourceOwner(m_snapshot, component);
+    if (!owner.isEmpty() && owner != component) {
+      const LinkedSourceCommands commands = linkedSourceCommands(
+          m_snapshot, owner, windowReadOnly(), [this](const QString& link) { return linkWithoutAccess(link); });
+      if (commands.open) {
+        addCall(QStringLiteral("open"), tr("Open Linked Design"), [this, owner] { openLinkedDesign(owner); });
+      }
+      if (commands.editInPlace) {
+        addCall(QStringLiteral("edit"), tr("Edit in Place"), [this, component] { editInPlace(component); });
+      }
+    }
   }
   // Locate Missing File… (mitcad#2658): the empty component of a file an
   // .iam import did not find, selected (it has no bodies to pick in the
@@ -663,6 +722,14 @@ void MainWindow::fillModelContextMenu(QMenu& menu, QStringList& entries, const S
     const QString path = first.occurrence;
     addCall(QStringLiteral("component"), tr("Replace Component…"),
             [this, path] { m_controller->openReplaceComponent(path); });
+  }
+  // Save as Holder… (TL6b): one body (or a face, edge or vertex of it, as
+  // a right click in the view picks), modelled as a tool holder sits in
+  // the spindle, into the user's CAM library; before Export… and Save as
+  // Mesh…, as in the browser's menu.
+  if (selection.size() == 1 && onBody(first) && !first.owner.isEmpty()) {
+    const QString body = first.owner;
+    addCall(QStringLiteral("export"), tr("Save as Holder…"), [this, body] { saveBodyAsHolder(body); });
   }
   // Save As Mesh (mitcad#734): the bodies of the bodies, faces, edges,
   // vertices and components selected to mesh files; disabled with the

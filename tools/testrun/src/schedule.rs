@@ -9,6 +9,33 @@ use crate::concurrency::admits;
 use crate::ctest::Status;
 use crate::profile::{Prediction, ResultKind};
 
+/// A long entry (mitcad#3963): its predicted wall time is at least this,
+/// seconds. It starts before everything else, in the priority lane or not
+/// (`long_entry`); while the machine of the run is above its CPU gate it
+/// waits for a node rather than starting there (`cluster::for_a_node`);
+/// while no node takes it, a node is held for it (`cluster::place`).
+/// 240 s since mitcad#4054 (300 s before): a big check's ctest tail after
+/// the compile gate is some nine to twelve minutes, the priority lane takes
+/// about three of them to start, and the predictions of entries near five
+/// minutes scatter by a fifth: `rvt.corpus`, predicted 298.7 s and so not a
+/// long entry, ran 262 and 366 s in bundle-dev-695 and -696 and started
+/// with the rest after the lane.
+pub const LONG_WALL: f64 = 240.0;
+
+/// Whether a test is a long entry, which goes ahead of everything else
+/// (mitcad#3963, mitcad#4038): one whose predicted wall time is at least
+/// `LONG_WALL`, in the priority lane or outside it. In a big bundle's check
+/// the lane held most of the run (1541 to 1813 of some 2120 entries, and in
+/// later checks every entry), so a long entry waited behind the lane's
+/// order, found the nodes full and ran last, minutes after everything else.
+/// Such an entry starts first (`pick`, the highest rank first), is not held
+/// back by the lane's reserve (`admit`), and the lane's entries leave it its
+/// first claim on memory (`leaves_room`); everything else keeps the lane's
+/// order.
+pub fn long_entry(c: &Candidate) -> bool {
+    c.prediction.wall >= LONG_WALL
+}
+
 /// The machine's limits.
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
@@ -245,15 +272,17 @@ pub fn admit_node(
 
 /// The limits of a host with tests running: the slots, the memory budget
 /// and the lane's reserve, the memory available, the CPU gate, the
-/// timing-sensitive tests and the UI entries.
+/// timing-sensitive tests and the UI entries. A long entry outside the lane
+/// (`long_entry`, mitcad#3963) is not held back by the lane's reserve.
 fn admit_within(
     c: &Candidate,
     running: &Running,
     now: &Now,
     limits: &Limits,
 ) -> Result<(), Refusal> {
+    let reserved = !c.lane && !long_entry(c) && now.lane_waiting;
     // One slot is kept for the lane while lane tests wait.
-    let slots = if !c.lane && now.lane_waiting && running.lane == 0 {
+    let slots = if reserved && running.lane == 0 {
         limits.max_parallel.saturating_sub(1).max(1)
     } else {
         limits.max_parallel
@@ -265,7 +294,7 @@ fn admit_within(
     if running.memory.saturating_add(memory) > limits.budget {
         return Err(Refusal::Memory);
     }
-    if !c.lane && now.lane_waiting {
+    if reserved {
         let others = (limits.budget as f64 * (1.0 - limits.lane_share)) as u64;
         if running.other_memory.saturating_add(memory) > others {
             return Err(Refusal::LaneReserve);
@@ -303,10 +332,11 @@ pub fn balance(c: &Candidate, running: &Running, now: &Now, limits: &Limits) -> 
     -(free_memory - free_cpu).abs().min(1.0)
 }
 
-/// Which of the candidates (all admissible) starts first: the lane's
-/// highest failure score, else among the longest ranks (within the
-/// pairing window of the longest) the one that best balances memory and
-/// processors. The index into `candidates`.
+/// Which of the candidates (all admissible) starts first: a long entry, in
+/// the lane or not (`long_entry`, mitcad#3963, mitcad#4038), the highest
+/// rank first; else the lane's highest failure score; else among the
+/// longest ranks (within the pairing window of the longest) the one that
+/// best balances memory and processors. The index into `candidates`.
 pub fn pick(
     candidates: &[Candidate],
     running: &Running,
@@ -314,6 +344,15 @@ pub fn pick(
     limits: &Limits,
 ) -> Option<usize> {
     // The best by (value, rank); the first of equals.
+    let mut long: Option<(usize, f64, f64)> = None;
+    for (index, c) in candidates.iter().enumerate() {
+        if long_entry(c) && better(c.rank, c.rank, long) {
+            long = Some((index, c.rank, c.rank));
+        }
+    }
+    if let Some((index, _, _)) = long {
+        return Some(index);
+    }
     let mut lane: Option<(usize, f64, f64)> = None;
     for (index, c) in candidates.iter().enumerate() {
         if c.lane && better(c.score, c.rank, lane) {
@@ -380,14 +419,18 @@ pub fn claimant(
 /// Whether a candidate (other than the claimant) may start beside the
 /// claim: when its prediction and the claimant's fit the budget beside the
 /// running tests. A test of the priority lane passes the claim of a test
-/// outside it (the lane goes first, as in `pick`).
+/// outside it (the lane goes first, as in `pick`), but not the claim of a
+/// long entry (`long_entry`, which goes ahead of the lane; mitcad#4038: at
+/// a big check's compile gate some twenty lane tests started on the machine
+/// of the run past the claim of the check's longest entry, which waited
+/// minutes for memory and ended the run).
 pub fn leaves_room(
     c: &Candidate,
     claimant: &Candidate,
     running: &Running,
     limits: &Limits,
 ) -> bool {
-    if c.lane && !claimant.lane {
+    if c.lane && !claimant.lane && !long_entry(claimant) {
         return true;
     }
     running
@@ -973,6 +1016,73 @@ mod tests {
     }
 
     #[test]
+    fn long_entries_go_ahead_of_the_lane() {
+        // mitcad#3963: the lane held most of a big bundle's check; a long
+        // entry outside it waited until the lane drained.
+        let r = Running::default();
+        let now = Now::default();
+        let mut lane = test(20.0, 1.0, 1.0);
+        lane.lane = true;
+        lane.score = 30.0;
+        let long = test(650.0, 1.0, 1.0);
+        let shorter = test(200.0, 1.0, 1.0);
+        assert!(long_entry(&long));
+        assert!(!long_entry(&shorter));
+        assert!(!long_entry(&lane));
+        let tests = [lane.clone(), long.clone(), shorter.clone()];
+        assert_eq!(pick(&tests, &r, &now, &LIMITS), Some(1));
+        // Below `LONG_WALL` the lane still goes first.
+        let tests = [shorter.clone(), lane.clone()];
+        assert_eq!(pick(&tests, &r, &now, &LIMITS), Some(1));
+        // mitcad#4038: in later big checks every entry was in the lane, and
+        // the longest one waited behind the lane's order by failure score.
+        // A long entry of the lane goes ahead of the lane's others too,
+        // whatever their scores.
+        let mut long_lane = long.clone();
+        long_lane.lane = true;
+        long_lane.score = 0.0;
+        assert!(long_entry(&long_lane));
+        let tests = [lane.clone(), long_lane.clone()];
+        assert_eq!(pick(&tests, &r, &now, &LIMITS), Some(1));
+        // A shorter one of the lane keeps the lane's order by score.
+        let mut shorter_lane = shorter.clone();
+        shorter_lane.lane = true;
+        let tests = [shorter_lane, lane.clone()];
+        assert_eq!(pick(&tests, &r, &now, &LIMITS), Some(1));
+        // Of two long entries the higher rank, in the lane or not.
+        let longer = test(1095.0, 1.0, 1.0);
+        let tests = [long.clone(), lane.clone(), longer];
+        assert_eq!(pick(&tests, &r, &now, &LIMITS), Some(2));
+        let mut longer_lane = long_lane.clone();
+        longer_lane.rank = 1095.0;
+        let tests = [long, lane, longer_lane];
+        assert_eq!(pick(&tests, &r, &now, &LIMITS), Some(2));
+        // The lane's reserve of the budget and its slot do not hold a long
+        // entry back; a shorter one outside the lane waits as before.
+        let lw = Now {
+            lane_waiting: true,
+            ..Now::default()
+        };
+        let busy = running(&[test(10.0, 1.0, 12.0)]);
+        let short = test(5.0, 1.0, 2.0);
+        assert_eq!(
+            admit(&short, &busy, &lw, &LIMITS),
+            Err(Refusal::LaneReserve)
+        );
+        let long = test(650.0, 1.0, 2.0);
+        assert_eq!(admit(&long, &busy, &lw, &LIMITS), Ok(()));
+        let small = test(1.0, 0.1, 0.1);
+        let seven: Vec<Candidate> = std::iter::repeat_n(small.clone(), 7).collect();
+        let seven = running(&seven);
+        assert_eq!(admit(&small, &seven, &lw, &LIMITS), Err(Refusal::Parallel));
+        let small_long = test(400.0, 0.1, 0.1);
+        assert_eq!(admit(&small_long, &seven, &lw, &LIMITS), Ok(()));
+        // The budget itself still holds.
+        let full = running(&[test(10.0, 1.0, 15.0)]);
+        assert_eq!(admit(&long, &full, &lw, &LIMITS), Err(Refusal::Memory));
+    }
+
+    #[test]
     fn longest_first() {
         let now = Now::default();
         let tests = [
@@ -1011,7 +1121,9 @@ mod tests {
         // does.
         let busy = running(&[test(300.0, 1.0, 4.0)]);
         let now = Now::default();
-        let build = test(900.0, 8.0, 13.0);
+        // Its own time is short; the tests waiting for it make its rank.
+        let mut build = test(200.0, 8.0, 13.0);
+        build.rank = 900.0;
         let small = test(100.0, 1.0, 0.1);
         let lock = ["cargo_build".to_owned()];
         let mut locked = test(5000.0, 1.0, 1.0);
@@ -1051,6 +1163,39 @@ mod tests {
         );
         let refusals = [Err(Refusal::Cpu)];
         assert_eq!(claimant(&[small], &refusals, LIMITS.budget), None);
+    }
+
+    #[test]
+    fn the_lane_leaves_a_long_entry_its_claim_on_memory() {
+        // mitcad#4038: at a big check's compile gate some twenty lane tests
+        // started on the machine of the run past the claim of the check's
+        // longest entry (outside the lane, 4.2 GiB predicted), which waited
+        // minutes for memory and ended the run.
+        let busy = running(&[test(100.0, 1.0, 9.0)]);
+        let now = Now::default();
+        let long = test(700.0, 1.0, 4.2);
+        assert!(long_entry(&long));
+        let mut lane = test(200.0, 1.0, 3.0);
+        lane.lane = true;
+        let tests = [long.clone(), lane.clone()];
+        let refusals: Vec<_> = tests
+            .iter()
+            .map(|c| admit(c, &busy, &now, &LIMITS))
+            .collect();
+        assert_eq!(refusals, [Ok(()), Ok(())]);
+        assert_eq!(claimant(&tests, &refusals, LIMITS.budget), Some(0));
+        // 9 + 3 + 4.2 GiB do not fit the 16 GiB budget: the lane test waits
+        // for the long entry rather than taking its room.
+        assert!(!leaves_room(&lane, &long, &busy, &LIMITS));
+        // One that leaves it room starts beside it.
+        let mut small_lane = test(20.0, 1.0, 1.0);
+        small_lane.lane = true;
+        assert!(leaves_room(&small_lane, &long, &busy, &LIMITS));
+        // A shorter test outside the lane is passed as before.
+        let mut other = long.clone();
+        other.prediction.wall = 200.0;
+        assert!(!long_entry(&other));
+        assert!(leaves_room(&lane, &other, &busy, &LIMITS));
     }
 
     #[test]

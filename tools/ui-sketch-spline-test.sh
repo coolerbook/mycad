@@ -58,6 +58,10 @@ cat > "$WORK/model.json" << 'EOF'
 EOF
 "$CLI" run "$WORK/model.json" --save "$FILE" > "$WORK/cli.log" 2>&1 || { cat "$WORK/cli.log"; ui_fail "mitcad-cli"; }
 
+# The points' markers drawn (Preferences › Sketch › Show sketch points, off
+# by default since mitcad#3625), which step 0 paints over the highlights.
+mkdir -p "$UI_CONFIG/Mitcad"
+printf '[sketch]\nshowSketchPoints=true\n' >> "$UI_CONFIG/Mitcad/Mitcad.conf"
 ui_start_display
 ui_start_app --open "$FILE"
 ui_step "fit (F6)"                       ui_key F6
@@ -167,7 +171,7 @@ ui_expect_new "Sketch finished" "sketch finished"
 echo "--- One profile, one body"
 ui_mark
 ui_step "extrude (E)"                    ui_key e
-ui_step "type 10"                        xdotool type --delay 40 "10"
+ui_step "type 10"                        ui_type_in "Panel Extrude input distance" "10"
 ui_step "OK (Enter)"                     ui_key Return
 ui_expect_new "New body Body1 (F2.b0): volume" "the closed spline extruded as one profile"
 grep -q "Recompute failed" "$UI_LOG" && ui_fail "a recompute failed"

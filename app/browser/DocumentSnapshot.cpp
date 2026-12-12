@@ -47,6 +47,12 @@ QVector<DocumentSnapshot::Occurrence> occurrencesOf(const QJsonArray& values) {
     occurrence.folder = text(o, "folder"); // mitcad#2103
     // Machined in this assembly (mitcad#2131).
     occurrence.machinedNote = o.value(QStringLiteral("machined")).toObject().value(QStringLiteral("note")).toString();
+    occurrence.pattern = text(o, "pattern"); // mitcad#3657
+    // Its Assembly Pose (mitcad#3494); left out: off, not posed, unjoined.
+    const QJsonObject pose = o.value(QStringLiteral("assembly_pose")).toObject();
+    occurrence.assemblyPoseOn = pose.value(QStringLiteral("on")).toBool();
+    occurrence.posed = pose.value(QStringLiteral("posed")).toBool();
+    occurrence.joined = pose.value(QStringLiteral("joined")).toBool();
     occurrences.append(occurrence);
   }
   return occurrences;
@@ -154,6 +160,9 @@ DocumentSnapshot DocumentSnapshot::read(const CommandContext& model) {
   for (auto it = byUnit.begin(); it != byUnit.end(); ++it) {
     snapshot.sketchLengthDecimalsByUnit.insert(it.key(), it.value().toInt(4));
   }
+  // Trailing zeros and the angles' places (mitcad#3618).
+  snapshot.sketchNumbers = sketch::SketchNumberStyles::fromUnits(units);
+  snapshot.units = units;
   snapshot.namedViews = model.queryArray(QStringLiteral("named_views"));
   snapshot.analyses = model.queryArray(QStringLiteral("analyses"));
   snapshot.joints = model.queryObject({{QStringLiteral("query"), QStringLiteral("joints")}});
@@ -165,6 +174,13 @@ DocumentSnapshot DocumentSnapshot::read(const CommandContext& model) {
   // Motion studies and contact sets (mitcad#454).
   snapshot.motionStudies = model.queryArray(QStringLiteral("motion_studies"));
   snapshot.contactSets = model.queryArray(QStringLiteral("contact_sets"));
+  // Saved Positions of the assembly (mitcad#3705).
+  try {
+    snapshot.assemblyPositions = model.queryObject({{QStringLiteral("query"), QStringLiteral("assembly_positions")}})
+                                     .value(QStringLiteral("positions"))
+                                     .toArray();
+  } catch (const std::exception&) {
+  }
   // Measurement objects (mitcad#649), measured at the marker.
   snapshot.measurements = model.queryArray(QStringLiteral("measurements"));
   // Drawings of the root and the components (mitcad#707).
@@ -224,7 +240,8 @@ DocumentSnapshot DocumentSnapshot::read(const CommandContext& model) {
   for (auto entry = folders.begin(); entry != folders.end(); ++entry) {
     const QJsonObject shown = entry.value().toObject();
     QVector<Folder> hidden;
-    for (const Folder folder : {Folder::Bodies, Folder::Sketches, Folder::Construction, Folder::Annotations}) {
+    for (const Folder folder :
+         {Folder::Bodies, Folder::Sketches, Folder::Construction, Folder::Annotations, Folder::Origins}) {
       if (!shown.value(folderKey(folder)).toBool(true)) {
         hidden.append(folder);
       }
@@ -288,7 +305,8 @@ DocumentSnapshot DocumentSnapshot::read(const CommandContext& model) {
                                           snapshot.measurements, snapshot.drawings, snapshot.imageReferences,
                                           snapshot.centerOfMass, snapshot.camSetups,
                                           snapshot.camMachines, snapshot.selectionSets, snapshot.pointClouds,
-                                          snapshot.decals, snapshot.explodeViews, snapshot.constructionSets})
+                                          snapshot.decals, snapshot.explodeViews, snapshot.constructionSets,
+                                          snapshot.assemblyPositions})
                      .toJson(QJsonDocument::Compact);
   // The values Show When conditions use (mitcad#863): a parameter changed
   // without changing what is shown still changes the light bulbs' tooltips.
@@ -375,6 +393,12 @@ DocumentSnapshot DocumentSnapshot::read(const CommandContext& model) {
     feature.sourceLink = text(f, "source_link");
     // Its warning acknowledged (mitcad#1935).
     feature.acknowledged = f.value(QStringLiteral("acknowledged")).toBool();
+    // Its references to other components' geometry (mitcad#3288).
+    for (const QJsonValue& value : f.value(QStringLiteral("geometry_links")).toArray()) {
+      const QJsonObject link = value.toObject();
+      feature.geometryLinks.append({text(link, "feature"), text(link, "source"), text(link, "target"),
+                                    text(link, "body")});
+    }
     // A joint origin's light bulb is construction geometry's (mitcad#55).
     if (feature.isAnySketch() || feature.isConstruction() || feature.type == QStringLiteral("joint_origin")) {
       snapshot.featureShown.insert(feature.uid, feature.visible);
@@ -384,11 +408,16 @@ DocumentSnapshot DocumentSnapshot::read(const CommandContext& model) {
   }
 
   snapshot.activeComponent = components.value(QStringLiteral("active")).toString(kRoot);
+  snapshot.designPreset = components.value(QStringLiteral("design_preset")).toString();
   for (const QJsonValue& value : components.value(QStringLiteral("components")).toArray()) {
     const QJsonObject c = value.toObject();
     Component component;
     component.uid = text(c, "uid");
     component.name = text(c, "name");
+    // Named by a text formula (mitcad#3861).
+    const QJsonObject componentFormula = c.value(QStringLiteral("name_formula")).toObject();
+    component.nameFormula = componentFormula.value(QStringLiteral("formula")).toString();
+    component.nameProblem = modelMessage(componentFormula.value(QStringLiteral("problem")).toString());
     component.linked = c.value(QStringLiteral("link")).isString();
     component.link = c.value(QStringLiteral("link")).toString();
     component.library = c.value(QStringLiteral("library")).isObject();
@@ -421,6 +450,26 @@ DocumentSnapshot DocumentSnapshot::read(const CommandContext& model) {
     component.board = c.value(QStringLiteral("board")).isObject();
     // Its chosen colour (mitcad#3134); none: the automatic one.
     component.color = c.value(QStringLiteral("color")).toInt(-1);
+    // Its design policy, the Browser's badge (mitcad#4042).
+    if (const QJsonValue policy = c.value(QStringLiteral("policy")); policy.isObject()) {
+      const QJsonObject settings = policy.toObject();
+      component.policyKnown = true;
+      component.policyPreset = settings.value(QStringLiteral("preset")).toString();
+      static const char* const kSettings[] = {"sketches",
+                                              "features",
+                                              "components",
+                                              "attach_to_others",
+                                              "attachments_from_others",
+                                              "first_sketch_attaches",
+                                              "first_sketch_attachments_from_others",
+                                              "reference_others",
+                                              "references_from_others"};
+      for (const char* key : kSettings) {
+        if (!settings.value(QLatin1String(key)).toBool(true)) {
+          component.policyOff << QLatin1String(key);
+        }
+      }
+    }
     for (const QJsonValue& body : c.value(QStringLiteral("bodies")).toArray()) {
       component.bodies << body.toString();
     }
@@ -434,6 +483,10 @@ DocumentSnapshot DocumentSnapshot::read(const CommandContext& model) {
     Body body;
     body.uid = text(b, "uid");
     body.name = text(b, "name");
+    // Named by a text formula (mitcad#3861).
+    const QJsonObject bodyFormula = b.value(QStringLiteral("name_formula")).toObject();
+    body.nameFormula = bodyFormula.value(QStringLiteral("formula")).toString();
+    body.nameProblem = modelMessage(bodyFormula.value(QStringLiteral("problem")).toString());
     body.component = b.value(QStringLiteral("component")).toString(kRoot);
     body.visible = b.value(QStringLiteral("visible")).toBool(true);
     body.transparent = b.value(QStringLiteral("transparent")).toBool();
@@ -528,6 +581,16 @@ bool DocumentSnapshot::isolationTargets(const Selection& isolation, const QStrin
   });
 }
 
+bool DocumentSnapshot::isolationTargetsBody(const Selection& isolation, const QString& body,
+                                            const QString& occurrence) {
+  if (body.isEmpty()) {
+    return false;
+  }
+  return std::any_of(isolation.begin(), isolation.end(), [&](const SelectionItem& item) {
+    return item.kind == SelectKind::Body && item.owner == body && item.occurrence == occurrence;
+  });
+}
+
 bool DocumentSnapshot::unselectableHas(const Selection& unselectable, const QString& owner,
                                        const QString& occurrence) {
   return std::any_of(unselectable.begin(), unselectable.end(), [&](const SelectionItem& item) {
@@ -542,6 +605,19 @@ bool DocumentSnapshot::unselectableOccurrence(const Selection& unselectable, con
          });
 }
 
+int DocumentSnapshot::markerSlots(const Selection& isolation, const Selection& unselectable) {
+  if (isolation.isEmpty() && unselectable.isEmpty()) {
+    return 0;
+  }
+  const bool both = std::any_of(isolation.begin(), isolation.end(), [&](const SelectionItem& item) {
+    if (item.kind == SelectKind::Body) {
+      return unselectableHas(unselectable, item.owner, item.occurrence);
+    }
+    return item.kind == SelectKind::Component && unselectableOccurrence(unselectable, item.occurrence);
+  });
+  return both ? 2 : 1;
+}
+
 QString DocumentSnapshot::folderKey(Folder folder) {
   switch (folder) {
   case Folder::Bodies:
@@ -552,6 +628,8 @@ QString DocumentSnapshot::folderKey(Folder folder) {
     return QStringLiteral("construction");
   case Folder::Annotations:
     return QStringLiteral("annotations");
+  case Folder::Origins:
+    return QStringLiteral("origins");
   }
   return QString();
 }
@@ -564,7 +642,11 @@ bool DocumentSnapshot::kindHidden(const Feature& feature) const {
   if (feature.isConstruction()) {
     return !showConstruction || !folderShown(feature.component, Folder::Construction);
   }
-  return feature.type == QStringLiteral("joint_origin") && !showOrigins;
+  // A component's origins hidden for it alone (mitcad#3997): its joint
+  // origins (a library component's mount frames) are neither drawn nor
+  // picked; placing by them and Joint's browser rows still work.
+  return feature.type == QStringLiteral("joint_origin") &&
+         (!showOrigins || !folderShown(feature.component, Folder::Origins));
 }
 
 bool DocumentSnapshot::kindHidden(const QString& uid) const {
@@ -944,6 +1026,13 @@ QString featureIcon(const QString& type) {
       {QStringLiteral("isoparametric_curve"), QStringLiteral("isoparametric-curve")},
       {QStringLiteral("blend_curve"), QStringLiteral("blend-curve")},
       {QStringLiteral("equation_curve"), QStringLiteral("equation-curve")},
+      // Curve on Face and Offset Curve (mitcad#3532).
+      {QStringLiteral("curve_on_face"), QStringLiteral("curve-on-face")},
+      {QStringLiteral("offset_curve"), QStringLiteral("offset-curve")},
+      // Composite Curve (mitcad#3866).
+      {QStringLiteral("composite_curve"), QStringLiteral("composite-curve")},
+      // Curve Through Points (mitcad#4130).
+      {QStringLiteral("curve_through_points"), QStringLiteral("curve-through-points")},
       {QStringLiteral("reference_faces"), QStringLiteral("link")},
       {QStringLiteral("reference_edges"), QStringLiteral("link")},
       {QStringLiteral("base"), QStringLiteral("base-feature")},
@@ -976,6 +1065,7 @@ QString featureIcon(const QString& type) {
       {QStringLiteral("as_built_joint"), QStringLiteral("as-built-joint")},
       {QStringLiteral("joint_origin"), QStringLiteral("joint-origin")},
       {QStringLiteral("rigid_group"), QStringLiteral("rigid-group")},
+      {QStringLiteral("pocket_insert"), QStringLiteral("slot")},
       // Assembly constraints (mitcad#148).
       {QStringLiteral("constraint_set"), QStringLiteral("constraint")},
       // Placeholders of imported items that did not come in (mitcad#170).
@@ -1077,6 +1167,8 @@ QString featureIcon(const QString& type) {
       {QStringLiteral("keep_pieces"), QStringLiteral("split")},
       // Router Edge (mitcad#2604, step 6).
       {QStringLiteral("router_edge"), QStringLiteral("router_edge")},
+      // Print Regions (mitcad#3837).
+      {QStringLiteral("print_regions"), QStringLiteral("print-regions")},
   };
   return icons.value(type, QStringLiteral("feature"));
 }

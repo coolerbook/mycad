@@ -22,9 +22,12 @@ use mitcad_cam::ops::Side;
 use mitcad_vec3::{add, scale};
 use serde_json::{Value, json};
 
-use super::{Document, ModelError, NO_KIND, contour_sides, invalid, outline_flipped, outline_side};
+use super::{
+    Document, ModelError, NO_KIND, contour_sides, invalid, middle_height, outline_flipped,
+    outline_side,
+};
 use crate::cam::outline::TOLERANCE;
-use crate::cam::{CamInput, CamOperation, CamOperationInput, CamSetup, OperationKind, SetupRef};
+use crate::cam::{CamInput, CamOperation, CamOperationInput, CamSetup, SetupRef};
 use crate::kernel::Kernel;
 
 impl<K: Kernel> Document<K> {
@@ -85,7 +88,7 @@ impl<K: Kernel> Document<K> {
         if given || saved.flipped_outlines.is_empty() {
             return Ok(());
         }
-        if !matches!(edited.kind, OperationKind::Contour { .. }) {
+        if edited.kind.contour_side().is_none() {
             edited.flipped_outlines.clear();
             return Ok(());
         }
@@ -115,10 +118,10 @@ impl<K: Kernel> Document<K> {
         }
         if self.cam_on_lathe(setup) {
             return Err(invalid(
-                "Outlines are flipped to their other side only in a Contour on a mill.",
+                "Outlines are flipped to their other side only in a Contour or a 2D Chamfer on a mill.",
             ));
         }
-        let OperationKind::Contour { side } = op.kind else {
+        let Some(side) = op.kind.contour_side() else {
             return Ok(());
         };
         match self.cam_numbered_outlines(setup, op) {
@@ -178,25 +181,29 @@ impl<K: Kernel> Document<K> {
         }
         answer["flipped_outlines"] = json!(op.flipped_outlines);
         answer["outlines"] = json!([]);
-        let side = match op.kind {
-            OperationKind::Contour { side } if side != Side::On && !self.cam_on_lathe(setup) => {
-                side
-            }
+        let side = match op.kind.contour_side() {
+            Some(side) if side != Side::On && !self.cam_on_lathe(setup) => side,
             _ => return Ok(answer),
         };
         let found = self.cam_setup_frame(setup).and_then(|sf| {
-            let outlines = self.cam_outlines(&op, &sf)?.contours;
+            let outlines = self.cam_outlines(&op, &sf)?;
             Ok((sf, outlines))
         });
-        let (sf, outlines) = match found {
+        let (sf, all) = match found {
             Ok(found) => found,
             Err(e) => {
                 answer["error"] = json!(e);
                 return Ok(answer);
             }
         };
+        let outlines = &all.contours;
         let mut out = Vec::new();
         for (k, (c, z)) in outlines.iter().enumerate() {
+            // A 2D Chamfer's sloped edge chain (mitcad#4157) at its height
+            // halfway along its longest segment.
+            let z = &all
+                .sloped_heights(k)
+                .map_or(*z, |heights| middle_height(c, heights));
             let own = outline_side(&op, side, k);
             let mut entry = json!({
                 "number": k + 1,

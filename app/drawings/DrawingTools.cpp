@@ -78,11 +78,22 @@ QJsonObject baseView(const QString& drawing, int sheet, const ToolPicks& picks,
     return {};
   }
   QJsonObject command = view(drawing, sheet, QStringLiteral("base"));
-  command.insert(QStringLiteral("direction"), current ? QJsonValue(picks.camera) : QJsonValue(direction));
+  // Current View as the camera (mitcad#3661): the model turns it into the
+  // view's frame.
+  if (current) {
+    command.insert(QStringLiteral("camera"), picks.camera);
+  } else {
+    command.insert(QStringLiteral("direction"), direction);
+  }
   command.insert(QStringLiteral("at"), point(picks.points.first()));
   const QJsonObject subject = subjectOf(optionValue(tool, options, QStringLiteral("subject")));
   if (!subject.isEmpty()) {
     command.insert(QStringLiteral("subject"), subject);
+  }
+  // Orient In (mitcad#3661): a single component or subassembly in its own
+  // axes or the assembly's; any other Shows is the assembly's.
+  if (subject.value(QStringLiteral("type")).toString() == QStringLiteral("occurrence")) {
+    command.insert(QStringLiteral("frame"), optionValue(tool, options, QStringLiteral("frame")));
   }
   addScale(command, optionValue(tool, options, QStringLiteral("scale")));
   // An explode view of the drawing's component (mitcad#2113); none:
@@ -125,15 +136,109 @@ QJsonObject projectedView(const QString& drawing, int sheet, const ToolPicks& pi
 
 QJsonObject sectionView(const QString& drawing, int sheet, const ToolPicks& picks,
                         const QHash<QString, QString>& options) {
+  const DrawingToolDef& tool = *drawingTool(QStringLiteral("drawing.section_view"));
+  // A local section (mitcad#3519): the boundary's corners cut in the view
+  // they were drawn on, to the depth the panel gives (a depth that is no
+  // number goes as 0, which the model refuses in words).
+  if (yes(optionValue(tool, options, QStringLiteral("local")))) {
+    // Its depth picked on a view across it (mitcad#3854): the click there
+    // (`local_depth_view`, `local_depth_at` as "x,y" on the sheet), which
+    // the model finds an edge, an axis or a hole's center at.
+    QJsonObject depthFrom;
+    bool viewOk = false;
+    const int depthView = options.value(QStringLiteral("local_depth_view")).toInt(&viewOk);
+    const QStringList depthAt = options.value(QStringLiteral("local_depth_at")).split(QLatin1Char(','));
+    if (viewOk && depthView > 0 && depthAt.size() == 2) {
+      depthFrom = QJsonObject{{QStringLiteral("view"), depthView},
+                              {QStringLiteral("at"), QJsonArray{depthAt.at(0).trimmed().toDouble(),
+                                                                depthAt.at(1).trimmed().toDouble()}}};
+    }
+    // A local section already cut (`local_index` among those of the view
+    // drawn on), changed from the view's panel (mitcad#3854).
+    bool indexOk = false;
+    const int index = options.value(QStringLiteral("local_index")).toInt(&indexOk);
+    const bool editing = indexOk && index >= 0;
+    const auto edited = [&drawing](int view, QJsonObject change) {
+      return QJsonObject{{QStringLiteral("cmd"), QStringLiteral("edit_drawing_view")},
+                         {QStringLiteral("drawing"), drawing},
+                         {QStringLiteral("view"), view},
+                         {QStringLiteral("edit_local_section"), change}};
+    };
+    // Only its depth, picked on a view across the local section's view
+    // (`local_view`).
+    if (yes(options.value(QStringLiteral("local_depth_only")))) {
+      const int host = options.value(QStringLiteral("local_view")).toInt();
+      if (!editing || host <= 0 || depthFrom.isEmpty()) {
+        return {};
+      }
+      return edited(host, QJsonObject{{QStringLiteral("index"), index}, {QStringLiteral("depth_from"), depthFrom}});
+    }
+    bool ok = false;
+    const double depth = optionValue(tool, options, QStringLiteral("local_depth")).trimmed().toDouble(&ok);
+    QJsonObject local{{QStringLiteral("depth"), ok ? depth : 0.0}};
+    // Its boundary (mitcad#3589): the loop of the lines and arcs drawn
+    // in the view through the one clicked, or the corners clicked joined
+    // in a freehand line, a spline or straight.
+    const QString shape = optionValue(tool, options, QStringLiteral("local_boundary"));
+    if (shape == QStringLiteral("sketched")) {
+      if (picks.view <= 0 || picks.points.isEmpty()) {
+        return {};
+      }
+      local.insert(QStringLiteral("sketch_at"), point(picks.points.last()));
+    } else {
+      if (picks.view <= 0 || picks.points.size() < 3) {
+        return {};
+      }
+      QJsonArray boundary;
+      for (const QPointF& p : picks.points) {
+        boundary.append(point(p));
+      }
+      local.insert(QStringLiteral("boundary"), boundary);
+      local.insert(QStringLiteral("shape"), shape.isEmpty() ? QStringLiteral("freehand") : shape);
+    }
+    // Its boundary drawn again (mitcad#3854): its depth and its depth's
+    // pick kept.
+    if (editing) {
+      local.remove(QStringLiteral("depth"));
+      local.insert(QStringLiteral("index"), index);
+      return edited(picks.view, local);
+    }
+    // The depth picked on a view across it: nothing until that click.
+    if (optionValue(tool, options, QStringLiteral("local_depth_from")) == QStringLiteral("picked")) {
+      if (depthFrom.isEmpty()) {
+        return {};
+      }
+      local.insert(QStringLiteral("depth_from"), depthFrom);
+    }
+    return QJsonObject{{QStringLiteral("cmd"), QStringLiteral("edit_drawing_view")},
+                       {QStringLiteral("drawing"), drawing},
+                       {QStringLiteral("view"), picks.view},
+                       {QStringLiteral("add_local_section"), local}};
+  }
   if (picks.view <= 0 || picks.points.size() < 2) {
     return {};
   }
-  const DrawingToolDef& tool = *drawingTool(QStringLiteral("drawing.section_view"));
   QJsonObject command = view(drawing, sheet, QStringLiteral("section"));
   command.insert(QStringLiteral("parent"), picks.view);
-  command.insert(QStringLiteral("line"), QJsonArray{point(picks.points[0]), point(picks.points[1])});
-  if (picks.points.size() > 2) {
-    command.insert(QStringLiteral("at"), point(picks.points[2]));
+  // An offset or an angled section (mitcad#3954): the corners of its line,
+  // then where the view goes.
+  const QString cut = optionValue(tool, options, QStringLiteral("cut"));
+  if (cut == QStringLiteral("offset") || cut == QStringLiteral("angled")) {
+    if (picks.points.size() < 4) {
+      return {};
+    }
+    QJsonArray corners;
+    for (qsizetype k = 0; k + 1 < picks.points.size(); ++k) {
+      corners.append(point(picks.points[k]));
+    }
+    command.insert(QStringLiteral("path"), corners);
+    command.insert(QStringLiteral("cut"), cut);
+    command.insert(QStringLiteral("at"), point(picks.points.last()));
+  } else {
+    command.insert(QStringLiteral("line"), QJsonArray{point(picks.points[0]), point(picks.points[1])});
+    if (picks.points.size() > 2) {
+      command.insert(QStringLiteral("at"), point(picks.points[2]));
+    }
   }
   command.insert(QStringLiteral("flip"), yes(optionValue(tool, options, QStringLiteral("flip"))));
   command.insert(QStringLiteral("hatch"), yes(optionValue(tool, options, QStringLiteral("hatch"))));
@@ -142,6 +247,19 @@ QJsonObject sectionView(const QString& drawing, int sheet, const ToolPicks& pick
   // symmetry axis: its one side cut, the other as it is.
   command.insert(QStringLiteral("bounded"), yes(optionValue(tool, options, QStringLiteral("bounded"))) ||
                                                 yes(optionValue(tool, options, QStringLiteral("half"))));
+  // A section view or a cross-section, removed or revolved onto its line
+  // (mitcad#3892); only a cross-section is revolved.
+  const QString placement = optionValue(tool, options, QStringLiteral("placement"));
+  const bool revolved = placement == QStringLiteral("revolved");
+  const QString type = optionValue(tool, options, QStringLiteral("section_type"));
+  if (revolved) {
+    command.insert(QStringLiteral("section_type"), QStringLiteral("cross_section"));
+  } else if (!type.isEmpty()) {
+    command.insert(QStringLiteral("section_type"), type);
+  }
+  if (!placement.isEmpty()) {
+    command.insert(QStringLiteral("placement"), placement);
+  }
   const QString letter = optionValue(tool, options, QStringLiteral("letter")).trimmed();
   if (!letter.isEmpty()) {
     command.insert(QStringLiteral("letter"), letter);
@@ -197,6 +315,17 @@ QJsonObject annotationOn(const QString& drawing, const ToolPicks& picks, const Q
                       {QStringLiteral("picks"), picks.picks}};
   if (!picks.points.isEmpty()) {
     command.insert(QStringLiteral("at"), point(picks.points.last()));
+  }
+  return command;
+}
+
+// The command with where its first pick was clicked (mitcad#4109,
+// `picked_at`): on a round face seen from the side the symbol's arrow goes
+// to the outline clicked, not the one the model would take from the face's
+// axis (elsewhere the model leaves the arrow where it was).
+QJsonObject withPickedAt(QJsonObject command, const ToolPicks& picks) {
+  if (!picks.clicks.isEmpty()) {
+    command.insert(QStringLiteral("picked_at"), point(picks.clicks.first()));
   }
   return command;
 }
@@ -440,7 +569,7 @@ QJsonObject datumLabel(const QString& drawing, int /*sheet*/, const ToolPicks& p
   if (!picked(picks, 1, true)) {
     return {};
   }
-  QJsonObject command = annotationOn(drawing, picks, QStringLiteral("datum"));
+  QJsonObject command = withPickedAt(annotationOn(drawing, picks, QStringLiteral("datum")), picks);
   const QString letter = toolOption("drawing.datum", options, "letter").trimmed().toUpper();
   if (!letter.isEmpty()) {
     command.insert(QStringLiteral("letter"), letter);
@@ -460,22 +589,32 @@ QJsonObject controlFrame(const QString& drawing, int /*sheet*/, const ToolPicks&
   if (!picked(picks, 1, true) || frame.isEmpty()) {
     return {};
   }
-  QJsonObject command = annotationOn(drawing, picks, QStringLiteral("frame"));
+  QJsonObject command = withPickedAt(annotationOn(drawing, picks, QStringLiteral("frame")), picks);
   command.insert(QStringLiteral("frame"), frame);
   return command;
 }
 
-QJsonObject surfaceFinish(const QString& drawing, int /*sheet*/, const ToolPicks& picks,
+QJsonObject surfaceFinish(const QString& drawing, int sheet, const ToolPicks& picks,
                           const QHash<QString, QString>& options) {
-  if (!picked(picks, 1, false)) {
-    return {};
-  }
-  QJsonObject command = annotationOn(drawing, picks, QStringLiteral("finish"));
   QJsonObject finish{{QStringLiteral("process"), toolOption("drawing.finish", options, "process")}};
   const QString text = toolOption("drawing.finish", options, "text").trimmed();
   if (!text.isEmpty()) {
     finish.insert(QStringLiteral("text"), text);
   }
+  // Clicked on the sheet away from every view: a symbol of the sheet, its
+  // root there (mitcad#4170: a general requirement, a legend's symbol).
+  if (picks.view == 0 && picks.picks.isEmpty() && picks.points.size() == 1) {
+    return {{QStringLiteral("cmd"), QStringLiteral("add_drawing_annotation")},
+            {QStringLiteral("drawing"), drawing},
+            {QStringLiteral("type"), QStringLiteral("finish")},
+            {QStringLiteral("sheet"), sheet},
+            {QStringLiteral("at"), point(picks.points.first())},
+            {QStringLiteral("finish"), finish}};
+  }
+  if (!picked(picks, 1, false)) {
+    return {};
+  }
+  QJsonObject command = withPickedAt(annotationOn(drawing, picks, QStringLiteral("finish")), picks);
   command.insert(QStringLiteral("finish"), finish);
   return command;
 }
@@ -501,7 +640,7 @@ QJsonObject weldSymbol(const QString& drawing, int /*sheet*/, const ToolPicks& p
   if (weld.isEmpty()) {
     return {};
   }
-  QJsonObject command = annotationOn(drawing, picks, QStringLiteral("weld"));
+  QJsonObject command = withPickedAt(annotationOn(drawing, picks, QStringLiteral("weld")), picks);
   command.insert(QStringLiteral("weld"), weld);
   return command;
 }
@@ -593,6 +732,47 @@ void addWeldTools(QVector<DrawingToolDef>& tools) {
                  // The model's welds instead of BUILD's joints (mitcad#2644).
                  check(QStringLiteral("from_model"), Text::tr("From the Model"))},
                 &proposeWelds, false, QString(), &openPicks, &weldType, true});
+}
+
+// --- Edge break symbols (ISO 13715, mitcad#3793) ----------------------------
+
+QString edgeBreakType(const QHash<QString, QString>& /*options*/) { return QStringLiteral("edge_break"); }
+
+// An edge break symbol on the edge or corner picked, its reference line
+// where the placing click is; its type of edge and sizes from the panel.
+QJsonObject edgeBreakSymbol(const QString& drawing, int /*sheet*/, const ToolPicks& picks,
+                            const QHash<QString, QString>& options) {
+  if (!picked(picks, 1, true)) {
+    return {};
+  }
+  QHash<QString, QString> chosen;
+  if (const DrawingToolDef* tool = drawingTool(QStringLiteral("drawing.edge_break"))) {
+    for (const ToolOption& option : tool->options) {
+      chosen.insert(option.id, optionValue(*tool, options, option.id));
+    }
+  }
+  const QJsonObject edge = edgeBreakOf(chosen);
+  if (edge.isEmpty()) {
+    return {};
+  }
+  QJsonObject command = annotationOn(drawing, picks, QStringLiteral("edge_break"));
+  command.insert(QStringLiteral("edge_break"), edge);
+  return command;
+}
+
+void addEdgeBreakTools(QVector<DrawingToolDef>& tools) {
+  const auto text = [](const QString& id, const QString& label) {
+    return ToolOption{id, label, ToolOption::Kind::Text, {}, QString()};
+  };
+  tools.append({QStringLiteral("drawing.edge_break"), Text::tr("Edge Break Symbol"), QStringLiteral("drawing-edge-break"),
+                Text::tr("Puts an edge break symbol (ISO 13715) on an edge or a corner"), SheetPick::Picks,
+                Text::tr("Click the edge or corner the arrow points at"),
+                {ToolOption{QStringLiteral("deviation"), Text::tr("Edge"), ToolOption::Kind::Choice,
+                            edgeDeviationChoices(), QStringLiteral("undercut")},
+                 text(QStringLiteral("size"), Text::tr("Size")),
+                 text(QStringLiteral("second_size"), Text::tr("Second Size"))},
+                &edgeBreakSymbol, true, Text::tr("Click where the reference line starts"), &onePick, &edgeBreakType,
+                true});
 }
 
 // --- The tables' tools (mitcad#707 phase 3) --------------------------------
@@ -709,7 +889,9 @@ void addAnnotationTools(QVector<DrawingToolDef>& tools) {
                 Text::tr("Dimensions a point from an origin along the view"), SheetPick::Picks,
                 Text::tr("Click the origin, then the point to dimension"),
                 {choice(QStringLiteral("along"), Text::tr("Direction"), axes, QStringLiteral("horizontal"))}, &ordinate,
-                true, Text::tr("Click where the value goes (Shift: no snap)"), &twoPicks, &ordinateType, true});
+                // Its axis is Direction's, never the pointer's (mitcad#3566).
+                true, Text::tr("Click where the value goes; Direction sets its axis (Shift: no snap)"), &twoPicks,
+                &ordinateType, true});
   tools.append({QStringLiteral("drawing.baseline"), Text::tr("Baseline"), QStringLiteral("drawing-baseline"),
                 Text::tr("Dimensions several points from the first, or each from the last"), SheetPick::Picks,
                 Text::tr("Click the points to dimension, then a free place for the dimension lines"),
@@ -807,8 +989,8 @@ void addAnnotationTools(QVector<DrawingToolDef>& tools) {
                 Text::tr("Click the edge of the face, or the round face, to tolerance"), {}, &controlFrame, true,
                 Text::tr("Click where the frame goes"), &onePick, &frameType, true});
   tools.append({QStringLiteral("drawing.finish"), Text::tr("Surface Finish"), QStringLiteral("drawing-finish"),
-                Text::tr("Puts a surface finish symbol on a face"), SheetPick::Picks,
-                Text::tr("Click the edge of the face the symbol stands on"),
+                Text::tr("Puts a surface finish symbol on a face or on the sheet"), SheetPick::Picks,
+                Text::tr("Click the edge of the face the symbol stands on, or the sheet for a general symbol"),
                 {choice(QStringLiteral("process"), Text::tr("Surface"),
                         {{QStringLiteral("any"), Text::tr("Any Process")},
                          {QStringLiteral("removal"), Text::tr("Material Removed")},
@@ -856,6 +1038,9 @@ QVector<DrawingToolDef> makeTools() {
                 {choice(QStringLiteral("subject"), Text::tr("Shows"), {{QStringLiteral("design"), Text::tr("The Design")}},
                         QStringLiteral("design")),
                  choice(QStringLiteral("direction"), Text::tr("Orientation"), directions, QStringLiteral("front")),
+                 // Orient In (mitcad#3661): Shows' single component or
+                 // subassembly in its own axes, else the assembly's.
+                 choice(QStringLiteral("frame"), Text::tr("Orient In"), frameChoices(), QStringLiteral("component")),
                  choice(QStringLiteral("scale"), Text::tr("Scale"), scaleChoices(true), QStringLiteral("fit")),
                  // The workspace lists the component's explode views
                  // (mitcad#2113, explodeChoices).
@@ -881,13 +1066,53 @@ QVector<DrawingToolDef> makeTools() {
   tools.append({QStringLiteral("drawing.section_view"), Text::tr("Section View"), QStringLiteral("drawing-section-view"),
                 Text::tr("Cuts a view along a line drawn on it"), SheetPick::Line,
                 Text::tr("Click the two ends of the section line on a view (Shift: no snap)"),
-                {text(QStringLiteral("letter"), Text::tr("Letter")), check(QStringLiteral("hatch"), Text::tr("Hatching"), true),
+                {text(QStringLiteral("letter"), Text::tr("Letter")),
+                 // A section view or a cross-section (mitcad#3892, ISO 128-44):
+                 // only what lies in the plane; removed beside the view or
+                 // revolved onto its line.
+                 choice(QStringLiteral("section_type"), Text::tr("Section Type"),
+                        {{QStringLiteral("view"), Text::tr("Section View")},
+                         {QStringLiteral("cross_section"), Text::tr("Cross-Section")}},
+                        QStringLiteral("view")),
+                 choice(QStringLiteral("placement"), Text::tr("Placement"),
+                        {{QStringLiteral("removed"), Text::tr("Removed")}, {QStringLiteral("revolved"), Text::tr("Revolved")}},
+                        QStringLiteral("removed")),
+                 check(QStringLiteral("hatch"), Text::tr("Hatching"), true),
+                 // Its line (mitcad#3954): straight, or of parallel legs at
+                 // different depths joined by jogs (an offset section), or of
+                 // two legs meeting at a bend (an angled section).
+                 choice(QStringLiteral("cut"), Text::tr("Cut"),
+                        {{QStringLiteral("straight"), Text::tr("Straight")},
+                         {QStringLiteral("offset"), Text::tr("Offset Section")},
+                         {QStringLiteral("angled"), Text::tr("Angled Section")}},
+                        QStringLiteral("straight")),
                  check(QStringLiteral("flip"), Text::tr("Look the Other Way"), false),
                  // A section limited to its line (mitcad#2479).
                  check(QStringLiteral("bounded"), Text::tr("Only Along the Line"), false),
                  // A half section (mitcad#3466): Only Along the Line from
                  // an outside edge to the symmetry axis.
-                 check(QStringLiteral("half"), Text::tr("Half Section"), false)},
+                 check(QStringLiteral("half"), Text::tr("Half Section"), false),
+                 // A local section (mitcad#3519): an in-place cut of the
+                 // view within a boundary of clicks, to its depth.
+                 check(QStringLiteral("local"), Text::tr("Local Section"), false),
+                 ToolOption{QStringLiteral("local_depth"), Text::tr("Local Section Depth (mm)"),
+                            ToolOption::Kind::Text, {}, QStringLiteral("10")},
+                 // Or the depth to an edge, an axis or a hole's center
+                 // clicked on a view across it after the boundary
+                 // (mitcad#3854).
+                 choice(QStringLiteral("local_depth_from"), Text::tr("Local Section Depth From"),
+                        {{QStringLiteral("value"), Text::tr("Depth Value")},
+                         {QStringLiteral("picked"), Text::tr("Picked on a View")}},
+                        QStringLiteral("value")),
+                 // How its boundary runs (mitcad#3589): a thin freehand
+                 // line through the clicks by convention, a spline,
+                 // straight, or along lines and arcs drawn in the view.
+                 choice(QStringLiteral("local_boundary"), Text::tr("Local Section Boundary"),
+                        {{QStringLiteral("freehand"), Text::tr("Freehand")},
+                         {QStringLiteral("spline"), Text::tr("Spline")},
+                         {QStringLiteral("straight"), Text::tr("Straight")},
+                         {QStringLiteral("sketched"), Text::tr("Sketched")}},
+                        QStringLiteral("freehand"))},
                 &sectionView, true, Text::tr("Click where the section view goes"), nullptr, nullptr, false});
   tools.append({QStringLiteral("drawing.detail_view"), Text::tr("Detail View"), QStringLiteral("drawing-detail-view"),
                 Text::tr("Enlarges a circle of a view"), SheetPick::Circle,
@@ -905,6 +1130,7 @@ QVector<DrawingToolDef> makeTools() {
   addAnnotationTools(tools);
   addTableTools(tools);
   addWeldTools(tools);
+  addEdgeBreakTools(tools);
   return tools;
 }
 
@@ -942,7 +1168,7 @@ int toolGroup(const DrawingToolDef& tool) {
   }
   if (id == QStringLiteral("drawing.datum") || id == QStringLiteral("drawing.frame") ||
       id == QStringLiteral("drawing.finish") || id == QStringLiteral("drawing.weld") ||
-      id == QStringLiteral("drawing.propose_welds")) {
+      id == QStringLiteral("drawing.propose_welds") || id == QStringLiteral("drawing.edge_break")) {
     return 4;
   }
   if (id == QStringLiteral("drawing.hole_table") || id == QStringLiteral("drawing.parts_list") ||
@@ -1016,6 +1242,11 @@ QStringList toolKeywords(const QString& id) {
   } else if (id == QStringLiteral("drawing.flat_pattern_view")) {
     // mitcad#2446.
     out << flatPatternKeywords();
+  } else if (id == QStringLiteral("drawing.edge_break")) {
+    // mitcad#3793.
+    out << QStringLiteral("iso 13715") << QStringLiteral("edge break") << QStringLiteral("deburr")
+        << QStringLiteral("burr") << QStringLiteral("undercut") << QStringLiteral("passing")
+        << QStringLiteral("edges of undefined shape");
   }
   return out;
 }
@@ -1145,6 +1376,10 @@ QJsonObject flatPatternView(const QString& drawing, int sheet, const QString& ch
 }
 
 QString flatPatternLabel(const QString& body) { return Text::tr("%1 Flat Pattern").arg(body); }
+
+QList<QPair<QString, QString>> frameChoices() {
+  return {{QStringLiteral("component"), Text::tr("Component")}, {QStringLiteral("assembly"), Text::tr("Assembly")}};
+}
 
 QJsonObject subjectOf(const QString& choice) {
   // The selection's bodies (mitcad#2399): the subject itself.
@@ -1461,7 +1696,9 @@ QJsonObject viewEdit(const QString& drawing, int view, const QString& field, con
              field == QStringLiteral("flip") || field == QStringLiteral("bounded") ||
              field == QStringLiteral("center_marks") ||
              field == QStringLiteral("retrieved_dimensions") || field == QStringLiteral("model_annotations") ||
-             field == QStringLiteral("bend_notes")) {
+             field == QStringLiteral("bend_notes") ||
+             // Warn When View Is Out of Date (mitcad#3649).
+             field == QStringLiteral("warn_out_of_date")) {
     command.insert(field, yes(value));
   } else if (field == QStringLiteral("radius")) {
     bool number = false;
@@ -1532,6 +1769,22 @@ QJsonObject annotationEdit(const QString& drawing, int annotation, const QString
       return {};
     }
     command.insert(field, value);
+  } else if (field == QStringLiteral("finish_rotation")) {
+    // Degrees counter-clockwise (mitcad#4170); empty: Auto, square to its
+    // edge (upright on the sheet).
+    QJsonObject changed = finish;
+    const QString text = value.trimmed();
+    if (text.isEmpty()) {
+      changed.remove(QStringLiteral("rotation"));
+    } else {
+      bool number = false;
+      const double degrees = text.toDouble(&number);
+      if (!number || !std::isfinite(degrees) || std::abs(degrees) > 360.0) {
+        return {};
+      }
+      changed.insert(QStringLiteral("rotation"), degrees);
+    }
+    command.insert(QStringLiteral("finish"), changed);
   } else if (field == QStringLiteral("process") || field == QStringLiteral("finish_text")) {
     QJsonObject changed = finish;
     if (field == QStringLiteral("process")) {
@@ -1662,6 +1915,9 @@ QString annotationName(const QString& type) {
   if (type == QStringLiteral("weld")) {
     return Text::tr("Weld Symbol");
   }
+  if (type == QStringLiteral("edge_break")) {
+    return Text::tr("Edge Break Symbol");
+  }
   return Text::tr("Dimension");
 }
 
@@ -1724,19 +1980,43 @@ QJsonObject drawingDefaultsEdit(const QString& drawing, const QString& field, co
       return command;
     }
     bool number = false;
-    const double value = text.toDouble(&number);
+    const double amount = text.toDouble(&number);
     const bool gap = field == QStringLiteral("letter_gap");
-    if (!number || !std::isfinite(value) || value > 100.0 || value < (gap ? 0.0 : -100.0)) {
+    if (!number || !std::isfinite(amount) || amount > 100.0 || amount < (gap ? 0.0 : -100.0)) {
       return {};
     }
-    command.insert(field, value);
+    command.insert(field, amount);
     return command;
   }
-  if (field == QStringLiteral("sections_along_line") || field == QStringLiteral("drag_box")) {
+  // Its grid's step (mitcad#4137): empty for the default, 5 mm.
+  if (field == QStringLiteral("grid")) {
+    if (text.isEmpty()) {
+      command.insert(field, QJsonValue(QJsonValue::Null));
+      return command;
+    }
+    bool number = false;
+    const double step = text.toDouble(&number);
+    if (!number || !std::isfinite(step) || step < 0.1 || step > 100.0) {
+      return {};
+    }
+    command.insert(field, step);
+    return command;
+  }
+  if (field == QStringLiteral("sections_along_line") || field == QStringLiteral("drag_box") ||
+      field == QStringLiteral("snap_grid")) {
     if (text != QStringLiteral("true") && text != QStringLiteral("false")) {
       return {};
     }
     command.insert(field, text == QStringLiteral("true"));
+    return command;
+  }
+  // Decimal Separator (mitcad#4118): the numbers the drawing writes with a
+  // point or a comma.
+  if (field == QStringLiteral("decimal_separator")) {
+    if (text != QStringLiteral("point") && text != QStringLiteral("comma")) {
+      return {};
+    }
+    command.insert(field, text);
     return command;
   }
   return {};
@@ -2201,6 +2481,117 @@ QHash<QString, QString> weldFields(const QJsonObject& weld) {
           {QStringLiteral("all_around"), onOff(weld.value(QStringLiteral("all_around")).toBool())},
           {QStringLiteral("field"), onOff(weld.value(QStringLiteral("field")).toBool())},
           {QStringLiteral("tail"), weld.value(QStringLiteral("tail")).toString()}};
+}
+
+// --- Edge break symbols (ISO 13715, mitcad#3793) ----------------------------
+
+QList<QPair<QString, QString>> edgeDeviationChoices() {
+  return {{QStringLiteral("undercut"), Text::tr("Undercut (-)")},
+          {QStringLiteral("passing"), Text::tr("Passing (+)")},
+          {QStringLiteral("either"), Text::tr("Passing or Undercut (±)")}};
+}
+
+namespace {
+
+// A size field's text: empty is none (nullopt in `size`, true); false for
+// no plain number, or one not more than 0.
+bool edgeBreakSize(const QString& value, std::optional<double>& size) {
+  const QString text = value.trimmed();
+  size.reset();
+  if (text.isEmpty()) {
+    return true;
+  }
+  const std::optional<double> number = parsePlainNumber(text);
+  if (!number || !std::isfinite(*number) || !(*number > 0.0)) {
+    return false;
+  }
+  size = *number;
+  return true;
+}
+
+QString edgeBreakNumberText(double value) { return QString::number(value, 'g', 6); }
+
+} // namespace
+
+QJsonObject edgeBreakOf(const QHash<QString, QString>& options) {
+  QString deviation = options.value(QStringLiteral("deviation"), QStringLiteral("undercut"));
+  if (deviation != QStringLiteral("passing") && deviation != QStringLiteral("either")) {
+    deviation = QStringLiteral("undercut");
+  }
+  std::optional<double> size;
+  std::optional<double> second;
+  if (!edgeBreakSize(options.value(QStringLiteral("size")), size) ||
+      !edgeBreakSize(options.value(QStringLiteral("second_size")), second)) {
+    return {};
+  }
+  QJsonObject edge{{QStringLiteral("deviation"), deviation}};
+  if (!size) {
+    size = second;
+    second.reset();
+  }
+  if (!size) {
+    return edge; // the sign alone (refused by the model for Passing or Undercut)
+  }
+  if (deviation == QStringLiteral("either")) {
+    // The passing's size, the undercut's the second's or the same.
+    edge.insert(QStringLiteral("upper"), *size);
+    edge.insert(QStringLiteral("lower"), -second.value_or(*size));
+    return edge;
+  }
+  const bool passing = deviation == QStringLiteral("passing");
+  if (!second || *second == *size) {
+    edge.insert(passing ? QStringLiteral("upper") : QStringLiteral("lower"), passing ? *size : -*size);
+    return edge;
+  }
+  // A range: the upper limit deviation the larger number either way.
+  const double larger = std::max(*size, *second);
+  const double smaller = std::min(*size, *second);
+  edge.insert(QStringLiteral("upper"), passing ? larger : -smaller);
+  edge.insert(QStringLiteral("lower"), passing ? smaller : -larger);
+  return edge;
+}
+
+QHash<QString, QString> edgeBreakFields(const QJsonObject& edge) {
+  const QString deviation = edge.value(QStringLiteral("deviation")).toString(QStringLiteral("undercut"));
+  const QJsonValue upper = edge.value(QStringLiteral("upper"));
+  const QJsonValue lower = edge.value(QStringLiteral("lower"));
+  QString size;
+  QString second;
+  if (deviation == QStringLiteral("passing")) {
+    if (upper.isDouble()) {
+      size = edgeBreakNumberText(upper.toDouble());
+    }
+    if (lower.isDouble()) {
+      second = edgeBreakNumberText(lower.toDouble());
+    }
+  } else if (deviation == QStringLiteral("either")) {
+    if (upper.isDouble()) {
+      size = edgeBreakNumberText(upper.toDouble());
+    }
+    if (lower.isDouble() && edgeBreakNumberText(-lower.toDouble()) != size) {
+      second = edgeBreakNumberText(-lower.toDouble());
+    }
+  } else {
+    // An undercut's largest size first.
+    if (lower.isDouble()) {
+      size = edgeBreakNumberText(-lower.toDouble());
+    }
+    if (upper.isDouble()) {
+      second = edgeBreakNumberText(-upper.toDouble());
+    }
+  }
+  return {{QStringLiteral("deviation"), deviation},
+          {QStringLiteral("size"), size},
+          {QStringLiteral("second_size"), second}};
+}
+
+QJsonObject edgeBreakEdit(const QJsonObject& edge, const QString& field, const QString& value) {
+  QHash<QString, QString> fields = edgeBreakFields(edge);
+  if (!fields.contains(field)) {
+    return {};
+  }
+  fields.insert(field, value);
+  return edgeBreakOf(fields);
 }
 
 QVector<RepeatedText> repeatedTexts(const QStringList& texts) {

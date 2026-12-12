@@ -59,19 +59,23 @@ public:
   // The sketches whose dimensions are drawn now (none: the view no longer
   // draws them);
   // lengths in the document's unit (`lengthScale` mm per unit, `lengthUnit`
-  // its symbol, `decimals` its Sketch length decimal places, mitcad#3401),
+  // its symbol, `decimals` its Sketch length decimal places, mitcad#3401,
+  // fixed or without trailing zeros, mitcad#3618), angles with `angleStyle`
+  // (the design's angle places, mitcad#3618),
   // `textMode` the palette's Dimension text
   // (SketchController::DimensionText). Logs "Sketch dimensions shown
   // outside sketch mode: Sketch1 (2), Sketch3 (1)" ("none") when the
   // sketches or their numbers of dimensions change.
   void setSketches(std::vector<ShownSketch> sketches, double lengthScale, const QString& lengthUnit, int textMode,
-                   int decimals, LengthDisplay display = LengthDisplay::Decimal);
+                   NumberStyle decimals, LengthDisplay display = LengthDisplay::Decimal,
+                   NumberStyle angleStyle = NumberStyle(kAngleDecimals));
   // Whether a double-click on a value asks to edit it now (the main window
   // idle); without it, never.
   void setEditAllowed(std::function<bool()> allowed) { m_editAllowed = std::move(allowed); }
   // The value under a view position, as "<sketch uid> <dimension id>"
-  // (empty: none).
-  QString valueAt(const QPointF& position) const;
+  // (empty: none); `area`, when given, gets the value's place with its
+  // reach (view pixels), where its tooltip stays (mitcad#4105).
+  QString valueAt(const QPointF& position, QRectF* area = nullptr) const;
 
 signals:
   // A double-click on dimension `dimension` (k5) of sketch `sketch` (F3).
@@ -107,7 +111,8 @@ private:
   double m_lengthScale = 1.0;
   QString m_lengthUnit;
   int m_textMode = 0;
-  int m_lengthDecimals = 4;
+  NumberStyle m_lengthDecimals{kDefaultLengthDecimals};
+  NumberStyle m_angleStyle{kAngleDecimals}; // mitcad#3618
   LengthDisplay m_lengthDisplay = LengthDisplay::Decimal; // mitcad#3252
   std::function<bool()> m_editAllowed;
   QString m_hovered;

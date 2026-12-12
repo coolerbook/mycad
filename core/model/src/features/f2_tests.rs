@@ -72,6 +72,12 @@ fn fillet_sets_and_unsupported_options() {
                    "tangency_weight": 1.5}),
             "1,G2 weight 1.5",
         ),
+        // The cross-section of two quartic spans (mitcad#3878).
+        (
+            json!({"size": {"type": "constant", "radius": 1.0}, "continuity": "curvature",
+                   "tangency_weight": 2.0, "section": "two_span"}),
+            "1,G2 weight 2 two-span",
+        ),
         (
             json!({"size": {"type": "asymmetric", "distance1": 1.0, "distance2": 2.0, "flip": true},
                    "reference_face": side(b.extrude, 1, 1)}),
@@ -103,6 +109,10 @@ fn fillet_sets_and_unsupported_options() {
             json!({"size": {"type": "constant", "radius": 1.0}, "continuity": "curvature",
                    "tangency_weight": 3.0}),
             "tangency weight must be between 0.1 and 2",
+        ),
+        (
+            json!({"size": {"type": "constant", "radius": 1.0}, "section": "two_span"}),
+            "cross-section shape is taken only with curvature continuity",
         ),
         (
             json!({"size": {"type": "constant", "radius": 1.0},
@@ -1132,4 +1142,306 @@ fn drafts_about_fixed_edges_take_one_edge_per_face() {
     let loaded = crate::Document::from_json(&json, crate::testing::MockKernel::default()).unwrap();
     assert_eq!(loaded.state(), b.doc.state());
     assert_eq!(loaded.to_json(), json);
+}
+
+#[test]
+fn variable_fillet_tapers_to_zero_at_its_ends() {
+    // mitcad#3798: 0 at the start and the end, 1 half way, reaches the
+    // kernel; it is written and read back, and an edit of the end radius
+    // recomputes it.
+    let mut b = block();
+    let fillet = add!(
+        b,
+        json!({"type": "fillet", "body": b.body, "sets": [
+            {"edges": [corner(b.extrude, 1, 1)], "size": {"type": "variable", "start": 0.0,
+             "end": 0.0, "mid": [{"position": 0.5, "radius": 1.0}]}}]}),
+    )
+    .unwrap();
+    assert_eq!(status(&b, fillet), FeatureStatus::Ok);
+    let made = history(&b, b.body);
+    assert!(
+        made.contains("Variable { start: 0.0, end: 0.0, start_vertex: None, mid: [(0.5, 1.0)]"),
+        "{made}"
+    );
+    let json = b.doc.to_json();
+    let loaded = crate::Document::from_json(&json, crate::testing::MockKernel::default()).unwrap();
+    assert_eq!(loaded.state(), b.doc.state());
+    assert_eq!(loaded.to_json(), json);
+    let end = b
+        .doc
+        .parameters()
+        .iter()
+        .find(|p| p.comment().ends_with(" end_radius"))
+        .map(|p| p.name().to_owned())
+        .expect("the end radius's parameter");
+    b.doc.set_parameter(&end, 0.5).unwrap();
+    assert_eq!(status(&b, fillet), FeatureStatus::Ok);
+    let made = history(&b, b.body);
+    assert!(made.contains("start: 0.0, end: 0.5,"), "{made}");
+    // Back to zero, and a zero at one end only.
+    b.doc.set_parameter(&end, 0.0).unwrap();
+    assert_eq!(status(&b, fillet), FeatureStatus::Ok);
+    b.doc.delete_feature(fillet, false).unwrap();
+    let one_end = add!(
+        b,
+        json!({"type": "fillet", "body": b.body, "sets": [
+            {"edges": [corner(b.extrude, 1, 1)], "size": {"type": "variable", "start": 0.0,
+             "end": 2.0}}]}),
+    )
+    .unwrap();
+    assert_eq!(status(&b, one_end), FeatureStatus::Ok);
+    b.doc.delete_feature(one_end, false).unwrap();
+
+    // Refused in words: a negative end, nothing above zero, a mid radius of
+    // zero.
+    for (size, expected) in [
+        (
+            json!({"type": "variable", "start": -1.0, "end": 1.0}),
+            "a variable fillet's start radius must not be negative",
+        ),
+        (
+            json!({"type": "variable", "start": 1.0, "end": -0.5,
+                   "mid": [{"position": 0.5, "radius": 1.0}]}),
+            "a variable fillet's end radius must not be negative",
+        ),
+        (
+            json!({"type": "variable", "start": 0.0, "end": 0.0}),
+            "a variable fillet with a start and end radius of zero needs a mid radius above zero",
+        ),
+        (
+            json!({"type": "variable", "start": 0.0, "end": 0.0,
+                   "mid": [{"position": 0.5, "radius": 0.0}]}),
+            "fillet mid radius must be greater than zero",
+        ),
+    ] {
+        let message = add!(
+            b,
+            json!({"type": "fillet", "body": b.body, "sets": [
+                {"edges": [corner(b.extrude, 1, 1)], "size": size}]})
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(message.contains(expected), "{message}");
+    }
+}
+
+/// A sketch on the xy plane of the lines `(a, b)`, each starting where the
+/// one before ended when they meet there; `construction` lines are
+/// construction geometry. Returns the sketch and the lines.
+fn line_sketch(
+    b: &mut Block,
+    lines: &[([f64; 2], [f64; 2])],
+    construction: bool,
+) -> (FeatureUid, Vec<crate::ids::EntityUid>) {
+    use crate::sketch::EntityKind;
+    use crate::sketch::edit::PointInput;
+    let sketch = b.doc.add_sketch(SketchPlane::Xy).unwrap().uid;
+    let lines = lines.to_vec();
+    let (ids, _) = b
+        .doc
+        .edit_sketch(sketch, "Add Line", |e| {
+            let mut ids = Vec::new();
+            let mut last: Option<([f64; 2], crate::ids::EntityUid)> = None;
+            for (start, end) in &lines {
+                let from = match last {
+                    Some((at, point)) if at == *start => PointInput::Existing(point),
+                    _ => PointInput::At(*start),
+                };
+                let id = e.add_line(from, PointInput::At(*end), construction, false)?;
+                let point = match e.def.entity(id).map(|x| &x.kind) {
+                    Some(EntityKind::Line { end, .. }) => *end,
+                    _ => return Err("a line".to_owned()),
+                };
+                last = Some((*end, point));
+                ids.push(id);
+            }
+            Ok(ids)
+        })
+        .unwrap();
+    (sketch, ids)
+}
+
+/// The last surface extrusion the mock kernel made for `feature`.
+fn sheet_spec(b: &Block, feature: FeatureUid) -> Option<String> {
+    let start = format!("extrude_sheet({feature}: ");
+    b.doc
+        .kernel()
+        .specs
+        .borrow()
+        .iter()
+        .rev()
+        .find(|s| s.starts_with(&start))
+        .cloned()
+}
+
+#[test]
+fn an_open_line_splits_the_body_and_its_face_swept_through_them() {
+    // GitHub mitcad/Mitcad#1450: a line across the 60 x 40 x 20 block bounds
+    // no region, and once failed with "has none of the curves".
+    let mut b = block();
+    let (sketch, lines) = line_sketch(&mut b, &[([-5.0, 20.0], [65.0, 20.0])], false);
+    let line = lines[0].curve_name();
+    let split = add!(
+        b,
+        json!({"type": "split_body", "bodies": [b.body],
+               "tool": {"sketch": sketch, "curves": [line]}}),
+    )
+    .unwrap();
+    assert_eq!(status(&b, split), FeatureStatus::Ok);
+    assert_eq!(b.doc.bodies().len(), 2);
+    // The line swept along the sketch normal both ways, past the block's
+    // top 20 mm up by a quarter and a millimetre.
+    assert_eq!(
+        sheet_spec(&b, split).as_deref(),
+        Some(format!("extrude_sheet({split}: {line} along [0, 0, 1] 26 back 26)").as_str())
+    );
+    assert!(
+        b.doc
+            .body_shape(b.body)
+            .unwrap()
+            .faces
+            .contains(&FaceName::new(split, "split", None))
+    );
+    b.doc.undo();
+
+    // With no curves listed: every curve of the sketch, which has no region.
+    b.doc.kernel().specs.borrow_mut().clear();
+    let split = add!(
+        b,
+        json!({"type": "split_body", "bodies": [b.body], "tool": {"sketch": sketch}}),
+    )
+    .unwrap();
+    assert_eq!(status(&b, split), FeatureStatus::Ok);
+    assert!(sheet_spec(&b, split).is_some());
+    b.doc.undo();
+
+    // Split Face: the top in two along the line; a direction of its own
+    // sweeps it that way.
+    b.doc.kernel().specs.borrow_mut().clear();
+    let split = add!(
+        b,
+        json!({"type": "split_face", "body": b.body, "faces": [top(&b)],
+               "tool": {"sketch": sketch, "curves": [line]}, "direction": [0.0, 0.0, -2.0]}),
+    )
+    .unwrap();
+    assert_eq!(status(&b, split), FeatureStatus::Ok);
+    let shape = b.doc.body_shape(b.body).unwrap();
+    assert!(shape.faces.contains(&top(&b).piece(0)));
+    assert!(shape.faces.contains(&top(&b).piece(1)));
+    assert_eq!(
+        sheet_spec(&b, split).as_deref(),
+        Some(format!("extrude_sheet({split}: {line} along [0, 0, -1] 26 back 26)").as_str())
+    );
+}
+
+#[test]
+fn an_open_chain_splits_the_body_as_one_sheet() {
+    // Two lines cutting a corner off the block.
+    let mut b = block();
+    let (sketch, lines) = line_sketch(
+        &mut b,
+        &[([50.0, -5.0], [50.0, 10.0]), ([50.0, 10.0], [65.0, 10.0])],
+        false,
+    );
+    let names: Vec<String> = lines.iter().map(|l| l.curve_name()).collect();
+    let split = add!(
+        b,
+        json!({"type": "split_body", "bodies": [b.body],
+               "tool": {"sketch": sketch, "curves": names}}),
+    )
+    .unwrap();
+    assert_eq!(status(&b, split), FeatureStatus::Ok);
+    assert_eq!(b.doc.bodies().len(), 2);
+    let spec = sheet_spec(&b, split).expect("a sheet of the chain");
+    // One chain of both lines.
+    assert!(
+        spec.contains(&format!("{}>{}", names[0], names[1]))
+            || spec.contains(&format!("{}>{}", names[1], names[0])),
+        "{spec}"
+    );
+}
+
+#[test]
+fn closed_curves_split_by_their_regions_and_missing_curves_fail_in_words() {
+    let mut b = block();
+    // A closed rectangle inside the block: its region, no sheet.
+    let sketch = b.doc.add_sketch(SketchPlane::Xy).unwrap().uid;
+    b.doc
+        .add_rectangle(sketch, [10.0, 10.0], &num(20.0), &num(10.0))
+        .unwrap();
+    for tool in [
+        json!({"sketch": sketch}),
+        json!({"sketch": sketch, "curves": ["c1", "c2", "c3", "c4"]}),
+    ] {
+        let split = add!(
+            b,
+            json!({"type": "split_body", "bodies": [b.body], "tool": tool}),
+        )
+        .unwrap();
+        assert_eq!(status(&b, split), FeatureStatus::Ok);
+        assert_eq!(sheet_spec(&b, split), None);
+        b.doc.undo();
+    }
+    // An open line beside the rectangle: the whole sketch still splits by
+    // its region; the line chosen with the rectangle sweeps them all.
+    let (line, _) = b
+        .doc
+        .edit_sketch(sketch, "Add Line", |e| {
+            e.add_line(
+                crate::sketch::edit::PointInput::At([-5.0, 30.0]),
+                crate::sketch::edit::PointInput::At([65.0, 30.0]),
+                false,
+                false,
+            )
+        })
+        .unwrap();
+    let split = add!(
+        b,
+        json!({"type": "split_body", "bodies": [b.body], "tool": {"sketch": sketch}}),
+    )
+    .unwrap();
+    assert_eq!(status(&b, split), FeatureStatus::Ok);
+    assert_eq!(sheet_spec(&b, split), None);
+    b.doc.undo();
+    let split = add!(
+        b,
+        json!({"type": "split_body", "bodies": [b.body],
+               "tool": {"sketch": sketch, "curves": ["c1", "c2", "c3", "c4", line.curve_name()]}}),
+    )
+    .unwrap();
+    assert_eq!(status(&b, split), FeatureStatus::Ok);
+    let spec = sheet_spec(&b, split).expect("a sheet of the curves");
+    assert!(spec.contains(&line.curve_name()), "{spec}");
+    b.doc.undo();
+
+    // A sketch of construction lines only has none of the curves.
+    let (construction, lines) = line_sketch(&mut b, &[([-5.0, 20.0], [65.0, 20.0])], true);
+    let split = add!(
+        b,
+        json!({"type": "split_body", "bodies": [b.body], "tool": {"sketch": construction}}),
+    )
+    .unwrap();
+    let FeatureStatus::Failed(error) = status(&b, split) else {
+        panic!("the split builds");
+    };
+    let error = crate::notice::FeatureError::from_text(&error)
+        .agent_text()
+        .to_owned();
+    assert!(error.contains("has none of the curves"), "{error}");
+    b.doc.undo();
+    // A construction line chosen, or a curve the sketch lacks: no such curve.
+    for curve in [lines[0].curve_name(), "c99".to_owned()] {
+        let error = crate::notice::FeatureError::from_text(
+            &add!(
+                b,
+                json!({"type": "split_face", "body": b.body, "faces": [top(&b)],
+                       "tool": {"sketch": construction, "curves": [curve]}}),
+            )
+            .unwrap_err()
+            .to_string(),
+        )
+        .agent_text()
+        .to_owned();
+        assert!(error.contains(&format!("has no curve {curve}")), "{error}");
+    }
 }

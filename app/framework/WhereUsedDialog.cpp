@@ -132,6 +132,7 @@ constexpr FieldLabel kFieldLabels[] = {
     {"inside", QT_TRANSLATE_NOOP("WhereUsedField", "Inside")},
     {"interference", QT_TRANSLATE_NOOP("WhereUsedField", "Interference")},
     {"k", QT_TRANSLATE_NOOP("WhereUsedField", "K-Factor")},
+    {"keep", QT_TRANSLATE_NOOP("WhereUsedField", "Keep (%)")},
     {"kerf", QT_TRANSLATE_NOOP("WhereUsedField", "Kerf")},
     {"kerf_width", QT_TRANSLATE_NOOP("WhereUsedField", "Kerf Width")},
     {"knife_edge", QT_TRANSLATE_NOOP("WhereUsedField", "Knife Edge")},
@@ -234,7 +235,9 @@ constexpr FieldLabel kFieldLabels[] = {
     {"weight", QT_TRANSLATE_NOOP("WhereUsedField", "Weight")},
     {"width", QT_TRANSLATE_NOOP("WhereUsedField", "Width")},
     {"x", QT_TRANSLATE_NOOP("WhereUsedField", "X")},
+    {"x_offset", QT_TRANSLATE_NOOP("WhereUsedField", "X Offset")},
     {"y", QT_TRANSLATE_NOOP("WhereUsedField", "Y")},
+    {"y_offset", QT_TRANSLATE_NOOP("WhereUsedField", "Y Offset")},
     {"z", QT_TRANSLATE_NOOP("WhereUsedField", "Z")},
 };
 
@@ -260,6 +263,9 @@ constexpr FieldLabel kDimensionLabels[] = {
     {"concentric_distance", QT_TRANSLATE_NOOP("WhereUsedDimension", "Concentric distance")},
     {"diameter", QT_TRANSLATE_NOOP("WhereUsedDimension", "Diameter")},
     {"distance", QT_TRANSLATE_NOOP("WhereUsedDimension", "Distance")},
+    // A spline's tangent handle (mitcad#3619).
+    {"handle_angle", QT_TRANSLATE_NOOP("WhereUsedDimension", "Handle angle")},
+    {"handle_length", QT_TRANSLATE_NOOP("WhereUsedDimension", "Handle length")},
     {"horizontal_distance", QT_TRANSLATE_NOOP("WhereUsedDimension", "Horizontal distance")},
     {"length", QT_TRANSLATE_NOOP("WhereUsedDimension", "Length")},
     {"line_distance", QT_TRANSLATE_NOOP("WhereUsedDimension", "Line distance")},

@@ -31,3 +31,16 @@ mod combine_unchanged_tests;
 mod combine_clearance_tests;
 // Kerf Cuts: kerfs cut into a board so that it bends (mitcad/Mitcad#964).
 mod kerf_cuts_tests;
+// A Delete Face closed over on the same surfaces says so (mitcad#3795).
+mod delete_face_closed_over_tests;
+// Chamfer's vertex form: corners cut off (mitcad#3943).
+mod vertex_chamfer_3943_tests;
+// Setback distances per corner of a Fillet and a Chamfer (mitcad#3952).
+mod setback_distances_3952_tests;
+// Vertex chamfers among a pattern's features (mitcad#4022).
+mod vertex_chamfer_pattern_4022_tests;
+// Setback Corners refused by the geometry with nothing changed, and every
+// body's corners in the preview (mitcad#4000).
+mod setback_refusal_4000_tests;
+// A Combine Join whose union lost a body names it (mitcad#4219).
+mod combine_lost_body_4219_tests;

@@ -483,12 +483,12 @@ fn folded_endpoint_clearance_and_depth_are_explicit_parameters() {
     flange["relief"] = json!({"type":"rectangular","width":0,"depth":3});
     let failed = doc.add_feature(&def(flange.clone()), None).unwrap().uid;
     assert!(
-        matches!(doc.status(failed),Some(FeatureStatus::Failed(message)) if message.contains("positive"))
+        matches!(doc.status(failed),Some(FeatureStatus::Failed(message)) if message.contains("Rectangular bend relief needs a width and a depth above 0"))
     );
     flange["relief"]["width"] = json!(-1);
     doc.edit_feature(failed, &def(flange.clone())).unwrap();
     assert!(
-        matches!(doc.status(failed),Some(FeatureStatus::Failed(message)) if message.contains("positive"))
+        matches!(doc.status(failed),Some(FeatureStatus::Failed(message)) if message.contains("Rectangular bend relief needs a width and a depth above 0"))
     );
     // Any positive depth separates the material (mitcad#242: the imports'
     // rules use half a thickness); none is refused.
@@ -496,7 +496,7 @@ fn folded_endpoint_clearance_and_depth_are_explicit_parameters() {
     flange["relief"]["depth"] = json!(0);
     doc.edit_feature(failed, &def(flange.clone())).unwrap();
     assert!(
-        matches!(doc.status(failed),Some(FeatureStatus::Failed(message)) if message.contains("positive"))
+        matches!(doc.status(failed),Some(FeatureStatus::Failed(message)) if message.contains("Rectangular bend relief needs a width and a depth above 0"))
     );
     assert_eq!(state(&doc, body)["status"], "blocked");
     doc.set_suppressed(failed, true).unwrap();
@@ -558,7 +558,7 @@ fn saved_tear_bend_reliefs_load_and_edit_but_cannot_be_authored() {
         doc.add_feature(&def(legacy_rules.clone()), None)
             .unwrap_err()
             .to_string()
-            .contains("Tear is no longer available")
+            .contains("Tear slot is no longer available")
     );
     assert!(
         doc.edit_feature(rules_id, &def(legacy_rules.clone()))
@@ -584,6 +584,81 @@ fn saved_tear_bend_reliefs_load_and_edit_but_cannot_be_authored() {
     let mut corner_tear = rules();
     corner_tear["corner_relief"]["type"] = json!("tear");
     assert!(doc.add_feature(&def(corner_tear), None).is_ok());
+}
+
+/// A Tear bend relief (mitcad#4052, the type `slit`): new rules and
+/// features take it, its width and depth may be 0, the rules' corner relief
+/// may not be one, and Rectangular or Round without a size are refused in
+/// words that name the shape and Tear.
+#[test]
+fn tear_bend_reliefs_are_authored_and_sizeless_slots_refused_in_words() {
+    let (mut doc, rules_id, body, face) = fixture();
+    let sketch: FeatureUid = serde_json::from_value(face["profiles"][0]["sketch"].clone()).unwrap();
+
+    let mut tear_rules = rules();
+    tear_rules["bend_relief"] = json!({"type":"slit","width":0,"depth":0});
+    let added = doc.add_feature(&def(tear_rules.clone()), None).unwrap().uid;
+    assert_eq!(doc.status(added), Some(&FeatureStatus::Ok));
+    doc.edit_feature(rules_id, &def(tear_rules)).unwrap();
+    assert_eq!(doc.status(rules_id), Some(&FeatureStatus::Ok));
+    let legacy = |w: &String| w.contains("saved Tear");
+    assert!(!doc.warnings(rules_id).iter().any(legacy));
+
+    let mut flange = flange_definition(body, sketch);
+    flange["offsets"] = json!({"start":3,"end":4});
+    flange["relief"] = json!({"type":"slit","width":0,"depth":0});
+    let flange_id = doc.add_feature(&def(flange.clone()), None).unwrap().uid;
+    doc.set_suppressed(flange_id, true).unwrap();
+    assert!(!doc.warnings(flange_id).iter().any(legacy));
+
+    // Saved and opened again: the Tear stays a Tear.
+    let saved: Value = serde_json::from_str(&doc.to_json()).unwrap();
+    let stored = saved["features"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["type"] == "sheet_flange")
+        .unwrap();
+    assert_eq!(stored["relief"]["type"], json!("slit"));
+    let mut opened = Document::from_json(&saved.to_string(), MockKernel::default()).unwrap();
+    opened.recompute();
+    assert_eq!(opened.status(rules_id), Some(&FeatureStatus::Ok));
+
+    // The rules' corner relief is not a slit.
+    let mut corner_slit = rules();
+    corner_slit["corner_relief"]["type"] = json!("slit");
+    let refused = doc
+        .add_feature(&def(corner_slit), None)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        refused.contains("corner relief is Rectangular, Round or Tear"),
+        "{refused}"
+    );
+
+    // Rectangular and Round rules without a size: the shape needs a size,
+    // or Tear.
+    for (shape, words) in [
+        (
+            "rectangular",
+            "A Rectangular bend relief needs a width and a depth above 0",
+        ),
+        (
+            "round",
+            "A Round bend relief needs a width and a depth above 0",
+        ),
+    ] {
+        let mut sizeless = rules();
+        sizeless["bend_relief"] = json!({"type":shape,"width":0,"depth":0});
+        let refused = doc
+            .add_feature(&def(sizeless), None)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            refused.contains(words) && refused.contains("choose Tear"),
+            "{shape}: {refused}"
+        );
+    }
 }
 
 #[test]
@@ -642,7 +717,7 @@ fn interior_fold_checks_relief_before_any_geometry_and_tracks_line_dependencies(
         "stationary_side":"left","angle":std::f64::consts::FRAC_PI_2,"relief":{"type":"round","width":2,"depth":0}});
     let failed = doc.add_feature(&def(fold), None).unwrap().uid;
     assert!(
-        matches!(doc.status(failed),Some(FeatureStatus::Failed(message)) if message.contains("behind the tangent"))
+        matches!(doc.status(failed),Some(FeatureStatus::Failed(message)) if message.contains("Round bend relief needs a width and a depth above 0"))
     );
     assert_eq!(doc.kernel().calls.borrow().get("sheet_trim_domain"), None);
     assert!(
@@ -1045,6 +1120,43 @@ fn sheet_face_join_options_refuse_what_they_cannot_do_in_words() {
     assert!(message.contains("no straight edge on or near"), "{message}");
     // The failed face blocks the sheet after it; taken back, it is valid.
     assert_eq!(state(&doc, body)["status"], "blocked");
+    doc.undo();
+    assert_eq!(state(&doc, body)["status"], "valid");
+}
+
+#[test]
+fn sheet_face_bend_edges_refuse_a_part_of_the_face_away_from_the_sheet() {
+    // mitcad#3381: Bend Edges join each separate part of a face at an edge
+    // of the sheet, one bend per part; a part that meets no edge is
+    // refused in words, before anything is cut.
+    let (mut doc, rules_id, body, _) = fixture();
+    let upright = doc.add_sketch(SketchPlane::Xz).unwrap().uid;
+    // A tab on the sheet's edge y = 0 (x = 10..20, z = 0..20), and a part
+    // of the face well above the sheet (z = 55..60).
+    let tab = doc
+        .add_rectangle(upright, [10.0, -20.0], &num(10.0), &num(20.0))
+        .unwrap()
+        .region;
+    let apart = doc
+        .add_rectangle(upright, [30.0, -60.0], &num(5.0), &num(5.0))
+        .unwrap()
+        .region;
+    let face = doc
+        .add_feature(
+            &def(
+                json!({"type":"sheet_face","rules":rules_id,"body":body,"bend_edges":true,
+                "profiles":[{"sketch":upright,"region":tab},{"sketch":upright,"region":apart}]}),
+            ),
+            None,
+        )
+        .unwrap()
+        .uid;
+    let message = failure(&doc, face);
+    assert!(
+        message.contains("a part of the face meets no edge of the sheet"),
+        "{message}"
+    );
+    assert!(!message.contains(&body.to_string()), "{message}");
     doc.undo();
     assert_eq!(state(&doc, body)["status"], "valid");
 }

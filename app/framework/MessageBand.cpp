@@ -161,15 +161,29 @@ void MessageCenter::post(const QString& text, NoticeLevel level, const QString& 
     return;
   }
   qDebug().noquote() << QStringLiteral("Message band: %1 %2").arg(noticeLevelName(level), text);
-  if (m_log.add(text, level, feature, QDateTime::currentDateTime(), QString(), source, subject, places)) {
+  const bool full = m_log.add(text, level, feature, QDateTime::currentDateTime(), QString(), source, subject, places);
+  logEntryNumber();
+  if (full) {
     qDebug().noquote() << QStringLiteral("Message band full: %1 %2").arg(noticeLevelName(level), text);
     restartTimer();
   }
   emit changed();
 }
 
+void MessageCenter::logEntryNumber() const {
+  // The history entry's number (mitcad#4011): its row's tooltip names it,
+  // and this line has it with the message as it was shown, in the log
+  // among the lines of what led to it.
+  if (const MessageEntry* latest = m_log.latest()) {
+    qInfo().noquote() << QStringLiteral("Message log entry %1: %2 %3")
+                             .arg(latest->number)
+                             .arg(noticeLevelName(latest->level), latest->text);
+  }
+}
+
 void MessageCenter::postAction(const QString& text, NoticeLevel level, const QString& action,
-                               std::function<void()> run, const QString& source, const QString& tooltip) {
+                               std::function<void()> run, const QString& source, const QString& tooltip,
+                               MessageButton lead) {
   if (text.isEmpty() || action.isEmpty()) {
     post(text, level, QString(), source);
     return;
@@ -177,9 +191,15 @@ void MessageCenter::postAction(const QString& text, NoticeLevel level, const QSt
   m_actionText = text;
   m_actionTooltip = tooltip;
   m_actionRun = std::move(run);
+  m_lead = lead.label.isEmpty() || !lead.run ? MessageButton() : std::move(lead);
   qDebug().noquote() << QStringLiteral("Message band: %1 %2").arg(noticeLevelName(level), text);
+  if (!m_lead.label.isEmpty()) {
+    qDebug().noquote() << QStringLiteral("Message band action: %1").arg(m_lead.label);
+  }
   qDebug().noquote() << QStringLiteral("Message band action: %1").arg(action);
-  if (m_log.add(text, level, QString(), QDateTime::currentDateTime(), action, source)) {
+  const bool full = m_log.add(text, level, QString(), QDateTime::currentDateTime(), action, source);
+  logEntryNumber();
+  if (full) {
     qDebug().noquote() << QStringLiteral("Message band full: %1 %2").arg(noticeLevelName(level), text);
     restartTimer();
   }
@@ -195,14 +215,38 @@ void MessageCenter::runAction() {
   // The message goes to the stub first: what the button does may post the
   // next one.
   const std::function<void()> run = std::move(m_actionRun);
-  m_actionRun = nullptr;
-  m_actionText.clear();
+  clearActions();
   if (m_log.close()) {
     m_timer.stop();
     toStub("action");
     emit changed();
   }
   run();
+}
+
+void MessageCenter::runLeadAction() {
+  const MessageEntry* full = m_log.full();
+  if (full == nullptr || full->action.isEmpty() || full->text != m_actionText || m_lead.label.isEmpty() ||
+      !m_lead.run) {
+    return;
+  }
+  qDebug().noquote() << QStringLiteral("Message band action %1 pressed: %2").arg(m_lead.label, full->text);
+  // As the message's own button: the stub first, then what it does.
+  const std::function<void()> run = std::move(m_lead.run);
+  clearActions();
+  if (m_log.close()) {
+    m_timer.stop();
+    toStub("action");
+    emit changed();
+  }
+  run();
+}
+
+void MessageCenter::clearActions() {
+  m_actionRun = nullptr;
+  m_actionText.clear();
+  m_actionTooltip.clear();
+  m_lead = MessageButton();
 }
 
 void MessageCenter::close() {
@@ -246,10 +290,9 @@ void MessageCenter::closeSource(const QString& source) {
     qDebug().noquote() << QStringLiteral("Message band source closed: %1 %2 (%3)")
                               .arg(noticeLevelName(level), text, source);
     if (text == m_actionText) {
-      // Its button goes with it (mitcad#2090).
-      m_actionText.clear();
-      m_actionTooltip.clear();
-      m_actionRun = nullptr;
+      // Its button goes with it (mitcad#2090), its second one too
+      // (mitcad#3617).
+      clearActions();
     }
     m_timer.stop();
     toStub("cleared");
@@ -341,14 +384,23 @@ MessageBand::MessageBand(MessageCenter& center, QWidget* parent) : QWidget(paren
   m_action->setToolButtonStyle(Qt::ToolButtonTextOnly);
   m_action->setFocusPolicy(Qt::NoFocus);
   m_action->hide();
+  // Its second button, before it (mitcad#3617: the linked-source notice's
+  // Edit in Place), the same kind of button.
+  m_lead = new QToolButton;
+  m_lead->setObjectName(QStringLiteral("messageBandLeadAction"));
+  m_lead->setToolButtonStyle(Qt::ToolButtonTextOnly);
+  m_lead->setFocusPolicy(Qt::NoFocus);
+  m_lead->hide();
   row->addWidget(m_icon, 0, Qt::AlignVCenter);
   row->addWidget(m_text, 1);
+  row->addWidget(m_lead, 0, Qt::AlignVCenter);
   row->addWidget(m_action, 0, Qt::AlignVCenter);
   // In the middle of the row, as its icon, its text and its button are: a
   // message on one line or on two (mitcad#2182).
   row->addWidget(m_close, 0, Qt::AlignVCenter);
   connect(m_close, &QToolButton::clicked, this, [this] { m_center.close(); });
   connect(m_action, &QToolButton::clicked, this, [this] { m_center.runAction(); });
+  connect(m_lead, &QToolButton::clicked, this, [this] { m_center.runLeadAction(); });
 
   m_stub = new QToolButton;
   m_stub->setObjectName(QStringLiteral("messageStub"));
@@ -365,6 +417,7 @@ MessageBand::MessageBand(MessageCenter& center, QWidget* parent) : QWidget(paren
   // Where to click, logged again when the band moves (the UI tests).
   new PlaceWatcher(m_close, [this] { logPlaces(); });
   new PlaceWatcher(m_action, [this] { logPlaces(); });
+  new PlaceWatcher(m_lead, [this] { logPlaces(); });
   new PlaceWatcher(m_stub, [this] { logPlaces(); });
   new PlaceWatcher(m_text, [this] { logPlaces(); });
   // The pointer over the message paints its feature's notice places
@@ -468,6 +521,13 @@ void MessageBand::refresh() {
     m_action->setAccessibleName(entry.action);
     m_action->setToolTip(m_center.actionTooltip(entry.text));
     m_action->setVisible(!entry.action.isEmpty());
+    {
+      const QString lead = entry.action.isEmpty() ? QString() : m_center.leadAction(entry.text);
+      m_lead->setText(lead);
+      m_lead->setAccessibleName(lead);
+      m_lead->setToolTip(m_center.leadTooltip(entry.text));
+      m_lead->setVisible(!lead.isEmpty());
+    }
     m_stub->hide();
     m_fullRow->show();
     setProperty("state", QStringLiteral("full"));
@@ -512,6 +572,9 @@ void MessageBand::fitText() {
     }
     if (!full->action.isEmpty()) {
       room -= m_action->sizeHint().width() + 8;
+    }
+    if (!m_lead->text().isEmpty() && !m_lead->isHidden()) {
+      room -= m_lead->sizeHint().width() + 8; // mitcad#3617
     }
     m_text->setText(fitLines(oneLine(noticeLevelText(full->level, full->text)), m_text->font(), room, 2));
   } else if (const MessageEntry* latest = log.stub()) {
@@ -560,6 +623,16 @@ void MessageBand::logPlaces() {
     m_loggedActionPlace = action;
     if (!action.isEmpty()) {
       qDebug().noquote() << action;
+    }
+  }
+  // And its second button's (mitcad#3617), logged the same way.
+  const QString lead =
+      m_lead->isVisible() ? QStringLiteral("Message band action %1 at %2").arg(m_lead->text(), placeText(m_lead))
+                          : QString();
+  if (lead != m_loggedLeadPlace) {
+    m_loggedLeadPlace = lead;
+    if (!lead.isEmpty()) {
+      qDebug().noquote() << lead;
     }
   }
 }
@@ -669,6 +742,10 @@ void MessageHistory::fill() {
     if (!entry.feature.isEmpty()) {
       tip += QLatin1Char('\n') + tr("Click to select the feature.");
       row->setCursor(Qt::PointingHandCursor);
+    }
+    // Where the log has it (mitcad#4011): its line "Message log entry <n>".
+    if (entry.number > 0) {
+      tip += QLatin1Char('\n') + tr("Log entry %1").arg(entry.number);
     }
     row->setToolTip(tip);
     if (isProblem(entry.level)) {

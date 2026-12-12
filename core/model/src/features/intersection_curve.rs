@@ -25,7 +25,12 @@
 //! Since mitcad#1777 either input may instead be faces, surface bodies or
 //! solid bodies ([`CurveSide::Geometry`]): both sides then meet as they are,
 //! the kernel's section of the shapes ([`Kernel::shape_section`]), and the
-//! curve runs from its end nearer to the component's origin.
+//! curve runs from its end nearer to the component's origin. Since
+//! mitcad#3532 an input of faces and bodies may instead be one origin or
+//! construction plane (or a fixed plane): the curve is then where the
+//! plane cuts the other input's faces and bodies ([`Kernel::section_curves`],
+//! as a sketch's Intersect takes the section into a sketch), a standalone
+//! section curve that follows the plane and the bodies.
 
 use std::marker::PhantomData;
 
@@ -34,16 +39,16 @@ use serde_json::Value;
 
 use super::geom_ref::{GeomRef, Resolver, Want};
 use super::mapping::map_params;
-use super::path::{SketchCurves, chain};
+use super::path::{SketchCurves, chain_within};
 use super::{CheckContext, EvalContext, Evaluate, FeatureInfo, FeatureOutput, References};
-use crate::datum::{PathParameter, PathPoint, Vec3};
+use crate::datum::{OriginDatum, PathParameter, PathPoint, Vec3};
 use crate::ids::{BodyUid, FeatureUid};
 use crate::kernel::{Curve3, Kernel, SectionPart};
 use crate::parameters::ParamId;
 use crate::sweeps::PathCurve;
 use crate::topo::FaceName;
 use mitcad_model_base::curves::{
-    bspline_point, conic_point, curve_ends, helix_point, reversed_path, tolerance,
+    bspline_point, conic_point, curve_ends, helix_point, join_tolerance, reversed_path,
 };
 use mitcad_vec3::{add, cross, distance, dot, norm, scale, sub, unit};
 
@@ -145,6 +150,15 @@ impl CurveSide {
                 if geometry.is_empty() {
                     return Err("no faces or bodies are picked".to_owned());
                 }
+                // An origin or construction plane, alone (mitcad#3532).
+                if let Some(plane) = geometry.iter().find(|item| is_plane(item)) {
+                    if geometry.len() > 1 {
+                        return Err("a plane cuts the other input alone: pick the plane by \
+                                    itself, without faces or bodies beside it"
+                            .to_owned());
+                    }
+                    return plane.check(ctx, Want::Plane);
+                }
                 for (i, item) in geometry.iter().enumerate() {
                     if geometry[..i].contains(item) {
                         return Err("a face or a body is picked more than once".to_owned());
@@ -153,14 +167,25 @@ impl CurveSide {
                         GeomRef::Face { .. } => item.check(ctx, Want::Face)?,
                         GeomRef::Body(body) => ctx.body(*body)?,
                         _ => {
-                            return Err(
-                                item.error(|what| format!("{what} is neither a face nor a body"))
-                            );
+                            return Err(item.error(|what| {
+                                format!("{what} is neither a face, a body nor a plane")
+                            }));
                         }
                     }
                 }
                 Ok(())
             }
+        }
+    }
+
+    /// The origin or construction plane this input is (mitcad#3532), if
+    /// it is one.
+    fn plane(&self) -> Option<&GeomRef> {
+        match self {
+            Self::Geometry { geometry } if geometry.len() == 1 && is_plane(&geometry[0]) => {
+                geometry.first()
+            }
+            _ => None,
         }
     }
 
@@ -202,6 +227,19 @@ impl CurveSide {
         }
         Ok(parts)
     }
+}
+
+/// Whether a reference may be an origin or construction plane, or a fixed
+/// plane (mitcad#3532): what an input of faces and bodies may hold alone,
+/// cutting the other input. A construction feature that is no plane is
+/// refused by its check.
+fn is_plane(item: &GeomRef) -> bool {
+    matches!(
+        item,
+        GeomRef::Origin(OriginDatum::Xy | OriginDatum::Xz | OriginDatum::Yz)
+            | GeomRef::Datum(_)
+            | GeomRef::FixedPlane { .. }
+    )
 }
 
 impl<P> IntersectionCurveDef<P> {
@@ -265,6 +303,13 @@ impl FeatureInfo for IntersectionCurveDef {
                  sketches, or both faces or bodies"
                     .to_owned(),
             ),
+            // A plane cuts faces and bodies (mitcad#3532); two planes meet
+            // in a straight line, which a construction axis gives.
+            _ if self.first.plane().is_some() && self.second.plane().is_some() => Err(
+                "both inputs are planes, which meet in a straight line: cut faces or bodies \
+                 with the plane, or make a construction axis where two planes meet"
+                    .to_owned(),
+            ),
             _ => Ok(()),
         }
     }
@@ -278,6 +323,12 @@ impl IntersectionCurveDef {
         &self,
         ctx: &mut EvalContext<'_, K>,
     ) -> Result<FeatureOutput<K::Shape>, String> {
+        // A plane's section of the other side (mitcad#3532).
+        match (self.first.plane(), self.second.plane()) {
+            (Some(plane), None) => return self.section(ctx, plane, &self.second),
+            (None, Some(plane)) => return self.section(ctx, plane, &self.first),
+            _ => {}
+        }
         let first = self.first.parts(ctx)?;
         let second = self.second.parts(ctx)?;
         let first_parts: Vec<SectionPart<'_, K::Shape>> = first
@@ -302,6 +353,54 @@ impl IntersectionCurveDef {
             .collect();
         if pieces.is_empty() {
             return Err("the faces or bodies do not meet: they have no curve in common".to_owned());
+        }
+        Ok(named_curve(ctx.uid, joined_curve(pieces, [0.0; 3])?))
+    }
+
+    /// Where an origin or construction plane cuts the faces and bodies of
+    /// the other input (mitcad#3532): the kernel's section of each body by
+    /// the plane ([`Kernel::section_curves`], as a sketch's Intersect takes
+    /// it), of the picked faces only where faces are picked, joined into
+    /// one curve from its end nearer to the origin. The curve follows the
+    /// plane and the bodies.
+    fn section<K: Kernel>(
+        &self,
+        ctx: &mut EvalContext<'_, K>,
+        plane: &GeomRef,
+        cut: &CurveSide,
+    ) -> Result<FeatureOutput<K::Shape>, String> {
+        let plane = ctx.plane(plane)?;
+        let parts = cut.parts(ctx)?;
+        let mut pieces: Vec<PathCurve> = Vec::new();
+        for (shape, faces) in &parts {
+            let sections = if faces.is_empty() {
+                ctx.kernel.section_curves(shape, None, &plane)
+            } else {
+                let mut all = Vec::new();
+                for face in faces {
+                    match ctx.kernel.section_curves(shape, Some(face), &plane) {
+                        Ok(found) => all.extend(found),
+                        Err(e) => return Err(format!("intersection curve: {e}")),
+                    }
+                }
+                Ok(all)
+            }
+            .map_err(|e| format!("intersection curve: {e}"))?;
+            pieces.extend(
+                sections
+                    .into_iter()
+                    .filter(|section| !matches!(section.curve, Curve3::Point(_)))
+                    .map(|section| PathCurve {
+                        name: String::new(),
+                        curve: section.curve,
+                    }),
+            );
+        }
+        if pieces.is_empty() {
+            return Err(
+                "the plane does not cut the faces or bodies: they have no curve in common"
+                    .to_owned(),
+            );
         }
         Ok(named_curve(ctx.uid, joined_curve(pieces, [0.0; 3])?))
     }
@@ -333,8 +432,13 @@ impl<K: Kernel> Evaluate<K> for IntersectionCurveDef {
         };
         let (first_frame, first) = first_curves.curves(ctx)?;
         let (second_frame, second) = second_curves.curves(ctx)?;
-        let first = chain(first).map_err(|e| format!("the first curves: {e}"))?;
-        let second = chain(second).map_err(|e| format!("the second curves: {e}"))?;
+        // Joined by the size of the curves, wherever they lie (mitcad#3555),
+        // as a path feature's are (mitcad#3563, mitcad#3581).
+        let (near_first, near_second) = (join_tolerance(&first), join_tolerance(&second));
+        let first =
+            chain_within(first, near_first).map_err(|e| format!("the first curves: {e}"))?;
+        let second =
+            chain_within(second, near_second).map_err(|e| format!("the second curves: {e}"))?;
         let (n1, n2) = (first_frame.normal(), second_frame.normal());
         if norm(cross(n1, n2)) <= PARALLEL {
             return Err(format!(
@@ -367,7 +471,11 @@ impl<K: Kernel> Evaluate<K> for IntersectionCurveDef {
 /// along it, from the end nearer to `start` (a closed curve as it comes).
 /// Points (where the surfaces only touch) are left out. The error says why
 /// they are not one curve: there are none, they branch (where), or they
-/// come in stretches apart (each from where to where).
+/// come in stretches apart (each from where to where). Ends join within
+/// [`join_tolerance`], as a path feature's pieces do (mitcad#3581): by the
+/// size of the pieces wherever they lie (mitcad#3555), and within 10 m of
+/// the origin never less than 1e-6 of the largest coordinate (the share a
+/// path feature keeps for imported edges, mitcad#3563).
 pub(crate) fn joined_curve(pieces: Vec<PathCurve>, start: Vec3) -> Result<Vec<PathCurve>, String> {
     let pieces: Vec<PathCurve> = pieces
         .into_iter()
@@ -383,7 +491,7 @@ pub(crate) fn joined_curve(pieces: Vec<PathCurve>, start: Vec3) -> Result<Vec<Pa
     if pieces.len() == 1 {
         return Ok(oriented(pieces, start));
     }
-    let tolerance = tolerance(&pieces);
+    let tolerance = join_tolerance(&pieces);
     let mut nodes: Vec<Vec3> = Vec::new();
     let mut node_of = |p: Vec3| -> usize {
         if let Some(i) = nodes.iter().position(|q| distance(*q, p) <= tolerance) {
@@ -457,7 +565,7 @@ pub(crate) fn joined_curve(pieces: Vec<PathCurve>, start: Vec3) -> Result<Vec<Pa
             stretches.join("; ")
         ));
     }
-    Ok(oriented(chain(pieces)?, start))
+    Ok(oriented(chain_within(pieces, tolerance)?, start))
 }
 
 /// The curve run from its end nearer to `start`.
@@ -1083,7 +1191,7 @@ impl CurveChain {
             (Some(first), _) if curve_ends(&first.curve).is_none() => true,
             (Some(first), Some(last)) => {
                 match (curve_ends(&first.curve), curve_ends(&last.curve)) {
-                    (Some((a, _)), Some((_, b))) => distance(a, b) <= tolerance(curve),
+                    (Some((a, _)), Some((_, b))) => distance(a, b) <= join_tolerance(curve),
                     _ => false,
                 }
             }
@@ -1172,7 +1280,7 @@ pub(crate) fn curve_plane(
     let Some(&start) = points.first() else {
         return Err("the curve has no points".to_owned());
     };
-    let tolerance = tolerance(curve);
+    let tolerance = join_tolerance(curve);
     let farthest = |from: &dyn Fn(Vec3) -> f64| {
         points
             .iter()
@@ -1262,6 +1370,88 @@ mod tests {
             "starts at the end nearer to the start given"
         );
         assert_eq!(curve_ends(&curve[2].curve).unwrap().1, [0.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn pieces_far_from_the_origin_join_by_their_size() {
+        // Three 10 mm pieces at the origin and 215 km from it (mitcad#3555):
+        // one curve of three, its ends 10 mm apart, so not closed. A share
+        // of the distance from the origin (215 mm there) joined all four
+        // ends into one and called it a branch.
+        for x0 in [0.0, -215_000_000.0] {
+            let pieces = vec![
+                line([x0 + 10.0, 5.0, 0.0], [x0 + 10.0, -5.0, 0.0]),
+                line([x0, -5.0, 0.0], [x0, 5.0, 0.0]),
+                line([x0, 5.0, 0.0], [x0 + 10.0, 5.0, 0.0]),
+            ];
+            let curve = joined_curve(pieces, [x0, -6.0, 0.0]).unwrap();
+            assert_eq!(curve.len(), 3, "at {x0}");
+            assert_eq!(
+                curve_ends(&curve[0].curve).unwrap().0,
+                [x0, -5.0, 0.0],
+                "at {x0}"
+            );
+            assert_eq!(
+                curve_ends(&curve[2].curve).unwrap().1,
+                [x0 + 10.0, -5.0, 0.0],
+                "at {x0}"
+            );
+            assert!(!CurveChain::new(&curve).unwrap().closed, "at {x0}");
+        }
+    }
+
+    #[test]
+    fn pieces_join_as_a_path_features_do() {
+        // mitcad#3581: `curves::join_tolerance`, as Sweep, Pipe and the other
+        // path features join (mitcad#3563). 200 km from the origin a square
+        // of four 10 mm pieces is one closed curve, and pieces 0.05 mm apart
+        // stay apart there (0.01 mm at most joins).
+        let x0 = -200_000_000.0;
+        let corners = [
+            [x0, 0.0, 0.0],
+            [x0 + 10.0, 0.0, 0.0],
+            [x0 + 10.0, 10.0, 0.0],
+            [x0, 10.0, 0.0],
+        ];
+        let mut square: Vec<PathCurve> = (0..4)
+            .map(|i| line(corners[i], corners[(i + 1) % 4]))
+            .collect();
+        square.swap(0, 2);
+        let curve = joined_curve(square, [x0, 0.0, 0.0]).unwrap();
+        assert_eq!(curve.len(), 4);
+        assert!(CurveChain::new(&curve).unwrap().closed);
+        let apart = vec![
+            line([x0, 0.0, 0.0], [x0 + 10.0, 0.0, 0.0]),
+            line([x0 + 10.05, 0.0, 0.0], [x0 + 20.0, 0.0, 0.0]),
+        ];
+        let error = joined_curve(apart, [x0, 0.0, 0.0]).unwrap_err();
+        assert!(error.contains("2 separate stretches"), "{error}");
+        // 5 m from the origin, 1 mm pieces whose ends miss by 2 µm (as
+        // imported edges may) still make one curve, and a square of them
+        // that misses its start by 2 µm is closed: within 10 m of the
+        // origin ends join within 1e-6 of the largest coordinate, as a path
+        // feature's do. By their size alone (about 1.5 nm) they came in
+        // three stretches.
+        let x0 = 5000.0;
+        let gap = 0.002;
+        let pieces = vec![
+            line([x0 + 1.0, gap, 0.0], [x0 + 1.0, 1.0, 0.0]),
+            line([x0, 0.0, 0.0], [x0 + 1.0, 0.0, 0.0]),
+            line([x0 + 1.0, 1.0 + gap, 0.0], [x0, 1.0 + gap, 0.0]),
+        ];
+        let curve = joined_curve(pieces, [x0, -1.0, 0.0]).unwrap();
+        assert_eq!(curve.len(), 3);
+        assert_eq!(curve_ends(&curve[0].curve).unwrap().0, [x0, 0.0, 0.0]);
+        assert!(!CurveChain::new(&curve).unwrap().closed);
+        let ring = vec![
+            line([x0, 0.0, 0.0], [x0 + 1.0, 0.0, 0.0]),
+            line([x0 + 1.0, 0.0, 0.0], [x0 + 1.0, 1.0, 0.0]),
+            line([x0 + 1.0, 1.0, 0.0], [x0, 1.0, 0.0]),
+            line([x0, 1.0, 0.0], [x0, gap, 0.0]),
+        ];
+        let curve = joined_curve(ring, [x0, 0.0, 0.0]).unwrap();
+        assert_eq!(curve.len(), 4);
+        assert!(CurveChain::new(&curve).unwrap().closed);
     }
 
     #[test]

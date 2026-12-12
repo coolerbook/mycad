@@ -353,6 +353,12 @@ const DECODER_ONLY: &[&str] = &[
     ".timeline.items[].detail.itemToRemove",
     // The deleted plane's geometry (see IGNORED).
     ".timeline.items[].detail.referencePlane.geometry",
+    // The face a sketch is drawn on, by its names and as the history has it
+    // (mitcad#4081); the reference decoder named it a face without them.
+    ".timeline.items[].detail.referencePlane.objectType",
+    ".timeline.items[].detail.referencePlane._f3d",
+    ".timeline.items[].detail.referencePlane.point_on_face",
+    ".timeline.items[].detail.referencePlane.normal_at_point",
     ".timeline.items[].detail.referencePlane.name",
     ".timeline.items[].detail.referencePlane.origin",
     ".timeline.items[].detail.referencePlane.timeline_index",
@@ -619,6 +625,22 @@ const DECODER_ONLY: &[&str] = &[
     ".timeline.items[].detail.mirrorPlane",
     ".timeline.items[].detail.mirroredOccurrences",
     ".timeline.items[].detail.createdComponent",
+    // The light bulb of each component's Sketches folder (mitcad#2966),
+    // checked against the API reference dumps instead
+    // (core/import/docs/f3d-appearances.md, *Sketches folders*).
+    ".components[].isSketchFolderLightBulbOn",
+    ".components[].isBodiesFolderLightBulbOn",
+    ".components[].isConstructionFolderLightBulbOn",
+    // The paths a design hides inside components of other documents
+    // (mitcad#2966), which the reference decoder did not read.
+    ".occurrences[]._f3d.hidden_inside",
+    ".occurrences[].children[]._f3d.hidden_inside",
+    ".occurrences[].children[].children[]._f3d.hidden_inside",
+    // Each item's operations from its component's operation table and the
+    // side face names of extrusions and revolutions (mitcad#3998), which the
+    // reference decoder did not read.
+    ".timeline.items[]._f3d.ops",
+    ".timeline.items[].detail._f3d_side_faces",
 ];
 
 /// Fields this decoder fills where the reference decoder has an empty

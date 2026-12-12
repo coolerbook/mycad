@@ -80,6 +80,8 @@ pub use urdf::{UrdfExported, UrdfOptions, UrdfPlan};
 // and face appearances written as the faces' colours (mitcad#2313).
 mod face_colors;
 pub(crate) use face_colors::{color_key, imported_color_look};
+// A sketch's curves in an IGES file as wire geometry (mitcad#3540).
+mod sketch_iges;
 
 // The data the kernel reads and writes, below the model (mitcad#777).
 pub use mitcad_model_base::exchange::{
@@ -114,11 +116,13 @@ pub struct ExportPlacement {
     /// 3MF and STL: the bodies on the print bed by their print bed faces
     /// (mitcad#731, `bed.rs`).
     pub on_bed: bool,
-    /// 3MF (mitcad#856): per body, the occurrences (paths from the root)
-    /// whose placements are written, all of them for an empty list; a body
-    /// not listed writes its placements as the design shows them. On the
-    /// print bed, two or more placements picked of bodies with usable
-    /// print bed faces are each an object of its own (`bed.rs`).
+    /// Per body, the occurrences (paths from the root) whose placements
+    /// are written, all of them for an empty list; a body not listed writes
+    /// its placements as the design shows them. Every format in the
+    /// design's coordinates (3MF since mitcad#856, the others since
+    /// mitcad#4107: Export… of the occurrences picked). On the print bed
+    /// in 3MF, two or more placements picked of bodies with usable print
+    /// bed faces are each an object of its own (`bed.rs`).
     pub occurrences: BTreeMap<BodyUid, Vec<Vec<OccurrenceUid>>>,
     /// 3MF on the print bed (mitcad#856): occurrences sent whole, the
     /// placements in each one object, as they are assembled.
@@ -415,6 +419,7 @@ impl<K: Kernel> Document<K> {
                 material: None,
                 appearance: None,
                 face_appearances: BTreeMap::new(),
+                source: None,
             });
         }
         Ok(out)
@@ -442,6 +447,18 @@ impl<K: Kernel> Document<K> {
         features: Vec<BaseInput<K::Shape>>,
     ) -> Result<Vec<Imported>, ModelError> {
         self.add_base_features_with(label, features, false)
+    }
+
+    /// [`Document::add_base_features`] with each new body's colour and its
+    /// faces' colours (`face_colors`) as their appearances, as the STEP
+    /// import gives them (mitcad#2423): for importers outside the model
+    /// that read colours (the `.sldprt` import, mitcad#2929).
+    pub fn add_colored_base_features(
+        &mut self,
+        label: &str,
+        features: Vec<BaseInput<K::Shape>>,
+    ) -> Result<Vec<Imported>, ModelError> {
+        self.add_base_features_with(label, features, true)
     }
 
     /// [`Document::add_base_features`]; with `color_looks` (a STEP, IGES,
@@ -706,7 +723,8 @@ impl<K: Kernel> Document<K> {
 
     /// Writes bodies at the marker to a file; all bodies when `bodies` is
     /// empty (the visible ones with `placement.visible`). Bodies keep their display names, and `colors` or else the
-    /// colours of imported bodies. Mesh bodies go only to STL, OBJ, BRep,
+    /// colours of imported bodies; in STEP, IGES and OBJ files `colors` or
+    /// else their looks ([`Document::export_look_color`], mitcad#3677). Mesh bodies go only to STL, OBJ, BRep,
     /// 3MF and USDZ files. Every format has the bodies where the design
     /// shows them (mitcad#17, mitcad#19), unless `placement` asks for the components'
     /// coordinates; with an occurrence, only its placements (all bodies:
@@ -818,18 +836,15 @@ impl<K: Kernel> Document<K> {
                 "a print bed face chosen, and the plan, are for the bodies put on the print bed (on_bed)",
             ));
         }
-        // The occurrences picked, the occurrences sent whole (mitcad#856).
-        if !placement.occurrences.is_empty() || !placement.whole.is_empty() {
-            if format != ExportFormat::ThreeMf {
-                return Err(invalid(
-                    "only 3MF files take the occurrences to write and those sent whole",
-                ));
-            }
-            if !design {
-                return Err(invalid(
-                    "the occurrences to write are in the design's coordinates",
-                ));
-            }
+        // The occurrences picked (mitcad#856; every format since
+        // mitcad#4107), the occurrences sent whole (3MF, mitcad#856).
+        if !placement.whole.is_empty() && format != ExportFormat::ThreeMf {
+            return Err(invalid("only 3MF files take the occurrences sent whole"));
+        }
+        if (!placement.occurrences.is_empty() || !placement.whole.is_empty()) && !design {
+            return Err(invalid(
+                "the occurrences to write are in the design's coordinates",
+            ));
         }
         if placement.whole.iter().any(Vec::is_empty) {
             return Err(invalid(
@@ -942,6 +957,24 @@ impl<K: Kernel> Document<K> {
                 .get(&uid)
                 .copied()
                 .or_else(|| self.imported_color(uid))
+        };
+        // STEP, IGES and OBJ files (mitcad#3677): every body in a colour,
+        // the command's, else its look as the view shows it
+        // ([`Document::export_look_color`]); the other formats as `color`.
+        let look_color = |uid: BodyUid| {
+            if matches!(
+                format,
+                ExportFormat::Step | ExportFormat::Iges | ExportFormat::Obj
+            ) {
+                Some(
+                    colors
+                        .get(&uid)
+                        .copied()
+                        .unwrap_or_else(|| self.export_look_color(uid)),
+                )
+            } else {
+                color(uid)
+            }
         };
         // A body's placements: by the occurrences picked (mitcad#856), else
         // by the shown occurrences of its component, by all of them when
@@ -1126,16 +1159,27 @@ impl<K: Kernel> Document<K> {
                 &placed,
                 &tolerance,
                 options,
-                color,
+                look_color,
                 on_bed.as_mut(),
             )?;
             self.report_bed(&mut exported, on_bed);
             return Ok(exported);
         }
         if format == ExportFormat::Usdz {
-            // The placements with their occurrence paths (mitcad#123).
-            let inside: Vec<InstanceView> =
-                instances.iter().filter(|i| inside(i)).cloned().collect();
+            // The placements with their occurrence paths (mitcad#123): of a
+            // body with occurrences picked, those alone (mitcad#4107).
+            let inside: Vec<InstanceView> = instances
+                .iter()
+                .filter(|i| {
+                    inside(i)
+                        && placement
+                            .occurrences
+                            .get(&i.body)
+                            .filter(|p| !p.is_empty())
+                            .is_none_or(|paths| paths.contains(&i.path))
+                })
+                .cloned()
+                .collect();
             return self.export_usdz(
                 path,
                 &chosen,
@@ -1156,11 +1200,15 @@ impl<K: Kernel> Document<K> {
             .map(|b| if design { placed_at(b.uid) } else { Vec::new() })
             .collect();
         // STEP and IGES write the faces' appearances as their colours
-        // (mitcad#2313).
+        // (mitcad#2313), OBJ as the faces' materials (mitcad#3837: Print
+        // Regions' colours).
         let face_colors: Vec<Vec<FaceColor>> = chosen
             .iter()
             .map(|b| {
-                if matches!(format, ExportFormat::Step | ExportFormat::Iges) {
+                if matches!(
+                    format,
+                    ExportFormat::Step | ExportFormat::Iges | ExportFormat::Obj
+                ) {
                     self.face_colors(b.uid)
                 } else {
                     Vec::new()
@@ -1183,7 +1231,8 @@ impl<K: Kernel> Document<K> {
             }
             out.push(ExportBody {
                 name: &body.name,
-                color: color(body.uid),
+                // The STEP tree's parts too (`write_step_tree`).
+                color: look_color(body.uid),
                 shape: body.shape,
                 placements,
                 face_colors,
@@ -1469,13 +1518,11 @@ impl<K: Kernel> Document<K> {
         on_bed: Option<&mut OnBed>,
     ) -> Result<Exported, ModelError> {
         let mut meshes = Vec::with_capacity(chosen.len());
+        let mut colored = Vec::with_capacity(chosen.len());
         for body in chosen {
-            let mesh = self.export_mesh(body, tolerance)?;
-            let shape = self
-                .kernel()
-                .triangle_body(&mesh.vertices, &mesh.triangles)
-                .map_err(|e| invalid(format!("{}: {e}", body.name)))?;
+            let (mesh, shape, faces) = self.obj_mesh_body(body, tolerance, color(body.uid))?;
             meshes.push((mesh, shape));
+            colored.push(faces);
         }
         let mut placed = placed.to_vec();
         // On the print bed (mitcad#731): every placement moved alike, as
@@ -1515,13 +1562,14 @@ impl<K: Kernel> Document<K> {
             .iter()
             .zip(&meshes)
             .zip(&placed)
-            .map(|((body, (_, shape)), placements)| ExportBody {
+            .zip(&colored)
+            .map(|(((body, (_, shape)), placements), faces)| ExportBody {
                 name: &body.name,
                 color: color(body.uid),
                 shape,
                 placements,
-                // Meshes: the body's colour only.
-                face_colors: &[],
+                // The faces' own colours as materials (mitcad#3837).
+                face_colors: faces,
             })
             .collect();
         self.kernel()
@@ -1531,6 +1579,76 @@ impl<K: Kernel> Document<K> {
             bodies: chosen.iter().map(|b| b.uid).collect(),
             ..Exported::default()
         })
+    }
+
+    /// A body's mesh for an OBJ file made a mesh body: one face, or, where
+    /// faces have appearances of their own whose display colours are not
+    /// the body's `color` (Print Regions' colours, mitcad#3837), a face for
+    /// the body's colour and one for each such colour, written as the
+    /// faces' materials; with those faces' colours (by their index).
+    fn obj_mesh_body(
+        &self,
+        body: &BodyView<'_, K::Shape>,
+        tolerance: &MeshTolerance,
+        color: Option<[f64; 3]>,
+    ) -> Result<(TriangleMesh, K::Shape, Vec<FaceColor>), ModelError> {
+        let failed = |e: crate::kernel::KernelError| invalid(format!("{}: {e}", body.name));
+        let key = |c: [f64; 3]| c.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8);
+        let own = color.map(key);
+        let by_face: BTreeMap<usize, [f64; 3]> = self
+            .face_colors(body.uid)
+            .into_iter()
+            .filter(|f| Some(key(f.color)) != own)
+            .map(|f| (f.face, f.color))
+            .collect();
+        if by_face.is_empty() {
+            let mesh = self.export_mesh(body, tolerance)?;
+            let shape = self
+                .kernel()
+                .triangle_body(&mesh.vertices, &mesh.triangles)
+                .map_err(failed)?;
+            return Ok((mesh, shape, Vec::new()));
+        }
+        let (mesh, faces) = self.export_mesh_with_faces(body, tolerance, true)?;
+        // The triangles by colour, the body's first.
+        type Group = (Option<[f64; 3]>, Vec<[u32; 3]>);
+        let mut groups: BTreeMap<Option<[u8; 3]>, Group> = BTreeMap::new();
+        for (triangle, face) in mesh.triangles.iter().zip(&faces) {
+            let face_color = by_face.get(&(*face as usize)).copied();
+            groups
+                .entry(face_color.map(key))
+                .or_insert_with(|| (face_color, Vec::new()))
+                .1
+                .push(*triangle);
+        }
+        let mut shapes = Vec::with_capacity(groups.len());
+        let mut colors = Vec::new();
+        for (face, (face_color, triangles)) in groups.into_values().enumerate() {
+            let part = crate::mesh_tools::submesh(
+                &TriangleMesh {
+                    vertices: mesh.vertices.clone(),
+                    triangles,
+                },
+                |_| true,
+            );
+            shapes.push(
+                self.kernel()
+                    .triangle_body(&part.vertices, &part.triangles)
+                    .map_err(failed)?,
+            );
+            if let Some(face_color) = face_color {
+                colors.push(FaceColor {
+                    face,
+                    color: face_color,
+                });
+            }
+        }
+        let shape = if shapes.len() == 1 {
+            shapes.pop().expect("one face")
+        } else {
+            self.kernel().compound(&shapes).map_err(failed)?
+        };
+        Ok((mesh, shape, colors))
     }
 
     /// A 3MF file of the bodies (mitcad#13): each body's triangle mesh a
@@ -2124,6 +2242,22 @@ impl<K: Kernel> Document<K> {
         Ok(exported)
     }
 
+    /// A body's colour in a STEP, IGES or OBJ file without one given
+    /// (mitcad#3677), its look as the view shows it: its appearance's
+    /// display colour (its own, else that of the body it was made from),
+    /// else the colour its import gave it, else the look of a body without
+    /// an appearance ([`Appearance::default`]), so that no body is written
+    /// without a colour and left to the reading program's default.
+    ///
+    /// [`Appearance::default`]: crate::appearance::Appearance::default
+    pub fn export_look_color(&self, body: BodyUid) -> [f64; 3] {
+        self.body_appearance(body)
+            .and_then(|id| self.appearance(id))
+            .map(|a| a.display_color())
+            .or_else(|| self.imported_color(body))
+            .unwrap_or_else(|| crate::appearance::Appearance::default().display_color())
+    }
+
     /// The colour a base feature gave a new body.
     pub(crate) fn imported_color(&self, body: BodyUid) -> Option<[f64; 3]> {
         match &self.feature(body.feature)?.def {
@@ -2178,28 +2312,16 @@ impl<K: Kernel> Document<K> {
         // Every curve of the sketch once, in its solved geometry; the lines
         // that stand for the sketch's axes (mitcad#500) are not drawn.
         // Construction curves and center lines, which are not cut, only
-        // when asked for, on their own layer (mitcad#1445).
-        let curves: Vec<(&str, String, SegmentGeometry)> = def
-            .entities
-            .iter()
-            .filter(|e| e.axis.is_none())
-            .filter_map(|e| {
-                let curve = output.solved.curves.get(&e.id)?;
-                let helper = e.construction
-                    || matches!(
-                        e.kind,
-                        crate::sketch::EntityKind::Line {
-                            centerline: true,
-                            ..
-                        }
-                    );
-                if helper && !construction {
-                    return None;
-                }
-                let layer = if helper { "construction" } else { "0" };
-                Some((layer, e.as_ref().to_string(), curve.whole()))
-            })
-            .collect();
+        // when asked for, on their own layer (mitcad#1445). The same curves
+        // as the IGES export's (mitcad#3540, `sketch_iges`).
+        let curves: Vec<(&str, String, SegmentGeometry)> =
+            sketch_iges::export_curves(def, output, construction)
+                .into_iter()
+                .map(|c| {
+                    let layer = if c.helper { "construction" } else { "0" };
+                    (layer, c.name, c.curve.whole())
+                })
+                .collect();
         // Texts and QR codes as their outlines (mitcad#2163): each piece a
         // line or a spline on the layer 0, as Explode Text makes them.
         let mut curves = curves;

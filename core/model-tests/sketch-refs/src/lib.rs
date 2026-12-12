@@ -86,3 +86,16 @@ mod text_strokes_3465_tests;
 // Project far from the sketch's origin: a bore's rectangle, edges picked
 // one at a time, a repeat and a linked outline as near it (mitcad#3422).
 mod far_projection_3422_tests;
+// The other paths that share Project's tolerance, far from the sketch's
+// origin and near it: Intersection Curves, Intersect, the automatic face
+// outline, Project Again, snaps' and dimensions' body references and an
+// earlier sketch's curves (mitcad#3555).
+mod far_projection_paths_3555_tests;
+// A drawn line held by a Coincident at a linked projection's end offsets
+// with the projected curve as one chain (mitcad#3832, GitHub
+// mitcad/Mitcad#1336).
+mod offset_coincident_3832_tests;
+// A circle tangent inside an ellipse off its axes: two profiles that
+// extrude each by itself and keep their references when reopened
+// (mitcad#3744).
+mod ellipse_contact_profiles_3744_tests;

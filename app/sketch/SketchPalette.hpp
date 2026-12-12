@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#include <functional>
+
 #include <QHash>
 #include <QPointer>
 #include <QStringList>
 #include <QWidget>
+
+#include "../framework/Selection.hpp"
 
 class QAbstractButton;
 class QCheckBox;
@@ -23,6 +27,7 @@ struct CommandDef;
 
 namespace sketch {
 
+class CurvatureCombFields;
 class PaletteWarnings;
 class SketchController;
 
@@ -79,6 +84,11 @@ public:
   // The command a family button shows and starts ("Lines" ->
   // "sketch.line_midpoint"), "" without that family's button.
   QString familyVariant(const QString& family) const;
+  // What the open sketch lies on (mitcad#4296, sketchPlaneText), asked
+  // with its uid as the title is shown: a line under the title that wraps
+  // and never widens the palette, logged as "Palette sketch plane: Sketch1:
+  // On: …".
+  void setPlaneText(std::function<SketchPlaneText(const QString& sketch)> text) { m_planeText = std::move(text); }
 
 signals:
   // The Auto constraint section was laid out shown: a scroll area around
@@ -129,7 +139,8 @@ private:
   void applyFamilyVariant(const QString& path);
   // Remember variants and Share variants with toolbar show the options.
   void refreshVariantOptions();
-  // Floating: a command button's flat look with its checked state.
+  // A command button's flat look with its checked state, in both layouts
+  // (mitcad#3709).
   void styleButton(QToolButton* button) const;
   // Logs the Create and Constraints buttons' places, their rows and
   // whether any is clipped (mitcad#1027).
@@ -138,6 +149,16 @@ private:
   // at x,y" (or out of sight), when it differs from the one last logged
   // (mitcad#3403).
   void logFamilyCorner(const QToolButton* button) const;
+  // A Create or Modify button's click place, "Palette paletteFamily_Lines
+  // at x,y" (or out of sight), as logButtons() logs it (mitcad#3785).
+  QString buttonPlaceLine(const QToolButton* button) const;
+  // Logs that place when it differs from the one last logged (mitcad#3785):
+  // the button moved after the palette's places were logged.
+  void logButtonPlace(const QToolButton* button) const;
+  // logButtonPlace and logFamilyCorner for every Create and Modify button
+  // in sight; what changed is logged (mitcad#3785). Called by each of their
+  // PlaceWatchers.
+  void logCreatePlaces() const;
   // Logs whether every row is whole within the panel (mitcad#1825: at a
   // large Text size and Icon size the Docked panel cut the labels).
   void logRows() const;
@@ -145,6 +166,12 @@ private:
   SketchController& m_c;
   CommandRegistry& m_registry;
   QLabel* m_title = nullptr;
+  // What the sketch lies on (mitcad#4296; setPlaneText), on the title's row
+  // and cut to its room (a PlaneLine), and its line last
+  // logged.
+  QLabel* m_plane = nullptr;
+  std::function<SketchPlaneText(const QString&)> m_planeText;
+  QString m_loggedPlane;
   QLabel* m_status = nullptr;
   // The solve's warnings and information under the status, each with its
   // level's icon (mitcad#1040: redundant constraints, unmet inactive ones).
@@ -157,6 +184,8 @@ private:
   // tests; mitcad#1171: the warnings group the redundant constraints).
   QString m_loggedWarnings;
   QString m_loggedRedundant;
+  // The feature warnings' acknowledgement last logged (mitcad#3956).
+  QString m_loggedAcknowledgement;
   QLabel* m_tool = nullptr;
   QCheckBox* m_construction = nullptr;
   QString m_loggedConstruction; // its state last logged (UI tests)
@@ -167,7 +196,9 @@ private:
   QCheckBox* m_dimensions = nullptr;
   QCheckBox* m_constraints = nullptr;
   QCheckBox* m_points = nullptr; // Show points (mitcad#1705)
-  QCheckBox* m_comb = nullptr;   // Curvature comb, on Show profiles' row (mitcad#2520)
+  QCheckBox* m_comb = nullptr;   // Curvature Comb, on Show points' row (mitcad#2520)
+  // Its Density and Scale, under it while it is checked (mitcad#3636).
+  CurvatureCombFields* m_combFields = nullptr;
   QCheckBox* m_profiles = nullptr;
   QCheckBox* m_hideAbove = nullptr;
   QCheckBox* m_hideBodies = nullptr; // Hide Bodies (mitcad#3236), below Hide Above Sketch
@@ -211,6 +242,9 @@ private:
   QHash<QString, Family> m_families;
   // Each family button's corner line last logged (UI tests, mitcad#3403).
   mutable QHash<const QToolButton*, QString> m_loggedCorners;
+  // Each Create and Modify button's place line last logged (UI tests,
+  // mitcad#3785).
+  mutable QHash<const QToolButton*, QString> m_loggedPlaces;
   // Below the groups (mitcad#3202): Remember variants and Share variants
   // with toolbar (ToolVariants).
   QCheckBox* m_rememberVariants = nullptr;

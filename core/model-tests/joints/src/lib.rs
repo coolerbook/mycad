@@ -81,3 +81,57 @@ mod drag_start_conflict_3345_tests;
 // The release check of a drag reached on its own, flexed placements
 // included (mitcad#3473).
 mod drag_release_refused_3473_tests;
+// A Rigid Joint made in the root moves only its moving side's top-level
+// occurrence; a pattern's copies stay as their pattern places them
+// (mitcad#3594).
+mod independent_placements_3594_tests;
+// Assembly Pose: occurrences posed for the session apart from the design
+// (mitcad#3494).
+mod assembly_pose_3494_tests;
+// A grid's free height as a value of the parameters, and a linked design
+// inserted again onto a grid with a height (mitcad#2949).
+mod grid_height_param_2949_tests;
+// A drag along a Planar joint of a block sketched on a face of the other
+// keeps where it leaves it (mitcad#3596).
+mod linked_sketch_drag_3596_tests;
+// Positions of an assembly: projections that see a moving assembly in
+// saved Positions, from one assembly definition (mitcad#3395).
+mod assembly_positions_3395_tests;
+// Constraint rows a later Move or captured position moves off are marked
+// with it and warn on their sets (mitcad#3727).
+mod constraint_moved_off_3727_tests;
+// Positions of an assembly that keep the joint values inside flexible
+// occurrences (mitcad#3705).
+mod assembly_positions_flexible_3705_tests;
+// An as-built slider along a picked straight edge or axis (mitcad#3856).
+mod slide_direction_3856_tests;
+// Constraint rows a later Move moves off, on linked occurrences: rows of the
+// root on a component inside a linked design placed twice, and on a linked
+// block (mitcad#3763).
+mod constraint_moved_off_linked_3763_tests;
+// Systems on mount frames, and grid boards placed edge to edge by Place
+// Component's click on a board's edge (mitcad#3997).
+mod mount_system_3997_tests;
+// Joints, constraints and the holder question on parts of a linked design
+// placed rigid or Flexible, and Pose Component's pointer to Flexible
+// (mitcad#4005).
+mod linked_flexible_holder_4005_tests;
+// A later constraint set keeps the rows a Move moved off where the Move put
+// them (mitcad#4006).
+mod moved_off_later_solve_4006_tests;
+// A rigid group of the root on the free parts of a Flexible placement of a
+// linked design, for that placement alone; DOF and drag with it (mitcad#4009).
+mod rigid_group_flexible_parts_4009_tests;
+// A rigid group of the root across levels: a free part of a Flexible linked
+// placement with a component of the root, or parts of two placements; DOF,
+// drag and Move to Component with it (mitcad#4012).
+mod rigid_group_across_levels_4012_tests;
+// Drags toward the pointer's ray: the grabbed point where the joints let it
+// lie nearest the ray (mitcad#4053).
+mod pointer_ray_drag_4053_tests;
+// Rigid groups across levels act as one: Move features carry their levels, and
+// the holder question counts them by whole paths (mitcad#4036).
+mod rigid_group_across_levels_4036_tests;
+// A joint's X Offset and Y Offset beside Offset: a part slid along the
+// joint's x and y, flush on two faces (mitcad#4298).
+mod joint_side_offsets_4298_tests;

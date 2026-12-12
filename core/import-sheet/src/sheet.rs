@@ -322,6 +322,7 @@ impl<K: ImportKernel> Sheets<K> for Importer<'_, K> {
             Some("hem") => self.sheet_hem(sheet),
             Some("unfold") => self.sheet_unfold_item(sheet),
             Some("refold") => self.sheet_refold_item(sheet),
+            Some("contour") => crate::contour::Contours::sheet_contour_item(self, index, sheet),
             Some(kind) => Err(format!("a sheet-metal {kind}: not translated yet")),
             None => Err("a sheet-metal item of no kind".to_owned()),
         }
@@ -730,6 +731,9 @@ impl<K: ImportKernel> Sheets<K> for Importer<'_, K> {
         // Each edge in the replay (an edge may come twice in the inputs):
         // its body, name, boundary and the side its face is on.
         let mut found: Vec<FoundEdge> = Vec::new();
+        // Each found edge's ends in the file (cm), for the corners its
+        // walls make (mitcad#3807).
+        let mut ends: Vec<Option<([f64; 3], [f64; 3])>> = Vec::new();
         for edge in edges {
             let fp = mitcad_dump::Fingerprint::from_map(edge.clone());
             let Some(mid) = fp.mid_point else {
@@ -797,6 +801,10 @@ impl<K: ImportKernel> Sheets<K> for Importer<'_, K> {
                 _ => None,
             };
             found.push((body, name, boundary, on_back, along, run));
+            ends.push(match (fp.start_point, fp.end_point) {
+                (Some(Some(s)), Some(Some(e))) => Some((s, e)),
+                _ => None,
+            });
         }
         if found.len() != count {
             return Err(format!(
@@ -908,6 +916,55 @@ impl<K: ImportKernel> Sheets<K> for Importer<'_, K> {
                 }
             }
             defs.push(def);
+        }
+        // A flange on several edges with the miter option whose edges meet
+        // end to end in the file's order (mitcad#3807): one flange on all
+        // of them, its walls mitred where the edges meet (a corner gap of
+        // the thickness, as the file's walls have) *(verified: the square
+        // corner's stored body)*, and the rule's square corner relief at
+        // each corner ([`corner_relief_kind`]), a Corner Relief of the two
+        // bends without
+        // a relief of its own (the rules' shape and size, an expression of
+        // the thickness); the rule's trim to bend is the flange's own
+        // `trim_to_bend` corner shape ([`flange_corner_shape`],
+        // mitcad#3820). Its ends take no bend relief there (MitCad's
+        // flange on several edges has none). Edges that do not meet, a
+        // flange without the miter option, a hem or partial widths stay
+        // one flange per edge as above.
+        let mitred = sheet.get("miter") == Some(&json!(true));
+        let same_side = found.iter().all(|f| f.3 == found[0].3 && !f.5);
+        let corners = mitred_corners(&ends);
+        if let Some(corners) = corners
+            .filter(|_| mitred && same_side && roles.is_empty() && !sheet.contains_key("form"))
+        {
+            let body = found[0].0.clone();
+            let mut first = defs.remove(0);
+            if let Some(m) = first.as_object_mut() {
+                m.remove("relieve_ends");
+            }
+            first["boundaries"] = json!(found[1..].iter().map(|f| f.2.clone()).collect::<Vec<_>>());
+            let shape = sheet.get("corner_shape").and_then(Value::as_str);
+            // The rule's trim to bend corner is the flange's own corner
+            // shape (mitcad#3820).
+            if let Some(own) = shape.and_then(flange_corner_shape) {
+                first["corner_shape"] = json!(own);
+            }
+            let mut c = Candidate::new(first);
+            if shape.and_then(corner_relief_kind).is_some() {
+                for (a, b) in &corners {
+                    c.defs.push(json!({
+                        "type": "sheet_corner_relief",
+                        "body": body,
+                        "bends": [{"feature": "$0", "slot": a}, {"feature": "$0", "slot": b}],
+                    }));
+                }
+            }
+            c.input_provenance = InputProvenance::Read;
+            c.note = Some(format!(
+                "one flange on all its edges, mitred where they meet; corner relief: {}",
+                shape.map_or("not read".to_owned(), |s| s.replace('_', " "))
+            ));
+            return Ok(vec![c]);
         }
         let mut c = Candidate::new(defs.remove(0));
         c.defs.extend(defs);
@@ -1126,7 +1183,9 @@ impl<K: ImportKernel> Sheets<K> for Importer<'_, K> {
                 for e in set["edges"].as_array().into_iter().flatten() {
                     let name = e.as_str()?;
                     let a = self.sheet_reference(body, name, None).ok()?;
-                    if !a["corner"].is_object() || a["straight"] != true {
+                    // (A round also where a straight side meets an arc,
+                    // mitcad#3520: the model's round says whether it fits.)
+                    if !a["corner"].is_object() || (a["straight"] != true && !round) {
                         return None;
                     }
                     corners.push(a["corner"].clone());
@@ -1763,8 +1822,22 @@ impl<K: ImportKernel> Sheets<K> for Importer<'_, K> {
         // the style's settings Mitcad's trim across the earlier bend gives
         // the file's corners *(verified: the corpus's flanges on adjacent
         // edges)*.
+        // Settings of its own with a relief shape the style's settings have
+        // in the corpora (102 and 103) and a gap of its own: the flange's
+        // walls meet at Diagonal corners with that gap (mitcad#3520, below).
         let corner = sheet.get("corner").unwrap_or(&Value::Null);
-        if edges > 1 && corner["style"] == false {
+        let own_gap = edges > 1
+            && corner["style"] == false
+            && matches!(corner["relief_shape"].as_i64(), Some(102 | 103));
+        let corner_gap = if own_gap {
+            Some(
+                self.value(&corner.get("gap").and_then(reference))
+                    .ok_or("its corner gap was not read")?,
+            )
+        } else {
+            None
+        };
+        if edges > 1 && corner["style"] == false && corner_gap.is_none() {
             return Err(format!(
                 "a flange on {edges} edges with corner settings of its own (corner relief \
                  shape {}, gap {}): the corners its walls make are not decoded",
@@ -2062,7 +2135,17 @@ impl<K: ImportKernel> Sheets<K> for Importer<'_, K> {
                 let (key, v) = self
                     .sheet_offsets(&state, &b, x)
                     .map_err(|why| format!("edge {}: its width extent: {why}", k + 1))?;
+                if corner_gap.is_some() {
+                    return Err(format!(
+                        "edge {}: a width extent on a flange whose corners keep a gap of \
+                         their own (MitCad's corner gap covers each edge whole)",
+                        k + 1
+                    ));
+                }
                 d[key] = v;
+            }
+            if let Some(gap) = &corner_gap {
+                d["corner_gap"] = gap.clone();
             }
             d["boundary"] = b;
             defs.push(d);
@@ -2074,10 +2157,30 @@ impl<K: ImportKernel> Sheets<K> for Importer<'_, K> {
         if sides.iter().any(|&s| s != side) {
             return Err("its edges lie on both surfaces of the sheet".to_owned());
         }
-        let mut c = Candidate::new(defs.remove(0));
-        c.defs.extend(defs);
+        // Corner settings of its own (mitcad#3520): one flange on all its
+        // edges whose corners are Diagonal with the file's gap: each wall
+        // ends square where it clears the corner's bisecting plane half the
+        // gap off it, each bend on the straight line in the flat from where
+        // its tangent line ends to its wall's end *(verified: the reported
+        // tray's two four-edge flanges give their history states)*.
+        let mut c = if corner_gap.is_some() {
+            let mut one = defs.remove(0);
+            let rest: Vec<Value> = defs.iter().map(|d| d["boundary"].clone()).collect();
+            if !rest.is_empty() {
+                one["boundaries"] = json!(rest);
+            }
+            one["corner_shape"] = json!("diagonal");
+            Candidate::new(one)
+        } else {
+            let mut c = Candidate::new(defs.remove(0));
+            c.defs.extend(defs);
+            c
+        };
         c.input_provenance = InputProvenance::Inferred;
         notes[0] = format!("edges: {} read from the file by their names", decoded.len());
+        if corner_gap.is_some() {
+            notes.push("Diagonal corners with the gap of its own corner settings".to_owned());
+        }
         c.note = Some(notes.join("; "));
         Ok(vec![c])
     }
@@ -2485,6 +2588,67 @@ fn material_direction(sheet: &Map<String, Value>) -> Result<[f64; 3], String> {
 /// mitcad#2117).
 type FoundEdge = (String, String, Value, bool, Option<bool>, bool);
 
+/// The corners of a flange on several edges (mitcad#3807): the pairs of
+/// its edges (indices in order) that share an end, each edge meeting the
+/// next one in order, and the last the first where more than two close a
+/// loop. None for one edge, an edge without its ends, or edges that do not
+/// meet so (then the flange is one flange per edge). Ends in cm; ends
+/// within 1e-3 cm (the import's 0.01 mm) are one.
+fn mitred_corners(ends: &[Option<([f64; 3], [f64; 3])>]) -> Option<Vec<(usize, usize)>> {
+    if ends.len() < 2 {
+        return None;
+    }
+    let ends: Vec<([f64; 3], [f64; 3])> = ends.iter().copied().collect::<Option<_>>()?;
+    let meet = |a: &([f64; 3], [f64; 3]), b: &([f64; 3], [f64; 3])| {
+        [a.0, a.1]
+            .iter()
+            .any(|p| [b.0, b.1].iter().any(|q| norm(sub(*p, *q)) <= 1e-3))
+    };
+    let mut corners = Vec::new();
+    for k in 0..ends.len() - 1 {
+        if !meet(&ends[k], &ends[k + 1]) {
+            return None;
+        }
+        corners.push((k, k + 1));
+    }
+    let last = ends.len() - 1;
+    if last > 1 && meet(&ends[last], &ends[0]) {
+        corners.push((last, 0));
+    }
+    Some(corners)
+}
+
+/// The Corner Relief type of an `.f3d` rule's corner relief shape
+/// (`corner_shape` of an edge flange, mitcad#3807): its square is a square
+/// of the rule's size centred where the two bends' centre lines cross in
+/// the flat pattern, as `sheet_corner_relief`'s `rectangular` is
+/// *(verified: the square corner's stored body)*. Its round one cuts the
+/// face as such a disc but each bend straight across where the disc meets
+/// the face's tangent line *(seen: the round corner's stored body, its
+/// bends ending square 1.30 mm short of the other's tangent line)*, which
+/// MitCad's round relief (a developed disc through the bends) is not; tear
+/// and trim to bend have none.
+fn corner_relief_kind(shape: &str) -> Option<&'static str> {
+    match shape {
+        "square" => Some("rectangular"),
+        _ => None,
+    }
+}
+
+/// The `sheet_flange` `corner_shape` of an `.f3d` rule's corner relief
+/// shape at the corners of a mitred flange (mitcad#3820): its trim to bend
+/// opens each corner, each bend running on to the other's tangent line
+/// with the zone where they would cross left open and nothing else cut,
+/// which is the flange's `trim_to_bend` *(verified: the trim to bend
+/// corner's stored body)*. The other shapes keep the default miter (the
+/// square one adds a Corner Relief, [`corner_relief_kind`]).
+fn flange_corner_shape(shape: &str) -> Option<&'static str> {
+    match shape {
+        "trim_to_bend" => Some("trim_to_bend"),
+        _ => None,
+    }
+}
+
 /// Where the ray `p + s d` (s > 0) crosses the segment `a b`.
 /// Whether a point lies inside a polygon (even-odd).
 fn inside2(p: [f64; 2], poly: &[[f64; 2]]) -> bool {
@@ -2521,6 +2685,54 @@ fn query_body(body: &str) -> Result<mitcad_model::BodyUid, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A flange's edges that meet end to end in order make its corners
+    /// (mitcad#3807): two edges of a plate's corner one, three round three
+    /// sides of a square two, four closing it four; edges apart (two
+    /// parallel sides), an edge without its ends or one edge make none.
+    /// The square corner relief is MitCad's rectangular one.
+    #[test]
+    fn a_flange_s_edges_meeting_end_to_end_make_its_corners() {
+        let e = |a: [f64; 3], b: [f64; 3]| Some((a, b));
+        let (p0, p1, p2, p3) = (
+            [0.0, 0.0, 0.0],
+            [10.0, 0.0, 0.0],
+            [10.0, 8.0, 0.0],
+            [0.0, 8.0, 0.0],
+        );
+        assert_eq!(mitred_corners(&[e(p0, p1), e(p1, p2)]), Some(vec![(0, 1)]));
+        // The second edge reversed, 0.005 mm off the corner.
+        assert_eq!(
+            mitred_corners(&[e(p0, p1), e(p2, [10.0005, 0.0, 0.0])]),
+            Some(vec![(0, 1)])
+        );
+        assert_eq!(
+            mitred_corners(&[e(p0, p1), e(p1, p2), e(p2, p3)]),
+            Some(vec![(0, 1), (1, 2)])
+        );
+        assert_eq!(
+            mitred_corners(&[e(p0, p1), e(p1, p2), e(p2, p3), e(p3, p0)]),
+            Some(vec![(0, 1), (1, 2), (2, 3), (3, 0)])
+        );
+        assert_eq!(mitred_corners(&[e(p0, p1), e(p3, p2)]), None);
+        assert_eq!(mitred_corners(&[e(p0, p1), None]), None);
+        assert_eq!(mitred_corners(&[e(p0, p1)]), None);
+        assert_eq!(corner_relief_kind("square"), Some("rectangular"));
+        assert_eq!(corner_relief_kind("round"), None);
+        assert_eq!(corner_relief_kind("tear"), None);
+        assert_eq!(corner_relief_kind("trim_to_bend"), None);
+    }
+
+    /// The rule's trim to bend corner is the mitred flange's own
+    /// `trim_to_bend` corner shape (mitcad#3820); the other shapes leave
+    /// the flange's default miter.
+    #[test]
+    fn a_trim_to_bend_corner_is_the_flange_s_corner_shape() {
+        assert_eq!(flange_corner_shape("trim_to_bend"), Some("trim_to_bend"));
+        for shape in ["round", "square", "tear"] {
+            assert_eq!(flange_corner_shape(shape), None);
+        }
+    }
 
     /// The ray from inside a square meets the side it points to, at its
     /// distance; one pointing away from a segment misses it.

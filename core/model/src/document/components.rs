@@ -88,8 +88,14 @@ pub struct InsertOptions {
     /// design's default row.
     pub config: Option<String>,
     /// Linked parts of the design only (mitcad#2130): the occurrences and
-    /// root bodies chosen. None: the whole design.
+    /// root bodies chosen. None: the whole design. With `config` or
+    /// `parameters` (mitcad#3958) the design is configured first and the
+    /// chosen parts taken from it.
     pub parts: Option<super::link_parts::LinkPartsInput>,
+    /// The new component's origin and joint origins shown (mitcad#3997,
+    /// the display's `origins` folder of the component). None: hidden for
+    /// a library component, shown for a design file's, as before.
+    pub show_origins: Option<bool>,
 }
 
 impl Default for InsertOptions {
@@ -103,6 +109,7 @@ impl Default for InsertOptions {
             parameters: None,
             config: None,
             parts: None,
+            show_origins: None,
         }
     }
 }
@@ -166,11 +173,13 @@ impl DocState {
     /// with their members' placements recorded; through groups that share
     /// members too. Each once.
     pub(crate) fn held_group_mates(&self, uid: OccurrenceUid) -> Vec<OccurrenceUid> {
-        let groups: Vec<&[OccurrenceUid]> = self.features[..self.marker]
+        // Groups of occurrences placed in their component; not those of the
+        // parts of a Flexible placement (mitcad#4009).
+        let groups: Vec<Vec<OccurrenceUid>> = self.features[..self.marker]
             .iter()
             .filter(|f| !f.suppressed)
             .filter_map(|f| match &f.def {
-                FeatureDef::RigidGroup(g) if g.relative.is_some() => Some(g.occurrences.as_slice()),
+                FeatureDef::RigidGroup(g) if g.relative.is_some() => g.joined_in_component(),
                 _ => None,
             })
             .collect();
@@ -180,7 +189,7 @@ impl DocState {
             grown = false;
             for members in &groups {
                 if members.iter().any(|o| held.contains(o)) {
-                    for o in *members {
+                    for o in members {
                         if !held.contains(o) {
                             held.push(*o);
                             grown = true;
@@ -335,6 +344,9 @@ pub(crate) fn joint_sides(def: &FeatureDef) -> Vec<OccurrenceUid> {
 pub(crate) fn joint_paths(def: &FeatureDef) -> Vec<&[OccurrenceUid]> {
     match def {
         FeatureDef::Joint(j) => vec![j.a.occurrence.0.as_slice(), j.b.occurrence.0.as_slice()],
+        FeatureDef::PocketInsert(pocket) => pocket
+            .joint_paths()
+            .map_or_else(|_| Vec::new(), |(part, target)| vec![part, target]),
         FeatureDef::AsBuiltJoint(j) => vec![j.a.0.as_slice(), j.b.0.as_slice()],
         _ => Vec::new(),
     }
@@ -382,14 +394,10 @@ impl<K: Kernel> Document<K> {
             .unwrap_or(Transform::IDENTITY)
     }
 
-    /// The bodies at the marker of a component.
+    /// The bodies at the marker of a component, by the result's index of
+    /// the bodies by component (mitcad#3721).
     pub fn component_bodies(&self, component: ComponentUid) -> Vec<BodyUid> {
-        self.result
-            .owners
-            .iter()
-            .filter(|(_, c)| **c == component)
-            .map(|(b, _)| *b)
-            .collect()
+        self.result.bodies_of(component)
     }
 
     /// Every body as placed in the design: the root's bodies, then those
@@ -476,7 +484,13 @@ impl<K: Kernel> Document<K> {
             Some((parent, placement)) => (parent, placement.after(&transform)),
             None => (active, transform),
         };
-        self.apply(|state| {
+        // An empty component changes nothing evaluation reads, unless a
+        // feature read the assembly's structure (an Envelope of a
+        // component, an extrusion's cut scope): then it is evaluated again
+        // (mitcad#3631, as `Document::add_occurrence`). The cached results
+        // stay the design's otherwise, and undo and redo keep them too.
+        let recompute = self.reads_assembly();
+        self.apply_with(|state| {
             let name = match name {
                 Some(name) => {
                     state.check_component_name(name, ComponentUid(u32::MAX))?;
@@ -491,7 +505,7 @@ impl<K: Kernel> Document<K> {
                 state.assembly.active = made;
             }
             let label = format!("New Component {}", state.assembly.name(made));
-            Ok((label, (made, occurrence)))
+            Ok((label, (made, occurrence), recompute))
         })
     }
 
@@ -898,7 +912,11 @@ impl<K: Kernel> Document<K> {
         name: &str,
     ) -> Result<Option<BodyUid>, ModelError> {
         self.state.require_component(uid)?;
-        if self.state.assembly.name(uid) == name {
+        // The same name typed over a formula's keeps it literal from then on
+        // (mitcad#3861).
+        if self.state.assembly.name(uid) == name
+            && !self.state.name_formulas.components.contains_key(&uid)
+        {
             return Ok(None);
         }
         let body = self.body_renamed_with(uid, name);
@@ -910,8 +928,11 @@ impl<K: Kernel> Document<K> {
             } else if let Some(c) = state.assembly.component_mut(uid) {
                 c.name = name.to_owned();
             }
+            // A literal name takes a formula's place (mitcad#3861).
+            state.name_formulas.components.remove(&uid);
             if let Some(body) = body {
                 state.body_names.insert(body, name.to_owned());
+                state.name_formulas.bodies.remove(&body);
             }
             Ok((label, body, false))
         })
@@ -1536,10 +1557,20 @@ impl<K: Kernel> Document<K> {
                 .filter(|(f, _, _)| seen.contains(f))
                 .cloned()
                 .collect();
-            let changes = if before.is_empty() {
+            // Groups across levels move their members placed in the
+            // component too (mitcad#4036).
+            let levels: Vec<_> = self
+                .result
+                .joints
+                .level_groups
+                .iter()
+                .filter(|(f, _, _)| seen.contains(f))
+                .cloned()
+                .collect();
+            let changes = if before.is_empty() && levels.is_empty() {
                 output.placements.clone()
             } else {
-                crate::joints::with_groups(&before, entry.component, &output.placements)
+                crate::joints::with_groups(&before, &levels, entry.component, &output.placements)
             };
             for change in &changes {
                 match change {
@@ -1585,7 +1616,12 @@ impl<K: Kernel> Document<K> {
         path: &str,
         options: &InsertOptions,
     ) -> Result<super::mounts::Inserted, ModelError> {
-        self.insert_file_reusing(path, options, true)
+        let inserted = self.insert_file_reusing(path, options, true)?;
+        // Its origins hidden when asked (mitcad#3997), in the insert's step.
+        if options.show_origins == Some(false) {
+            self.set_inserted_origins(&inserted.made(), false);
+        }
+        Ok(inserted)
     }
 
     /// [`Document::insert_file`]; with options, `reuse` places another
@@ -1599,11 +1635,6 @@ impl<K: Kernel> Document<K> {
         reuse: bool,
     ) -> Result<super::mounts::Inserted, ModelError> {
         if options.parameters.is_some() || options.config.is_some() {
-            if options.parts.is_some() {
-                return Err(invalid(
-                    "a design linked with options takes the whole design, not chosen parts",
-                ));
-            }
             if !options.link {
                 return Err(invalid(
                     "a copy has the design's own parameters: insert it linked to give it options, \
@@ -1612,9 +1643,12 @@ impl<K: Kernel> Document<K> {
             }
             let parameters = options.parameters.clone().unwrap_or_default();
             // A design with components keeps them, read in its options
-            // (mitcad#2695); one without is made by a derived part.
+            // (mitcad#2695); one without is made by a derived part. Chosen
+            // parts in a preset or options (mitcad#3958) are read as a
+            // design with components is, whether it has any or not: the
+            // design is configured first, then its chosen parts taken.
             let (source, text, resolved) = self.read_file_to_insert(path, options)?;
-            if super::link_tree::has_components(&source) {
+            if options.parts.is_some() || super::link_tree::has_components(&source) {
                 return self
                     .insert_tree_with_options(path, options, &source, &text, &resolved, reuse);
             }
@@ -1636,11 +1670,15 @@ impl<K: Kernel> Document<K> {
             .unwrap_or("Inserted")
             .to_owned();
         let wanted = options.name.clone().unwrap_or(stem);
-        if options.parts.is_some() && !options.link {
-            return Err(invalid(
-                "only a linked design takes chosen parts; a copy takes the whole design",
-            ));
-        }
+        // A copy of chosen parts only (mitcad#4094, `copy_parts.rs`): what
+        // to take out of the whole copy, worked out before anything
+        // changes.
+        let parts_copy = match (&options.parts, options.link) {
+            (Some(input), false) => Some(super::copy_parts::plan(&source, input)?),
+            _ => None,
+        };
+        let depth = self.undo_depth();
+        let mut copied_map: Option<ComponentCopy> = None;
         // A design whose root holds nothing of its own and one component
         // (a new design's shape) comes in as that component, copied or
         // linked whole (mitcad#2429, GitHub mitcad/Mitcad#618).
@@ -1653,9 +1691,34 @@ impl<K: Kernel> Document<K> {
         let mut chosen = None;
         // The whole design with its components, read only (mitcad#2209).
         let mut tree = None;
+        // A design without bodies linked whole: its sketches and
+        // construction geometry (mitcad#3537, `link_references.rs`).
+        // A design with bodies that shows sketches or construction
+        // geometry, flat, likewise with its bodies (mitcad#3800).
+        let mut mixed = None;
+        let mut references = if options.link && options.parts.is_none() {
+            match self.bodyless_read(&source, path, single.as_ref())? {
+                Some(read) => Some(read),
+                None => {
+                    let origin = CopySource::Document(resolved.parent());
+                    self.mixed_read(&source, path, single.as_ref(), &origin)?
+                        .map(|read| {
+                            mixed = Some((read.bodies, read.looks));
+                            read.read
+                        })
+                }
+            }
+        } else {
+            None
+        };
         // Its mount frames (mitcad#525): a linked part's are joint origins
         // of its own where the design has them; a copy has the design's.
-        let (bodies, mounts) = if let (true, Some(input)) = (options.link, &options.parts) {
+        let (bodies, mounts) = if let Some(read) = &mut references {
+            (
+                Some(mixed.take().unwrap_or_default()),
+                std::mem::take(&mut read.mounts),
+            )
+        } else if let (true, Some(input)) = (options.link, &options.parts) {
             let parts = super::link_parts::resolve_parts(&source, input)?;
             let origin = CopySource::Document(resolved.parent());
             let read = self.chosen_parts(&source, path, &origin, &parts, None)?;
@@ -1722,7 +1785,8 @@ impl<K: Kernel> Document<K> {
             let recorded = recorded_link_path(path, &resolved, options.base.as_deref());
             self.remember_link_folder(&recorded, options.base.as_deref());
         }
-        self.apply(|state| {
+        let step = label.clone();
+        let inserted = self.apply(|state| {
             let name = match &options.name {
                 Some(name) => {
                     state.check_component_name(name, ComponentUid(u32::MAX))?;
@@ -1744,12 +1808,21 @@ impl<K: Kernel> Document<K> {
                     let base = BaseDef {
                         source: Some(file_label(path)),
                         // With its components: the root may have no
-                        // bodies of its own (mitcad#2209).
-                        linked_tree: tree.is_some(),
+                        // bodies of its own (mitcad#2209); a design
+                        // without bodies has none (mitcad#3537).
+                        linked_tree: tree.is_some() || references.is_some(),
                         ..BaseDef::new(bodies)
                     };
                     let added = state.add_feature_in(&FeatureDef::Base(base), None, made)?;
                     state.give_new_link_looks(added.uid, &looks)?;
+                    // Linked, its bodies' names in the design (mitcad#3623).
+                    if options.link {
+                        state.give_new_link_names(added.uid);
+                    }
+                    let references = match references {
+                        Some(read) => Some(state.add_link_references(made, read)?),
+                        None => None,
+                    };
                     let frames = super::mounts::add_linked_mounts(state, made, &mounts)?;
                     let tree = match &tree {
                         Some(read) => Some(state.build_link_tree(made, read, &file_label(path))?),
@@ -1769,6 +1842,7 @@ impl<K: Kernel> Document<K> {
                         unlinked: Vec::new(),
                         tree,
                         board: None,
+                        references,
                     });
                     frames
                 }
@@ -1782,11 +1856,21 @@ impl<K: Kernel> Document<K> {
                         None,
                         CopySource::Document(resolved.parent()),
                     )?;
-                    super::mounts::copied_mounts(state, made, &listed, &copy)
+                    let frames = super::mounts::copied_mounts(state, made, &listed, &copy);
+                    // Chosen parts of the copy are kept from it next
+                    // (mitcad#4094).
+                    if parts_copy.is_some() {
+                        copied_map = Some(copy);
+                    }
+                    frames
                 }
             };
             if let Some(rows) = &purchased {
                 state.assembly.component_mut(made).expect("made").purchased = rows.clone();
+            }
+            // Linked with a mechanism that can move: Flexible (mitcad#3608).
+            if options.link {
+                state.flexible_by_default(occurrence);
             }
             let joint = match &plan {
                 Some(plan) => Some(super::mounts::attach_mount(
@@ -1805,8 +1889,14 @@ impl<K: Kernel> Document<K> {
                 reused: false,
                 others: Vec::new(),
             };
-            Ok((label, inserted))
-        })
+            Ok((step, inserted))
+        })?;
+        // Only the chosen parts of a copy stay (mitcad#4094), in the
+        // insert's undo step.
+        if let (Some(plan), Some(copy)) = (&parts_copy, &copied_map) {
+            self.keep_copied_parts(plan, &inserted, copy, depth, &label)?;
+        }
+        Ok(inserted)
     }
 
     /// Copies another document's design (its root component with its
@@ -1932,8 +2022,14 @@ impl<K: Kernel> Document<K> {
         path: &str,
         origin: &CopySource<'_>,
     ) -> Result<LookedParts, ModelError> {
-        let ((bodies, mounts), looks) = self.design_shapes_looked(source, path, Some(origin))?;
-        Ok((self.base_bodies(&bodies)?, mounts, looks))
+        let shapes = self.design_shapes_chosen(source, path, Some(origin), None)?;
+        if shapes.bodies.is_empty() {
+            return Err(invalid(format!("{path} has no bodies to show")));
+        }
+        let mut bodies = self.base_bodies(&shapes.bodies)?;
+        // Each records where its faces come from (mitcad#3643).
+        super::linked_faces::give_sources(&mut bodies, shapes.sources);
+        Ok((bodies, shapes.mounts, shapes.looks))
     }
 
     /// The visible bodies of another design as shapes placed in its
@@ -1980,6 +2076,12 @@ impl<K: Kernel> Document<K> {
         let mut mounts = super::mounts::evaluated_mounts(source, &result);
         super::mounts::measure_feet(kernel, source, &result, &mut mounts);
         let names = super::display_names(source, &result);
+        // What its copies were made from, for their looks (mitcad#3623).
+        let made = if origin.is_some() {
+            super::made_from::made_from_map(&result)
+        } else {
+            std::collections::BTreeMap::new()
+        };
         let a = source.assembly.at_placements(&result.placements);
         let placement = |o: OccurrenceUid| {
             result
@@ -1999,6 +2101,9 @@ impl<K: Kernel> Document<K> {
         let mut bodies = Vec::new();
         let mut looks = Vec::new();
         let mut part_of = Vec::new();
+        // Where each body comes from, its faces by their names there
+        // (mitcad#3643), for a link read with what the design gives it.
+        let mut sources = Vec::new();
         let root_bodies = owned(ComponentUid::ROOT);
         let found: Vec<bool> = chosen.map_or_else(Vec::new, |parts| {
             parts
@@ -2044,7 +2149,7 @@ impl<K: Kernel> Document<K> {
                 },
             };
             if let Some(origin) = origin {
-                let mut look = super::linked_looks::source_look(source, &instance, origin);
+                let mut look = super::linked_looks::source_look(source, &made, &instance, origin);
                 // Its painted faces (mitcad#2926), in the order a move
                 // keeps.
                 super::linked_looks::add_face_looks(
@@ -2060,6 +2165,15 @@ impl<K: Kernel> Document<K> {
                 look.print_down =
                     super::linked_looks::source_print_down(kernel, source, &instance, &shape.value);
                 looks.push(look);
+                // Its faces' names there (mitcad#3643), the placement it
+                // comes through telling two of one body apart.
+                let mut from: Vec<String> = instance.path.iter().map(ToString::to_string).collect();
+                from.push(instance.body.to_string());
+                sources.push(super::linked_faces::linked_source(
+                    kernel,
+                    from.join("/"),
+                    &shape.value,
+                ));
             }
             let shape = if instance.transform.is_identity() {
                 shape.value.clone()
@@ -2085,6 +2199,7 @@ impl<K: Kernel> Document<K> {
             whole_index,
             found,
             names: part_names,
+            sources,
         })
     }
 
@@ -2201,6 +2316,7 @@ impl<K: Kernel> Document<K> {
             updated,
             messages,
             layers_left_out,
+            ..LinksUpdated::default()
         })
     }
 }
@@ -2399,7 +2515,7 @@ pub(super) fn digest(text: &str) -> String {
 }
 
 /// Whether a body name is a generated one, `Body<n>` (mitcad#291).
-fn is_default_body_name(name: &str) -> bool {
+pub(super) fn is_default_body_name(name: &str) -> bool {
     name.strip_prefix("Body")
         .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }

@@ -68,6 +68,7 @@
 #include "TransparencyPreference.hpp"
 #include "PointerPreference.hpp"
 #include "HiddenEdgeStylePreference.hpp"
+#include "BodyEdgeLook.hpp"
 #include "ClickSelection.hpp"
 #include "ShadedBrightnessPreference.hpp"
 #include "VersionWatermark.hpp"
@@ -236,8 +237,12 @@ void ViewController::restorePreferenceDefaults(const QStringList& pages, bool al
     setTimelinePresentation(TimelinePresentation::Strip);
     // The Browser rows as they always were (mitcad#2513).
     setBrowserRowSpacing(BrowserRowSpacing::Standard);
+    // The History list's rows as they always were (mitcad#4121).
+    setHistoryRowSpacing(BrowserRowSpacing::Standard);
     // No highlight of the active component's row (mitcad#2618).
     setBrowserHighlightActive(false);
+    // The design policy's badges in the Browser (mitcad#4042).
+    setBrowserShowDesignPolicy(false);
     // The Default component colors (mitcad#3134); Custom's colours stay for
     // the next time Custom is chosen.
     {
@@ -254,8 +259,14 @@ void ViewController::restorePreferenceDefaults(const QStringList& pages, bool al
     saveTransparency(kDefaultTransparency);
     // The system's pointer in every window's view (mitcad#3368).
     saveHighContrastPointer(false);
+    // The sketch editor's idle pen again in every window's view
+    // (mitcad#3911).
+    saveSketchPenPointer(true);
     // Normal Dashes in every window's hidden-edge styles (mitcad#3313).
     saveHiddenEdgeStyle(HiddenEdgeStyle::NormalDashes);
+    // The Edge role's colour and Thin for every window's bodies' edges
+    // (mitcad#3839).
+    saveBodyEdgeLook(BodyEdgeLook());
     // 75 % in the dark theme, every window's view lit with it (mitcad#3285).
     saveDarkShadedBrightness(kDefaultDarkShadedBrightness);
   }
@@ -329,7 +340,7 @@ void ViewController::restorePreferenceDefaults(const QStringList& pages, bool al
     sketch::saveEscLeavesUnchangedSketch(false);
     sketch::saveShowProfilesOnOpen(true);
     sketch::resetProjectFaceOnCreate();
-    sketch::saveHideUsedSketches(true);
+    sketch::saveUsedSketchHiding(sketch::UsedSketchHiding::All); // mitcad#2393, mitcad#3414
     sketch::saveFitOnEdit(false); // mitcad#3214
     sketch::saveFitZoom(sketch::kDefaultFitZoom);
     sketch::saveCircleDimension(sketch::CircleDimension::Auto); // mitcad#3213
@@ -337,6 +348,9 @@ void ViewController::restorePreferenceDefaults(const QStringList& pages, bool al
     sketch::saveFadeBodiesPercent(sketch::kDefaultFadeBodies); // mitcad#3236
     sketch::saveShowViewportSize(false); // mitcad#3234
     sketch::resetHidePlanesWhileSketching(); // mitcad#3315
+    sketch::saveShowSketchPoints(false);     // mitcad#3625
+    sketch::saveShowAutoselectAfterSketching(true); // mitcad#3797
+    sketch::saveLinkProjectionsByDefault(true);     // mitcad#3836
   }
 
   if (resets("suppliers")) {
@@ -345,6 +359,12 @@ void ViewController::restorePreferenceDefaults(const QStringList& pages, bool al
 
   if (resets("assembly")) {
     saveJointHolderPreference(JointHolderChoice::Ask);
+    // The Browser's rows as they are on a switch of the active component
+    // (mitcad#3417).
+    setComponentActivationAction(ComponentActivationAction::None);
+    // A linked component's row with its Activate radio button disabled
+    // (mitcad#3617).
+    setBrowserLinkedRowEditInPlace(false);
   }
 
   // MitCad links (mitcad#2403): opened, and asked about first.

@@ -49,6 +49,8 @@ pub(crate) struct Imported {
     /// (mitcad#2966).
     stored_bodies: usize,
     matching_bodies: usize,
+    /// Its import's items one by one (mitcad#3690).
+    item_notes: Vec<mitcad_import::ReferenceItemReport>,
 }
 
 /// A document imported for references with how long its import took (s),
@@ -72,6 +74,9 @@ struct ToImport {
     /// [`ReferenceCache`]'s key.
     key: String,
     options: TimelineOptions,
+    /// Whether the file is of another version of the document than the one
+    /// the design uses ([`Found::note`], mitcad#4035).
+    other_version: bool,
     result: Mutex<Option<(ImportedOrWhy, bool)>>,
 }
 
@@ -231,9 +236,18 @@ pub(crate) struct References {
     entries: Vec<ReferenceReport>,
     /// What looking for the files said.
     warnings: Vec<String>,
+    /// The documents imported from a file of another version than the one
+    /// the design uses (mitcad#4035).
+    other_versions: Vec<String>,
 }
 
 impl References {
+    /// The documents (URNs) imported from a file of another version than
+    /// the one the design uses (`mitcad_import::Options::other_versions`).
+    pub(crate) fn other_versions(&self) -> &[String] {
+        &self.other_versions
+    }
+
     /// The documents imported, by their URNs, for the design's import.
     pub(crate) fn sources(&self) -> HashMap<String, Referenced<'_, OcctKernel>> {
         self.loaded
@@ -315,7 +329,8 @@ impl References {
             design.warnings.push(format!(
                 "components of other documents stay empty, their documents not imported: {}; \
                  the documents are looked for in the folder next to the design ({}), in the \
-                 folders and files given for them, and by the GUIDs their files list",
+                 folders and files given for them, and by the GUIDs their files list, last \
+                 in the design's own folder",
                 missing.join(", "),
                 Path::new(path)
                     .with_extension("refs")
@@ -393,6 +408,7 @@ fn plan_references(
         .is_some_and(|e| e.eq_ignore_ascii_case("f3z"));
     let stack = &mut plan.stack;
     stack.push(key(&here, is_package.then_some(label)));
+    resolver.set_importing(&importing(stack));
     let avoid = avoided(path, label, stack);
     let planned = &mut plan.planned;
     for external in documents {
@@ -470,6 +486,7 @@ fn plan_references(
             design: found.design,
             key: this,
             options,
+            other_version: found.note.is_some(),
             result: Mutex::new(None),
         })));
     }
@@ -648,6 +665,7 @@ impl crate::Document {
                 mut entry,
                 urn,
                 file,
+                other_version,
                 result,
                 ..
             } = task;
@@ -669,8 +687,12 @@ impl crate::Document {
                     entry.light_bulbs = Some(imported.light_bulbs.clone());
                     entry.stored_bodies = imported.stored_bodies;
                     entry.matching_bodies = imported.matching_bodies;
+                    entry.item_notes = imported.item_notes.clone();
                     entry.joints = (imported.joints != mitcad_import::JointReport::default())
                         .then(|| imported.joints.clone());
+                    if other_version {
+                        out.other_versions.push(urn.clone());
+                    }
                     out.loaded.push(Loaded {
                         urn,
                         name: entry.name.clone().unwrap_or_else(|| stem_name(&file)),
@@ -735,6 +757,7 @@ fn import_reference(
         joints: d.joints.clone(),
         stored_bodies: d.bodies.len(),
         matching_bodies: d.bodies.iter().filter(|b| b.matches_by_volume()).count(),
+        item_notes: d.item_notes(),
         guids: d.components.occurrence_guids.clone(),
         objects: d.components.occurrence_objects.clone(),
         object_guids: d.components.object_guids.clone(),
@@ -748,29 +771,37 @@ fn import_reference(
 /// [`crate::Document::load_references`] finds them), opened, with the GUIDs
 /// its inputs name their entities with (lower case) and its keys for them:
 /// for the entities it names in them (`mitcad_f3d_design::resolve_external_inputs`).
-/// `label` is the design's label in its file.
+/// `label` is the design's label in its file. With them, the URNs of the
+/// derives' source designs whose files were found only at another version
+/// than the one the derives name (mitcad#4185).
 pub(crate) fn external_files(
     path: &str,
     label: &str,
     options: &TimelineOptions,
     dump: &Dump,
-) -> Vec<(String, String, mitcad_f3d_file::F3dFile)> {
+) -> (Vec<(String, String, mitcad_f3d_file::F3dFile)>, Vec<String>) {
     let mut documents = external_documents(dump);
     // The derives' source designs, for their placements (mitcad#324).
-    for d in mitcad_import::derive::source_documents(dump) {
+    let sources = mitcad_import::derive::source_documents(dump);
+    for d in &sources {
         if !documents.iter().any(|x| x.urn == d.urn) {
-            documents.push(d);
+            documents.push(d.clone());
         }
     }
     let mut out = Vec::new();
+    let mut other_versions = Vec::new();
     if documents.is_empty() {
-        return out;
+        return (out, other_versions);
     }
     let mut resolver = Resolver::new(
         Path::new(path),
         &options.references,
         &options.reference_files,
     );
+    // (As `plan_references` has them: the design and those around it.)
+    resolver.set_importing(&importing(
+        &[options.stack.clone(), vec![format!("{path}!")]].concat(),
+    ));
     let avoid = avoided(path, label, &options.stack);
     for d in documents {
         let Some(guid) = d.guid.as_deref().map(str::to_lowercase) else {
@@ -780,6 +811,18 @@ pub(crate) fn external_files(
         let Some(file) = found.file else {
             continue;
         };
+        // A derive's source design found only at another version: the
+        // version the derive was made in is not at hand (mitcad#4185).
+        if found.note.is_some() && sources.iter().any(|s| s.urn == d.urn) {
+            if mitcad_import::tracing() {
+                eprintln!(
+                    "import: a derive's source design {}: {}",
+                    d.urn,
+                    found.note.as_deref().unwrap_or_default()
+                );
+            }
+            other_versions.push(d.urn.clone());
+        }
         let Ok(designs) = mitcad_f3d_design::package(&file) else {
             continue;
         };
@@ -795,7 +838,7 @@ pub(crate) fn external_files(
             out.push((guid, d.key.clone().unwrap_or_default(), f));
         }
     }
-    out
+    (out, other_versions)
 }
 
 /// The derives of the design `label` of `path` (timeline indices) made in a
@@ -856,6 +899,17 @@ pub(crate) fn context_derives(
         }
     }
     out
+}
+
+/// The `.f3d` files of the designs on an import's `stack` (keyed
+/// `<file>!<label>`, the label empty outside a package): never taken for a
+/// document found in a design's own folder (mitcad#3539).
+fn importing(stack: &[String]) -> Vec<std::path::PathBuf> {
+    stack
+        .iter()
+        .filter_map(|k| k.strip_suffix('!'))
+        .map(std::path::PathBuf::from)
+        .collect()
 }
 
 /// The labels of the designs of the package `path` that are being imported

@@ -69,6 +69,7 @@
 #include "TransparencyPreference.hpp"
 #include "PointerPreference.hpp"
 #include "HiddenEdgeStylePreference.hpp"
+#include "BodyEdgeLook.hpp"
 #include "ShadedBrightnessPreference.hpp"
 #include "VersionWatermark.hpp"
 
@@ -411,7 +412,9 @@ void ViewController::applyImportedSettings(const SettingsBeforeImport& was, cons
     through<SketchButtonClick>(before, {QStringLiteral("browser/sketchButtonClick")},
                                [] { return browserSketchButtonClick(); },
                                [](const SketchButtonClick& click) { setBrowserSketchButtonClick(click); });
-    through<SelectionLook>(before, {QStringLiteral("view/selectionColor"), QStringLiteral("view/selectedLineWidth")},
+    through<SelectionLook>(before,
+                           {QStringLiteral("view/selectionColor"), QStringLiteral("view/selectedLineWidth"),
+                            QStringLiteral("view/selectedFaceColor")}, // mitcad#4295
                            [] { return SelectionLook::load(QSettings()); },
                            [](const SelectionLook& look) { saveSelectionLook(look); });
     through<QColor>(before, {QStringLiteral("view/hoverColor")}, [] { return loadHoverColor(QSettings()); },
@@ -445,9 +448,15 @@ void ViewController::applyImportedSettings(const SettingsBeforeImport& was, cons
     // High-contrast pointer (mitcad#3368): every window's view.
     through<bool>(before, {QStringLiteral("view/highContrastPointer")}, [] { return savedHighContrastPointer(); },
                   [](const bool& on) { saveHighContrastPointer(on); });
+    // Sketch pen pointer (mitcad#3911): every window's view.
+    through<bool>(before, {QStringLiteral("view/sketchPenPointer")}, [] { return savedSketchPenPointer(); },
+                  [](const bool& on) { saveSketchPenPointer(on); });
     // Hidden edge style (mitcad#3313): every window's hidden edges.
     through<HiddenEdgeStyle>(before, {QStringLiteral("view/hiddenEdgeStyle")}, [] { return savedHiddenEdgeStyle(); },
                              [](const HiddenEdgeStyle& style) { saveHiddenEdgeStyle(style); });
+    // Body edge color and width (mitcad#3839): every window's bodies.
+    through<BodyEdgeLook>(before, {QStringLiteral("view/bodyEdgeColor"), QStringLiteral("view/bodyEdgeWidth")},
+                          [] { return savedBodyEdgeLook(); }, [](const BodyEdgeLook& look) { saveBodyEdgeLook(look); });
     // Brightness in Dark (mitcad#3285): every window's view in the dark theme.
     through<int>(before, {QStringLiteral("view/darkShadedBrightness")}, [] { return savedDarkShadedBrightness(); },
                  [](const int& percent) { saveDarkShadedBrightness(percent); });
@@ -485,9 +494,20 @@ void ViewController::applyImportedSettings(const SettingsBeforeImport& was, cons
     // The Browser rows' spacing (mitcad#2513).
     through<BrowserRowSpacing>(before, {QStringLiteral("browser/rowSpacing")}, [] { return browserRowSpacing(); },
                                [](const BrowserRowSpacing& spacing) { setBrowserRowSpacing(spacing); });
+    // The History list rows' spacing (mitcad#4121).
+    through<BrowserRowSpacing>(before, {QStringLiteral("timeline/historyRowSpacing")},
+                               [] { return historyRowSpacing(); },
+                               [](const BrowserRowSpacing& spacing) { setHistoryRowSpacing(spacing); });
     // The active component's highlight in the Browser (mitcad#2618).
     through<bool>(before, {QStringLiteral("browser/highlightActiveComponent")}, [] { return browserHighlightActive(); },
                   [](const bool& on) { setBrowserHighlightActive(on); });
+    // The design policy's badges in the Browser (mitcad#4042).
+    through<bool>(before, {QStringLiteral("browser/showDesignPolicy")}, [] { return browserShowDesignPolicy(); },
+                  [](const bool& on) { setBrowserShowDesignPolicy(on); });
+    // Edit in Place from a linked component's row (mitcad#3617).
+    through<bool>(before, {QStringLiteral("browser/linkedRowEditInPlace")},
+                  [] { return browserLinkedRowEditInPlace(); },
+                  [](const bool& on) { setBrowserLinkedRowEditInPlace(on); });
     // The component colour palette and Custom's colours (mitcad#3134).
     through<ComponentColorsChoice>(
         before, {QStringLiteral("appearance/componentPalette"), QStringLiteral("appearance/componentCustomColors")},
@@ -511,15 +531,21 @@ void ViewController::applyImportedSettings(const SettingsBeforeImport& was, cons
     if (generalNow.temperatureUnit != was.general.temperatureUnit) {
       applyTemperaturePreference();
     }
-    // Sketch: whether a sketch hides when a feature uses it (mitcad#2393),
+    // Sketch: which features hide a sketch they use (mitcad#2393, mitcad#3414),
     // which the model reads for the whole process.
-    sketch::applyHideUsedSketches();
+    sketch::applyUsedSketchHiding();
     // Show viewport size (mitcad#3234): an open sketch shows or hides it as
     // imported (one showing it already keeps it).
     emit sketch::SketchPreferenceNotifier::instance().viewportSizeChanged(sketch::showViewportSize());
     // Hide planes while sketching (mitcad#3315): an open sketch draws the
     // planes as imported.
     emit sketch::SketchPreferenceNotifier::instance().hidePlanesChanged(sketch::hidePlanesWhileSketching());
+    // Show sketch points (mitcad#3625): every window's Show points as
+    // imported.
+    sketch::followShowSketchPoints();
+    // Show Autoselect after sketching (mitcad#3797): every window's idle
+    // card as imported.
+    emit sketch::SketchPreferenceNotifier::instance().autoselectChanged(sketch::showAutoselectAfterSketching());
     if (generalChanged) {
       generalChanged();
     }

@@ -167,3 +167,50 @@ mod sketch_length_decimals_3401_tests;
 // Projections of the assembly linked to its file while a design is edited
 // in place, their update, repair and Freeze Projection (mitcad#3496).
 mod assembly_projection_3496_tests;
+// A number of a query's answer kept by a script and compared with what was
+// added to it (mitcad#3518).
+mod script_kept_value_3518_tests;
+// Assembly projections, the follow-up (mitcad#3557): a vertex linked, the
+// holder's names found by geometry, circular references through other
+// designs.
+mod assembly_projection_3557_tests;
+// An assembly's own construction geometry and patterns of components
+// (mitcad#3657): linking assembly designs, a sub-assembly edited in place,
+// datums frozen in place, a pattern's copy released.
+mod assembly_policy_3657_tests;
+// The sketch display beside the places of sketch lengths: trailing zeros,
+// the places of angles, a new design's display (mitcad#3618).
+mod sketch_display_3618_tests;
+
+// The sketch's component in the profiles query, for the profile commands'
+// automatic pick of the active component's sketches (mitcad#3642).
+mod profiles_component_3642_tests;
+
+// Plane Along Path's path limits in its preview, for the markers at Distance 0
+// and 1 (mitcad#3529).
+mod plane_along_path_limits_3529_tests;
+// Editing comments and replies after they were written: text, single
+// images removed and new ones attached, one undo step (mitcad#3549).
+mod comment_edit_3549_tests;
+
+// A script's preview that is to fail, with the text it fails with
+// (mitcad#2697).
+mod script_preview_refused_2697_tests;
+
+// Projection Link of projected geometry turned off and on, Project with
+// Projection Link off that remembers its source, and the entities a
+// projection reused (mitcad#3836).
+mod projection_link_3836_tests;
+
+// A preview of a feature on each of several bodies at once, the one that
+// fails named by its index (mitcad#3829).
+mod batch_preview_3829_tests;
+
+// Where Plane Along Path's plane stands on its path, for its Distance
+// handle (mitcad#3895).
+mod plane_along_path_handle_3895_tests;
+
+// Save targets with a shared source: A linking B linking a read-only C,
+// saves of A and of B in place, C's refused save with its edits kept
+// (mitcad#4278).
+mod save_targets_4278_tests;

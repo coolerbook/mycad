@@ -10,6 +10,7 @@
 // rounding later run along those faces fails in OCCT's walk on the
 // B-splines and builds on the analytic ones.
 
+#include <string>
 #include <vector>
 
 #include <Geom_Surface.hxx>
@@ -21,8 +22,10 @@ namespace mitcad::geometry::detail {
 // `result` with the faces it has and `input` lacks whose B-spline surfaces
 // are a plane, cylinder, cone, sphere or torus within OCCT's confusion
 // tolerance (1e-7) given that surface, and the B-spline edges of those
-// faces that are lines or circles within it given that curve; the faces
-// keep their names, the shape its notes. Null when nothing converts, a face
+// faces that are lines or circles within it given that curve (an ellipse
+// only where no circle lies within the edge's own tolerance, mitcad#3885:
+// along a short arc OCCT's nearest fit can be an ellipse touching the arc's
+// circle, far off it past the arc's ends); the faces keep their names, the shape its notes. Null when nothing converts, a face
 // of the result is closed on a seam, or a converted face does not check
 // valid (the result then stays as OCCT built it). `exact` widens that
 // tolerance for shapes OCCT approximated more loosely (a helix's sweep,
@@ -52,5 +55,19 @@ struct ExactSurface {
 // `exact` from the given one, a face is closed on a seam, or a changed face
 // does not check valid.
 ShapePtr exact_surfaces(const Shape& result, const std::vector<ExactSurface>& faces, double exact);
+
+// `shape` with each face on a surface of revolution of a circle about an
+// axis in the circle's plane, nearer its centre than its radius (a spindle
+// torus, which a revolution and a sweep build as a surface of revolution:
+// OCCT makes a toroidal surface only of a ring torus), on that torus as a
+// toroidal surface instead, framed so that its parameters are the
+// revolution's (v moved), the pcurves moved with them and the 3D curves
+// kept; the faces keep their order and names. A face closed on a seam is
+// left as it is. Null when no face changes, or when the change is refused,
+// with the reason in `refused` when given (mitcad#4048: a profile swept
+// along an arc tighter than the profile is deep has such a face, and the
+// geometry kernel's sharp offset of the body failed beside it at any
+// thickness, where it builds the same body with the torus).
+ShapePtr spindle_tori(const Shape& shape, std::string* refused = nullptr);
 
 } // namespace mitcad::geometry::detail

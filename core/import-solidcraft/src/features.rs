@@ -75,10 +75,21 @@ impl<K: Kernel> Importer<'_, '_, K> {
                 self.made
                     .get(&f.id)
                     .map(|m| {
-                        m.features
+                        // A primitive's or a sketch-less feature's hidden
+                        // plane is not copied (it has no tool body; a
+                        // pattern of it failed, mitcad#3220), unless the
+                        // feature made nothing else.
+                        let tools: Vec<String> = m
+                            .features
                             .iter()
+                            .filter(|uid| !self.helpers.contains(uid))
                             .map(ToString::to_string)
-                            .collect::<Vec<_>>()
+                            .collect();
+                        if tools.is_empty() {
+                            m.features.iter().map(ToString::to_string).collect()
+                        } else {
+                            tools
+                        }
                     })
                     .filter(|v| !v.is_empty())
                     .ok_or_else(|| format!("{} did not come in", f.name))
@@ -1290,8 +1301,23 @@ fn construction_point<K: Kernel>(
         }
         k::PointDef::EdgeAndPlane { edge, plane } => json!({"type": "edge_and_plane",
             "line": im.geo(edge, component, &mut notes)?, "plane": im.geo(plane, component, &mut notes)?}),
-        k::PointDef::AlongPath { path, .. } => json!({"type": "along_path",
-            "path": im.path_of(path, component, &mut notes)?, "distance": im.slot(f, "/def/t")?, "physical": false}),
+        // With Tangent chain (format 80): along the chain's edges or curves.
+        k::PointDef::AlongPath { path, chain, .. } => {
+            let path = if *chain {
+                im.chain_path_of(path, component, &mut notes)?
+            } else {
+                im.path_of(path, component, &mut notes)?
+            };
+            json!({"type": "along_path", "path": path, "distance": im.slot(f, "/def/t")?, "physical": false})
+        }
+        // At the average of points (format 67): MitCad's own (mitcad#3969).
+        k::PointDef::Average { points } => {
+            let points = points
+                .iter()
+                .map(|p| im.geo(p, component, &mut notes))
+                .collect::<Result<Vec<_>, _>>()?;
+            json!({"type": "average", "points": points})
+        }
     };
     im.add(
         &json!({"type": "construction_point", "definition": definition}),

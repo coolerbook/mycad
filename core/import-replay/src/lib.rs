@@ -131,8 +131,8 @@ pub use mitcad_import_base::outcomes;
 pub use mitcad_import_base::report_status;
 pub use report::{
     BodyReport, ComponentReport, DesignReport, ImportReport, InputProvenance, ItemReport,
-    JointReport, LightBulbReport, LowMemoryReport, Outcome, ReferenceReport, ReplacedReport,
-    ReplayResult, RetryQuestionReport, RetryReport, StopReport,
+    JointReport, LightBulbReport, LowMemoryReport, Outcome, ReferenceItemReport, ReferenceReport,
+    ReplacedReport, ReplayResult, RetryQuestionReport, RetryReport, StopReport,
 };
 
 use params::ParamMap;
@@ -257,12 +257,26 @@ pub struct Options {
     /// <name>`), so that the application's progress dialog says whose items
     /// it counts. None for the design opened.
     pub document_name: Option<String>,
+    /// The history's states may end before the timeline does (the `.sldprt`
+    /// import, mitcad#2930: the imported body a part's history starts from
+    /// is its only state). A modelling item after the last state, once the
+    /// replay has reached it with nothing pending and no later item has a
+    /// state, has nothing to be checked against: it replays as in a design
+    /// without a history (its first definition that builds; the final
+    /// bodies are compared with the stored ones at the end). Off by
+    /// default: such an item is matched against the states.
+    pub states_may_end: bool,
     /// The derives (timeline indices) made in a design being imported
     /// around this one, which places this document itself (mitcad#2966,
     /// [`derive::item_sources`]): their bodies are copies of that design's
     /// own parts and are hidden after the replay. Empty for the design
     /// opened.
     pub context_derives: Vec<i64>,
+    /// The documents (URNs) the design refers to whose files were found
+    /// only at another version than the one the design uses (mitcad#4035):
+    /// a derive of their bodies whose result is not the file's comes in as
+    /// the bodies the file stores for it.
+    pub other_versions: Vec<String>,
 }
 
 impl Default for Options {
@@ -293,7 +307,9 @@ impl Default for Options {
             commands: None,
             upright: false,
             document_name: None,
+            states_may_end: false,
             context_derives: Vec::new(),
+            other_versions: Vec::new(),
         }
     }
 }
@@ -406,8 +422,9 @@ impl Candidate {
     /// conditions), so they get the looser [`history::CONVENTIONS`]; so do
     /// replace faces (P5: continued B-splines, which side of a target).
     /// So do the fillet and chamfer options P6 builds itself: curvature
-    /// continuous, asymmetric and mid radius fillets, setback corners, and
-    /// miter and blend chamfer corners.
+    /// continuous fillets of MitCad's quintic (not those of the file's two
+    /// quartic spans, mitcad#3878), asymmetric and mid radius fillets,
+    /// setback corners, and miter and blend chamfer corners.
     pub fn tolerance(&self) -> f64 {
         let conventions = |def: &Value| {
             let imposes = |key: &str| {
@@ -420,9 +437,14 @@ impl Candidate {
                     || imposes("start_condition")
                     || imposes("end_condition"));
             let own_set = |set: &Value| {
-                set["continuity"] == "curvature"
+                // (A G2 set of two quartic spans follows the file's own
+                // cross-section, mitcad#3878.)
+                (set["continuity"] == "curvature" && set["section"] != "two_span")
                     || set["size"]["type"] == "asymmetric"
-                    || set["size"]["mid"].as_array().is_some_and(|m| !m.is_empty())
+                    // (Mid radii by the natural law follow the file's own
+                    // law, mitcad#3687.)
+                    || (set["size"]["mid"].as_array().is_some_and(|m| !m.is_empty())
+                        && set["size"]["law"] != "natural")
             };
             let fillet = def["type"] == "fillet"
                 && (def["rolling_ball_corners"] == false
@@ -482,6 +504,14 @@ pub struct Importer<'a, K: Kernel> {
     pub defined: std::collections::HashSet<i64>,
     /// Without a history: the bodies were replaced by the stored design.
     pub at_final: bool,
+    /// The item being replayed comes after the history's last state
+    /// ([`Options::states_may_end`]): it replays as in a design without a
+    /// history, its choices made against the final bodies as there.
+    pub past_states: bool,
+    /// The last cut whose regions [`Importer::filled_set`] chose by the
+    /// stored bodies emptied them as much on both sides of its sketch: a
+    /// cut both ways (mitcad#2930).
+    pub cut_both_sides: bool,
     /// When the import started (for `Options::time_limit`; on the
     /// import's clock, [`now`]).
     pub started: std::time::Instant,
@@ -520,6 +550,11 @@ pub struct Importer<'a, K: Kernel> {
     /// Why the item's last try ([`Importer::try_state`]) had no definitions
     /// at all (its translation failed); None when it had some.
     pub untranslated: Option<String>,
+    /// The fonts the texts of the item's extrusion ask for that are not
+    /// installed ([`Importer::fonts_not_installed`]), set by its translation:
+    /// the cause its note names first when no definition gives the file's
+    /// result (mitcad#4196).
+    pub missing_fonts: Vec<String>,
     /// Set by [`Importer::try_state`] when a definition of the item failed
     /// in the geometry kernel ([`kernel_failure`]): the item is then tried
     /// again on the file's state before it exactly ([`Importer::verified_at`]).
@@ -609,6 +644,11 @@ pub struct Importer<'a, K: Kernel> {
     /// with the feature whose tool holds theirs, for later mirrors of them
     /// (`unchanged.rs`, mitcad#2711).
     pub unchanged: unchanged::Unchanged,
+    /// The cuts and pastes whose bodies were cut from another design
+    /// (timeline indices, mitcad#4045): the base feature of the bodies
+    /// pasted is their translation (`Importer::retire_cut_from_elsewhere`
+    /// in `ops.rs`).
+    pub pasted_from_elsewhere: std::collections::HashSet<i64>,
 }
 
 /// The families of the replay in the crates above this one (mitcad#785):
@@ -696,6 +736,8 @@ impl<'a, K: Kernel> Importer<'a, K> {
             pending: Vec::new(),
             defined: std::collections::HashSet::new(),
             at_final: false,
+            past_states: false,
+            cut_both_sides: false,
             started: now(),
             components: components::Components::default(),
             component: ComponentUid::ROOT,
@@ -708,6 +750,7 @@ impl<'a, K: Kernel> Importer<'a, K> {
             defer_guesses: false,
             own_state: None,
             untranslated: None,
+            missing_fonts: Vec::new(),
             kernel_failed: false,
             start_bases: HashMap::new(),
             deadline: None,
@@ -735,6 +778,7 @@ impl<'a, K: Kernel> Importer<'a, K> {
             translating: None,
             cut_sources: std::cell::OnceCell::new(),
             unchanged: Default::default(),
+            pasted_from_elsewhere: std::collections::HashSet::new(),
         }
     }
 }
@@ -839,6 +883,9 @@ pub fn replay_design<K: ImportKernel>(
     importer.timeline_notes();
     importer.learn_write();
     importer.finish_references();
+    // The Bodies, Sketches and Construction folders the file hides
+    // (mitcad#2966).
+    importer.folders();
     let Importer {
         doc, mut report, ..
     } = importer;
@@ -870,6 +917,11 @@ pub fn replay_design<K: ImportKernel>(
     report.settle_replay();
     report
 }
+
+/// The note of a fillet or chamfer an earlier rounding already made
+/// ([`Importer::already_made`], mitcad#2930).
+const ALREADY_MADE: &str =
+    "already made by an earlier item: its edges are gone, their material too";
 
 /// The note of an item the geometry kernel hung on.
 const HUNG: &str =
@@ -1002,6 +1054,47 @@ const FAILED_IN_FILE_SHARED: &str = "failed in the file: it names the operation 
 const FILE_BASE_FEATURE: &str = "the file's base feature: its bodies as the file stores them \
                                  (it has no history in the file)";
 
+/// The note of a derive of another design (`ExternalDerived`, mitcad#3993),
+/// which comes in as a base feature of the bodies the file stores for it.
+const FILE_DERIVED_BODIES: &str = "bodies derived from another design, which the file does not hold: its bodies as the file \
+     stores them (none of this design's parameters drives them)";
+
+/// The note of a cut and paste whose bodies were cut from another design
+/// (mitcad#4045), which comes in as a base feature of the bodies it pasted.
+const FILE_PASTED_BODIES: &str = "bodies cut from another design, which the file does not hold, \
+     and pasted here: the pasted bodies as the file stores them (none of this design's \
+     parameters drives them)";
+
+/// The note of a derive (`DerivedContext`) whose bodies come from a
+/// document that is not at hand (mitcad#4016), which comes in as a base
+/// feature of the bodies the file stores for it.
+const FILE_DERIVED_NOT_FOUND: &str = "bodies derived from another design, whose file was not \
+                                      found among the references: its bodies as the file stores \
+                                      them (none of this design's parameters drives them)";
+
+/// The note of a derive (`DerivedContext`) whose bodies come from a
+/// document found only at another version than the one the design used,
+/// where its bodies are not the file's (mitcad#4035): it comes in as a base
+/// feature of the bodies the file stores for it.
+const FILE_DERIVED_OTHER_VERSION: &str = "bodies derived from another design, whose file found is \
+                                          of another version than the one the design used: its \
+                                          bodies as the file stores them (none of this design's \
+                                          parameters drives them)";
+
+/// The note of an item whose translation is a base feature of the bodies
+/// the file stores for it (the file keeps no history that makes them):
+/// the file's own base feature, and a derive of another design, whose
+/// bodies the file keeps in the derive's base feature (mitcad#3993: the
+/// design it follows is not in the file, and nothing of this design
+/// changes them).
+fn stored_as_base(object_type: &str) -> Option<&'static str> {
+    match object_type {
+        "BaseFeature" => Some(FILE_BASE_FEATURE),
+        "ExternalDerived" => Some(FILE_DERIVED_BODIES),
+        _ => None,
+    }
+}
+
 /// The most memory (estimated) the document's cached results may take for
 /// the rest of an import once the process ran low on memory (mitcad#80).
 const CACHE_AFTER_LOW_MEMORY: u64 = 256 << 20;
@@ -1129,10 +1222,21 @@ pub mod unchanged;
 // Ribs and boundary patches of the `.ipt` import (mitcad#2790).
 mod patches;
 mod ribs;
+// Patterns at points of the `.sldprt` import (mitcad#2930).
+mod point_patterns;
+// Knits of surfaces of the `.sldprt` import (mitcad#2930).
+mod stitches;
 // Component mirrors: derived, mirrored and the copies taken out (mitcad#3002).
 pub mod mirror_component;
 // Holes where their body has no material (mitcad#2966).
 pub mod empty_holes;
+// Sketch dimensions between a line and a planar face (mitcad#3697).
+mod face_dimensions;
+// Fillet and chamfer edges of a design without history found by their
+// names on the replay (mitcad#4003).
+mod unstated_names;
+// Dressup edges between side faces by the faces' names, without history (mitcad#3998).
+mod side_faces;
 
 fn item_name(item: &TimelineItem) -> String {
     item.name().unwrap_or("?").to_owned()
@@ -1173,26 +1277,92 @@ pub fn can_change(bound: f64, change: f64) -> bool {
 /// still holds as they were (the ASM history keeps a body a join merged
 /// into another): `mergeable` mm³ of the bodies that state has unchanged
 /// may add to its prism.
-pub fn feasible(name: &str, mut c: Vec<Candidate>, change: f64, mergeable: f64) -> Vec<Candidate> {
+pub fn feasible(name: &str, c: Vec<Candidate>, change: f64, mergeable: f64) -> Vec<Candidate> {
+    feasible_any(name, c, &[(change, mergeable)])
+}
+
+/// [`feasible`] for several changes the state may ask for, each with its
+/// mergeable volume: a candidate whose prism can make any of them stays.
+/// The file's own change, from its state before the item (mitcad#3108),
+/// and the change from the replay's bodies before it each fail where the
+/// other holds: the replay's bodies may carry an earlier item's difference
+/// within the tolerance (mitcad#3108: 47 mm³ on a large body against a cut
+/// of 938 mm³), and the file's state before the item may hold material
+/// that the replay's earlier items already took away, which the file's
+/// change then counts beside the extrusion's own (mitcad#2966: a blade
+/// assembly's cut of 44.2 mm³ asked for 49.3 mm³, 5.2 mm³ more than its
+/// prism holds, so its definition was not tried).
+pub fn feasible_any(name: &str, mut c: Vec<Candidate>, changes: &[(f64, f64)]) -> Vec<Candidate> {
     let before = c.len();
     let joins = |c: &Candidate| c.defs.last().is_some_and(|d| d["operation"] == "join");
     c.retain(|c| {
         !bounded(c)
-            || c.predicted
-                .is_some_and(|p| can_change(if joins(c) { p + mergeable } else { p }, change))
+            || c.predicted.is_some_and(|p| {
+                changes.iter().any(|&(change, mergeable)| {
+                    can_change(if joins(c) { p + mergeable } else { p }, change)
+                })
+            })
     });
     if c.len() < before {
+        let changes: Vec<String> = changes.iter().map(|(c, _)| format!("{c:.3}")).collect();
         trace!(
-            "{name}: {} of {before} extrusions cannot change the volume by {change:.3}",
-            before - c.len()
+            "{name}: {} of {before} extrusions cannot change the volume by {}",
+            before - c.len(),
+            changes.join(" or ")
         );
     }
     c
 }
 
+/// The volume change from the solids `now` to an item's state `target`, and
+/// the volume a join may take in besides its prism ([`feasible_any`]): the
+/// bodies the state keeps unchanged, which a join may have merged (the
+/// state still holds them as they were). A join of several bodies whose
+/// step the history keeps beside its result (mitcad#3766,
+/// `history::without_merged`) counts the bodies the step holds twice as
+/// well: where the state has two new bodies or more, the bodies it no
+/// longer has may add to the prism too.
+pub fn state_change(target: &[Sig], now: &[Sig]) -> (f64, f64) {
+    let change =
+        target.iter().map(|s| s.volume).sum::<f64>() - now.iter().map(|s| s.volume).sum::<f64>();
+    let kept: f64 = now
+        .iter()
+        .filter(|s| target.iter().any(|t| t.same(s)))
+        .map(|s| s.volume)
+        .sum();
+    let new = target
+        .iter()
+        .filter(|t| !now.iter().any(|s| s.same(t)))
+        .count();
+    let taken: f64 = if new >= 2 {
+        now.iter()
+            .filter(|s| !target.iter().any(|t| t.same(s)))
+            .map(|s| s.volume)
+            .sum()
+    } else {
+        0.0
+    };
+    (change, kept + taken)
+}
+
 /// How many more definitions are tried for an extrusion whose result
 /// matched its state only approximately (see [`Importer::verified_at`]).
 const LOOSE_RETRIES: usize = 8;
+
+/// The time a definition that matched its state approximately is taken in
+/// when the item's time went to the closer ones tried after it (mitcad#3765):
+/// this many times the seconds it evaluated in when it matched, and
+/// [`LOOSE_RETAKE_SECONDS`] more.
+const LOOSE_RETAKE_ROOM: f64 = 2.0;
+
+/// See [`LOOSE_RETAKE_ROOM`].
+const LOOSE_RETAKE_SECONDS: f64 = 5.0;
+
+/// The seconds a definition that matched approximately, and evaluated in
+/// `ran` seconds then, is taken in once the item's time is over.
+fn loose_retake_seconds(ran: f64) -> f64 {
+    LOOSE_RETAKE_ROOM * ran.max(0.0) + LOOSE_RETAKE_SECONDS
+}
 
 /// Whether a candidate's feature (its last definition) is an extrusion.
 fn is_extrusion(c: &Candidate) -> bool {
@@ -1203,9 +1373,31 @@ fn is_extrusion(c: &Candidate) -> bool {
 /// looks for a closer definition: an extrusion (a set of regions next to
 /// the right one), a fillet or chamfer (which face takes which distance
 /// or offset is not decoded, and the history's edge guesses differ: the
-/// wrong reading can come within the tolerance too).
+/// wrong reading can come within the tolerance too), or a pattern or mirror
+/// whose objects are inferred ([`inferred_copies`]).
 fn seeks_closer(c: &Candidate) -> bool {
-    is_extrusion(c) || is_dressup(c)
+    is_extrusion(c) || is_dressup(c) || inferred_copies(c)
+}
+
+/// Whether a candidate is a pattern or mirror whose objects are not the
+/// file's selection as it is but inferred from it (mitcad#4080): above all
+/// the objects without the fillets and chamfers the file selected with
+/// them, tried before the definition that repeats them (`ops.rs`,
+/// `object_variants`). Where the copies' roundings are small, their result
+/// comes within the tolerance of the file's state (six copies of an
+/// extrusion whose 0.5 mm rounding the file repeated at each copy: 5.6e-4
+/// off, the copies' main faces on the file's, the roundings missing), so
+/// the file's own selection after it is tried too and taken where it comes
+/// closer.
+pub fn inferred_copies(c: &Candidate) -> bool {
+    !c.guess
+        && c.input_provenance == InputProvenance::Inferred
+        && c.defs.last().is_some_and(|d| {
+            matches!(
+                d["type"].as_str(),
+                Some("circular_pattern" | "rectangular_pattern" | "path_pattern" | "mirror")
+            )
+        })
 }
 
 /// How long a thread on faces sized by offsets may take (`ops.rs`,
@@ -1257,6 +1449,15 @@ pub const SHARE: f64 = 1.0 / 3.0;
 /// than it ran (it cannot finish in less). A definition that would have
 /// given the state within the item's time still does when those after it
 /// are quick.
+///
+/// A definition read from the item ([`read_definition`]) that gave way is
+/// not overtaken by one inferred after it (mitcad#3853): an inferred one
+/// that gives the state while a read one ranked before it waits is held,
+/// the first round ends there, and the read ones that wait are tried
+/// again first; the one held is taken only when none of them gives the
+/// state in the item's time. Which definition is taken then depends on
+/// whether the read one ends within the item's time, not on how fast it
+/// ran against its share (the load of the machine).
 #[derive(Debug, Default)]
 pub struct Turns {
     /// Definitions that gave way, by rank, with the seconds they ran.
@@ -1332,6 +1533,22 @@ impl Turns {
         None
     }
 
+    /// Whether a definition read from the item ([`read_definition`]) and
+    /// ranked before definition `k` of `candidates` gave way and waits for
+    /// the second round (mitcad#3853): one that matches the history after
+    /// it, but is not read itself, is then held until that one is done.
+    pub fn read_waits(&self, candidates: &[Candidate], k: usize) -> bool {
+        self.waiting
+            .iter()
+            .any(|(j, _)| *j < k && read_definition(&candidates[*j]))
+    }
+
+    /// No definition waits for the second round any more: the item's time
+    /// or its attempts are over (they stay among those cut short).
+    pub fn end_waiting(&mut self) {
+        self.waiting.clear();
+    }
+
     /// What an item that gave no state says about the definitions cut
     /// short: the one that ran longest, of `candidates` (with its seconds).
     pub fn note(&self, candidates: &[Candidate]) -> Option<(f64, String)> {
@@ -1371,6 +1588,13 @@ fn brief(c: &Candidate) -> String {
         words.push(format!("profiles: {n}"));
     }
     words.join(", ")
+}
+
+/// Whether a candidate's inputs are all read from the item (decoded), as
+/// the report gives them ([`InputProvenance::Read`]), none inferred or left
+/// open (mitcad#3853).
+pub fn read_definition(c: &Candidate) -> bool {
+    c.input_provenance == InputProvenance::Read
 }
 
 /// Whether a candidate's feature (its last definition) is a fillet or
@@ -1587,6 +1811,14 @@ pub fn decoded_cause(
         (Some(decoded), _) if symptom(&last_error) && !symptom(&decoded) => {
             format!("{decoded}; the other definitions: {last_error}")
         }
+        // The kernel failed on the file's own definition: that says why the
+        // item is not parametric, whatever the guesses after it (the same
+        // edges split into several roundings) said (mitcad#4090: a rounding
+        // whose corners meet was noted only by a guess's "There are no
+        // suitable edges for chamfer or fillet").
+        (Some(decoded), _) if kernel_failure(&decoded) && !last_error.starts_with(&decoded) => {
+            format!("{decoded}; the other definitions: {last_error}")
+        }
         // (A decoded definition that built a result whose own change is
         // not the file's, whatever the definitions after it said: Fillet1
         // of mitcad#1926 built in 14 s, 8 % off the file's change, and the
@@ -1596,6 +1828,44 @@ pub fn decoded_cause(
             format!("{deviated}; the other definitions: {last_error}")
         }
         _ => last_error,
+    }
+}
+
+/// The note of an item whose texts ask for fonts that are not installed
+/// (`fonts`, by their names): that is its cause, before the first result a
+/// substitute font's letters built off the file's (`deviation`, a guess's
+/// too) and what the definitions said (`last_error`). (mitcad#4196: an
+/// extrusion of text in a font not installed here cut 21.5 % less than the
+/// file's, and its note said only a later guess's "the extrusion does not
+/// cut into any participant body".)
+pub fn missing_font_cause(
+    fonts: &[String],
+    deviation: Option<String>,
+    last_error: String,
+) -> String {
+    if fonts.is_empty() || halts(&last_error) {
+        return last_error;
+    }
+    let names = match fonts {
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        [] => String::new(),
+    };
+    let cause = if fonts.len() == 1 {
+        format!(
+            "the font {names} its text asks for is not installed, and a substitute font's \
+             letters stand in for its own"
+        )
+    } else {
+        format!(
+            "the fonts {names} its texts ask for are not installed, and a substitute font's \
+             letters stand in for their own"
+        )
+    };
+    match deviation {
+        Some(d) if last_error.starts_with(&d) => format!("{cause}: {last_error}"),
+        Some(d) => format!("{cause}: {d}; the other definitions: {last_error}"),
+        None => format!("{cause}; {last_error}"),
     }
 }
 
@@ -1832,11 +2102,27 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
         components::import_properties(self.doc, self.dump, &self.components);
         // Occurrences of components of other documents placed only along
         // paths inside them, by the documents' files (mitcad#1892).
-        let outer = self
+        let mut outer = self
             .sources
             .map(|s| references::outer_placements(self.dump, s))
             .unwrap_or_default();
         self.captures = captures::read(self.dump, &self.components, self.doc.assembly(), &outer);
+        // Those that only relationships move, where the contexts of the
+        // faces and edges picked inside them put them (mitcad#3994).
+        if let Some(s) = self.sources {
+            let seen = references::context_placements(
+                self.dump,
+                &self.components,
+                s,
+                &outer,
+                &self.captures.inside,
+            );
+            if !seen.is_empty() {
+                outer.extend(seen);
+                self.captures =
+                    captures::read(self.dump, &self.components, self.doc.assembly(), &outer);
+            }
+        }
         self.report.components.positions_inside = self.captures.inside.clone();
         // The levels inside those components where the paths the file
         // stores through them put them, after the captured positions
@@ -1850,6 +2136,11 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                 &self.captures.inside,
             );
             self.report.components.positions_inside.extend(more);
+            // What it hides inside them (mitcad#2966).
+            let mut left_out = 0;
+            self.report.components.hidden_inside =
+                references::hidden_inside(self.dump, &self.components, s, &mut left_out);
+            self.report.components.hidden_inside_left_out += left_out;
         }
         let captures = &self.captures;
         components::assign_items(
@@ -2118,6 +2409,58 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
         }
     }
 
+    /// The Bodies, Sketches and Construction folders the file hides
+    /// (mitcad#2966): a component whose folder's light bulb is off has that
+    /// folder's eye closed, so nothing in it shows whatever the items' own
+    /// light bulbs say, which stay as the file has them
+    /// ([`Importer::light_bulbs`], the bodies' in `appearance.rs`). Where
+    /// the file does not tell, the folder stays shown. Done last (display
+    /// state only, read by nothing the import does after it), part of the
+    /// import's undo step; the copies of the component take the folders'
+    /// eyes with them.
+    fn folders(&mut self) {
+        use mitcad_model::Folder;
+        let dump = self.dump;
+        for folder in [Folder::Sketches, Folder::Bodies, Folder::Construction] {
+            let mut hidden: Vec<ComponentUid> = dump
+                .components
+                .iter()
+                .flatten()
+                .filter(|c| {
+                    let on = match folder {
+                        Folder::Bodies => c.is_bodies_folder_light_bulb_on,
+                        Folder::Construction => c.is_construction_folder_light_bulb_on,
+                        _ => c.is_sketch_folder_light_bulb_on,
+                    };
+                    on == Some(false)
+                })
+                .filter_map(|c| c.f3d.as_ref()?.object_id)
+                .filter_map(|object| self.components.of_object(object))
+                .collect();
+            hidden.sort();
+            hidden.dedup();
+            for component in hidden {
+                if !self.doc.folder_shown(component, folder) {
+                    continue;
+                }
+                match self.doc.set_folder_visible(component, folder, false) {
+                    Ok(()) => {
+                        let report = &mut self.report.light_bulbs;
+                        match folder {
+                            Folder::Bodies => report.body_folders_hidden += 1,
+                            Folder::Construction => report.construction_folders_hidden += 1,
+                            _ => report.sketch_folders_hidden += 1,
+                        }
+                    }
+                    Err(_) => self
+                        .report
+                        .warnings
+                        .push("a folder the file hides could not be hidden".to_owned()),
+                }
+            }
+        }
+    }
+
     fn item(&mut self, position: usize, item: &TimelineItem) {
         // The largest deviation beyond the exact tolerance its inputs'
         // lookups took (mitcad#224).
@@ -2374,6 +2717,60 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
             self.report.items[at].outcome.as_str(),
             paced(since(started), wall.elapsed())
         );
+        // How much of the stored bodies' material the replay no longer has
+        // after the item: where a history of cuts first leaves it short,
+        // its first deviation (`MITCAD_IMPORT_TRACE_LACK`).
+        if class == Class::Geometry
+            && std::env::var_os("MITCAD_IMPORT_TRACE_LACK").is_some()
+            && let Some(lack) = self.lacking_volume()
+        {
+            eprintln!(
+                "import: {name}: the stored bodies' material the replay lacks: {lack:.3} mm3"
+            );
+        }
+    }
+
+    /// The volume (mm³) of the stored final bodies' material that the
+    /// replay's bodies do not hold now.
+    fn lacking_volume(&mut self) -> Option<f64> {
+        let finals: Vec<K::Shape> = self
+            .oracle
+            .final_bodies()
+            .ok()?
+            .into_iter()
+            .map(|b| b.shape)
+            .collect();
+        let kernel = self.doc.kernel();
+        let current: Vec<&K::Shape> = crate::body_scope::bodies(self.doc)
+            .iter()
+            .map(|b| b.shape)
+            .collect();
+        let mut lack = 0.0;
+        for f in &finals {
+            let mut pieces = vec![f.clone()];
+            for c in &current {
+                if pieces.is_empty() {
+                    break;
+                }
+                let refs: Vec<&K::Shape> = pieces.iter().collect();
+                let out = kernel
+                    .boolean(mitcad_model::BooleanOp::Cut, &refs, c)
+                    .ok()?;
+                // An untouched target has no piece: it stays as it is.
+                let mut next: Vec<K::Shape> = pieces
+                    .iter()
+                    .zip(&out.touched)
+                    .filter(|(_, t)| !**t)
+                    .map(|(s, _)| s.clone())
+                    .collect();
+                next.extend(out.pieces.into_iter().map(|p| p.shape));
+                pieces = next;
+            }
+            for p in &pieces {
+                lack += kernel.mass_properties(p).ok()?.volume;
+            }
+        }
+        Some(lack)
     }
 
     pub fn note(&mut self, at: usize, outcome: Outcome, note: impl Into<String>) {
@@ -2882,17 +3279,35 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                         .and_then(|g| Some((geom::mm3(g.origin?), geom::unit(g.direction?)?))),
                     _ => None,
                 };
-                for mut c in candidates {
-                    // Faces of other components' bodies: where the design places
-                    // them (mitcad#196).
-                    for def in &mut c.defs {
-                        if def["type"] == "construction_plane"
-                            && let Ok(links) = self.plane_links(self.component, def)
-                            && !links.is_empty()
-                        {
-                            def["links"] = Value::Object(links);
+                // Faces of other components' bodies: where the design places
+                // them (mitcad#196); a component placed more than once, in
+                // each of its placements, the one where the plane lies where
+                // the file has it kept below (mitcad#3988).
+                let mut placed = Vec::new();
+                for c in candidates {
+                    let options: Vec<Vec<serde_json::Map<String, Value>>> = c
+                        .defs
+                        .iter()
+                        .map(|def| {
+                            if def["type"] == "construction_plane" {
+                                self.plane_link_options(self.component, def)
+                            } else {
+                                Vec::new()
+                            }
+                        })
+                        .collect();
+                    let n = options.iter().map(Vec::len).max().unwrap_or(0).max(1);
+                    for k in 0..n {
+                        let mut c = c.clone();
+                        for (def, links) in c.defs.iter_mut().zip(&options) {
+                            if let Some(links) = links.get(k).or(links.first()) {
+                                def["links"] = Value::Object(links.clone());
+                            }
                         }
+                        placed.push(c);
                     }
+                }
+                for c in placed {
                     let depth = self.doc.undo_depth();
                     match self.add_all(&c, item.name()) {
                         Ok(uids)
@@ -3037,6 +3452,9 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
         // states from the item's on, before it is translated.
         if item.object_type() == Some("CopyPasteBodies") && self.halted(index).is_none() {
             self.retire_cut_source(index, item);
+            // Bodies cut from another design (mitcad#4045): the history's
+            // copy of each body cut leaves the states from the item's on.
+            self.retire_cut_from_elsewhere(index, item);
         }
         // A cut and paste into another component moves bodies and the
         // features that made them: no state of the history checks it.
@@ -3055,7 +3473,8 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
         {
             return;
         }
-        if self.oracle.enabled {
+        self.past_states = self.oracle.enabled && self.past_the_states(index);
+        if self.oracle.enabled && !self.past_states {
             if item.object_type() == Some("ComponentFromBodies")
                 && self.component_from_bodies(at, index, item)
             {
@@ -3083,8 +3502,26 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                 c.truncate(self.options.max_candidates);
                 self.unverified(at, index, item, &c);
             }
-            Err(reason) => self.failed(at, reason),
+            Err(reason) => self.failed_unless_made(at, item, reason),
         }
+    }
+
+    /// Whether the modelling item `index` comes after the history's last
+    /// state with nothing to check it against ([`Options::states_may_end`]):
+    /// the replay is at that state, nothing is pending, and neither it nor
+    /// a later item has a state of its own.
+    fn past_the_states(&mut self, index: i64) -> bool {
+        let count = self.oracle.count();
+        let past = self.options.states_may_end
+            && self.pending.is_empty()
+            && count > 0
+            && self.oracle.cursor == Some(count - 1)
+            && self.oracle.item_state(index).is_none()
+            && self.next_named_state(index).is_none();
+        if past {
+            trace!("item {index}: after the history's last state, replayed without one");
+        }
+        past
     }
 
     /// Why no (more) definitions are tried for the modelling item `index`
@@ -3114,6 +3551,7 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                     return;
                 }
                 Err(e) => {
+                    trace!("{}: {} failed: {e}", item_name(item), summary(c));
                     let halt = halts(&e);
                     last = e;
                     if halt {
@@ -3122,43 +3560,87 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                 }
             }
         }
-        self.failed(at, last);
+        self.failed_unless_made(at, item, last);
     }
 
-    pub fn accepted(
-        &mut self,
-        at: usize,
-        index: i64,
-        uids: &[FeatureUid],
-        c: &Candidate,
-        verified: Option<bool>,
-    ) {
-        // The item's own feature, not a sketch made for it.
-        let own = uids
-            .iter()
-            .copied()
-            .find(|u| {
-                !matches!(
-                    self.doc.feature(*u).map(|f| &f.def),
-                    Some(FeatureDef::Sketch(_))
-                )
-            })
-            .or(uids.first().copied());
-        if let Some(first) = own {
-            self.features.insert(index, first);
-            self.adopt(index, first);
-            // An extrusion's definition, for a later item whose tool its
-            // tool holds (mitcad#2711).
-            if let (Some(def), Some(FeatureDef::Extrude(_))) =
-                (c.defs.last(), self.doc.feature(first).map(|f| &f.def))
-            {
-                self.unchanged.keep_tool(first, index, def);
-            }
+    /// [`Importer::failed`], but a fillet or chamfer whose edges the replay
+    /// lacks because an earlier rounding already made it (mitcad#2930: a
+    /// rounding carried through a chamfer's mitre, port 3686, leaves the
+    /// cone the file's later chamfer of the rounding's end makes) is
+    /// skipped, the replay going on.
+    fn failed_unless_made(&mut self, at: usize, item: &TimelineItem, reason: String) {
+        if reason.contains("missing_in_replay") && self.already_made(item) {
+            self.note(at, Outcome::Skipped, ALREADY_MADE.to_owned());
+            self.placeholder(at);
+            return;
         }
-        // All of a fillet's features (one per tangent chain), a tapped
-        // hole's thread (mitcad#719) and all of a draft's features (one per
-        // body of its faces, mitcad#3069), for patterns and mirrors of it
-        // (mitcad#105).
+        self.failed(at, reason);
+    }
+
+    /// Whether a fillet's or chamfer's material is already gone where its
+    /// edges were: every point the file keeps of each edge (its middle and
+    /// ends) lies outside both the replay's bodies and the final stored
+    /// bodies (a blend on a convex edge leaves its edge outside the solid;
+    /// one on a concave edge, which adds material, never passes). Without a
+    /// step-by-step history only.
+    fn already_made(&mut self, item: &TimelineItem) -> bool {
+        if self.oracle.enabled && !self.past_states {
+            return false;
+        }
+        let sets: Vec<&mitcad_dump::EdgeSet> = match &item.detail {
+            Some(Detail::Fillet(d)) => d.edge_sets.iter().flatten().collect(),
+            Some(Detail::Chamfer(d)) => d.edge_sets.iter().flatten().collect(),
+            _ => return false,
+        };
+        let mut points: Vec<[f64; 3]> = Vec::new();
+        for edge in sets.iter().flat_map(|s| s.edges.iter().flatten()) {
+            let mitcad_dump::Reference::Edge(fp) = edge else {
+                return false;
+            };
+            let Some(m) = fp.mid_point else {
+                return false;
+            };
+            points.push(geom::mm3(m));
+            points.extend(fp.start_point.flatten().map(geom::mm3));
+            points.extend(fp.end_point.flatten().map(geom::mm3));
+        }
+        if points.is_empty() {
+            return false;
+        }
+        let Ok(finals) = self.oracle.final_bodies() else {
+            return false;
+        };
+        if finals.is_empty() {
+            return false;
+        }
+        let kernel = self.doc.kernel();
+        let replay: Vec<&K::Shape> = body_scope::bodies(self.doc)
+            .iter()
+            .map(|b| b.shape)
+            .collect();
+        let outside = |shapes: &[&K::Shape]| {
+            shapes.iter().all(|shape| {
+                kernel
+                    .points_inside(shape, &points)
+                    .is_ok_and(|inside| inside.iter().all(|i| !i))
+            })
+        };
+        let stored: Vec<&K::Shape> = finals.iter().map(|b| &b.shape).collect();
+        let made = outside(&replay) && outside(&stored);
+        trace!(
+            "{}: its edges' points outside the replay and the stored bodies: {made}",
+            crate::item_name(item)
+        );
+        made
+    }
+
+    /// All of an item's fillet features (one per tangent chain), a tapped
+    /// hole's thread (mitcad#719) and all of a draft's features (one per
+    /// body of its faces, mitcad#3069), for patterns and mirrors of it
+    /// (mitcad#105). Also for an item rolled back in the file
+    /// (mitcad#4026): a rolled-back pattern of a rolled-back fillet repeats
+    /// the fillet on its copies.
+    pub(crate) fn record_dressups(&mut self, index: i64, uids: &[FeatureUid]) {
         let dressups: Vec<FeatureUid> = uids
             .iter()
             .copied()
@@ -3177,6 +3659,41 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
         if !dressups.is_empty() {
             self.dressups.insert(index, dressups);
         }
+    }
+
+    pub fn accepted(
+        &mut self,
+        at: usize,
+        index: i64,
+        uids: &[FeatureUid],
+        c: &Candidate,
+        verified: Option<bool>,
+    ) {
+        // The item's own feature, not a sketch made for it, nor a base
+        // feature that brings its tools (mitcad#4069).
+        let def_of = |u: &FeatureUid| self.doc.feature(*u).map(|f| &f.def);
+        let own = uids
+            .iter()
+            .copied()
+            .find(|u| !matches!(def_of(u), Some(FeatureDef::Sketch(_) | FeatureDef::Base(_))))
+            .or_else(|| {
+                uids.iter()
+                    .copied()
+                    .find(|u| !matches!(def_of(u), Some(FeatureDef::Sketch(_))))
+            })
+            .or(uids.first().copied());
+        if let Some(first) = own {
+            self.features.insert(index, first);
+            self.adopt(index, first);
+            // An extrusion's definition, for a later item whose tool its
+            // tool holds (mitcad#2711).
+            if let (Some(def), Some(FeatureDef::Extrude(_))) =
+                (c.defs.last(), self.doc.feature(first).map(|f| &f.def))
+            {
+                self.unchanged.keep_tool(first, index, def);
+            }
+        }
+        self.record_dressups(index, uids);
         self.learn_accepted(index, c, verified);
         let item = &mut self.report.items[at];
         item.features.extend(uids.iter().map(ToString::to_string));
@@ -3763,6 +4280,12 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
             // again after the others ([`Turns`]).
             let mut turns = Turns::default();
             let mut position = 0;
+            // A definition not read from the item that gave a state while a
+            // read one ranked before it gave way and runs on: held until the
+            // read ones are done, taken then (`releasing`) only if none of
+            // them gave a state (mitcad#3853, as in `try_state_in`).
+            let mut held: Option<usize> = None;
+            let mut releasing: Option<usize> = None;
             // The definitions after the one evaluated, evaluated ahead by
             // workers on these bodies (mitcad#95).
             let mut ahead = self.ahead();
@@ -3770,12 +4293,24 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                 let again = if position < limit {
                     None
                 } else {
-                    let Some(k) = turns
+                    let k = match turns
                         .again_or_going_on(budget - started.elapsed().as_secs_f64(), |k| {
                             ahead.as_mut().is_some_and(|a| a.continuing(k))
-                        })
-                    else {
-                        break;
+                        }) {
+                        Some(k) => k,
+                        None => match held.take() {
+                            Some(h) => {
+                                trace!(
+                                    "{}: {before:?} {} taken, as no read definition before it \
+                                     gave a state",
+                                    item_name(item),
+                                    summary(&candidates[h])
+                                );
+                                releasing = Some(h);
+                                h
+                            }
+                            None => break,
+                        },
                     };
                     Some(k)
                 };
@@ -3784,6 +4319,13 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                     position - 1
                 });
                 let c = &candidates[k];
+                let release = releasing == Some(k);
+                if held.is_some() && !read_definition(c) {
+                    if let Some(a) = &mut ahead {
+                        a.forget(k);
+                    }
+                    continue;
+                }
                 if again.is_none() && turns.waits_behind(&candidates, k) {
                     trace!(
                         "{}: {before:?} {} waits behind the same boolean, which gave way",
@@ -3795,7 +4337,15 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                     }
                     continue;
                 }
-                if attempts >= self.options.max_attempts || out_of_time() {
+                if !release && (attempts >= self.options.max_attempts || out_of_time()) {
+                    if held.is_some() {
+                        // (The one held is taken next.)
+                        turns.end_waiting();
+                        if let Some(a) = &mut ahead {
+                            a.forget(k);
+                        }
+                        continue;
+                    }
                     last_error = format!("{last_error} (gave up after {attempts} attempts)");
                     break;
                 }
@@ -3804,6 +4354,12 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                 let share = turns.share(budget, position == limit, again.is_some());
                 let tried = now();
                 let until = limit.min(k + 1 + self.options.max_attempts.saturating_sub(attempts));
+                // (The one held gave a state in the item's time already.)
+                let item_deadline = if release {
+                    self.deadline.take()
+                } else {
+                    self.deadline
+                };
                 let evaluated = self.evaluate(
                     ahead.as_mut(),
                     &candidates,
@@ -3814,6 +4370,7 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                     share,
                     again.is_some(),
                 );
+                self.deadline = item_deadline;
                 let ran = evaluated.ran.unwrap_or_else(|| since(tried).as_secs_f64());
                 match evaluated.result.clone() {
                     Ok(uids) => {
@@ -3901,6 +4458,27 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                                     continue;
                                 }
                             }
+                        }
+                        if let Some((r, _)) = found
+                            && !release
+                            && !read_definition(c)
+                            && turns.read_waits(&candidates, k)
+                        {
+                            trace!(
+                                "{}: {before:?} {} -> state {r}; held while a read definition \
+                                 before it is still evaluated",
+                                item_name(item),
+                                summary(c)
+                            );
+                            held = Some(k);
+                            if let Some(a) = &mut ahead {
+                                for j in position..limit {
+                                    a.forget(j);
+                                }
+                            }
+                            position = limit;
+                            self.undo_to(inner);
+                            continue;
                         }
                         if let Some((r, d)) = found {
                             trace!(
@@ -4045,6 +4623,68 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
         }
     }
 
+    /// Traces the faces (surface, area, names) of the replay's bodies that
+    /// the file's history state `s` has not, and those it has that the
+    /// replay has not (mitcad#4168: where a replay has more faces than the
+    /// file); faces of 1e-3 mm² or less with their names.
+    fn trace_face_difference(&mut self, name: &str, s: usize) {
+        type Listed = (String, f64, Vec<String>, Option<[[f64; 3]; 2]>);
+        let kernel = self.doc.kernel();
+        let listed = |shape: &K::Shape| -> Vec<Listed> {
+            let boxes = kernel.face_boxes(shape).unwrap_or_default();
+            kernel
+                .faces(shape)
+                .unwrap_or_default()
+                .into_iter()
+                .enumerate()
+                .map(|(i, f)| (f.surface, f.area, f.names, boxes.get(i).copied()))
+                .collect()
+        };
+        let mut replay: Vec<Listed> = crate::body_scope::bodies(self.doc)
+            .iter()
+            .flat_map(|b| listed(b.shape))
+            .collect();
+        let Ok(stored) = self.oracle.state(kernel, s) else {
+            return;
+        };
+        let all_file: Vec<Listed> = stored.iter().flat_map(|(b, _)| listed(&b.shape)).collect();
+        let mut file = all_file.clone();
+        // Each face matched once by its surface and area (1e-3 of it).
+        replay.retain(|(kind, area, _, _)| {
+            let same =
+                |(k, a, _, _): &Listed| k == kind && (a - area).abs() <= 1e-4_f64.max(area * 1e-3);
+            match file.iter().position(same) {
+                Some(i) => {
+                    file.swap_remove(i);
+                    false
+                }
+                None => true,
+            }
+        });
+        trace!(
+            "{name}: faces only in the replay: {replay:?}; only in the file's state {s}: {:?}",
+            file.iter()
+                .map(|(k, a, _, b)| (k, a, b))
+                .collect::<Vec<_>>()
+        );
+        // The file's faces about each of the replay's own (their boxes
+        // within 0.01 mm of its box).
+        let near = |a: &[[f64; 3]; 2], b: &[[f64; 3]; 2]| {
+            (0..3).all(|i| a[0][i] <= b[1][i] + 0.01 && b[0][i] <= a[1][i] + 0.01)
+        };
+        for (kind, area, _, bx) in &replay {
+            let Some(bx) = bx else { continue };
+            let around: Vec<_> = all_file
+                .iter()
+                .filter(|(_, _, _, b)| b.as_ref().is_some_and(|b| near(bx, b)))
+                .map(|(k, a, _, b)| (k, a, b))
+                .collect();
+            trace!(
+                "{name}:   the file's faces about the replay's {kind} of {area:.3e}: {around:?}"
+            );
+        }
+    }
+
     /// An item whose state the history names: the replay is brought to the
     /// state before it (a base feature for what the items before changed
     /// without being replayed), then its candidates must give `state`, else
@@ -4095,6 +4735,23 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
             None => Some(Vec::new()),
         };
         let current = self.current_sigs();
+        // The faces of the bodies before it, the replay's and the file's
+        // (mitcad#4168: the per-item check compares measures; a body with
+        // more faces than the file's is found here first).
+        trace!(
+            "{name}: faces before it: the replay's {:?}, the file's {:?}",
+            current.iter().map(|s| s.faces).collect::<Vec<_>>(),
+            expected
+                .as_ref()
+                .map(|e| e.iter().map(|s| s.faces).collect::<Vec<_>>())
+        );
+        if tracing()
+            && let (Some(s), Some(e)) = (start, expected.as_ref())
+            && e.len() == current.len()
+            && e.iter().zip(&current).any(|(a, b)| a.faces != b.faces)
+        {
+            self.trace_face_difference(&name, s);
+        }
         // How far the bodies are from the state before it (approximations
         // of earlier items they carry).
         let mut carried = 0.0;
@@ -4386,18 +5043,52 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
         }
         let label = self.report.items[at].name.clone();
         let depth = self.doc.undo_depth();
+        // A derive of documents not at hand (mitcad#4016) has nothing to
+        // derive from: the bodies the file stores for it are what it
+        // brings, as for a derive of a design the file does not hold.
+        let as_base = item
+            .object_type()
+            .and_then(stored_as_base)
+            .or_else(|| {
+                self.pasted_from_elsewhere
+                    .contains(&index)
+                    .then_some(FILE_PASTED_BODIES)
+            })
+            .or_else(|| {
+                (item.object_type() == Some("DerivedContext")
+                    && self.derive_documents_missing(item))
+                .then_some(FILE_DERIVED_NOT_FOUND)
+            });
+        // A derive made in a version of its source design that is not at
+        // hand, whose derive of the bodies at hand is not the file's state
+        // (mitcad#4185): the bodies the file stores for it are what it
+        // brought.
+        let as_base = as_base.or_else(|| {
+            derive::source_of_other_version(item).then_some(derive::FILE_DERIVED_IN_OTHER_VERSION)
+        });
+        // A derive whose documents are at hand only at another version than
+        // the one the design used (mitcad#4035), whose bodies there are not
+        // the file's: the version it derived is not at hand either, and the
+        // bodies the file stores for it are what it brought.
+        let as_base = as_base.or_else(|| {
+            (item.object_type() == Some("DerivedContext") && self.derive_other_version(item))
+                .then_some(FILE_DERIVED_OTHER_VERSION)
+        });
         match self.fallback_to(state, Some(&label)) {
             Ok(Some(uid))
-                if item.object_type() == Some("BaseFeature")
+                if as_base.is_some()
                     && self.pending.is_empty()
                     && self.bases_made_with(uid) == 1 =>
             {
+                let note = as_base.unwrap_or(FILE_BASE_FEATURE);
                 // The file's own base feature (bodies without a history in
-                // the file): its stored bodies, in its component alone, are
-                // its translation, not a stand-in.
+                // the file), or a derive of a design the file does not hold
+                // (whose bodies the file keeps in the derive's base feature,
+                // mitcad#3993): its stored bodies, in its component alone,
+                // are its translation, not a stand-in.
                 self.oracle.cursor = Some(state);
                 self.report.items[at].features.push(uid.to_string());
-                self.note(at, Outcome::Parametric, FILE_BASE_FEATURE);
+                self.note(at, Outcome::Parametric, note);
                 self.report.items[at].input_provenance = Some(InputProvenance::Read);
             }
             Ok(Some(uid)) => {
@@ -4519,35 +5210,28 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
 
     /// [`feasible`] against the item's own state ([`Target`]), which is
     /// asked for only where a candidate's prism bounds its change; None when
-    /// the state cannot be rebuilt. (`now`: the solids of the bodies before
-    /// the item; `volumes`: the change the state asks for and the volume of
-    /// the bodies it keeps unchanged, once known.)
+    /// the state cannot be rebuilt. (`nows`: the solids before the item the
+    /// change is measured from, the file's state before it and the bodies
+    /// before it, [`feasible_any`]; `volumes`: the changes the state asks
+    /// for and the volumes of the bodies it keeps unchanged, once known.)
     fn feasible_for(
         &mut self,
         name: &str,
         candidates: Vec<Candidate>,
         target: &Target,
-        now: &[Sig],
-        volumes: &mut Option<(f64, f64)>,
+        nows: &[Vec<Sig>],
+        volumes: &mut Option<Vec<(f64, f64)>>,
     ) -> Option<Vec<Candidate>> {
         if !candidates.iter().any(bounded) {
             return Some(candidates);
         }
-        let (change, mergeable) = match *volumes {
-            Some(v) => v,
-            None => {
-                let target = self.target_sigs(target)?;
-                let change = target.iter().map(|s| s.volume).sum::<f64>()
-                    - now.iter().map(|s| s.volume).sum::<f64>();
-                let mergeable: f64 = now
-                    .iter()
-                    .filter(|s| target.iter().any(|t| t.same(s)))
-                    .map(|s| s.volume)
-                    .sum();
-                *volumes.insert((change, mergeable))
-            }
-        };
-        Some(feasible(name, candidates, change, mergeable))
+        if volumes.is_none() {
+            let target = self.target_sigs(target)?;
+            let pairs = nows.iter().map(|now| state_change(target, now)).collect();
+            *volumes = Some(pairs);
+        }
+        let changes = volumes.as_deref().unwrap_or_default();
+        Some(feasible_any(name, candidates, changes))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -4566,6 +5250,7 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
         let name = item_name(item);
         let mut last_error = String::from("no definition gave the file's result");
         self.untranslated = None;
+        self.missing_fonts.clear();
         // The volume the item adds or removes must be the file's too, not
         // only the bodies' measures (mitcad#121): from the bodies before it
         // to its state, once that is asked for.
@@ -4636,8 +5321,20 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
         // Extrusions whose prism holds less than the state adds or
         // removes (or that change the volume the other way) are not tried;
         // they are left out before the likeliest are chosen. (The state is
-        // asked for here only where such an extrusion is among them.)
-        let now = self.current_sigs();
+        // asked for here only where such an extrusion is among them.) The
+        // change is the file's own, from the state before the item where it
+        // was rebuilt (mitcad#3108): the bodies before it may carry an
+        // earlier item's difference within the tolerance, which on a large
+        // body is several percent of a small item's change (47 mm³ of 1e-6
+        // on a body of 47 000 cm³, against a cut of 938 mm³). The change
+        // from the bodies before it counts too (mitcad#2966): the file's
+        // state may hold material the replay's earlier items already took
+        // away, which the file's change counts beside the item's own
+        // ([`feasible_any`]).
+        let mut now = vec![self.current_sigs()];
+        if let Some(reference) = reference {
+            now.insert(0, reference.to_vec());
+        }
         let mut volumes = None;
         let mut translated = match translated {
             Ok(c) => match self.feasible_for(&name, c, target_state, &now, &mut volumes) {
@@ -4698,7 +5395,8 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                 // set of regions next to the right one can come within the
                 // tolerance, and the difference grows in later items): a
                 // few more definitions are tried for a closer one first.
-                let mut loose: Option<(usize, f64)> = None;
+                // (The candidate, its distance and the seconds it evaluated in.)
+                let mut loose: Option<(usize, f64, f64)> = None;
                 let mut closer_tries = 0;
                 // Misses traced (`MITCAD_IMPORT_TRACE_MISS`).
                 let mut misses = 0;
@@ -4708,6 +5406,11 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                 // Why the first decoded definition that built a result off
                 // the file's was not taken (mitcad#1926).
                 let mut decoded_deviation: Option<String> = None;
+                // Why the first definition, a guess too, that built a result
+                // off the file's was not taken: what a substitute font's
+                // letters gave where a text's font is not installed
+                // (mitcad#4196).
+                let mut first_deviation: Option<String> = None;
                 // The edges of a decoded rounding the kernel failed on: a
                 // definition that builds on some of them is a deviating
                 // result without the others (mitcad#379).
@@ -4717,6 +5420,15 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                 let mut turns = Turns::default();
                 let mut second_round = false;
                 let mut next = 0;
+                // A definition not read from the item that gave the state
+                // while a read one ranked before it had given way and was
+                // still running (mitcad#3853): held, not taken, until the
+                // read ones are done; taken then (`releasing`) only if none
+                // of them gave the state. So which one is taken does not
+                // depend on how fast the read one runs (the load of the
+                // machine), as long as it ends within the item's time.
+                let mut held: Option<usize> = None;
+                let mut releasing: Option<usize> = None;
                 // The definitions after the one evaluated, evaluated ahead
                 // by workers (mitcad#95).
                 let mut ahead = self.ahead();
@@ -4765,10 +5477,24 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                             // The first round is over: those that gave way.
                             second_round = true;
                             let remaining = budget - started.elapsed().as_secs_f64();
-                            let Some(k) = turns.again_or_going_on(remaining, |k| {
+                            let k = match turns.again_or_going_on(remaining, |k| {
                                 ahead.as_mut().is_some_and(|a| a.continuing(k))
-                            }) else {
-                                break;
+                            }) {
+                                Some(k) => k,
+                                // The read definitions are done, none gave
+                                // the state: the one held is taken now.
+                                None => match held.take() {
+                                    Some(h) => {
+                                        trace!(
+                                            "{name}: {} taken, as no read definition before it \
+                                             gave the state",
+                                            summary(&candidates[h])
+                                        );
+                                        releasing = Some(h);
+                                        h
+                                    }
+                                    None => break,
+                                },
                             };
                             again = Some(k);
                         }
@@ -4778,15 +5504,39 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                         next - 1
                     });
                     let c = &candidates[k];
-                    if loose.is_some() {
+                    let release = releasing == Some(k);
+                    // While one is held, only the read definitions that wait
+                    // are tried again: a definition not read ranked before
+                    // the one held would not have been taken before it had
+                    // they run in time (it gave way, the held one matched).
+                    if held.is_some() && !read_definition(c) {
+                        trace!(
+                            "{name}: {} not tried again: one after it is held",
+                            summary(c)
+                        );
+                        if let Some(a) = &mut ahead {
+                            a.forget(k);
+                        }
+                        continue;
+                    }
+                    if loose.is_some() && !release {
                         if closer_tries >= LOOSE_RETRIES {
+                            if held.is_some() {
+                                // (The one held is taken next.)
+                                turns.end_waiting();
+                                if let Some(a) = &mut ahead {
+                                    a.forget(k);
+                                }
+                                continue;
+                            }
                             break;
                         }
                         closer_tries += 1;
                     }
                     // (Participants in another component take the feature
                     // there: not the same.)
-                    if let Some((free, limited)) = participants_of(c)
+                    if !release
+                        && let Some((free, limited)) = participants_of(c)
                         && self.def_component(&free) == self.def_component(&c.defs[0])
                         && changed_by
                             .iter()
@@ -4811,7 +5561,8 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                         }
                         continue;
                     }
-                    if let Some((shape, edges)) = dressup_edges(c)
+                    if !release
+                        && let Some((shape, edges)) = dressup_edges(c)
                         && failed_dressups
                             .iter()
                             .any(|(s, failed)| *s == shape && failed.is_subset(&edges))
@@ -4822,7 +5573,9 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                         }
                         continue;
                     }
-                    if let Some(bodies) = same_result_combine(c)
+                    // (The one held gave its bodies itself.)
+                    if !release
+                        && let Some(bodies) = same_result_combine(c)
                         && combined.contains(&bodies)
                     {
                         trace!(
@@ -4834,9 +5587,21 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                         }
                         continue;
                     }
-                    if attempt >= self.options.max_attempts
-                        || started.elapsed().as_secs_f64() > budget
+                    // (The one held gave the state within the item's time
+                    // already.)
+                    if !release
+                        && (attempt >= self.options.max_attempts
+                            || started.elapsed().as_secs_f64() > budget)
                     {
+                        if held.is_some() {
+                            // The read definitions are out of time: the one
+                            // held is taken next.
+                            turns.end_waiting();
+                            if let Some(a) = &mut ahead {
+                                a.forget(k);
+                            }
+                            continue;
+                        }
                         last_error = format!("{last_error} (gave up after {attempt} attempts)");
                         break;
                     }
@@ -4852,6 +5617,14 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                     if loose.is_some() {
                         until = until.min(k + 1 + LOOSE_RETRIES.saturating_sub(closer_tries));
                     }
+                    // The one held is added again past the read ones' time:
+                    // it gave the state within the item's time, and its
+                    // results are in the document's cache.
+                    let item_deadline = if release {
+                        self.deadline.take()
+                    } else {
+                        self.deadline
+                    };
                     let mut evaluated = self.evaluate(
                         ahead.as_mut(),
                         &candidates,
@@ -4862,6 +5635,7 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                         share,
                         again.is_some(),
                     );
+                    self.deadline = item_deadline;
                     let ran = evaluated.ran.unwrap_or_else(|| since(tried).as_secs_f64());
                     // The item's state, asked for once its first definition
                     // was evaluated, whatever came of it (mitcad#701): its
@@ -5006,6 +5780,9 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                                         if !c.guess && decoded_deviation.is_none() {
                                             decoded_deviation = Some(last_error.clone());
                                         }
+                                        if first_deviation.is_none() {
+                                            first_deviation = Some(last_error.clone());
+                                        }
                                         self.undo_to(inner);
                                         continue;
                                     }
@@ -5020,7 +5797,7 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                             if let Some((d, _)) = matched
                                 && seeks_closer(c)
                                 && introduced(d, carried)
-                                && loose.is_none_or(|(_, l)| closer(c, d, l))
+                                && loose.is_none_or(|(_, l, _)| closer(c, d, l))
                                 && closer_tries < LOOSE_RETRIES
                                 && !(is_extrusion(c)
                                     && loose.is_none()
@@ -5037,13 +5814,39 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                                      looking for a closer definition",
                                     summary(c)
                                 );
-                                loose = Some((k, d));
+                                loose = Some((k, d, ran));
                                 self.undo_to(inner);
                                 continue;
                             }
                             if let Some((d, _)) = matched
-                                && loose.is_none_or(|(_, l)| closer(c, d, l))
+                                && loose.is_none_or(|(_, l, _)| closer(c, d, l))
                             {
+                                // Not read from the item, while a read one
+                                // ranked before it gave way and runs on: held
+                                // for the second round, in which the read
+                                // ones go first (mitcad#3853).
+                                if !release
+                                    && !read_definition(c)
+                                    && turns.read_waits(&candidates, k)
+                                {
+                                    trace!(
+                                        "{name}: {} -> its state {state} ({d:.1e}); held while a \
+                                         read definition before it is still evaluated",
+                                        summary(c)
+                                    );
+                                    held = Some(k);
+                                    // (No more definitions in the first
+                                    // round: none would be taken before it.)
+                                    if let Some(a) = &mut ahead {
+                                        for j in next..candidates.len() {
+                                            a.forget(j);
+                                        }
+                                    }
+                                    next = candidates.len();
+                                    second_round = true;
+                                    self.undo_to(inner);
+                                    continue;
+                                }
                                 // (Evaluated ahead: now into the document.)
                                 let uids = match self.take_over(index, c, item.name(), &evaluated) {
                                     Ok(uids) => uids,
@@ -5150,7 +5953,7 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                 // The workers still evaluating are not needed.
                 drop(ahead);
                 // None closer: the approximate one.
-                if let Some((k, _)) = loose
+                if let Some((k, _, ran)) = loose
                     && !halts(&last_error)
                 {
                     // (Asked for already: the match was loose.)
@@ -5160,7 +5963,22 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                     let own = own_of_target(target);
                     let c = &candidates[k];
                     let inner = self.doc.undo_depth();
-                    if let Ok(uids) = self.try_candidate(index, c, item.name()) {
+                    // (Where the item's time went to the closer definitions
+                    // tried after it, within a time of its own, from the
+                    // seconds it took when it matched: under the item's
+                    // time it was cut short at once, and the item fell back
+                    // with its match in hand, mitcad#3765.)
+                    let retaken = if self.past_deadline() {
+                        let budget = loose_retake_seconds(ran);
+                        trace!(
+                            "{name}: {} taken within {budget:.1} s of its own",
+                            summary(c)
+                        );
+                        self.within(budget, |s| s.try_candidate(index, c, item.name()))
+                    } else {
+                        self.try_candidate(index, c, item.name())
+                    };
+                    if let Ok(uids) = retaken {
                         let current = self.current_sigs();
                         let matched =
                             history::bodies_distance_within(target, &current, c.tolerance());
@@ -5223,6 +6041,9 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
                 // "not in the file's history", mitcad#325); so is one that
                 // built a result off the file's (mitcad#1926).
                 last_error = decoded_cause(last_error, decoded_failure, decoded_deviation);
+                // Texts in fonts that are not installed: that is the cause,
+                // with what the substitute's letters gave (mitcad#4196).
+                last_error = missing_font_cause(&self.missing_fonts, first_deviation, last_error);
                 // Which definition the time went to.
                 if !halts(&last_error)
                     && let Some((_, note)) = turns.note(&candidates)
@@ -5881,6 +6702,29 @@ impl<'a, K: ImportKernel> Importer<'a, K> {
         }
         if new.is_empty() && old.is_empty() && new_sheets.is_empty() && old_sheets.is_empty() {
             return Ok(None);
+        }
+        if tracing() {
+            // The sheets that did not pair, by area and centre (mitcad#3912).
+            for (body, sig) in sheets {
+                if new_sheets
+                    .values()
+                    .flatten()
+                    .any(|b| std::ptr::eq(*b, body))
+                {
+                    trace!(
+                        "{source}: the file's sheet {:.6} mm² at {:?} has no match",
+                        sig.area, sig.center
+                    );
+                }
+            }
+            for ((_, sig, _), kept) in current_sheets.iter().zip(&kept) {
+                if !kept {
+                    trace!(
+                        "{source}: the replay's sheet {:.6} mm² at {:?} has no match",
+                        sig.area, sig.center
+                    );
+                }
+            }
         }
         let swapped = report::ReplacedReport {
             bodies: brought,
@@ -6693,4 +7537,19 @@ pub fn bodies_of<K: Kernel>(doc: &Document<K>) -> Vec<(BodyUid, Sig)> {
         .iter()
         .filter_map(|b| Some((b.uid, Sig::of(kernel, b.shape)?)))
         .collect()
+}
+
+#[cfg(test)]
+mod loose_retake_tests {
+    use super::loose_retake_seconds;
+
+    /// A definition that matched approximately is built again in twice the
+    /// seconds it took and 5 s more once the item's time is over
+    /// (mitcad#3765): a rounding that matched in 0.67 s gets 6.34 s.
+    #[test]
+    fn an_approximate_match_is_taken_in_a_time_of_its_own() {
+        assert!((loose_retake_seconds(0.67) - 6.34).abs() < 1e-9);
+        assert!((loose_retake_seconds(0.0) - 5.0).abs() < 1e-9);
+        assert!((loose_retake_seconds(-1.0) - 5.0).abs() < 1e-9);
+    }
 }

@@ -24,6 +24,7 @@ fn frame(map: &ViewMap, standard: Standard) -> Frame<'_> {
         view_box: Bounds::empty(),
         text: DIMENSION_TEXT,
         standard,
+        separator: crate::DecimalSeparator::Point,
     }
 }
 
@@ -491,6 +492,7 @@ fn a_retrieved_short_vertical_sketch_dimension_takes_an_elbow_under_asme() {
         origin: [0.0; 3],
         normal: [0.0, 0.0, 1.0],
         bound: None,
+        cross_section: false,
     };
     let spec = section_spec(&plane, false, false, true);
     let map = map();

@@ -36,7 +36,12 @@ enum class SheetPick {
   ViewThenPlace, // a click on a view, then where what it makes goes (a table)
   Segment,   // two clicks anywhere on the sheet (a line drawn outside the model, mitcad#729)
   ArcPoints, // three clicks anywhere: an arc's centre, start and end (mitcad#729)
+  Polygon,   // the corners of a closed boundary, the first on a view, closed by a click on the first again
+             // (a local section's, mitcad#3519)
 };
+
+// How near the first corner of a Polygon pick a click closes it, pixels.
+constexpr double kPolygonClose = 8.0;
 
 // An option of a tool's panel. `Icons` is a choice shown as a grid of
 // icon buttons, one checked, each choice's icon `choiceIcon` (a weld
@@ -65,7 +70,10 @@ QString choiceIcon(const ToolOption& option, const QString& value);
 // unused by the tools since mitcad#725 (a base view's Shows option says
 // what it shows) and kept for the order of the brace initialisers. Model
 // Items (mitcad#1406), which picks nothing, gets the ids of the views
-// selected on the sheet as `picks` (none: all the sheet's).
+// selected on the sheet as `picks` (none: all the sheet's). `clicks`:
+// where each of the picks was clicked on the sheet (mm), in their order
+// (mitcad#4109: a leader's arrow goes to the outline of a round face seen
+// from the side that was clicked, `picked_at`).
 struct ToolPicks {
   int view = 0;
   QVector<QPointF> points;
@@ -73,6 +81,7 @@ struct ToolPicks {
   QJsonObject subject;
   QJsonArray picks;
   QJsonObject camera;
+  QVector<QPointF> clicks;
 };
 
 // A click on a view that snapped to a point of the model (mitcad#3323):
@@ -139,7 +148,9 @@ struct DrawingToolDef {
 // Balloon; then Weld Symbol and Propose Welds (mitcad#2350: a weld symbol
 // on an edge, its symbols chosen from icons first; weld symbols proposed
 // for the BUILD joints of the members clicked on a view, placed by a
-// click beside them). The bar shows them by their groups (`toolGroup`).
+// click beside them); then Edge Break Symbol (mitcad#3793: ISO 13715's
+// requirement on an edge or a corner, placed as a weld symbol's reference
+// line). The bar shows them by their groups (`toolGroup`).
 //
 // Line and Arc (mitcad#729) draw outside the model, on the sheet or in the
 // view under their first click (their Drawn option), which they then move,
@@ -165,7 +176,7 @@ const DrawingToolDef* drawingTool(const QString& id);
 // (Center Mark, Centerline, Line, Arc, Center Pattern, Edge Extension;
 // mitcad#729), Dimensions (Dimension, Ordinate, Baseline, Model Items),
 // Text (Text, Note), Symbols (Datum Label, Feature Control Frame, Surface
-// Finish, Weld Symbol, Propose Welds), Tables (Hole Table, Parts List,
+// Finish, Weld Symbol, Propose Welds, Edge Break Symbol), Tables (Hole Table, Parts List,
 // Balloon); the bar's Export
 // group comes after them.
 constexpr int kToolGroups = 6;
@@ -228,6 +239,10 @@ QJsonObject subjectOf(const QString& choice);
 // A view's `subject` as its Shows choice; empty when no choice is it
 // (several bodies, or a body where an occurrence places it).
 QString subjectChoice(const QJsonObject& subject);
+// Orient In's choices (mitcad#3661): a base view of a single component or
+// subassembly in its own origin and axes ("component"), or in the
+// assembly's ("assembly").
+QList<QPair<QString, QString>> frameChoices();
 
 // A row of a base view's Shows list in its panel (mitcad#1293): an
 // occurrence of the drawing's component (`body` empty) or a body where an
@@ -335,7 +350,8 @@ QJsonObject viewEdit(const QString& drawing, int view, const QString& field, con
 // its `line_offset`; empty: 10). "replace" (mitcad#1292) is a dimension's
 // text in place of its value and tolerance (empty: `null`, the measured
 // value again). "angle" (45 or 135) and "spacing" (mm) are a hatch's
-// (mitcad#3323).
+// (mitcad#3323). "finish_rotation" (mitcad#4170) is a surface finish's turn
+// in degrees, sent within its `finish` (empty: Auto, square to its edge).
 QJsonObject annotationEdit(const QString& drawing, int annotation, const QString& field, const QString& value,
                            const QJsonObject& finish = QJsonObject());
 
@@ -350,7 +366,9 @@ QList<QPair<QString, QString>> hatchAngleChoices();
 // Drawing Settings (mitcad#3466): "center_pattern" ("auto" or empty: none,
 // else a pattern of patternChoices), "center_reach" (-100 to 100 mm) and
 // "letter_gap" (0 to 100 mm; empty: none), "sections_along_line" and
-// "drag_box" ("true", "false"); empty for a value the field cannot take.
+// "drag_box" ("true", "false"); its grid (mitcad#4137): "grid" (0.1 to 100
+// mm; empty: none) and "snap_grid" ("true", "false"); empty for a value the
+// field cannot take.
 QJsonObject drawingDefaultsEdit(const QString& drawing, const QString& field, const QString& value);
 
 // The widths and the patterns a line or an arc drawn outside the model
@@ -450,6 +468,27 @@ QJsonObject weldEdit(const QJsonObject& weld, const QString& field, const QStrin
 QJsonObject weldOf(const QHash<QString, QString>& options);
 // A weld symbol's fields as the panel shows them.
 QHash<QString, QString> weldFields(const QJsonObject& weld);
+
+// Edge break symbols (ISO 13715, mitcad#3793). The Edge Break Symbol
+// tool's options and a selected symbol's panel name its fields alike:
+// "deviation" ("undercut", "passing" or "either", Edge's choices
+// `edgeDeviationChoices`), "size" and "second_size" (plain sizes more than
+// 0 in the drawing's length unit, a decimal comma taken; empty is none).
+// The model keeps signed limits (`edge_break`: `deviation`, `upper`,
+// `lower`): a passing's Size is its upper limit, an undercut's its lower
+// (negative); with a Second Size the two are a range, the upper limit the
+// larger number either way (a passing's larger size over its smaller, an
+// undercut's smaller over its larger); Passing or Undercut's Size is the
+// passing's and Second Size the undercut's, the same as Size when empty.
+QList<QPair<QString, QString>> edgeDeviationChoices();
+// The model's `edge_break` of the tool's options; empty when a size is no
+// plain number more than 0.
+QJsonObject edgeBreakOf(const QHash<QString, QString>& options);
+// An edge break symbol's fields as the panel shows them.
+QHash<QString, QString> edgeBreakFields(const QJsonObject& edge);
+// The symbol with one field changed; empty when the field is unknown or
+// the value no size.
+QJsonObject edgeBreakEdit(const QJsonObject& edge, const QString& field, const QString& value);
 
 // The same warning more than once (a view's bodies gone from the design,
 // one warning each; GitHub mitcad/Mitcad#694: 141 of them) as one, in the

@@ -8,6 +8,7 @@
 #include <QHash>
 #include <QKeySequence>
 #include <QObject>
+#include <QSet>
 #include <QString>
 
 #include "Command.hpp"
@@ -86,6 +87,10 @@ public:
   // Registered defaults, independent of any saved user overrides.
   QList<ShortcutConflict> defaultShortcutConflicts() const;
   const QStringList& shortcutWarnings() const { return m_shortcutWarnings; }
+  // The saved conflicts that disable a command's key `typed` where it
+  // would work now (the current context and overlay; mitcad#3804,
+  // disabledShortcutConflicts); `longer`: a disabled key starts with it.
+  QList<ShortcutConflict> disabledShortcutConflicts(const QKeySequence& typed, bool* longer = nullptr) const;
   QString shortcutHint(const QString& id) const;
   // Applies one complete proposal so swaps do not create intermediate
   // conflicts. A command's contexts left out keep their keys; one key in
@@ -128,8 +133,11 @@ private:
   // another command has a key of its own saved there that is the default
   // or starts it or that it starts: no key there for now.
   bool defaultKeyTaken(const QSettings& settings, const CommandDef& def, unsigned context) const;
+  // `contexts`' binding: with the command's alternates when they work in
+  // each of `contexts` (CommandDef::alternateContexts, mitcad#4127).
   ShortcutBinding binding(const CommandDef& def, unsigned contexts, const QKeySequence& primary) const;
-  // One binding per distinct key, with the contexts that have it.
+  // One binding per distinct key and alternates, with the contexts that
+  // have them.
   QList<ShortcutBinding> bindings(const CommandDef& def, const ContextShortcuts& keys) const;
   QList<QKeySequence> effectiveKeys(const CommandDef& def, const QSettings& settings) const;
   void refreshShortcuts();
@@ -141,6 +149,7 @@ private:
   QHash<QString, QAction*> m_actions;
   QHash<QString, QString> m_aliases; // former id -> id
   QSet<QString> m_disabledShortcuts;
+  QList<ShortcutConflict> m_savedConflicts; // the saved keys' conflicts (refreshShortcuts)
   // Each action's tooltip as applyShortcut wrote it (its name, description
   // and key), which updateEnabled puts back when a reason goes.
   QHash<QString, QString> m_tips;
@@ -148,6 +157,9 @@ private:
   unsigned m_context = ModelShortcutContext;
   unsigned m_overlay = 0;              // mitcad#1661
   QList<QKeySequence> m_overlayKeys; // its commands' keys
+  // The commands whose alternatesActive said no at the last updateEnabled
+  // (mitcad#4127): their alternate keys are not installed.
+  QSet<QString> m_alternatesOff;
 };
 
 // A command that is not there at all for this run (mitcad#2988: MitCad

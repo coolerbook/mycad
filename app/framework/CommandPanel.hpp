@@ -9,6 +9,7 @@
 #include <QHash>
 #include <QPair>
 #include <QPoint>
+#include <QPointer>
 #include <QString>
 #include <QStringList>
 #include <QWidget>
@@ -85,6 +86,10 @@ public:
   // The button under the message (mitcad#1634: Activate <component>);
   // logged "Panel <command> message action <text> at x,y" with the places.
   void setMessageAction(const QString& text, const QString& tooltip) override;
+  // The prompt under the title (CommandDef::pickPromptAbove, mitcad#3467):
+  // logged "Panel <command> prompt: <text>" and "Panel <command> prompt
+  // cleared", its place "Panel <command> prompt at x,y" with the inputs'.
+  bool setPickPrompt(const QString& prompt) override;
   // The busy mark beside OK and Cancel while a preview computes
   // (mitcad#1907): shown after BusyMark::kDelayMs, taking no room of its
   // own; logged "Panel <command> busy: <text>, panel WxH", then "Panel
@@ -97,6 +102,13 @@ public:
   // ResultRows, right under the inputs).
   void setResult(const QString& text) override;
   void setInspection(const Inspection& result) override;
+  void setResultHighlighted(const QString& key) override;
+  // The row of the input whose arrow the pointer is on in the view
+  // (mitcad#3833): a HoverFill band under its label and field while the
+  // row shows, logged "Panel <command> input <key> highlighted" (with ",
+  // its row not shown" for a hidden, folded one) and "Panel <command>
+  // input highlight none".
+  void setInputHighlighted(const QString& key) override;
   // OK's; a panel with only Close (CommandDef::closeOnly) keeps Close
   // enabled.
   void setOkEnabled(bool enabled) override;
@@ -107,8 +119,17 @@ public:
   QColor colorOf(const QString& key) const override;
   // Puts the keyboard into the first value field shown; false if none.
   bool focusFirstValue() override;
-  // Puts the keyboard into a value field by its key; false if not shown.
+  // Puts the keyboard into a value field by its key, its text selected
+  // whole, opening a folded section it is in; false if not shown or
+  // disabled.
   bool focusValue(const QString& key) override;
+  // As focusValue, marked as given (mitcad#4142): its first key that types
+  // goes to givenValueTyped, as the first value field's does.
+  bool focusValueGiven(const QString& key) override;
+  // The label of a value edited over the 3D view (mitcad#3828): in the
+  // accent and underlined while `on`, its width unchanged; logged as
+  // "Panel <command> label <key> highlighted: <label>" and "… unhighlighted".
+  void setInputEditedInView(const QString& key, bool on) override;
   // A parameter's name picked in the view, at the field's cursor (mitcad#250).
   bool insertIntoValue(const QString& key, const QString& text) override;
   // The message, the result, OK and the notes as shown (live MCP, mitcad#265;
@@ -119,6 +140,14 @@ public:
   // Where logLayout logs an input ("key", or "key=value" for a choice's
   // icon button), for live MCP's ui_click (mitcad#1735).
   std::optional<QPoint> inputPlace(const QString& key) const override;
+  // What the page shows of an input's control, and the page scrolled to
+  // show it (mitcad#3801: a tutorial step's target; ShownPart.hpp).
+  QRect inputShownRect(const QString& key) const override;
+  bool revealInputInView(const QString& key) override;
+  // Its OK (Close) and the whole panel as the screen shows them
+  // (mitcad#3862).
+  QRect okShownRect() const override;
+  QRect shownRect() const override;
   // A button for `action` at the end of the title row, its place logged as
   // "Panel <command> <id> at x,y" with the action's command id's last part
   // (mitcad#564: Change Parameters while the panel stays open;
@@ -198,6 +227,17 @@ private:
     QToolButton* picksToggle = nullptr;
     PickHoverWatch* pickHover = nullptr;
     bool missingShown = false;    // the chip shows gone picks in the error colour
+    // The selection button's own caption while it does not take the picks
+    // (its count, its picks by name, what an empty input stands for), and
+    // whether it is that of an empty input or lists the picks; while the
+    // input takes the picks the button says Selecting… with it
+    // (showSelectCaption, mitcad#3541).
+    QString selectCaption;
+    bool selectEmpty = true;
+    bool selectListed = false;
+    int selectCount = 0;        // its picks
+    bool selectMissing = false; // some of them gone
+    QStringList selectTexts;    // what the button was given: its texts longest first, then its own
     QLineEdit* edit = nullptr;
     QPlainTextEdit* lines = nullptr; // a text of several lines (InputDef::multiLine)
     QSlider* slider = nullptr; // beside a value field (InputDef::withSlider)
@@ -231,6 +271,10 @@ private:
   Row* createRow(const InputDef& input, const QString& key, QFormLayout* form,
                  const CommandState& state, const QString& list, int index);
   void refreshRows(const CommandState& state);
+  // A selection row's button text: its own caption, or while it is the
+  // input taking the picks (m_active) Selecting… with its count or picks
+  // (mitcad#3541).
+  void showSelectCaption(Row& row);
   void scheduleLogLayout();
   // "panel WxH, needs H": the panel's size and the height its rows ask
   // for, in the busy lines (setBusy, mitcad#1907).
@@ -241,6 +285,8 @@ private:
   // Logs the places again, a moment after the panel or what it is in moved,
   // when they are not those logged last (mitcad#528).
   void scheduleMovedCheck();
+  // The band of setInputHighlighted where its row is now.
+  void placeInputBand();
   // Logs the message's size and the panel's width once laid out, after the
   // message or a note changed, for UI tests (mitcad#198).
   void scheduleLogFit();
@@ -301,6 +347,12 @@ private:
   // the text is typed (mitcad#1735 shares it with ui_click).
   static const QWidget* placedWidget(const Row& row);
   static QPoint placeOf(const QWidget* widget);
+  // The part of `widget` whose middle placeOf gives, in its own
+  // coordinates.
+  static QRect placeArea(const QWidget* widget);
+  // The widget input `key` ("key", or "key=value" for a choice's icon
+  // button) is placed on while the panel shows it; null when it does not.
+  const QWidget* shownInput(const QString& key) const;
   // The widget of a row that Tab moves the keyboard to: a value or text
   // field, a tile or a choice's rows; none for the rest.
   static QWidget* tabStop(const Row& row);
@@ -330,6 +382,9 @@ private:
   // no text; the text as given.
   QPushButton* m_messageAction = nullptr;
   QString m_messageActionText;
+  // The prompt for an input still to be picked under the title
+  // (setPickPrompt, mitcad#3467); null unless the command asks for it.
+  QLabel* m_pickPrompt = nullptr;
   // A new error or warning not yet scrolled into view (revealMessage).
   bool m_revealMessage = false;
   // Where in the panel the message box was when it was last brought into
@@ -373,6 +428,12 @@ private:
   QTimer* m_movedTimer = nullptr;
   // The places of the sections added (addSection, mitcad#648).
   std::vector<std::function<QStringList()>> m_sectionPlaces;
+  // setInputHighlighted (mitcad#3833): the row's key, its band and the line
+  // last logged.
+  QString m_highlightedInput;
+  QPointer<QWidget> m_inputBand;
+  QString m_loggedInputBand;
+  bool m_inputBandQueued = false;
 };
 
 } // namespace mitcad

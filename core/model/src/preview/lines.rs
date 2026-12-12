@@ -153,6 +153,8 @@ impl<K: Kernel> Document<K> {
             deflection: (PIXEL_DEFLECTION / per_mm).max(1e-4),
             scale: None,
             uncut: Vec::new(),
+            local: Vec::new(),
+            section_path: None,
         };
         let pixels = Pixels {
             center: spec.project(camera.target),

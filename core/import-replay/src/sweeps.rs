@@ -21,6 +21,26 @@ use crate::{Candidate, Importer, refs};
 /// At most this many choices of loft sections' regions are tried.
 const SECTION_CHOICES: usize = 12;
 
+/// Most placements of a component a construction plane on one of its faces
+/// is tried in ([`Importer::plane_link_options`]).
+const PLANE_PLACEMENTS: usize = 16;
+
+/// The bodies (`"body"` strings) a definition names, at any depth.
+fn named_bodies<'a>(v: &'a Value, out: &mut Vec<&'a str>) {
+    match v {
+        Value::Object(m) => {
+            for (key, value) in m {
+                match (key.as_str(), value) {
+                    ("body", Value::String(s)) => out.push(s),
+                    _ => named_bodies(value, out),
+                }
+            }
+        }
+        Value::Array(a) => a.iter().for_each(|x| named_bodies(x, out)),
+        _ => {}
+    }
+}
+
 /// Choices of one option per section, those of the first options first
 /// (by the sum of the options' positions), at most `limit`.
 fn choices(options: &[Vec<Value>], limit: usize) -> Vec<Vec<Value>> {
@@ -128,6 +148,17 @@ impl<K: crate::ImportKernel> Importer<'_, K> {
     /// A `Path` of the dump (its `PathEntity` items, or entity references) as a
     /// Mitcad path: curves of one sketch or edges of one body.
     pub(crate) fn path_of(&self, path: Option<&Value>, what: &str) -> Result<Value, String> {
+        // A path the decoder gives in MitCad's own form (`commands.md`
+        // "Paths", millimetres): a fixed helix or fixed curves the file
+        // stores as geometry (the `.sldprt` import's helices and composite
+        // curves, mitcad#2930).
+        if let Some(fixed) = path.and_then(|p| p.get("_fixed_path")) {
+            return if fixed.get("helix").is_some() || fixed.get("fixed_curves").is_some() {
+                Ok(fixed.clone())
+            } else {
+                Err(format!("its {what} is not a path MitCad takes"))
+            };
+        }
         let items: Vec<&Value> = match path {
             Some(Value::Array(items)) => items.iter().collect(),
             Some(v @ Value::Object(_)) => vec![v],
@@ -317,10 +348,50 @@ impl<K: crate::ImportKernel> Importer<'_, K> {
     ) -> Result<Vec<(BodyUid, Vec<String>)>, String> {
         let mut by_body: Vec<(BodyUid, Vec<String>)> = Vec::new();
         for fp in faces {
-            let (b, f) = self.face_input(fp).ok_or(missing)?;
+            let Some((b, f)) = self.face_input(fp) else {
+                self.trace_unfound_face(fp);
+                return Err(missing.to_owned());
+            };
             group_face(&mut by_body, b, f.to_string());
         }
         Ok(by_body)
+    }
+
+    /// Traces a face input the replay has no face for (`MITCAD_IMPORT_TRACE`):
+    /// how the decoder found it in the file's history, its surface, point and
+    /// area, the names of its recipe, and the replay's faces nearest its
+    /// point (mitcad#4176).
+    pub(crate) fn trace_unfound_face(&self, fp: &Fingerprint) {
+        if !crate::tracing() {
+            return;
+        }
+        let f3d = fp.f3d.as_ref();
+        let names: Vec<String> = f3d
+            .and_then(|f| f.entities.as_ref())
+            .map(|e| {
+                e.iter()
+                    .map(|names| {
+                        names
+                            .iter()
+                            .map(|n| format!("{}{:?}", n.tag, n.ops))
+                            .collect::<Vec<_>>()
+                            .join("+")
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        eprintln!(
+            "import:   face input not found: {} {:?} at {:?} area {:?} cm², found {:?}, producer {:?}, recipe {:?}: {}",
+            f3d.and_then(|f| f.recipe.clone()).unwrap_or_default(),
+            fp.geometry.as_ref().and_then(|g| g.geometry_type.clone()),
+            fp.point_on_face,
+            fp.area,
+            f3d.and_then(|f| f.found.clone()),
+            f3d.and_then(|f| f.producer),
+            f3d.and_then(|f| f.object_id),
+            names.join(" | "),
+        );
+        self.trace_nearest_faces(fp, &|_| true);
     }
 
     /// Traces how far the faces of the bodies `keep` keeps are from a face
@@ -469,23 +540,81 @@ impl<K: crate::ImportKernel> Importer<'_, K> {
         own: ComponentUid,
         def: &Value,
     ) -> Result<Map<String, Value>, String> {
-        fn bodies<'a>(v: &'a Value, out: &mut Vec<&'a str>) {
-            match v {
-                Value::Object(m) => {
-                    for (key, value) in m {
-                        match (key.as_str(), value) {
-                            ("body", Value::String(s)) => out.push(s),
-                            _ => bodies(value, out),
-                        }
-                    }
-                }
-                Value::Array(a) => a.iter().for_each(|x| bodies(x, out)),
-                _ => {}
+        let mut names = Vec::new();
+        named_bodies(&def["definition"], &mut names);
+        self.links_of(own, names.into_iter(), "its faces are")
+    }
+
+    /// The links a construction plane may take (mitcad#3988): its
+    /// [`Importer::plane_links`]; where those fail because the component of
+    /// the one body of another component it names is placed more than once
+    /// and the file's reference does not tell in which occurrence it was
+    /// picked, one set of links per occurrence of that component (at most
+    /// [`PLANE_PLACEMENTS`]), for `datum_item` to keep the one that puts
+    /// the plane where the file has it. Empty when there is nothing to link.
+    pub(crate) fn plane_link_options(
+        &self,
+        own: ComponentUid,
+        def: &Value,
+    ) -> Vec<Map<String, Value>> {
+        let error = match self.plane_links(own, def) {
+            Ok(links) if links.is_empty() => return Vec::new(),
+            Ok(links) => return vec![links],
+            Err(e) => e,
+        };
+        let mut names = Vec::new();
+        named_bodies(&def["definition"], &mut names);
+        // The bodies of other components the definition names.
+        let mut named: Vec<(&str, ComponentUid)> = Vec::new();
+        for name in names {
+            let Some(c) = name
+                .parse::<BodyUid>()
+                .ok()
+                .and_then(|uid| self.doc.body_component(uid))
+            else {
+                continue;
+            };
+            if c != own && !named.iter().any(|(n, _)| *n == name) {
+                named.push((name, c));
             }
         }
-        let mut names = Vec::new();
-        bodies(&def["definition"], &mut names);
-        self.links_of(own, names.into_iter(), "its faces are")
+        let [(body, component)] = named.as_slice() else {
+            return Vec::new();
+        };
+        let assembly = self.doc.assembly();
+        let join = |path: &[mitcad_model::OccurrenceUid]| {
+            path.iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("/")
+        };
+        let Some(target) = assembly
+            .paths_to(own)
+            .iter()
+            .min()
+            .map(|p| join(p.as_slice()))
+        else {
+            return Vec::new();
+        };
+        let paths = assembly.paths_to(*component);
+        if crate::tracing() {
+            eprintln!(
+                "import: construction plane links: {error}; trying its {} placements",
+                paths.len().min(PLANE_PLACEMENTS)
+            );
+        }
+        paths
+            .iter()
+            .take(PLANE_PLACEMENTS)
+            .map(|path| {
+                let mut links = Map::new();
+                links.insert(
+                    (*body).to_owned(),
+                    json!({"source": join(path), "target": target}),
+                );
+                links
+            })
+            .collect()
     }
 
     /// The links of `bodies` of other components than `own`: the occurrence
@@ -996,8 +1125,9 @@ impl<K: crate::ImportKernel> Importer<'_, K> {
             def["surface"] = json!(true);
         }
         // Tangent Edges (mitcad#2162): merged where the dump says so (the
-        // API dumps' `isTangentEdgesMerged`; the stream decoder does not
-        // read it yet), else kept as before.
+        // API dumps' `isTangentEdgesMerged`; the stream decoder's since
+        // mitcad#2195, where the loft's option bytes tell it), else kept as
+        // before.
         if d.get("isTangentEdgesMerged").and_then(Value::as_bool) == Some(true) {
             def["tangent_edges"] = json!("merge");
         }

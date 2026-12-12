@@ -151,6 +151,27 @@ void setBrowserHighlightActive(bool on) {
   }
 }
 
+// The design policy's badges (mitcad#4042).
+namespace {
+const char* const kShowDesignPolicySetting = "browser/showDesignPolicy";
+} // namespace
+
+bool browserShowDesignPolicy() {
+  return QSettings().value(QLatin1String(kShowDesignPolicySetting), false).toBool();
+}
+
+void setBrowserShowDesignPolicy(bool on) {
+  const QString key = QLatin1String(kShowDesignPolicySetting);
+  if (QSettings().contains(key) && browserShowDesignPolicy() == on) {
+    return;
+  }
+  const bool changed = browserShowDesignPolicy() != on;
+  QSettings().setValue(key, on);
+  if (changed) {
+    emit BrowserPreferencesNotifier::instance().showDesignPolicyChanged();
+  }
+}
+
 // The sketch buttons on feature rows (mitcad#3199).
 namespace {
 const char* const kSketchButtonsSetting = "browser/sketchButtons";
@@ -194,6 +215,93 @@ void setBrowserSketchButtonClick(SketchButtonClick click) {
   QSettings().setValue(key, sketchButtonClickId(click));
   if (changed) {
     emit BrowserPreferencesNotifier::instance().sketchButtonsChanged();
+  }
+}
+
+// Edit in Place from a linked component's row (mitcad#3617).
+namespace {
+const char* const kLinkedRowEditSetting = "browser/linkedRowEditInPlace";
+} // namespace
+
+bool browserLinkedRowEditInPlace() { return QSettings().value(QLatin1String(kLinkedRowEditSetting), false).toBool(); }
+
+void setBrowserLinkedRowEditInPlace(bool on) {
+  const QString key = QLatin1String(kLinkedRowEditSetting);
+  if (QSettings().contains(key) && browserLinkedRowEditInPlace() == on) {
+    return;
+  }
+  const bool changed = browserLinkedRowEditInPlace() != on;
+  QSettings().setValue(key, on);
+  if (changed) {
+    emit BrowserPreferencesNotifier::instance().linkedRowEditChanged();
+  }
+}
+
+// The Browser's folds when the active component changes (mitcad#3417).
+namespace {
+const char* const kComponentActivationActionSetting = "browser/componentActivationAction";
+} // namespace
+
+QString componentActivationActionId(ComponentActivationAction action) {
+  switch (action) {
+  case ComponentActivationAction::CollapsePreviousCollapseTarget:
+    return QStringLiteral("collapse-previous-collapse-target");
+  case ComponentActivationAction::CollapsePreviousExpandTarget:
+    return QStringLiteral("collapse-previous-expand-target");
+  case ComponentActivationAction::CollapseTarget:
+    return QStringLiteral("collapse-target");
+  case ComponentActivationAction::ExpandTarget:
+    return QStringLiteral("expand-target");
+  case ComponentActivationAction::None:
+    break;
+  }
+  return QStringLiteral("none");
+}
+
+ComponentActivationAction componentActivationActionFromId(const QString& id) {
+  for (const ComponentActivationAction action :
+       {ComponentActivationAction::CollapsePreviousCollapseTarget, ComponentActivationAction::CollapsePreviousExpandTarget,
+        ComponentActivationAction::CollapseTarget, ComponentActivationAction::ExpandTarget}) {
+    if (id == componentActivationActionId(action)) {
+      return action;
+    }
+  }
+  return ComponentActivationAction::None;
+}
+
+ComponentActivationAction componentActivationAction() {
+  return componentActivationActionFromId(
+      QSettings().value(QLatin1String(kComponentActivationActionSetting)).toString());
+}
+
+bool setComponentActivationAction(ComponentActivationAction action) {
+  const QString key = QLatin1String(kComponentActivationActionSetting);
+  if (QSettings().contains(key) && componentActivationAction() == action) {
+    return false;
+  }
+  const bool changed = componentActivationAction() != action;
+  QSettings().setValue(key, componentActivationActionId(action));
+  return changed;
+}
+
+// The History list rows' spacing (mitcad#4121).
+namespace {
+const char* const kHistoryRowSpacingSetting = "timeline/historyRowSpacing";
+} // namespace
+
+BrowserRowSpacing historyRowSpacing() {
+  return browserRowSpacingFromId(QSettings().value(QLatin1String(kHistoryRowSpacingSetting)).toString());
+}
+
+void setHistoryRowSpacing(BrowserRowSpacing spacing) {
+  const QString key = QLatin1String(kHistoryRowSpacingSetting);
+  if (QSettings().contains(key) && historyRowSpacing() == spacing) {
+    return;
+  }
+  const bool changed = historyRowSpacing() != spacing;
+  QSettings().setValue(key, browserRowSpacingId(spacing));
+  if (changed) {
+    emit BrowserPreferencesNotifier::instance().historyRowSpacingChanged();
   }
 }
 

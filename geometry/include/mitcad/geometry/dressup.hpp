@@ -113,6 +113,11 @@ struct FilletSet {
   // smooth interpolation of all the radii, level at the ends; round a
   // closed chain (start and end radius equal) a periodic one (mitcad#2972).
   std::vector<std::pair<double, double>> mid;
+  // Variable (mitcad#3687): along an open chain the radius follows the
+  // natural cubic spline of all the radii by arc length instead (no bend
+  // at the ends; straight from the start to the end radius without mid
+  // radii). Round a closed chain the law is the periodic one either way.
+  bool natural = false;
   // Asymmetric: the face the first distance is measured on; empty for the
   // first face of each edge's name. `flip` takes the edge's other face.
   std::string reference_face;
@@ -121,6 +126,10 @@ struct FilletSet {
   // weight (0.1 to 2; 1 is the default shape).
   bool curvature = false;
   double weight = 1.0;
+  // Curvature continuous: cross-sections of two quartic spans instead of
+  // the quintic, the shape of the G2 roundings stored in `.f3d` designs
+  // (mitcad#3878); nothing without `curvature`.
+  bool two_span = false;
   bool tangent_chain = true;
   // Spline (mitcad#464): the radius a clamped B-spline of the position
   // along the chain (0 at the start vertex, 1 at the other end, by arc
@@ -128,6 +137,36 @@ struct FilletSet {
   // knots.size() - radii.size() - 1 (1 to 3). Not around a closed chain.
   std::vector<double> knots;
   std::vector<double> radii;
+};
+
+// A setback distance asked for at a corner (mitcad#3952): the corners a
+// fillet or chamfer sets back are a fillet's setback corners (without
+// rolling ball corners), its curvature continuous (G2) corners (either
+// corner type) and a chamfer's blend corners. Without a list each is set
+// back by the worked-out distance: a setback corner 1.5 times the largest
+// radius at it, a blend corner twice the largest distance, a G2 corner as
+// it is worked out (1.5 times the farthest its roundings' contact lines
+// meet on a face, at most 0.9 of its shortest edge, or with setback
+// corners 1.5 times the largest radius), the G2 setbacks at both ends of
+// an edge then shared out as before.
+//
+// A listed vertex's distance takes the place of the worked-out one after
+// all of them are worked out and shared: the vertices not listed keep
+// theirs, never shortened for a listed one, and a listed distance is never
+// shortened. Trimming, the patch, its continuity and the names are as
+// without the list. Refused in words, nothing built, where a distance is
+// not finite and above zero, a vertex is listed twice, is no vertex of the
+// body or no corner the feature sets back, the roundings or bevels reach
+// past the setback (they meet each other farther from the vertex), an edge
+// or a rounding at the vertex is shorter than the setback, or on an edge
+// with a listed vertex at either end the setbacks of its two ends leave
+// none of it between them (an end without such a corner counts 0); the
+// refusal places the vertex, and the edge where one is involved. The
+// corner's construction and today's checks of its result follow, and a
+// listed corner the result has no patch for is refused too.
+struct CornerSetback {
+  std::string vertex; // the vertex's name in the body
+  double distance = 0.0;
 };
 
 // Rounds the edge sets of the body. The new faces are named after `feature`:
@@ -139,8 +178,9 @@ struct FilletSet {
 //
 // Asymmetric and curvature continuous (G2) sets are built from a chamfer:
 // its contact lines on the faces stay, and its bevel becomes a surface of
-// conic (asymmetric) or quintic (G2) cross-sections tangent to the faces,
-// the G2 ones also following the faces' curvature. Their chains must end
+// conic (asymmetric) or quintic (G2; with `two_span` two quartic spans)
+// cross-sections tangent to the faces, the G2 ones also following the
+// faces' curvature. Their chains must end
 // on planar faces or close on themselves, or (G2) meet other rounded edges
 // at a vertex where every edge is rounded: there the roundings stop at
 // planes across their edges and a curvature continuous patch named
@@ -153,8 +193,11 @@ struct FilletSet {
 // Without rolling ball corners, a vertex where three or more rounded edges
 // meet gets a setback corner: the roundings stop short of the vertex and a
 // patch tangent to them and to the faces closes the corner.
+//
+// `setbacks` (mitcad#3952, CornerSetback above): at each listed vertex the
+// roundings stop that far from it instead of the worked-out setback.
 ShapePtr fillet(const std::string& feature, const Shape& body, const std::vector<FilletSet>& sets,
-                bool rolling_ball_corners = true);
+                bool rolling_ball_corners = true, const std::vector<CornerSetback>& setbacks = {});
 
 // One constant radius set.
 ShapePtr fillet(const std::string& feature, const Shape& body, const std::vector<std::string>& edges,
@@ -194,11 +237,30 @@ enum class ChamferCorner { Chamfer, Miter, Blend };
 // Bevels the edge sets; new faces are <feature>:chamfer(<edge>) and
 // <feature>:corner(<vertex>). A miter or blend corner type where no corner
 // is to be shaped makes the plain chamfer, with a note saying so.
+// `setbacks` (mitcad#3952): with blend corners, at each listed vertex the
+// bevels stop that far from it instead of the worked-out setback.
 ShapePtr chamfer(const std::string& feature, const Shape& body, const std::vector<ChamferSet>& sets,
-                 ChamferCorner corner = ChamferCorner::Chamfer);
+                 ChamferCorner corner = ChamferCorner::Chamfer, const std::vector<CornerSetback>& setbacks = {});
 
 // One set of edges.
 ShapePtr chamfer(const std::string& feature, const Shape& body, const std::vector<std::string>& edges,
                  const ChamferSpec& spec);
+
+// --- Setback distances per corner (mitcad#3952; CornerSetback above)
+
+// The corners the fillet of these sets sets back, each with its
+// worked-out setback as the fillet uses it (its cap and the sharing out at
+// the two ends of an edge included), in the body's order of the vertices.
+// A corner whose patch cannot be built at that setback (an edge shorter than
+// it) is listed with it all the same, so that a smaller one can be asked
+// for; a vertex where no such corner can be built at all (a face that is
+// not planar at a G2 corner) is not listed. Empty for rolling ball corners
+// without curvature continuous sets.
+std::vector<CornerSetback> fillet_setback_corners(const Shape& body, const std::vector<FilletSet>& sets,
+                                                  bool rolling_ball_corners);
+
+// The same for a chamfer's blend corners; empty for the other corner types.
+std::vector<CornerSetback> chamfer_setback_corners(const Shape& body, const std::vector<ChamferSet>& sets,
+                                                   ChamferCorner corner);
 
 } // namespace mitcad::geometry

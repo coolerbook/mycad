@@ -28,6 +28,23 @@ pub mod cut_sheet_def;
 pub mod parameter_text;
 // Section hatching chosen per body or occurrence (mitcad#3135).
 pub mod hatch_def;
+// A local section's freehand, spline and sketched boundaries (mitcad#3589).
+pub mod local_boundary;
+// What a base view's recorded bodies stand for, to tell when it is out of
+// date (mitcad#3649).
+pub mod review_def;
+
+// Default sheet names numbered again in the sheets' order (mitcad#3650).
+pub mod sheet_names;
+// A sheet duplicated, and a group of a sheet's items copied and pasted
+// (mitcad#3651).
+pub mod sheet_copy;
+// Edge break symbols, ISO 13715 (mitcad#3793).
+pub mod edge_break_def;
+// Offset and angled sections: cutting lines of more than one leg
+// (mitcad#3954).
+pub mod section_path;
+pub use mitcad_model_base::drawing_view::{AlignedCut, CutPath, OffsetLeg};
 
 use serde::{Deserialize, Serialize};
 
@@ -36,9 +53,11 @@ use crate::datum::Vec3;
 // What the kernel works out: the projected views and round holes, below
 // the model (mitcad#777).
 pub use mitcad_model_base::drawing_view::{
-    CutBound, CutFace, CutPlane, P2, RoundHole, ViewCurve, ViewEdge, ViewEdgeKind, ViewProjection,
-    ViewSpec, ViewSpline,
+    CutBound, CutFace, CutPlane, LocalCut, P2, RoundHole, ViewCurve, ViewEdge, ViewEdgeKind,
+    ViewProjection, ViewSpec, ViewSpline, polygon_contains,
 };
+// A local section's boundary sides (mitcad#3589).
+pub use mitcad_model_base::drawing_view::{BoundarySide, boundary_outline};
 
 // --- The command's options --------------------------------------------------
 
@@ -261,6 +280,49 @@ impl Standard {
     }
 }
 
+/// The decimal separator a drawing writes its numbers with (mitcad#4118,
+/// Drawing settings › Decimal Separator): a point (`12.5`, the default) or
+/// a comma (`12,5`, as ISO drawings in much of the world want them).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DecimalSeparator {
+    #[default]
+    Point,
+    Comma,
+}
+
+impl DecimalSeparator {
+    /// `point`, `comma`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Point => "point",
+            Self::Comma => "comma",
+        }
+    }
+
+    /// A text of numbers MitCad wrote (`12.5`, `±0.05`, `.44`,
+    /// `7.85 g/cm³`, `Ø6.6 ↧ 10.5`) with this separator: under Comma each
+    /// point before a digit is a comma; under Point the text as it is.
+    /// Never for text a person typed: that stays as typed.
+    pub fn write(self, text: &str) -> String {
+        match self {
+            Self::Point => text.to_owned(),
+            Self::Comma => {
+                let mut out = String::with_capacity(text.len());
+                let mut chars = text.chars().peekable();
+                while let Some(c) = chars.next() {
+                    if c == '.' && chars.peek().is_some_and(char::is_ascii_digit) {
+                        out.push(',');
+                    } else {
+                        out.push(c);
+                    }
+                }
+                out
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ViewName {
@@ -425,6 +487,9 @@ pub struct Units {
     /// The drawing's standard (mitcad#2047): under ASME an inch value is
     /// written without its leading zero.
     pub standard: Standard,
+    /// The drawing's decimal separator (mitcad#4118): its numbers written
+    /// with a point or a comma.
+    pub separator: DecimalSeparator,
 }
 
 impl Units {
@@ -432,6 +497,7 @@ impl Units {
         symbol: "mm",
         mm: 1.0,
         standard: Standard::Iso,
+        separator: DecimalSeparator::Point,
     };
 
     pub fn of(unit: crate::expr::LengthUnit) -> Self {
@@ -439,12 +505,29 @@ impl Units {
             symbol: unit.symbol(),
             mm: unit.millimetres(),
             standard: Standard::Iso,
+            separator: DecimalSeparator::Point,
         }
     }
 
     /// The same unit under a drawing's standard.
     pub fn under(self, standard: Standard) -> Self {
         Self { standard, ..self }
+    }
+
+    /// The same unit as a drawing writes its numbers: under its standard
+    /// (mitcad#2047) and with its decimal separator (mitcad#4118).
+    pub fn for_drawing(self, defaults: &def::DrawingDefaults) -> Self {
+        Self {
+            standard: defaults.standard,
+            separator: defaults.decimal_separator,
+            ..self
+        }
+    }
+
+    /// A number with at most `decimals` decimals, without trailing zeros,
+    /// with the drawing's decimal separator (an angle's degrees, a scale).
+    pub fn number(&self, value: f64, decimals: usize) -> String {
+        self.separator.write(&trim_number(value, decimals))
     }
 
     /// Whether its values drop their leading zero (`.44`): inches under
@@ -462,15 +545,16 @@ impl Units {
 
     /// A length (mm) in this unit as the drawing writes it: at most two
     /// decimals in millimetres, three in larger units, without trailing
-    /// zeros.
+    /// zeros; with the drawing's decimal separator (mitcad#4118).
     pub fn length(&self, mm: f64) -> String {
         let decimals = if self.mm < 5.0 { 2 } else { 3 };
         let text = trim_number(mm / self.mm, decimals);
-        if self.no_leading_zero() {
+        let text = if self.no_leading_zero() {
             without_leading_zero(&text)
         } else {
             text
-        }
+        };
+        self.separator.write(&text)
     }
 }
 

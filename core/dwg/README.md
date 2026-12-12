@@ -240,7 +240,11 @@ model.
   viewport entity headers); layer `0` and the drawing's layers (a layer
   that is off has its colour negated and the 2 bit of its flags set, which
   the specification calls "on" but drawings leave clear on layers that
-  are on); the text style `Standard` (font `txt`); the line types
+  are on); the text style `Standard` (font `txt`) and, for texts with Hangul, kana
+  or other full-width characters, a style with a TrueType font of their
+  script (`Korean`: `malgun.ttf`, `Japanese`: `msgothic.ttc`, `Chinese`:
+  `simsun.ttc`; `mitcad_dxf::TextStyle`, mitcad#4020), the DXF export's
+  choice; the line types
   `ByBlock`, `ByLayer`, `Continuous`; the application `ACAD`; the
   dimension style `Standard`; the viewport `*Active` showing the whole
   drawing; the named objects dictionary with `ACAD_GROUP`, `ACAD_LAYOUT`
@@ -268,7 +272,12 @@ The reader decodes `LINE`, `ARC`, `CIRCLE`, `POINT`, `ELLIPSE` and `TEXT`
 (`objects::EntityData`; one that does not read stays undecoded, as other
 2D entities), and `flat::drawing` gives a drawing's model space back as a
 `mitcad_dxf::Drawing`: the tests read what the writer writes. The import
-leaves 2D entities out as before.
+leaves 2D entities out as before. `flat::sheet_drawing` (mitcad#3855,
+Import Template…) gives the paper space's entities when it has any, else
+the model space's, and counts the entities of that space it leaves out
+(block references, polylines, hatches, images; not the viewports) in the
+drawing's warnings as `skipped <count> <type> entities`, as the DXF reader
+words them.
 
 ## Tests
 

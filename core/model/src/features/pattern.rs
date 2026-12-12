@@ -59,7 +59,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use super::base::{Joined, body_lumps, join_pieces};
-use super::bodies::{BodySet, apply_tool, apply_tool_strays};
+use super::bodies::{BodySet, apply_tool, apply_tool_strays, boolean_op, is_sheet};
 use super::dressup_copies::{copied_features, is_dressup, repeat_dressup};
 use super::extrude_scope::ReplayRefusal;
 use super::face_refs::UNSUPPORTED;
@@ -297,6 +297,12 @@ pub struct RectangularPatternDef<P = ParamId> {
     /// unused.
     #[serde(default = "none", skip_serializing_if = "Option::is_none")]
     pub follow: Option<super::component_pattern::FollowPattern>,
+    /// Of a pattern of components (mitcad#3657): the copies released from
+    /// it, ordinary occurrences now, which it no longer makes
+    /// ([`super::component_pattern::ReleasedCopy`], by their sources and
+    /// steps). An edit that leaves it out keeps it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub released: Vec<super::component_pattern::ReleasedCopy>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -335,7 +341,8 @@ pub struct CircularPatternDef<P = ParamId> {
     /// As [`RectangularPatternDef::scale_groups`].
     #[serde(default = "none", skip_serializing_if = "Option::is_none")]
     pub scale_groups: Option<P>,
-    /// As [`RectangularPatternDef::combine`].
+    /// As [`RectangularPatternDef::combine`]; for features too, as a
+    /// path pattern's (mitcad#673, mitcad#2929).
     #[serde(default, skip_serializing_if = "is_false")]
     pub combine: bool,
     /// As [`RectangularPatternDef::combine_any`].
@@ -369,6 +376,9 @@ pub struct CircularPatternDef<P = ParamId> {
     /// As [`RectangularPatternDef::follow`]: the axes stay unused.
     #[serde(default = "none", skip_serializing_if = "Option::is_none")]
     pub follow: Option<super::component_pattern::FollowPattern>,
+    /// As [`RectangularPatternDef::released`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub released: Vec<super::component_pattern::ReleasedCopy>,
 }
 
 /// The second axis of a circular pattern (mitcad#1588): its own quantity,
@@ -503,6 +513,9 @@ pub struct PathPatternDef<P = ParamId> {
     /// As [`RectangularPatternDef::follow`]: the path stays unused.
     #[serde(default = "none", skip_serializing_if = "Option::is_none")]
     pub follow: Option<super::component_pattern::FollowPattern>,
+    /// As [`RectangularPatternDef::released`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub released: Vec<super::component_pattern::ReleasedCopy>,
 }
 
 fn yes() -> bool {
@@ -695,6 +708,7 @@ impl<P> RectangularPatternDef<P> {
             layout: self.layout,
             context: self.context.clone(),
             follow: self.follow.clone(),
+            released: self.released.clone(),
         })
     }
 
@@ -761,6 +775,7 @@ impl<P> CircularPatternDef<P> {
             axis_occurrence: clone,
             context: clone,
             follow: clone,
+            released: clone,
         }
     }
 }
@@ -798,6 +813,7 @@ impl<P> PathPatternDef<P> {
             path_occurrence: clone,
             context: clone,
             follow: clone,
+            released: clone,
         }
     }
 }
@@ -4165,8 +4181,14 @@ impl Copying<'_> {
         let draft = ctx
             .feature_entry(place.feature)
             .is_ok_and(|e| matches!(e.def, FeatureDef::Draft(_)));
+        // A vertex chamfer (mitcad#4022) cuts corners off, not edges.
+        let corners = ctx
+            .feature_entry(place.feature)
+            .is_ok_and(|e| matches!(&e.def, FeatureDef::Chamfer(c) if !c.vertices.is_empty()));
         if self.dressups.contains(&place.feature) && draft {
             format!("no copy of the faces {name} drafts is on a body")
+        } else if self.dressups.contains(&place.feature) && corners {
+            format!("no copy of the corners {name} cuts off is on a body")
         } else if self.dressups.contains(&place.feature) {
             format!("no copy of the edges of {name} is on a body")
         } else {
@@ -4199,6 +4221,9 @@ impl Copying<'_> {
         if changes_sheet(&entry.def) {
             return repeat_sheet_change(ctx, set, place, elements);
         }
+        // The time of each step, for the booleans' trace (mitcad#3628: a
+        // pattern of holes on a body of thousands of faces).
+        let mut clock = StepClock::new(ctx, place);
         let tool_use = replay_tool(ctx, *uid, Some(set))?
             .ok_or_else(|| format!("{} cannot be patterned or mirrored", entry.name))?;
         let stored = match ctx.feature_tool(*uid) {
@@ -4215,20 +4240,44 @@ impl Copying<'_> {
             }
             Err(e) => return Err(e),
         };
-        let participants = if self.original_bodies && tool_use.participants.is_empty() {
+        let kept_to_original = self.original_bodies && tool_use.participants.is_empty();
+        let mut participants = if kept_to_original {
             changed_bodies(ctx, *uid, set)?
         } else {
             present_participants(ctx, *uid, tool_use.operation, &tool_use.participants, set)?
         };
+        // Kept to the bodies the feature changed, its copies also act on the
+        // copies of those bodies this pattern made (copies of a feature
+        // before it in the pattern that made the body): each element's cut
+        // reaches that element's body (mitcad#2930: a split bearing's half
+        // and its slot patterned together, the slot's copy reached no body).
+        if kept_to_original && !participants.is_empty() {
+            for made in set.made() {
+                if !participants.contains(&made)
+                    && ctx
+                        .pieces
+                        .made_from
+                        .get(&made)
+                        .is_some_and(|source| participants.contains(source))
+                {
+                    participants.push(made);
+                }
+            }
+        }
         let mut reached = false;
         // The bodies the copies make from here on (mitcad#3158).
         let first_new = ctx.next_body;
+        // Whether there were copies to make (mitcad#4049).
+        let mut any_copy = false;
+        clock.step("tool");
         if self.compute == ComputeOption::Adjust {
             let mut copies = adjust_copies(ctx, set, &entry, place, stored.as_ref(), elements)?;
             refuse_foreign_copies(ctx, *uid, &copies)?;
             if matches!(tool_use.operation, Operation::Cut | Operation::Join) {
                 copies = reaching(ctx, set, &participants, copies);
             }
+            any_copy = !copies.is_empty();
+            clock.step("copies");
             match all_at_once(ctx, set, tool_use.operation, &participants, &copies) {
                 Some(r) => reached = r,
                 None => {
@@ -4237,6 +4286,7 @@ impl Copying<'_> {
                     }
                 }
             }
+            clock.step("operation");
         } else if !elements.is_empty() {
             let Some(stored) = &stored else {
                 return Err(format!("{} is suppressed", entry.name));
@@ -4250,16 +4300,73 @@ impl Copying<'_> {
             let cut = tool_use.operation == Operation::Cut;
             let reach = cut.then_some((&*set, participants.as_slice()));
             let copies = reached_copies(ctx, stored, &place.steps, elements, reach)?;
+            any_copy = !copies.is_empty();
+            clock.step("copies");
             // Free-form copies that may cross free-form faces are cut one
             // after another, without their union (mitcad#2849).
-            if cut && crosses_free_form(ctx, set, &participants, &[copies.as_slice()]) {
+            let one_by_one =
+                cut && crosses_free_form(ctx, set, &participants, &[copies.as_slice()]);
+            clock.step("crossings");
+            if one_by_one {
                 reached = cut_each(ctx, set, &participants, &copies)?;
+            } else if boolean_op(tool_use.operation).is_none() && is_sheet(ctx.kernel, stored) {
+                // Copies of a surface feature (a surface loft, mitcad#4049)
+                // are surface bodies of their own, one per copy, as Adjust
+                // makes them: their union would join sheets that cross into
+                // one body, or leave no solid to make bodies of.
+                for copy in &copies {
+                    reached |= apply_tool(ctx, set, tool_use.operation, &participants, copy)?;
+                }
             } else if let Some(tool) = united(ctx, &copies)? {
+                clock.step("union");
                 reached = apply_tool(ctx, set, tool_use.operation, &participants, &tool)?;
             }
+            clock.step("operation");
+        }
+        // Copies of a new body that made no body end the pattern with
+        // words, never silently without them (mitcad#4049).
+        if any_copy && boolean_op(tool_use.operation).is_none() && ctx.next_body == first_new {
+            return Err(
+                "the copies of a feature that makes a new body hold no material to make bodies of"
+                    .to_owned(),
+            );
         }
         record_copies_source(ctx, place.feature, tool_use.operation, first_new);
+        clock.step("sources");
         Ok(reached)
+    }
+}
+
+/// The time of each step of a pattern's place, for the booleans' trace
+/// (`MITCAD_BOOLEAN_TRACE`, as [`trace_run`]): a line on standard error as
+/// each step ends, its seconds since the step before it ("boolean-trace:
+/// pattern F8 place F7: copies 0.002 s"), so that a step that does not end
+/// shows where the time goes. Nothing without the trace.
+struct StepClock {
+    /// The lines' start; None without the trace.
+    prefix: Option<String>,
+    last: std::time::Instant,
+}
+
+impl StepClock {
+    fn new<K: Kernel>(ctx: &EvalContext<'_, K>, place: &Placed) -> Self {
+        Self {
+            prefix: std::env::var_os("MITCAD_BOOLEAN_TRACE")
+                .is_some()
+                .then(|| format!("boolean-trace: pattern {} place {}", ctx.uid, place.feature)),
+            last: std::time::Instant::now(),
+        }
+    }
+
+    /// The step `name` ends now.
+    fn step(&mut self, name: &str) {
+        let Some(prefix) = &self.prefix else {
+            return;
+        };
+        let now = std::time::Instant::now();
+        let seconds = now.duration_since(self.last).as_secs_f64();
+        eprintln!("{prefix}: {name} {seconds:.3} s");
+        self.last = now;
     }
 }
 
@@ -6254,11 +6361,17 @@ impl FeatureInfo for CircularPatternDef {
                 .check(ctx, Want::Axis)
                 .map_err(|e| format!("axis 2: {e}"))?;
         }
+        // Its copies of features join the body of the features with
+        // `combine` too, as a path pattern's (mitcad#673, mitcad#2929).
+        let features = matches!(self.objects, PatternObjects::Features { .. });
+        if self.combine && matches!(self.objects, PatternObjects::Faces { .. }) {
+            return Err("combine applies to bodies and features only".to_owned());
+        }
         check_combine_any(self.combine, self.combine_any)?;
         check_options(
             ctx,
             &self.objects,
-            self.combine,
+            (self.combine && !features) || self.combine_any,
             &self.scale_spec(),
             &self.skipped_copies,
         )?;
@@ -6393,6 +6506,7 @@ impl<K: Kernel> Evaluate<K> for RectangularPatternDef {
                 self.context.as_ref(),
                 &copies,
                 None,
+                &self.released,
             );
         }
         let (elements, scaling) = self.elements(ctx)?;
@@ -6425,6 +6539,7 @@ impl<K: Kernel> Evaluate<K> for CircularPatternDef {
                 self.context.as_ref(),
                 &copies,
                 None,
+                &self.released,
             );
         }
         let (elements, scaling) = self.elements(ctx)?;
@@ -6456,6 +6571,7 @@ impl<K: Kernel> Evaluate<K> for PathPatternDef {
                 self.context.as_ref(),
                 &copies,
                 None,
+                &self.released,
             );
         }
         let (elements, scaling) = self.elements(ctx)?;

@@ -42,7 +42,7 @@
             "-",
             {
               "submenu": "Curves",
-              "entries": ["solid.helix", "solid.intersection_curve", "solid.helix_curve", "solid.equation_curve", "solid.isoparametric_curve", "solid.blend_curve"]
+              "entries": ["solid.helix", "solid.intersection_curve", "solid.helix_curve", "solid.equation_curve", "solid.isoparametric_curve", "solid.blend_curve", "solid.composite_curve", "solid.curve_through_points"]
             },
             "-",
             "solid.plastic",
@@ -84,6 +84,7 @@
             },
             "-",
             "solid.move",
+            "solid.clone_body",
             "solid.align",
             "-",
             "solid.kerf_cuts",
@@ -108,10 +109,14 @@
             {"command": "assemble.rigid_group", "repeat": true},
             {"command": "assemble.constraint_one", "button": true, "repeat": true},
             {"command": "assemble.constraint", "repeat": true},
+            {"command": "assemble.pocket_insert", "repeat": true},
             "-",
             {"command": "assemble.drive_joint", "repeat": true},
             {"command": "assemble.motion_link", "repeat": true},
             {"command": "assemble.contact_set", "repeat": true},
+            {"command": "assemble.pose", "repeat": true},
+            {"command": "assemble.capture_position", "repeat": true},
+            {"command": "assemble.show_position", "repeat": true},
             "-",
             {"command": "assemble.flex_hang", "repeat": true},
             "-",
@@ -135,6 +140,7 @@
             "construct.plane_edge_point",
             "construct.plane_normal_point",
             "construct.plane_offset_point",
+            "construct.coordinate_system",
             "-",
             "construct.axis_cylinder",
             "construct.axis_perpendicular",
@@ -149,8 +155,9 @@
             "construct.point_center",
             "construct.point_edge_plane",
             "construct.point_along_path",
-            "-",
-            "construct.coordinate_system"
+            "construct.point_offset_face",
+            "construct.points_coordinates",
+            "construct.point_body_center"
           ]
         },
         {
@@ -161,6 +168,7 @@
             {"command": "inspect.section", "button": true},
             {"command": "inspect.print_analysis", "repeat": true},
             "inspect.draft_analysis",
+            "inspect.symmetry_check",
             "inspect.point_cloud_deviation",
             "inspect.min_radius",
             "inspect.continuity_analysis",
@@ -250,6 +258,18 @@
           ]
         },
         {
+          "group": "CURVES",
+          "entries": [
+            {"command": "surface.curve_on_face", "button": true},
+            {"command": "solid.isoparametric_curve", "repeat": true},
+            "-",
+            {"command": "solid.blend_curve", "button": true, "repeat": true},
+            {"command": "solid.intersection_curve", "button": true, "repeat": true},
+            "-",
+            {"command": "surface.offset_curve", "button": true}
+          ]
+        },
+        {
           "group": "CONSTRUCT",
           "entries": [
             {"command": "construct.offset_plane", "button": true},
@@ -264,6 +284,7 @@
             "construct.plane_edge_point",
             "construct.plane_normal_point",
             "construct.plane_offset_point",
+            "construct.coordinate_system",
             "-",
             "construct.axis_cylinder",
             "construct.axis_perpendicular",
@@ -278,8 +299,9 @@
             "construct.point_center",
             "construct.point_edge_plane",
             "construct.point_along_path",
-            "-",
-            "construct.coordinate_system",
+            "construct.point_offset_face",
+            "construct.points_coordinates",
+            "construct.point_body_center",
             "-",
             "surface.construction_set",
             "surface.deactivate_construction_set"
@@ -374,6 +396,7 @@
             "construct.plane_edge_point",
             "construct.plane_normal_point",
             "construct.plane_offset_point",
+            "construct.coordinate_system",
             "-",
             "construct.axis_cylinder",
             "construct.axis_perpendicular",
@@ -388,8 +411,9 @@
             "construct.point_center",
             "construct.point_edge_plane",
             "construct.point_along_path",
-            "-",
-            "construct.coordinate_system"
+            "construct.point_offset_face",
+            "construct.points_coordinates",
+            "construct.point_body_center"
           ]
         },
         {
@@ -415,10 +439,14 @@
             {"command": "assemble.rigid_group", "button": true},
             {"command": "assemble.constraint_one", "button": true},
             "assemble.constraint",
+            "assemble.pocket_insert",
             "-",
             {"command": "assemble.drive_joint", "button": true},
             "assemble.motion_link",
             "assemble.contact_set",
+            "assemble.pose",
+            "assemble.capture_position",
+            "assemble.show_position",
             "-",
             "assemble.flex_hang",
             "-",
@@ -523,7 +551,8 @@
           "group": "PREPARE",
           "entries": [
             {"command": "inspect.print_analysis", "button": true},
-            {"command": "make.split_for_bed", "button": true}
+            {"command": "make.split_for_bed", "button": true},
+            {"command": "make.print_regions", "button": true}
           ]
         },
         {
@@ -616,7 +645,10 @@
           "group": "SETUP",
           "entries": [
             {"command": "make.cam_setup", "button": true},
-            "make.cam_machines"
+            "make.cam_machines",
+            {"command": "tools.cam_tool_library", "button": true},
+            "make.cam_nest_parts",
+            "make.cam_nest_pdf"
           ]
         },
         {
@@ -624,10 +656,12 @@
           "entries": [
             "make.cam_facing",
             {"command": "make.cam_contour", "button": true},
+            "make.cam_chamfer_2d",
             "make.cam_pocket",
             "make.cam_adaptive",
             "make.cam_rest",
-            "make.cam_drill"
+            "make.cam_drill",
+            "make.cam_router_edge"
           ]
         },
         {
@@ -789,7 +823,8 @@
                 "sketch.circle_2pt",
                 "sketch.circle_3pt",
                 "sketch.circle_2tangent",
-                "sketch.circle_3tangent"
+                "sketch.circle_3tangent",
+                "sketch.circle_printable"
               ]
             },
             {
@@ -828,10 +863,13 @@
               "submenu": "References",
               "entries": [
                 "sketch.project",
+                "sketch.project_with_options",
                 "sketch.intersect",
+                "sketch.intersect_with_options",
                 "sketch.clean_up_projections",
                 "sketch.clean_up_stale_projections",
-                "sketch.project_again"
+                "sketch.project_again",
+                "sketch.trace_image"
               ]
             },
             {"command": "sketch.dimension", "button": true}
@@ -842,6 +880,7 @@
           "entries": [
             {"command": "sketch.fillet", "button": true},
             "sketch.blend_curve",
+            "sketch.convert_to_curve",
             "sketch.chamfer",
             {"command": "sketch.trim", "button": true},
             "sketch.extend",
@@ -856,6 +895,8 @@
             "sketch.convert_projected",
             "sketch.profile_boundary",
             "sketch.freeze_projection",
+            "sketch.projection_link",
+            "sketch.projection_position",
             "sketch.create_block",
             "sketch.edit_block",
             "sketch.explode_block",
@@ -882,6 +923,7 @@
             "sketch.equal_spacing",
             {"command": "sketch.auto_constrain", "button": true},
             "sketch.show_unconstrained",
+            "sketch.show_unconstrained_profile",
             "sketch.toggle_annotations"
           ]
         },
@@ -928,7 +970,8 @@
           "entries": [
             "file.create_drawing",
             {"command": "drawing.edit_sheet", "button": true},
-            "drawing.add_revision"
+            "drawing.add_revision",
+            "drawing.snap_grid"
           ]
         },
         {
@@ -939,7 +982,8 @@
             {"command": "drawing.projected_view", "button": true},
             {"command": "drawing.section_view", "button": true},
             "drawing.detail_view",
-            "drawing.break"
+            "drawing.break",
+            "drawing.insert_view"
           ]
         },
         {
@@ -978,7 +1022,8 @@
             "drawing.frame",
             {"command": "drawing.finish", "button": true},
             {"command": "drawing.weld", "button": true},
-            "drawing.propose_welds"
+            "drawing.propose_welds",
+            "drawing.edge_break"
           ]
         },
         {
@@ -997,6 +1042,7 @@
             "drawing.export_svg",
             "drawing.export_dxf",
             "drawing.export_dwg",
+            "drawing.include_view_warnings",
             "-",
             {"command": "file.print", "button": true}
           ]
@@ -1216,6 +1262,7 @@
       "menu": "TOOLS",
       "entries": [
         "tools.search",
+        "tools.recent",
         "tools.shortcuts",
         {
           "submenu": "LIBRARIES",
@@ -1231,6 +1278,7 @@
             "tools.printer_library",
             "tools.process_library",
             "tools.cam_machine_library",
+            "tools.cam_tool_library",
             "-",
             "tools.libraries"
           ]
@@ -1370,7 +1418,20 @@
     "sketch.fade_bodies",
     "insert.extract_contours",
     "inspect.terrain_volume",
-    "assemble.update_assembly_projections"
+    "assemble.update_assembly_projections",
+    "view.timeline",
+    "view.timeline_window",
+    "view.point_cloud_display",
+    "view.invert_visibility",
+    "view.selection_filter_unrestricted",
+    "view.selection_filter_only_bodies",
+    "view.selection_filter_only_faces",
+    "view.selection_filter_only_edges",
+    "view.selection_filter_only_vertices",
+    "view.selection_filter_only_profiles",
+    "view.selection_filter_only_sketch_curves",
+    "view.selection_filter_only_sketch_points",
+    "view.selection_filter_only_construction"
   ],
   "optional": [
     "file.render_image",

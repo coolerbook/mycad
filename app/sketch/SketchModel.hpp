@@ -126,6 +126,12 @@ struct DimensionData {
   // empty when none did) and the model's words for it (mitcad#665).
   QString limited;
   QString limitMessage;
+  // A distance dimension of an offset (mitcad#3468, the `offset_label` of
+  // the `sketch` query): the offset whose distance it shows ("k12"; empty
+  // for any other dimension) and its rank among that distance's dimensions,
+  // 0 the label (SketchModel::drawnDimensions).
+  QString offsetLabel;
+  int offsetRank = 0;
 
   bool isAxisDistance() const {
     return type == QStringLiteral("horizontal_distance") || type == QStringLiteral("vertical_distance");
@@ -190,6 +196,19 @@ struct PatternData {
   // one the rows run at right angles to the first (mitcad#1969).
   V2 direction{1.0, 0.0};
   std::optional<V2> direction2;
+  // A rectangular pattern's guide curve and guided point, and the
+  // dimension of its size increment, whose step is `values[2]`
+  // (mitcad#3525); empty when it has none.
+  QString guideCurve;
+  QString guidePoint;
+  QString sizeDimension;
+  // A rectangular pattern's Distance Types (mitcad#3957): spacing,
+  // extent or fit; and the expressions of its Minimum Gaps, empty when it
+  // has none.
+  QString distanceType1 = QStringLiteral("spacing");
+  QString distanceType2 = QStringLiteral("spacing");
+  QString gap1;
+  QString gap2;
 };
 
 // An instance of a design's sketch block (mitcad#2110; commands.md,
@@ -258,6 +277,14 @@ struct ProjectionData {
   QString body;        // empty: any body
   QString occurrence;  // its link's source: where another component's geometry was picked
   bool linked = false; // it has a link (geometry of another component)
+  // Its source is a body's edge, face or vertex (not another sketch's
+  // geometry, a construction item or an intersection curve): with a link
+  // from another component it can be seen in a saved Position
+  // (mitcad#3705, `set_projection_position`).
+  bool topo = false;
+  // The saved Position it is seen in (its link's `position`, the id as
+  // text, mitcad#3395); empty: the design as it is.
+  QString position;
   QStringList entities;
   bool stale = false; // it did not follow its source all the way (kept, lost, unfollowed, stale)
   bool section = false; // section curves: where the sketch's plane cuts the source face (mitcad#389)
@@ -301,6 +328,13 @@ public:
   // `warning_entities`, mitcad#264): empty for a warning about nothing in
   // particular.
   std::vector<QStringList> warningEntities;
+  // How many of `warnings`, from the first, are the sketch feature's own
+  // (the query's `feature_warnings`): those the timeline shows and
+  // Acknowledge Warning takes together; the others (redundant constraints)
+  // are the query's own. And whether the user acknowledged them (the
+  // query's `warnings_acknowledged`, mitcad#3956).
+  int featureWarnings = 0;
+  bool warningsAcknowledged = false;
   // Linked projections that do not follow their sources (kept, lost or with
   // entities that found nothing): Clean Up Stale Projections tidies them,
   // and the palette offers it (mitcad#252).
@@ -329,9 +363,17 @@ public:
   // `sketch` query's `assembly_projections`, mitcad#3496): Freeze Projection
   // and Update Assembly Projections take them.
   QStringList assemblyLinked;
+  // The entities of Project results with Projection Link off whose sources
+  // are remembered (the `sketch` query's `unlinked_projections`,
+  // mitcad#3836): Projection Link turns them on again.
+  QStringList unlinkedProjected;
   // Whether the curve or point `id` follows a source: listed by a linked
   // projection or an assembly projection (Freeze Projection, mitcad#3496).
   bool followsSource(const QString& id) const;
+  // Whether `id` is listed by a linked projection whose link Projection
+  // Link switches (mitcad#3836): not section curves, an automatic face
+  // outline or a projection seen in a saved Position.
+  bool linkSwitchable(const QString& id) const;
   // Endpoint ids sharing a source point, used only to order Offset chains.
   QHash<QString, QString> offsetPointAliases;
   std::vector<QStringList> conflicts;
@@ -406,6 +448,14 @@ public:
   bool convertible(const QString& id) const;
   const ConstraintData* constraint(const QString& id) const;
   const DimensionData* dimension(const QString& id) const;
+  // Which dimensions a view draws (mitcad#3468, GitHub mitcad/Mitcad#1179),
+  // by index into `dimensions`, of those it can draw (`drawable`, by the
+  // same index): every one but the distance dimensions of an offset, of
+  // which each offset distance draws one label, its drawable one of the
+  // lowest rank. Sketch mode's dimensions and the finished sketch's Show
+  // Dimensions both draw these. In SketchOffsetLabels.cpp: the app's unit
+  // tests take it.
+  std::vector<bool> drawnDimensions(const std::vector<bool>& drawable) const;
   // Where point `id` is; also the midpoint of a line or an arc by its
   // midpoint id (`c4:mid`, mitcad#3356).
   std::optional<V2> pointAt(const QString& id) const;
@@ -416,6 +466,21 @@ public:
   static QString midpointId(const QString& curve);
   QString midpointCurve(const QString& id) const;
   bool isMidpoint(const QString& id) const { return !midpointCurve(id).isEmpty(); }
+  // A Fit Point Spline's tangent handle as a pick (mitcad#3619): the tip
+  // before or after a fit point, `c4:p3:before` or `c4:p3:after`, a line
+  // from the fit point to the tip that the handle constraints and
+  // dimensions hold. handle() is where the model places it; none for
+  // another id, a side the spline has no tip on, or an equation curve.
+  struct HandlePick {
+    QString curve;
+    QString point;
+    bool after = true;
+    V2 at;
+    V2 tip;
+  };
+  static QString handleId(const QString& curve, const QString& point, bool after);
+  std::optional<HandlePick> handle(const QString& id) const;
+  bool isHandle(const QString& id) const { return handle(id).has_value(); }
   // A fixed point at the sketch origin, which stands for the origin.
   QString originPoint() const;
   // The sketch's axes and origin as picks (mitcad#500). The line that

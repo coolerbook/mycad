@@ -179,6 +179,14 @@ fillets, with no contradictory raw options. These are eligibility counts,
 not final `read` counts: the old dump does not retain every considered
 replay edge needed to establish uniqueness.
 
+A construction plane is `read` where its first definition, from the
+entities the file names outright, lies where the file has it. A plane
+along a path counts too (mitcad#4177; before, every such plane was
+`inferred`): its first definition is the path in the file's order from
+the start of its first entity at the file's distance; the path the other
+way round or the distance from its other end, which the import keeps when
+only they put the plane in the file's place, are `inferred`.
+
 Other paths remain `unknown` unless a known inference applies. In
 particular, no native extrusion in the snapshot has a decoded
 `isThinExtrude`, and the profile mapper combines exact and heuristic
@@ -972,6 +980,7 @@ dump; the learning dump's accepted answers do not carry these fields):
 | Cause | Bytes and rule | Before | After |
 | --- | --- | ---: | ---: |
 | Sketch names given by the user | the sketch object holds `ref anchor`, `str16 name`, `u8 0`, `u32 n`, `ref[n]` in that order; the item's tail never holds the name a user gave a sketch, and a custom name in a tail is one the sketch no longer has (an empty name in the sketch means the default `Sketch<n>`); some sketch items refer to their sketch where the sketch has no reference back | 43 sketch names, 34 renamed | 2 (the default number of a sketch in a copied component) |
+| Construction plane, axis and point names given by the user (mitcad#3976) | the item's own plane (`8D424E29`), axis (`19031004`) or point (`0E18EEF2`) object holds, after its reference back to the feature, `u8 0`, `u8 1`, `str16 name`, `u32 0`, `u8 light bulb` (a plane object of class version 0 has no `u8 1`); the item's tail keeps only the default base and number; an empty name means the default one (most planes of older files) | the reference models: 92 renamed items (50 planes, 4 axes, 38 points) decoded with their tails' default names (also a plane named `Plane5` as `Plane1`) | 0: every construction item name of the 448 reference dumps (162) is the one its object keeps |
 | Unnamed components (`Component<n>`) | a component's name is the text after its last identifier, empty while it has the default name; the text before it is its material, which was read as the name; the default number is the one in its occurrence item's tail | 5 garbled names | 0 |
 | Count parameters of patterns and sketch texts without an owner | the count's holder (`A085449A`) and the text's holder (`E5460B7B`) have the layout of a parameter holder, the owner is its root reference | creator kind 265 missing, owner 386 | creator kind 10,260 of 10,260, owner 10,134 (125 differ by the item names below, 1 missing) |
 | Features of a component's own list (outside the timeline) as creators | named by their item tail, sketches by their sketch object | owner names missing for about 110 | 0 |

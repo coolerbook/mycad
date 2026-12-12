@@ -309,7 +309,10 @@ pub struct ComponentForm {
 impl<K: Kernel> Document<K> {
     /// The source a component's options are read from: a derived part's
     /// (not a BUILD part's) or a design linked with its components and
-    /// options; None for another component.
+    /// options; None for another component. A design linked with chosen
+    /// parts in a preset or options (mitcad#3958) has none here: it is
+    /// never shared with another insert, which may hold other parts or the
+    /// whole design, and has no variants.
     pub(crate) fn options_source(&self, component: ComponentUid) -> Option<SourceId> {
         let c = self.state.assembly.component(component)?;
         if c.build.is_some() || c.link.as_ref().is_some_and(|l| l.parts.is_some()) {
@@ -490,9 +493,13 @@ impl<K: Kernel> Document<K> {
     /// Another occurrence of the component `made` placed as an insert
     /// places it (at the transform, or by a mount frame), in one undo step
     /// `undo`: an insert in the values of a component the design has.
+    /// `source` is its design in those values, in which the part's height
+    /// above its feet is measured (mitcad#2949).
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn place_shared(
         &mut self,
         made: ComponentUid,
+        source: &DocState,
         options: &InsertOptions,
         parent: ComponentUid,
         undo: String,
@@ -517,9 +524,11 @@ impl<K: Kernel> Document<K> {
                 part_height: None,
             })
             .collect();
-        // How high it reaches above its feet (mitcad#2912).
+        // How high it reaches above its feet (mitcad#2912): measured in its
+        // design in these values, as the first insert measured it
+        // (mitcad#2949).
         if options.mount.is_some() {
-            self.measure_component_feet(made, &mut mounts);
+            self.measure_source_feet(source, &mut mounts)?;
         }
         let plan = match &options.mount {
             Some(mount) => Some(self.plan_mount(&mounts, mount, &name)?),
@@ -541,6 +550,9 @@ impl<K: Kernel> Document<K> {
         let transform = plan.as_ref().map_or(dropped, |p| p.placement);
         self.apply(|state| {
             let occurrence = state.assembly.place(made, parent, transform);
+            // Another placement of a linked design whose mechanism can
+            // move: Flexible, as a new one is (mitcad#3608).
+            state.flexible_by_default(occurrence);
             let joint = match &plan {
                 Some(plan) => Some(super::mounts::attach_mount(
                     state, parent, occurrence, &frames, plan,
@@ -881,6 +893,26 @@ impl<K: Kernel> Document<K> {
             return Err(invalid("set_component_parameters: nothing to change"));
         }
         let count = a.occurrences_of(component).count();
+        // Chosen parts linked in a preset or options (mitcad#3958): its
+        // occurrences share them; another component would link the whole
+        // design.
+        if a.component(component)
+            .and_then(|c| c.link.as_ref())
+            .is_some_and(|l| l.parts.is_some())
+        {
+            if count == 1 && !variant {
+                let mut changed = self.set_options_in_place(&OptionsChange {
+                    occurrence: None,
+                    ..change.clone()
+                })?;
+                changed.occurrence = Some(occurrence);
+                return Ok(changed);
+            }
+            return Err(invalid(format!(
+                "{name} links chosen parts of its design, so its occurrences share its options: \
+                 change them for all its occurrences"
+            )));
+        }
         let options = match self.component_options(component) {
             Some(options) if self.options_source(component).is_some() => options,
             _ => {

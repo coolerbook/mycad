@@ -18,7 +18,10 @@
 //! it, so that its uids stay (a flexible occurrence keeps its own values
 //! within the new limits, and a joint of the parent on one of its parts
 //! holds). A change of this design's parameters that changes a value does
-//! the same in its undo step ([`Document::follow_tree_options`]); a value
+//! the same in its undo step ([`Document::follow_tree_options`]); the
+//! lines reading it again writes (a placement's own value of a joint the
+//! new options leave out dropped) are the command's, as Update Link's are
+//! (mitcad#4253, [`Document::take_link_messages`]); a value
 //! the source's rules or closed table do not allow keeps the tree as it
 //! was and gives the options an `error`, the change itself goes through
 //! (decision 11). A file read again (Update Link, opening) becomes the
@@ -361,6 +364,12 @@ impl<K: Kernel> Document<K> {
             .map(|(name, value)| (name.clone(), option_text(design, name, value)))
             .collect();
         let config = options.config.clone();
+        // Chosen parts only (mitcad#3958): named in the design as the
+        // file has it, taken from it configured.
+        let chosen = match &options.parts {
+            Some(input) => Some(super::link_parts::resolve_parts(design, input)?),
+            None => None,
+        };
         let made = configure_tree(
             &self.state.parameters,
             design,
@@ -368,7 +377,18 @@ impl<K: Kernel> Document<K> {
             config.as_deref(),
             &texts,
         )?;
-        if reuse {
+        // A value that breaks the design's rules gives chosen parts nothing
+        // to read them from.
+        if let (Some(_), Some(broken)) = (&chosen, &made.configured.broken) {
+            return Err(invalid(format!(
+                "{} cannot be linked in these options: {}",
+                file_label(path),
+                broken.text
+            )));
+        }
+        // Chosen parts make a component of their own: another insert of
+        // the file may hold other parts or the whole design.
+        if reuse && chosen.is_none() {
             let bound: BTreeSet<String> = made
                 .parameters
                 .iter()
@@ -384,6 +404,7 @@ impl<K: Kernel> Document<K> {
             if let Some(shared) = self.reusable(&key, options.name.as_deref(), None) {
                 return self.place_shared(
                     shared,
+                    &made.configured.state,
                     options,
                     parent,
                     format!("Insert {}", file_label(path)),
@@ -393,10 +414,58 @@ impl<K: Kernel> Document<K> {
             }
         }
         let configured = &made.configured.state;
-        // As its one component (mitcad#2429) when it has that shape.
-        let single = single_component(configured);
+        // As its one component (mitcad#2429) when it has that shape; chosen
+        // parts are named from its root.
+        let single = if chosen.is_some() {
+            None
+        } else {
+            single_component(configured)
+        };
         let origin = CopySource::Document(resolved.parent());
-        let mut read = self.design_tree(configured, path, &origin, None, None, single.as_ref())?;
+        let mut read = self.design_tree(
+            configured,
+            path,
+            &origin,
+            chosen.as_deref(),
+            None,
+            single.as_ref(),
+        )?;
+        // A chosen part the row or the values take out of the design is
+        // said in words (mitcad#3958): nothing else stands in for it.
+        if let Some(part) = read.parts.iter().flatten().find(|p| p.gone) {
+            let file = file_label(path);
+            let what = match part.body {
+                Some(_) => None,
+                None => Some(design.assembly.path_name(&part.occurrence)),
+            };
+            let closed = design.configurations.closed;
+            return Err(invalid(match (what, &config) {
+                (Some(name), Some(row)) if closed => format!(
+                    "{name} is not in {file} in the configuration row {row}: choose another row \
+                     or untick it"
+                ),
+                (None, Some(row)) if closed => format!(
+                    "A chosen body is not in {file} in the configuration row {row}: choose \
+                     another row or untick it"
+                ),
+                (Some(name), Some(row)) => format!(
+                    "{name} is not in {file} in the preset {row}: choose another preset or \
+                     untick it"
+                ),
+                (None, Some(row)) => format!(
+                    "A chosen body is not in {file} in the preset {row}: choose another preset \
+                     or untick it"
+                ),
+                (Some(name), None) => format!(
+                    "{name} is not in {file} in these options: choose other values or untick it"
+                ),
+                (None, None) => format!(
+                    "A chosen body is not in {file} in these options: choose other values or \
+                     untick it"
+                ),
+            }));
+        }
+        let chosen_parts = read.parts.clone();
         let bodies = std::mem::take(&mut read.root);
         let looks = std::mem::take(&mut read.root_looks);
         let mounts = std::mem::take(&mut read.mounts);
@@ -462,6 +531,8 @@ impl<K: Kernel> Document<K> {
             };
             let added = state.add_feature_in(&FeatureDef::Base(base), None, made)?;
             state.give_new_link_looks(added.uid, &looks)?;
+            // Its bodies' names in the design (mitcad#3623).
+            state.give_new_link_names(added.uid);
             let frames = super::mounts::add_linked_mounts(state, made, &mounts)?;
             let mut tree = state.build_link_tree(made, &read, &file)?;
             tree.options = Some(TreeOptions {
@@ -476,11 +547,16 @@ impl<K: Kernel> Document<K> {
                 frames: Vec::new(),
                 looks: true,
                 given: Vec::new(),
-                parts: None,
+                // Its chosen parts (mitcad#3958), each with its name now.
+                parts: chosen_parts,
                 unlinked: Vec::new(),
                 tree: Some(tree),
                 board: None,
+                references: None,
             });
+            // With a mechanism that can move in its row: Flexible
+            // (mitcad#3608).
+            state.flexible_by_default(occurrence);
             let joint = match &plan {
                 Some(plan) => Some(super::mounts::attach_mount(
                     state, parent, occurrence, &frames, plan,
@@ -646,6 +722,8 @@ impl<K: Kernel> Document<K> {
             };
             let added = state.add_feature_in(&FeatureDef::Base(base), None, made)?;
             state.give_new_link_looks(added.uid, &looks)?;
+            // Its bodies' names in the design (mitcad#3623).
+            state.give_new_link_names(added.uid);
             let frames = super::mounts::add_linked_mounts(state, made, &mounts)?;
             let mut tree = state.build_link_tree(made, &tree_read, &file)?;
             tree.options = Some(TreeOptions {
@@ -665,6 +743,7 @@ impl<K: Kernel> Document<K> {
                 unlinked: Vec::new(),
                 tree: Some(tree),
                 board: None,
+                references: None,
             });
             component.library = Some(reference);
             let joint = match &plan {
@@ -872,12 +951,8 @@ impl<K: Kernel> Document<K> {
         if change.parameters.is_empty() && change.config.is_none() {
             return Err(invalid("set_component_parameters: nothing to change"));
         }
-        if link.parts.is_some() {
-            return Err(invalid(format!(
-                "{name} links chosen parts of its design; a design linked with options takes \
-                 the whole design"
-            )));
-        }
+        // Chosen parts (mitcad#3958) are read again in the new options,
+        // each keeping its place in the link.
         let old = tree.options.clone();
         // The source kept, or the file read now for its first options.
         let (source, fresh, digest) = match &old {
@@ -961,7 +1036,7 @@ impl<K: Kernel> Document<K> {
                 state,
                 &link.path,
                 &origin.copy_source(),
-                None,
+                link.parts.as_deref(),
                 Some((component, &tree)),
                 top.as_ref(),
             )?;
@@ -994,8 +1069,11 @@ impl<K: Kernel> Document<K> {
             }),
         };
         let undo = format!("Change Options of {name}");
-        self.apply(|state| {
-            let mut messages = Vec::new();
+        // The lines Update Link would give for the same change (a flexible
+        // placement's own value of a joint the options leave out dropped):
+        // the command's, once the step is taken (mitcad#4253).
+        let mut messages = Vec::new();
+        let changed = self.apply(|state| {
             state.update_link_tree(update, &mut messages)?;
             if let Some(wanted) = &renamed {
                 let free = state.free_component_name(wanted);
@@ -1028,7 +1106,9 @@ impl<K: Kernel> Document<K> {
                 removed: None,
             };
             Ok((undo, changed))
-        })
+        })?;
+        self.link_messages.extend(messages);
+        Ok(changed)
     }
 
     /// A design linked with its components and options read again from
@@ -1098,8 +1178,13 @@ impl<K: Kernel> Document<K> {
     /// one whose values the source's rules do not allow, or that cannot be
     /// read in them, keeps what it was with the options' `error`
     /// (decision 11: the change itself goes through). Whether anything
-    /// changed.
-    pub(super) fn follow_tree_options(&self, next: &mut DocState) -> Result<bool, ModelError> {
+    /// changed; the lines reading them again wrote, as Update Link gives
+    /// them, go to `messages` (mitcad#4253).
+    pub(super) fn follow_tree_options(
+        &self,
+        next: &mut DocState,
+        messages: &mut Vec<String>,
+    ) -> Result<bool, ModelError> {
         let linked: Vec<ComponentUid> = next
             .assembly
             .components
@@ -1183,7 +1268,8 @@ impl<K: Kernel> Document<K> {
                     state,
                     &link.path,
                     &origin.copy_source(),
-                    None,
+                    // Its chosen parts (mitcad#3958).
+                    link.parts.as_deref(),
                     Some((component, &tree)),
                     top.as_ref(),
                 )
@@ -1212,8 +1298,8 @@ impl<K: Kernel> Document<K> {
                         options: now,
                     }),
                 };
-                let mut messages = Vec::new();
-                trial.update_link_tree(update, &mut messages)?;
+                let mut lines = Vec::new();
+                trial.update_link_tree(update, &mut lines)?;
                 // A library part's record follows its designation
                 // (mitcad#2948).
                 super::component_options::refresh_library_record(
@@ -1224,12 +1310,15 @@ impl<K: Kernel> Document<K> {
                     state,
                     &old_per,
                 );
-                Ok(())
+                Ok(lines)
             });
             match outcome {
-                Ok(()) => {
+                Ok(lines) => {
                     *next = trial;
                     changed = true;
+                    // Only a refresh that was taken: one that failed
+                    // keeps the tree as it was.
+                    messages.extend(lines);
                 }
                 Err(ModelError::Cancelled) => return Err(ModelError::Cancelled),
                 Err(e) => changed |= failed(next, e.to_string(), made.values),

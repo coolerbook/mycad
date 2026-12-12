@@ -23,10 +23,22 @@ const QString kScrewSize = QStringLiteral("clearance_size");
 const QString kFit = QStringLiteral("clearance_fit");
 const QString kScrewFamily = QStringLiteral("clearance_family");
 const QString kMetric = QStringLiteral("metric");
+const QString kNutPocket = QStringLiteral("nut_pocket");
+const QString kPocketNut = QStringLiteral("pocket_nut");
+const QString kPocketWidth = QStringLiteral("pocket_across_flats");
+const QString kPocketDepth = QStringLiteral("pocket_depth");
+const QString kPocketClearance = QStringLiteral("pocket_clearance");
+const QString kPocketSeat = QStringLiteral("pocket_seat");
 const QString kCustom = QStringLiteral("custom");
 const QString kThreadMajor = QStringLiteral("thread_major");
+const QString kInsert = QStringLiteral("insert");
 
 bool customThread(const CommandState& state) { return state.choice(QStringLiteral("standard")) == kCustom; }
+bool insertHole(const CommandState& state) { return state.choice(QStringLiteral("tap")) == kInsert; }
+bool nutPocket(const CommandState& state) {
+  return state.choice(QStringLiteral("type")) == kNutPocket &&
+         state.choice(QStringLiteral("tap")) != QStringLiteral("press_fit") && !insertHole(state);
+}
 
 namespace {
 
@@ -137,6 +149,28 @@ HoleSize holeSizeFrom(const QJsonObject& sized) {
   const QJsonObject countersink = sized.value(QStringLiteral("countersink")).toObject();
   entry.csDiameter = countersink.value(QStringLiteral("diameter")).toDouble(kNone);
   entry.csAngle = countersink.value(QStringLiteral("angle")).toDouble(kNone);
+  const auto nutOf = [&sized](const QString& name) -> std::optional<std::pair<double, double>> {
+    const QJsonObject nut = sized.value(name).toObject();
+    if (nut.isEmpty()) {
+      return std::nullopt;
+    }
+    return std::make_pair(nut.value(QStringLiteral("across_flats")).toDouble(),
+                          nut.value(QStringLiteral("height")).toDouble());
+  };
+  entry.nut = nutOf(QStringLiteral("nut"));
+  entry.thinNut = nutOf(QStringLiteral("thin_nut"));
+  // The heat-set insert's hole (mitcad#3865); a model without the fits
+  // gives its one diameter for every fit.
+  const QJsonObject insert = sized.value(QStringLiteral("insert")).toObject();
+  if (!insert.isEmpty()) {
+    HoleSize::Insert hole;
+    hole.depth = insert.value(QStringLiteral("depth")).toDouble(kNone);
+    const QJsonObject fits = insert.value(QStringLiteral("fits")).toObject();
+    for (const QString& fit : {QStringLiteral("fine"), QStringLiteral("normal"), QStringLiteral("coarse")}) {
+      hole.fits.insert(fit, fits.value(fit).toDouble(insert.value(QStringLiteral("diameter")).toDouble(kNone)));
+    }
+    entry.insert = hole;
+  }
   return entry;
 }
 
@@ -169,7 +203,10 @@ void addRecesses(SizedFields& sized, const HoleSize& size, bool countersink) {
 
 // What the size's values are for, for the log: `M6 normal`, `M6x1`.
 QString sizedName(const CommandState& state) {
-  if (state.choice(QStringLiteral("tap")) == kClearance) {
+  if (insertHole(state)) {
+    return QStringLiteral("insert %1 %2").arg(state.choice(kScrewSize), state.choice(kFit));
+  }
+  if (state.choice(QStringLiteral("tap")) == kClearance || nutPocket(state)) {
     return QStringLiteral("%1 %2").arg(state.choice(kScrewSize), state.choice(kFit));
   }
   return customThread(state) ? QStringLiteral("custom %1").arg(number(state.value(kThreadMajor)))
@@ -346,7 +383,47 @@ void startScrewFamily(CommandState& state, const CommandContext& model) {
     state.setChoice(kScrewSize, family.defaultSize);
     qDebug().noquote() << QStringLiteral("Hole screw standard %1: size %2").arg(family.family, family.defaultSize);
   }
+  if (insertHole(state)) {
+    startInsert(state, model);
+  }
   fillSized(state, model);
+}
+
+QVector<QPair<QString, QString>> insertSizeChoices(const CommandState& state, const CommandContext& context) {
+  const QString family = holeSizeFamily(context, state.choice(kScrewFamily)).family;
+  QVector<QPair<QString, QString>> options;
+  for (const HoleSize& size : holeSizeTable(context).sizes) {
+    if (size.family == family && size.insert) {
+      options.append({size.size, size.size});
+    }
+  }
+  return options;
+}
+
+void startInsert(CommandState& state, const CommandContext& model) {
+  if (!insertHole(state)) {
+    return;
+  }
+  // A simple hole: the Hole Type row is not offered.
+  state.setChoice(QStringLiteral("type"), QStringLiteral("simple"));
+  const HoleSize* current = holeSizeOf(model, state.choice(kScrewSize));
+  const QString family = holeSizeFamily(model, state.choice(kScrewFamily)).family;
+  if (current != nullptr && current->insert && current->family == family) {
+    return;
+  }
+  const QVector<QPair<QString, QString>> sizes = insertSizeChoices(state, model);
+  if (sizes.isEmpty()) {
+    return;
+  }
+  QString size = sizes.first().first;
+  const QString preferred = holeSizeFamily(model, family).defaultSize;
+  for (const auto& option : sizes) {
+    if (option.first == preferred) {
+      size = preferred;
+    }
+  }
+  state.setChoice(kScrewSize, size);
+  qDebug().noquote() << QStringLiteral("Hole insert size %1").arg(size);
 }
 
 const HoleSize* holeSizeOf(const CommandContext& context, const QString& size) {
@@ -361,17 +438,48 @@ const HoleSize* holeSizeOf(const CommandContext& context, const QString& size) {
 SizedFields sizedFields(const CommandState& state, const CommandContext& model) {
   SizedFields sized;
   const QString tap = state.choice(QStringLiteral("tap"));
-  if (tap == kClearance) {
+  if (tap == kInsert) {
+    // A heat-set insert's hole (mitcad#3865): the fit's diameter and the
+    // series' depth.
+    const HoleSize* size = holeSizeOf(model, state.choice(kScrewSize));
+    if (size == nullptr) {
+      return sized;
+    }
+    sized.size = size->size;
+    const double diameter = size->insert ? size->insert->fits.value(state.choice(kFit), kNone) : kNone;
+    if (std::isfinite(diameter)) {
+      sized.values.append({QStringLiteral("diameter"), diameter});
+    } else {
+      sized.missing << QStringLiteral("diameter");
+    }
+    if (size->insert && std::isfinite(size->insert->depth)) {
+      sized.values.append({QStringLiteral("depth"), size->insert->depth});
+    } else {
+      sized.missing << QStringLiteral("depth");
+    }
+  } else if (tap == kClearance || nutPocket(state)) {
     const HoleSize* size = holeSizeOf(model, state.choice(kScrewSize));
     if (size == nullptr) {
       return sized;
     }
     sized.size = size->size;
     const QString fit = state.choice(kFit);
-    if (size->clearance.contains(fit)) {
+    const QJsonValue seat = state.object(kPocketSeat).value(QStringLiteral("diameter"));
+    if (nutPocket(state) && seat.isDouble()) {
+      sized.values.append({QStringLiteral("diameter"), seat.toDouble()});
+    } else if (size->clearance.contains(fit)) {
       sized.values.append({QStringLiteral("diameter"), size->clearance.value(fit)});
     }
-    addRecesses(sized, *size, true);
+    if (nutPocket(state)) {
+      const auto& nut = state.choice(kPocketNut) == QStringLiteral("thin") ? size->thinNut : size->nut;
+      const double clearance = state.value(kPocketClearance);
+      if (nut && std::isfinite(clearance) && clearance >= 0.0) {
+        sized.values.append({kPocketWidth, nut->first + clearance});
+        sized.values.append({kPocketDepth, nut->second + clearance});
+      }
+    } else {
+      addRecesses(sized, *size, true);
+    }
   } else if (tap == QStringLiteral("tapped")) {
     // The thread's countersink, and the counterbore and counterdrill of the
     // screw of its nominal size (one size of the table with them: the
@@ -439,7 +547,9 @@ void fillSized(CommandState& state, const CommandContext& model) {
   };
   for (const auto& [id, wanted] : sized.values) {
     following.insert(id, true);
-    if (keep(id)) {
+    const bool boreOfExisting = id == QStringLiteral("diameter") && nutPocket(state) &&
+                                !state.object(kPocketSeat).isEmpty();
+    if (!boreOfExisting && keep(id)) {
       continue;
     }
     setSized(state, id, wanted, model);
@@ -518,6 +628,13 @@ void markLoaded(const QJsonObject& feature, CommandState& state, const CommandCo
     if (!prefix.isEmpty() && id.startsWith(prefix)) {
       return kind.value(id.mid(3));
     }
+    if (type == kNutPocket && (id == kPocketWidth || id == kPocketDepth)) {
+      return kind.value(id == kPocketWidth ? QStringLiteral("across_flats") : QStringLiteral("depth"));
+    }
+    // A heat-set insert's depth (mitcad#3865): its extent's.
+    if (id == QStringLiteral("depth")) {
+      return feature.value(QStringLiteral("extent")).toObject().value(QStringLiteral("depth"));
+    }
     return QJsonValue(QJsonValue::Undefined);
   };
   const SizedFields sized = sizedFields(state, context);
@@ -553,6 +670,39 @@ void markLoaded(const QJsonObject& feature, CommandState& state, const CommandCo
   state.setObject(kDepthTyped, {{QStringLiteral("typed"), true}});
   if (!typed.isEmpty()) {
     qDebug().noquote() << QStringLiteral("Hole values kept from the size: %1")
+                              .arg(typed.keys().join(QStringLiteral(", ")));
+  }
+}
+
+void markApplied(CommandState& state, const CommandContext& context) {
+  const SizedFields sized = sizedFields(state, context);
+  QJsonObject typed;
+  QJsonObject following;
+  QJsonObject missing;
+  for (const auto& [id, wanted] : sized.values) {
+    following.insert(id, true);
+    const double value = state.value(id);
+    const double shown = isAngle(id) ? value / kDegree : value;
+    // (As markLoaded: a value shown in inches is rounded to 0.002 mm.)
+    if (!std::isfinite(shown) || std::abs(shown - wanted) > 0.002) {
+      typed.insert(id, true);
+    }
+  }
+  for (const QString& id : sized.missing) {
+    following.insert(id, true);
+    if (std::isfinite(state.value(id))) {
+      typed.insert(id, true);
+    } else {
+      missing.insert(id, sized.size);
+    }
+  }
+  state.setObject(kTyped, typed);
+  state.setObject(kSized, following);
+  state.setObject(kMissing, missing);
+  // The preset's Depth is the user's: kept when a recess reaches it.
+  state.setObject(kDepthTyped, {{QStringLiteral("typed"), true}});
+  if (!typed.isEmpty()) {
+    qDebug().noquote() << QStringLiteral("Hole preset values kept from the size: %1")
                               .arg(typed.keys().join(QStringLiteral(", ")));
   }
 }

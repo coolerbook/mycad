@@ -4,6 +4,7 @@
 // Helpers shared by the geometry sources; not part of the public headers.
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -99,7 +100,16 @@ public:
 // inlined). The thread then comes back here without unwinding the frames
 // between, as OCCT's handler jumps back to OCC_CATCH_SIGNALS on Linux and
 // macOS, and this throws the crash's exception (a Standard_Failure with
-// OCCT's message) instead. Elsewhere it only calls.
+// OCCT's message) instead. On Linux and macOS (mitcad#4095) it sets an
+// error handler of OCCT's (OCC_CATCH_SIGNALS) where the work starts, which
+// OCCT's handler jumps to where the work has none of its own, and it is
+// the point the thread comes back to when the exception OCCT's handler
+// made of a crash still cannot reach the operation (it is thrown from a
+// handler of OCCT's own nearer the crash and meets a noexcept frame, or
+// the process aborts while the crash is turned into one): the C++
+// runtime's terminate and SIGABRT come back here, the handlers of OCCT's
+// in the frames left behind unlinked, and this throws a Standard_Failure
+// with the signal's message (guard.cpp).
 void call_recoverable(void (*call)(void*), void* work);
 
 template <class Work>
@@ -112,7 +122,9 @@ void recoverable(Work& work) {
 // operation is one too: OCC_CATCH_SIGNALS gives the handlers somewhere to
 // return to where OCCT has no handler of its own (on Linux; on Windows the
 // handlers throw, and where that exception cannot unwind to here the
-// thread comes back to call_recoverable). An operation asked to stop does not start, and one that
+// thread comes back to call_recoverable; on Linux and macOS it does so too
+// when the exception OCCT's handler made cannot reach here, mitcad#4095).
+// An operation asked to stop does not start, and one that
 // fails after the request was cancelled (cancel.hpp), unless an allocation
 // failed in it (the import stops on that). An allocation that
 // fails (OCCT's Standard_OutOfMemory, std::bad_alloc) is an error
@@ -217,6 +229,51 @@ void interruptible(Step&& step) {
 template <class Algorithm>
 void build(Algorithm& algorithm) {
   interruptible([&](const Message_ProgressRange& range) { algorithm.Build(range); });
+}
+
+// What stops this thread's operations once a time has passed (mitcad#3614),
+// beside the source that stopped them before (a cancel request still stops
+// them, and their progress still reaches it). Once the time is up it keeps
+// saying so.
+class TimeLimit final : public CancelSource {
+public:
+  explicit TimeLimit(double seconds)
+      : m_outer(cancel_source()),
+        m_until(std::chrono::steady_clock::now() +
+                std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                    std::chrono::duration<double>(seconds))) {}
+
+  bool cancel_requested() const noexcept override { return outer_cancelled() || expired(); }
+  void progressed() const noexcept override {
+    if (m_outer != nullptr) {
+      m_outer->progressed();
+    }
+  }
+  bool outer_cancelled() const noexcept { return m_outer != nullptr && m_outer->cancel_requested(); }
+  bool expired() const noexcept { return std::chrono::steady_clock::now() >= m_until; }
+
+private:
+  const CancelSource* m_outer;
+  std::chrono::steady_clock::time_point m_until;
+};
+
+// Builds an OCCT algorithm as build() does, stopped once `seconds` have
+// passed (mitcad#3614: a kernel step that would run for minutes on a way
+// with another to go to): false when the time ran out (what it made
+// goes), true when it finished. A cancel request still throws Cancelled.
+template <class Algorithm>
+bool build_within(Algorithm& algorithm, double seconds) {
+  const TimeLimit limit(seconds);
+  try {
+    const CancelScope scope(limit);
+    build(algorithm);
+  } catch (const Cancelled&) {
+    if (limit.outer_cancelled()) {
+      throw;
+    }
+    return false;
+  }
+  return true;
 }
 
 // Sort key of a shape's position, used wherever several pieces need a

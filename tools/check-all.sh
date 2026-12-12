@@ -28,7 +28,7 @@
 # Usage: tools/check-all.sh [--full] [--ui-jobs N] [--ui-retry-jobs N] [--ui auto|all]
 #          [--ctest auto|all] [--ctest-jobs N] [--testrun auto|off]
 #          [--corpus auto|always|never] [--corpus-tests N] [--corpus-jobs N]
-#          [--memory SIZE|auto] [--overlap auto|off] [--fresh] [--only STEP,...]
+#          [--memory SIZE|auto] [--overlap auto|off] [--node-steps auto|off] [--fresh] [--only STEP,...]
 #          [--release-passed DIR --release-tag X.Y.Z-rcN [--all-geometry]]
 #   --full          the full check, before a release build: --ctest all,
 #                   --corpus always, --ui all (--release is the same), and
@@ -257,7 +257,40 @@
 #                   logs and results are as without the queue. "off", or
 #                   no queue answering: each step schedules its own tests
 #                   as before, the ctest step after the build.
-#   --fresh         configure from scratch (cmake --fresh: a new CMake
+#   --node-steps MODE
+#                   "auto" (default, $MITCAD_CHECK_NODE_STEPS) or "off":
+#                   with "auto" and the cluster switched on (MITCAD_CLUSTER
+#                   with its file "enabled"; tools/testrun/README.md "A
+#                   check's heavy steps on nodes", mitcad#2995) the heavy
+#                   steps run on the cluster's nodes, each on a free node
+#                   of its own (mitcad-testrun --step-on-node: the least
+#                   loaded node with at least 13G available and no other
+#                   step on it, a lock per node in the cluster's folder),
+#                   in this folder over the shared file system with this
+#                   environment (distcc's hosts with the node itself as
+#                   localhost, ccache's folder and size as here, cargo's
+#                   jobs within the step's memory limit there), in a
+#                   systemd scope with a memory limit on the node: the
+#                   build step (after the configure and vcpkg's install
+#                   here; the test runner's own target is built here first,
+#                   check-logs/build-runner.log, unless a pinned pipeline's
+#                   MITCAD_TESTRUN_BIN names one), clippy of the lint
+#                   steps (unless MITCAD_NODE_STEP takes it, below), the
+#                   crates' test build beside the build step
+#                   (core.cargo_build and core.cargo_build_release; their
+#                   tests run through the test runner as before) and the
+#                   corpus run (its runner on the node runs the corpus
+#                   tests there, without the queue and the other nodes,
+#                   with the nodes' profiles, MITCAD_NODE_TEST_PROFILES,
+#                   else state/node-test-profiles.json in the cluster's
+#                   folder, started from this machine's). The other steps,
+#                   the ctest step, the UI tests, fmt, deps, guide and
+#                   root-compile, stay here. The steps' logs, status files
+#                   and rows are where they were. Without the cluster, when
+#                   no node takes a step, or when its node is lost (ssh
+#                   255, no answer) or kills it for memory, the step runs
+#                   here as before, and the run's output says why.
+#   --fresh        configure from scratch (cmake --fresh: a new CMake
 #                   cache; the objects, cargo's builds and vcpkg_installed
 #                   stay), when a cached value has to be found again: an
 #                   option's or cache variable's default, a find_* result,
@@ -335,9 +368,9 @@
 #                         node ([--tree DIR] [--wait-min M] [--gate-mib N]
 #                         [--fallback CMD] CMD); clippy runs through it
 #   MITCAD_CXX_LINKER     mold: the C++ programs link with mold (CMakeLists.txt)
-# Without --full, the documentation tests run only for the crates this
-# checkout changes against origin/dev and the crates that depend on them
-# (MITCAD_DOCTEST_PACKAGES, core/cargo-tests.cmake's doc mode).
+# Without --full, no documentation test runs (mitcad#3884:
+# MITCAD_DOCTEST_PACKAGES=none, core/cargo-tests.cmake's doc mode); --full
+# runs them for every crate.
 #
 # On a slower machine, MITCAD_TEST_TIME_SCALE (a whole number from 1 to
 # 100, default 1; e.g. 3) makes every time limit that many times as long
@@ -390,8 +423,10 @@ CORPUS_SOURCES=(core/f3d core/import core/freecad core/zip core/ipt core/tests
 CORPUS_SOURCES+=(core/ifc tools/cli/ifc-corpus.cmake)
 # The vector helpers the readers and the import use (mitcad#582).
 CORPUS_SOURCES+=(core/vec3)
-# Single .f3d designs checked item by item (mitcad#311).
-CORPUS_SOURCES+=(tools/cli/f3d-designs.cmake)
+# Single .f3d designs checked item by item (mitcad#311), one row file each
+# in tools/cli/f3d-designs/ (mitcad#4252): a design's row added, changed or
+# removed runs the corpus group.
+CORPUS_SOURCES+=(tools/cli/f3d-designs.cmake tools/cli/f3d-designs tools/cli/f3d-design-rows.cmake)
 # The .solidcraft import (mitcad#450).
 CORPUS_SOURCES+=(core/solidcraft third_party/solidcraft tools/cli/solidcraft-corpus.cmake)
 # The crates split off the .f3d reader (mitcad#776).
@@ -494,6 +529,11 @@ OVERLAP=${MITCAD_CHECK_OVERLAP:-auto}
 # it answers after the build (queue_up).
 QUEUE_MODE=${MITCAD_CHECK_QUEUE:-auto}
 QUEUE=0
+# The heavy steps on the cluster's nodes (mitcad#2995): NODE_STEPS_MODE as
+# asked, NODE_STEPS=1 once the switch is on and the runner can
+# (node_steps_check).
+NODE_STEPS_MODE=${MITCAD_CHECK_NODE_STEPS:-auto}
+NODE_STEPS=0
 FULL=0
 DRY=0
 FRESH=()
@@ -518,6 +558,7 @@ while [ $# -gt 0 ]; do
     --memory) MEMORY=$2; shift 2 ;;
     --overlap) OVERLAP=$2; shift 2 ;;
     --queue) QUEUE_MODE=$2; shift 2 ;;
+    --node-steps) NODE_STEPS_MODE=$2; shift 2 ;;
     --fresh) FRESH=(--fresh); shift ;;
     --only) ONLY=$2; shift 2 ;;
     --dry-run) DRY=1; shift ;;
@@ -534,6 +575,7 @@ case $CTEST in auto | all) ;; *) echo "--ctest auto or all" >&2; exit 2 ;; esac
 case $TESTRUN in auto | off) ;; *) echo "--testrun auto or off" >&2; exit 2 ;; esac
 case $OVERLAP in auto | off) ;; *) echo "--overlap auto or off" >&2; exit 2 ;; esac
 case $QUEUE_MODE in auto | off) ;; *) echo "--queue auto or off" >&2; exit 2 ;; esac
+case $NODE_STEPS_MODE in auto | off) ;; *) echo "--node-steps auto or off" >&2; exit 2 ;; esac
 [[ $UI_RETRY_JOBS =~ ^[1-9][0-9]*$ ]] || { echo "--ui-retry-jobs a number of at least 1" >&2; exit 2; }
 if [ "$FULL" = 1 ]; then
   CTEST=all
@@ -836,6 +878,80 @@ step() {
   start=$(now_us)
   echo "== $name"
   if "$@" > "$LOGS/$name.log" 2>&1 9>&-; then
+    result=ok
+  else
+    result=FAIL
+    tail -n 40 "$LOGS/$name.log"
+  fi
+  record "$name" "$(seconds_since "$start")" "$result"
+  [ "$result" = ok ]
+}
+
+# --- The heavy steps on the cluster's nodes (mitcad#2995, --node-steps,
+# tools/testrun/README.md "A check's heavy steps on nodes"): the build step,
+# clippy, the crates' test build beside the build step and the corpus run,
+# each on a free node of its own through mitcad-testrun --step-on-node, in
+# this folder with this environment; here when no node takes it.
+# cluster_switched_on: the cluster's folder is named and its switch is on.
+cluster_switched_on() {
+  [ -n "${MITCAD_CLUSTER:-}" ] && [ -f "$MITCAD_CLUSTER/enabled" ]
+}
+# node_steps_check: NODE_STEPS=1 when the steps may go to the nodes now:
+# --node-steps auto, no dry run, the switch on and a test runner that has
+# --step-on-node (an older build's has not). Called before the build step
+# and again before the lint steps (the build made the runner); the
+# background groups take the value they start with. NODE_PROFILES: the
+# nodes' profiles for the corpus run's runner (the nodes do not share this
+# machine's home folder), started from this machine's.
+NODE_PROFILES=""
+node_steps_check() {
+  local was=$NODE_STEPS usage here_profiles
+  NODE_STEPS=0
+  [ "$NODE_STEPS_MODE" = auto ] && [ "$DRY" = 0 ] && cluster_switched_on && [ -x "$TESTRUN_BIN" ] || return 0
+  usage=$("$TESTRUN_BIN" --help 2> /dev/null)
+  [[ $usage == *--step-on-node* ]] || return 0
+  NODE_STEPS=1
+  NODE_PROFILES=${MITCAD_NODE_TEST_PROFILES:-$MITCAD_CLUSTER/state/node-test-profiles.json}
+  here_profiles=${MITCAD_TEST_PROFILES:-$HOME/.mitcad/test-profiles.json}
+  if [ ! -f "$NODE_PROFILES" ] && [ -f "$here_profiles" ]; then
+    mkdir -p "$(dirname "$NODE_PROFILES")" && cp "$here_profiles" "$NODE_PROFILES"
+  fi
+  [ "$was" = 1 ] ||
+    echo "== heavy steps on the cluster's nodes (mitcad#2995): the build, clippy, the crates' test build" \
+      "and the corpus, each on a free node when one takes it, else here"
+}
+# node_try name log command...: the command on a free node (mitcad-testrun
+# --step-on-node, its lines in check-logs/<name>.node-step.log and the run's
+# output), its output into the log; not on a node that the UI tests have
+# beside the ctest step (UI_BESIDE_NODES, mitcad#2886). Returns the
+# command's status, or 75 when it did not run on a node (NODE_STEPS 0, no
+# free node, the node lost or the step killed there for memory): the caller
+# runs it here then.
+node_try() {
+  local name=$1 log=$2 status node args=()
+  shift 2
+  [ "$NODE_STEPS" = 1 ] || return 75
+  for node in ${UI_BESIDE_NODES[@]+"${UI_BESIDE_NODES[@]}"}; do args+=(--no-node "$node"); done
+  "$TESTRUN_BIN" --step-on-node ${args[@]+"${args[@]}"} --log "$log" -- "$@" \
+    2> "$LOGS/$name.node-step.log" 9>&-
+  status=$?
+  sed "s/^mitcad-testrun --step-on-node: /   $name: /" "$LOGS/$name.node-step.log"
+  return "$status"
+}
+# node_step name command...: as step, on a cluster node when one takes it
+# (node_try), else here.
+node_step() {
+  local name=$1 start result status
+  shift
+  start=$(now_us)
+  echo "== $name"
+  node_try "$name" "$LOGS/$name.log" "$@"
+  status=$?
+  if [ "$status" = 75 ]; then
+    "$@" > "$LOGS/$name.log" 2>&1 9>&-
+    status=$?
+  fi
+  if [ "$status" = 0 ]; then
     result=ok
   else
     result=FAIL
@@ -1260,7 +1376,7 @@ changed_files() {
 # fails too (the runner's results empty, ctest's --no-tests=error).
 test_step() {
   local name=$1 jobs=$2 out=$BUILD/testrun/$1 start status=0 result changed=() release=()
-  local names=() fallback=() rows beside=() built
+  local names=() fallback=() rows beside=() built runner=()
   shift 2
   # The crates' test builds that run beside (TESTRUN_BUILT_BESIDE, names
   # with spaces between, mitcad#2886): the runner predicts them light.
@@ -1303,10 +1419,22 @@ test_step() {
     if changed_files > "$out/changed.txt" && [ -s "$out/changed.txt" ]; then
       changed=(--changed "$out/changed.txt")
     fi
-    "$TESTRUN_BIN" --build "$BUILD" --schedule --out "$out" ${TESTRUN_JOBS:+-j "$TESTRUN_JOBS"} \
-      ${TESTRUN_CORPUS:+--corpus-children} ${RUNNER_MEMORY[@]+"${RUNNER_MEMORY[@]}"} "${changed[@]}" \
-      ${release[@]+"${release[@]}"} ${names[@]+"${names[@]}"} ${beside[@]+"${beside[@]}"} "$@" \
-      > "$LOGS/$name.log" 2>&1 9>&- || status=$?
+    runner=("$TESTRUN_BIN" --build "$BUILD" --schedule --out "$out" ${TESTRUN_JOBS:+-j "$TESTRUN_JOBS"}
+      ${TESTRUN_CORPUS:+--corpus-children} ${RUNNER_MEMORY[@]+"${RUNNER_MEMORY[@]}"} "${changed[@]}"
+      ${release[@]+"${release[@]}"} ${names[@]+"${names[@]}"})
+    # The corpus run on a cluster node (TESTRUN_ON_NODE, mitcad#2995): its
+    # runner there runs the tests on that node, without the queue (its
+    # socket is this machine's) and the other nodes, with the nodes'
+    # profiles; here as below when no node takes it.
+    status=75
+    if [ -n "${TESTRUN_ON_NODE:-}" ]; then
+      node_try "$name" "$LOGS/$name.log" "${runner[@]}" --no-cluster --no-queue --profiles "$NODE_PROFILES" "$@"
+      status=$?
+    fi
+    if [ "$status" = 75 ]; then
+      status=0
+      "${runner[@]}" ${beside[@]+"${beside[@]}"} "$@" > "$LOGS/$name.log" 2>&1 9>&- || status=$?
+    fi
     if grep -q '^finished' "$out/status.txt" && [ -f "$out/results.tsv" ]; then
       testrun_lines "$out/results.tsv" "$out/logs" >> "$LOGS/$name.log"
       result=ok
@@ -1641,9 +1769,9 @@ ctest_beside_build() {
     echo "== pipeline: runner $TESTRUN_BIN (pinned)"
     runner=1
   elif [ "$here" = 1 ] && [ "$release" = 0 ]; then
-    echo "== the test runner first, for the ctest step beside the build step (check-logs/build-runner.log)"
-    if cmake --build --preset dev --target cargo-build_mitcad-testrun > "$LOGS/build-runner.log" 2>&1 9>&- &&
-      [ -x "$TESTRUN_BIN" ]; then
+    [ -n "$RUNNER_FIRST" ] ||
+      echo "== the test runner first, for the ctest step beside the build step (check-logs/build-runner.log)"
+    if runner_first; then
       runner=1
     else
       echo "   it did not build: the ctest step starts after the build step (check-logs/build-runner.log)"
@@ -1656,6 +1784,25 @@ ctest_beside_build() {
   CTEST_BESIDE_BUILD=1
   echo "== ctest: beside the build step through the queue (mitcad#2964)"
   ctest_queued_start
+}
+# runner_first: the test runner's own target alone, here, before the build
+# step (check-logs/build-runner.log), at most once a run: for the ctest step
+# beside the build step (mitcad#2964) and for the heavy steps on the
+# cluster's nodes, which this checkout's runner starts (mitcad#2995).
+# RUNNER_FIRST: ok or failed once tried; ok from the start with a pinned
+# pipeline's runner (G6), which is built already.
+RUNNER_FIRST=""
+[ "$TESTRUN_BIN" = "$BUILD/core/mitcad-testrun" ] || RUNNER_FIRST=ok
+runner_first() {
+  if [ -z "$RUNNER_FIRST" ]; then
+    if cmake --build --preset dev --target cargo-build_mitcad-testrun > "$LOGS/build-runner.log" 2>&1 9>&- &&
+      [ -x "$TESTRUN_BIN" ]; then
+      RUNNER_FIRST=ok
+    else
+      RUNNER_FIRST=failed
+    fi
+  fi
+  [ "$RUNNER_FIRST" = ok ]
 }
 # build_failed: the build step failed: the ctest step beside it is told
 # (its runner stops its early tests and starts no more) and given a moment
@@ -1679,53 +1826,22 @@ touch "$BUILD/.cmake/api/v1/query/codemodel-v2" "$BUILD/.cmake/api/v1/query/tool
 if wanted configure; then
   step configure cmake --preset dev "${FRESH[@]}" || { echo "configure failed"; exit 1; }
 fi
-# doctest_scope: the crates whose documentation tests run (2.12.2026, check
-# pipeline plan D3): those this checkout changes against origin/dev (since
-# their merge base, committed or not) and every crate that depends on them,
-# space-separated; "all" when a workspace-wide file changes (core/Cargo.toml,
-# core/Cargo.lock, rust-toolchain.toml) or the crates cannot be read, "none"
-# when no crate changes. With --full every crate.
-doctest_scope() {
-  local base changed
-  base=$(git -C "$ROOT" merge-base origin/dev HEAD 2> /dev/null) ||
-    base=$(git -C "$ROOT" merge-base origin/main HEAD 2> /dev/null) || { echo all; return; }
-  changed=$LOGS/doctest-changed.txt
-  { git -C "$ROOT" diff --name-only "$base" HEAD; git -C "$ROOT" diff --name-only HEAD; } | sort -u > "$changed"
-  cargo metadata --format-version 1 --no-deps --offline --manifest-path core/Cargo.toml 2> /dev/null |
-    python3 -I -c '
-import json, os, sys
-root, changed = sys.argv[1], sys.argv[2]
-try:
-    meta = json.load(sys.stdin)
-except ValueError:
-    print("all"); sys.exit()
-files = [l.strip() for l in open(changed) if l.strip()]
-if any(f in ("core/Cargo.toml", "core/Cargo.lock", "rust-toolchain.toml") for f in files):
-    print("all"); sys.exit()
-dirs, deps = {}, {}
-for p in meta["packages"]:
-    dirs[p["name"]] = os.path.relpath(os.path.dirname(p["manifest_path"]), root) + "/"
-for p in meta["packages"]:
-    deps[p["name"]] = {d["name"] for d in p["dependencies"] if d.get("path") and d["name"] in dirs}
-touched = set()
-for f in files:
-    best = max((n for n, d in dirs.items() if f.startswith(d)), key=lambda n: len(dirs[n]), default=None)
-    if best:
-        touched.add(best)
-grown = True
-while grown:
-    grown = False
-    for n, ds in deps.items():
-        if n not in touched and ds & touched:
-            touched.add(n)
-            grown = True
-print(" ".join(sorted(touched)) or "none")
-' "$ROOT" "$changed" || echo all
-}
+# The documentation tests (mitcad#3884, 8.12.2026): a scoped check runs none
+# (MITCAD_DOCTEST_PACKAGES=none, core/cargo-tests.cmake's doc mode skips
+# them), only --full runs them for every crate. cargo test --doc over a
+# subset of the workspace resolves other features than the test build and
+# compiled about a hundred units, mitcad_model among them, a second time;
+# the few doc examples of core/ are covered by their crates' own tests. A
+# documentation test named in --only (ctest:core.doctests) still runs every
+# crate's.
 if [ "$FULL" = 0 ] && [ "$DRY" = 0 ] && { wanted ctest || [ -n "$(ctest_named)" ]; }; then
-  MITCAD_DOCTEST_PACKAGES=$(doctest_scope)
-  export MITCAD_DOCTEST_PACKAGES
-  echo "== pipeline: doctests of: $MITCAD_DOCTEST_PACKAGES (the crates changed against origin/dev and their dependents)"
+  if ctest_named | grep -q '^core\.doctests'; then
+    echo "== pipeline: doctests: every crate's (named in --only)"
+  else
+    MITCAD_DOCTEST_PACKAGES=none
+    export MITCAD_DOCTEST_PACKAGES
+    echo "== pipeline: doctests: skipped (a scoped check runs none; --full runs them)"
+  fi
 fi
 # The crates' test build beside the build step (mitcad#2886): its state
 # (none, planning, running, ok, failed) and the builds it runs, a name a
@@ -1771,7 +1887,7 @@ cargo_phase_word() {
 # builds again and its row reports it, as before; the row here only gives
 # the time (-).
 cargo_early() {
-  local start builds=() jobs per cap regex status scope=() cgroup=none
+  local start builds=() jobs per cap regex status scope=() cgroup=none on_node
   local memory=$LOGS/cargo-tests-memory.txt summary seconds units
   per=$(step_order_early_job_mib "${MITCAD_CARGO_JOB_MIB:-}")
   start=$(now_us)
@@ -1806,18 +1922,36 @@ cargo_early() {
   regex=$(printf '%s|' "${builds[@]}" | sed 's/\./\\./g; s/|$//')
   printf '%s\n' "${builds[@]}" > "$CARGO_BUILDS"
   echo "running $BASHPID" > "$CARGO_PHASE"
-  echo "== cargo-tests: ${builds[*]} beside the build, $jobs cargo jobs${scope[*]:+, within ${cap}M}" \
-    "(check-logs/cargo-tests.log)"
   # Through tools/scope-memory.sh (mitcad#3010): the build's own time and,
   # in its scope, its memory (memory.peak with the page cache, and the
   # largest working set, as the test runner measures a test) into
   # check-logs/cargo-tests-memory.txt; without a scope only the time
   # (SCOPE_MEMORY_CGROUP=none: not the check's own cgroup).
   : > "$memory"
-  CARGO_BUILD_JOBS=$jobs MITCAD_CARGO_MESSAGES=$CARGO_MESSAGES SCOPE_MEMORY_CGROUP=$cgroup ${scope[@]+"${scope[@]}"} \
-    bash "$PIPE/tools/scope-memory.sh" "$memory" \
-    ctest --preset dev --output-on-failure -R "^($regex)\$" > "$LOGS/cargo-tests.log" 2>&1 9>&-
-  status=$?
+  # On a cluster node when one takes it (mitcad#2995): with the run's cargo
+  # jobs (the reserve above is this machine's), which the runner keeps
+  # within the step's memory limit there; the ctest step's builds of the
+  # same profiles here wait for it on the build's lock
+  # (core/cargo-tests.cmake), as on cargo's when it runs here. There only
+  # its time is measured (SCOPE_MEMORY_CGROUP=none).
+  status=75
+  on_node=0
+  if [ "$NODE_STEPS" = 1 ]; then
+    echo "== cargo-tests: ${builds[*]} beside the build, on a cluster node (check-logs/cargo-tests.log)"
+    node_try cargo-tests "$LOGS/cargo-tests.log" env MITCAD_CARGO_MESSAGES="$CARGO_MESSAGES" \
+      SCOPE_MEMORY_CGROUP=none bash "$PIPE/tools/scope-memory.sh" "$memory" \
+      ctest --preset dev --output-on-failure -R "^($regex)\$"
+    status=$?
+    [ "$status" = 75 ] || on_node=1
+  fi
+  if [ "$status" = 75 ]; then
+    echo "== cargo-tests: ${builds[*]} beside the build, $jobs cargo jobs${scope[*]:+, within ${cap}M}" \
+      "(check-logs/cargo-tests.log)"
+    CARGO_BUILD_JOBS=$jobs MITCAD_CARGO_MESSAGES=$CARGO_MESSAGES SCOPE_MEMORY_CGROUP=$cgroup ${scope[@]+"${scope[@]}"} \
+      bash "$PIPE/tools/scope-memory.sh" "$memory" \
+      ctest --preset dev --output-on-failure -R "^($regex)\$" > "$LOGS/cargo-tests.log" 2>&1 9>&-
+    status=$?
+  fi
   if [ "$status" = 0 ]; then
     echo ok > "$CARGO_PHASE"
     echo "   ok: the ctest step finds them built"
@@ -1839,6 +1973,8 @@ cargo_early() {
   if [ -n "$summary" ]; then
     echo "   memory: $summary (peak: the scope's memory.peak, page cache included;" \
       "working set: without the page cache, sampled each second; check-logs/cargo-tests-memory.txt)"
+  elif [ "$on_node" = 1 ]; then
+    summary="memory not measured (it ran on a cluster node)"
   elif [ ${#scope[@]} -eq 0 ]; then
     summary="memory not measured (no scope of its own: the check runs without its slice)"
   else
@@ -1861,6 +1997,19 @@ cargo_early_wanted() {
   [ "$OVERLAP" = auto ] && [ "$DRY" = 0 ] && wanted build && { wanted ctest || [ -n "$(ctest_named)" ]; }
 }
 if wanted build; then
+  # The heavy steps on the cluster's nodes (mitcad#2995) are started by this
+  # checkout's runner, built here first: an older build's runner would be
+  # replaced by the build step under the steps it runs (a pinned pipeline's
+  # runner, MITCAD_TESTRUN_BIN, is built already). Without it they run here.
+  if [ "$NODE_STEPS_MODE" = auto ] && [ "$DRY" = 0 ] && cluster_switched_on; then
+    [ -n "$RUNNER_FIRST" ] ||
+      echo "== the test runner first, for the heavy steps on the cluster's nodes (check-logs/build-runner.log)"
+    if runner_first; then
+      node_steps_check
+    else
+      echo "   it did not build: the build and the crates' test build run here (check-logs/build-runner.log)"
+    fi
+  fi
   if cargo_early_wanted; then
     bg_start cargo-tests cargo_early
   else
@@ -1872,7 +2021,8 @@ if wanted build; then
   # which reads the build step's state.
   echo running > "$BUILD_PHASE"
   ctest_beside_build
-  step build cmake --build --preset dev || {
+  # On a cluster node when one takes it (mitcad#2995, node_step), else here.
+  node_step build cmake --build --preset dev || {
     echo "build failed"
     pipeline_mark build-failed
     build_failed
@@ -1897,6 +2047,9 @@ else
   pipeline_mark links-done
   pipeline_mark rust-done
 fi
+# The heavy steps from here on (clippy, the corpus run) on the cluster's
+# nodes with the runner the build made, or the one there is (mitcad#2995).
+node_steps_check
 # clippy's own target directory, kept with the build (the sync scripts
 # remove anything else that is not in the working tree); where the build
 # keeps cargo's builds in a persistent folder (MITCAD_CARGO_TARGET_DIR:
@@ -1922,7 +2075,9 @@ lint() {
     step clippy bash "$MITCAD_NODE_STEP" --tree "$ROOT" --wait-min 10 --gate-mib 8192 \
       --fallback "$clippy_cmd" "$clippy_cmd"
   elif wanted clippy; then
-    step clippy env CARGO_TARGET_DIR="$CLIPPY_DIR" \
+    # Without MITCAD_NODE_STEP: on a cluster node when one takes it
+    # (mitcad#2995, node_step), else here.
+    node_step clippy env CARGO_TARGET_DIR="$CLIPPY_DIR" \
       cargo clippy --manifest-path core/Cargo.toml --all-targets -- -D warnings
   fi
   if wanted deps; then
@@ -1982,8 +2137,10 @@ fi
 # corpus_run: the corpus group's tests (the fingerprint of their sources
 # in `fingerprint`, kept when they pass in a run that built).
 corpus_run() {
-  local tests_given jobs_given corpus_runner corpus_at_once
+  local tests_given jobs_given corpus_runner corpus_at_once on_node=""
   [ -n "$fingerprint" ] || fingerprint=$(corpus_fingerprint)
+  # On a cluster node when one takes it (mitcad#2995, test_step).
+  [ "$NODE_STEPS" = 0 ] || on_node=1
   tests_given=$CORPUS_TESTS_AT_ONCE
   jobs_given=$CORPUS_JOBS
   corpus_plan
@@ -2006,7 +2163,7 @@ corpus_run() {
   # The runner takes the tests at once as its most when they are fixed
   # (a test's children are within its own scope's limit).
   if MITCAD_CORPUS_JOBS=$CORPUS_JOBS MITCAD_CORPUS_MEMORY=$CORPUS_MEMORY MITCAD_CORPUS_TIMEOUT=$CORPUS_TIMEOUT \
-    TESTRUN_JOBS=$corpus_at_once TESTRUN_CORPUS=$corpus_runner \
+    TESTRUN_JOBS=$corpus_at_once TESTRUN_CORPUS=$corpus_runner TESTRUN_ON_NODE=$on_node \
     test_step corpus "$CORPUS_TESTS_AT_ONCE" -R "$CORPUS_TESTS" &&
     [ "$BUILT" = 1 ]; then
     mkdir -p "$(dirname "$CORPUS_PASSED")"

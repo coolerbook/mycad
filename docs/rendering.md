@@ -25,6 +25,15 @@ installation whose worker is missing (or `MITCAD_RENDER_WORKER` naming no
 file) simply has no rendered view (the log says `No render worker
 (mitcad-render) next to the application`).
 
+Any other entry of View > Visual Style (the seven ordinary styles, from
+View › Visual Style or the navigation bar, in either layout) ends the
+rendered view with that one choice (mitcad#3777), also the style that was
+chosen under it: the worker stops, its frame leaves the view (a frame
+still on its way is not shown), and the chosen style shows, checked, with
+Rendered off (`Rendered view off`, then `Rendered view left for visual
+style Shaded`). Rendered's own toggle still returns to the style under
+it.
+
 ## macOS viewport composition research
 
 Research for mitcad#553, 2026-10-23. Recommendation: retain the current
@@ -455,7 +464,12 @@ with an embedded XPC service and leased IOSurfaces instead; see
   `view/LiveTurntableView.cpp`) navigates while the view turns
   (`ViewNavigation::setTurning`): the rendered view does not follow the
   turn and renders the view the turn stopped at; a rendered video of a
-  turn is Export Turntable's Style Rendered. The view never draws a rendered
+  turn is Export Turntable's Style Rendered. While input or an animation
+  moves the camera (`ViewNavigation::moving`, the turntable's turn alone
+  not counted) the view picks no hover, and once the navigation ends it
+  picks the hover once where the pointer rests (mitcad#3481,
+  app/COMMANDS.md "The view's hover and after-frame work during a
+  navigation"). The view never draws a rendered
   image over a camera or size other than the one it was made for: once
   the camera or the size changes, or an animation starts, the frame that
   shows it draws the bodies shaded (`OcctViewer::setRenderedImage`, the
@@ -507,7 +521,11 @@ A scene update (mitcad#49) sends what changed, not the whole scene:
   (`meshKey`: Blake2b-160 of positions, normals, indices and the faces'
   triangle counts), a row-major 3 x 4 placement, the material and the
   faces with materials of their own (`faces`: indices of the mesh's
-  faces; [Materials](#materials)). The list is
+  faces; [Materials](#materials)). A body whose wood grain runs one way
+  (a Build panel whose Grain is set, mitcad#2604) has `grain`, a unit
+  vector [x, y, z] in its coordinates: its images laid along the grain
+  follow it on the faces along it (`render/GrainProjection.hpp`, rule 7).
+  The list is
   the whole scene: a body that is not in it is removed.
 - **Meshes** the worker does not hold come in a .glb file of their own
   (`meshes`, one mesh per hash, no materials; the triangles come face by
@@ -831,6 +849,45 @@ the body and of its faces and their textures' base colour images
   `roughnessFactor` and `metallicFactor`, `MaterialData::roughnessFactor`
   and `metalnessFactor`) is multiplied by it in a Math node; the glTF
   export writes the factor as glTF's.
+- **Tint** (mitcad#3712): a texture's `tint` (commands.md "Texture map
+  sets"; `AppearanceTexture::tint`, sRGB, made linear in
+  `MaterialData::textureTint`, sent to the worker as the texture's
+  `tint` when it is not white) multiplies the base colour image's colour:
+  in Cycles a Mix Color node (multiply) after the image, before the
+  occlusion map; in the shaded view the textured face group is lit as a
+  body of the tint's colour instead of white (`ViewLook::tint`), which
+  OCCT's modulation multiplies by the image; in the swatches the image's
+  linear colour times it. The web and glTF exports write it as the
+  `baseColorFactor` of a material with a base colour texture (white
+  without a tint), the USDZ export as the `UsdUVTexture`'s `inputs:scale`
+  (linear, alpha 1). The appearance's base colour stays the colour where
+  the image is not drawn. `mitcad-render --maps-test` checks that a white
+  image tinted brown renders as the brown colour, that a tint darkens the
+  image, and that the base colour does not tint it.
+  `tools/ui-texture-tint-test.sh` (mitcad#3759) checks it through the UI:
+  a copy of Wood - Cherry made with New in Edit Appearances, its Tint
+  typed as a walnut brown and given to one of two equal Cherry boxes,
+  shows in the shaded and the rendered view clearly darker than the
+  untinted Cherry and still a warm brown; `tools/ui-texture-tint-look.sh
+  <dir>` keeps the pictures of both views.
+- **Displacement** (mitcad#4093): a texture's `displacement` map
+  (commands.md "Displacement maps and sets without a base colour image";
+  `AppearanceMap::amount`, `MaterialData::displacementMap` and
+  `displacementAmount`, sent to the worker as the texture's
+  `displacement` and `displacement_amount`) is a grey height read as
+  data with the set's projection: white stands the amount (mm) above
+  black. Cycles shades it with a Bump node in object space (Distance the
+  amount, Strength 1; Cycles evaluates the height at neighbouring points
+  itself), whose normal goes to the Principled BSDF, over the normal
+  map's when there is one; amount 0 adds no node. The mesh is not moved
+  or subdivided (no true displacement), so outlines and shadows cast by
+  the shape stay as they are. The shaded view, the swatches and the
+  exports leave it out. A set without a base colour image
+  (`AppearanceTexture::hasBase`) renders its maps over the base colour
+  and is not reported missing. `mitcad-render --maps-test` checks that a
+  height of one grey and amount 0 change nothing, that ridges 2.5 mm high
+  do (also without a base colour image), and that the map and its amount
+  reach the worker.
 - **Maps in Cycles** (mitcad#314): every map uses the base colour's
   projection (the same Mapping nodes; per box plane an Image Texture
   node, mixed as the base colour). The roughness, metalness and
@@ -1317,7 +1374,15 @@ one.
   render). The scene is read once the model is idle (as the rendered
   view's), then the application stays usable; the files go into a
   temporary folder of their own per render, and Save copies the image
-  (a file dialog filtered to the format). `render::FinalRender` starts
+  (a file dialog filtered to the format). Render Image's panel and the
+  Render workspace's Output stage (two `RenderImagePanel`s) share the
+  design window's newest finished render (`render::LastRender`, one per
+  3D view, mitcad#4089): a render finished in either is shown and offered
+  by both, its temporary folder kept while it is the newest, so Save
+  never writes an older render than the newest one; a panel that renders,
+  or whose render was cancelled or failed, offers none. The log line
+  `Render image saved <path> (render N of W x H pixels, finished
+  <date time>)` names the render that was written. `render::FinalRender` starts
   the process, checks its `hello`, and ends it if it does not stop within
   two seconds of a cancel.
 - **Command line** (`tools/cli/render.cpp`): `mitcad-cli render
@@ -1328,7 +1393,12 @@ one.
   is not saved), the format follows the image's extension unless given.
   `--view` is a named view, or a standard view (front, back, left, right,
   top, bottom, iso) fitted orthographically to the bodies' bounding
-  sphere; by default the design's Home view, else iso. Without a view
+  sphere; by default the design's Home view, else iso. The sphere is
+  around the bodies' box as the model measures it, the box of their
+  trimmed faces (`geometry::bounding_box`), not OCCT's plain box, which
+  boxes a face without a mesh by its surface's control points: a
+  supplier's castor 70 mm across, whose spline faces had control points
+  half a metre away, came out as a speck (mitcad#4275). Without a view
   the aspect is width x height. The view's background is the 3D view's
   default light gradient. The worker is `--worker`, else
   `MITCAD_RENDER_WORKER`, else `mitcad-render` next to `mitcad-cli` (in
@@ -2961,6 +3031,13 @@ scope; they are not inferred from the M1 tests. Qt remains the default UI.
   hidden twelve times while the worker renders on the CPU; the worker
   does not stop, and deletes the meshes it left after its render thread
   built the scene without them (mitcad#1432).
+- `tools/ui-render-style-exit-test.sh`: Shaded (the style under the
+  rendered view) and Shaded with Visible Edges Only chosen in the
+  rendered view, with a frame on screen and while the first frame is on
+  its way: one choice ends the worker, the view shows the style's picture
+  and no later frame covers it, the style is checked with Rendered off;
+  Rendered's own toggle, entered and left twice, returns to the style
+  under it (mitcad#3777).
 - `tools/ui-render-environment-test.sh`: Render Environment on a white box
   and a glass sphere: the Dark Studio renders the box darker than the
   Studio over the same background; a background colour shows without a

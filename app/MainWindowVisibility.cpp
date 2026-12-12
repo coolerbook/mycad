@@ -142,6 +142,10 @@ void MainWindow::updateModeBanner() {
   // lasts, and not taken through a face the pick refuses (mitcad#3231);
   // the mark goes with the pick: the sketch started, Esc, a command.
   m_viewer->setPlanePickCue(m_mode == Mode::PickPlane);
+  // The origin planes over the bodies while the pick lasts (mitcad#4299,
+  // GitHub mitcad/Mitcad#1376): a plane inside the model shows and is
+  // clicked where it is drawn; drawn as before once the pick ends.
+  m_viewer->setOriginPlanesOver(m_mode == Mode::PickPlane);
   // The planes startSketch put behind the model for the pick (mitcad#844)
   // go back with it: the sketch started, Esc, another document. A command's
   // session sets them for its own inputs (CommandSession::activate).
@@ -386,6 +390,41 @@ void MainWindow::registerViewShowCommands() {
     }
   };
   m_registry->add(unisolate);
+  // Invert Visibility (mitcad#3857, GitHub mitcad/Mitcad#1292): the hidden
+  // bodies and components of the active component shown and the shown ones
+  // hidden, and the next use puts them back as they were
+  // (BrowserController::invertVisibility). No default key: Keyboard
+  // Shortcuts binds it; V stays Hide/Show.
+  CommandDef invert;
+  invert.id = QStringLiteral("view.invert_visibility");
+  invert.name = tr("Invert Visibility");
+  invert.icon = QStringLiteral("eye");
+  invert.tooltip = tr("Swaps shown and hidden bodies and components; use it again to restore them");
+  invert.kind = CommandDef::Kind::Action;
+  invert.mode = CommandDef::Mode::Model;
+  invert.keywords = {QStringLiteral("invert"), QStringLiteral("reverse"), QStringLiteral("swap"),
+                     QStringLiteral("hidden"), QStringLiteral("hide"),    QStringLiteral("show"),
+                     QStringLiteral("visibility"), QStringLiteral("body"), QStringLiteral("component")};
+  invert.run = [this] {
+    if (m_controller == nullptr) {
+      return;
+    }
+    switch (m_controller->invertVisibility()) {
+    case BrowserController::Inversion::Nothing:
+      showStatus(tr("The active component has no bodies or components to show or hide."),
+                 NoticeLevel::Information);
+      qDebug().noquote() << "Invert Visibility: nothing to invert";
+      break;
+    case BrowserController::Inversion::Inverted:
+      showStatus(tr("Hidden items shown. Use Invert Visibility again to restore the previous visibility."),
+                 NoticeLevel::Hint);
+      break;
+    case BrowserController::Inversion::Restored:
+    case BrowserController::Inversion::Refused:
+      break;
+    }
+  };
+  m_registry->add(invert);
 }
 
 void MainWindow::toggleViewShow(const QString& kind) {
