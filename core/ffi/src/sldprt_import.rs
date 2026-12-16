@@ -142,10 +142,13 @@ fn kind_counts<'k>(kinds: impl Iterator<Item = &'k str>) -> BTreeMap<&'k str, us
     counts
 }
 
-/// A line of the import's trace (`MITCAD_IMPORT_TRACE`, standard error).
-fn trace(what: &str) {
-    if std::env::var_os("MITCAD_IMPORT_TRACE").is_some() {
-        eprintln!("import: {what}");
+/// A line of the import's trace (`MITCAD_IMPORT_TRACE`, standard error),
+/// with the seconds since the import's first trace, on the same clock as
+/// the feature history's replay (mitcad#5048: where a part's time goes, the
+/// stored bodies' build, the replay or the report, read from one trace).
+pub(crate) fn trace(what: &str) {
+    if mitcad_import::tracing() {
+        eprintln!("import: [{:.2}] {what}", mitcad_import::trace_clock());
     }
 }
 
@@ -225,15 +228,9 @@ fn build_part_in(
         file_name(path),
         read.bodies.len()
     ));
-    warnings.extend(read.errors.iter().cloned());
-    if read.bodies.is_empty() {
-        warnings.push(if part.configurations.len() > 1 {
-            "the configuration taken keeps no bodies: the file was saved without that configuration's geometry"
-                .into()
-        } else {
-            "the part keeps no bodies".into()
-        });
-    }
+    // Why a stored body did not read; that the part keeps no bodies only
+    // when it really stores none (mitcad#4887).
+    warnings.extend(read.warnings(part.configurations.len() > 1));
     let source_name = format!("configuration {}", chosen.name);
     let schema = read
         .transmits
@@ -1012,24 +1009,41 @@ impl Document {
     fn import_part_report(&mut self, path: &Path, options: &Options) -> Result<Value, ApiError> {
         let name = file_name(path);
         let started = std::time::Instant::now();
+        // The steps' times on the import's clock (mitcad#5048).
+        let clock = mitcad_model::monitor::now();
         catch_occt_crashes();
         let built = build_part(path, options.configuration.as_deref())
             .map_err(|e| ApiError(format!("{name}: {e}")))?;
+        let stored_seconds = mitcad_model::monitor::since(clock).as_secs_f64();
         let label = format!("Import {name}");
         let body_count = built.bodies.len();
         let mut warnings = built.warnings.clone();
         // The feature history, replayed and kept when it gives the stored
-        // bodies (mitcad#2930).
+        // bodies (mitcad#2930); in a part that keeps no body, only a history
+        // of sketches (a layout part), which has no body to give.
         let configuration = built.configuration.as_deref();
-        let (replayed, history) = if body_count > 0 && !options.no_history {
+        trace(&format!("{name}: {body_count} stored bodies built"));
+        let (replayed, history) = if !options.no_history {
             self.replay_sldprt_history(path, configuration, &built.bodies, &built.read, &label)
         } else {
             (false, Value::Null)
         };
-        if let Some(reason) = history["reason"].as_str()
-            && history["replayable"] == true
-        {
-            warnings.push(format!("the feature history is not used: {reason}"));
+        let history_seconds = mitcad_model::monitor::since(clock).as_secs_f64() - stored_seconds;
+        trace(&format!(
+            "{name}: the feature history {}",
+            if replayed { "kept" } else { "not kept" }
+        ));
+        // Why the history is not kept, as a warning in every case: not
+        // read, features not translated, or a replay not kept (mitcad#4551).
+        // A part that keeps no body and is no layout part has no history to
+        // use: its "keeps no bodies" warning says it.
+        let sketches_only = history["sketches_only"] == true;
+        if body_count > 0 || sketches_only {
+            warnings.extend(mitcad_sldprt::history::not_used_warning(&history));
+        }
+        // A layout part's sketches came in: its keeping no body is no fault.
+        if replayed && sketches_only {
+            warnings.retain(|w| w != "the part keeps no bodies");
         }
         if body_count > 0 && !replayed {
             let depth = self.0.undo_depth();
@@ -1049,6 +1063,7 @@ impl Document {
             )?;
             self.0.merge_undo(depth, &label);
             warnings.extend(added.into_iter().flat_map(|a| a.warnings));
+            trace(&format!("{name}: the stored bodies came in as they are"));
         }
         let bodies = built.report["bodies"]
             .as_array()
@@ -1070,7 +1085,10 @@ impl Document {
             .filter(|b| b["kind"] == "solid" && b["solid"] == true && b["valid"] == true)
             .count();
         let checks = vec![
-            json!({"name": "bodies stored", "expected": "> 0", "found": bodies.len(), "pass": !bodies.is_empty()}),
+            // (None in a part of sketches only, whose sketches came in.)
+            json!({"name": "bodies stored", "expected": "> 0, or none with a history of sketches only",
+                   "found": bodies.len(),
+                   "pass": !bodies.is_empty() || (replayed && history["sketches_only"] == true)}),
             json!({"name": "every body built", "expected": bodies.len(), "found": built_count, "pass": built_count == bodies.len()}),
             json!({"name": "every solid valid", "expected": solids, "found": valid_solids, "pass": valid_solids == solids}),
             json!({"name": "each body's box holds its own geometry", "expected": checked, "found": holds_own, "pass": holds_own == checked}),
@@ -1128,6 +1146,19 @@ impl Document {
         );
         report["notices"] = mitcad_model::notice::to_json(&notices);
         report["seconds"] = json!(started.elapsed().as_secs_f64());
+        // Where the part's time went, on the import's clock, to the
+        // hundredth: its stored bodies built, its feature history (read,
+        // replayed, compared and, when not kept, undone) and the rest (the
+        // stored bodies taken in, the checks, the report), so that a slow
+        // part shows its slow step in every run (mitcad#5048).
+        let total_seconds = mitcad_model::monitor::since(clock).as_secs_f64();
+        let hundredths = |s: f64| (s.max(0.0) * 100.0).round() / 100.0;
+        report["step_seconds"] = json!({
+            "stored_bodies": hundredths(stored_seconds),
+            "history": hundredths(history_seconds),
+            "rest": hundredths(total_seconds - stored_seconds - history_seconds),
+        });
+        trace(&format!("{name}: the part's report made"));
         Ok(report)
     }
 
@@ -1686,7 +1717,9 @@ fn history_summary(history: &Value) -> String {
         } else {
             kinds.join(", ")
         },
-        if history["replayed"] == true {
+        if history["replayed"] == true && history["sketches_only"] == true {
+            "replayed, its sketches are the design (it makes no body)".to_owned()
+        } else if history["replayed"] == true {
             "replayed, its result is the stored bodies".to_owned()
         } else {
             format!(

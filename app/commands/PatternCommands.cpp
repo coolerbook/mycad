@@ -163,8 +163,11 @@ QVector<InputDef> patternObjects() {
                    {QStringLiteral("features"), QStringLiteral("Features")},
                    {QStringLiteral("faces"), QStringLiteral("Faces")},
                    {QStringLiteral("components"), QStringLiteral("Components")}},
-                  QStringLiteral("bodies")),
+                  QStringLiteral("bodies"))
+          .withTooltip(QObject::tr("What is copied: whole bodies, features of the timeline, a pocket's or boss's "
+                                   "faces, or components")),
       selectionInput(QStringLiteral("bodies"), QObject::tr("Objects"), SelectKind::Body, 1, 0)
+          .withTooltip(QObject::tr("The bodies to copy"))
           .withVisible(choiceIs(QStringLiteral("object_type"), QStringLiteral("bodies"))),
       selectionInput(QStringLiteral("features"), QObject::tr("Objects"), SelectKind::Feature | SelectKind::Face, 1, 0)
           .withTooltip(QObject::tr("Features in the timeline, or a face a feature made"))
@@ -175,6 +178,8 @@ QVector<InputDef> patternObjects() {
           .withVisible(choiceIs(QStringLiteral("object_type"), QStringLiteral("features"))),
       selectionInput(QStringLiteral("faces"), QObject::tr("Objects"), SelectKind::Face, 1, 0)
           .withoutMeshes()
+          .withTooltip(QObject::tr("All faces of a pocket or a boss: a cut's walls and floor, or a boss's sides "
+                                   "and top"))
           .withVisible(choiceIs(QStringLiteral("object_type"), QStringLiteral("faces"))),
       // Components (mitcad#3111): occurrences picked in the browser or
       // by a body they place, as Pattern at Points takes them.
@@ -598,34 +603,9 @@ QString mountedPicked(const CommandState& state, const CommandContext& model) {
   return QString();
 }
 
-// The repeat of a mounted component from Direction 1's quantity and
-// distance: along its profile, from one to the next (Flip: towards End A
-// for one measured from End A).
-Built mountedRepeat(const QString& component, const CommandState& state) {
-  if (!state.items(QStringLiteral("direction2")).isEmpty() || !state.items(QStringLiteral("direction3")).isEmpty()) {
-    return Built::failure(QObject::tr("A mounted component repeats along its profile only: leave Direction 2 empty."),
-                          QStringLiteral("direction2"));
-  }
-  if (state.choice(QStringLiteral("distance_type")) != QStringLiteral("spacing")) {
-    return Built::failure(QObject::tr("A mounted component repeats by the distance from one to the next: choose "
-                                      "Spacing."),
-                          QStringLiteral("distance_type"));
-  }
-  const QString distance = state.expression(QStringLiteral("distance1"));
-  const QJsonObject command{
-      {QStringLiteral("cmd"), QStringLiteral("build_mount_edit")},
-      {QStringLiteral("component"), component},
-      {QStringLiteral("repeat"),
-       QJsonObject{{QStringLiteral("count"), static_cast<int>(std::lround(state.value(QStringLiteral("quantity1"))))},
-                   {QStringLiteral("distance"),
-                    state.checked(QStringLiteral("flip1")) ? negated(distance) : distance}}}};
-  qDebug().noquote() << QStringLiteral("Rectangular Pattern: %1 repeated by Build").arg(component);
-  return Built::of(QJsonObject{{QStringLiteral("label"), QObject::tr("Repeat Mounted Component")},
-                               {QStringLiteral("commands"), QJsonArray{command}}});
-}
-
-// A Circular Pattern, Pattern on Path or Mirror of a mounted component
-// (mitcad#4374): the definition the feature would have, given to
+// A Rectangular, Circular Pattern, Pattern on Path or Mirror of a mounted
+// component (mitcad#4374; Rectangular too since mitcad#4606, which was
+// Build's repeat of Direction 1 only): the definition the feature would have, given to
 // `build_mount_edit` as its `pattern`, so that the model mounts each copy
 // where the pattern puts it (its own component, joint, holes and screws, on
 // the profile side it lands on) instead of adding the feature. A definition
@@ -699,6 +679,7 @@ CommandDef rectangularPatternCommand(const CommandContext& context) {
       directionTypeInput(QStringLiteral("direction_type1"), QObject::tr("Direction Type")).withVisible(grid),
       valueInput(QStringLiteral("quantity1"), QObject::tr("Quantity"), ValueKind::Unitless, QStringLiteral("3"))
           .withStepMinimum(1)
+          .withTooltip(QObject::tr("How many along Direction 1, the original counted"))
           .withVisible(ownRows),
       lengthInput(QStringLiteral("distance1"), QString())
           .withVisible(measured)
@@ -722,6 +703,7 @@ CommandDef rectangularPatternCommand(const CommandContext& context) {
       directionTypeInput(QStringLiteral("direction_type2"), QObject::tr("Direction Type 2"))
           .withVisible([second, grid](const CommandState& s) { return second(s) && grid(s); }),
       valueInput(QStringLiteral("quantity2"), QObject::tr("Quantity 2"), ValueKind::Unitless, QStringLiteral("2")).withStepMinimum(1)
+          .withTooltip(QObject::tr("How many along Direction 2, the original counted"))
           .withVisible(second),
       lengthInput(QStringLiteral("distance2"), QStringLiteral("2"))
           .withVisible([second, measured](const CommandState& s) { return second(s) && measured(s); })
@@ -738,6 +720,7 @@ CommandDef rectangularPatternCommand(const CommandContext& context) {
           .withVisible(grid),
       directionTypeInput(QStringLiteral("direction_type3"), QObject::tr("Direction Type 3")).withVisible(third),
       valueInput(QStringLiteral("quantity3"), QObject::tr("Quantity 3"), ValueKind::Unitless, QStringLiteral("2")).withStepMinimum(1)
+          .withTooltip(QObject::tr("How many along Direction 3, the original counted"))
           .withVisible(third),
       lengthInput(QStringLiteral("distance3"), QStringLiteral("3"))
           .withVisible([third, measured](const CommandState& s) { return third(s) && measured(s); })
@@ -758,13 +741,13 @@ CommandDef rectangularPatternCommand(const CommandContext& context) {
   // stored signed distance with Flip off. A symmetric direction hides Flip
   // and builds the distance as typed (mitcad#545): its copies lie on both
   // sides, and only an even quantity's extra copy follows the sign.
-  // A mounted component's pattern is Build's repeat (mitcad#4374): each
-  // copy its own component, joint, holes and screws.
+  // A mounted component's pattern mounts each copy where it lands
+  // (mitcad#4374, mitcad#4606: `build_mount_edit`'s `pattern`): each copy
+  // its own component, joint, holes and screws, Build's repeat when they
+  // all lie along its own side; previewed where they land.
   def.modelCommandWhen = [&context](const CommandState& state) { return !mountedPicked(state, context).isEmpty(); };
+  def.previewModelCommands = true;
   def.build = [](const CommandState& state, const CommandContext& model) {
-    if (const QString mounted = mountedPicked(state, model); !mounted.isEmpty()) {
-      return mountedRepeat(mounted, state);
-    }
     Built result;
     const QJsonObject objects = objectsOf(state, result);
     if (!result.error.isEmpty()) {
@@ -838,7 +821,7 @@ CommandDef rectangularPatternCommand(const CommandContext& context) {
     // Components (mitcad#3111): the kept context and the pattern followed.
     addContext(result.def, state);
     addFollow(result.def, state, model, result);
-    return result;
+    return mountedOr(result, state, model, "Rectangular Pattern");
   };
 
   // An imported or saved pattern shows its stored Direction Types and
@@ -931,9 +914,11 @@ CommandDef circularPatternCommand(const CommandContext& context) {
           .withVisible(ownRows),
       valueInput(QStringLiteral("quantity"), QObject::tr("Quantity"), ValueKind::Unitless, QStringLiteral("4"))
           .withStepMinimum(1)
+          .withTooltip(QObject::tr("How many about the axis, the original counted"))
           .withVisible(ownRows),
       valueInput(QStringLiteral("angle"), QObject::tr("Total Angle"), ValueKind::Angle, QStringLiteral("360 deg"))
           .withPreviewManipulator(ringAbout(QStringLiteral("axis")))
+          .withTooltip(QObject::tr("The angle the copies spread over; a full turn spaces them evenly"))
           .withVisible(ownRows),
       // The angle centred on the originals (mitcad#545); a full turn is the
       // same either way.
@@ -946,8 +931,10 @@ CommandDef circularPatternCommand(const CommandContext& context) {
           .withVisible(ownRows),
       valueInput(QStringLiteral("quantity2"), QObject::tr("Quantity 2"), ValueKind::Unitless, QStringLiteral("2"))
           .withStepMinimum(1)
+          .withTooltip(QObject::tr("How many about the second axis, the original counted"))
           .withVisible(second),
       valueInput(QStringLiteral("angle2"), QObject::tr("Total Angle 2"), ValueKind::Angle, QStringLiteral("360 deg"))
+          .withTooltip(QObject::tr("The angle the copies spread over about the second axis; a full turn: evenly"))
           .withVisible(second)
           .withPreviewManipulator(ringAbout(QStringLiteral("axis2"))),
       checkInput(QStringLiteral("symmetric2"), QObject::tr("Symmetric 2"), false)
@@ -962,6 +949,7 @@ CommandDef circularPatternCommand(const CommandContext& context) {
   // A mounted component's pattern is Build's mount of each copy
   // (mitcad#4374): its own component, joint, holes and screws.
   def.modelCommandWhen = [&context](const CommandState& state) { return !mountedPicked(state, context).isEmpty(); };
+  def.previewModelCommands = true; // the copies where they land (mitcad#4606)
 
   def.build = [](const CommandState& state, const CommandContext& model) {
     Built result;
@@ -1119,6 +1107,7 @@ CommandDef pathPatternCommand(const CommandContext& context) {
       directionTypeInput(QStringLiteral("direction_type"), QObject::tr("Direction Type")).withVisible(ownRows),
       valueInput(QStringLiteral("quantity"), QObject::tr("Quantity"), ValueKind::Unitless, QStringLiteral("3"))
           .withStepMinimum(1)
+          .withTooltip(QObject::tr("How many along the path, the original counted"))
           .withVisible(ownRows),
       lengthInput(QStringLiteral("distance"), QString()).withVisible(ownRows),
       valueInput(QStringLiteral("start"), QObject::tr("Start Point"), ValueKind::Unitless, QStringLiteral("0"))
@@ -1128,6 +1117,8 @@ CommandDef pathPatternCommand(const CommandContext& context) {
                   {{QStringLiteral("identical"), QStringLiteral("Identical")},
                    {QStringLiteral("path"), QStringLiteral("Path Direction")}},
                   QStringLiteral("identical"))
+          .withTooltip(QObject::tr("Identical: every copy turned as the original. Path Direction: copies turn as "
+                                   "the path turns"))
           .withVisible(ownRows),
       // Flip stays while symmetric (mitcad#545): the definition keeps it, and
       // it puts an even quantity's extra copy at the other side.
@@ -1144,6 +1135,7 @@ CommandDef pathPatternCommand(const CommandContext& context) {
   // A mounted component's pattern is Build's mount of each copy
   // (mitcad#4374); along its own side, evenly, Build's repeat.
   def.modelCommandWhen = [&context](const CommandState& state) { return !mountedPicked(state, context).isEmpty(); };
+  def.previewModelCommands = true; // the copies where they land (mitcad#4606)
 
   // Where the run starts on the path and which way it goes (mitcad#3419):
   // each copy is the original carried as the path's point at Start Point
@@ -1195,7 +1187,7 @@ CommandDef pathPatternCommand(const CommandContext& context) {
                            (curves.size() == 1 && wholeSketchPick(curves.first()));
       path = spatial ? pathOf(curves, false, result, id, context, keptPathReversed(state, id))
              : curves.size() > 1 || curves.first().kind == SelectKind::Feature || curves.first().kind == SelectKind::Edge
-                 ? pathOf(curves, false, result, id)
+                 ? pathOf(curves, false, result, id, PathPicks::CurveFeatures)
                  : curves.first().reference();
       if (!result.error.isEmpty()) {
         return result;
@@ -1301,6 +1293,7 @@ CommandDef mirrorCommand(const CommandContext& context) {
   def.inputs.first().label = QObject::tr("Type");
   def.inputs += {
       selectionInput(QStringLiteral("plane"), QObject::tr("Mirror Plane"), kPlaneKinds, 1, 1)
+          .withTooltip(QObject::tr("The plane or planar face the objects are mirrored across"))
           .withAccepts(isPlanar),
       operationInput(QObject::tr("Join a mirrored body to its original where they touch")),
   };
@@ -1314,6 +1307,7 @@ CommandDef mirrorCommand(const CommandContext& context) {
   // A mounted component's mirror is Build's mount of its copy
   // (mitcad#4374): on the side of a profile the mirror puts it on.
   def.modelCommandWhen = [&context](const CommandState& state) { return !mountedPicked(state, context).isEmpty(); };
+  def.previewModelCommands = true; // the copies where they land (mitcad#4606)
 
   def.build = [](const CommandState& state, const CommandContext& model) {
     Built result;

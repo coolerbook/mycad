@@ -108,6 +108,31 @@ document's cache, past the item's time if the read ones used it up). Which one i
 depends only on whether the read definition ends within the item's time,
 not on its share.
 
+**The item's note as in rank order** (mitcad#4880). An item that gives
+no state notes the error of the definition evaluated last. In the second
+round that is a definition ranked before those whose errors came in the
+first, so whether a definition gave way, which hangs on the load beside
+the import, decided the note. The reported wave-shaped rounding's second
+definition fails in 13.4 s alone; beside a check's load it ran 22.4 s of
+the import's clock (28.5 s of the wall clock), gave way at its share of
+20 s, and failed after the third had missed the file's state, and the
+item said the rounding failed instead of that its result is not in the
+file's history. Now (`RankedError` in `lib.rs`) the error a definition
+that ended on its own (`ended_on_its_own`: with a result or an error of
+its own, not cut short at a time it was given, nor stopped) sets is the
+item's only where no definition ranked after it set one before; an error
+that is the item's time (cut short in the second round) still is the
+item's, as it would be in rank order. A definition that gave way and
+ended in the second round (or on its worker) is no longer counted as cut
+short (`Turns::ended`), so the note does not say the time went to it. The
+item comes in alone and beside a load with the same note as long as its
+definitions end within the item's time. (The import's clock above
+counts only the time the threads ran, which per-thread processor time
+would count too: the same definition's 22.4 s were 13.4 s alone because
+it ran slower while it ran, beside busy logical processors of its core,
+which neither clock sees in full. So a definition whose time alone is
+close to its item's can still run out of it under load.)
+
 **A fallback that looked like load, from a kernel change** (mitcad#3951).
 A design of the backup corpus came in with a chamfer falling back to the
 stored bodies in most checks after one bundle, and parametric in a few,
@@ -1310,3 +1335,621 @@ definition built in 27.3 s and the item was parametric in 43.1 s of its
 again, its groups in the body's order as on dev. Group 5's 9 s, the
 second rib top of that wall rounded on the body the first one's end
 planes rebuilt, is the largest part left.
+
+## The trace's cuts of the final bodies limited (mitcad#4793)
+
+With `MITCAD_IMPORT_TRACE` set, each final body whose face count agrees
+with the file's and whose volume does not is cut against the file's body
+both ways, and the trace prints the pieces of each outside the other
+(mitcad#2930). Those cuts had no limit, unlike the comparison of the
+final bodies beside them (10 s a body, 60 s in all, at most 300 faces),
+and the designs test always sets the trace: on four designs of the
+corpus the time after the replay grew from a few seconds to one or two
+minutes, and some cuts ran out of memory.
+
+The cuts now run under a monitor of their own (`refs::TraceCuts`): both
+cuts of one body stop after 4 s, all the cuts of an import after 8 s,
+and they stop as a tried definition does (a stop, the watchdog giving
+the try up, the process low on memory) and when memory gets too tight to
+evaluate definitions ahead. Bodies of more than 300 faces are not cut,
+and none when the bodies are not compared at all (over the time limit,
+stopped, low on memory). A cut that is stopped, runs out of memory or
+fails is told in the trace in words ("material only in the replay not
+known: the cut was stopped after 4 s, the trace's time for a body") and
+the import goes on. Tests: `refs::trace_cut_tests`.
+
+## Tests of single designs over five minutes (mitcad#4857)
+
+Five tests of one reported or backed-up design each ran over five minutes
+in the bundle checks (`cli.f3d_relationship_slides_inside_copy`,
+`cli.f3d_reported_spring_generator`, `cli.f3d_relationship_contexts`,
+`cli.f3d_reported_context_texts`, `f3d.sweep_carried`). Their designs were
+imported with the stored releases 0.82.0 to 0.89.0 on the cluster nodes
+(the import lab, traced, release builds at idle priority; the checks build
+Debug and run beside other tests, so their times are two to three times
+these). What took the time:
+
+- **Filling the components of other documents** (`prefill.rs`), after the
+  documents are imported and before the design's first item: for the
+  design with ten documents 89-96 s of its 170-195 s in 0.82.0-0.86.0,
+  128-183 s of 254-312 s in 0.87.0-0.89.0 (the fixes for occurrences
+  inside copies, mitcad#4025, mitcad#4094, mitcad#4305, place more of them),
+  and 45 s of 132 s for the design with five documents. Two parts:
+  - Each of some 320 occurrences inside the copies was placed at its
+    captured position by a step of its own (`set_occurrence_transform`),
+    and each step checked and recomputed the whole design with every
+    filled component. `Document::set_occurrence_transforms` places them in
+    one step with one recompute, each checked as one at a time checks it,
+    in their order (a later one sees the earlier ones placed, the members
+    of a rigid group move with a member); those it cannot place come back
+    with why, the warnings as before. The design's own occurrences at their
+    last captured positions are placed so too, in runs between the grounded
+    ones that are freed and grounded again. Tests:
+    `core.model.assembly` (`occurrence_moves_4857_tests`).
+  - Each copy of a document evaluates all of that document's features
+    again in the design, though the document's own import evaluated them:
+    a document whose occurrences the captured positions arrange in two ways
+    inside is copied twice whole, and a component a copy holds several
+    times gets a whole copy of its own (`Document::make_unique`); an offset
+    of 8 of 88 faces took 7.7 s four times in 0.89.0. The results of a
+    feature are named by its uid, so a copy cannot take the source's
+    results; this is left to a follow-up.
+- **The final comparison of each document's bodies**: every document the
+  design refers to compared its final bodies with the file's surface by
+  surface (up to 10 s a body, a minute in all) and the design's import
+  then kept only its counts, its bodies paired with the file's and which
+  match by volume. The documents are now imported with their final bodies
+  compared by volume only (`no_compare`, `f3d_references.rs`); the design
+  itself is compared as before.
+- **The tests' own steps**: the spring generator's test opened the
+  imported design ten times (`info` and nine `run --open` of a parameter
+  change) and the vise's test nine times, and each opening recomputed the
+  whole design before its change, the change then only the features that
+  read its parameter (the cache follows what each feature reads). They
+  now share one result store in the work folder (`--result-store`): the
+  first opening evaluates and stores, the others restore; each change's
+  notes give the store's counts and its step's time. `f3d.sweep_carried`
+  checks two items, verified against the file's history as they are
+  replayed; it imports without the final surface comparison it does not
+  look at (`--no-compare`, 31 s of the release import).
+- **Not a cost of the tests**: from 0.87.0 to 0.89.0 the spring
+  generator's traced import ran 85 s after its last item (46 s in all in
+  0.86.0, 130 s in 0.87.0): the trace's cuts of the final bodies, which only
+  `MITCAD_IMPORT_TRACE` runs and which are limited since mitcad#4793. The
+  sweep design's items took the same time in 0.82.0 and 0.89.0 (101.7 s and
+  106.8 s in all, the circular pattern 31 s of it); its rise in the checks
+  came with the load of other tests beside it (mitcad#4853).
+
+## Dressups that matched on their faces look no further (mitcad#4841)
+
+A fillet or chamfer whose first definition comes within the tolerance of
+its state only approximately looked on for a closer definition, up to
+`LOOSE_RETRIES` more, wherever the difference was its own and not one the
+bodies before it carried (`introduced`). On one design of the corpus
+three items got slower between 0.86 and 0.89 that way:
+
+- A chamfer's first definition lay on its state by its faces (every new
+  face on each side within 0.01 mm), and the search evaluated five more.
+  The fifth failed at its size, past the narrow faces and on the end
+  planes. Its try with each edge at a corner apart then left the body
+  open, so the error went on to build the whole chamfer twice more, with
+  the other two corner types, only to say which corner type builds it
+  (mitcad#1238). That made 28 s, three rounds of about 9 s. The first
+  definition was taken in the end.
+- A rounding's first definition matched within 3.3e-5. That now counted
+  as its own difference, because the bodies before it carried less than
+  in 0.86. Three more definitions gave the same faces, and the first was
+  taken (7 s).
+- A rounding of four edge groups apart: one group failed on its own with
+  every way and over its cut-outs. The rounding of all the groups at
+  once with every way then ran until the definition's share was over
+  (17 s).
+
+Now a fillet or chamfer that is the first of its item to come close, and
+whose faces the change check found on its state (`Taken::on_state`:
+every new face of the result and of the file's operation on the other
+within the geometric tolerance, not even a corner patch off,
+`geometric::lies_on`), is taken without looking further
+(`settled_by_faces`). The trace says "its faces on it within the
+geometric tolerance: no closer definition looked for". A rounding whose
+corner patches lie off still looks on, and extrusions keep their own
+faces check (mitcad#658). In the geometry kernel, a group of a rounding
+that fails on its own with every way and over its cut-outs now ends the
+fillet with its error (`groups_one_by_one`): the groups do not meet, so
+all of them at once fails there too.
+
+The design's three items on today's dev (the import lab, the import's
+clock): the chamfer 1.0 s (0.86: 12.4, 0.89: 33.3), the rounding of four
+groups 6.8 s (6.6 and 27.7; its third definition builds and is taken, as
+in 0.86), the other rounding 3.5 s (2.8 and 10.4). The replay up to the
+last item took 42.8 s (0.86: 63.2, 0.89: 93.5, other nodes). With
+`MITCAD_DRESSUP_TRACE` set, the ways round a kernel failure now trace
+each of their steps with its outcome and seconds: each retry of the
+kernel (`dress`), each try past the narrow faces, the chamfer's end
+planes, and its corner-type tries for the words. Tests:
+`geometric::tests::on_its_state_only_with_no_face_off`, and the
+`settled_by_faces` checks in `profile_tests`.
+
+## The sweep design's test replays up to its last checked item (mitcad#4951)
+
+`f3d.sweep_carried` checks two items of one design (`db73863f`, #19 and
+#137) and reads a third, C-Pattern1 (#138), whose start is the base feature
+after #137. Its import replayed the whole timeline of 145 items. With
+`--no-compare` (mitcad#4857, above) it still ran over five minutes: 315 to
+580 s in the bundle checks from bundle-dev-907 on (14.12.2026), against
+210 to 330 s before, and its processor time tripled there (1420 to 2750 s,
+against 430 to 550 s).
+
+The bundle check's own report of the import (the test's `report.json`,
+a Debug build with 8 threads beside other tests; no run of its own) times
+the items:
+
+| Items | Seconds | |
+|---|---|---|
+| #143, Fillet6, radius 0.5 round the thread's chamfer cone | 90.7 | fallback: its first definition leaves a face whose outline crosses itself, its other definitions ran out of the item's 60 s, its retry on the file's exact state failed |
+| #138, C-Pattern1 | 30.9 | parametric |
+| #87, Fillet5 | 18.4 | parametric |
+| #137, Fillet5 (checked) | 14.2 | parametric |
+| #130, a rounding that failed in the file | 7.8 to 11.3 | skipped: each definition is evaluated to show that none leaves the bodies as they were |
+| the other 140 items | about 60 | |
+| all items | 221 | |
+
+The rest of the test's time (reading the file and building the 99 states
+of its history, saving the design, the script's checks) is not in the
+report. #143 was parametric since port patch 0910 (mitcad#343,
+[f3d-rounds-3.md](f3d-rounds-3.md)). Now its definitions, evaluated in
+parallel, take all of its time, and that tripled the processor time. The
+check before had 467 s of processor time (bundle-dev-906, dev of
+publish-dev-903 and ten branches), the check with it 1679 s
+(bundle-dev-907, dev of publish-dev-902 with fix-4431, fix-4789 and
+fix-4870); that check had mitcad#4833 in dev, the threads' whole faces.
+The cause is traced in the sections below (mitcad#4987, mitcad#4969): on
+the thread's whole faces the rounding of item 143 fails and falls back,
+on its faces a piece a turn it is parametric in 1.5 s. Its retry on the
+file's exact state failing too is mitcad#4993.
+
+What changed in the test:
+
+- **The replay ends with the last item its checks read**: the import
+  replays the timeline up to an item (`last_item`,
+  `mitcad-cli import-f3d --last-item`). The modelling items after it take
+  the file's bodies without trying definitions, as after a stop
+  (`Options::stop_at`), and the report's `stopped` and its warning name
+  the first of them. The test stops after C-Pattern1. The six items
+  after it, #143 among them (92.5 s of the 221), are not replayed. Its
+  checks are the same, and an item checked or the next item with a feature
+  it reads past the last item replayed fails the test.
+- **The saved design is parsed small**: the script read the saved design
+  (3.8 MB, nearly all of it the bodies the base features store) with
+  `string(JSON)` some 160 times, and each call parsed the whole text. It
+  now empties the bodies' data (one base64 string each) first.
+
+The replay up to C-Pattern1 took 128.3 s of items in that report. The
+bundle check gives the test's new time. Tests: `cli.import_f3d_last_item`,
+`cli.import_f3d_last_item_refused`, `f3d.sweep_carried`.
+
+Since mitcad#4993 (port patch 4993) the test checks #143 too, which is
+parametric again (1.28 s in bundle-dev-963's report). It is the report's
+last item, so the test replays the whole timeline again
+([f3d-rounds-4.md](f3d-rounds-4.md), the section of mitcad#4993).
+
+## A result evaluated ahead, judged by its faces in the document (mitcad#4965)
+
+`cli.f3d_edit_reported`'s Fillet1 (a rounding of some 40 edges of the
+reported design's last body) is the item its test's import spends most
+of its time on. Its trace in a check slot (one run alone on dev, the
+import's clock, the wall clock in brackets):
+
+| Step | Time |
+|---|---|
+| Definition 1, the file's edges (read), on a worker | 18.3–19.7 s (24.5–35.7 s) |
+| Definitions 2, 3, 5 and 8 (other edge sets) | 0.25–0.6 s each |
+| Definitions 4 and 6 (more edges, on workers side by side) | gave way at their share, 20 s |
+| Definition 1 again, from the document's cache, its faces checked | 1.0 s |
+| Fillet1 in all, of its item's 60 s | 39.7–41.2 s (59.9–75.8 s) |
+
+The whole import took 110 s of the wall clock (Fillet1 76 s, a loft 16 s,
+an extrusion 3 s, a chamfer 2 s, the other items under 0.2 s each, the
+final bodies' comparison 12 s); the rest of the
+test's 210–290 s in the checks is the edits' recomputes, which build
+Fillet1 again with each edit. Since this change the test prints both
+times, the items of 1 s or more on the import's clock and their slow
+definitions, features and fillet tries (`slow-steps.cmake`), so each
+bundle check's log says where its time went and which try of the
+rounding takes it.
+
+Definition 1 came within 9.9e-5 of its state, its change the file's to
+0.0000 mm³: a loose match the item made itself, so its faces are asked
+(`geometric::faces_asked`, mitcad#4830). Its result was still on the
+worker that evaluated it, and the faces are measured on the document's
+bodies: its side had "0 new faces", and the file's 137 new faces were
+measured against the bodies before it. In bundle-dev-895 that refused it
+(one of the file's faces of 62.8 mm² 0.41 mm off: "its faces are not the
+file's beyond 0.01 mm"), and with the other definitions cut short by the
+item's time Fillet1 fell back. Since the faces on bodies the other side's
+item left alone are not judged there (`geometric::settled`), nothing was
+judged: no verdict, so no loose result evaluated ahead could count as
+lying on its state (`settled_by_faces`, mitcad#4841), and every such
+rounding or chamfer looked on for a closer definition. Now a result
+evaluated ahead is taken into the document before its faces are asked
+(`taken_in_before_its_check` in `lib.rs`, as one beyond
+`history::UNSETTLED` already was; the same rule as `faces_asked_ahead`
+of mitcad#4959 below, found on another design at the same time, which it
+now calls). Taking it in reuses the worker's
+results from the document's cache. Fillet1's own faces then agree with
+the file's but at its corners (10 of its new faces, 0.3 % of their
+area, up to 0.139 mm off), so it still looks for a closer definition, as
+a rounding with corners off does (mitcad#4841), and is taken in the end
+as before. Test:
+`geometric::tests::a_result_evaluated_ahead_is_in_the_document_before_its_faces_are_asked`.
+
+In the bundle checks since mitcad#4880 (bundle-dev-911 to 920, the
+branches that carry it), both tests passed every time:
+`cli.f3d_edit_reported` 6 of 6 (209.7–292.8 s), `cli.wavy_fillet_reported`
+6 of 6 (24.0–76.0 s). The wave-shaped rounding's failure in
+bundle-dev-913 came from a bundle cut before mitcad#4880: its second
+definition gave way at 20.00 s and failed at 20.19 s, the note order
+that mitcad#4880 fixed. The test's time rose from about 120 s (up to
+bundle-dev-886, on the nodes) to 210–290 s from bundle-dev-890 on; the
+checks before mitcad#4880 kept no trace of the test, so which item and
+step grew is left to the slow-steps lines of the checks from now on.
+
+## The items after a thread with whole faces (mitcad#4987)
+
+`f3d.sweep_carried` (design db73863f, 145 items, modelled threads in two
+of its components) took 188 s with about 500 s of processor time until
+14.12.2026. From bundle-dev-907 on it takes 380-580 s with 1400-2700 s
+of processor time and about 400 MiB more memory at its peak, at the same
+load beside it. The check history ties the rise to one change: the
+bundles that carried mitcad#4833 (a modelled thread of the `.f3d` import
+with whole faces, one face per flank, root and crest over all the turns)
+are the slow ones (bundle-dev-895 and 902 with its branch, every bundle
+from 907 on with it in dev), and none of the bundles between them is.
+
+The import's report of the test's runs names where the time goes: the
+roundings at the threads. The rounding of a thread's chamfer cone down to
+its root (item 143) takes 90 s and falls back to the stored body (its
+first definition's fillet comes out with a face whose outline crosses
+itself, the others run out of the item's time), and the roundings of the
+component with three threads (items 87 and 88) take 19-81 s and 6-60 s,
+item 88 falling back in one run. The design's notes in
+`tools/cli/f3d-designs/db73863f.txt` have items 88 and 143 parametric
+before.
+
+The thread's pieces were kept a face a turn on purpose (mitcad#343): a
+rounding along a thread joins them only for its walk and splits its
+result again (`split_joined_pieces`, `geometry/src/dressup.cpp`), as the
+booleans near a thread take far longer on faces of many turns (a boolean
+keeps a projection grid of each face it touches, on each core, over the
+whole face). Whole faces from the thread on put every operation after it
+on faces of all the turns.
+
+To measure both bodies with one build, `MITCAD_THREAD_WHOLE=0` leaves a
+thread that asks for whole faces in its pieces
+(`detail::ThreadOptions::whole`, `geometry/src/thread_options.hpp`); the
+geometry is the same. The item times of the design with and without it
+are the measurement this ticket's fix starts from.
+
+## Results evaluated ahead are in the document when their faces are asked (mitcad#4959)
+
+The check above found the faces of a rounding on its state only where its
+result was in the document. A definition evaluated on a worker (ahead,
+mitcad#95) went into the document before its change check only when its
+change was off the file's by volume beyond `UNSETTLED`. A loose match
+within that by volume, which has its faces asked as well (mitcad#4830),
+was measured on the bodies before it: the trace said "its new faces: 0
+faces", the verdict was none, `on_state` stayed false, and the import
+looked for a closer definition.
+
+On one design of the corpus a rounding of a cross rib (four chains of
+half the arm's width, its corners closed by vertex blends) matched with
+its first definition in 0.22 s, 1.9e-5 off its state and its faces on it
+within 0.006 mm. The search then started the second definition (the
+arm's chains one after another). That definition's fillets failed one
+after another and it gave way at its share and went on on its worker.
+The import waited 60 s for it and then took the first definition. The
+design took 75 to 120 s in the designs test, 60 s of it in this one item.
+
+Now a result evaluated ahead goes into the document first wherever the
+change check asks its faces (`faces_asked_ahead`: `geometric::faces_asked`
+of its change and its loose distance), as one evaluated in the document
+always was. The faces are then measured on the result, the first
+definition is settled by its faces, and the trace says "no closer
+definition looked for". Test:
+`geometric::tests::a_result_evaluated_ahead_goes_in_where_its_faces_are_asked`;
+the design's row in `tools/cli/f3d-designs/` keeps its expectations
+(every item parametric, the replay matching, the file's faces) with a
+time limit of about ten times its new time.
+
+## A rounding at a thread's end on the whole thread faces (mitcad#4969)
+
+`f3d.sweep_carried` (`db73863f`) took three to five times its CPU in
+the bundle checks after mitcad#4833, which gives modelled threads whole
+faces (`whole_faces`). The design was imported twice on one node, once as
+on dev and once with the threads' faces left a piece a turn (a probe
+switch that was not committed), each with `MITCAD_IMPORT_TRACE` and
+`MITCAD_DRESSUP_TRACE`, a debug build, `--no-compare`:
+
+| | faces whole | a piece a turn |
+|---|---|---|
+| wall clock | 545 s | 267 s |
+| CPU (user + system) | 1957 s | 497 s |
+| the items' seconds | 216.0 | 129.3 |
+| parametric / fallback / skipped | 135 / 2 / 8 | 136 / 1 / 8 |
+| item 143 (Fillet6) | 90.6 s, fallback | 1.5 s, parametric |
+
+Only one item's time grew: item 143, the rounding of radius 0.5 round
+the thread's chamfer cone (five edges: the cone with the flank twice,
+with the crest and with the crest's roundings on either side). The
+thread items themselves are no slower (0.5 to 2 s each). The other
+items' times differ by up to 6 s either way between the two runs (items
+27, 87 and 130 are faster in one run, slower in the other). The item
+explains the CPU: its four definitions are evaluated side by side, each
+ran its ways past the narrow faces (four tries of 1.7 to 26 s each that
+find nothing to fill) until its share of the item's time was over, and
+the try on the file's exact state ran them again.
+
+Where it departs: the geometry kernel's fillet, as given, fails on the
+first try (0.7 to 1.5 s) with "the outline of a face of the result
+crosses itself" (`BRepCheck_SelfIntersectingWire`) on a face whose box
+is centred on the thread's axis at the middle of the thread: one of the
+thread's whole faces. On the pieces the same five edges, found by the
+same names (the long edge with the flank is two edges there, across the
+pieces' boundary), are rounded at once. With the faces whole, the flank
+is one face on both sides of the chain: the rounding runs along it and,
+at its ends, past the narrow cone onto the same face again a turn
+further on. On the pieces these are different faces. The body before
+the item has the file's 46 faces and is within 4.4e-3 mm of the file's
+state. The kernel's own failure on that body has not been traced yet:
+it needs that body, dumped (`MITCAD_IMPORT_DUMP` with
+`MITCAD_IMPORT_TRACE`), and the fillet run on it and on the file's own
+state in the OCCT lab against port patch 0910 (the OnSame end at the
+root of this same item, mitcad#343). That work goes on in mitcad#4969.
+
+## Not on its state with a widened edge (mitcad#4837)
+
+The faces check samples the new faces. It does not see an edge that the
+geometry kernel left off its faces and widened to cover the gap: the faces
+on each side of that edge lie on the file's, but the body between them
+does not. A lid's last rounding (1.5 along four straight edges of the top
+rim) ended wrongly on the replay's body where one edge meets the rim's
+earlier rounding of 0.5. The end left an edge of 1.67 mm tolerance there,
+and the final volume came out 5.3e-5 below the file's, with a deviation of
+0.0136 mm. Each of its 25 new faces lay within 0.01 mm of the file's, so
+the change check found it on its state and the first definition was taken
+without looking further. The widened edge's tolerance also gave the
+changed faces 12 mm³ of slack, so their volume did not tell either.
+
+The geometry kernel's changed volume now also gives the widest edge of the
+faces the change added (`Kernel::changed_volume_and_widest_edge`). A
+result with an edge wider than the geometric tolerance is not on its state
+(`geometric::closes_within`), for dressups (`Taken::on_state`) and for
+extrusions (`faces_on_state`) alike, and the trace says so. The import then
+looks for a closer definition as before mitcad#4841. A kernel that does not
+give the widest edge holds nothing against the result. Test:
+`geometric::tests::faces_close_only_without_a_widened_edge`.
+
+What makes the end go wrong: on the file's own body before the item, the
+geometry kernel's rounding builds the file's result (OCCT lab, dev's port
+chain: 169 faces, the volume within 3.4e-10, every edge within 1e-4 mm).
+On the replay's body it leaves the widened edge, whatever order the edges
+are given in, with or without the contour stops at turns, and at any of
+the body's tolerances from 1e-7 to 1e-4. One edge of the four alone is
+enough. At that end, the two bodies' vertices agree to 1e-15 mm and their
+edges and curve types are the same. The rim rounding's cylinder differs
+only in its frame: the replay's (the kernel's own frame for a rounding
+between two planes) has its seam on the face's contact with the top, the
+file's is turned 45 degrees. A synthetic pocket with either frame builds
+right, so the frame alone does not explain it. The OCCT lab cases
+`4837-lid-end-rounding` and `4837-lid-replay-end-rounding` hold both
+bodies.
+
+## The checker on whole thread faces, and the final bodies of a board (0.90.0, mitcad#4837)
+
+Three parts of `f3d.corpus_designs` ran past their timeouts in 0.90.0's
+release check. Each design of those parts was imported with 0.89.0's and
+0.90.0-rc2's packaged command line, one after the other on the same
+machine. Most took as long as before, or less. These were slower:
+
+| design | 0.89.0 | 0.90.0-rc2 | where |
+|---|---|---|---|
+| a box of twelve modelled threads | 69 s | 106 s | each thread 1-2 s → 3.5-9 s; the rounding after them 17 → 42 s |
+| a frame whose suppressed rounding has a tangency weight | 31 s | 101 s | that rounding fails (mitcad#4862's weighted conic) and is retried for 60 s |
+| a drum of patterned tapped holes | 30 s of replay | 138 s of replay | a pattern's copies 0.17-0.40 mm off, tried by all 18 definitions (86 s; see mitcad#5075 below) |
+| a board of a hundred small parts | 34 s | 50 s | its final bodies of the file's measures measured, 14 s |
+
+**The whole thread faces.** A sampling profile (gdb, the release build)
+of the box shows where the time went: in OCCT's checker
+(`BRepCheck_Analyzer`), in the test whether a face's outline crosses
+itself (`BRepCheck_Wire::SelfIntersect`). On a thread's face over all
+its turns that test intersects the face's long curves with each other.
+Only 4 of the 126 samples of the roundings were in the kernel's fillet,
+and 73 were in that checker. The checker ran on the whole faces again
+and again:
+
+- in the thread, once as `detail::join_surface_pieces` joined them and
+  once more in the thread's final check. The join works on a copy of
+  the body, so none of its faces were the body's any more, and the final
+  check took the whole body. The thread now checks its pieces, a turn
+  each, before they are joined. The join checks the faces it joins. After
+  the join only the shell's closure is checked
+  (`detail::require_closed_near`): 0.02 s instead of 2-4 s a thread;
+- in each rounding after the threads, which checked its whole result
+  (`name_result`). Where the body was found valid, a rounding now checks
+  only the faces it changed, as a boolean does
+  (`detail::is_valid_where_changed`). A thread's result is marked as
+  found valid where its body was, as a local boolean's is. So the
+  booleans and roundings after a thread no longer check the faces it
+  left alone.
+
+**The board's final bodies.** Since mitcad#4936, a final body of the
+file's measures is measured by its points too, for at most 2 s. A board
+of 107 such bodies spent 14 s on them in a release build and 29 s in a
+debug one. Now they are measured for 10 s in all; the rest stay
+unmeasured. The rows that ask for every stored body measured
+(`surface deviation:`) have at most four bodies.
+
+**Not fixed here.** The weighted conic of a suppressed rounding that
+fails (mitcad#5074), and the pattern whose copies the face check now
+refuses (mitcad#5075).
+
+## A pattern whose copies the file turns otherwise (mitcad#5075)
+
+A drum's rectangular pattern of a counterbored hole, its drill dent and
+the circular pattern of the two (8 elements over 26.25°) took 1.7 s in
+0.89.0 and fell back after 86 to 152 s in 0.90.0-rc2. The cause is in
+the file: its copies of the circular pattern's elements turn 26.30° over
+the eight (3.7571° apart), its original row 26.25° (3.75°), as if the
+copies took the angle rounded to 0.1°. The original hole, the circular
+pattern and the copies of element 0 lie on the file's faces; element j
+of every copy lies 0.058 × j mm off them (0.17, 0.29 and 0.40 mm at
+elements 3, 5 and 7). No MitCad pattern copies one element otherwise
+than the original: the same definition on the file's own state before
+the item puts element 3's copies 0.171 mm off. 0.89.0 took the result
+by its volume (the change 0.0000 mm³ off); since mitcad#4830 its faces
+refuse it, as they should.
+
+The time went after that refusal. The try from the item's own start (the
+state before the copies', each copy an operation of its own) gave up
+after 7 s, all 18 definitions tried. The item was then tried from the
+state right before its last operation, which holds every copy but the
+last: each definition made all its copies again over the file's ones,
+a body of 323 faces, 14 to 53 s each, 140 s in all, and the item fell
+back as before.
+
+Now a result that changed the bodies as the file's operations did
+together, by volume, and was refused by its faces alone shows those
+operations to be the item's own (`own_operations_shown`, set by the
+change check, `faces_refused`). Such an item is not tried from the
+state right before its last operation: it goes on from its own start,
+as an item whose inputs are not decoded does (mitcad#658), to the retry
+on the exact state where its bodies carried an approximation, then to
+its recorded deviation and its fallback. A try cut short by its time or
+stopped shows nothing, and the item goes on as before. The face check is
+as it was.
+
+The pattern still falls back: its copies are not the file's. Whether
+the import should repeat the rounded angle is the owner's call
+(mitcad#5079).
+
+## A chamfer's error builds the other corner types only where they differ (mitcad#4875)
+
+The chamfer above (mitcad#4841) spent its 0.89 time in three rounds of
+about 9 s: the chamfer at its size, past the narrow faces and on the end
+planes, then the same whole chamfer twice more, with the other two corner
+types, only for the error's words (`the corner type … builds it`). Its
+try past the narrow faces with each edge at a corner apart had left the
+body open, which sets the "why at a corner" text, and that text starts
+the corner-type tries.
+
+A corner type shapes only a vertex where bevelled edges of two contours
+or more meet, three edges or more in all (`corner_vertices`); `bevel()`
+is the only step that reads it. So each bevel now notes whether it met
+such a vertex (`t_corner_shaped`, whatever the corner type), and where no
+bevel of the failing chamfer did, the other corner types would retrace
+the same steps to the same failure: they are no longer built, and such a
+chamfer fails in one round. Two more cases build none: an error that
+gives way to the selection without its tangent chains
+(`with_own_chains`' first build, `t_error_gives_way`; there the words
+were built twice, once for an error nobody reads), and one that gives way
+to the bevel folded out of the body. Where a bevel meets such a vertex
+(the three bevelled edges of `geometry.chamfer_narrow_face`'s `corner
+types`), the two extra rounds still run: they buy `the corner type chamfer
+or miter builds it`. The trace says which: `for the words, the other
+corner types: not built, …`, or each one built with its seconds.
+
+Which change lets the at-corner try reach the bevel (by the code; the
+0.86 and 0.89 releases have no per-try trace): the at-corner try in 0.86
+filled nothing or built nothing, without an error. The spaces past the
+rims a chain ends on where a face ends in a point, and the second try
+with those spaces only as long as their end faces leave the contact lines
+(`fill_overflow`'s pointed ends and short ends, first in 0.87, mitcad#4124),
+give the at-corner try material to fill that 0.86 did not have. The
+regions tried against the body near them (mitcad#4396, 0.89) test the
+same spaces against a part of the body, which changes what is filled only
+where a boolean with the whole body failed and one with the part does not.
+`MITCAD_DRESSUP_TRACE` on that definition with today's kernel says which
+try it is: a `short ends` try in its line points to the first.
+
+## The drum's pattern between checks (mitcad#5101)
+
+The drum's pattern above (mitcad#5075) fell back after 68 s in two
+bundle checks and came in parametric in two others, and it took 107 s of
+the wall clock in a later one. With `MITCAD_IMPORT_TRACE_DIFF` (the
+faces a result and the file's state differ in, also where the volumes
+take the result) the cause is the same in every check. The state before
+the item is exact. Its read definition evaluates at once, and its new
+faces lie 0.173 and 0.289 mm off the file's, at the copies' elements 3
+and 5. The copies are placed at the file's angle of 26.30°, not at the
+inner pattern's 26.25°. The face check (mitcad#4830) refuses that, and
+no time share decides it: the item falls back in every check whose
+branches hold mitcad#4959. The 68 to 107 s were its definitions, each made again
+from the state right before its last operation, 24 to 35 s each.
+mitcad#5075 no longer tries that route for such an item, so it falls
+back in about 7 s.
+
+The item can become parametric only by the rule of mitcad#5079 (the
+inner angle rounded to 0.1° for the copies), which needs the owner's
+decision. A design row may not allow a fallback (the lab queue in
+`docs/development.md`), so the design stays out of `f3d.corpus_designs`
+until #51 is parametric and its patterns #20 and #32 are back within its
+check time (mitcad#5000).
+
+## Tries past the narrow faces that cannot find anything, a probe's steps, a failed group (mitcad#4855)
+
+Three CLI tests of a chamfer's import and of two reported designs keep
+each step's time in `steps.log` (`tools/cli/slow-steps.cmake`). Their logs
+in the bundle checks named the steps that took the time:
+
+- **Tries past the narrow faces.** In one imported design, 116 searches
+  past the narrow faces ran, and 110 of them found nothing to fill (187 s).
+  A rounding of the nut design spent 37 s of its 47 s in four such
+  searches, all empty. The tries run with and without walls, each edge
+  at a corner apart or not. The try with walls looks for the same spaces
+  past the far edges as the try without walls, plus the walls rising
+  past them. So it took the earlier try's search again and its own.
+  `fill_overflow` now reports what it found (`OverflowFound`): whether a
+  face counted (narrow, or ending on a rim a chain ends on), whether one
+  counted as narrow, whether the spaces past the far edges gave anything,
+  and whether any region was found at all. `over_narrow_faces` uses this
+  in three ways:
+  - Where no face counted for one grouping (each edge at a corner apart
+    or not), it leaves out that grouping's other tries.
+  - Where a try without walls found no space past the far edges, the try
+    with walls (the same otherwise) looks for walls only
+    (`past_known_empty`).
+  - Where no face counted as narrow either, it leaves that try out too:
+    walls are looked for past narrow faces only.
+
+  Each of these is the result the try would have had. The trace says why
+  a try found nothing: `nothing to fill (no face beside the edges counts
+  as narrow)`, `(no space past the far edges, no wall)`, or `(the body
+  filled is not one valid solid with the edges whole)`. A try left out
+  says `left out: …`. The searches that remain are the next step where
+  the logs still show them.
+- **A group of a pattern's rounding built alone.** Groups of one kind are
+  first tried one of each kind alone at the exact size (mitcad#3375), only
+  to tell whether they build so. One such try took 22 s, 2 s of it in the
+  kernel's roundings, before all the groups were built together with the
+  same steps. That probe now leaves out two steps that never fail and
+  only reshape the built rounding, which the probe throws away: ending it
+  where it ran past a chain's end (`ended_where_run_past`), and carrying
+  it on past an end (`carried_on_past_ends`). Whether the probe builds is
+  the same as before. Its result is never used. `MITCAD_DRESSUP_TRIES`
+  times both steps and the rolled-past check (`rounding rolled past a
+  narrow face`, `rounding ended where it ran past a chain's end`,
+  `rounding carried on past a chain's end`) wherever they run.
+- **A group that failed with all the groups together.** Where all the
+  groups at their exact size fail, and the error names the edges of one
+  group, that group fails alone at its exact size too: the kernel rounds
+  the groups apart. This is the same reasoning the probe uses. The group
+  is now built first, on the input, its try at its exact size not made
+  again, as after a failed probe. Built after the others, it was tried at
+  its exact size once more on their body: 10 s of a rounding's 27 s. The
+  kernel took 5 s over the group's other contour before failing at the
+  named one, and did so twice, in the sets' order and in the body's. The
+  kernel computes every contour even after one has failed, which is why
+  the failing try costs as much as the contours that build.
+
+Whether these bring the three tests back to their earlier times shows in
+the next bundle check's `steps.log`. The tests' expectations are unchanged.

@@ -347,8 +347,16 @@ fn plan_references(
             reference_cache: Some(cache.clone()),
             // (The items of the design opened only, mitcad#379.)
             accept_deviations: None,
+            // (The design opened's timeline only, mitcad#4951.)
+            last_item: None,
             // Its items' traces name it (mitcad#2635).
             document_name: entry.name.clone(),
+            // Its final bodies by their volumes only (mitcad#4857): the
+            // design's import takes from a document's report its counts,
+            // its bodies paired with the file's and which match by volume,
+            // never the deviations of their surfaces, whose sampling took
+            // up to a minute a document.
+            no_compare: true,
             ..options.clone()
         };
         planned.push(Planned::Import(Box::new(ToImport {

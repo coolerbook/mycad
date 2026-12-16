@@ -91,11 +91,11 @@ pub(super) trait DispatchOps<K: Kernel> {
     /// The families of commands besides the document's own (`Command`,
     /// which takes every other name, so that its error lists its commands
     /// for an unknown one). A new family is one row here.
-    fn command_families() -> [CommandFamily<K>; 64];
+    fn command_families() -> [CommandFamily<K>; 66];
 }
 
 impl<K: Kernel> DispatchOps<K> for Document<K> {
-    fn command_families() -> [CommandFamily<K>; 64] {
+    fn command_families() -> [CommandFamily<K>; 66] {
         [
             // Gears: the motion link of a mesh (mitcad#472, `gears.rs`),
             // run as the `add_motion_link` worked out from the gears. It has
@@ -666,6 +666,24 @@ impl<K: Kernel> DispatchOps<K> for Document<K> {
                 prefix: None,
                 run: |doc: &mut Self, value: Value| -> Result<Value, ApiError> {
                     super::sketch_places::run(doc, parse(value, "command")?)
+                },
+            },
+            // Move to User Parameters of any model parameter (mitcad#4788,
+            // `parameter_moves.rs`).
+            CommandFamily {
+                names: super::parameter_moves::ParameterMoveCommand::NAMES,
+                prefix: None,
+                run: |doc: &mut Self, value: Value| -> Result<Value, ApiError> {
+                    super::parameter_moves::run(doc, parse(value, "command")?)
+                },
+            },
+            // A project's design policy in an open design (mitcad#4973,
+            // `project_policy.rs`).
+            CommandFamily {
+                names: super::project_policy::ProjectPolicyCommand::NAMES,
+                prefix: None,
+                run: |doc: &mut Self, value: Value| -> Result<Value, ApiError> {
+                    super::project_policy::run(doc, parse(value, "command")?)
                 },
             },
         ]

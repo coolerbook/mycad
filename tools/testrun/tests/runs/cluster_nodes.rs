@@ -82,11 +82,15 @@ fn scratch(test: &str) -> PathBuf {
 /// The build tree: each test sleeps a second.
 fn build_tree(root: &Path, cmake: &str) {
     let cmake = bracket(Path::new(cmake));
-    let mut tests = String::new();
+    // The first leaves a folder in its temporary folder, as a test whose
+    // Qt temporary folder is not removed (mitcad#4615).
+    let mut tests = String::from(
+        "add_test([==[fake.1]==] sh -c [==[mkdir \"$TMPDIR/Mitcad-left\" && echo x > \"$TMPDIR/Mitcad-left/file\" && sleep 1]==])\n",
+    );
     let mut add = |name: &str| {
         tests.push_str(&format!("add_test([==[{name}]==] {cmake} -E sleep 1)\n"));
     };
-    for i in 1..=6 {
+    for i in 2..=6 {
         add(&format!("fake.{i}"));
     }
     add("fake.setup");
@@ -104,7 +108,8 @@ fn build_tree(root: &Path, cmake: &str) {
 }
 
 /// A fake `ssh` in `bin`: the options and the address dropped, the
-/// command after `--` run here. With `FAKE_SSH_LOSES` (an address) and
+/// command after `--` run here, with the nodes' temporary folder
+/// `node-tmp` beside `bin` (a node's `/tmp`). With `FAKE_SSH_LOSES` (an address) and
 /// `FAKE_SSH_LOSES_MARK` (a file) set, the first ssh to that address (the
 /// start's probe) runs and leaves the mark; every later one ends at once as
 /// a lost connection does (exit 255, ssh's words), without an answer.
@@ -124,6 +129,9 @@ fn fake_ssh(bin: &Path) {
          \x20 fi\n\
          \x20 : > \"$FAKE_SSH_LOSES_MARK\"\n\
          fi\n\
+         TMPDIR=\"${0%/bin/ssh}/node-tmp\"\n\
+         export TMPDIR\n\
+         mkdir -p \"$TMPDIR\"\n\
          exec sh -c \"$*\"\n",
     )
     .unwrap();
@@ -209,9 +217,13 @@ fn run(
         root.join("bin").display(),
         std::env::var("PATH").unwrap_or_default()
     );
+    // The machine of the run's temporary folder (its `/tmp`).
+    let here_tmp = root.join("here-tmp");
+    fs::create_dir_all(&here_tmp).unwrap();
     let mut command = Command::new(env!("CARGO_BIN_EXE_mitcad-testrun"));
     command
         .current_dir(root)
+        .env("TMPDIR", &here_tmp)
         .arg("--build")
         .arg(root.join("build"))
         .arg("--out")
@@ -283,6 +295,40 @@ fn run(
     (status.and_then(|s| s.code()), said, report, rows)
 }
 
+/// The entries a temporary folder holds, but the sweep's stamp (whose
+/// name starts with a point).
+fn leftovers(tmp: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(tmp)
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .filter(|name| !name.starts_with('.'))
+                .collect()
+        })
+        .unwrap_or_default();
+    names.sort();
+    names
+}
+
+/// The files a run of tests leaves in the build tree's
+/// `Testing/Temporary` (mitcad#5011): its cost data, its checkpoint and its
+/// list of failed tests. The runner's listing of the tests (`--show-only`)
+/// writes only `LastTest.log` there, once a run.
+fn ctest_files(root: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(root.join("build/Testing/Temporary"))
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .filter(|name| name.starts_with("CTest") || name.starts_with("LastTestsFailed"))
+                .collect()
+        })
+        .unwrap_or_default();
+    names.sort();
+    names
+}
+
 /// The tests that ran on each host.
 fn by_host(rows: &Rows) -> BTreeMap<String, Vec<String>> {
     let mut hosts: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -332,6 +378,19 @@ fn the_nodes_first_this_machine_for_what_stays_and_when_they_are_full() {
         assert_eq!(ui, 2, "{node}: {hosts:?}");
         assert!(report.contains(&format!("  {node}: ")), "{report}");
     }
+    // mitcad#4615: each test had a temporary folder of its own, gone with
+    // what it left there (fake.1's Mitcad-left), on the nodes and here.
+    for tmp in ["node-tmp", "here-tmp"] {
+        assert_eq!(
+            leftovers(&root.join(tmp)),
+            Vec::<String>::new(),
+            "{tmp}: {said}"
+        );
+    }
+    // mitcad#5011: no test's ctest wrote its cost data or checkpoint in the
+    // build tree (on the nodes a shared file system); each wrote them in
+    // its own temporary folder, gone with it (above).
+    assert_eq!(ctest_files(&root), Vec::<String>::new(), "{said}");
 
     // Both nodes' processors full: no node admits a test, all run here.
     *json.lock().unwrap() = reading(100.0);
@@ -347,6 +406,7 @@ fn the_nodes_first_this_machine_for_what_stays_and_when_they_are_full() {
         "{rows:?}\n{said}"
     );
     assert!(report.contains("  node-a: 0 tests"), "{report}");
+    assert_eq!(ctest_files(&root), Vec::<String>::new(), "{said}");
 
     // The old order, by the variable.
     *json.lock().unwrap() = reading(5.0);

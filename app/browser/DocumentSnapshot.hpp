@@ -80,6 +80,10 @@ struct DocumentSnapshot {
     // How many of a sketch's linked projections Project Again repairs
     // (mitcad#1303: the timeline's `project_again`); 0: not offered.
     int projectAgain = 0;
+    // How many earlier sketches a sketch projects, linked (mitcad#4678:
+    // the timeline's `sketch_projections`); 0: Project Sketch Again is
+    // not offered.
+    int sketchProjections = 0;
     // A Reference Faces' or Reference Edges' link to its sources
     // (mitcad#3200: the timeline's `source_link`): "linked" or "detached";
     // empty for another feature.
@@ -213,6 +217,10 @@ struct DocumentSnapshot {
     // Inserted from a library (its record, mitcad#64): it may have options
     // of its own (Edit Options…, mitcad#810).
     bool library = false;
+    // It has options to change, which its Edit Options card shows as
+    // fields (mitcad#2865, the `components` query's `has_options`): the
+    // gear on its Browser row.
+    bool hasOptions = false;
     // A linked design shown by its envelope (mitcad#1271): its detail size
     // in mm; 0 when shown in full.
     double envelope = 0;
@@ -444,6 +452,11 @@ struct DocumentSnapshot {
   // (mitcad#4578): the timeline shows each as one cell standing for what
   // it made (its joint, `adds`, `hardware`), with its list of them.
   QJsonArray buildMounts;
+  // The design's own purchased items (mitcad#5005): the `purchased_items`
+  // query's items (designation, quantity and length as written, supplier,
+  // part number, product page, `value` and `error`), in the order added;
+  // the Browser's Purchased Items folder.
+  QJsonArray purchasedItems;
   // Their linked points and holes (mitcad#4374): the feature's uid, the
   // mounted component's.
   QHash<QString, QString> staleMountFeatures;
@@ -488,6 +501,11 @@ struct DocumentSnapshot {
   static bool unselectableHas(const Selection& unselectable, const QString& owner, const QString& occurrence);
   // Whether the occurrence (a path, not the root) is one left out whole.
   static bool unselectableOccurrence(const Selection& unselectable, const QString& occurrence);
+  // Whether anything the occurrence (a path, not the root) places is left
+  // out by an entry (mitcad#5140): its own entry, a body's or a sketch's in
+  // it, or any entry of an occurrence inside it. A component's Selectable
+  // is checked only while this is false.
+  static bool unselectableInside(const Selection& unselectable, const QString& occurrence);
   // The Browser's marker slots before every Classic eye (mitcad#3243,
   // mitcad#3244, mitcad#3604): 0 while nothing is isolated or unselectable,
   // 1 while anything is, 2 while an item of the isolation (a body in its

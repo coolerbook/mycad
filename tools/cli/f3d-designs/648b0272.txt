@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: MIT
+# A bar with round notches in its side and a hook-shaped end (14 items,
+# mitcad#4585, the twenty-sixth link of the fillet and chamfer fallback
+# chain): its top and bottom outlines chamfered (1.9), the notches' corner
+# edges rounded with 2 (#3), then the chamfer's foot rounded with 2 (#4,
+# 50 edges). At each notch corner the side's chain and the notch's chain
+# meet where the chamfer's mitre meets the corner's cylinder; the radius
+# is the cylinder's, so both chains' pieces there are one ball resting on
+# it. The kernel's corner of the two chains threw and Fillet2 fell back;
+# port patch 4585 keeps the one chain's piece on the ball and closes the
+# corner with a patch up to the mitre. Every item parametric; Fillet3's
+# (#5) edges found against the history state, as before.
+# Final body against the stored one (mitcad#4794, the checks of
+# 14.12.2026): 148 faces against 140, up to 0.18 mm off. The roundings #3,
+# #5 and #11 matched their states only within 1.9e-5, 1.4e-4 and 1.1e-4 by
+# volume and were taken (mitcad#4830); their corners are splines where the
+# file has spheres (mitcad#4834). The notch corners of #4 are the file's
+# since mitcad#4932: the side chain's ball rolls on past the resting ball
+# to the mitre, cut by the notch chain's torus run on (OCCT alone on the
+# file's state before #4: within 0.0003 mm of its state after #4). The
+# deviation left is at the bar's end, where #4's notch chain ends at the
+# top and end faces (mitcad#5010). The later roundings' corners are fitted
+# as spheres within 1e-5 about a neighbour's axis, but the converted body
+# did not check valid and they kept their splines: the vertices kept the
+# kernel's tolerance where the new curves may end up to that far from
+# them, and now cover it (mitcad#4927).
+# Out of the test for 0.90.0 (owner 15.12.2026): Fillet4 (#6) fell back on
+# main; it returns with mitcad#5010.
+face difference: 8
+surface deviation: 0.18
+parametric: #0,#1,#2,#3,#4,#5,#6,#7,#8,#9,#10,#11,#12,#13
+inferred: #5
+volume tolerance: 1e-4
+out of the test: item #6 falls back until mitcad#5010

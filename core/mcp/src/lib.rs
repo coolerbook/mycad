@@ -43,6 +43,10 @@ pub use ui_guide::UI_GUIDE_URI;
 // Scene-aware navigation (mitcad#3224): the camera resource.
 mod camera;
 pub use camera::CAMERA_URI;
+// The working context for controllers (mitcad#4989): the toolbar tab and
+// the sketch editing of the design the connection uses.
+mod ui_context;
+pub use ui_context::UI_CONTEXT_URI;
 
 // Commands' JSON Schemas on demand through model_reference, with the
 // server's restrictions (mitcad#1897).
@@ -105,11 +109,14 @@ pub const IMAGE_INLINE_BYTES: u64 = catalog::SCREENSHOT_INLINE_BYTES;
 /// Resource containing the model's command and query reference.
 pub const COMMANDS_URI: &str = "mitcad://reference/commands";
 
-/// The reference is one text kept in two files, each under the repository's
-/// size limit for a file (`commands.md` and the sections it moved to
-/// `commands-2.md`).
+/// The reference is one text kept in three files, each under the
+/// repository's size limit for a file (`commands.md` and the sections it
+/// moved to `commands-2.md` and `commands-3.md`, mitcad#4940). The moved
+/// sections of `commands-3.md` come before those of `commands-2.md`, as
+/// they did while they were in `commands.md`.
 const COMMANDS_REFERENCE: &str = concat!(
     include_str!("../../model-api/src/commands.md"),
+    include_str!("../../model-api/src/commands-3.md"),
     include_str!("../../model-api/src/commands-2.md")
 );
 
@@ -258,6 +265,9 @@ struct Session<B> {
     /// The view's camera as the application last gave it (live profile,
     /// mitcad#3224): the `mitcad://camera` resource.
     camera: Option<Value>,
+    /// The working context as the application last gave it (live profile,
+    /// mitcad#4989): the `mitcad://ui-context` resource.
+    ui_context: Option<Value>,
 }
 
 impl<B: Backend> Session<B> {
@@ -277,6 +287,7 @@ impl<B: Backend> Session<B> {
             comments: None,
             guide_step: None,
             camera: None,
+            ui_context: None,
         }
     }
 
@@ -430,6 +441,7 @@ impl<B: Backend> Session<B> {
                             resources.push(comments::resource());
                             resources.push(ui_guide::resource());
                             resources.push(camera::resource());
+                            resources.push(ui_context::resource());
                         }
                         // The guides mirrored (mitcad#1508).
                         resources.extend(guide::resources());
@@ -447,6 +459,7 @@ impl<B: Backend> Session<B> {
                             && uri != COMMENTS_URI
                             && uri != UI_GUIDE_URI
                             && uri != CAMERA_URI
+                            && uri != UI_CONTEXT_URI
                             && guide::read(uri).is_none()
                         {
                             return Dispatch::response(error(
@@ -457,8 +470,8 @@ impl<B: Backend> Session<B> {
                         }
                         // The reference and the guides never change while
                         // connected; the comments (mitcad#1119), the guide
-                        // step (mitcad#2012) and the camera (mitcad#3224)
-                        // notify.
+                        // step (mitcad#2012), the camera (mitcad#3224) and
+                        // the working context (mitcad#4989) notify.
                         if method == "resources/subscribe" {
                             self.subscriptions.insert(uri.to_owned());
                         } else {
@@ -497,6 +510,10 @@ impl<B: Backend> Session<B> {
                         if live && uri == CAMERA_URI {
                             let state = self.camera.clone().unwrap_or_else(camera::idle);
                             return Dispatch::response(success(id, camera::contents(&state)));
+                        }
+                        if live && uri == UI_CONTEXT_URI {
+                            let state = self.ui_context.clone().unwrap_or_else(ui_context::idle);
+                            return Dispatch::response(success(id, ui_context::contents(&state)));
                         }
                         if let Some(contents) = guide::read(uri) {
                             return Dispatch::response(success(id, contents));
@@ -812,6 +829,22 @@ impl LiveSession {
         session.camera = Some(state);
         (session.phase == Phase::Ready && session.subscriptions.contains(CAMERA_URI))
             .then(|| comments::updated(CAMERA_URI))
+    }
+
+    /// The working context (mitcad#4989): what `resources/read` of
+    /// `mitcad://ui-context` returns from now on, the context of the design
+    /// the connection uses (its idle context without a design). When it
+    /// differs from the last one and the client subscribed to the resource,
+    /// the `notifications/resources/updated` message to send it; the same
+    /// context again sends nothing.
+    pub fn set_ui_context(&mut self, state: Value) -> Option<Value> {
+        let session = &mut self.session;
+        if session.ui_context.as_ref() == Some(&state) {
+            return None;
+        }
+        session.ui_context = Some(state);
+        (session.phase == Phase::Ready && session.subscriptions.contains(UI_CONTEXT_URI))
+            .then(|| comments::updated(UI_CONTEXT_URI))
     }
 
     /// The user's preference Preferences › AI Assistants › Agents may resolve
@@ -1279,3 +1312,5 @@ mod print_import_tests;
 mod reference_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod ui_context_tests;

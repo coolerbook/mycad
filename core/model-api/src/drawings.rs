@@ -179,6 +179,31 @@ pub(super) struct EditDrawingCommand {
     /// 1 mm.
     #[serde(default, deserialize_with = "present")]
     extension_gap: Option<Option<f64>>,
+    /// Its Paper Units (mitcad#4580): the length unit its Drawing
+    /// settings' paper lengths are shown in; `null` (or "") follows the
+    /// shown sheet's Units.
+    #[serde(default, deserialize_with = "present")]
+    paper_units: Option<Option<String>>,
+    /// Its Line Widths (mitcad#4683): `iso_128`, `asme_y14_2` or
+    /// `custom`.
+    #[serde(default)]
+    line_widths: Option<mitcad_model::drawing::def::LineWidthSet>,
+    /// Its Custom Thin, Thick and Extra Thick Line Width, paper mm, 0.05 to
+    /// 2; `null`: ISO 128's (0.18, 0.35, 0.7 mm).
+    #[serde(default, deserialize_with = "present")]
+    thin_width: Option<Option<f64>>,
+    #[serde(default, deserialize_with = "present")]
+    thick_width: Option<Option<f64>>,
+    #[serde(default, deserialize_with = "present")]
+    extra_thick_width: Option<Option<f64>>,
+    /// Its Length Display (mitcad#5022): `decimal`, `fractional_inches`
+    /// or `feet_inches`, on its inch and foot sheets.
+    #[serde(default)]
+    length_display: Option<mitcad_model::LengthDisplay>,
+    /// Its Fraction Precision (mitcad#5022): 2, 4, 8, 16, 32 or 64;
+    /// `null`: 64.
+    #[serde(default, deserialize_with = "present")]
+    fraction_precision: Option<Option<u8>>,
 }
 
 impl EditDrawingCommand {
@@ -198,6 +223,13 @@ impl EditDrawingCommand {
             || self.snap_grid.is_some()
             || self.label_height.is_some()
             || self.extension_gap.is_some()
+            || self.paper_units.is_some()
+            || self.line_widths.is_some()
+            || self.thin_width.is_some()
+            || self.thick_width.is_some()
+            || self.extra_thick_width.is_some()
+            || self.length_display.is_some()
+            || self.fraction_precision.is_some()
     }
 }
 
@@ -338,6 +370,16 @@ pub(super) struct AddViewCommand {
     /// out when left out or false (the application's Alt).
     #[serde(default)]
     on_grid: bool,
+    /// Inherit Break (mitcad#4712): a projected view beside, above or
+    /// below its parent takes the parent's breaks across the axis both
+    /// share; on when left out. Refused for another view.
+    #[serde(default)]
+    inherit_breaks: Option<bool>,
+    /// Its threads drawn by convention (mitcad#4690: Show Thread
+    /// Symbols); left out, off for a view that is isometric or shaded,
+    /// on for the others.
+    #[serde(default)]
+    thread_symbols: Option<bool>,
 }
 
 /// The 3D view's camera as Current View takes it (mitcad#3661): toward the
@@ -581,6 +623,10 @@ pub(super) struct EditViewCommand {
     /// A Flat Pattern view's bend notes on or off (mitcad#2280).
     #[serde(default)]
     bend_notes: Option<bool>,
+    /// A Flat Pattern view's Flip (mitcad#4696): seen from the other side
+    /// of the body's Seen From, or following it again.
+    #[serde(default)]
+    flipped: Option<bool>,
     /// Hidden on the sheet, or shown again (mitcad#2620).
     #[serde(default)]
     hidden: Option<bool>,
@@ -596,6 +642,36 @@ pub(super) struct EditViewCommand {
     /// coordinates (Current View, mitcad#3661).
     #[serde(default)]
     camera: Option<Camera>,
+    /// Inherit Break on or off (mitcad#4712), of a projected view in line
+    /// with its parent. On, its own breaks across the shared axis give way
+    /// to the parent's; off, the parent's it took stay as its own, so that
+    /// it looks as it did until they are edited or removed.
+    #[serde(default)]
+    inherit_breaks: Option<bool>,
+    /// One of its own breaks edited in place (mitcad#4712).
+    #[serde(default)]
+    edit_break: Option<BreakEdit>,
+    /// Its threads drawn by convention, or as their edges show them
+    /// (mitcad#4690: Thread Symbols); its own only.
+    #[serde(default)]
+    thread_symbols: Option<bool>,
+}
+
+/// One of a view's own breaks edited in place by its index among them
+/// (mitcad#4712): where its band starts and ends, view millimetres along
+/// its direction (the model's millimetres from the component's origin as
+/// the view sees it, which a view in line with it shares), and its gap,
+/// paper millimetres; what is left out stays.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct BreakEdit {
+    index: usize,
+    #[serde(default)]
+    from: Option<f64>,
+    #[serde(default)]
+    to: Option<f64>,
+    #[serde(default)]
+    gap: Option<f64>,
 }
 
 named_enum! {
@@ -815,6 +891,9 @@ pub(super) struct Shown {
     /// (mitcad#2280, [`Subject::FlatPattern`]): what the view projects,
     /// and what its picks, holes and lines are of.
     pub(super) flat: bool,
+    /// Its Flat Pattern seen from the other side of the body's Seen From
+    /// (mitcad#4696, the view's Flip); only with `flat`.
+    pub(super) flipped: bool,
 }
 
 /// A body placed under a drawing's component.
@@ -845,6 +924,9 @@ pub(super) struct Evaluated {
     /// (`the body F9.b0 is gone`, mitcad#1293): the view's warnings, and
     /// the sheet's.
     pub(super) missing: BTreeMap<u32, Vec<String>>,
+    /// The views that see a thread their symbols draw (mitcad#4690), the
+    /// ones whose Thread Symbols setting changes what they draw.
+    pub(super) threaded: BTreeSet<u32>,
 }
 
 /// A sheet drawn.
@@ -863,6 +945,9 @@ pub(super) struct SheetDrawn {
     /// (mitcad#3466): their anchors on the sheet, the line's start's
     /// first.
     pub(super) letters: BTreeMap<u32, [P2; 2]>,
+    /// Each detail view's letter beside its circle on its parent
+    /// (mitcad#4635): its anchor on the sheet.
+    pub(super) detail_letters: BTreeMap<u32, P2>,
     /// Each section view's line on its parent as a drag edits it
     /// (mitcad#3954): its cut's corners and its arrows' ends on the sheet.
     pub(super) handles: BTreeMap<u32, compose::SectionHandles>,
@@ -881,8 +966,18 @@ pub(super) enum ScaleInput {
     Given(f64),
 }
 
-/// A scale in a command: `"1:2"`, `"2:1"` or a number; `"parent"` or null
-/// for the parent's; `"fit"` for one that fits the sheet.
+/// The architectural notation of a scale a command gives as one
+/// (mitcad#5022), as the drawing writes it: `5/8" = 1'-0"`.
+pub(super) fn scale_notation_of(value: &Value) -> Option<String> {
+    value
+        .as_str()
+        .and_then(mitcad_model_drawing::parse_architectural_scale)
+        .map(|(_, text)| text)
+}
+
+/// A scale in a command: `"1:2"`, `"2:1"`, an architectural scale
+/// (`"3/4\" = 1'"`, mitcad#5022) or a number; `"parent"` or null for the
+/// parent's; `"fit"` for one that fits the sheet.
 pub(super) fn scale_value(value: &Value) -> Result<ScaleInput, ApiError> {
     let scale = match value {
         Value::Null => return Ok(ScaleInput::Parent),
@@ -895,7 +990,8 @@ pub(super) fn scale_value(value: &Value) -> Result<ScaleInput, ApiError> {
     match scale {
         Some(s) if s.is_finite() && s > 0.0 => Ok(ScaleInput::Given(s)),
         _ => Err(ApiError(format!(
-            "a scale is \"1:2\", \"2:1\", a positive number, \"parent\" or \"fit\", not {value}"
+            "a scale is \"1:2\", \"2:1\", an architectural scale such as 3/4\" = 1', a positive \
+             number, \"parent\" or \"fit\", not {value}"
         ))),
     }
 }
@@ -1000,8 +1096,18 @@ fn trace_strokes(view: u32, stage: &str, edges: &[mitcad_model::drawing::ViewEdg
             .iter()
             .map(|p| format!("{:.4},{:.4}", p[0], p[1]))
             .collect();
+        // The curve's kind (mitcad#4653): a thread's convention takes a
+        // straight line by its ends' radii, a curve by how it runs. Last on
+        // the line, so readers of the fields before it are unchanged.
+        let curve = match &edge.curve {
+            ViewCurve::Line(..) => "line",
+            ViewCurve::Arc { .. } => "arc",
+            ViewCurve::Polyline(_) => "polyline",
+            ViewCurve::Spline(_) => "spline",
+        };
         eprintln!(
-            "drawing-trace: stroke {stage} view={view} seen={} kind={:?} source={} points={}",
+            "drawing-trace: stroke {stage} view={view} seen={} kind={:?} source={} \
+             points={} curve={curve}",
             u8::from(edge.visible),
             edge.kind,
             edge.source.map_or(-1, |s| s as i64),
@@ -1319,14 +1425,17 @@ fn section_path_of(
     Ok((origin, normal, span, Some(path)))
 }
 
-/// A view's map onto its sheet from its definition alone.
+/// A view's map onto its sheet from its definition alone: with the breaks
+/// it is drawn with, its own and those it takes from its parent
+/// (mitcad#4712, [`DrawingSheet::breaks`]), so that the sheet, the print
+/// and every export close the same bands.
 pub(super) fn view_map(sheet: &DrawingSheet, view: &DrawingView) -> ViewMap {
     ViewMap {
         scale: sheet.scale(view.id),
         anchor: sheet.anchor(view.id),
         place: view.place,
-        breaks: view
-            .breaks
+        breaks: sheet
+            .breaks(view.id)
             .iter()
             .map(|b| Band {
                 axis: b.direction.axis(),
@@ -1338,21 +1447,52 @@ pub(super) fn view_map(sheet: &DrawingSheet, view: &DrawingView) -> ViewMap {
     }
 }
 
-/// A break picked on the sheet as the view's band.
-fn break_of(map: &ViewMap, input: &BreakInput) -> Result<ViewBreak, ApiError> {
+/// How near a break's sides lie to a band of its parent's to be that band
+/// (mitcad#4712), view mm.
+const SAME_BAND: f64 = 1e-6;
+
+/// Inherit Break asked of a view that cannot take its parent's breaks
+/// (mitcad#4712).
+const NO_INHERITED_BREAKS: &str = "only a projected view in line with its parent beside, above or \
+                                   below it takes its parent's breaks";
+
+/// A break of its own asked across the axis along which a view takes its
+/// parent's, together with Inherit Break on (mitcad#4712).
+const BREAKS_INHERITED: &str = "a view with Inherit Break on takes its breaks across this \
+                                direction from its parent, not breaks of its own";
+
+/// A break picked on the sheet as the view's band. Given without a gap,
+/// one whose two sides are those of a band of its parent's (`parent`, the
+/// parent's breaks as drawn) takes that band's gap (mitcad#4712), so that
+/// the two views stay the same length.
+fn break_of(
+    map: &ViewMap,
+    input: &BreakInput,
+    parent: &[ViewBreak],
+) -> Result<ViewBreak, ApiError> {
     let k = input.direction.axis();
     let a = map.view_point(input.from)[k];
     let b = map.view_point(input.to)[k];
-    let gap = input.gap.unwrap_or(mitcad_model_drawing::def::BREAK_GAP);
     if !(a.is_finite() && b.is_finite()) || (a - b).abs() < 1e-9 {
         return Err(ApiError(
             "a break runs from one place to another".to_owned(),
         ));
     }
+    let (from, to) = (a.min(b), a.max(b));
+    let gap = input.gap.unwrap_or_else(|| {
+        parent
+            .iter()
+            .find(|p| {
+                p.direction == input.direction
+                    && (p.from - from).abs() <= SAME_BAND
+                    && (p.to - to).abs() <= SAME_BAND
+            })
+            .map_or(mitcad_model_drawing::def::BREAK_GAP, |p| p.gap)
+    });
     Ok(ViewBreak {
         direction: input.direction,
-        from: a.min(b),
-        to: a.max(b),
+        from,
+        to,
         gap,
     })
 }
@@ -1484,7 +1624,7 @@ fn same_vector(a: Vec3, b: Vec3) -> bool {
 /// A view's breaks carried over a quarter turn (`quarters` of 90 degrees
 /// counter-clockwise) of its coordinates: a band along x becomes one
 /// along y and the other way, mirrored where the axis turned over.
-fn turned_breaks(breaks: &mut [ViewBreak], quarters: i64) {
+pub(crate) fn turned_breaks(breaks: &mut [ViewBreak], quarters: i64) {
     for b in breaks {
         let flip = |b: &mut ViewBreak| {
             (b.from, b.to) = (-b.to, -b.from);
@@ -1744,6 +1884,16 @@ fn aligned_place(sheet: &DrawingSheet, id: u32, k: usize) -> Option<f64> {
     let s = sheet.scale(id);
     let a_p = sheet.anchor(parent.id);
     let a_c = sheet.anchor(id);
+    // Taking its parent's breaks (mitcad#4712) at its parent's scale: its
+    // anchor where the parent draws that coordinate, so that both close
+    // the same bands from the same place and every point lies in line.
+    if sheet.inherited_break_axis(id) == Some(k)
+        && (sheet.scale(parent.id) - s).abs() <= 1e-12 * s.abs().max(1.0)
+    {
+        let mut at = a_p;
+        at[k] = a_c[k];
+        return Some(view_map(sheet, parent).at(at)[k]);
+    }
     Some(parent.place[k] - s * (a_p[k] - a_c[k]))
 }
 
@@ -2064,6 +2214,40 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                 if let Some(gap) = c.extension_gap {
                     changed.defaults.extension_gap = gap;
                 }
+                // Its Paper Units (mitcad#4580): `null` or "" follows the
+                // sheet's Units; an unknown unit is refused in words.
+                if let Some(units) = &c.paper_units {
+                    changed.defaults.paper_units = units
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|u| !u.is_empty())
+                        .map(DrawingDefaults::paper_unit)
+                        .transpose()
+                        .map_err(ApiError)?;
+                }
+                // Its Line Widths (mitcad#4683): every line of every sheet,
+                // in print and in its files, follows; one undo step.
+                if let Some(set) = c.line_widths {
+                    changed.defaults.line_widths = set;
+                }
+                if let Some(width) = c.thin_width {
+                    changed.defaults.thin_width = width;
+                }
+                if let Some(width) = c.thick_width {
+                    changed.defaults.thick_width = width;
+                }
+                if let Some(width) = c.extra_thick_width {
+                    changed.defaults.extra_thick_width = width;
+                }
+                // Its Length Display and Fraction Precision (mitcad#5022):
+                // every length on its inch and foot sheets follows; a
+                // precision not offered is refused in words when kept.
+                if let Some(display) = c.length_display {
+                    changed.defaults.length_display = display;
+                }
+                if let Some(precision) = c.fraction_precision {
+                    changed.defaults.fraction_precision = precision;
+                }
                 let label = if c.changes_defaults() {
                     format!("Edit {}", old.name)
                 } else {
@@ -2086,7 +2270,7 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                 let mut sheet = old
                     .sheets
                     .last()
-                    .cloned()
+                    .map(|s| DrawingSheet::clone(s))
                     .unwrap_or_else(|| DrawingSheet::new(""));
                 sheet.views.clear();
                 sheet.linked.clear();
@@ -2112,7 +2296,7 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                     .unwrap_or(changed.sheets.len())
                     .min(changed.sheets.len());
                 let label = format!("Add {} to {}", sheet.name, old.name);
-                changed.sheets.insert(at, sheet);
+                changed.sheets.insert(at, sheet.into());
                 self.set_drawing(old.uid, label, changed)?;
                 Ok(json!({"drawing": old.uid, "sheet": at}))
             }
@@ -2214,6 +2398,8 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                         || c.radius.is_some()
                         || c.breaks.is_some()
                         || c.add_break.is_some()
+                        || c.edit_break.is_some()
+                        || c.inherit_breaks.is_some()
                         || c.local_sections.is_some()
                         || c.add_local_section.is_some()
                         || c.local_section_depth.is_some()
@@ -2226,8 +2412,10 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                         || c.rotation.is_some()
                         || c.explode.is_some()
                         || c.bend_notes.is_some()
+                        || c.flipped.is_some()
                         || c.frame.is_some()
-                        || c.camera.is_some();
+                        || c.camera.is_some()
+                        || c.thread_symbols.is_some();
                     return drawing_linked::edit_linked_view(
                         self,
                         &old,
@@ -2268,6 +2456,8 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                     || c.radius.is_some()
                     || c.breaks.is_some()
                     || c.add_break.is_some()
+                    || c.edit_break.is_some()
+                    || c.inherit_breaks.is_some()
                     || c.local_sections.is_some()
                     || c.add_local_section.is_some()
                     || c.local_section_depth.is_some()
@@ -2278,7 +2468,8 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                     || c.retrieved_dimensions.is_some()
                     || c.model_annotations.is_some()
                     || c.explode.is_some()
-                    || c.hidden.is_some();
+                    || c.hidden.is_some()
+                    || c.thread_symbols.is_some();
                 if other {
                     return Err(ApiError(
                         "a cut sheet's part is moved and turned only (place, move, rotation)"
@@ -2478,6 +2669,7 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
             transform: p.transform,
             path: p.path.clone(),
             flat: false,
+            flipped: false,
         };
         let mut out: Vec<Shown> = Vec::new();
         let mut gone: Vec<String> = Vec::new();
@@ -2486,8 +2678,13 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
             // occurrence places it, as a chosen body's; its developed blank
             // in its place. A body whose pattern cannot be made keeps the
             // view, not drawn, with the reason in words.
+            // Flipped (mitcad#4696): seen from the other side of the body's
+            // Seen From.
             Subject::FlatPattern {
-                body, occurrence, ..
+                body,
+                occurrence,
+                flipped,
+                ..
             } => {
                 let placed = all.iter().find(|(p, _)| {
                     p.body == *body && occurrence.as_ref().is_none_or(|o| p.path == o.0)
@@ -2500,6 +2697,7 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                         transform: Transform::IDENTITY,
                         path: Vec::new(),
                         flat: false,
+                        flipped: false,
                     },
                     (None, Some(o)) if !o.is_empty() && !path_from(assembly, component, &o.0) => {
                         return Err(notice::FeatureError::new("an occurrence is gone")
@@ -2512,8 +2710,9 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                             .text());
                     }
                 };
-                self.flat_pattern_of(*body)?;
+                self.flat_pattern_of(*body, *flipped)?;
                 one.flat = true;
+                one.flipped = *flipped;
                 out.push(one);
             }
             // What the 3D view shows now: a command's `design` (mitcad#1293;
@@ -2571,6 +2770,7 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                             transform: Transform::IDENTITY,
                             path: Vec::new(),
                             flat: false,
+                            flipped: false,
                         }),
                         // Its occurrence deleted (mitcad#1293): named once.
                         Some(o) if !o.is_empty() && !path_from(assembly, component, &o.0) => {
@@ -2626,6 +2826,7 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                     // A Flat Pattern view's body is the drawing's body
                     // (mitcad#2280): its name, material and mass.
                     s.flat = false;
+                    s.flipped = false;
                     if seen.insert((s.body, s.path.clone())) {
                         out.push(s);
                     }
@@ -2719,10 +2920,29 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
         if let Some(projection) = self.drawing_cache().projection(scaled_key) {
             return Ok(projection);
         }
+        // One that failed fails again until what it shows changes
+        // (mitcad#4888: an annotation tool's every pick asked the kernel
+        // again for a projection that had failed).
+        if let Some(why) = self.drawing_cache().failed_projection(scaled_key) {
+            return Err(why);
+        }
         if cache_only() {
             return Err(NOT_CACHED.to_owned());
         }
-        let projection = Arc::new(self.project_now(shown, spec)?);
+        let projection = match self.project_now(shown, spec) {
+            Ok(projection) => Arc::new(projection),
+            Err(why) => {
+                // A cancelled one is asked again, and one that ran out of
+                // memory, which may fit later.
+                if !self.monitor().is_some_and(|m| m.is_cancelled())
+                    && !mitcad_model::kernel::KernelError::is_out_of_memory(&why)
+                {
+                    self.drawing_cache()
+                        .keep_failed_projection(scaled_key, why.clone());
+                }
+                return Err(why);
+            }
+        };
         let key = if projection.polygonal {
             scaled_key
         } else {
@@ -2801,6 +3021,7 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
             shown: Vec::new(),
             view_shown: BTreeMap::new(),
             missing: BTreeMap::new(),
+            threaded: BTreeSet::new(),
         };
         let mut ids: Vec<String> = Vec::new();
         // Threads drawn by ISO 6410 (mitcad#1112).
@@ -2930,12 +3151,31 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                 let cross = spec.section.is_some_and(|plane| plane.cross_section);
                 let folded: Vec<Shown> = shown.iter().filter(|s| !s.flat).cloned().collect();
                 let placed = super::drawing::placed_threads(&threads, &folded);
+                // The cosmetic threads it leaves out because their faces do
+                // not fit them (mitcad#4628), said below where the view
+                // still draws the lines that show it.
+                let mut misfits = Vec::new();
+                // A view with its thread symbols off (mitcad#4690) keeps
+                // the kernel's lines: a cosmetic thread's bore or shaft as
+                // its edges show it, a modelled thread's projected
+                // geometry. The threads' data stays for its annotations.
+                // Whether it sees one, on or off, tells its panel to offer
+                // the setting.
                 if !placed.is_empty() && !cross {
-                    projection = Arc::new(mitcad_model_drawing::convention::with_threads(
+                    out.threaded.insert(view.id);
+                }
+                if !placed.is_empty() && !cross && view.thread_symbols {
+                    let inputs: Vec<_> = placed.iter().map(|(t, _)| t.clone()).collect();
+                    let (with, misses) = mitcad_model_drawing::convention::with_threads_noted(
                         &projection,
                         &spec,
-                        &placed,
-                    ));
+                        &inputs,
+                    );
+                    projection = Arc::new(with);
+                    misfits.extend(misses.into_iter().filter_map(|m| {
+                        let (_, of) = placed.get(m.thread)?;
+                        (!of.modeled).then_some((m, *of))
+                    }));
                 }
                 // An explode's trail lines (mitcad#2113): thin phantom
                 // lines, before a detail's circle or a break cuts them.
@@ -3000,6 +3240,10 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                 } else {
                     None
                 };
+                // Its model strokes over the shading (mitcad#4621): left
+                // off only where it is shaded; a cross-section, never
+                // shaded, keeps them.
+                let edges = style.draws_edges() || shading.is_none();
                 if let ViewKind::Detail { center, radius, .. } = &view.kind {
                     projection = Arc::new(clip::inside_circle(&projection, *center, *radius));
                     shading =
@@ -3007,6 +3251,32 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                 }
                 let map = view_map(sheet, view);
                 let shown_projection = clip::without_bands(&projection, &map.breaks);
+                // A thread not drawn because its face does not fit it
+                // (mitcad#4628), where a detail's circle and the breaks
+                // leave some of the lines that show it.
+                for (miss, of) in &misfits {
+                    let mut lines = ViewProjection {
+                        edges: miss.lines.clone(),
+                        ..ViewProjection::default()
+                    };
+                    if let ViewKind::Detail { center, radius, .. } = &view.kind {
+                        lines = clip::inside_circle(&lines, *center, *radius);
+                    }
+                    if clip::without_bands(&lines, &map.breaks).edges.is_empty() {
+                        continue;
+                    }
+                    let text = notice::FeatureError::new(super::drawing::thread_not_drawn(
+                        of,
+                        miss.measured,
+                        miss.expected,
+                        notes_units,
+                    ))
+                    .text();
+                    let missing = out.missing.entry(view.id).or_default();
+                    if !missing.contains(&text) {
+                        missing.push(text);
+                    }
+                }
                 if tracing_strokes() {
                     trace_strokes(view.id, "shown", &shown_projection.edges);
                     trace_strokes(
@@ -3087,6 +3357,7 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                         label_height: drawing.defaults.label_height(),
                         hatch,
                         shading: shading_shown,
+                        edges,
                         holes: None,
                         pens,
                         notes,
@@ -3198,6 +3469,8 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
         // The section view of each mark (mitcad#3466: its letters).
         let mut section_views: Vec<u32> = Vec::new();
         let mut details = Vec::new();
+        // The detail view of each circle (mitcad#4635: its letter).
+        let mut detail_views: Vec<u32> = Vec::new();
         for view in sheet.views.iter().filter(|v| !v.hidden) {
             match &view.kind {
                 // A revolved cross-section lies on its line: the line is
@@ -3280,7 +3553,10 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                             letter: letter.clone(),
                             // As high as the detail's label (mitcad#4360).
                             letter_height: drawing.defaults.label_height(),
+                            // Where it was dragged (mitcad#4635).
+                            letter_offset: view.letter_offsets[0],
                         });
+                        detail_views.push(view.id);
                     }
                 }
                 _ => {}
@@ -3355,13 +3631,12 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
             }
         }
         // The title block's scale: the first base view's.
-        let scale = sheet
-            .views
-            .iter()
-            .find(|v| matches!(v.kind, ViewKind::Base { .. }))
-            .or(sheet.views.first())
-            .map_or(1.0, |v| sheet.scale(v.id));
+        let scale = sheet.title_scale_view().map_or(1.0, |v| sheet.scale(v.id));
         let mut info = TitleInfo {
+            // An architectural scale as it was chosen (mitcad#5022).
+            scale_text: sheet
+                .title_scale_view()
+                .and_then(|v| sheet.scale_notation(v.id)),
             title: sheet
                 .title_block
                 .title
@@ -3415,6 +3690,19 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                 compose::section_letters(&content.views, mark).map(|at| (*id, at))
             })
             .collect();
+        // Where each detail's letter stands (mitcad#4635: a drag moves it
+        // as a section's).
+        let detail_letters: BTreeMap<u32, P2> = content
+            .details
+            .iter()
+            .zip(&detail_views)
+            .filter_map(|(mark, id)| {
+                content
+                    .views
+                    .get(mark.on)
+                    .map(|v| (*id, compose::detail_letter_at(v, mark)))
+            })
+            .collect();
         // And its line's corners and arrows, which a drag moves
         // (mitcad#3954).
         let handles: BTreeMap<u32, compose::SectionHandles> = content
@@ -3429,6 +3717,9 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
             size: sheet.size,
             orientation: sheet.orientation,
             projection: sheet.projection,
+            // Its Line Widths (mitcad#4683): the sheet, print and every
+            // export draw its pens with them.
+            widths: mitcad_model_drawing::sheet::LineWidths::of_drawing(&drawing.defaults),
         };
         let mut composed = compose::render(
             &setup,
@@ -3451,6 +3742,12 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                         .sheet
                         .groups
                         .extend(drawing_linked::placed_groups(view, d));
+                    // Its strokes left off where it is shaded with Edges
+                    // off, for the DXF's and the DWG's line work
+                    // (mitcad#4720).
+                    composed
+                        .kept_strokes
+                        .extend(drawing_linked::placed_kept_strokes(view, d));
                     for w in &d.warnings {
                         composed.warnings.push(format!("view {}: {w}", view.id));
                     }
@@ -3470,6 +3767,7 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
             title_fields,
             model_items: annotated.model_items,
             letters,
+            detail_letters,
             handles,
             linked,
         })
@@ -3608,6 +3906,9 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                         // Its own properties (mitcad#4505): Sheet… and
                         // the title block editor list them.
                         "properties": t.properties,
+                        // Its revision table, null for none (mitcad#5159:
+                        // Add Revision… says when it draws none).
+                        "revision_table": t.revision_table,
                     })),
                     "units": sheet.units,
                     "annotations": sheet.annotations,
@@ -3674,11 +3975,20 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                                 // (mitcad#1997: drawn scaled while its
                                 // new scale is worked out).
                                 view["group"] = json!(evaluated.views[*i].id);
+                                // Whether it sees a thread its symbols draw
+                                // (mitcad#4690): its panel offers Thread
+                                // Symbols only then.
+                                view["threaded"] = json!(evaluated.threaded.contains(&id));
                                 // Its label's box, which a drag moves
                                 // (mitcad#1909).
                                 if let Some(label) = evaluated.views[*i].label_group() {
                                     let b = mitcad_model_drawing::annotate::group_bounds(&label);
                                     view["label_box"] = json!([b.min, b.max]);
+                                }
+                                // And its anchor, which Snap to Grid puts
+                                // on the sheet's grid (mitcad#4635).
+                                if let Some(at) = evaluated.views[*i].label_at() {
+                                    view["label_at"] = json!(at);
                                 }
                                 // A section's two letters on its parent's
                                 // line, which a drag moves each on its own
@@ -3696,6 +4006,23 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                                             )
                                         })
                                     );
+                                    // Their anchors, for Snap to Grid
+                                    // (mitcad#4635).
+                                    view["letter_at"] = json!(at);
+                                }
+                                // A detail's letter beside its circle, which
+                                // a drag moves as a section's (mitcad#4635):
+                                // one box and one anchor.
+                                if let (Some(at), Some(letter)) = (
+                                    drawn.detail_letters.get(&id),
+                                    sheet.view(id).and_then(|v| v.kind.letter()),
+                                ) {
+                                    view["letter_boxes"] = json!([compose::detail_letter_box(
+                                        letter,
+                                        *at,
+                                        drawing.defaults.label_height(),
+                                    )]);
+                                    view["letter_at"] = json!([at]);
                                 }
                                 // Its line on its parent as a drag edits it
                                 // (mitcad#3954): the corners of its cut, and
@@ -3743,7 +4070,13 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                             }
                         }
                     }
-                    value["scale"] = json!(scale_text(drawn.composed.scale));
+                    // An architectural scale as it was chosen (mitcad#5022).
+                    value["scale"] = json!(
+                        sheet
+                            .title_scale_view()
+                            .and_then(|v| sheet.scale_notation(v.id))
+                            .unwrap_or_else(|| scale_text(drawn.composed.scale))
+                    );
                     value["warnings"] = json!(drawn.composed.warnings);
                     value["annotations"] = json!(drawn.annotations);
                     value["model_items"] = json!(drawn.model_items);
@@ -3757,12 +4090,15 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
                     value["frame"] = json!([frame_min, frame_max]);
                     value["title_box"] = json!([box_min, box_max]);
                     value["title_block_layout"] = json!(editable.title_block);
+                    // Its revision table, or null (mitcad#5159): the
+                    // editor's Revision table starts from it.
+                    value["revision_table_layout"] = json!(editable.revision_table);
                     if query.geometry {
                         value["groups"] = match &query.known_shading {
                             Some(known) => groups_json_known(&drawn.composed.sheet, &runs, known),
                             None => groups_json(&drawn.composed.sheet),
                         };
-                        value["pens"] = pens_json();
+                        value["pens"] = pens_json(&drawn.composed.sheet.widths);
                         value["annotation_colors"] = annotation_colors_json();
                     }
                 }
@@ -3804,6 +4140,19 @@ impl<K: Kernel> DrawingsOps<K> for Document<K> {
             "label_height": drawing.defaults.label_height,
             // Its Extension Line Gap (mitcad#4359): null for 1 mm.
             "extension_gap": drawing.defaults.extension_gap,
+            // Its Paper Units (mitcad#4580): null follows the sheet's.
+            "paper_units": drawing.defaults.paper_units.map(|u| u.symbol()),
+            // Its Line Widths (mitcad#4683): the set, its Custom widths
+            // (null for ISO 128's) and the widths it draws with now.
+            "line_widths": drawing.defaults.line_widths,
+            "thin_width": drawing.defaults.thin_width,
+            "thick_width": drawing.defaults.thick_width,
+            "extra_thick_width": drawing.defaults.extra_thick_width,
+            // Its Length Display and Fraction Precision (mitcad#5022): the
+            // precision is given even while it is left out.
+            "length_display": drawing.defaults.length_display.name(),
+            "fraction_precision": drawing.defaults.fraction_precision(),
+            "widths": drawing.defaults.line_widths(),
         });
         if missed {
             let mut answer = answer;
@@ -3957,7 +4306,7 @@ impl<K: Kernel> DrawingsLocal<K> for Document<K> {
                 uid: mitcad_model_drawing::def::DrawingUid(0),
                 name: String::new(),
                 component,
-                sheets: vec![DrawingSheet::new("Sheet1")],
+                sheets: vec![DrawingSheet::new("Sheet1").into()],
                 revisions: Vec::new(),
                 exported: 0,
                 defaults: DrawingDefaults::default(),
@@ -4061,6 +4410,12 @@ impl<K: Kernel> DrawingsLocal<K> for Document<K> {
             ScaleInput::Given(s) => Some(s),
             _ => None,
         };
+        // An architectural scale keeps its notation (mitcad#5022).
+        let scale_notation = c
+            .scale
+            .as_ref()
+            .and_then(scale_notation_of)
+            .filter(|_| scale.is_some());
         // Where it goes: its anchor's place, or where its middle goes; with
         // no place given, away from the other views in this direction.
         let mut place: Option<P2> = None;
@@ -4228,6 +4583,7 @@ impl<K: Kernel> DrawingsLocal<K> for Document<K> {
             kind,
             place: place.unwrap_or([0.0, 0.0]),
             scale,
+            scale_notation,
             style: c.style,
             label: c.label.clone().filter(|l| !l.trim().is_empty()),
             label_offset: None,
@@ -4249,10 +4605,30 @@ impl<K: Kernel> DrawingsLocal<K> for Document<K> {
             scope: placed_scope,
             frame,
             isometric_hidden_lines: false,
+            inherit_breaks: false,
+            thread_symbols: true,
         });
         // Its Hidden Edges given on: drawn though it is isometric
         // (mitcad#4116); one without a style of its own starts with it off.
         changed.sheets[si].mark_isometric_hidden_lines(id);
+        // Inherit Break (mitcad#4712): on for a projected view beside,
+        // above or below its parent unless asked off, before it is placed,
+        // so that it is placed as short as its parent.
+        if changed.sheets[si].can_inherit_breaks(id) {
+            let view = changed.sheets[si].views.last_mut().expect("added");
+            view.inherit_breaks = c.inherit_breaks.unwrap_or(true);
+        } else if c.inherit_breaks == Some(true) {
+            return Err(ApiError(NO_INHERITED_BREAKS.to_owned()));
+        }
+        // Its thread symbols (mitcad#4690): as given, else off for an
+        // isometric or a shaded view, on for the others; its own from now
+        // on.
+        let symbols = c
+            .thread_symbols
+            .unwrap_or_else(|| changed.sheets[si].thread_symbols_at_start(id));
+        if let Some(view) = changed.sheets[si].views.iter_mut().find(|v| v.id == id) {
+            view.thread_symbols = symbols;
+        }
         changed.check().map_err(ApiError)?;
         phases.mark("define");
         // Clear of the views already on the sheet, inside its area (their
@@ -4470,6 +4846,21 @@ impl<K: Kernel> DrawingsLocal<K> for Document<K> {
                 .and_then(|p| sheet.view(p))
                 .map(|p| view_map(sheet, p));
             let own_map = view_map(sheet, sheet.view(id).expect("found"));
+            // Its parent's breaks as drawn, whose gap a band picked on
+            // their sides takes, and the axis along which it takes them
+            // (mitcad#4712).
+            let parent_breaks = sheet
+                .view(id)
+                .and_then(|v| v.kind.parent())
+                .map(|p| sheet.breaks(p))
+                .unwrap_or_default();
+            let inherited_axis = match c.inherit_breaks {
+                Some(false) => None,
+                _ => sheet.inherited_break_axis(id),
+            };
+            // What it takes of its parent's breaks now, kept as its own
+            // when it starts breaking on its own.
+            let taken_breaks = sheet.inherited_breaks(id);
             // The parent's view, which a section's line drawn again lies
             // in (mitcad#3954).
             let parent_spec = match sheet.view(id).and_then(|v| v.kind.parent()) {
@@ -4499,6 +4890,9 @@ impl<K: Kernel> DrawingsLocal<K> for Document<K> {
                 }
             }
             if let Some(scale) = &c.scale {
+                // An architectural scale keeps its notation (mitcad#5022);
+                // any other scale writes its ratio.
+                view.scale_notation = scale_notation_of(scale);
                 match scale_value(scale)? {
                     // A base view has no parent: its automatic scale is
                     // the one that fits the sheet, as when it was added.
@@ -4542,11 +4936,23 @@ impl<K: Kernel> DrawingsLocal<K> for Document<K> {
             // its offset from behind its own arrow, so that it follows the
             // line as the parent moves or the cut flips; the other letter,
             // the line and the arrows stay.
+            // A detail's one letter beside its circle likewise (mitcad#4635):
+            // kept as its offset from its place, so that it follows the
+            // circle.
             if c.letter_move.is_some() || c.letter_reset.is_some() {
-                if !matches!(view.kind, ViewKind::Section { .. }) {
+                let detail = matches!(view.kind, ViewKind::Detail { .. });
+                if !detail && !matches!(view.kind, ViewKind::Section { .. }) {
                     return Err(ApiError(
-                        "only a section view has letters on a cutting line".to_owned(),
+                        "only a section view or a detail view has a letter to move".to_owned(),
                     ));
+                }
+                let past_first = c
+                    .letter_reset
+                    .into_iter()
+                    .chain(c.letter_move.as_ref().map(|m| m.end))
+                    .any(|end| end != 0);
+                if detail && past_first {
+                    return Err(ApiError("a detail has one letter, the first".to_owned()));
                 }
                 if let Some(end) = c.letter_reset {
                     let offset = view.letter_offsets.get_mut(end).ok_or_else(|| {
@@ -4677,6 +5083,31 @@ impl<K: Kernel> DrawingsLocal<K> for Document<K> {
                     }
                 }
             }
+            // A Flat Pattern view's Flip (mitcad#4696): seen from the other
+            // side of the body's Seen From, or following it again; it looks
+            // along that side's frame from now on, as it is drawn. A body
+            // whose pattern cannot be made keeps its direction until it can.
+            if let Some(on) = c.flipped {
+                match &mut view.subject {
+                    Some(Subject::FlatPattern { flipped, .. }) => *flipped = on,
+                    _ => {
+                        return Err(ApiError(
+                            "only a Flat Pattern view can be flipped".to_owned(),
+                        ));
+                    }
+                }
+                if let Some(subject) = &view.subject
+                    && let Some(s) = self
+                        .subject_shown(old.component, subject)
+                        .ok()
+                        .and_then(|(shown, _)| shown.into_iter().next())
+                    && let Ok((toward_eye, x_axis)) = self.flat_axes(&s)
+                {
+                    view.kind = ViewKind::Base {
+                        direction: ViewDirection::Given { toward_eye, x_axis },
+                    };
+                }
+            }
             if let Some(aligned) = c.aligned {
                 view.aligned = aligned;
             }
@@ -4688,6 +5119,11 @@ impl<K: Kernel> DrawingsLocal<K> for Document<K> {
             }
             if let Some(on) = c.model_annotations {
                 view.model_annotations = on;
+            }
+            // Its own thread symbols on or off (mitcad#4690); the views
+            // from it keep theirs.
+            if let Some(on) = c.thread_symbols {
+                view.thread_symbols = on;
             }
             // Hidden on the sheet, or shown again (mitcad#2620).
             if let Some(hidden) = c.hidden {
@@ -4895,16 +5331,55 @@ impl<K: Kernel> DrawingsLocal<K> for Document<K> {
             {
                 return Err(wrong("circle"));
             }
+            // Its own breaks (mitcad#4712). One across the axis along which
+            // it takes its parent's makes it break on its own from now on,
+            // as Inherit Break turned off does: the parent's bands it took
+            // stay as its own (where `breaks` does not give them all
+            // again), so that a Break on it works as on any view. Asked
+            // together with Inherit Break on, it is refused.
+            let inherited = |b: &BreakInput| inherited_axis == Some(b.direction.axis());
+            let across = c
+                .breaks
+                .as_ref()
+                .is_some_and(|all| all.iter().any(inherited))
+                || c.add_break.as_ref().is_some_and(inherited);
+            if across {
+                if c.inherit_breaks == Some(true) {
+                    return Err(ApiError(BREAKS_INHERITED.to_owned()));
+                }
+                view.breaks.extend(taken_breaks.iter().copied());
+                view.inherit_breaks = false;
+            }
             if let Some(breaks) = &c.breaks {
                 view.breaks = Vec::new();
                 let mut map = own_map.clone();
                 map.breaks.clear();
                 for b in breaks {
-                    view.breaks.push(break_of(&map, b)?);
+                    view.breaks.push(break_of(&map, b, &parent_breaks)?);
                 }
             }
             if let Some(b) = &c.add_break {
-                view.breaks.push(break_of(&own_map, b)?);
+                view.breaks.push(break_of(&own_map, b, &parent_breaks)?);
+            }
+            // One of its own edited in place (mitcad#4712): its start, end
+            // and gap; the drawing's check refuses one that overlaps another.
+            if let Some(e) = &c.edit_break {
+                let edited = view
+                    .breaks
+                    .get_mut(e.index)
+                    .ok_or_else(|| ApiError("the view has no such break".to_owned()))?;
+                let from = e.from.unwrap_or(edited.from);
+                let to = e.to.unwrap_or(edited.to);
+                if !(from.is_finite() && to.is_finite() && from < to) {
+                    return Err(ApiError("a break's start lies before its end".to_owned()));
+                }
+                let gap = e.gap.unwrap_or(edited.gap);
+                if !(gap.is_finite() && gap >= 0.0) {
+                    return Err(ApiError(
+                        "a break's gap is a length of paper, not negative".to_owned(),
+                    ));
+                }
+                (edited.from, edited.to, edited.gap) = (from, to, gap);
             }
             // Local sections (mitcad#3519): in a base or projected view.
             let edits_local = c.local_sections.is_some()
@@ -5052,11 +5527,42 @@ impl<K: Kernel> DrawingsLocal<K> for Document<K> {
             // Turned: the views from it, their annotations and its own
             // follow (mitcad#729).
             follow_turns(&old.sheets[si], sheet)?;
+            // Inherit Break (mitcad#4712), once its side and its line are
+            // as edited: turned off, what it took of its parent's stays as
+            // its own (it looks as it did); on, or kept on, its own breaks
+            // across the shared axis give way to its parent's.
+            if let Some(on) = c.inherit_breaks {
+                if on && !sheet.can_inherit_breaks(id) {
+                    return Err(ApiError(NO_INHERITED_BREAKS.to_owned()));
+                }
+                let taken = if on {
+                    Vec::new()
+                } else {
+                    sheet.inherited_breaks(id)
+                };
+                let view = &mut sheet.views[i];
+                view.breaks.extend(taken);
+                view.inherit_breaks = on;
+            }
+            if let Some(k) = sheet.inherited_break_axis(id) {
+                sheet.views[i].breaks.retain(|b| b.direction.axis() != k);
+            }
             align(sheet);
             // Its style given: an isometric view's Hidden Edges counts
             // from now on (mitcad#4116).
             if c.style.is_some() {
                 sheet.mark_isometric_hidden_lines(id);
+            }
+        }
+        // A Flat Pattern view flipped (mitcad#4781): its details, breaks
+        // and annotations follow the mirrored projection.
+        if c.flipped.is_some() {
+            let flipped = |d: &Drawing| match d.sheets[si].view(id).map(|v| &v.subject) {
+                Some(Some(Subject::FlatPattern { flipped, .. })) => Some(*flipped),
+                _ => None,
+            };
+            if flipped(&old) != flipped(&changed) {
+                self.follow_flat_flip(&old, &mut changed, si, id)?;
             }
         }
         // Oriented in another frame (mitcad#3661): the sections drawn from
@@ -5151,6 +5657,7 @@ impl<K: Kernel> DrawingsLocal<K> for Document<K> {
             let sheet = &mut changed.sheets[si];
             let i = sheet.view_index(id).expect("found");
             sheet.views[i].scale = Some(s);
+            sheet.views[i].scale_notation = None;
             align(sheet);
         }
         // A section made a revolved cross-section turns about the middle
@@ -5210,6 +5717,8 @@ impl<K: Kernel> DrawingsLocal<K> for Document<K> {
             && c.side.is_none()
             && c.breaks.is_none()
             && c.add_break.is_none()
+            && c.edit_break.is_none()
+            && c.inherit_breaks.is_none()
             && c.local_sections.is_none()
             && c.add_local_section.is_none()
             && c.local_section_depth.is_none()
@@ -5649,15 +6158,18 @@ fn view_json(sheet: &DrawingSheet, view: &DrawingView) -> Value {
         "parent": view.kind.parent(),
         "place": view.place,
         "scale": sheet.scale(view.id),
-        "scale_text": scale_text(sheet.scale(view.id)),
+        // An architectural scale as it was chosen (mitcad#5022), else 1:n.
+        "scale_text": sheet.scale_text(view.id),
         "own_scale": view.scale.is_some(),
         // What it would be without its own: its parent's (twice that for
         // a detail), 1:1 for a base view.
-        "automatic_scale": scale_text(match &view.kind {
-            ViewKind::Base { .. } => 1.0,
-            ViewKind::Detail { parent, .. } => 2.0 * sheet.scale(*parent),
-            kind => kind.parent().map_or(1.0, |p| sheet.scale(p)),
-        }),
+        "automatic_scale": match &view.kind {
+            ViewKind::Base { .. } => scale_text(1.0),
+            ViewKind::Detail { parent, .. } => scale_text(2.0 * sheet.scale(*parent)),
+            kind => kind
+                .parent()
+                .map_or_else(|| scale_text(1.0), |p| sheet.scale_text(p)),
+        },
         "style": sheet.style(view.id),
         "own_style": view.style.is_some(),
         // Why its style's hidden_lines draws nothing (mitcad#2447):
@@ -5673,7 +6185,15 @@ fn view_json(sheet: &DrawingSheet, view: &DrawingView) -> Value {
         // sheet mm, the line's start's first; zero where they were not.
         "arrow_offsets": view.arrow_offsets,
         "aligned": sheet.aligned_axis(view.id).map(|k| if k == 0 { "x" } else { "y" }),
+        // Its own breaks, in the view's coordinates (mitcad#4712: edited
+        // in place by their index).
         "breaks": view.breaks,
+        // Inherit Break (mitcad#4712): whether it can take its parent's
+        // breaks (a projected view in line with its parent), whether it
+        // is set, and the parent's breaks it draws with its own.
+        "can_inherit_breaks": sheet.can_inherit_breaks(view.id),
+        "inherit_breaks": view.inherit_breaks,
+        "inherited_breaks": sheet.inherited_breaks(view.id),
         // Its local sections (mitcad#3519): each boundary in the view's
         // coordinates and its depth.
         "local_sections": view.local_sections,
@@ -5695,6 +6215,8 @@ fn view_json(sheet: &DrawingSheet, view: &DrawingView) -> Value {
         // Whose coordinates it looks in (mitcad#3661): `component` (its one
         // occurrence's own) or `assembly`; its base view's.
         "frame": sheet.frame(view.id).key(),
+        // Its threads drawn by convention (mitcad#4690), its own.
+        "thread_symbols": view.thread_symbols,
     });
     match &view.kind {
         ViewKind::Base { direction } => {
@@ -5751,14 +6273,15 @@ fn pen_name(pen: Pen) -> &'static str {
 
 /// The pens' widths and dashes (sheet millimetres) by their names, as the
 /// writers draw them (mitcad#1112): the application draws the sheet with
-/// these instead of a copy of its own.
-pub(super) fn pens_json() -> Value {
+/// these instead of a copy of its own; the widths by the drawing's Line
+/// Widths (mitcad#4683).
+pub(super) fn pens_json(widths: &mitcad_model_drawing::sheet::LineWidths) -> Value {
     let pens: serde_json::Map<String, Value> = Pen::ALL
         .iter()
         .map(|p| {
             (
                 p.name().to_owned(),
-                json!({"width": p.width(), "dashes": p.dashes()}),
+                json!({"width": p.width_in(widths), "dashes": p.dashes()}),
             )
         })
         .collect();

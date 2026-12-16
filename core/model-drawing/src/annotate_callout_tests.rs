@@ -189,6 +189,8 @@ fn a_hole_callout_saved_before_keeps_its_text_where_it_was_drawn() {
         outline: None,
         extreme: None,
         bend: None,
+        crossing: None,
+        along: None,
     };
     let mut kept = callout();
     kept.picks = vec![pick.clone()];

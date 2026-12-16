@@ -54,6 +54,7 @@
 #include "../framework/QuickAccess.hpp"
 #include "../framework/RibbonLabels.hpp"
 #include "../framework/SettingsTransfer.hpp"
+#include "../files/OwnDesignPresets.hpp"
 #include "../print/MaterialProperties.hpp"
 #include "../render/RenderDevice.hpp"
 #include "../render/RenderMode.hpp"
@@ -72,9 +73,12 @@
 #include "PointerPreference.hpp"
 #include "HiddenEdgeStylePreference.hpp"
 #include "BodyEdgeLook.hpp"
+#include "PlaneAndConstructionColors.hpp"
 #include "ShadedBrightnessPreference.hpp"
+#include "ViewLighting.hpp"
 #include "VersionWatermark.hpp"
 #include "../framework/MessageBandHints.hpp"
+#include "../framework/SelectionCardFields.hpp"
 
 namespace mitcad {
 namespace {
@@ -472,9 +476,20 @@ void ViewController::applyImportedSettings(const SettingsBeforeImport& was, cons
     // Body edge color and width (mitcad#3839): every window's bodies.
     through<BodyEdgeLook>(before, {QStringLiteral("view/bodyEdgeColor"), QStringLiteral("view/bodyEdgeWidth")},
                           [] { return savedBodyEdgeLook(); }, [](const BodyEdgeLook& look) { saveBodyEdgeLook(look); });
+    // Plane color and Construction curve color (mitcad#4680): every
+    // window's planes and construction curves.
+    through<std::optional<QColor>>(before, {QStringLiteral("view/planeColor")},
+                                   [] { return loadPlaneColor(QSettings()); },
+                                   [](const std::optional<QColor>& color) { savePlaneColor(color); });
+    through<std::optional<QColor>>(before, {QStringLiteral("sketch/constructionColor")},
+                                   [] { return loadConstructionCurveColor(QSettings()); },
+                                   [](const std::optional<QColor>& color) { saveConstructionCurveColor(color); });
     // Brightness in Dark (mitcad#3285): every window's view in the dark theme.
     through<int>(before, {QStringLiteral("view/darkShadedBrightness")}, [] { return savedDarkShadedBrightness(); },
                  [](const int& percent) { saveDarkShadedBrightness(percent); });
+    // Light sources (mitcad#4698): every window's view.
+    through<ViewLighting>(before, lightingSettingsKeys(), [] { return savedViewLighting(); },
+                          [](const ViewLighting& lighting) { saveViewLighting(lighting); });
     through<bool>(before, {MenuBarSettings::settingsKey()}, [] { return MenuBarSettings::loadShown(); },
                   [](const bool& shown) { MenuBarSettings::saveShown(shown); });
     through<bool>(before, {QuickAccessSettings::visibleKey()}, [] { return QuickAccessSettings::loadVisible(); },
@@ -537,6 +552,9 @@ void ViewController::applyImportedSettings(const SettingsBeforeImport& was, cons
     // Hints in the message band (mitcad#4535): every window's band follows.
     through<bool>(before, {messageBandHintsKey()}, [] { return savedMessageBandHints(); },
                   [](const bool& shown) { saveMessageBandHints(shown); });
+    // The selection card's lines (mitcad#4624): every window's card follows.
+    through<SelectionCardFields>(before, selectionCardFieldKeys(), [] { return savedSelectionCardFields(); },
+                                 [](const SelectionCardFields& fields) { saveSelectionCardFields(fields); });
     const ThemeChoice themeNow = themePreference();
     if (themeNow != was.theme) {
       applyThemePreference(themeNow);
@@ -549,6 +567,9 @@ void ViewController::applyImportedSettings(const SettingsBeforeImport& was, cons
     if (generalNow.temperatureUnit != was.general.temperatureUnit) {
       applyTemperaturePreference();
     }
+    // The own design presets imported (mitcad#4973), which the model reads
+    // for the whole process.
+    applyOwnDesignPresets();
     // Sketch: which features hide a sketch they use (mitcad#2393, mitcad#3414),
     // which the model reads for the whole process.
     sketch::applyUsedSketchHiding();
@@ -561,12 +582,17 @@ void ViewController::applyImportedSettings(const SettingsBeforeImport& was, cons
     // Show sketch points (mitcad#3625): every window's Show points as
     // imported.
     sketch::followShowSketchPoints();
+    // Show center points (mitcad#4705): every window's centres as imported.
+    emit sketch::SketchPreferenceNotifier::instance().centerPointsChanged(sketch::showCenterPoints());
     // Show Autoselect after sketching (mitcad#3797): every window's idle
     // card as imported.
     emit sketch::SketchPreferenceNotifier::instance().autoselectChanged(sketch::showAutoselectAfterSketching());
     // Keep the selection after a constraint (mitcad#4537): every Sketch
     // Palette's Keep selection as imported.
     emit sketch::SketchPreferenceNotifier::instance().keepSelectionChanged(sketch::keepSelectionAfterConstraint());
+    // Project the face's edges into a sketch on a face (mitcad#4700): an
+    // open Project panel's box as imported.
+    emit sketch::SketchPreferenceNotifier::instance().projectFaceChanged(sketch::projectFaceOnCreate());
     if (generalChanged) {
       generalChanged();
     }

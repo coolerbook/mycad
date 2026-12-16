@@ -538,6 +538,39 @@ vcpkg_from_github(
         4526-chfi3d-slot-floor-rounding-through-round-posts.patch
         4482-brepoffset-arc-join-face-vanishing-beside-a-tube-dropped.patch
         4548-chfi3d-slot-full-round-meeting-at-a-point-inside-the-face-it-opens-onto.patch
+        4665-chfi3d-rounding-pieces-at-walls-crossing-at-a-small-angle-meet-where-they-cross.patch
+        4663-brepoffset-concave-crease-of-a-fraction-of-a-degree-closed-by-its-offsets.patch
+        4585-chfi3d-two-roundings-meeting-on-one-resting-ball.patch
+        4644-brepcheck-several-growths-checked-to-the-end-and-offset-inner-shells-against-the-outer-alone.patch
+        4650-chfi3d-arm-full-rounds-of-two-chains-parting-at-the-centre.patch
+        4657-brepoffset-arc-join-tubes-crossing-the-strips-of-a-curved-or-spline-cap.patch
+        4679-chfi3d-walked-pieces-of-an-open-rounding-about-an-axis-are-tori.patch
+        4764-brepoffset-thick-solid-huge-spline-extrusion-seam-curves-apart.patch
+        4807-brepoffset-closed-offset-of-a-half-torus-notched-half-a-turn-from-its-seam.patch
+        4570-chfi3d-onsame-end-met-where-the-opposite-contact-crosses-the-prolonged-edge.patch
+        4726-brepmesh-long-thin-faces-delaunay-search.patch
+        4821-chfi3d-three-roundings-crossing-once-past-a-consumed-tip.patch
+        4024-chfi3d-walk-past-an-end-where-a-contact-lost-its-face-goes-on-twice-the-radius.patch
+        4431-brepoffset-arc-join-faces-at-a-removed-face-past-its-plane.patch
+        4865-chfi3d-corner-of-roundings-round-one-ball-is-its-sphere.patch
+        4702-chfi3d-chain-past-a-wall-corner-of-any-angle-tighter-than-the-ball-vertex-blend.patch
+        4260-brepoffset-thick-solid-by-arcs-of-a-notched-surface-of-extrusion.patch
+        4863-chfi3d-three-roundings-crossing-in-the-piece-before-the-end-piece.patch
+        4931-chfi3d-rounding-rolls-on-past-a-narrow-step-at-its-end.patch
+        5029-chfi3d-chain-ending-in-an-arc-tighter-than-the-ball-runs-on-straight-through-it.patch
+        4923-chfi3d-chamfer-join-guide-dense-along-a-whole-piece.patch
+        5016-chfi3d-concave-rounding-goes-on-along-the-convex-rounding-where-the-face-between-them-runs-out.patch
+        4980-brepoffset-arc-join-tubes-of-a-tangent-chain-cut-by-the-faces-at-its-ends.patch
+        5109-chfi3d-rounding-whose-contact-runs-along-its-face-s-own-edge.patch
+        4995-chfi3d-rounding-whose-contact-line-folds-at-a-tight-bend-of-a-closed-chain-trimmed-at-the-fold.patch
+        5052-shapeupgrade-unifysamedomain-group-given-up-keeps-its-edge-curves.patch
+        5092-shapeupgrade-unifysamedomain-side-faces-meeting-at-a-seam-vertex.patch
+        4864-chfi3d-onsame-end-cut-where-its-contact-ends-past-the-prolonged-edge.patch
+        5081-chfi3d-overflow-start-where-the-ball-rides-on-the-far-edge-at-the-ledges-length.patch
+        4421-chfi3d-rounding-rolled-on-a-rim-over-a-strip-ending-in-points.patch
+        4993-chfi3d-onsame-crossing-with-a-prolonged-edge-stored-trimmed.patch
+        4932-intstart-keep-roots-when-tangent-scan-overflows.patch
+        4933-macos-scope-floating-point-contraction.patch
 )
 
 # The compiler cache (docs/development.md, "The compiler cache of the vcpkg
@@ -575,6 +608,11 @@ if(VCPKG_TARGET_IS_LINUX)
     # MitCad (mitcad#2881): each library calls its own copies of the
     # functions it defines (../README.md).
     string(APPEND VCPKG_LINKER_FLAGS " -Wl,-Bsymbolic-functions")
+endif()
+# Keep the separate arithmetic needed by the arm64 macOS geometry regressions
+# in the relevant toolkits and spline evaluators.
+if(VCPKG_TARGET_IS_OSX AND VCPKG_TARGET_ARCHITECTURE STREQUAL "arm64")
+    list(APPEND MITCAD_OPTIONS -DMITCAD_OCCT_MACOS_TARGETED_FP=ON)
 endif()
 
 # We turn off BUILD_MODULE_Draw as it requires TCL 8.6 and TK 8.6 specifically which conflicts with vcpkg only having TCL 9.0 

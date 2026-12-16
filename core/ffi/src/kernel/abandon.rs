@@ -33,12 +33,29 @@
 //!   intersecting wires once never returned, mitcad#495);
 //! - drawings' views: OCCT's hidden-line removal (`HLRBRep_Algo`,
 //!   `HLRBRep_PolyAlgo`) has no range, and a large view's ran for over a
-//!   minute (mitcad#1997).
+//!   minute (mitcad#1997);
+//! - tapered extrusions (`extrude_feature` and `extrude_face` when a side
+//!   leans): the profile offset in its plane where the leaned walls meet or
+//!   vanish (`BRepOffsetAPI_MakeOffset::Perform`), the draft and the sewing
+//!   of the leaned walls have no range, and a Cut's preview held its Cancel
+//!   for 20 minutes (mitcad#4673). They are given up on a cancel only
+//!   ([`abandonable_on_cancel`]), never at the time limit: a tapered outline
+//!   of hundreds of segments whose walls meet takes minutes, longer than
+//!   the limit, and still computes (mitcad#2881). Untapered ones run on the
+//!   evaluation's thread as before.
+//!
+//! Calls that go on past a cancel ([`continued_section`], mitcad#4163): the
+//! section of a body for the sketch's section snaps, read in the background
+//! and cancelled by the user's next edit. OCCT's face/face intersection
+//! (`IntTools_FaceFace::Perform`) takes no progress range, so one slow face
+//! held each edit for that face's whole time; the section now goes on on a
+//! thread of its own, over a detached copy of the body, and the next read
+//! of the same body and plane takes its result.
 
 use std::sync::Arc;
 
-use mitcad_model::abandon::KernelCalls;
-use mitcad_model::{KernelError, RecomputeMonitor};
+use mitcad_model::abandon::{ContinuedCall, ContinuedCalls, ContinuedKey, KernelCalls};
+use mitcad_model::{KernelError, RecomputeMonitor, SectionCurve};
 
 use super::cancel;
 
@@ -86,6 +103,35 @@ pub fn abandonable<T: Send + 'static>(
     call: impl FnOnce() -> Result<T, KernelError> + Send + 'static,
 ) -> Result<T, KernelError> {
     mitcad_model::abandon::abandonable(Occt, call)
+}
+
+/// As [`abandonable`], but given up on a cancel only, never at the
+/// kernel's time limit (`mitcad_model::abandon::abandonable_on_cancel`):
+/// for the tapered extrusions, whose valid runs take longer than the limit
+/// (mitcad#2881, mitcad#4673).
+pub fn abandonable_on_cancel<T: Send + 'static>(
+    call: impl FnOnce() -> Result<T, KernelError> + Send + 'static,
+) -> Result<T, KernelError> {
+    mitcad_model::abandon::abandonable_on_cancel(Occt, call)
+}
+
+/// The sections of bodies left running by sketch section reads that a
+/// cancel stopped, or returned and not taken yet, of every document (the
+/// keys' readers keep them apart).
+static SECTIONS: ContinuedCalls<Vec<SectionCurve>> = ContinuedCalls::new();
+
+/// Runs the section `prepare` makes (on this thread, over a detached copy
+/// of the body) so that it goes on past this thread's cancel
+/// (`mitcad_model::abandon::continued`), with the monitor of the
+/// [`cancel::interruptible`] it runs in: a cancel fails it as cancelled at
+/// once, and the next call with `key` takes the section's result. Without
+/// a monitor it runs on this thread.
+pub fn continued_section(
+    key: ContinuedKey,
+    prepare: impl FnOnce() -> Result<ContinuedCall<Vec<SectionCurve>>, KernelError>,
+) -> Result<Vec<SectionCurve>, KernelError> {
+    let monitor = cancel::current().map(|(monitor, _)| monitor);
+    mitcad_model::abandon::continued(Occt, &SECTIONS, key, monitor, prepare)
 }
 
 /// The settings for C++ (`mitcad_bridge/lib.h`), in seconds, 0 for none.

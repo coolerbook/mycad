@@ -292,7 +292,110 @@ component (`Linker::separate`, `Document::make_unique`, which copies the
 component with its features and the components inside it) and the
 positions then name the occurrences of the copy (a GUID names one
 occurrence per copy, `ComponentReport::occurrence_guids` lists them; the
-one whose parent the path is at is meant). The occurrences inside start
+one whose parent the path is at is meant).
+
+These copies share what nothing makes differ (mitcad#4905): a second
+arrangement's component is filled from the first one's copy
+(`Document::fill_component_sharing`), and `Linker::separate` and the
+contexts below copy with `Document::make_unique_sharing`. Both copy the
+level itself and place the components below it as they are, except the
+components that must differ (`Linker::copy_also`): those the captured
+positions place or the design hides occurrences in (`touched`), those
+holding a body the design names without a context (`_f3d.stored`, found
+in the first copy and through the one path to it), everything of a
+document whose entities it names without a context otherwise (`Named`),
+the components at a reference's placement (contexts), and any component
+whose features read outside it in their last evaluation (an assembly
+read, a Position, an occurrence placed above it), are linked, made or
+given bodies by a feature, or have features after the marker
+(`core/model/src/document/shared_copies.rs`). Before, each arrangement
+and each separated occurrence copied the whole document below it, and
+every copied feature was evaluated again in the design although the
+document's own import had just evaluated it on the same inputs (the
+filling took 183 s of a 312 s import of a design with ten documents, an
+offset of one document evaluated four more times at 7.7 s each). With
+`MITCAD_IMPORT_TRACE`, each fill from another copy, each separation and
+each copy for a context says how many features it copied.
+
+Of a body the design names without a context, only the first copy's
+component must keep its one path (mitcad#4979): a reference without a
+context is found on the first copy's body (`Importer::external_body`),
+so the components holding the other copies' bodies are shared like the
+rest, unless an item names the same body with a context too
+(`Named::with_context`, `named_body_owners`), whose links may need the
+one path to each copy's. Once the copies are made, the trace says how often
+the design evaluates each document's features (`Linker::trace_evaluations`):
+`document <name>: <n> features, <k> of them evaluated more than once`,
+each of those with its count and why its component is copied
+(`Document::sharing_blocker`: a rule of the copies above, or a feature
+that reads outside its component, by name), and the components each rule
+of `Linker::copy_also` names.
+
+An entity of a document named without a context other than a stored body
+(a face, an edge), or a stored body no copy has matched yet, is looked
+for among the bodies of every copy of the document in their components'
+coordinates (`Document::scope_bodies`). Until mitcad#5053 the code using
+the match took the one path to the component it was found in (`paths_to`
+with one path in `ops.rs`, `features.rs`, `sweeps.rs`), so everything of
+such a document was copied whole. Now those documents' copies share like
+the others': the linker notes the occurrences its copies make
+(`Linker::fill` from another fill, `Linker::separate`, the copies for a
+context; not the fills' own), and a component the copies share is placed
+in each copy by such an occurrence, where a whole copy placed a copy of
+it. Of its paths, the one made of none of them is the path it had before
+it was shared, the original's, whose bodies come first among the copies'
+and which a whole copy left in place (`Linker::original_path`). The
+lookups note it as the path they found the entity through
+(`Importer::hint_path` for a reference the import knows no occurrence
+of), and the users of the match take the noted path, else that one, else
+the component's only path (`Importer::seen_path`: the links of a
+combine's tools, of a construction plane, a primitive's face, a profile
+face's projection and its sketch plane, a copy and paste from another
+component). A component placed on several paths without a copy's
+occurrence (placed more than once in the file) has no such path, as
+before. The trace names those documents: `copies keep no component of
+their own for document <GUID>: its entities named without a context are
+seen through the original's path`. A sketch (or another feature) whose
+link to a sibling component's geometry runs through the frames above
+both, as every link of the import does from the root, no longer counts as
+reading those frames (`Document::sharing_blocker`): the placements of the
+part of its two paths both share cancel out of the link's transform, so
+the component that places both parts is shared like the rest
+(mitcad#5053; before, a bearing's retainer that projects its ring's edges
+was copied with each frame that placed the bearing).
+
+A component the captured positions place occurrences in must differ only
+where the copies place them differently (mitcad#5174). Before, every such
+component was copied wherever a copy was made, as its `capture_position`
+features would move the occurrences in the original too. Now
+`Linker::copy_also` names only those whose paths' plans differ
+(`inside_plans::placed_apart`): the positions are read as the positions
+plan reads them (`plan_inside`: each level's placement in its parent,
+relative to the levels above as the earlier positions put them, at each
+position's point of the timeline), but along each path from the root to
+the component on its own, as if every level on it were a copy of its own.
+Each path's plan gives, by timeline index and occurrence, the placement
+in the component and whether it waits for the end of the timeline rather
+than coming in at its point (a joint after it, or the file moving an
+occurrence above it, as `Linker::place_at` leaves it). A path the
+positions do not pass leaves the occurrences where the other document
+has them, so it differs from one they pass. A component whose paths all
+have the same plan is shared: its one set of `capture_position` features
+places the occurrences where each copy's own would. The outer placements
+are read before the fills for this (`Importer::outer_steps`), and a
+second arrangement not filled yet is read through the component it is
+filled from (its paths then lead into that one's). The copies made for a
+reference's context still copy every component the positions place
+occurrences in (`Linker::copy_also_for_contexts`): they are made once the
+positions are planned, so the plan does not name the occurrences inside
+those copies, which stay where its last placements put them all through
+the timeline; a shared component would take the positions' placements at
+their points instead, a different result. The trace lists the components the rule kept copied, with
+their copies (`copies keep a component of their own for the positions
+inside`), and those it let the copies share (`copies share the
+components every copy places the occurrences in alike`).
+
+The occurrences inside start
 where the design's captured positions put them: each path's levels
 inside the document by their GUIDs, each placement in its parent worked
 out from the placements the earlier positions gave the levels above it
@@ -1934,7 +2037,7 @@ from then on. With the frame made flexible, its parts' rows (which
 disagree by up to 2.5e-4 mm in the file) came into the solve and were
 left 5e-4 to 6e-4 mm off, within the solver's tolerance but not the row
 check's, until a row holds as well as the solve that placed it has it
-([A row holds as well as its solve has it](../../model-api/src/commands.md#a-row-holds-as-well-as-its-solve-has-it-mitcad4511)).
+([A row holds as well as its solve has it](../../model-api/src/commands-3.md#a-row-holds-as-well-as-its-solve-has-it-mitcad4511)).
 Now the set comes in whole, the frame flexible for it.
 
 **Checked when added.** The set is added; every occurrence must stay
@@ -3439,7 +3542,7 @@ their names what is still there:
   Fillet3 found them in the recompute before the change: each evaluation
   records the edges it found by their names, and the document's result
   cache keeps them per feature for the session (`Cache::found_edges`,
-  `core/model/src/recompute.rs`; [the refusal](../../model-api/src/commands.md#an-edge-gone-because-its-faces-no-longer-meet-mitcad3673)).
+  `core/model/src/recompute.rs`; [the refusal](../../model-api/src/commands-3.md#an-edge-gone-because-its-faces-no-longer-meet-mitcad3673)).
   The change runs on the opened design, whose first recompute finds them.
   **Fillet4** rounds edges of Fillet3's faces and fails with it ("an edge
   does not exist because Fillet3 failed").

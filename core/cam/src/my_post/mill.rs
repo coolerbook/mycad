@@ -179,7 +179,9 @@ pub struct MillTemplate {
     pub preload: Vec<String>,
     /// The move up before the first tool change, in machine coordinates
     /// (`G53 G0 Z0`). Empty (a copy saved before it, and the copies of the dialects
-    /// that have none): up to the safe height in the work offset.
+    /// that have none): up to the safe height in the work offset. A G53 move
+    /// is also written before every later tool change and at the end, and
+    /// after such a change the tool moves across first (2026-12-13).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub first_retract: Vec<String>,
     // No first move up, and the first tool's clearance (mitcad#4319).
@@ -669,6 +671,20 @@ impl PostProcessor for MillPost<'_> {
             out.forget_position();
         }
     }
+    /// A first move up in machine coordinates (G53, as the copies of
+    /// LinuxCNC and Mach): written before every tool change and at the
+    /// end too, as the built-in posts do (2026-12-13); its own lines, so
+    /// the machine's tool change Z is the post's to write.
+    fn rises_in_machine_coordinates(&self) -> bool {
+        self.0
+            .first_retract
+            .iter()
+            .any(|l| l.trim_start().to_ascii_uppercase().starts_with("G53"))
+    }
+    fn rise(&self, out: &mut Output, _z: f64) {
+        let _ = emit_all(out, &self.0.first_retract, &Values::default());
+        out.forget_position();
+    }
     fn keeps_length_offset(&self) -> bool {
         !self.0.first_retract.is_empty() && !self.0.header.iter().any(|l| l.contains("G49"))
     }
@@ -695,13 +711,18 @@ impl PostProcessor for MillPost<'_> {
         rpm: f64,
         direction: SpindleDirection,
     ) -> Result<(), CamError> {
-        let (line, what) = match direction {
-            SpindleDirection::Cw => (&self.0.spindle_cw, "a clockwise spindle"),
-            SpindleDirection::Ccw => (&self.0.spindle_ccw, "a counter-clockwise spindle"),
+        // A whole refusal per case (mitcad#4798).
+        let (line, refusal) = match direction {
+            SpindleDirection::Cw => (
+                &self.0.spindle_cw,
+                "This post has no command for a clockwise spindle.",
+            ),
+            SpindleDirection::Ccw => (
+                &self.0.spindle_ccw,
+                "This post has no command for a counter-clockwise spindle.",
+            ),
         };
-        let line = line
-            .as_ref()
-            .ok_or_else(|| CamError::new(format!("This post has no command for {what}.")))?;
+        let line = line.as_ref().ok_or_else(|| CamError::new(refusal))?;
         let v = Values {
             rpm: Some(rpm),
             ..Values::default()
@@ -715,14 +736,23 @@ impl PostProcessor for MillPost<'_> {
         let _ = emit_all(out, &self.0.spindle_off, &Values::default());
     }
     fn coolant(&self, out: &mut Output, coolant: Coolant) -> Result<(), CamError> {
-        let (line, what) = match coolant {
+        // A whole refusal per case (mitcad#4798); off always has a line.
+        let (line, refusal) = match coolant {
             Coolant::Off => (Some(&self.0.coolant_off), ""),
-            Coolant::Flood => (self.0.flood.as_ref(), "flood coolant"),
-            Coolant::Mist => (self.0.mist.as_ref(), "mist coolant"),
-            Coolant::Air => (self.0.air.as_ref(), "air blast"),
+            Coolant::Flood => (
+                self.0.flood.as_ref(),
+                "This post has no command for flood coolant.",
+            ),
+            Coolant::Mist => (
+                self.0.mist.as_ref(),
+                "This post has no command for mist coolant.",
+            ),
+            Coolant::Air => (
+                self.0.air.as_ref(),
+                "This post has no command for air blast.",
+            ),
         };
-        let line =
-            line.ok_or_else(|| CamError::new(format!("This post has no command for {what}.")))?;
+        let line = line.ok_or_else(|| CamError::new(refusal))?;
         emit(out, line, &Values::default())
     }
     fn dwell(&self, out: &mut Output, seconds: f64) {

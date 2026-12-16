@@ -2657,12 +2657,20 @@ target_sources(mitcad PRIVATE
   cam/CamManualCode.hpp
   cam/CamHoles.cpp
   cam/CamHoles.hpp
+  cam/CamCuttingDataPage.cpp
+  cam/CamCuttingDataPage.hpp
+  cam/CamOperationSections.cpp
+  cam/CamOperationSections.hpp
   cam/CamPatterns.cpp
   cam/CamPatterns.hpp
   cam/CamPlayback.cpp
   cam/CamPlayback.hpp
   cam/CamToolSolid.cpp
   cam/CamToolSolid.hpp
+  cam/CamTable.cpp
+  cam/CamTable.hpp
+  cam/CamMachineTable.cpp
+  cam/CamMachineTable.hpp
   cam/CamPlayerDock.cpp
   cam/CamPlayerDock.hpp
   cam/CamSimulateDialog.cpp
@@ -2680,10 +2688,13 @@ target_sources(mitcad PRIVATE
   cam/MainWindowCamStock.cpp
   cam/MainWindowCamTurning.cpp
   view/CamStockOverlay.cpp
+  view/CamTableOverlay.cpp
   view/CamToolSolidOverlay.cpp)
 # The cutters a milling operation's panel offers and starts with
 # (mitcad#2590): the ones its toolpath's generator takes.
 target_sources(mitcad PRIVATE cam/CamToolFit.cpp cam/CamToolFit.hpp)
+# Make Hole Operations… (hole recognition HR2).
+target_sources(mitcad PRIVATE cam/CamHolePlanDialog.cpp cam/CamHolePlanDialog.hpp)
 # Router Edge milling (mitcad#2604, step 7): the CNC group's panel that mills
 # a Router Edge's cut with its own router bit.
 target_sources(mitcad PRIVATE cam/MainWindowCamRouter.cpp)
@@ -4318,3 +4329,178 @@ target_sources(mitcad PRIVATE browser/IsolationTargets.cpp browser/IsolationTarg
 # Model Parameters tabs"): the Form's and the Tables' matches; plain Qt
 # Core, read by the unit test parameters_search.
 target_sources(mitcad PRIVATE browser/ParametersSearch.cpp browser/ParametersSearch.hpp)
+
+# Paper Units of Drawing settings (mitcad#4580, GitHub mitcad/Mitcad#1598,
+# app/COMMANDS.md "Drawing settings: Paper Units"): the paper lengths shown
+# and typed in the drawing's, the sheet's or the design's unit, kept in mm;
+# read by the unit test drawing_paper_units.
+target_sources(mitcad PRIVATE drawings/PaperUnits.cpp drawings/PaperUnits.hpp)
+
+# Paths of curves from different sources (mitcad#4568, MitCad Cloud feedback
+# report 1802, app/COMMANDS.md "Paths of curves from different sources"):
+# why several picks are no one path, the same whichever came first, and
+# Composite Curve named where the input takes curve features; plain Qt
+# Core, read by the unit test path_sources.
+target_sources(mitcad PRIVATE commands/PathSources.cpp commands/PathSources.hpp)
+
+# Saved Loft and Surface Loft features edited in their panels (mitcad#4625,
+# GitHub mitcad/Mitcad#1608, app/COMMANDS.md "Editing saved lofts"): each
+# path's own chain flag and direction, the saved sections' boundaries, and
+# the input that still blocks an edit, in words; plain Qt Core, read by the
+# unit test loft_edit.
+target_sources(mitcad PRIVATE commands/LoftEdit.cpp commands/LoftEdit.hpp)
+
+# The selection card's totals, Mass and Material and the lines it shows
+# (mitcad#4624, MitCad Cloud feedback report 1821, app/COMMANDS.md "The
+# selection card's totals, Mass and Material"): Preferences › Display ›
+# Selection card and what the card adds up; plain Qt Core, read by the unit
+# test selection_totals.
+target_sources(mitcad PRIVATE framework/SelectionCardFields.cpp framework/SelectionCardFields.hpp
+               framework/SelectionTotals.cpp framework/SelectionTotals.hpp)
+
+# The pick at a line's or arc's middle in the constraint tools (mitcad#4629,
+# GitHub mitcad/Mitcad#1605, app/COMMANDS.md "Coincident and Midpoint at
+# curves' middles"): Coincident takes the midpoint in either order; plain
+# Qt Core, read by the unit test sketch_middle_pick.
+target_sources(mitcad PRIVATE sketch/MiddlePick.cpp sketch/MiddlePick.hpp)
+
+# Sorting and quick filters in the Bill of Materials window (mitcad#4627,
+# MitCad Cloud feedback report 1831): which rows the table shows and in
+# which order, with Find in Design's name matcher, which moved to a file of
+# its own; plain Qt Core, read by the unit test bom_sort_filter.
+target_sources(mitcad PRIVATE build/BomSortFilter.cpp build/BomSortFilter.hpp browser/NameMatcher.cpp
+               browser/NameMatcher.hpp)
+
+# Plane color and Construction curve color (mitcad#4680, GitHub
+# mitcad/Mitcad#1616, app/COMMANDS.md "Plane color and Construction curve
+# color"): the two colours of the user's own, their settings and the
+# windows' notifier; read by the unit test plane_construction_colors.
+target_sources(mitcad PRIVATE view/PlaneAndConstructionColors.cpp view/PlaneAndConstructionColors.hpp)
+
+# Measured Parameter (mitcad#4708, GitHub mitcad/Mitcad#1590, app/COMMANDS.md
+# "Make Parameter from Measure"): the panel Edit Feature opens on the
+# feature Measure's Make Parameter… adds; registered with the Inspect
+# commands, hidden in the UI.
+target_sources(mitcad PRIVATE commands/MeasuredParameterCommand.cpp commands/MeasuredParameterCommand.hpp)
+
+# Draft's Type (mitcad#4618, app/COMMANDS.md "Draft: Parting Line"): Fixed
+# Plane or Parting Line, the inputs each shows, the type a saved draft opens
+# in and the parting line's options in the definition.
+target_sources(mitcad PRIVATE commands/DraftType.cpp commands/DraftType.hpp)
+
+# Cycling the sketch tool families (mitcad#4711, GitHub mitcad/Mitcad#1606,
+# app/COMMANDS.md "Cycling the sketch tool families"): Cycle Lines, Cycle
+# Rectangles, Cycle Circles, Cycle Arcs, Next Sketch Tool and Previous
+# Sketch Tool, the family's split button showing the variant that runs; the
+# order and the steps in plain Qt Core, read by the unit test
+# sketch_tool_cycle.
+target_sources(mitcad PRIVATE MainWindowSketchCycle.cpp sketch/SketchToolCycle.cpp sketch/SketchToolCycle.hpp
+               framework/HeldKeyWatch.cpp framework/HeldKeyWatch.hpp)
+
+# Light sources of the modeling view (mitcad#4698, GitHub mitcad/Mitcad#1630,
+# app/COMMANDS.md "Light sources of the modeling view"): the Main light,
+# Backlight, Fill light and Ambient light the view lights shaded bodies with,
+# Preferences › Display's section and its Preview; the lights and the Preview
+# are read by the unit test view_lighting.
+target_sources(mitcad PRIVATE view/ViewLighting.cpp view/ViewLighting.hpp view/LightingPreview.cpp
+               view/LightingPreview.hpp view/PreferencesLightSources.cpp)
+
+# Anaglyph 3D on and off with the height at the target kept (mitcad#4773):
+# the stereo switch goes through the perspective, as View › Camera's does.
+target_sources(mitcad PRIVATE view/StereoProjection.hpp)
+
+# Knurl in Solid › Modify after Shell (mitcad#4614, app/COMMANDS.md
+# "Knurl"): knurled bands of DIN 82 / ISO 13444 on cylindrical faces.
+target_sources(mitcad PRIVATE commands/KnurlCommands.cpp)
+
+# A command panel's Help button (mitcad#4943, app/COMMANDS.md "Help in the
+# command panels"): the User Guide at the command's section, the sections
+# by command id beside the commands (read by the unit test guide_sections
+# and the ctest repo.guide-sections).
+target_sources(mitcad PRIVATE MainWindowPanelHelp.cpp commands/GuideSections.cpp commands/GuideSections.hpp)
+
+# Mirror, Rectangular Pattern and Circular Pattern in a 3D sketch
+# (mitcad#4707, app/COMMANDS.md "Mirror and patterns in a 3D sketch"): the
+# panels the SKETCH tab's Mirror and patterns open in a 3D sketch.
+target_sources(mitcad PRIVATE commands/Sketch3dPatternCommands.cpp)
+
+# The selection card's model reads off the UI thread (mitcad#4944, MitCad
+# Cloud feedback report 1932, app/COMMANDS.md "The selection card's reads off
+# the UI thread"): only what a shown line needs, read on the model's worker
+# while the card shows at once; plain Qt Core, read by the unit test
+# selection_card_reads.
+target_sources(mitcad PRIVATE framework/SelectionCardReads.cpp framework/SelectionCardReads.hpp)
+
+# Preferences › Display › Anti-aliasing (mitcad#5002, GitHub
+# mitcad/Mitcad#1649, app/COMMANDS.md "The 3D view's anti-aliasing in
+# Preferences"): Auto, Off, 2x, 4x or 8x for the 3D view's multisampling,
+# saved on this computer and every window told; read by the unit test
+# viewport_samples.
+target_sources(mitcad PRIVATE view/ViewportAntialiasingPreference.cpp view/ViewportAntialiasingPreference.hpp)
+
+# Shortcuts by the key's position with a non-Latin keyboard layout (mitcad#5001,
+# GitHub mitcad/Mitcad#1682, app/COMMANDS.md "Shortcuts with a non-Latin
+# keyboard layout"): the Latin key at a Cyrillic or other letter's place,
+# for ShortcutSequenceWait, DisabledShortcutNotice and CommandSession's keys.
+target_sources(mitcad PRIVATE framework/KeyPosition.cpp framework/KeyPosition.hpp)
+
+# Dimension halos kept off the sketch curves (mitcad#4948, Cloud report #1912,
+# app/COMMANDS.md "Sketch curves visible under dimensions"): a halo that
+# reaches a curve painted into a layer the curves' strokes are cut out of;
+# read by the unit test sketch_dimension_halo_curves.
+target_sources(mitcad PRIVATE sketch/DimensionHaloCurves.cpp sketch/DimensionHaloCurves.hpp)
+
+# The top bar's shared caret (mitcad#5008, docs/ui-conventions.md "12. The
+# top bar"): the ˅ the open designs' list button and the compact project,
+# account and assistant indicators draw, read by the unit test compact_caret.
+target_sources(mitcad PRIVATE framework/CompactCaret.cpp framework/CompactCaret.hpp)
+
+# A design's purchased items in the application (mitcad#5005, app/COMMANDS.md
+# "Purchased items in the application"): Add Purchased Item… and its dialog,
+# the Bill of Materials window's editing of their rows and the Browser's
+# Purchased Items folder; the fields and commands (plain Qt Core) read by the
+# unit test purchased_items.
+target_sources(mitcad PRIVATE build/PurchasedItems.cpp build/PurchasedItems.hpp build/PurchasedItemDialog.cpp
+               build/PurchasedItemDialog.hpp)
+
+# Appearance ▸ in the view's and the Browser's context menus (mitcad#4924,
+# app/COMMANDS-3.md "Appearance › in the context menus"): the design's
+# appearances, the recent ones, the library's by class and More…; a pick
+# assigns as the Appearance tool's OK does, in one undo step.
+target_sources(mitcad PRIVATE browser/BrowserAppearanceMenu.cpp)
+
+# The text of a chat row of the user's own with real line breaks
+# (mitcad#4958): the message, the pictures line and the delivery state on
+# lines of their own; read by the unit test chat_row_text.
+target_sources(mitcad PRIVATE agent/ChatRowText.cpp agent/ChatRowText.hpp)
+
+# Insert Component of several designs at once and the project picker shown
+# from earlier reads (mitcad#5090, app/COMMANDS.md "Insert Component of
+# several designs"): the picker's rows and what is chosen among them (plain
+# Qt Widgets), and the projects as the last reads found them (plain Qt
+# Core), read by the unit tests picker_rows and projects_read_cache.
+target_sources(mitcad PRIVATE projects/PickerRows.cpp projects/PickerRows.hpp projects/ProjectsReadCache.cpp
+               projects/ProjectsReadCache.hpp)
+
+# A project's design policy and own design presets (mitcad#4973,
+# app/COMMANDS.md "A project's design policy and own presets"): the own
+# presets handed to the model, the project's policy read for New Design and
+# given to open designs, and Project Settings' Design policy section.
+target_sources(mitcad PRIVATE files/OwnDesignPresets.cpp files/OwnDesignPresets.hpp
+               files/ProjectDesignPolicySection.cpp files/ProjectDesignPolicySection.hpp)
+
+# Support Regions on 3D Print's Prepare group (mitcad#4406, GitHub
+# mitcad/Mitcad#1535, app/COMMANDS.md "Support Regions"): faces and
+# projected sketch profiles of a body marked as support enforcers or
+# blockers, written as the slicers' support painting in 3MF.
+target_sources(mitcad PRIVATE commands/SupportRegionsCommands.cpp)
+
+# The Browser's eye swipe (mitcad#5167, GitHub mitcad/Mitcad#1700,
+# app/COMMANDS-3.md "Hide/Show of the selection"): a press on a row's eye
+# dragged over other rows' eyes sets them all, one undo step; the rows' rules
+# (plain Qt Core, read by the unit test eye_swipe) and the controller's side.
+target_sources(mitcad PRIVATE browser/EyeSwipe.cpp browser/EyeSwipe.hpp browser/BrowserEyeSwipe.cpp)
+
+# Wrap Body in Solid › Modify after Scale (mitcad#5024, app/COMMANDS.md "Wrap
+# Body"): bodies bent round an axis parallel to a neutral face.
+target_sources(mitcad PRIVATE commands/WrapBodyCommands.cpp)

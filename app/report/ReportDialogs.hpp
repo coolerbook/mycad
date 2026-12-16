@@ -89,6 +89,9 @@ struct Feedback {
   // Include the design (mitcad#1795): a zip of the open design and the
   // files it refers to, the report, the screenshot and the log.
   bool includeDesign = false;
+  // The imported file (mitcad#4670): the file the open design was
+  // imported from, byte for byte.
+  bool includeImported = false;
   // Include the logs (mitcad#1896): this session's and the previous
   // session's log files.
   bool includeLogs = false;
@@ -222,7 +225,7 @@ private:
 // optional contact address, Attach's toggles (diagnostics on; a screenshot
 // of the window, croppable, or with FeedbackStart::Region the region's, on;
 // the design, offered while a design is open, mitcad#1795; the logs,
-// mitcad#1896) and one strip that says where the report goes (the public
+// mitcad#1896; the imported file, mitcad#4670) and one strip that says where the report goes (the public
 // issue list, or MitCad Cloud). Preview builds the report and shows
 // ReportPreviewDialog; the form closes when that sends. With the kind Tweak
 // or Feature and the chat's agent ready, Refine with AI beside the
@@ -283,6 +286,16 @@ public:
   // or "Feedback: no picture on the clipboard to paste (<how>)" and keeps the
   // screenshot as it was.
   void pasteImage(const QString& how);
+
+  // The file the open design was imported from (mitcad#4670), before the
+  // form shows: Attach then has "The imported file" beside "The design",
+  // private to MitCad's team as the design. When that import had errors,
+  // both start on (a report of a broken import needs them), else both
+  // off. A file no longer there (moved, deleted): the toggle disabled, its
+  // tooltip saying so. No path: no toggle. Logs "Feedback imported file:
+  // .<suffix> file, <on|off|not there>[, the import had errors], design
+  // <on|off>" (the file's kind, never its name).
+  void setImportedFile(const ImportedFile& imported);
 
 signals:
   // Try Again on an empty region screenshot: pick the region again, the
@@ -346,6 +359,10 @@ private:
   ChoiceTile* m_screenshot = nullptr;
   ChoiceTile* m_design = nullptr;
   ChoiceTile* m_logs = nullptr;
+  // The imported file (mitcad#4670), shown with setImportedFile.
+  ChoiceTile* m_imported = nullptr;
+  ImportedFile m_importedFile;
+  bool m_importedThere = false;
   ScreenshotView* m_view = nullptr;
   QWidget* m_viewRow = nullptr;
   // The empty screenshot's warning and Try Again (mitcad#3961).
@@ -407,8 +424,11 @@ struct CloudPreview {
   bool forcedPrivate = false;
   // The preselection by group: true public.
   QMap<QString, bool> publicByDefault;
-  qint64 maxBytes = 200LL * 1000 * 1000; // a report's limit
-  QStringList files;                     // the files the user added
+  // A report's limit: the policy's `max_report_bytes`; until a policy is
+  // read (without an account, before the first send registers this
+  // computer) MitCad Cloud's own default, 200 MiB (mitcad#5149).
+  qint64 maxBytes = 200LL * 1024 * 1024;
+  QStringList files; // the files the user added
 };
 
 // The preview of a report: everything it contains, masked, as editable
@@ -426,9 +446,14 @@ public:
   // offered checked; in the design's zip when there is one.
   // `cloud`: with an account, Send uploads to MitCad Cloud and every part
   // has its Who Sees It (mitcad#1961).
+  // `importedFile`: the file the open design was imported from
+  // (mitcad#4670) when the form asked for it, offered checked with its
+  // size; private always, as the design. To MitCad Cloud it goes as an
+  // attachment of its own; else into the design's zip, or beside it.
   ReportPreviewDialog(const Report& report, const QImage& screenshot, const QString& destination, QWidget* parent,
                       const QString& logFile = QString(), const DesignZip& design = DesignZip(),
-                      const QStringList& sessionLogs = QStringList(), const CloudPreview& cloud = CloudPreview());
+                      const QStringList& sessionLogs = QStringList(), const CloudPreview& cloud = CloudPreview(),
+                      const QString& importedFile = QString());
 
   // The report as edited, with the sections left out unchecked.
   Report report() const;
@@ -440,6 +465,8 @@ public:
   bool designIncluded() const;
   // The session logs when they are still included, else none.
   QStringList sessionLogs() const;
+  // The imported file when it is still included (mitcad#4670), else "".
+  QString importedFile() const;
   // MitCad Cloud: whether a group's parts are public (always false under
   // a forced policy), and the added files still included.
   bool groupPublic(const QString& group) const;
@@ -450,6 +477,13 @@ protected:
 
 private:
   void logContent() const;
+  // Whether Send takes the report to MitCad Cloud (an account, or without
+  // one), not to the issue form.
+  bool cloudRoute() const;
+  // The largest file the route in use takes (mitcad#5115): MitCad Cloud's
+  // limit (`CloudPreview::maxBytes`, as the service reports it) to MitCad
+  // Cloud, the issue's attachmentLimit() (25 MB) on the e-mail route.
+  qint64 sizeLimit() const;
   // MitCad Cloud: the Who Sees It menu of a group in a section's box.
   void addVisibility(QGroupBox* box, const QString& group);
   void setGroupPublic(const QString& group, bool on);
@@ -466,6 +500,8 @@ private:
   QGroupBox* m_designBox = nullptr;
   QStringList m_sessionLogs;
   QGroupBox* m_sessionLogsBox = nullptr;
+  QString m_importedFile;
+  QGroupBox* m_importedBox = nullptr;
   CloudPreview m_cloud;
   QGroupBox* m_filesBox = nullptr;
   QMap<QString, bool> m_public; // group → public

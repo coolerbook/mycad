@@ -28,17 +28,23 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use crate::geom::{Eval, SurfaceData, add, cross, dot, scale, sub, unit};
-use crate::read::{NodeRef, XtFile};
+use crate::geom::{
+    Eval, SurfaceData, SurfaceDerivatives, add, cross, dot, offset_normal, scale, sub, unit,
+};
+use crate::read::{NodeMap, NodeRef, Value, XtFile};
 use crate::schema::node;
 
 /// A surface's point nearest a point, the surface's parameters and its
-/// unit normal there.
+/// unit normal there, and the surface's derivatives there when the point and
+/// normal come from one exact evaluation of them (a B-surface within its
+/// ranges, a plane, cylinder, cone, sphere or torus): an offset of the
+/// surface takes its own point and normal there from them (mitcad#4693).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Foot {
     pub uv: [f64; 2],
     pub point: [f64; 3],
     pub normal: [f64; 3],
+    pub d: Option<SurfaceDerivatives>,
 }
 
 /// The parameter box a foot is searched in: each parameter's bounds when
@@ -49,6 +55,53 @@ struct Bounds {
     hi: [f64; 2],
     bounded: [bool; 2],
 }
+
+/// How the foot of a point on a surface node is found, read from the node
+/// once ([`Exact::plan`]: each foot looked the node, its type, its box, a
+/// tube's range and spine and an offset's basis up by name, several field
+/// lookups on each of the millions of feet of a part of many blends,
+/// mitcad#4693).
+#[derive(Clone, Copy)]
+enum Plan<'a> {
+    /// A rolling-ball blend as the tube its ball sweeps
+    /// ([`Exact::tube`]): its spine and radius.
+    Tube(NodeRef<'a>, f64),
+    /// Another surface the reader evaluates: its node type, its parameter
+    /// box and, for an offset surface with a basis, that basis.
+    Surface {
+        kind: u16,
+        bounds: Bounds,
+        offset: Option<OffsetPlan>,
+    },
+}
+
+/// An offset surface's basis node, the basis's node type (where the node is
+/// there) and the offset with the surface's sense (where its data is read).
+#[derive(Clone, Copy)]
+struct OffsetPlan {
+    basis: u32,
+    basis_kind: Option<u16>,
+    offset: Option<f64>,
+}
+
+/// A rolling-ball blend node's fields that its points need, read once
+/// ([`Exact::blend_plan`]: looked up by name for each blend point,
+/// mitcad#4693): its radius, supports, spine, each support's cliff edge
+/// ([`Exact::edge_of`]) and whether the spine runs backwards.
+#[derive(Clone, Copy)]
+struct BlendPlan<'a> {
+    radius: f64,
+    supports: [u32; 2],
+    spine: NodeRef<'a>,
+    edges: [Option<NodeRef<'a>>; 2],
+    backwards: bool,
+}
+
+/// Where a Newton search for a foot began and the surface's exact
+/// derivatives there, when it took them there ([`Exact::newton_foot`]): an
+/// offset's foot takes the point of its start from them
+/// ([`Exact::offset_point`], mitcad#4693).
+type Began = ([f64; 2], SurfaceDerivatives);
 
 /// An intersection curve's chart: its points and their parameters.
 struct Chart {
@@ -92,8 +145,9 @@ const MIN_PARTS: usize = 8;
 const MAX_PER_SPAN: usize = 16;
 
 /// A foot found on an intersection curve: the point and its feet on the
-/// curve's two surfaces.
-type LastFoot = ([f64; 3], [Option<[f64; 2]>; 2]);
+/// curve's two surfaces (a search from it starts with them, not searched
+/// again: mitcad#4693).
+type LastFoot = ([f64; 3], [Foot; 2]);
 
 /// An intersection's refined points ([`Exact::intersection_points`]) with
 /// what they were found from: its points, terminators and closedness.
@@ -111,22 +165,26 @@ type ContinuedFrom = (u32, [u64; 3], [u64; 3], u64, u64);
 
 pub(crate) struct Exact<'a> {
     pub eval: Eval<'a>,
-    charts: RefCell<HashMap<u32, Option<Rc<Chart>>>>,
+    charts: RefCell<NodeMap<u32, Option<Rc<Chart>>>>,
     /// Per intersection curve node, the last foot found on it and its feet
     /// on its two surfaces: where the next foot's search starts when nearer
     /// than the chart's points ([`Exact::curve_foot`]).
-    last_foot: RefCell<HashMap<u32, LastFoot>>,
+    last_foot: RefCell<NodeMap<u32, LastFoot>>,
     /// Per intersection curve node, its refined points: an edge's curve, a
     /// cliff-edge blend's edge (for each of the blend's faces and each
     /// blend it supports) and a spine are often one curve, refined once
     /// (mitcad#4516: three parts refined the same curves again and again,
     /// most of 14 minutes of reading).
-    refined: RefCell<HashMap<u32, Refined>>,
+    refined: RefCell<NodeMap<u32, Refined>>,
     /// Intersections' continuations past their ends, by what they were
     /// found from.
     continued: RefCell<HashMap<ContinuedFrom, Vec<[f64; 3]>>>,
     /// Per surface node, its parameter box ([`Exact::bounds`]).
-    bounds: RefCell<HashMap<u32, Option<Bounds>>>,
+    bounds: RefCell<NodeMap<u32, Option<Bounds>>>,
+    /// Per surface node, how a foot on it is found ([`Exact::plan`]).
+    plans: RefCell<NodeMap<u32, Option<Plan<'a>>>>,
+    /// Per blend node, the fields its points need ([`Exact::blend_plan`]).
+    blends: RefCell<NodeMap<u32, Option<BlendPlan<'a>>>>,
 }
 
 fn solve3(rows: [[f64; 3]; 3], rhs: [f64; 3]) -> Option<[f64; 3]> {
@@ -153,6 +211,27 @@ fn lerp(a: [f64; 3], b: [f64; 3], t: f64) -> [f64; 3] {
     add(a, scale(sub(b, a), t))
 }
 
+/// A blend node's range as the file holds it (not copied: asked on each
+/// foot on a ball's tube and each blend point's supports, mitcad#4693).
+fn range_of<'n>(blend: NodeRef<'n>) -> &'n [f64] {
+    match blend.get("range") {
+        Some(Value::Reals(v)) => v,
+        Some(Value::Real(v)) => std::slice::from_ref(v),
+        _ => &[],
+    }
+}
+
+/// A node's pointers field as the file holds it (`NodeRef::ptrs` without its
+/// copy: an intersection's surfaces are asked on each foot on it, a blend's
+/// supports on each of its points, mitcad#4693).
+fn ptrs_of<'n>(n: NodeRef<'n>, name: &str) -> &'n [u32] {
+    match n.get(name) {
+        Some(Value::Ptrs(p)) => p,
+        Some(Value::Ptr(p)) => std::slice::from_ref(p),
+        _ => &[],
+    }
+}
+
 impl<'a> Exact<'a> {
     pub(crate) fn new(file: &'a XtFile) -> Exact<'a> {
         Exact {
@@ -162,6 +241,8 @@ impl<'a> Exact<'a> {
             refined: RefCell::default(),
             continued: RefCell::default(),
             bounds: RefCell::default(),
+            plans: RefCell::default(),
+            blends: RefCell::default(),
         }
     }
 
@@ -172,11 +253,27 @@ impl<'a> Exact<'a> {
     /// The foot of p on the surface node, from `start` (its parameters near
     /// the foot) or searched.
     pub(crate) fn foot(&self, surface: u32, p: [f64; 3], start: Option<[f64; 2]>) -> Option<Foot> {
-        if let Some((spine, r)) = self.tube(surface) {
-            return self.tube_foot(spine, r, p, start);
-        }
-        let kind = self.node(surface)?.node_type();
-        let bounds = self.bounds(surface)?;
+        self.foot_searched(surface, p, start).map(|(f, _)| f)
+    }
+
+    /// [`Exact::foot`] with where its Newton search began and the
+    /// surface's exact derivatives there, when it took them there.
+    fn foot_searched(
+        &self,
+        surface: u32,
+        p: [f64; 3],
+        start: Option<[f64; 2]>,
+    ) -> Option<(Foot, Option<Began>)> {
+        let (kind, bounds, offset_plan) = match self.plan(surface)? {
+            Plan::Tube(spine, r) => {
+                return self.tube_foot(spine, r, p, start).map(|f| (f, None));
+            }
+            Plan::Surface {
+                kind,
+                bounds,
+                offset,
+            } => (kind, bounds, offset),
+        };
         // An analytic surface's foot in closed form (`foot_start`), its
         // angles the period nearest the start's: the search then only
         // confirms it (mitcad#2929: tori, planes and cylinders searched from
@@ -219,40 +316,166 @@ impl<'a> Exact<'a> {
         // the offset's own normal by differences, nanometres on an offset of
         // 9.5 mm, and within a nanometre a part read three times as long):
         // then the search on the offset decides.
-        if kind == node::OFFSET_SURF
-            && let Some(basis) = self.node(surface)?.ptr("surface")
-            && let Some(f) = self.foot(basis, p, Some(start))
+        if let Some(OffsetPlan {
+            basis,
+            basis_kind,
+            offset,
+        }) = offset_plan
+            && let Some((f, began)) = self.foot_searched(basis, p, Some(start))
         {
             // An analytic basis offset inwards by more than its radius (a
             // torus's tube of less than a ball of 9.5 mm about it) turns
             // over: the offset's foot is then the basis's point opposite its
             // nearest, round the tube or the axis (mitcad#2929).
-            let opposite = match self.node(basis).map(|b| b.node_type()) {
+            let opposite = match basis_kind {
                 Some(node::TORUS) => Some([f.uv[0], f.uv[1] + std::f64::consts::PI]),
                 Some(node::CYLINDER) => Some([f.uv[0] + std::f64::consts::PI, f.uv[1]]),
                 Some(node::SPHERE) => Some([f.uv[0] + std::f64::consts::PI, -f.uv[1]]),
                 _ => None,
             };
-            let mut best: Option<([f64; 2], [f64; 3])> = None;
-            for uv in std::iter::once(f.uv).chain(opposite) {
-                if let Some(point) = self.eval.surface_point(surface, uv[0], uv[1])
-                    && best.is_none_or(|(_, b)| dist(p, point) < dist(p, b))
+            // The offset's point and normal at the basis's foot from the
+            // basis's derivatives there, which the basis's search ended on,
+            // as the offset's evaluation takes them (the same values to the
+            // last bit; evaluated again there, a basis's derivatives twice
+            // more for each foot on an offset, which the spines of blends
+            // run on: mitcad#4693); else evaluated.
+            let exact = f.d.zip(offset);
+            let mut best: Option<([f64; 2], [f64; 3], bool)> = None;
+            for (uv, at_foot) in std::iter::once((f.uv, true)).chain(opposite.map(|o| (o, false))) {
+                let point = match exact {
+                    Some((d, offset)) if at_foot => d.normal().map(|n| add(d.s, scale(n, offset))),
+                    _ => None,
+                }
+                .or_else(|| self.eval.surface_point(surface, uv[0], uv[1]));
+                if let Some(point) = point
+                    && best.is_none_or(|(_, b, _)| dist(p, point) < dist(p, b))
                 {
-                    best = Some((uv, point));
+                    best = Some((uv, point, at_foot));
                 }
             }
-            if let (Some((uv, point)), Some(at_start)) =
-                (best, self.eval.surface_point(surface, start[0], start[1]))
-                && dist(p, point) <= dist(p, at_start) + 1e-6
+            // A foot within a micrometre of p is no farther than the start's
+            // point plus that micrometre whatever that point is: the start's
+            // point is then not evaluated (once more the basis's derivatives,
+            // for each foot on an offset of the points that lie on it, which
+            // the last steps of a meeting of a blend's spine's offsets are:
+            // mitcad#4693). Else the start's point is taken from the basis's
+            // derivatives there where its search began with them
+            // ([`Exact::offset_point`]: the first steps of such a meeting,
+            // whose points lie off the offsets).
+            if let Some((uv, point, at_foot)) = best
+                && (dist(p, point) <= 1e-6
+                    || self
+                        .offset_point(surface, start, began, offset)
+                        .is_some_and(|at_start| dist(p, point) <= dist(p, at_start) + 1e-6))
             {
-                return Some(Foot {
-                    uv,
-                    point,
-                    normal: self.eval.surface_normal(surface, uv[0], uv[1])?,
-                });
+                let normal = match exact {
+                    Some((d, offset)) if at_foot => offset_normal(&d, offset),
+                    _ => None,
+                };
+                let normal = match normal {
+                    Some(n) => n,
+                    None => self.eval.surface_normal(surface, uv[0], uv[1])?,
+                };
+                return Some((
+                    Foot {
+                        uv,
+                        point,
+                        normal,
+                        d: None,
+                    },
+                    None,
+                ));
             }
         }
         self.newton_foot(surface, p, start, &bounds)
+    }
+
+    /// An offset surface node's point at `uv`: from its basis's derivatives
+    /// there where the basis's search began at `uv` with them (`began`), as
+    /// the offset's evaluation takes it (`geom::Eval::surface_point`: the
+    /// basis's point out along its normal by the offset, the same values to
+    /// the last bit), else evaluated.
+    fn offset_point(
+        &self,
+        surface: u32,
+        uv: [f64; 2],
+        began: Option<Began>,
+        offset: Option<f64>,
+    ) -> Option<[f64; 3]> {
+        if let (Some((at, d)), Some(offset)) = (began, offset)
+            && at.map(f64::to_bits) == uv.map(f64::to_bits)
+            && let Some(n) = d.normal()
+        {
+            return Some(add(d.s, scale(n, offset)));
+        }
+        self.eval.surface_point(surface, uv[0], uv[1])
+    }
+
+    /// How a foot on a surface node is found (read once; None where the
+    /// reader cannot evaluate the surface, as [`Exact::foot`] then gives).
+    fn plan(&self, surface: u32) -> Option<Plan<'a>> {
+        if let Some(plan) = self.plans.borrow().get(&surface) {
+            return *plan;
+        }
+        let plan = self.plan_anew(surface);
+        self.plans.borrow_mut().insert(surface, plan);
+        plan
+    }
+
+    fn plan_anew(&self, surface: u32) -> Option<Plan<'a>> {
+        if let Some((spine, r)) = self.tube(surface) {
+            return Some(Plan::Tube(spine, r));
+        }
+        let s = self.node(surface)?;
+        let kind = s.node_type();
+        let bounds = self.bounds(surface)?;
+        let offset = if kind == node::OFFSET_SURF {
+            s.ptr("surface").map(|basis| OffsetPlan {
+                basis,
+                basis_kind: self.node(basis).map(|b| b.node_type()),
+                offset: match self.eval.surface_data(surface).as_deref() {
+                    Some(SurfaceData::Offset { offset, .. }) => Some(*offset),
+                    _ => None,
+                },
+            })
+        } else {
+            None
+        };
+        Some(Plan::Surface {
+            kind,
+            bounds,
+            offset,
+        })
+    }
+
+    /// A rolling-ball blend node's fields for its points (read once; None
+    /// where [`Exact::blend_point`] gives none whatever the point: no node,
+    /// no radius, not two supports or no spine).
+    fn blend_plan(&self, blend: u32) -> Option<BlendPlan<'a>> {
+        if let Some(plan) = self.blends.borrow().get(&blend) {
+            return *plan;
+        }
+        let plan = self.blend_plan_anew(blend);
+        self.blends.borrow_mut().insert(blend, plan);
+        plan
+    }
+
+    fn blend_plan_anew(&self, blend: u32) -> Option<BlendPlan<'a>> {
+        let n = self.node(blend)?;
+        let radius = range_of(n).iter().map(|x| x.abs()).fold(0.0, f64::max);
+        let supports = ptrs_of(n, "surface");
+        if radius <= 0.0 || supports.len() != 2 {
+            return None;
+        }
+        let supports = [supports[0], supports[1]];
+        let spine = n.to("spine")?;
+        Some(BlendPlan {
+            radius,
+            supports,
+            spine,
+            edges: supports.map(|s| self.edge_of(s)),
+            backwards: spine.char("sense") == Some('-'),
+        })
     }
 
     /// A rolling-ball blend node as the tube its ball sweeps (the blend's
@@ -263,7 +486,7 @@ impl<'a> Exact<'a> {
         if s.node_type() != node::BLENDED_EDGE {
             return None;
         }
-        let r = s.reals("range").iter().map(|x| x.abs()).fold(0.0, f64::max);
+        let r = range_of(s).iter().map(|x| x.abs()).fold(0.0, f64::max);
         (r > 0.0).then_some(())?;
         Some((s.to("spine")?, r))
     }
@@ -272,11 +495,11 @@ impl<'a> Exact<'a> {
     /// extent (its range [0, 0]): its spine.
     fn edge_of(&self, surface: u32) -> Option<NodeRef<'a>> {
         let s = self.node(surface)?;
-        let range = s.reals("range");
-        (s.node_type() == node::BLENDED_EDGE
-            && !range.is_empty()
-            && range.iter().all(|r| *r == 0.0))
-        .then_some(())?;
+        if s.node_type() != node::BLENDED_EDGE {
+            return None;
+        }
+        let range = range_of(s);
+        (!range.is_empty() && range.iter().all(|r| *r == 0.0)).then_some(())?;
         s.to("spine")
     }
 
@@ -301,6 +524,7 @@ impl<'a> Exact<'a> {
             uv: [t, 0.0],
             point: add(c, scale(normal, r)),
             normal,
+            d: None,
         })
     }
 
@@ -332,21 +556,42 @@ impl<'a> Exact<'a> {
             }
             node::INTERSECTION => {
                 let surfaces = self.intersection_surfaces(c)?;
-                let chart = c.to("chart")?.vectors("hvec");
-                let mut x = *chart
-                    .iter()
-                    .min_by(|a, b| dist(**a, p).total_cmp(&dist(**b, p)))?;
+                // The chart's points as the file holds them (not copied on
+                // each of the many feet a blend's spine gives).
+                let chart: &[[f64; 3]] = match c.to("chart")?.get("hvec")? {
+                    Value::Vectors(v) => v,
+                    Value::Vector(v) => std::slice::from_ref(v),
+                    _ => return None,
+                };
+                // The nearest, the first of equally near ones, each point's
+                // distance taken once (not twice for each comparison: a scan
+                // of the whole chart for each foot on the curve, mitcad#4693).
+                let mut nearest: Option<([f64; 3], f64)> = None;
+                for &q in chart {
+                    let d = dist(q, p);
+                    if nearest.is_none_or(|(_, e)| d.total_cmp(&e).is_lt()) {
+                        nearest = Some((q, d));
+                    }
+                }
+                let (mut x, near) = nearest?;
                 let mut feet = [None, None];
+                // The surfaces' feet at x where they are known: the last
+                // foot's, then those the step's meeting found at its point
+                // (searched again from themselves, two more feet each step,
+                // each on a spine's support an offset, on a tube a search
+                // on its own spine: mitcad#4693).
+                let mut at_x: Option<[Foot; 2]> = None;
                 // From the last foot found on the curve where it is nearer
                 // (the feet on a ball's tube about its spine come one after
                 // another along the spine; each search from the chart's
                 // points, with the surfaces' feet searched afresh, took most
                 // of a part's 36 minutes of reading: mitcad#2929).
                 if let Some(&(last, last_feet)) = self.last_foot.borrow().get(&c.index())
-                    && dist(last, p) < dist(x, p)
+                    && dist(last, p) < near
                 {
                     x = last;
-                    feet = last_feet;
+                    feet = last_feet.map(|f| Some(f.uv));
+                    at_x = Some(last_feet);
                 }
                 // Each step takes the curve's point in the plane through p
                 // normal to its tangent at the iterate, met from the iterate
@@ -362,8 +607,13 @@ impl<'a> Exact<'a> {
                 let mut axis: Option<([f64; 3], [f64; 3])> = None;
                 let mut before: Option<(f64, f64)> = None;
                 for _ in 0..30 {
-                    let f0 = self.foot(surfaces[0], x, feet[0])?;
-                    let f1 = self.foot(surfaces[1], x, feet[1])?;
+                    let [f0, f1] = match at_x.take() {
+                        Some(known) => known,
+                        None => [
+                            self.foot(surfaces[0], x, feet[0])?,
+                            self.foot(surfaces[1], x, feet[1])?,
+                        ],
+                    };
                     feet = [Some(f0.uv), Some(f1.uv)];
                     let tangent = cross(f0.normal, f1.normal);
                     if dot(tangent, tangent) <= 0.0 {
@@ -371,29 +621,40 @@ impl<'a> Exact<'a> {
                     }
                     let d = unit(tangent);
                     let into_plane = add(x, scale(d, dot(sub(p, x), d)));
-                    let mut next = self.meet_from(surfaces, p, d, into_plane, &mut feet)?;
+                    let (mut next, mut next_feet) =
+                        self.meet_with_feet(surfaces, p, d, into_plane, &mut feet)?;
                     let (x0, t0) = *axis.get_or_insert((x, d));
                     let at = dot(sub(x, x0), t0);
                     let step = dot(sub(next, x), t0);
+                    // Not where the step itself is below a nanometre: the
+                    // foot is found, and the secant's point is the same
+                    // within it (a meeting more, two feet or more, on the
+                    // last step of each foot on the curve: mitcad#4693).
                     if let Some((at_before, step_before)) = before
                         && step != step_before
+                        && dist(next, x) >= ON
                     {
                         let target = at - step * (at - at_before) / (step - step_before);
                         let wanted = add(x0, scale(t0, target));
                         let start = add(next, scale(t0, target - (at + step)));
                         let mut tried = feet;
-                        if let Some(y) = self.meet_from(surfaces, wanted, t0, start, &mut tried)
+                        if let Some((y, y_feet)) =
+                            self.meet_with_feet(surfaces, wanted, t0, start, &mut tried)
                             && dist(y, p) <= dist(next, p) + ON
                         {
                             next = y;
+                            next_feet = y_feet;
                             feet = tried;
                         }
                     }
                     before = Some((at, step));
                     let moved = dist(next, x);
                     x = next;
+                    at_x = Some(next_feet);
                     if moved < ON {
-                        self.last_foot.borrow_mut().insert(c.index(), (x, feet));
+                        self.last_foot
+                            .borrow_mut()
+                            .insert(c.index(), (x, next_feet));
                         return Some((0.0, x));
                     }
                 }
@@ -660,10 +921,22 @@ impl<'a> Exact<'a> {
         }
     }
 
-    /// Newton's method on the squared distance from p, the derivatives by
-    /// differences, within the surface's bounds.
-    fn newton_foot(&self, surface: u32, p: [f64; 3], start: [f64; 2], b: &Bounds) -> Option<Foot> {
+    /// Newton's method on the squared distance from p, the derivatives exact
+    /// where the surface has them, else by differences, within the
+    /// surface's bounds; with where it began and the exact derivatives
+    /// there when it took them there.
+    fn newton_foot(
+        &self,
+        surface: u32,
+        p: [f64; 3],
+        start: [f64; 2],
+        b: &Bounds,
+    ) -> Option<(Foot, Option<Began>)> {
         let at = |u: f64, v: f64| self.eval.surface_point(surface, u, v);
+        // The surface's data looked up once for all the steps
+        // (`Eval::surface_derivatives` on it).
+        let data = self.eval.surface_data(surface);
+        let exact_at = |u: f64, v: f64| data.as_deref().and_then(|d| d.derivatives(u, v));
         let clamp = |uv: [f64; 2]| {
             let bound = |k: usize| {
                 if b.bounded[k] {
@@ -674,24 +947,52 @@ impl<'a> Exact<'a> {
             };
             [bound(0), bound(1)]
         };
-        let mut uv = clamp(start);
-        let mut last_moved = f64::INFINITY;
-        for _ in 0..40 {
-            let [u, v] = uv;
+        // A B-surface's point and derivatives within its ranges from one
+        // evaluation of them (and an analytic surface's in closed form:
+        // `Eval::surface_derivatives`), else by the differences of nine
+        // points (mitcad#4610: the differences' points were most of the
+        // reading time of parts of many blends).
+        let differences = |u: f64, v: f64| -> Option<SurfaceDerivatives> {
             let s = at(u, v)?;
             let (sup, sun) = (at(u + H, v)?, at(u - H, v)?);
             let (svp, svn) = (at(u, v + H)?, at(u, v - H)?);
-            let su = scale(sub(sup, sun), 0.5 / H);
-            let sv = scale(sub(svp, svn), 0.5 / H);
-            let suu = scale(add(sub(sup, scale(s, 2.0)), sun), 1.0 / (H * H));
-            let svv = scale(add(sub(svp, scale(s, 2.0)), svn), 1.0 / (H * H));
-            let suv = scale(
-                sub(
-                    sub(at(u + H, v + H)?, at(u + H, v - H)?),
-                    sub(at(u - H, v + H)?, at(u - H, v - H)?),
+            Some(SurfaceDerivatives {
+                s,
+                su: scale(sub(sup, sun), 0.5 / H),
+                sv: scale(sub(svp, svn), 0.5 / H),
+                suu: scale(add(sub(sup, scale(s, 2.0)), sun), 1.0 / (H * H)),
+                svv: scale(add(sub(svp, scale(s, 2.0)), svn), 1.0 / (H * H)),
+                suv: scale(
+                    sub(
+                        sub(at(u + H, v + H)?, at(u + H, v - H)?),
+                        sub(at(u - H, v + H)?, at(u - H, v - H)?),
+                    ),
+                    0.25 / (H * H),
                 ),
-                0.25 / (H * H),
-            );
+            })
+        };
+        let mut uv = clamp(start);
+        let mut last_moved = f64::INFINITY;
+        // The exact derivatives at uv where the search ends on them.
+        let mut at_end: Option<SurfaceDerivatives> = None;
+        let mut began: Option<Began> = None;
+        for step in 0..40 {
+            let [u, v] = uv;
+            let exact = exact_at(u, v);
+            if step == 0 {
+                began = exact.map(|d| (uv, d));
+            }
+            let SurfaceDerivatives {
+                s,
+                su,
+                sv,
+                suu,
+                suv,
+                svv,
+            } = match exact {
+                Some(d) => d,
+                None => differences(u, v)?,
+            };
             let d = sub(s, p);
             let g = [dot(su, d), dot(sv, d)];
             // The Hessian, else (not positive) its Gauss-Newton part.
@@ -714,24 +1015,54 @@ impl<'a> Exact<'a> {
                 add(scale(su, next[0] - u), scale(sv, next[1] - v)),
                 [0.0; 3],
             );
-            uv = next;
-            if moved < ON * 1e-2 {
+            // Below a hundredth of a nanometre the foot is found. Below a
+            // tenth of a nanometre a step that no longer halves is the
+            // derivatives' differences' noise (an offset surface's normal is
+            // itself by differences): the foot is found too. (Such searches
+            // ran to the cap, 40 steps; a quarter of the feet and most of a
+            // part's reading time: mitcad#2929.)
+            let found = moved < ON * 1e-2 || (moved < ON * 0.1 && moved > 0.5 * last_moved);
+            // On exact derivatives that last step is left: the foot is
+            // where they were taken (within the step, a hundredth or a tenth
+            // of a nanometre), its point and normal theirs. (Taken, the
+            // surface was evaluated once more for them, one evaluation in
+            // two of a foot searched from a start at it, which most of the
+            // feet of intersections and blends are: mitcad#4693.)
+            if found && exact.is_some() {
+                at_end = exact;
                 break;
             }
-            // Below a tenth of a nanometre a step that no longer halves is
-            // the derivatives' differences' noise (an offset surface's
-            // normal is itself by differences): the foot is found. (Such
-            // searches ran to the cap, 40 steps; a quarter of the feet and
-            // most of a part's reading time: mitcad#2929.)
-            if moved < ON * 0.1 && moved > 0.5 * last_moved {
+            uv = next;
+            if found {
                 break;
             }
             last_moved = moved;
         }
         let [u, v] = uv;
+        if let Some(d) = at_end.or_else(|| exact_at(u, v))
+            && let Some(normal) = d.normal()
+        {
+            return Some((
+                Foot {
+                    uv,
+                    point: d.s,
+                    normal,
+                    d: Some(d),
+                },
+                began,
+            ));
+        }
         let point = at(u, v)?;
         let normal = self.eval.surface_normal(surface, u, v)?;
-        Some(Foot { uv, point, normal })
+        Some((
+            Foot {
+                uv,
+                point,
+                normal,
+                d: None,
+            },
+            began,
+        ))
     }
 
     /// The point where the two surfaces meet in the plane through q normal
@@ -756,6 +1087,20 @@ impl<'a> Exact<'a> {
         start: [f64; 3],
         feet: &mut [Option<[f64; 2]>; 2],
     ) -> Option<[f64; 3]> {
+        self.meet_with_feet(surfaces, q, d, start, feet)
+            .map(|(x, _)| x)
+    }
+
+    /// `meet_from` with the two surfaces' feet at the point found (its last
+    /// step's, which a search on from that point needs, mitcad#4693).
+    fn meet_with_feet(
+        &self,
+        surfaces: [u32; 2],
+        q: [f64; 3],
+        d: [f64; 3],
+        start: [f64; 3],
+        feet: &mut [Option<[f64; 2]>; 2],
+    ) -> Option<([f64; 3], [Foot; 2])> {
         let d = unit(d);
         let mut x = start;
         for _ in 0..30 {
@@ -764,7 +1109,7 @@ impl<'a> Exact<'a> {
             feet[0] = Some(f0.uv);
             feet[1] = Some(f1.uv);
             if dist(f0.point, x) < ON && dist(f1.point, x) < ON {
-                return Some(x);
+                return Some((x, [f0, f1]));
             }
             x = solve3(
                 [f0.normal, f1.normal, d],
@@ -822,20 +1167,28 @@ impl<'a> Exact<'a> {
         };
         let mut feet = [None, None];
         let (mut x, mut dir) = (p, unit(sub(p, prev)));
+        // The surfaces' feet at x where the meeting found them (not searched
+        // again from themselves, mitcad#4693).
+        let mut at_x: Option<[Foot; 2]> = None;
         let mut gone = 0.0;
         while gone < length && out.len() < 1000 {
-            let (Some(f0), Some(f1)) = (
-                self.foot(surfaces[0], x, feet[0]),
-                self.foot(surfaces[1], x, feet[1]),
-            ) else {
-                break;
+            let [f0, f1] = match at_x.take() {
+                Some(known) => known,
+                None => match (
+                    self.foot(surfaces[0], x, feet[0]),
+                    self.foot(surfaces[1], x, feet[1]),
+                ) {
+                    (Some(f0), Some(f1)) => [f0, f1],
+                    _ => break,
+                },
             };
             feet = [Some(f0.uv), Some(f1.uv)];
             let mut t = unit(cross(f0.normal, f1.normal));
             if dot(t, dir) < 0.0 {
                 t = scale(t, -1.0);
             }
-            let Some(next) = self.meet(surfaces, add(x, scale(t, step)), t, &mut feet) else {
+            let q = add(x, scale(t, step));
+            let Some((next, next_feet)) = self.meet_with_feet(surfaces, q, t, q, &mut feet) else {
                 break;
             };
             let d = dist(next, x);
@@ -845,6 +1198,7 @@ impl<'a> Exact<'a> {
             gone += d;
             dir = unit(sub(next, x));
             x = next;
+            at_x = Some(next_feet);
             out.push(next);
         }
         out
@@ -853,12 +1207,12 @@ impl<'a> Exact<'a> {
     /// The surfaces of an intersection curve node, when both can be
     /// evaluated.
     fn intersection_surfaces(&self, c: NodeRef<'_>) -> Option<[u32; 2]> {
-        let s = c.ptrs("surface");
+        let s = ptrs_of(c, "surface");
         let s: [u32; 2] = [*s.first()?, *s.get(1)?];
+        // A tube, else a surface with its parameter box (asked on each foot
+        // on the curve: the plans read once, mitcad#4693).
         for &i in &s {
-            if self.tube(i).is_none() {
-                self.bounds(i)?;
-            }
+            self.plan(i)?;
         }
         Some(s)
     }
@@ -1000,9 +1354,7 @@ impl<'a> Exact<'a> {
         if radius <= 0.0 {
             return None;
         }
-        if self.tube(other).is_none() {
-            self.bounds(other)?;
-        }
+        self.plan(other)?;
         Some(ContactLine {
             support: other,
             spine: blend.to("spine")?,
@@ -1012,18 +1364,41 @@ impl<'a> Exact<'a> {
 
     /// The point of a contact line near q: the foot on the support of the
     /// spine's point nearest q (where the ball centred there touches it).
-    fn contact_at(&self, line: &ContactLine<'a>, q: [f64; 3]) -> Option<[f64; 3]> {
+    /// `warm`: the last contact's parameters on the support (updated).
+    fn contact_at(
+        &self,
+        line: &ContactLine<'a>,
+        q: [f64; 3],
+        warm: &mut Option<[f64; 2]>,
+    ) -> Option<[f64; 3]> {
         let (_, centre) = self.curve_foot(line.spine, q, None)?;
-        Some(self.foot(line.support, centre, None)?.point)
+        // From the last contact where the foot found from it touches the
+        // ball (at its radius from the centre, within a micrometre: a nearer
+        // point of the support would lie inside the ball), else searched
+        // over the whole support (a B-surface's from a grid of 169 of its
+        // points, for each point of a contact line: mitcad#4693).
+        let f = warm
+            .and_then(|uv| self.foot(line.support, centre, Some(uv)))
+            .filter(|f| (dist(f.point, centre) - line.radius).abs() <= 1e-6)
+            .or_else(|| self.foot(line.support, centre, None));
+        *warm = f.map(|f| f.uv);
+        Some(f?.point)
     }
 
     /// Whether p lies on a contact line within a micrometre: on the
-    /// support, at the radius from the spine.
-    fn on_contact(&self, line: &ContactLine<'a>, p: [f64; 3]) -> bool {
-        let (Some((_, centre)), Some(f)) = (
-            self.curve_foot(line.spine, p, None),
-            self.foot(line.support, p, None),
-        ) else {
+    /// support, at the radius from the spine. `warm`: the last point's
+    /// parameters on the support (updated).
+    fn on_contact(&self, line: &ContactLine<'a>, p: [f64; 3], warm: &mut Option<[f64; 2]>) -> bool {
+        let centre = self.curve_foot(line.spine, p, None);
+        // From the last point's foot where the one found from it lies on p
+        // (within a micrometre, what is asked), else searched over the whole
+        // support (mitcad#4693, as `contact_at`).
+        let f = warm
+            .and_then(|uv| self.foot(line.support, p, Some(uv)))
+            .filter(|f| dist(f.point, p) <= 1e-6)
+            .or_else(|| self.foot(line.support, p, None));
+        *warm = f.map(|f| f.uv);
+        let (Some((_, centre)), Some(f)) = (centre, f) else {
             return false;
         };
         dist(f.point, p) <= 1e-6 && (dist(centre, p) - line.radius).abs() <= 1e-6
@@ -1041,24 +1416,29 @@ impl<'a> Exact<'a> {
     ) -> Option<Vec<[f64; 3]>> {
         let n = points.len();
         let spans = if closed { n } else { n.saturating_sub(1) };
-        let on: Vec<bool> = points.iter().map(|&p| self.on_contact(line, p)).collect();
+        let mut warm = None;
+        let on: Vec<bool> = points
+            .iter()
+            .map(|&p| self.on_contact(line, p, &mut warm))
+            .collect();
         let cap = (1200 / spans.max(1)).clamp(2, MAX_PER_SPAN);
         let least = (MIN_PARTS / spans.max(1)).clamp(2, cap);
         let mut out = Vec::with_capacity(n * 4);
         let mut refined = 0;
+        let mut warm = None;
         for i in 0..spans {
             let (a, b) = (points[i], points[(i + 1) % n]);
             out.push(a);
             if !(on[i] && on[(i + 1) % n]) {
                 continue;
             }
-            let Some(mid) = self.contact_at(line, lerp(a, b, 0.5)) else {
+            let Some(mid) = self.contact_at(line, lerp(a, b, 0.5), &mut warm) else {
                 continue;
             };
             let sagitta = dist(mid, lerp(a, b, 0.5));
             let k = ((sagitta / SPAN_SAGITTA).sqrt().ceil() as usize).clamp(least, cap);
             let inside: Vec<[f64; 3]> = (1..k)
-                .filter_map(|j| self.contact_at(line, lerp(a, b, j as f64 / k as f64)))
+                .filter_map(|j| self.contact_at(line, lerp(a, b, j as f64 / k as f64), &mut warm))
                 .collect();
             if !inside.is_empty() {
                 out.extend(inside);
@@ -1329,20 +1709,19 @@ impl<'a> Exact<'a> {
         v: f64,
         warm: &mut Warm,
     ) -> Option<[f64; 3]> {
-        let n = self.node(blend)?;
-        let range = n.reals("range");
-        let r = range.iter().map(|x| x.abs()).fold(0.0, f64::max);
-        let supports = n.ptrs("surface");
-        if r <= 0.0 || supports.len() != 2 {
-            return None;
-        }
-        let spine = n.to("spine")?;
+        let BlendPlan {
+            radius: r,
+            supports,
+            spine,
+            edges,
+            backwards,
+        } = self.blend_plan(blend)?;
         let centre = self.curve_at(spine, u, &mut warm.spine)?;
         let mut contacts = [[0.0; 3]; 2];
         for k in 0..2 {
             // A cliff-edge blend's edge (a support blend of no extent): the
             // ball touches its curve, the spine of that blend.
-            if let Some(edge) = self.edge_of(supports[k]) {
+            if let Some(edge) = edges[k] {
                 let (t, p) = self.curve_foot(edge, centre, warm.contacts[k].map(|uv| uv[0]))?;
                 warm.contacts[k] = Some([t, 0.0]);
                 contacts[k] = p;
@@ -1352,7 +1731,7 @@ impl<'a> Exact<'a> {
             warm.contacts[k] = Some(f.uv);
             contacts[k] = f.point;
         }
-        if spine.char("sense") == Some('-') {
+        if backwards {
             contacts.swap(0, 1);
         }
         let x = unit(sub(contacts[0], centre));
@@ -1436,6 +1815,180 @@ mod tests {
     fn on_ellipse(p: [f64; 3]) -> bool {
         ((p[0] * p[0] + p[1] * p[1]).sqrt() - 0.01).abs() < 1e-9
             && (p[0] + p[2] - 0.005).abs() < 1e-9
+    }
+
+    /// A foot on a B-surface and on an offset of it, from its derivatives
+    /// (mitcad#4610): a rational B-surface that is a quarter of the
+    /// cylinder of radius 10 mm about z from z = 0 to 10 mm, and its offset
+    /// by 2 mm; feet of a point 20 mm from the axis, searched and from a
+    /// start.
+    #[test]
+    fn a_foot_on_a_b_surface_is_the_nearest_point() {
+        let file = quarter_cylinder_file();
+        let r = 0.01;
+        let e = Exact::new(&file);
+        let (c, sn) = (0.8, 0.6);
+        let p = [0.02 * c, 0.02 * sn, 0.003];
+        let radial = |f: &Foot, radius: f64| {
+            assert!(
+                dist(f.point, [radius * c, radius * sn, 0.003]) < 1e-9,
+                "{:?}",
+                f.point
+            );
+            assert!(dist(f.normal, [c, sn, 0.0]) < 1e-9 || dist(f.normal, [-c, -sn, 0.0]) < 1e-9);
+        };
+        for start in [None, Some([0.5, 0.5]), Some([0.1, 0.9])] {
+            let f = e.foot(3, p, start).unwrap();
+            radial(&f, r);
+            assert!(e.eval.surface_derivatives(3, f.uv[0], f.uv[1]).is_some());
+            // The foot's point and normal are the derivatives' it carries,
+            // taken at its parameters (mitcad#4693: the search's last step
+            // below a hundredth of a nanometre is left, not evaluated again).
+            let d =
+                f.d.expect("a B-surface's foot within its ranges carries its derivatives");
+            let at = e.eval.surface_derivatives(3, f.uv[0], f.uv[1]).unwrap();
+            assert_eq!((d.s, d.su, d.sv), (at.s, at.su, at.sv));
+            assert_eq!((f.point, Some(f.normal)), (d.s, d.normal()));
+            let f = e.foot(9, p, start).unwrap();
+            radial(&f, r + 0.002);
+            // The offset's point and normal, taken from its basis's foot's
+            // derivatives, are its evaluation's at the foot to the last bit.
+            assert_eq!(Some(f.point), e.eval.surface_point(9, f.uv[0], f.uv[1]));
+            assert_eq!(Some(f.normal), e.eval.surface_normal(9, f.uv[0], f.uv[1]));
+        }
+    }
+
+    #[test]
+    fn an_offsets_start_point_comes_from_its_basis_search_to_the_last_bit() {
+        // The quarter cylinder (node 3) and its offset out by 2 mm (node 9),
+        // each read once into its plan (mitcad#4693): the basis's search
+        // from a start within its ranges begins there with its exact
+        // derivatives, and the offset's point at the start taken from them
+        // is its evaluation's to the last bit; elsewhere it is evaluated.
+        let file = quarter_cylinder_file();
+        let e = Exact::new(&file);
+        assert!(matches!(
+            e.plan(9),
+            Some(Plan::Surface {
+                kind: node::OFFSET_SURF,
+                offset: Some(OffsetPlan {
+                    basis: 3,
+                    basis_kind: Some(node::B_SURFACE),
+                    offset: Some(o),
+                }),
+                ..
+            }) if o == 0.002
+        ));
+        assert!(matches!(
+            e.plan(3),
+            Some(Plan::Surface {
+                kind: node::B_SURFACE,
+                offset: None,
+                ..
+            })
+        ));
+        assert!(e.plan(99).is_none() && e.foot(99, [0.0; 3], None).is_none());
+        let (c, sn) = (0.8, 0.6);
+        let p = [0.02 * c, 0.02 * sn, 0.003];
+        let offset = Some(0.002);
+        for start in [[0.5, 0.5], [0.1, 0.9], [0.9, 0.1]] {
+            let (f, began) = e.foot_searched(3, p, Some(start)).unwrap();
+            let (at, d) = began.expect("the search begins on exact derivatives");
+            assert_eq!(at, start);
+            let exact = e.eval.surface_derivatives(3, start[0], start[1]).unwrap();
+            assert_eq!((d.s, d.su, d.sv), (exact.s, exact.su, exact.sv));
+            assert_eq!(
+                e.offset_point(9, start, began, offset),
+                e.eval.surface_point(9, start[0], start[1])
+            );
+            assert_eq!(
+                e.offset_point(9, f.uv, began, offset),
+                e.eval.surface_point(9, f.uv[0], f.uv[1])
+            );
+            // The offset's foot of a point 8 mm off it, its start's point
+            // so taken: the point on the offset under it.
+            let f = e.foot(9, p, Some(start)).unwrap();
+            assert!(
+                dist(f.point, [0.012 * c, 0.012 * sn, 0.003]) < 1e-9,
+                "{:?} from {start:?}",
+                f.point
+            );
+        }
+        // Past the basis's ranges its derivatives are differences: the
+        // search does not begin on exact ones there.
+        assert!(!matches!(
+            e.foot_searched(3, p, Some([1.5, 0.5])),
+            Some((_, Some(_)))
+        ));
+    }
+
+    /// A quarter of a cylinder of 10 mm about z, 10 mm high, as a rational
+    /// B-surface (node 3), and that surface offset out by 2 mm (node 9).
+    fn quarter_cylinder_file() -> XtFile {
+        let mut w = Writer::part(true);
+        let ch = |c: u8| Value::Int(i64::from(c));
+        w.node(base_node(
+            node::B_SURFACE,
+            3,
+            &[("sense", ch(b'+')), ("nurbs", Value::Ptr(4))],
+        ));
+        w.node(base_node(
+            node::NURBS_SURF,
+            4,
+            &[
+                ("u_degree", Value::Int(2)),
+                ("v_degree", Value::Int(1)),
+                ("n_u_vertices", Value::Int(3)),
+                ("n_v_vertices", Value::Int(2)),
+                ("vertex_dim", Value::Int(4)),
+                ("rational", Value::Int(1)),
+                ("n_u_knots", Value::Int(2)),
+                ("n_v_knots", Value::Int(2)),
+                ("bspline_vertices", Value::Ptr(5)),
+                ("u_knot_mult", Value::Ptr(6)),
+                ("u_knots", Value::Ptr(8)),
+                ("v_knot_mult", Value::Ptr(7)),
+                ("v_knots", Value::Ptr(8)),
+            ],
+        ));
+        let r = 0.01;
+        let s = 0.5f64.sqrt();
+        let mut vertices = Vec::new();
+        for (x, y, wt) in [(r, 0.0, 1.0), (r, r, s), (0.0, r, 1.0)] {
+            for z in [0.0, 0.01] {
+                vertices.extend([x * wt, y * wt, z * wt, wt]);
+            }
+        }
+        w.node(base_node(
+            node::BSPLINE_VERTICES,
+            5,
+            &[("vertices", Value::Reals(vertices))],
+        ));
+        w.node(base_node(
+            node::KNOT_MULT,
+            6,
+            &[("mult", Value::Ints(vec![3, 3]))],
+        ));
+        w.node(base_node(
+            node::KNOT_MULT,
+            7,
+            &[("mult", Value::Ints(vec![2, 2]))],
+        ));
+        w.node(base_node(
+            node::KNOT_SET,
+            8,
+            &[("knots", Value::Reals(vec![0.0, 1.0]))],
+        ));
+        w.node(base_node(
+            node::OFFSET_SURF,
+            9,
+            &[
+                ("sense", ch(b'+')),
+                ("surface", Value::Ptr(3)),
+                ("offset", Value::Real(0.002)),
+            ],
+        ));
+        XtFile::parse(&w.finish()).unwrap()
     }
 
     #[test]
@@ -1537,6 +2090,38 @@ mod tests {
             .map(|i| dist(at(-0.5 + f64::from(i) * 5e-6), p))
             .fold(f64::INFINITY, f64::min);
         assert!(dist(x, p) <= nearest + 1e-9, "{} {}", dist(x, p), nearest);
+    }
+
+    /// Feet on an intersection one after another along it (a ball's tube
+    /// about its spine): each search starts from the last foot with the
+    /// surfaces' feet found there, and each step from the feet its meeting
+    /// found, not searched again (mitcad#4693). The feet are those of a
+    /// fresh search for each point, within a nanometre.
+    #[test]
+    fn feet_along_an_intersection_start_from_the_feet_found() {
+        let file = ellipse_file();
+        let e = Exact::new(&file);
+        let c = file.node(2).unwrap();
+        let s = 0.5f64.sqrt();
+        for i in 0..12 {
+            let a = -0.2 + 0.1 * f64::from(i);
+            // 2 mm out from the ellipse's point at the angle a, in its
+            // cylinder's radial direction, and 1 mm along the plane's normal.
+            let on = [0.01 * a.cos(), 0.01 * a.sin(), 0.005 - 0.01 * a.cos()];
+            let p = add(
+                add(on, scale([a.cos(), a.sin(), 0.0], 0.002)),
+                scale([s, 0.0, s], 0.001),
+            );
+            let x = e.nearest_on_curve(c, p).unwrap();
+            assert!(on_ellipse(x), "{x:?}");
+            let fresh = Exact::new(&file).nearest_on_curve(c, p).unwrap();
+            assert!(dist(x, fresh) < 1e-9, "{x:?} {fresh:?}");
+            let (last, feet) = *e.last_foot.borrow().get(&2).unwrap();
+            assert_eq!(last, x);
+            for (k, f) in feet.iter().enumerate() {
+                assert!(dist(f.point, x) < ON, "{k}: {:?}", f.point);
+            }
+        }
     }
 
     #[test]
@@ -1826,6 +2411,51 @@ mod tests {
         }
         let f = e.foot(4, p, Some([6.0, 0.5])).unwrap();
         assert!((f.uv[0] - std::f64::consts::TAU).abs() < 1e-9, "{:?}", f.uv);
+    }
+
+    #[test]
+    fn a_point_on_an_offset_is_its_own_foot_from_any_start() {
+        // A torus of 10 mm about z with a tube of 2 mm (node 3), offset out
+        // by 1 mm (node 2): a point on the offset is its own foot from near
+        // and far starts, the start's point not evaluated for it
+        // (mitcad#4693), as from the starts' points compared before.
+        let mut w = Writer::part(true);
+        let ch = |c: u8| Value::Int(i64::from(c));
+        w.node(base_node(
+            node::OFFSET_SURF,
+            2,
+            &[
+                ("sense", ch(b'+')),
+                ("surface", Value::Ptr(3)),
+                ("offset", Value::Real(0.001)),
+            ],
+        ));
+        w.node(base_node(
+            node::TORUS,
+            3,
+            &[
+                ("sense", ch(b'+')),
+                ("centre", Value::Vector([0.0; 3])),
+                ("axis", Value::Vector([0.0, 0.0, 1.0])),
+                ("major_radius", Value::Real(0.01)),
+                ("minor_radius", Value::Real(0.002)),
+                ("x_axis", Value::Vector([1.0, 0.0, 0.0])),
+            ],
+        ));
+        let file = XtFile::parse(&w.finish()).unwrap();
+        let e = Exact::new(&file);
+        let w0 = [0.005, 0.0, 0.003];
+        let p = add([0.01, 0.0, 0.0], scale(w0, 0.003 / dot(w0, w0).sqrt()));
+        for start in [None, Some([0.0, 0.5]), Some([6.0, 0.5]), Some([3.0, -2.0])] {
+            let f = e.foot(2, p, start).unwrap();
+            assert!(dist(f.point, p) < 1e-12, "{:?} from {start:?}", f.point);
+            assert!(dist(f.normal, unit(w0)) < 1e-9, "{:?}", f.normal);
+        }
+        // A point 2 mm out from the offset (its foot compared with its
+        // start's point): its foot is the point on the offset under it.
+        let q = add(p, scale(unit(w0), 0.002));
+        let f = e.foot(2, q, Some([0.0, 0.5])).unwrap();
+        assert!(dist(f.point, p) < 1e-12, "{:?}", f.point);
     }
 
     fn dist2(a: [f64; 2], b: [f64; 2]) -> f64 {

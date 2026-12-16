@@ -1842,7 +1842,8 @@ fn wall_cuts(
 /// s`, mitcad#3380): cut back, then each step's bend and wall, as the
 /// corners `rules` (each step's, by the input sheet's start and end of the
 /// edge) let them. `metrics` and `walls` are the steps' bends and walls'
-/// lengths.
+/// lengths. With `sizes` (the flange's own Angle and Length, on its first
+/// edge) it records where the panel draws them (mitcad#4727).
 #[allow(clippy::too_many_arguments)]
 fn edge_flange<K: Kernel>(
     ctx: &mut EvalContext<'_, K>,
@@ -1854,6 +1855,7 @@ fn edge_flange<K: Kernel>(
     tangent: f64,
     gap: f64,
     rules: &[&[EndRule; 2]],
+    sizes: Option<&SheetFlangeDef<f64>>,
 ) -> Result<(), String> {
     let thickness = metrics[0].thickness;
     let frame: PortFrame = port_frame(state, reference)?;
@@ -2028,6 +2030,23 @@ fn edge_flange<K: Kernel>(
             "At a corner the Corner Gap leaves no room for the bend on one of the flange's \
              edges; make the gap smaller or the edges longer.",
             &both,
+        ));
+    }
+    // Where the panel draws the flange's Angle and Length (mitcad#4727):
+    // on its first edge, as one Angle and one Length apply to every edge;
+    // the bend from where its wall's root starts to where it ends. (Its
+    // offsets and own relief are a flange on one edge's, mitcad#3717.)
+    if let Some(d) = sizes {
+        ctx.flange_sizes = Some(super::flange_sizes::flange_sizes(
+            d,
+            &super::flange_sizes::FlangePlace {
+                frame: &frame,
+                metrics: &metrics[0],
+                tangent,
+                span: (moving_start, w - moving_stop),
+                wall: Some(walls[0]),
+                relief: None,
+            },
         ));
     }
     let diagonal = first.diagonal.is_some() || last.diagonal.is_some();
@@ -2255,6 +2274,9 @@ fn mitred<K: Kernel>(
     for edge in &edges {
         free(&state, edge)?;
     }
+    // Its own Angle and Length, not a cross-section's steps (whose angles
+    // and lengths are the section sketch's dimensions, mitcad#4052).
+    let own_steps = given.is_none();
     // Each step's bend and the length of its wall: the flange's one, or a
     // cross-section's each (mitcad#3380).
     let (metrics, walls) = match given {
@@ -2499,6 +2521,7 @@ fn mitred<K: Kernel>(
             tangent,
             gap,
             &rules,
+            (k == 0 && own_steps).then_some(d),
         )?;
     }
     // The gap at each corner between the new walls of each step
@@ -2581,7 +2604,10 @@ fn mitred<K: Kernel>(
     // Edges in several groups that meet none of each other (mitcad#4051):
     // walls of two groups that run into each other are no corner a Corner
     // Gap opens.
-    let advice = if d.boundaries.is_empty() && d.corner_gap.is_none() {
+    // One edge: also the slot route, naming the other wall (mitcad#5004).
+    let one_edge = d.boundaries.is_empty() && d.corner_gap.is_none();
+    let own = ctx.feature_name(ctx.uid);
+    let advice = if one_edge {
         WALL_CLEARS
     } else if apart(edges.len(), &found) {
         ". Edges that do not meet at a corner get walls of their own, which must clear each \
@@ -2591,13 +2617,70 @@ fn mitred<K: Kernel>(
         ". Make the Corner Gap larger, or change the flange's angle, length or position so that \
          its walls clear each other at the corners."
     };
-    publish_placed(ctx, state, &rules, None, &meeting).map_err(|e| advised(e, advice))
+    publish_placed(ctx, state, &rules, None, &meeting).map_err(|e| {
+        if one_edge {
+            wall_clears(e, &own)
+        } else {
+            advised(e, advice)
+        }
+    })
 }
 
 /// What a flange on one edge whose wall passes into another wall of the
 /// sheet changes (mitcad#2445).
 pub(super) const WALL_CLEARS: &str = ". Flip the flange, or make it shorter or narrower (its \
      Length or Width), so that its wall clears the sheet's other walls.";
+
+/// The refusal of a flange on one edge named `own` whose wall meets
+/// another wall of the sheet, with what to change ([`WALL_CLEARS`],
+/// mitcad#2445). Where it passes through a wall of another feature, a tab
+/// may be meant to go through a slot (mitcad#5004): the slot is cut in
+/// that wall, named, before this flange, or drawn as a hole in this
+/// flange's profile, as walls that pass through each other are refused
+/// whatever a later feature cuts (mitcad#1409). Other refusals as they are.
+pub(super) fn wall_clears(e: String, own: &str) -> String {
+    if !e.contains("pass through each other") {
+        return advised(e, WALL_CLEARS);
+    }
+    let error = FeatureError::from_text(&e);
+    let advice = match other_wall(&error.message, own) {
+        Some(other) => format!(
+            ". Flip the flange, or make it shorter or narrower (its Length or Width), so that \
+             its wall clears the sheet's other walls. Where a tab goes through a slot, cut the \
+             slot in {other} before this flange, or draw the slot as a hole in this flange's \
+             profile (Edit Profile)."
+        ),
+        None => WALL_CLEARS.to_owned(),
+    };
+    error.suffixed(&advice).text()
+}
+
+/// The wall of another feature in a refusal of two walls that pass through
+/// each other (`sheet walls SheetFlange1 and SheetFlange3 pass through
+/// each other`, the walls named as the timeline shows them): the one that
+/// is no wall or bend of the feature named `own` (`own`, `own (wall 2)`,
+/// `own (bend)`). None when the text names no such pair, or both walls or
+/// neither are `own`'s.
+fn other_wall<'a>(message: &'a str, own: &str) -> Option<&'a str> {
+    // (The refusal's words, put together: no message of their own.)
+    let named = ["sheet", "walls "].join(" ");
+    let start = message.find(&named)? + named.len();
+    let end = start + message[start..].find("pass through each other")?;
+    let pair = message[start..end].strip_suffix(' ')?;
+    let owned = |wall: &str| {
+        wall.strip_prefix(own)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(" ("))
+    };
+    // (A name may hold " and " itself: each split is tried.)
+    pair.match_indices(" and ").find_map(|(at, and)| {
+        let (first, second) = (&pair[..at], &pair[at + and.len()..]);
+        match (owned(first), owned(second)) {
+            (true, false) => Some(second),
+            (false, true) => Some(first),
+            _ => None,
+        }
+    })
+}
 
 /// A refusal of walls that meet (the kernel's `pass through each other`
 /// or `touch over a face`) with `advice` after it; other refusals as they

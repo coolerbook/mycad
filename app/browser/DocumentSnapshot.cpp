@@ -338,6 +338,17 @@ DocumentSnapshot DocumentSnapshot::read(const CommandContext& model) {
   if (!snapshot.buildMounts.isEmpty()) {
     snapshot.key += QJsonDocument(snapshot.buildMounts).toJson(QJsonDocument::Compact);
   }
+  // The design's purchased items (mitcad#5005): a row added, edited or
+  // removed, or a quantity a parameter changes, is a new Browser.
+  try {
+    snapshot.purchasedItems = model.queryObject({{QStringLiteral("query"), QStringLiteral("purchased_items")}})
+                                  .value(QStringLiteral("items"))
+                                  .toArray();
+  } catch (const std::exception&) {
+  }
+  if (!snapshot.purchasedItems.isEmpty()) {
+    snapshot.key += QJsonDocument(snapshot.purchasedItems).toJson(QJsonDocument::Compact);
+  }
   // The values Show When conditions use (mitcad#863): a parameter changed
   // without changing what is shown still changes the light bulbs' tooltips.
   snapshot.conditionValues = conditionValuesOf(model, bodies, components);
@@ -419,6 +430,8 @@ DocumentSnapshot DocumentSnapshot::read(const CommandContext& model) {
     feature.autoFixChoices = f.value(QStringLiteral("auto_fix_choices")).toArray();
     // Linked projections Project Again repairs (mitcad#1303).
     feature.projectAgain = f.value(QStringLiteral("project_again")).toInt();
+    // Whole earlier sketches it projects, linked (mitcad#4678).
+    feature.sketchProjections = f.value(QStringLiteral("sketch_projections")).toInt();
     // A reference's link to its sources (mitcad#3200).
     feature.sourceLink = text(f, "source_link");
     // Its warning acknowledged (mitcad#1935).
@@ -460,6 +473,7 @@ DocumentSnapshot DocumentSnapshot::read(const CommandContext& model) {
     component.linked = c.value(QStringLiteral("link")).isString();
     component.link = c.value(QStringLiteral("link")).toString();
     component.library = c.value(QStringLiteral("library")).isObject();
+    component.hasOptions = c.value(QStringLiteral("has_options")).toBool(); // mitcad#2865
     component.envelope = c.value(QStringLiteral("envelope")).toDouble();
     component.linkTree = c.value(QStringLiteral("link_tree")).toBool();
     component.linkedIn = c.value(QStringLiteral("linked_in")).toString();
@@ -647,6 +661,16 @@ bool DocumentSnapshot::unselectableOccurrence(const Selection& unselectable, con
          });
 }
 
+bool DocumentSnapshot::unselectableInside(const Selection& unselectable, const QString& occurrence) {
+  if (occurrence.isEmpty()) {
+    return false;
+  }
+  const QString nested = occurrence + QLatin1Char('/');
+  return std::any_of(unselectable.begin(), unselectable.end(), [&](const SelectionItem& item) {
+    return item.occurrence == occurrence || item.occurrence.startsWith(nested);
+  });
+}
+
 int DocumentSnapshot::markerSlots(const Selection& isolation, const Selection& unselectable) {
   if (isolation.isEmpty() && unselectable.isEmpty()) {
     return 0;
@@ -655,7 +679,9 @@ int DocumentSnapshot::markerSlots(const Selection& isolation, const Selection& u
     if (item.kind == SelectKind::Body) {
       return unselectableHas(unselectable, item.owner, item.occurrence);
     }
-    return item.kind == SelectKind::Component && unselectableOccurrence(unselectable, item.occurrence);
+    // A component's row is marked while anything inside it is out
+    // (mitcad#5140).
+    return item.kind == SelectKind::Component && unselectableInside(unselectable, item.occurrence);
   });
   return both ? 2 : 1;
 }
@@ -1213,6 +1239,12 @@ QString featureIcon(const QString& type) {
       {QStringLiteral("router_edge"), QStringLiteral("router_edge")},
       // Print Regions (mitcad#3837).
       {QStringLiteral("print_regions"), QStringLiteral("print-regions")},
+      // Knurl (mitcad#4614).
+      {QStringLiteral("knurl"), QStringLiteral("knurl")},
+      // Support Regions (mitcad#4406).
+      {QStringLiteral("support_regions"), QStringLiteral("support-regions")},
+      // Wrap Body (mitcad#5024).
+      {QStringLiteral("wrap_body"), QStringLiteral("wrap-body")},
   };
   return icons.value(type, QStringLiteral("feature"));
 }

@@ -6,6 +6,7 @@
 // and curves, constraints, dimensions and status, in sketch coordinates.
 
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include <QHash>
@@ -15,6 +16,7 @@
 #include <QString>
 #include <QStringList>
 
+#include "IdIndex.hpp"
 #include "SketchGeometry.hpp"
 #include "SketchSurface.hpp"
 #include "mitcad/geometry/profile.hpp"
@@ -355,6 +357,12 @@ public:
   // The edges every lost projection could follow instead, in the order of
   // the projections (mitcad#1794): Project Again's list of them.
   std::vector<SuccessorData> successors() const;
+  // The earlier sketches whose curves it projects, linked (a whole sketch
+  // picked gives a projection per curve), each once with the occurrence
+  // path it is projected through (empty in the sketch's own component), in
+  // the order of the projections: what Project Sketch Again brings up to
+  // date (mitcad#4678).
+  std::vector<std::pair<QString, QString>> projectedSketches() const;
   int dof = 0;
   std::vector<PointData> points;
   std::vector<CurveData> curves;
@@ -425,8 +433,11 @@ public:
   };
   std::vector<StepData> steps;
 
-  const PointData* point(const QString& id) const;
-  const CurveData* curve(const QString& id) const;
+  // Defined here, not in SketchModel.cpp (mitcad#4966): code built into
+  // targets without SketchModel.cpp (SymbolFilter.cpp in test_app) looks
+  // entities up too.
+  const PointData* point(const QString& id) const { return findById(points, m_pointIndex, id); }
+  const CurveData* curve(const QString& id) const { return findById(curves, m_curveIndex, id); }
   const TextData* text(const QString& id) const;
   // The text a pick of this sketch stands for (mitcad#1369): a text's
   // outline (a pick named by the text's id), or a region its contours
@@ -490,6 +501,28 @@ public:
   static QString handleId(const QString& curve, const QString& point, bool after);
   std::optional<HandlePick> handle(const QString& id) const;
   bool isHandle(const QString& id) const { return handle(id).has_value(); }
+  // A Control Point Spline's control polygon segment as a pick
+  // (mitcad#4706): the span from a control point to the next, `c7:p3-p4`,
+  // a line from `a` to `b` that the segment constraints and dimensions
+  // hold. segment() is where its points are; none for another id, points
+  // that are not consecutive control points of the spline, or a curve
+  // that is no Control Point Spline.
+  struct SegmentPick {
+    QString curve;
+    QString a;
+    QString b;
+    V2 from;
+    V2 to;
+  };
+  static QString segmentId(const QString& curve, const QString& a, const QString& b);
+  std::optional<SegmentPick> segment(const QString& id) const;
+  bool isSegment(const QString& id) const { return segment(id).has_value(); }
+  // The segments of a Control Point Spline, in order. A spline's `points`
+  // are its `control` list as the model has it (the sketch query writes no
+  // start, end or other point fields for one), so the segments follow the
+  // control order also after Insert Point and its Undo (mitcad#4836,
+  // tools/ui-sketch-polygon-segments-test.sh).
+  std::vector<SegmentPick> segmentsOf(const CurveData& curve) const;
   // A fixed point at the sketch origin, which stands for the origin.
   QString originPoint() const;
   // The sketch's axes and origin as picks (mitcad#500). The line that
@@ -540,6 +573,12 @@ public:
   std::optional<V2> anchorAt(const QString& id) const;
   const ConstraintData* equalSpacingOf(const QString& entity) const;
   const DimensionData* spacingDimension(const QString& constraint) const;
+
+private:
+  // Where each id of `points` and `curves` is, for point() and curve()
+  // (IdIndex.hpp, mitcad#4966); reset by load().
+  mutable IdIndex m_pointIndex;
+  mutable IdIndex m_curveIndex;
 };
 
 // The ids that stand for the sketch's origin and axes in the picking tools

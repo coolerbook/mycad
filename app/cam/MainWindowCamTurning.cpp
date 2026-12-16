@@ -1148,6 +1148,11 @@ CommandDef MainWindow::camTurningCommand(const QString& type) {
   CommandDef def;
   def.id = QStringLiteral("make.cam_") + type;
   def.name = turningName(type);
+  // Turning's button (mitcad#4842): whole in English, the operation's word
+  // alone where the name is longer than the room under an icon.
+  if (type == QStringLiteral("turn_rough")) {
+    def.shortLabel = QCoreApplication::translate("RibbonLabel", "Turn Roughing");
+  }
   for (const TurningKind& kind : kTurningKinds) {
     if (type == QLatin1String(kind.type)) {
       def.icon = QString::fromLatin1(kind.icon);
@@ -1447,10 +1452,12 @@ CommandDef MainWindow::camTurningCommand(const QString& type) {
   }
   def.inputs.append(choiceInput(QStringLiteral("spindle"), tr("Spindle"),
                                 {{QStringLiteral("cw"), QStringLiteral("Clockwise")}, {QStringLiteral("ccw"), QStringLiteral("Counterclockwise")}},
-                                QStringLiteral("cw")));
+                                QStringLiteral("cw"))
+                        .withTooltip(tr("Which way the spindle turns while the operation cuts")));
   def.inputs.append(choiceInput(QStringLiteral("coolant"), tr("Coolant"),
                                 {{QStringLiteral("off"), QStringLiteral("Off")}, {QStringLiteral("flood"), QStringLiteral("Flood")}},
-                                QStringLiteral("off")));
+                                QStringLiteral("off"))
+                        .withTooltip(tr("Flood: coolant on the cut while it cuts. Off: none")));
 
   def.init = [this, type](CommandState& state, const CommandContext& context) {
     state.setObject(QStringLiteral("cam"), camPanelData());

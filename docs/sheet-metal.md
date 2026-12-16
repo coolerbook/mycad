@@ -545,8 +545,11 @@ reopen).
 regions, a stationary panel and the bends opened to interpret that sketch.
 It can run on an explicitly unfolded body or internally open selected bends,
 cut the developed material, then restore the input open/folded configuration.
-The sketch plane must coincide with the selected developed panel plane within
-tolerance; it is not arbitrarily projected through unrelated folded panels.
+The sketch plane must be parallel to the selected panel: on one of its surfaces
+or at any offset from it (mitcad#4772); its profiles are projected along the
+panel's normal into that panel's developed plane only, not through unrelated
+folded panels. A second selected panel parallel to the first (a channel's other
+flange) is cut from the same profiles in its own developed plane.
 Split its boundary across panel and bend charts, subtract through `q`, and
 reconstruct all affected surfaces and wall faces. No radius adjustment or
 clipping of a sketch to the nearest planar face may stand in for this operation.
@@ -641,7 +644,14 @@ Decisions made while implementing Unfold, Refold and the Flat Pattern:
   other wall's end) is refused because the one solid it makes is not
   sound: the solid checker refuses it, and holes, cuts and fillets on it
   fail. Nothing adds a clearance: the body is built at the entered
-  dimensions or refused. CLI `sheet_open_corner`.
+  dimensions or refused. CLI `sheet_open_corner`. Each region is built
+  with its holes (`MaterialRegion`'s loops after the exterior), so a tab
+  through a slot that is in the sheet when the wall is added passes
+  (geometry test `sheet tab through a window`, CLI
+  `sheet_flange_tab_slot`); a slot a later feature cuts does not count,
+  and a flange on one edge refused for passing through another feature's
+  wall says to cut the slot there first or draw it as a hole in its own
+  profile (mitcad#5004).
 - **Flat Pattern.** One `FlatPatternDef` per body in `DocState::flat_patterns`
   (file field `flat_patterns`), with `stationary` (default: the body's lowest
   panel when the item is created), `x_axis` (only `panel_x`, the panel's own
@@ -1032,8 +1042,13 @@ Decisions made while closing the import gaps of mitcad#211:
   and arcs. Copies' identities are renumbered per copy. A straight cut is
   cut again from the copy of its sketch plane (an overlay of the copy where
   it crosses a bend), and a feature kept as a `change` overlay is copied as
-  one (its placement the copy's transform). CLI `sheet_pattern_straight_cut`,
-  `sheet_mirror_dressup`.
+  one (its placement the copy's transform). A developed cut that crosses
+  bends, on one face or on two and from a sketch on any parallel plane, is
+  repeated as its material change and re-derived across the bends it
+  touches (mitcad#4914): each copy takes what the original took, also when a
+  mirror carries it onto the other flange of a channel, and the Flat Pattern
+  holds each copy's cutout. CLI `sheet_pattern_straight_cut`,
+  `sheet_mirror_dressup`, `sheet_cut_parallel_patterns`.
 - **Straight cuts and overlays.** `sheet_cut` mode `straight` is an
   extrusion's cut. Re-derived where possible; otherwise (walls following
   the sweep through a bend or an inclined panel) kept as a `SheetOverlay`
@@ -1201,6 +1216,28 @@ Decisions made while closing the import gaps of mitcad#211:
   the flat pattern its outline, opened and folded back;
   `sheet_fold_oblique_polygon`: a reported seven-sided panel folded at 40
   and 90 degrees with the line past both edges it crosses, the same.
+- **Fold lines ending on relief notches (mitcad#4595).** A blank's bend
+  lines end on its relief notches, and past such an end other walls of the
+  blank often lie within the bend's reach (the next wall beyond a corner
+  notch, a wall beside a slot). The strip, the moving panel and the
+  stationary cut of an end that reaches the outline ran on over the whole
+  panel, so those walls were cut into the bend. Now the bend runs on past
+  the end only as far as the outline closes across it (the end's own
+  oblique or kinked edges), its extent stopping halfway to where material
+  comes into its reach again; where the material within reach runs on and
+  meets material across the line's continuation first, the bend ends at
+  the end of the line, torn from that material by a slit the tear
+  clearance wide (as a Tear relief, mitcad#4052). The material past the
+  bend's extent goes with the side it is joined to: the moving tool takes
+  all of it and its regions that do not reach the bend's moving tangent
+  line stay with the stationary panel; material joined to both sides around
+  the end is refused in words. Unchanged when the bend runs on as the
+  panel's (mitcad#1424). A line with no material of the panel on one side
+  (along an edge of the face, such as the seam of two Face regions the bend
+  lines divide) is refused naming the Bend Line and the missing side.
+  `core/model/src/sheet/folded/fold_ends.rs`; CLI `sheet_fold_bend_ends`
+  and `cli.sheet_fold_1562_blank_reported` (the reported blank folded along
+  each bend line and along all four, its Flat Pattern the blank).
 - **Flanges on edges with oblique sides (mitcad#1576).** A flange set back
   into its panel (Inside, Outside, Bend Line, the side tangent) cut the
   panel with a rectangle over the selected boundary only. Where a side met
@@ -1424,7 +1461,17 @@ sheets unfold, refold and have a Flat Pattern:
   across a bend at a slant first, or a hole cut straight through a bend
   along one panel's normal and on into the next panel, whose walls there
   lean off square to it, mitcad#4602), else a bend whose cylinder is not
-  its strip (a cut-out reaching its edges). CLI
+  its strip (a cut-out reaching its edges). Ends leaning more than 5
+  degrees stay refused (decided in mitcad#4668 on GitHub #1562's leg,
+  sawn on one plane 12.5 degrees off square across both flanges and the
+  bend): a sheet's side faces are its charts' regions swept through the
+  thickness (see Normal cuts), a cut with walls that are not normal is
+  only a `Straight` overlay on the solid, which the Flat Pattern refuses,
+  and cutting the end square would leave the sheet a wedge up to `t tan
+  a` (0.22 `t` there) short of the body. Taking such ends would need
+  sheets whose edge faces keep an angle through the thickness, on the
+  panels and across the bends, and a Flat Pattern that develops them: a
+  feature of its own, not a wider limit. CLI
   `sheet_convert_formed_trimmed` and `sheet_convert_formed_hem`,
   `cli.sheet_convert_formed_1329_reported` on GitHub #1329's four
   parts, and `cli.sheet_convert_formed_1562_reported` on GitHub #1562's
@@ -3356,6 +3403,20 @@ Extrude to stay sheet metal, so that Flange and Fold take it.
   invalid sheet keeps that reason in place of the rebuild's volumes;
   a more precise reason of the adapter (material added across a bend) is
   kept.
+- **Joins in a wall's plane beside another wall** (mitcad#5114, cloud
+  report #1965; commands.md "Joins in a wall's plane beside another
+  wall"). A Join drawn on a flange wall up to a slanted wall's outside
+  surface stays the wall's material: added material is a flat face's only
+  where the result's faces on its back surface cover it too
+  (`through_thickness`), so the Join's side lying in the slanted wall's
+  front plane is no longer read as material of that wall. The words tell
+  a piece's own sides from the faces it shares with the body before it:
+  a taper of its own sides keeps "not square", and square sides ending
+  against a bend or wall at an angle say that the material runs into that
+  feature, pointing to Corner Seam (`Misfit::RunsInto`). Re-cutting
+  reliefs a Join fills and ripping a Join from a wall it runs into wait
+  for the approver's decision. Tests: CLI `sheet_extrude_join_wall`,
+  `cli.sheet_extrude_join_wall_reported`, `rederive_words.rs` unit tests.
 - **Tests.** CLI `sheet_extend` (a flat sheet's edge extended, its Flat
   Pattern, a flange on the new edge, the distance edited, a curved edge
   refused), `sheet_extend_folded` (a flange's wall extended and flanged

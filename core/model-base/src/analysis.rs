@@ -106,10 +106,12 @@ pub struct Measurement {
     /// A face's total boundary length (mitcad#3551): its outer boundary
     /// and every hole's added together, each edge once, seams left out.
     pub boundary_length: Option<f64>,
-    /// A planar face with holes (mitcad#4132): its outer boundary's length
-    /// and its holes' boundaries added together, by `boundary_length`'s
-    /// rules, the two adding up to it; None for a face without holes, a
-    /// face that is not planar and anything else.
+    /// A face with holes, planar (mitcad#4132) or curved (mitcad#4688):
+    /// its outer boundary's length (on a curved face the rims that go
+    /// through and a trimmed patch's outline; 0 on a closed surface with
+    /// cutouts alone) and its holes' boundaries added together, by
+    /// `boundary_length`'s rules, the two adding up to it; None for a face
+    /// without holes and anything else.
     pub outer_boundary_length: Option<f64>,
     pub inner_boundary_length: Option<f64>,
 }
@@ -169,8 +171,18 @@ pub struct CompareOptions {
     /// Leave out the boolean differences when every point was sampled and
     /// none lies farther than this from the other side, mm (0: never):
     /// of nearly coincident bodies they are slow and say little more
-    /// (mitcad#69).
+    /// (mitcad#69). Infinite: always left out, also where not every point
+    /// was sampled (bodies whose measures agree, mitcad#4917).
     pub booleans_above: f64,
+    /// The second side's faces narrower than this, mm (their area at most
+    /// this times their box's diagonal), and its vertices and edges on such
+    /// faces only, give no sample points (0: every face does): a sliver's
+    /// points measure its length, not its width. [`Kernel::compare_shapes`]
+    /// only; the .f3d import's final comparison leaves out the stored
+    /// body's slivers so (mitcad#5063).
+    ///
+    /// [`Kernel::compare_shapes`]: crate::kernel::Kernel::compare_shapes
+    pub b_sliver_width: f64,
 }
 
 impl Default for CompareOptions {
@@ -181,6 +193,7 @@ impl Default for CompareOptions {
             step_body: None,
             seconds: None,
             booleans_above: 0.0,
+            b_sliver_width: 0.0,
         }
     }
 }
@@ -192,7 +205,15 @@ pub struct Deviation {
     pub rms: f64,
     /// The sample with the largest distance.
     pub at: Vec3,
+    /// The points measured, of `points` sampled: fewer when the time
+    /// limit cut them short (mitcad#4992).
     pub samples: usize,
+    pub points: usize,
+    /// Every face with a point had one measured: the points come one on
+    /// each face first, so a measure cut short has still seen every face.
+    pub every_face: bool,
+    /// How long the points took to measure, s.
+    pub seconds: f64,
 }
 
 /// Mitcad's bodies (A) against a STEP file (B).
@@ -209,7 +230,11 @@ pub struct Comparison {
     pub relative_difference: Option<f64>,
     pub a_to_b: Deviation,
     pub b_to_a: Deviation,
+    /// Of the points measured: a lower bound of the largest distance when
+    /// not `complete`.
     pub max_deviation: f64,
+    /// Every point of both sides measured (mitcad#4992).
+    pub complete: bool,
     /// The largest difference of the bounding box corners, mm.
     pub bounds_difference: f64,
 }

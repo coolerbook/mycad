@@ -39,7 +39,16 @@ the other topics.
   most a minute (`CompareOptions::seconds`: the deviations are sampled
   first, and the booleans, which on coincident or nearly coincident
   shapes can take minutes or not return, stop at the limit and are then
-  missing). When every sample lies within 0.01 mm of the other body the
+  missing). Bodies whose measures agree within 1e-4 (volumes within
+  1e-6) are measured by a few points for two seconds at most and ten
+  seconds in all, not counted among the 25 bodies (mitcad#4936,
+  mitcad#4837), and never by booleans (an infinite
+  `CompareOptions::booleans_above`, also where not every point was
+  sampled; mitcad#4917). The seconds are on the import's clock
+  (mitcad#874); the kernel keeps them on the wall clock, so it gets them
+  at the clock's pace (`monitor::pace`), up to four times them, and a
+  loaded run samples as much as an idle one (mitcad#4917). When every
+  sample lies within 0.01 mm of the other body the
   booleans are left out (`CompareOptions::booleans_above`, mitcad#69), and
   boolean differences larger than the deviations allow (four times the
   volume they span over both surfaces: the booleans took nearly coincident
@@ -170,7 +179,7 @@ then it is suppressed. Items suppressed in a row (an extrusion and the
 fillets of its edges, a sketch and its extrusion) stay built until the
 next item that is not suppressed, so that each is translated on the
 bodies the ones before it make, as in the file; then the run is
-suppressed, the last first, and the bodies are those before it (a
+suppressed (all at once since mitcad#4532), and the bodies are those before it (a
 warning says so if not). An item whose definitions do not build on the
 run's bodies is tried on the bodies without them (it may have been made
 while they were suppressed); when it builds there, the run before it is
@@ -191,7 +200,45 @@ tried again, when its definitions do not build on the bodies as they are,
 with the features of the runs closed before it unsuppressed in timeline
 order; they and every feature that built before must build. When a
 definition of the item builds there, those features join its run and are
-suppressed with it; else they are suppressed again as they were. The
+suppressed with it; else they are suppressed again as they were.
+That rebuild stops at the first of those features, or of the features
+that built before, that fails, and when the item's time is over
+(mitcad#4795, `RecomputeMonitor::stop_at_failure_of`): the unsuppress is
+refused, nothing changes, and the item is not tried there. A reported
+box's suppressed join was retried with a fillet suppressed 120 items
+before it built again, and the rebuild went through every feature after
+the fillet (a dozen modelled threads, a long rounding) for 114 to 190 s
+before it found that they did not all build. The placeholder's note then
+ends `with the items suppressed in the file before it built again, a
+feature that builds without them fails, so it was not tried there` (or
+that the item's time was over); where they built and its definitions did
+not, the note gives the first reason as before. Only the features of
+those runs that can change what the item reads are built again: those in
+its component or in the component of a feature its definitions name, and
+those that cut across components (all of them where no definition of the
+item was translated or one could not be read). Where there are none, the
+retry is not tried. That box's fillet was in the box, and the join in the
+lid: its retry built the fillet again for nothing, and neither stop
+ended it in time. A chamfer after the fillet built another way (past
+the narrow faces) and so did not fail, and a later chamfer's evaluation
+alone ran for over a minute. The item's time runs on the import's paced
+clock, which a loaded check slows to a third of the wall clock, so the
+test's wall-clock limit came first. Where no definition of the item was
+translated because its edges found by their names did not build (the
+replay lacks an edge an item suppressed before it would make,
+`missing_in_replay`), the components of those edges' bodies stand for
+what it reads (mitcad#4929): the decoder looks for them in the history of
+the item's component, or of the one an input names. The same box's
+suppressed lid fillet, whose edges a suppressed join before it would
+make, was retried with the box's features from its fillet on built
+again, and one chamfer of the box went through over a hundred tries in
+one evaluation until the check's limit. Each feature that built is now
+given ten times the time its evaluation took then, at least 5 s
+(`RecomputeMonitor::limit_evaluations`); one that runs longer is cut
+short inside its evaluation, the retry gives up, and the note ends `with
+the items suppressed in the file before it built again, a feature that
+builds without them took far longer than it did then, so it was not
+tried there`. The
 decoder looks for a suppressed item's inputs in the state after the last
 item before it that the file keeps a result for, which lacks what the
 items suppressed before it would make: an edge input a face of which is
@@ -215,6 +262,22 @@ body by the record of the state before the suppressed items, which no
 longer holds the body as they changed it; while their features are
 built, the body an earlier input found by the same record in the same
 state is that body (mitcad#4207).
+A face input whose face no state holds at all has no point for the
+import to find it by (mitcad#4532: a reported plate's thread, suppressed
+through the cut that made its three tapped holes, names the cut's side
+faces, and the cut is suppressed in the file, so no state has them). The
+face's first name is then one tag of one operation (`4[314]`): the
+item whose operation it is, the profile curve its side face names list
+for that tag, and the replay's face that item's feature swept from that
+curve (its largest piece) is the face, which exists while the closed
+runs are built (`face_by_side_name`, `core/import-replay/src/side_faces.rs`).
+Where the name leads to no face either, the placeholder's note says so
+("no state stored in the file holds it, and no face built here is the
+one its name gives"). The features of the closed runs are unsuppressed
+all at once, and a run's features suppressed all at once, in one
+recompute (`Document::set_suppressed_many`): one at a time, each change
+rebuilt every feature after it again (that design spent 112 s of its
+220 s import on the four features of its closed runs).
 
 The curves a suppressed item's inputs store are the ones it had when it
 was last computed. Where the design was edited before it afterwards,
@@ -606,7 +669,9 @@ replay has none for, a body whose volume differs by more than 0.01 %
 (`BODY_VOLUME_TOLERANCE`, 1e-4 relative since mitcad#1893: within it the
 import report shows the body as matching the file's, the difference in
 its note; 1e-6 before) or whose faces differ in number (the
-report's `bodies[].file_faces` and `mitcad_faces`), and a replayed body
+report's `bodies[].file_faces` and `mitcad_faces`; fewer by no more than
+the file's splits and slivers, `file_split_faces`, are the file's faces,
+mitcad#4832 and [the final bodies](f3d-final-bodies.md)), and a replayed body
 the file does not store. Like every warning it is among the import's
 notices, which the application shows after the import. Where a fallback
 brought the stored bodies, they agree and nothing is said.
@@ -850,3 +915,186 @@ Tests: `core.model.features-profile`
 `cli.f3d_reported_cover_rounding` (the design from
 `MITCAD_MITCAD_REPORTED`: no stop, Fillet3's note, Extrude22 parametric,
 the outcome counts, the formulas' expressions and values).
+
+## A cut whose sketch cannot give its stored result (mitcad#4649)
+
+A profile made before a later edit of its sketch keeps records of the
+curves it was made with. Where the edit took such a curve away, the file
+keeps no geometry of it, only its ids in the profile's records, while the
+history keeps the item's result. The import tries the sketch's regions as
+they are now (the decoded selection and the regions the history suggests,
+alone and together). Where none of them gives the result the file stores,
+no profile in the file rebuilds it: the item keeps the
+bodies the file stores for it (its fallback), and the import report says
+why in words and what is missing, e.g. "no profile in the file rebuilds
+its stored result: the curve its profile names is no longer in its sketch
+(the sketch was edited after the item was made), and no region of the
+sketch the import tried, alone or with others, gives that result". The
+base feature that stands in for it carries the same text. The rule holds
+for every extrusion and revolution whose profile lost curves of its
+sketch (all of them or some: "2 of the 5 curves its profile names are no
+longer in its sketch"), a cut, a join or a new body; nothing in it is
+keyed to one design (`stale_profiles` in `core/import-replay`).
+
+Where a definition failed otherwise (the geometry kernel failed on it, its
+time ran out, a decoded definition built another result), that error
+stays the cause in the note: a profile none of whose curves the sketch has
+is said before it (mitcad#379), and a profile that lost only some of its
+curves leaves the note as it was.
+
+The case it was made for is a full-turn revolution cut of a backup design
+(Revolve2, item 34; content id `920a1cef`): its one profile record names
+a curve its sketch no longer has, and the sketch's two linked closed
+splines are older than the ring they cut (one an oval section of its
+cavity, where the exact section is a circle, the other no section of it).
+Neither region, nor both, cut about the axis gives the file's state. It
+came in as the stored bodies before, with a note that said the history
+keeps its result and then that its result is not in the history; it
+comes in the same way, with the note above.
+
+Tests: `core.import-replay` (`stale_profiles.rs`: the note's words for
+one, all and some curves gone, and another failure staying the cause;
+`profiles.rs`,
+`the_curves_a_profile_names_that_its_sketch_no_longer_has_are_counted`)
+and `core.import` (`stale_profile_4649_tests.rs`: an extrusion whose one
+profile record names a curve the sketch no longer has, against a history
+state no region gives, comes in as the stored body with that note).
+
+## Stored states cleaned of faces narrower than the tolerance (mitcad#4822)
+
+An operation of the file can leave bands in its stored bodies: faces
+between two edges that run within micrometres of each other, whose
+outlines may even cross. The geometry kernel's checker finds such a body
+invalid, and the items replayed on it fail on the bands, not on their own
+definitions. Owner's decision (14.12.2026): before items run on the
+bodies of a history state (a fallback's or a retry's base feature,
+`Importer::fallback_to_as`), the import takes every face narrower than
+the geometric tolerance (`geometric_tolerance`, 0.01 mm by default,
+mitcad#224) out of them and turns it into one edge, on a new body (the
+stored body is not changed; `Kernel::clean_sliver_faces`,
+`geometry/src/sliver_faces.cpp`):
+
+- a face is narrower than the tolerance when every point sampled along
+  every edge of its outline lies within the tolerance of another of its
+  edges (both sides of the band within the tolerance of each other along
+  its whole length) and its area is at most the tolerance times half its
+  perimeter; a face wider somewhere stays, with no exception for a band
+  a little wider than the tolerance;
+- such a face is a sliver to take out only where the shape check
+  (BRepCheck) finds its solid invalid at it: on the face itself or on a
+  wire, edge or vertex of its boundary. A valid solid stays as the file
+  stores it, its narrow faces with it: they are faces of its own (the
+  small components of a reported design, valid solids with dozens of
+  faces under 0.01 mm wide, came in with them taken out, and their next
+  items no longer matched the file's history, before this rule);
+- the face is taken out of its shell and the faces around it (those that
+  share a vertex with it) are sewn within the tolerance (OCCT's sewing,
+  local to them): its two sides become one edge, its ends' vertices one
+  vertex, and an edge of a face around it not longer than the tolerance
+  goes; the shell must close again, else the body comes in as the file
+  stores it (the trace says why);
+- the faces keep their names; the faces taken out lose theirs.
+
+The stored bodies brought in at the end of the replay, which no item runs
+on, stay as the file stores them. A cleaned body counts as its state's
+body when the bodies are brought to that state again
+(`Importer::same_as_cleaned`, in the pairing of `replace_bodies_with` and
+`pair_within`): it has fewer faces than the stored body and would
+otherwise never be the same solid, and another base feature would bring
+the same state in once more before the next item. The first modelling
+item that runs on a cleaned state (not the item whose own fallback
+brought it) says so in its note, "the stored state it ran on was cleaned
+of N faces narrower than the import tolerance", and in the report's
+`cleaned_faces`; each stored body's faces count once. A stored body is
+known by its id, or, without one, by where it comes from (one state's
+body; `StoredKey`), so a body without an id is also cleaned once. With
+`MITCAD_IMPORT_TRACE` the trace lists each face taken out, and each kept
+up to four times the tolerance wide, with its width and length.
+
+Tests: `geometry.sliver_faces` (a ring of bands 0.004 mm wide between two
+blocks and a band round two cylinders, their surfaces moved off their
+edges so that the solid is invalid at them, taken out, one valid closed
+solid with the faces' names, the body cleaned not changed; the same bands
+in a valid solid kept; bands 0.03 mm wide kept) and `core.import` (`sliver_faces_4822_tests.rs`: a fallback's stored
+state with a narrow face, the join after it runs on it without the face
+and says so; a state without one comes in as it is).
+
+### Rank 153: a cut and a rounding on the cleaned states (mitcad#5050)
+
+The case the cleaning was made for is a backup design (content id
+`920a1cef`; `6418ebb1` is another version that imports the same).
+Revolve2 (item 34) keeps the stored bodies (the section above it). Its
+stored state 13 has five faces along the ring's cavity whose outlines
+cross themselves; the shape check finds self-intersecting wires and a
+shell it cannot orient (mitcad#4570). Their areas and average widths
+(area over half the perimeter) are:
+
+| face | area | edges | average width | edge tolerances |
+|---|---:|---|---:|---|
+| a | 0.0172 mm² | four of 4.35 mm (two arms) | 0.0020 mm | 0.002 to 0.003 mm |
+| b | 0.0228 mm² | four of 4.35 mm (two arms) | 0.0026 mm | two crossing sides 0.088 and 0.091 mm |
+| c | 0.0230 mm² | four of 4.15 mm (two arms) | 0.0028 mm | 0.003 to 0.005 mm |
+| d | 0.0077 mm² | 4.15, 3.62, 0.53 and two of 0.345 mm | 0.0017 mm | 0.0001 to 0.003 mm |
+| e | 0.1499 mm² | 8.39, 8.47, 4.62 and 4.60 mm | 0.0115 mm (0.018 over its sides) | one side 0.458 mm |
+
+Face e is no band narrower than the tolerance: its area is over the
+tolerance times half its perimeter (0.1499 against 0.130 mm²). It stays,
+as the owner decided (no exception, no raised tolerance).
+
+**Imported on the cleaned states (bundle-dev-961)**: 45 of 50 items
+parametric, 4 fallback (items 34, 36, 37 and 42), 1 skipped. Both items
+stay unsolved:
+
+- **Extrude7 (item 36)** runs on state 13 cleaned of 2 faces, so three of
+  the five stay: face e and two of a to d. The width of a band
+  (`band_of`, `geometry/src/sliver_faces.cpp`) is the largest distance from
+  17 points along each edge's 3D curve to the nearest other edge's curve,
+  not the average. A band whose sides lie within the tolerance on average
+  can therefore be wider at its widest point, or where an edge's 3D curve
+  lies off the face by its tolerance (face b's two crossing sides have
+  0.088 and 0.091 mm). The log does not say which two stayed or how wide
+  they measured; the trace says it (`MITCAD_IMPORT_TRACE`: each face
+  taken out and each kept up to 0.04 mm wide, with its width and length).
+  The disk's cut (radius 23.64) through the cavity changes the faces beside
+  the bands that stayed. Its result has a face whose outline crosses itself
+  (`BRepCheck_SelfIntersectingWire`), on a face the cut made or changed.
+  That is not a fault of the target's own, which a boolean takes
+  (`inherited_faults_only`, mitcad#4512), so the result is refused. The
+  item's other definitions (single regions) run out of the item's time.
+  Whether face e alone would stop the cut, with a to d gone, is not known:
+  in this import two of them stay with it.
+- **Fillet4 (item 42)**: Fillet1 falls back (mitcad#5042) and brings
+  state 15 cleaned of 1 face. Extrude8 and Fillet3 replay on it, so
+  Fillet4 runs on bodies that match the file's state 17. Its retry on that
+  state replaces nothing, so it runs the same way again. Its first
+  definition (the eight edges, two loops) takes the item's whole time
+  (60 s in the bundle check). In the OCCT lab on state 17 (mitcad#4570),
+  the loop of five runs along the spline face's two 0.53 mm edges at the
+  slivers' corners (face d's short edge and its twin). There the walk ends
+  in a twisted surface or gives a body tens to thousands of mm³ off, and
+  all eight edges together take 23 s and leave an open shell. Those edges
+  are not narrow faces, and the cleaning does not take them out.
+
+What would make them parametric: for Extrude7, the bands of state 13
+narrower than 0.01 mm along their whole length all taken out, and the cut
+then run on the state with face e alone. That first needs the widths the
+trace prints, to see whether a band stays rightly (wider than the
+tolerance at some point) or the width is measured wrongly (an edge's 3D
+curve off its face). For Fillet4, a rounding whose walk gets past the
+0.53 mm corner edges of the spline face of revolution.
+
+The narrow test on the stored design, `cli.f3d_cleaned_stored_states`
+(`tools/cli/f3d-cleaned-stored-states-test.py`), holds the items as they
+are, so that a change to either shows:
+
+- the import reaches its end (50 items);
+- Revolve2 keeps the stored bodies, with the note that no profile in the
+  file rebuilds its stored result;
+- Extrude7 falls back on state 13 cleaned of 2 faces (`cleaned_faces` and
+  the note), with the note that a face of the cut's result has an outline
+  that crosses itself;
+- Fillet4 falls back, its note printed (how far its definition gets in
+  the item's time depends on the build);
+- the other items are as they are: parametric, with Fillet2 (item 40)
+  skipped. Fillet1 (item 37) belongs to mitcad#5042: its outcome is
+  printed, not checked.

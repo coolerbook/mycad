@@ -1310,16 +1310,8 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 %2 bestaat niet</translation>
     </message>
     <message>
-        <source>%1 %2 embeds %3 mm in %4: at least %5 mm</source>
-        <translation>%1 %2 bevestigt %3 mm in %4: ten minste %5 mm</translation>
-    </message>
-    <message>
         <source>%1 %2 found as %3 after a change in %4</source>
         <translation>%1 %2 gevonden als %3 na een verandering in %4</translation>
-    </message>
-    <message>
-        <source>%1 %2 goes through %3</source>
-        <translation>%1 %2 gaat door %3</translation>
     </message>
     <message>
         <source>%1 %2 has no component %3</source>
@@ -1328,14 +1320,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1 %2 has the id number of %3: curves, points and texts share one numbering</source>
         <translation>%1 %2 heeft het id-nummer %3: curves, punten en tekst delen één nummering</translation>
-    </message>
-    <message>
-        <source>%1 %2 is %3 mm from an edge: at least %4 mm</source>
-        <translation>%1 %2 is %3 mm van een rand: ten minste %4 mm</translation>
-    </message>
-    <message>
-        <source>%1 %2 is %3 mm from the end of %4: at least %5 mm</source>
-        <translation>%1 %2 is %3 mm vanaf het einde van %4: ten minste %5 mm</translation>
     </message>
     <message>
         <source>%1 %2 is listed more than once</source>
@@ -1522,14 +1506,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 (%2) heeft geen geëvalueerde output</translation>
     </message>
     <message>
-        <source>%1 (%2) holds %3, which a 3D sketch does not take: hold a point there with Midpoint before the conversion</source>
-        <translation>%1 (%2) bevat %3, wat een 3D schets niet neemt: hou daar een punt vast met Midpoint voor de conversie</translation>
-    </message>
-    <message>
-        <source>%1 (%2) holds a tangent handle of a fit point spline, which a 3D sketch does not take: delete it before the conversion</source>
-        <translation>%1 (%2) bevat een tangent handvat van een fit punt spline, die een 3D schets niet neemt: verwijder het voor de conversie</translation>
-    </message>
-    <message>
         <source>%1 (%2) is a 2D sketch already</source>
         <translation>%1 (%2) is al een 2D schets</translation>
     </message>
@@ -1664,10 +1640,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1 (%2) on face %3 (Ø%4)</source>
         <translation>%1 (%2) op voorzijde %3 (Ø%4)</translation>
-    </message>
-    <message>
-        <source>%1 (%2) relates to %3, a projected curve: a 3D sketch keeps projected curves other than lines as reference curves, which take only points on them and midpoints; Convert Projected makes it the sketch&apos;s own geometry first</source>
-        <translation>%1 (%2) heeft betrekking op %3, een geprojecteerde kromme: een 3D-schets houdt geprojecteerde curven anders dan lijnen als referentiecurven, die alleen punten en middelpunten opnemen; Convert Projected maakt het eerst de eigen geometrie van de schets</translation>
     </message>
     <message>
         <source>%1 (%2) uses %3 and can move what the driven dimension %4 (%5) measures</source>
@@ -2408,10 +2380,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 kan niet veranderen in %2: %3</translation>
     </message>
     <message>
-        <source>%1 cannot change two normals bound to the sketch&apos;s planes</source>
-        <translation>%1 kan twee normales die gebonden zijn aan de vlakken van de schets niet veranderen</translation>
-    </message>
-    <message>
         <source>%1 cannot follow %2 there: the joints do not hold</source>
         <translation>%1 kan daar %2 niet volgen: de gewrichten houden niet vast</translation>
     </message>
@@ -2558,6 +2526,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1 combinations checked; some options have no finite list of values</source>
         <translation>%1 combinaties gecontroleerd; sommige opties hebben geen eindige lijst van waarden</translation>
+    </message>
+    <message>
+        <source>%1 comes after %2</source>
+        <translation>%1 komt na %2</translation>
     </message>
     <message>
         <source>%1 comes after %2 (%3) in the timeline</source>
@@ -2790,6 +2762,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1 does not develop flat: %2</source>
         <translation>%1 ontwikkelt zich niet vlak: %2</translation>
+    </message>
+    <message>
+        <source>%1 does not evaluate</source>
+        <translation>%1 kan niet worden geëvalueerd</translation>
     </message>
     <message>
         <source>%1 does not evaluate, so it has no profiles</source>
@@ -3708,6 +3684,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 heeft geen regel %2</translation>
     </message>
     <message>
+        <source>%1 has no linked projection of %2</source>
+        <translation>%1 heeft geen gekoppelde projectie van %2</translation>
+    </message>
+    <message>
         <source>%1 has no live tools on a C axis here.</source>
         <translation>%1 heeft hier geen live gereedschappen op een C-as.</translation>
     </message>
@@ -4368,34 +4348,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 is Flexibel: sleep de vrije delen, of plaats ze met verbindingen en beperkingen van dit ontwerp</translation>
     </message>
     <message>
-        <source>%1 is a %2 relation, not an attachment or a point on a face</source>
-        <translation>%1 is een %2 relatie, niet een attachment of een punt op een vlak</translation>
-    </message>
-    <message>
-        <source>%1 is a %2, not a curve: attach a point to it</source>
-        <translation>%1 is een %2, geen kromme: voeg er een punt aan toe</translation>
-    </message>
-    <message>
-        <source>%1 is a %2, not a reference curve</source>
-        <translation>%1 is een %2, geen referentie curve</translation>
-    </message>
-    <message>
-        <source>%1 is a %2, which Convert to Curve does not take</source>
-        <translation>%1 is een %2, die Convert to Curve niet neemt</translation>
-    </message>
-    <message>
-        <source>%1 is a %2: a reference curve&apos;s new source is a curve (Replace Reference keeps the kind)</source>
-        <translation>%1 is een %2: de nieuwe bron van een referentiecurve is een curve (Replace Reference behoudt het soort)</translation>
-    </message>
-    <message>
-        <source>%1 is a %2: an On Face relation&apos;s new source is a face (Replace Reference keeps the kind)</source>
-        <translation>%1 is een %2: de nieuwe bron van een On Face-relatie is een vlak (Replace Reference behoudt het soort)</translation>
-    </message>
-    <message>
-        <source>%1 is a %2: an attachment&apos;s new source is a point (Replace Reference keeps the kind)</source>
-        <translation>%1 is een %2: de nieuwe bron van een bijlage is een punt (Replace Reference behoudt het soort)</translation>
-    </message>
-    <message>
         <source>%1 is a 2D sketch already</source>
         <translation>%1 is al een 2D schets</translation>
     </message>
@@ -4957,11 +4909,11 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     </message>
     <message>
         <source>%1 is grounded</source>
-        <translation>%1 is geaard</translation>
+        <translation>%1 is vastgezet</translation>
     </message>
     <message>
         <source>%1 is grounded in %2</source>
-        <translation>%1 is geaard in %2</translation>
+        <translation>%1 is vastgezet in %2</translation>
     </message>
     <message>
         <source>%1 is held at %2 joints</source>
@@ -5513,7 +5465,7 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     </message>
     <message>
         <source>%1 is no shot id: use letters, digits, &apos;_&apos; and &apos;-&apos;</source>
-        <translation>%1 is geen shot id: gebruik letters, cijfers, &apos;_&apos; en &apos;-&apos;</translation>
+        <translation>%1 is geen id van een opname: gebruik letters, cijfers, &apos;_&apos; en &apos;-&apos;</translation>
     </message>
     <message>
         <source>%1 is no sketch</source>
@@ -6420,6 +6372,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 is niet van kracht (onderdrukt, mislukt of na deze link)</translation>
     </message>
     <message>
+        <source>%1 is not in the component of %2</source>
+        <translation>%1 zit niet in het component van %2</translation>
+    </message>
+    <message>
         <source>%1 is not in the component where the link %2 leads</source>
         <translation>%1 is niet in het component waar de link %2 naar leidt</translation>
     </message>
@@ -6494,6 +6450,14 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1 is not linked with its components and options: change the parts linked with their components and options and the others apart</source>
         <translation>%1 is niet gekoppeld aan zijn componenten en opties: verander de onderdelen die zijn gekoppeld met hun componenten en de opties en de andere apart</translation>
+    </message>
+    <message>
+        <source>%1 is not mounted by Mount Component: there is no mount to dissolve</source>
+        <translation>%1 is niet gemonteerd met Component monteren: er is geen montage om op te heffen</translation>
+    </message>
+    <message>
+        <source>%1 is not mounted by Mount Component: there is no mount to remove</source>
+        <translation>%1 is niet gemonteerd met Component monteren: er is geen montage om te verwijderen</translation>
     </message>
     <message>
         <source>%1 is not of a format this MitCad reads (%2, version 1)</source>
@@ -7026,6 +6990,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1 is the remote&apos;s now; this project&apos;s versions of it are kept in %2</source>
         <translation>%1 is nu de afstandsbediening; de versies van dit project worden bewaard in %2</translation>
+    </message>
+    <message>
+        <source>%1 is the sketch itself</source>
+        <translation>%1 is de schets zelf</translation>
     </message>
     <message>
         <source>%1 is the source or a result of an offset</source>
@@ -7636,10 +7604,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 heeft twee bochten nodig</translation>
     </message>
     <message>
-        <source>%1 needs two different curves</source>
-        <translation>%1 heeft twee verschillende curves nodig</translation>
-    </message>
-    <message>
         <source>%1 needs two points</source>
         <translation>%1 heeft twee punten nodig</translation>
     </message>
@@ -7872,10 +7836,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 van de volumes van de geschiedenis staat %2 kon niet worden herbouwd</translation>
     </message>
     <message>
-        <source>%1 of the bore needs a boring bar.</source>
-        <translation>%1 van de boring heeft een boorstaaf nodig.</translation>
-    </message>
-    <message>
         <source>%1 of the course cannot be read: %2</source>
         <translation>%1 van de cursus kan niet worden gelezen: %2</translation>
     </message>
@@ -7918,10 +7878,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1 of the latest version keeps data in the project, which the removal&apos;s version would lose: %2</source>
         <translation>%1 van de nieuwste versie behoudt gegevens in het project, die de verwijderingsversie zou verliezen: %2</translation>
-    </message>
-    <message>
-        <source>%1 of the outside needs a turning tool.</source>
-        <translation>%1 van de buitenkant heeft een draaigereedschap nodig.</translation>
     </message>
     <message>
         <source>%1 of the sketch %2</source>
@@ -8098,6 +8054,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1 products could not be built</source>
         <translation>%1 producten konden niet worden gebouwd</translation>
+    </message>
+    <message>
+        <source>%1 projects %2 through more than one occurrence link</source>
+        <translation>%1 projecteert %2 via meer dan één instantiekoppeling</translation>
     </message>
     <message>
         <source>%1 projects: the first is read</source>
@@ -8412,10 +8372,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 neemt de gekochte artikelen van %2 %3</translation>
     </message>
     <message>
-        <source>%1 takes two lines, or a line and an arc or circle (its normal)</source>
-        <translation>%1 neemt twee lijnen, of een lijn en een boog of cirkel (het is normaal)</translation>
-    </message>
-    <message>
         <source>%1 target bodies</source>
         <translation>%1 doellichamen</translation>
     </message>
@@ -8648,6 +8604,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 gebruikt p%2, die de gekopieerde geometrie ontbreekt</translation>
     </message>
     <message>
+        <source>%1 uses the geometry of %2</source>
+        <translation>%1 gebruikt de geometrie van %2</translation>
+    </message>
+    <message>
         <source>%1 uses the region %2, whose name changes: check it</source>
         <translation>%1 gebruikt de regio %2, waarvan de naam verandert: check it</translation>
     </message>
@@ -8810,10 +8770,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1 was sampled at %2 times for %3 frames</source>
         <translation>%1 werd gesampled op %2 keer voor %3 frames</translation>
-    </message>
-    <message>
-        <source>%1 while the main spindle turns: stop it (M5) first</source>
-        <translation>%1 terwijl de hoofdspindel draait: stop het (M5) eerst</translation>
     </message>
     <message>
         <source>%1 with a control point that is not a number or a weight of 0</source>
@@ -9532,10 +9488,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1: %2 %3 is meer dan één keer ingesteld</translation>
     </message>
     <message>
-        <source>%1: %2 %3 plates; one or two</source>
-        <translation>%1: %2 %3 platen; één of twee</translation>
-    </message>
-    <message>
         <source>%1: %2 / %3 is in the form twice</source>
         <translation>%1: %2 / %3 staat twee keer in het formulier</translation>
     </message>
@@ -9614,34 +9566,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1: %2 has two line styles</source>
         <translation>%1: %2 heeft twee lijnstijlen</translation>
-    </message>
-    <message>
-        <source>%1: %2 is a %3, expected fitted_spline</source>
-        <translation>%1: %2 is een %3, verwacht fitted_spline</translation>
-    </message>
-    <message>
-        <source>%1: %2 is a %3, expected line</source>
-        <translation>%1: %2 is een %3, verwachte regel</translation>
-    </message>
-    <message>
-        <source>%1: %2 is a %3, expected line, circle, arc or spline</source>
-        <translation>%1: %2 is een %3, verwachte lijn, cirkel, boog of spline</translation>
-    </message>
-    <message>
-        <source>%1: %2 is a %3; a reference curve&apos;s source is an edge, a sketch&apos;s curve or an Intersection Curve</source>
-        <translation>%1: %2 is een %3; de bron van een referentiecurve is een rand, een schetscurve of een kruispuntcurve</translation>
-    </message>
-    <message>
-        <source>%1: %2 is a %3; a relation&apos;s plane is a frame plane, a construction plane, a planar face or a sketch&apos;s plane</source>
-        <translation>%1: %2 is een %3; het vlak van een relatie is een framevlak, een constructievlak, een vlak vlak of een schetsvlak</translation>
-    </message>
-    <message>
-        <source>%1: %2 is a %3; an On Face relation&apos;s source is a face of a body</source>
-        <translation>%1: %2 is een %3; de bron van een On Face relatie is een vlak van een volume</translation>
-    </message>
-    <message>
-        <source>%1: %2 is a %3; anchors are points, circles and arcs (their centers) and lines (their midpoints)</source>
-        <translation>%1: %2 is een %3; ankers zijn punten, cirkels en bogen (hun centra) en lijnen (hun middelpunten)</translation>
     </message>
     <message>
         <source>%1: %2 is a curve; a point is attached to a point (a curve&apos;s start, end or middle), or put on the curve&apos;s reference curve</source>
@@ -9844,10 +9768,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1: %2 namen geen volume getekend</translation>
     </message>
     <message>
-        <source>%1: %2 needs two different curves</source>
-        <translation>%1: %2 heeft twee verschillende curves nodig</translation>
-    </message>
-    <message>
         <source>%1: %2 non-decreasing knots</source>
         <translation>%1: %2 niet-afnemende knopen</translation>
     </message>
@@ -9878,10 +9798,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1: %2 takes no percentage, got “%3”</source>
         <translation>%1: %2 neemt geen percentage, kreeg “%3”</translation>
-    </message>
-    <message>
-        <source>%1: %2 takes two lines, or a line and an arc or circle (its normal)</source>
-        <translation>%1: %2 neemt twee lijnen, of een lijn en een boog of cirkel (het is normaal)</translation>
     </message>
     <message>
         <source>%1: %2 texture coordinates for %3 corners</source>
@@ -10116,10 +10032,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1: `image` is alleen voor ontwerpbestanden: stuur `&quot;embedded&quot;: true` met `image_sha256`</translation>
     </message>
     <message>
-        <source>%1: a %2 has an id like &quot;%3%4&quot;</source>
-        <translation>%1: een %2 heeft een id zoals &quot;%3%4&quot;</translation>
-    </message>
-    <message>
         <source>%1: a %2 has no value</source>
         <translation>%1: een %2 heeft geen waarde</translation>
     </message>
@@ -10138,10 +10050,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1: a %2 lists the slot systems it fits (build.systems)</source>
         <translation>%1: een %2 toont de slotsystemen die het past (build.systems)</translation>
-    </message>
-    <message>
-        <source>%1: a %2 must be greater than %3 mm, got %4</source>
-        <translation>%1: een %2 moet groter zijn dan %3 mm, kreeg %4</translation>
     </message>
     <message>
         <source>%1: a %2 names its mount frames (build.frames)</source>
@@ -10526,10 +10434,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1: a region is no region code (two letters A-Z: FI)</source>
         <translation>%1: een regio is geen regiocode (twee letters A-Z: FI)</translation>
-    </message>
-    <message>
-        <source>%1: a revision table shows 1 to 50 rows</source>
-        <translation>%1: een revisietabel toont 1 tot 50 rijen</translation>
     </message>
     <message>
         <source>%1: a revolved cross-section has its line on a parent view</source>
@@ -11372,10 +11276,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1: zijn %2 van %3 komt niet overeen met FreeCAD&apos;s</translation>
     </message>
     <message>
-        <source>%1: its %2 runs along %3, it does not butt against it</source>
-        <translation>%1: zijn %2 loopt langs %3, het stoot er niet tegenaan</translation>
-    </message>
-    <message>
         <source>%1: its Rho %2 is outside (0, 1) (taken as %3)</source>
         <translation>%1: zijn Rho %2 is buiten (0, 1) (genomen als %3)</translation>
     </message>
@@ -11458,10 +11358,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1: its format is not %2</source>
         <translation>%1: het formaat is niet %2</translation>
-    </message>
-    <message>
-        <source>%1: its formulas are there more than once</source>
-        <translation>%1: zijn formules zijn er meer dan eens</translation>
     </message>
     <message>
         <source>%1: its geometry on %2, %3</source>
@@ -11834,10 +11730,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1: not a finite value</source>
         <translation>%1: geen eindige waarde</translation>
-    </message>
-    <message>
-        <source>%1: not a fit point spline</source>
-        <translation>%1: geen fit point spline</translation>
     </message>
     <message>
         <source>%1: not a flex type: %2</source>
@@ -12224,10 +12116,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1: het gewas verlaat geen punt</translation>
     </message>
     <message>
-        <source>%1: the curve does not exist</source>
-        <translation>%1: de curve bestaat niet</translation>
-    </message>
-    <message>
         <source>%1: the cylinder it mills on needs a radius above zero.</source>
         <translation>%1: de cilinder waarop het freest heeft een straal boven nul nodig.</translation>
     </message>
@@ -12252,16 +12140,8 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1: de richting van een curve bestaat niet</translation>
     </message>
     <message>
-        <source>%1: the direction a curve is a %2, not a line</source>
-        <translation>%1: de richting van een curve is een %2, niet een lijn</translation>
-    </message>
-    <message>
         <source>%1: the direction c%2 does not exist</source>
         <translation>%1: de richting c%2 bestaat niet</translation>
-    </message>
-    <message>
-        <source>%1: the direction c%2 is a %3, not a line</source>
-        <translation>%1: de richting c%2 is een %3, geen lijn</translation>
     </message>
     <message>
         <source>%1: the direction is not of unit length</source>
@@ -12512,8 +12392,32 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
 </translation>
     </message>
     <message>
+        <source> %1 tool%2 put in the machine</source>
+        <translation> %1 tool%2 in de machine gezet</translation>
+    </message>
+    <message>
+        <source> (or up to the oversize)</source>
+        <translation> (of tot de overmaat)</translation>
+    </message>
+    <message>
+        <source> The setup has no Stock Material: the made tools get no speeds. Set it in Edit Setup, or right-click Stock Material › Make Default for your usual one.</source>
+        <translation> De opspanning heeft geen ruwdeelmateriaal: de gemaakte gereedschappen krijgen geen snelheden. Stel het in bij Opspanning bewerken, of klik met de rechtermuisknop op Ruwdeelmateriaal › Standaard instellen voor je gebruikelijke.</translation>
+    </message>
+    <message>
+        <source> The setup has no Stock Material: the made tools&apos; speeds are for %1, your default.</source>
+        <translation> De opspanning heeft geen ruwdeelmateriaal: de snelheden van de gemaakte gereedschappen zijn voor %1, je standaard.</translation>
+    </message>
+    <message>
+        <source> This design does not match the policy yet, so only changes toward it are accepted.</source>
+        <translation> Dit ontwerp voldoet nog niet aan het beleid, dus alleen wijzigingen in die richting worden geaccepteerd.</translation>
+    </message>
+    <message>
         <source> of opening %1</source>
         <translation> van opening %1</translation>
+    </message>
+    <message>
+        <source>&quot;allowed&quot; of the design policy must be a list</source>
+        <translation>&quot;allowed&quot; van het ontwerpbeleid moet een lijst zijn</translation>
     </message>
     <message>
         <source>&quot;at%1&quot; of a curve of the sketch is a place [x, y] in sketch coordinates</source>
@@ -12532,6 +12436,18 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>&quot;curve%1&quot; is een modelrand, die vóór de overgang in de schets geprojecteerd wordt</translation>
     </message>
     <message>
+        <source>&quot;design_policy&quot; must be an object</source>
+        <translation>&quot;design_policy&quot; moet een object zijn</translation>
+    </message>
+    <message>
+        <source>&quot;enforced&quot; of the design policy must be true or false</source>
+        <translation>&quot;enforced&quot; van het ontwerpbeleid moet true of false zijn</translation>
+    </message>
+    <message>
+        <source>%1 %2 (tap drill Ø%3)</source>
+        <translation>%1 %2 (kernboor Ø%3)</translation>
+    </message>
+    <message>
         <source>%1 %2: it names no body</source>
         <translation>%1 %2: het noemt geen volume</translation>
     </message>
@@ -12540,12 +12456,36 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 (buitendiameter %2 mm, steek %3 mm)</translation>
     </message>
     <message>
+        <source>%1 (the sketch was edited after the item was made, so no region of the sketch is its profile); %2</source>
+        <translation>%1 (de schets is bewerkt nadat het item was gemaakt, dus geen gebied van de schets is het profiel); %2</translation>
+    </message>
+    <message>
+        <source>%1 MitCad&apos;s own numbers are used.</source>
+        <translation>%1 De eigen cijfers van MitCad worden gebruikt.</translation>
+    </message>
+    <message>
         <source>%1 Move it within them, or take it out of the pattern.</source>
         <translation>%1 Verplaats het binnenin, of haal het uit het patroon.</translation>
     </message>
     <message>
+        <source>%1 Paste it before or after the pattern&apos;s operations.</source>
+        <translation>%1 Plak het voor of na de bewerkingen van het patroon.</translation>
+    </message>
+    <message>
         <source>%1 appearances made, expected %2</source>
         <translation>%1 uiterlijken gemaakt, verwacht %2</translation>
+    </message>
+    <message>
+        <source>%1 at an end ties %2 to geometry outside it</source>
+        <translation>%1 aan een uiteinde koppelt %2 aan geometrie erbuiten</translation>
+    </message>
+    <message>
+        <source>%1 cannot be filled with %2, which places it</source>
+        <translation>%1 kan niet worden gevuld met %2, dat het plaatst</translation>
+    </message>
+    <message>
+        <source>%1 cannot be measured here: pick a face, an edge, a vertex, a body, or a plane, an axis or a point</source>
+        <translation>%1 kan hier niet worden gemeten: kies een zijvlak, een rand, een hoekpunt, een volume, of een vlak, een as of een punt</translation>
     </message>
     <message>
         <source>%1 cannot be patterned or mirrored as a feature: a %2 has no tool body to repeat; to copy what it made, choose Bodies as the type and select its bodies</source>
@@ -12568,12 +12508,24 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 kon niet met %2 worden verenigd: het verenigde lichaam zou ze weglaten, zoals kan gebeuren wanneer hun vlakken elkaar raken of precies op elkaar liggen; verplaats ze een klein beetje of voeg ze samen in een aparte Combineren</translation>
     </message>
     <message>
+        <source>%1 could not be measured (%2)</source>
+        <translation>%1 kon niet worden gemeten (%2)</translation>
+    </message>
+    <message>
+        <source>%1 could not be placed: %2</source>
+        <translation>%1 kon niet worden geplaatst: %2</translation>
+    </message>
+    <message>
         <source>%1 countersunk holes are developed as round holes at their largest diameter within the sheet: a sheet&apos;s holes are cut square to it</source>
         <translation>%1 verzonken gaten worden als ronde gaten met hun grootste diameter in de plaat ontwikkeld: de gaten van een plaat worden haaks op de plaat gesneden</translation>
     </message>
     <message>
         <source>%1 countersunk holes are developed as round holes at their smallest diameter within the sheet: a sheet&apos;s holes are cut square to it</source>
         <translation>%1 verzonken gaten worden als ronde gaten met hun kleinste diameter in de plaat ontwikkeld: de gaten van een plaat worden haaks op de plaat gesneden</translation>
+    </message>
+    <message>
+        <source>%1 dimensions from the split curve&apos;s midpoint were removed: no piece has the old middle</source>
+        <translation>%1 maten vanaf het middenpunt van de gesplitste curve zijn verwijderd: geen stuk heeft nog het oude midden</translation>
     </message>
     <message>
         <source>%1 distances or lengths between points off the sketch&apos;s plane held as the file&apos;s distances in space</source>
@@ -12612,6 +12564,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 volgt offset %2; selecteer alle krommen van de offset om ze samen te verwijderen, of gebruik Converteren naar ongekoppelde schetsgeometrie</translation>
     </message>
     <message>
+        <source>%1 has %2 values of %3 for %4 triangles</source>
+        <translation>%1 heeft %2 waarden van %3 voor %4 driehoeken</translation>
+    </message>
+    <message>
         <source>%1 has a mount frame %2 already: give the face another name</source>
         <translation>%1 heeft al een montageframe %2: geef het vlak een andere naam</translation>
     </message>
@@ -12634,6 +12590,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1 has an operation the setup does not have.</source>
         <translation>%1 heeft een bewerking die de installatie niet heeft.</translation>
+    </message>
+    <message>
+        <source>%1 has no bodies.</source>
+        <translation>%1 heeft geen volumes.</translation>
     </message>
     <message>
         <source>%1 has no bodies: %2</source>
@@ -12684,6 +12644,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 heeft geen resultaat vóór de schets</translation>
     </message>
     <message>
+        <source>%1 has no screen size: only construction planes and axes keep one</source>
+        <translation>%1 heeft geen schermgrootte: alleen constructievlakken en assen houden er een aan</translation>
+    </message>
+    <message>
         <source>%1 has no such thread list</source>
         <translation>%1 heeft geen schroefdraadlijst met die naam</translation>
     </message>
@@ -12700,20 +12664,88 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 heeft geen schroefdraadgrootte %2</translation>
     </message>
     <message>
+        <source>%1 has too much detail for a table.</source>
+        <translation>%1 heeft te veel details voor een tafel.</translation>
+    </message>
+    <message>
+        <source>%1 holds %2, which a 3D sketch does not take: hold a point there with Midpoint before the conversion</source>
+        <translation>%1 bevat %2, wat een 3D-schets niet accepteert: houd daar een punt vast met Middenpunt vóór de conversie</translation>
+    </message>
+    <message>
+        <source>%1 holds a control polygon segment of a spline, which the conversion does not carry over: delete it before the conversion and add it again in the 3D sketch</source>
+        <translation>%1 bevat een segment van een controlepolygoon van een spline, dat de conversie niet overneemt: verwijder het vóór de conversie en voeg het opnieuw toe in de 3D-schets</translation>
+    </message>
+    <message>
+        <source>%1 holds a tangent handle of a fit point spline, which a 3D sketch does not take: delete it before the conversion</source>
+        <translation>%1 bevat een tangenthandvat van een spline met paspunten, wat een 3D-schets niet accepteert: verwijder het vóór de conversie</translation>
+    </message>
+    <message>
         <source>%1 holds the component the Build parts go in: mount another component</source>
         <translation>%1 bevat het component waarin de Build-onderdelen komen: monteer een ander component</translation>
+    </message>
+    <message>
+        <source>%1 hole diameters: one drill can&apos;t suit them all. Make Hole Operations makes one Drill for each size (or narrow the Diameter Range, or select by Same Diameter).</source>
+        <translation>%1 gatdiameters: één boor kan niet bij alle passen. Boorbewerkingen maken maakt één Boren per maat (of verklein het Diameterbereik, of kies met Zelfde diameter).</translation>
+    </message>
+    <message>
+        <source>%1 is a Build part or mounted on a profile already: mount another component, or remove its mount first</source>
+        <translation>%1 is een onderdeel van Bouwen of al op een profiel gemonteerd: monteer een andere component, of verwijder eerst de montage ervan</translation>
     </message>
     <message>
         <source>%1 is a body of %2, not of %3</source>
         <translation>%1 is een volume van %2, niet van %3</translation>
     </message>
     <message>
+        <source>%1 is a circular pattern: a circular pattern takes &quot;axes&quot;, not &quot;plane&quot; or &quot;directions&quot;</source>
+        <translation>%1 is een cirkelvormig patroon: een cirkelvormig patroon neemt &quot;axes&quot;, niet &quot;plane&quot; of &quot;directions&quot;</translation>
+    </message>
+    <message>
+        <source>%1 is a circular pattern; it stays a circular pattern</source>
+        <translation>%1 is een cirkelvormig patroon; het blijft een cirkelvormig patroon</translation>
+    </message>
+    <message>
         <source>%1 is a copy of a set of mounts: pattern the set&apos;s first mount</source>
         <translation>%1 is een kopie van een set montages: pas het patroon toe op de eerste montage van de set</translation>
     </message>
     <message>
+        <source>%1 is a face, not a curve: put a point on it</source>
+        <translation>%1 is een vlak, geen curve: plaats er een punt op</translation>
+    </message>
+    <message>
+        <source>%1 is a mirror: a mirror takes &quot;plane&quot;, not &quot;directions&quot; or &quot;axes&quot;</source>
+        <translation>%1 is een spiegeling: een spiegeling neemt &quot;plane&quot;, niet &quot;directions&quot; of &quot;axes&quot;</translation>
+    </message>
+    <message>
+        <source>%1 is a mirror; it stays a mirror</source>
+        <translation>%1 is een spiegeling; het blijft een spiegeling</translation>
+    </message>
+    <message>
+        <source>%1 is a point, not a curve: attach a point to it</source>
+        <translation>%1 is een punt, geen curve: koppel er een punt aan</translation>
+    </message>
+    <message>
+        <source>%1 is a rectangular pattern: a rectangular pattern takes &quot;directions&quot;, not &quot;plane&quot; or &quot;axes&quot;</source>
+        <translation>%1 is een rechthoekig patroon: een rechthoekig patroon neemt &quot;directions&quot;, niet &quot;plane&quot; of &quot;axes&quot;</translation>
+    </message>
+    <message>
+        <source>%1 is a rectangular pattern; it stays a rectangular pattern</source>
+        <translation>%1 is een rechthoekig patroon; het blijft een rechthoekig patroon</translation>
+    </message>
+    <message>
+        <source>%1 is a user parameter already</source>
+        <translation>%1 is al een gebruikersparameter</translation>
+    </message>
+    <message>
+        <source>%1 is a value the design measures, not one it is given: only a value that is set can be a user parameter</source>
+        <translation>%1 is een waarde die het ontwerp meet, niet een die het krijgt: alleen een ingestelde waarde kan een gebruikersparameter zijn</translation>
+    </message>
+    <message>
         <source>%1 is an open edge of a surface, which a 3D sketch does not keep linked (it keeps named edges, vertices and sketch entities one by one)</source>
         <translation>%1 is een open rand van een oppervlak, die een 3D-schets niet gekoppeld houdt (het houdt benoemde randen, hoekpunten en schetselementen één voor één)</translation>
+    </message>
+    <message>
+        <source>%1 is both a fixture and a body the setup machines: take it out of one.</source>
+        <translation>%1 is zowel een opspanmiddel als een volume dat de opspanning bewerkt: haal het uit een van beide.</translation>
     </message>
     <message>
         <source>%1 is filled in by itself and cannot be a property of the template</source>
@@ -12724,12 +12756,36 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 is in %2 en %3: een operatie is slechts in één patroon.</translation>
     </message>
     <message>
+        <source>%1 is measured between one pick and one second pick</source>
+        <translation>%1 wordt gemeten tussen één keuze en één tweede keuze</translation>
+    </message>
+    <message>
+        <source>%1 is measured on one pick; several are added together as a total length or a total area</source>
+        <translation>%1 wordt gemeten op één keuze; meerdere keuzes worden opgeteld als een totale lengte of een totale oppervlakte</translation>
+    </message>
+    <message>
+        <source>%1 is measured on the picks alone, without a second pick</source>
+        <translation>%1 wordt gemeten op alleen de keuzes, zonder tweede keuze</translation>
+    </message>
+    <message>
         <source>%1 is mounted already: repeat it, or mount a copy</source>
         <translation>%1 is al gemonteerd: herhaal het, of monteer een kopie</translation>
     </message>
     <message>
+        <source>%1 is mounted as a shaft into a hole: a shaft mount is not patterned</source>
+        <translation>%1 is als schacht in een gat gemonteerd: een schachtmontage wordt niet gepatrooneerd</translation>
+    </message>
+    <message>
+        <source>%1 is mounted as a shaft into a hole: a shaft mount is not repeated</source>
+        <translation>%1 is als schacht in een gat gemonteerd: een schachtmontage wordt niet herhaald</translation>
+    </message>
+    <message>
         <source>%1 is no ISO metric thread</source>
         <translation>%1 is geen ISO-metrische schroefdraad</translation>
+    </message>
+    <message>
+        <source>%1 is no attribute a triangle can be painted with</source>
+        <translation>%1 is geen attribuut waarmee een driehoek kan worden geverfd</translation>
     </message>
     <message>
         <source>%1 is no library appearance</source>
@@ -12740,12 +12796,48 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 is geen gemonteerd component</translation>
     </message>
     <message>
+        <source>%1 is no solid body: a fixture is made of solid bodies.</source>
+        <translation>%1 is geen solide volume: een opspanmiddel bestaat uit solide volumes.</translation>
+    </message>
+    <message>
+        <source>%1 is not a control polygon segment</source>
+        <translation>%1 is geen segment van de controlepolygoon</translation>
+    </message>
+    <message>
+        <source>%1 is not a control polygon segment of a planar sketch</source>
+        <translation>%1 is geen segment van de controlepolygoon van een vlakke schets</translation>
+    </message>
+    <message>
+        <source>%1 is not a curve: a reference curve&apos;s new source is a curve (Replace Reference keeps the kind)</source>
+        <translation>%1 is geen curve: de nieuwe bron van een referentiecurve is een curve (Verwijzing vervangen behoudt het soort)</translation>
+    </message>
+    <message>
+        <source>%1 is not a face: an On Face relation&apos;s new source is a face (Replace Reference keeps the kind)</source>
+        <translation>%1 is geen vlak: de nieuwe bron van een relatie Op het vlak is een vlak (Verwijzing vervangen behoudt het soort)</translation>
+    </message>
+    <message>
         <source>%1 is not a joint whose frames can be shown</source>
         <translation>%1 is geen gewricht waarvan de frames kunnen worden getoond</translation>
     </message>
     <message>
+        <source>%1 is not a line, an arc, a circle or a spline; Mirror and the patterns copy points, lines, arcs, circles and splines</source>
+        <translation>%1 is geen lijn, boog, cirkel of spline; Spiegelen en de patronen kopiëren punten, lijnen, bogen, cirkels en splines</translation>
+    </message>
+    <message>
         <source>%1 is not a model edge: a blend&apos;s end is a curve of the sketch (&quot;c3&quot;) or an edge, {&quot;body&quot;, &quot;edge&quot;} or {&quot;body&quot;, &quot;free_edges&quot;}</source>
         <translation>%1 is geen modelrand: het einde van een overgang is een kromme van de schets (&quot;c3&quot;) of een rand, {&quot;body&quot;, &quot;edge&quot;} of {&quot;body&quot;, &quot;free_edges&quot;}</translation>
+    </message>
+    <message>
+        <source>%1 is not a point: an attachment&apos;s new source is a point (Replace Reference keeps the kind)</source>
+        <translation>%1 is geen punt: de nieuwe bron van een koppeling is een punt (Verwijzing vervangen behoudt het soort)</translation>
+    </message>
+    <message>
+        <source>%1 is not flexible: make it Flexible to move its joints in it alone</source>
+        <translation>%1 is niet flexibel: selecteer Flexibel om de verbindingen alleen daarin te verplaatsen</translation>
+    </message>
+    <message>
+        <source>%1 is not mounted as a shaft</source>
+        <translation>%1 is niet als schacht gemonteerd</translation>
     </message>
     <message>
         <source>%1 is not one curve of the sketch or one edge of a body</source>
@@ -12756,8 +12848,32 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 staat niet in het component waarin de onderdelen van Bouwen komen</translation>
     </message>
     <message>
+        <source>%1 is not the midpoint of a line or an arc</source>
+        <translation>%1 is niet het middenpunt van een lijn of een boog</translation>
+    </message>
+    <message>
+        <source>%1 is picked twice</source>
+        <translation>%1 is twee keer gekozen</translation>
+    </message>
+    <message>
         <source>%1 is the first of a repeated set: this pattern puts its copies elsewhere than along its profile; change the set&apos;s count and distance, or pattern a mount of its own</source>
         <translation>%1 is de eerste van een herhaalde set: dit patroon plaatst de kopieën elders dan langs het profiel; wijzig het aantal en de afstand van de set, of pas een patroon toe op een eigen montage</translation>
+    </message>
+    <message>
+        <source>%1 is the name of a built-in preset; choose another name</source>
+        <translation>%1 is de naam van een ingebouwde voorinstelling; kies een andere naam</translation>
+    </message>
+    <message>
+        <source>%1 is twice in the %2 materials list.</source>
+        <translation>%1 staat twee keer in de materiaallijst %2.</translation>
+    </message>
+    <message>
+        <source>%1 is used by more than one value (%2): only a parameter that one value uses moves to User Parameters</source>
+        <translation>%1 wordt door meer dan één waarde gebruikt (%2): alleen een parameter die door één waarde wordt gebruikt gaat naar Gebruikersparameters</translation>
+    </message>
+    <message>
+        <source>%1 is what %2 measures: %3, before %4 in the timeline, cannot use it%5; only features after %6 can</source>
+        <translation>%1 is wat %2 meet: %3, vóór %4 in de tijdlijn, kan het niet gebruiken%5; alleen functies na %6 kunnen dat</translation>
     </message>
     <message>
         <source>%1 items on the sheet are set aside as forming operations: hardware pressed into it, or features formed into it; the sheet and the Flat Pattern keep the hole each leaves through the sheet</source>
@@ -12776,12 +12892,52 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 heeft geen oppervlaktevolume gemaakt om te kopiëren</translation>
     </message>
     <message>
+        <source>%1 measures from %2, a curve a derived offset computes, which a 3D sketch only computes: dimension from another point before the conversion</source>
+        <translation>%1 meet vanaf %2, een curve die een afgeleide offset berekent, wat een 3D-schets alleen berekent: dimensioneer vanaf een ander punt vóór de conversie</translation>
+    </message>
+    <message>
+        <source>%1 measures from %2, which is not the midpoint of a line or an arc of the sketch</source>
+        <translation>%1 meet vanaf %2, dat niet het middelpunt is van een lijn of boog van de schets</translation>
+    </message>
+    <message>
+        <source>%1 mm drill (made, check)</source>
+        <translation>Boor van %1 mm (gemaakt, controleren)</translation>
+    </message>
+    <message>
+        <source>%1 mm spot drill (made, check)</source>
+        <translation>Centreerboor van %1 mm (gemaakt, controleren)</translation>
+    </message>
+    <message>
         <source>%1 must be written in one of G54 to G59.</source>
         <translation>%1 moet worden geschreven in een van de G54 tot G59.</translation>
     </message>
     <message>
         <source>%1 must be zero or more.</source>
         <translation>%1 moet nul of meer zijn.</translation>
+    </message>
+    <message>
+        <source>%1 names a curve: its id is a curve</source>
+        <translation>%1 noemt een curve: zijn id is een curve</translation>
+    </message>
+    <message>
+        <source>%1 names a curve: its id is c%2</source>
+        <translation>%1 noemt een curve: zijn id is c%2</translation>
+    </message>
+    <message>
+        <source>%1 names a point: its id is a point</source>
+        <translation>%1 noemt een punt: zijn id is een punt</translation>
+    </message>
+    <message>
+        <source>%1 names a point: its id is p%2</source>
+        <translation>%1 noemt een punt: zijn id is p%2</translation>
+    </message>
+    <message>
+        <source>%1 needs the namespace of its prefix %2</source>
+        <translation>%1 heeft de naamruimte van zijn prefix %2 nodig</translation>
+    </message>
+    <message>
+        <source>%1 of %2 designs do not match it</source>
+        <translation>%1 van %2 ontwerpen voldoen er niet aan</translation>
     </message>
     <message>
         <source>%1 of %2 parts&apos; bodies do not lie within the boxes the assembly stores for them</source>
@@ -12796,6 +12952,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 van zijn entiteiten worden niet gelezen (splines, ellipsen, teksten)</translation>
     </message>
     <message>
+        <source>%1 of the %2 curves its profile names are no longer in its sketch</source>
+        <translation>%1 van de %2 curven die het profiel noemt, zitten niet meer in de schets</translation>
+    </message>
+    <message>
         <source>%1 of the %2 on the plane the file stores</source>
         <translation>%1 van de %2 op het vlak dat het bestand opslaat</translation>
     </message>
@@ -12806,6 +12966,14 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1 offset dimensions to lines off the sketch&apos;s plane held as the file&apos;s distances in space</source>
         <translation>%1 maatvoeringen verschoven naar lijnen buiten het schetsvlak zijn bewaard als de afstanden van het bestand in de ruimte</translation>
+    </message>
+    <message>
+        <source>%1 operation%2 for %3 group%4 of holes.</source>
+        <translation>%1 operatie%2 voor %3 cluster%4 gaten.</translation>
+    </message>
+    <message>
+        <source>%1 paints its triangles with %2 twice</source>
+        <translation>%1 verft zijn driehoeken tweemaal met %2</translation>
     </message>
     <message>
         <source>%1 places where the file&apos;s sizes make curves touch held by added constraints (inferred from the file&apos;s geometry), so that its regions stay as the file has them</source>
@@ -12832,6 +13000,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 verwijst naar zichzelf: een waarde kan niet naar zichzelf terugverwijzen</translation>
     </message>
     <message>
+        <source>%1 relates to %2, a projected curve: a 3D sketch keeps projected curves other than lines as reference curves, which take only points on them and midpoints; Convert Projected makes it the sketch&apos;s own geometry first</source>
+        <translation>%1 heeft betrekking op %2, een geprojecteerde curve: een 3D-schets bewaart geprojecteerde curven die geen lijnen zijn als referentiecurven, die alleen punten erop en middelpunten accepteren; Geprojecteerd converteren maakt het eerst tot de eigen geometrie van de schets</translation>
+    </message>
+    <message>
         <source>%1 sews its patch onto the body it fills, which a copy of the feature cannot repeat: to copy that body with its patch, choose Bodies as the type and select the body</source>
         <translation>%1 naait zijn patch aan het volume dat het vult, wat een kopie van de feature niet kan herhalen: kies Volumes als type en selecteer het volume om dat volume met zijn patch te kopiëren</translation>
     </message>
@@ -12844,12 +13016,44 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1 groottes uit het bestand hebben de id van een grootte van %2 met andere waarden (%3): kies Bestaande behouden, Vervangen of Beide behouden</translation>
     </message>
     <message>
+        <source>%1 teeth close round the face, %2 mm apart across the grooves</source>
+        <translation>%1 tanden sluiten rond het vlak, %2 mm uit elkaar dwars op de groeven</translation>
+    </message>
+    <message>
+        <source>%1 to measure is gone</source>
+        <translation>%1 om te meten bestaat niet meer</translation>
+    </message>
+    <message>
+        <source>%1 to measure is gone: %2</source>
+        <translation>%1 om te meten bestaat niet meer: %2</translation>
+    </message>
+    <message>
+        <source>%1 work against each other: %2 all move with %3, which is rigid; select Flexible on its row in the Browser so that its parts move apart</source>
+        <translation>%1 werken elkaar tegen: %2 bewegen allemaal mee met %3, dat stijf is; kies Flexibel op zijn rij in de Ontwerpboom zodat zijn delen uit elkaar bewegen</translation>
+    </message>
+    <message>
+        <source>%1 work against each other: %2 both move with %3, which is rigid; select Flexible on its row in the Browser so that its parts move apart</source>
+        <translation>%1 werken elkaar tegen: %2 bewegen beide mee met %3, dat stijf is; kies Flexibel op zijn rij in de Ontwerpboom zodat zijn delen uit elkaar bewegen</translation>
+    </message>
+    <message>
         <source>%1 would fail with the newer library size, so none was updated: %2</source>
         <translation>%1 zou mislukken met de nieuwere bibliotheekgrootte, dus er is niets bijgewerkt: %2</translation>
     </message>
     <message>
+        <source>%1 Ø%2 %3 spots every hole to Ø%4 (%5 mm deep).</source>
+        <translation>%1 Ø%2 %3 boort elk gat aan tot Ø%4 (%5 mm diep).</translation>
+    </message>
+    <message>
+        <source>%1 Ø%2 drill for the %3 %4.</source>
+        <translation>%1 Ø%2-boor voor de %3 %4.</translation>
+    </message>
+    <message>
         <source>%1&apos;s design policy keeps it from referencing other components: its holes cannot follow %2; allow it to reference others</source>
         <translation>Het ontwerpbeleid van %1 verbiedt verwijzingen naar andere componenten: de gaten ervan kunnen %2 niet volgen; sta verwijzingen naar andere componenten toe</translation>
+    </message>
+    <message>
+        <source>%1&apos;s design policy keeps other components from referencing it: %2 cannot be joined; allow references from others</source>
+        <translation>Het ontwerpbeleid van %1 staat niet toe dat andere componenten ernaar verwijzen: %2 kan niet worden samengevoegd; sta verwijzingen van anderen toe</translation>
     </message>
     <message>
         <source>%1&apos;s design policy keeps other components from referencing it: the profile&apos;s holes cannot follow it; allow references from others</source>
@@ -12864,6 +13068,86 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1: %2 volumes gelezen</translation>
     </message>
     <message>
+        <source>%1: %2 comes within %3 mm of %4.</source>
+        <translation>%1: %2 komt binnen %3 mm van %4.</translation>
+    </message>
+    <message>
+        <source>%1: %2 is no anchor: anchors are points, circles and arcs (their centers) and lines (their midpoints)</source>
+        <translation>%1: %2 is geen anker: ankers zijn punten, cirkels en bogen (hun middelpunten) en lijnen (hun middelpunten)</translation>
+    </message>
+    <message>
+        <source>%1: %2 is not a circle or an arc</source>
+        <translation>%1: %2 is geen cirkel of boog</translation>
+    </message>
+    <message>
+        <source>%1: %2 is not a circle, an arc, an ellipse or an elliptical arc</source>
+        <translation>%1: %2 is geen cirkel, boog, ellips of elliptische boog</translation>
+    </message>
+    <message>
+        <source>%1: %2 is not a curve; a reference curve&apos;s source is an edge, a sketch&apos;s curve or an Intersection Curve</source>
+        <translation>%1: %2 is geen curve; de bron van een referentiecurve is een rand, een schetscurve of een Snijcurve</translation>
+    </message>
+    <message>
+        <source>%1: %2 is not a face; a relation&apos;s plane is a frame plane, a construction plane, a planar face or a sketch&apos;s plane</source>
+        <translation>%1: %2 is geen vlak; het vlak van een relatie is een framevlak, een constructievlak, een plat vlak of het vlak van een schets</translation>
+    </message>
+    <message>
+        <source>%1: %2 is not a face; an On Face relation&apos;s source is a face of a body</source>
+        <translation>%1: %2 is geen vlak; de bron van een relatie Op het vlak is een vlak van een volume</translation>
+    </message>
+    <message>
+        <source>%1: %2 is not a fit point spline</source>
+        <translation>%1: %2 is geen spline met passpunten</translation>
+    </message>
+    <message>
+        <source>%1: %2 is not a joint of %3, which %4 places</source>
+        <translation>%1: %2 is geen verbinding van %3, dat %4 plaatst</translation>
+    </message>
+    <message>
+        <source>%1: %2 is not a line</source>
+        <translation>%1: %2 is geen lijn</translation>
+    </message>
+    <message>
+        <source>%1: %2 is not a line or an arc</source>
+        <translation>%1: %2 is geen lijn of boog</translation>
+    </message>
+    <message>
+        <source>%1: %2 is not a line, a circle, an arc or a spline</source>
+        <translation>%1: %2 is geen lijn, cirkel, boog of spline</translation>
+    </message>
+    <message>
+        <source>%1: %2 is not a line, an arc, a circle or a spline; Mirror and the patterns copy points, lines, arcs, circles and splines</source>
+        <translation>%1: %2 is geen lijn, boog, cirkel of spline; Spiegelen en de patronen kopiëren punten, lijnen, bogen, cirkels en splines</translation>
+    </message>
+    <message>
+        <source>%1: %2 is not an arc</source>
+        <translation>%1: %2 is geen boog</translation>
+    </message>
+    <message>
+        <source>%1: %2 is not an ellipse or an elliptical arc</source>
+        <translation>%1: %2 is geen ellips of elliptische boog</translation>
+    </message>
+    <message>
+        <source>%1: %2 is not flexible: make it Flexible to key %3 in it alone</source>
+        <translation>%1: %2 is niet flexibel: selecteer Flexibel om alleen daarin een sleutel voor %3 te zetten</translation>
+    </message>
+    <message>
+        <source>%1: %2 runs against the control points&apos; order: write it a curve:a point-a point</source>
+        <translation>%1: %2 loopt tegen de volgorde van de controlepunten in: schrijf het als kromme:punt-punt</translation>
+    </message>
+    <message>
+        <source>%1: %2 runs against the control points&apos; order: write it c%3:p%4-p%5</source>
+        <translation>%1: %2 loopt tegen de volgorde van de controlepunten in: schrijf het als c%3:p%4-p%5</translation>
+    </message>
+    <message>
+        <source>%1: %2 runs into the fixture %3.</source>
+        <translation>%1: %2 loopt tegen het opspanmiddel %3 aan.</translation>
+    </message>
+    <message>
+        <source>%1: %2 stored bodies built</source>
+        <translation>%1: %2 opgeslagen volumes opgebouwd</translation>
+    </message>
+    <message>
         <source>%1: %2; the other definitions: %3</source>
         <translation>%1: %2; de andere definities: %3</translation>
     </message>
@@ -12872,12 +13156,24 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1: `image` is alleen voor ontwerpbestanden: stuur `data`, of `&quot;embedded&quot;: true` met `image_sha256`</translation>
     </message>
     <message>
+        <source>%1: a detail has one letter</source>
+        <translation>%1: een detailaanzicht heeft één letter</translation>
+    </message>
+    <message>
         <source>%1: a library appearance&apos;s texture is embedded in the design: send the image&apos;s `data`</source>
         <translation>%1: de textuur van een bibliotheekuiterlijk is in het ontwerp ingesloten: stuur de `data` van de afbeelding</translation>
     </message>
     <message>
+        <source>%1: a line&apos;s midpoint has no distance from the line</source>
+        <translation>%1: het middenpunt van een lijn heeft geen afstand tot de lijn</translation>
+    </message>
+    <message>
         <source>%1: a part references no files</source>
         <translation>%1: een onderdeel verwijst naar geen enkel bestand</translation>
+    </message>
+    <message>
+        <source>%1: compression failed</source>
+        <translation>%1: compressie mislukt</translation>
     </message>
     <message>
         <source>%1: it has two properties named %2</source>
@@ -12886,6 +13182,14 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1: its component list names no assembly</source>
         <translation>%1: zijn componentenlijst noemt geen assemblage</translation>
+    </message>
+    <message>
+        <source>%1: its copies stay where they are, no longer bound to their originals</source>
+        <translation>%1: zijn kopieën blijven waar ze zijn, niet meer gebonden aan hun originelen</translation>
+    </message>
+    <message>
+        <source>%1: its revision table (%2 mm wide) does not fit in its frame (%3 mm wide) on a %4 x %5 mm sheet</source>
+        <translation>%1: de revisietabel (%2 mm breed) past niet in het kader (%3 mm breed) op een blad van %4 x %5 mm</translation>
     </message>
     <message>
         <source>%1: its stored glyphs&apos; edges do not take each contour&apos;s pieces</source>
@@ -12900,8 +13204,40 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1: montageframe %2: diameter is %3 mm; deze moet groter zijn dan 0</translation>
     </message>
     <message>
+        <source>%1: occurrence %2 does not exist</source>
+        <translation>%1: instantie %2 bestaat niet</translation>
+    </message>
+    <message>
+        <source>%1: p%2 and p%3 are not consecutive control points of %4</source>
+        <translation>%1: p%2 en p%3 zijn geen opeenvolgende controlepunten van %4</translation>
+    </message>
+    <message>
+        <source>%1: points are not consecutive control points of %2</source>
+        <translation>%1: de punten zijn geen opeenvolgende controlepunten van %2</translation>
+    </message>
+    <message>
         <source>%1: reading configuration %2</source>
         <translation>%1: configuratie %2 wordt gelezen</translation>
+    </message>
+    <message>
+        <source>%1: tap drill only, tapping later.</source>
+        <translation>%1: alleen kernboring, tappen later.</translation>
+    </message>
+    <message>
+        <source>%1: the deleted copy of %2 does not fit the pattern</source>
+        <translation>%1: de verwijderde kopie van %2 past niet in het patroon</translation>
+    </message>
+    <message>
+        <source>%1: the direction a curve is not a line</source>
+        <translation>%1: de richting: een curve is geen lijn</translation>
+    </message>
+    <message>
+        <source>%1: the direction c%2 is not a line</source>
+        <translation>%1: de richting c%2 is geen lijn</translation>
+    </message>
+    <message>
+        <source>%1: the feature history %2</source>
+        <translation>%1: de bewerkingsgeschiedenis %2</translation>
     </message>
     <message>
         <source>%1: the label of the field %2 has no height</source>
@@ -13022,6 +13358,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1: the part %2: mount frame “%3” is no frame name (letters, digits, _ - + .)</source>
         <translation>%1: het onderdeel %2: mount frame &quot;%3&quot; is geen framenaam (letters, cijfers, _ - +.)</translation>
+    </message>
+    <message>
+        <source>%1: the part&apos;s report made</source>
+        <translation>%1: het rapport van het onderdeel gemaakt</translation>
     </message>
     <message>
         <source>%1: the parts on %2 print with different values, and %3 keeps one per plate: written as the first part&apos;s</source>
@@ -13224,6 +13564,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1: de stappen moeten 1 tot en met %2 zijn</translation>
     </message>
     <message>
+        <source>%1: the stored bodies came in as they are</source>
+        <translation>%1: de opgeslagen volumes zijn overgenomen zoals ze zijn</translation>
+    </message>
+    <message>
         <source>%1: the stud where another wall meets it at %2 mm is in an opening&apos;s framing: left out</source>
         <translation>%1: de stud waar een andere muur hem ontmoet op %2 mm is in het kader van een opening: weggelaten</translation>
     </message>
@@ -13340,6 +13684,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1: de twee zijden van een aanpassingspunt delen één raaklijn</translation>
     </message>
     <message>
+        <source>%1: the value %2</source>
+        <translation>%1: de waarde %2</translation>
+    </message>
+    <message>
         <source>%1: the value %2 cannot be worked out: %3</source>
         <translation>%1: de waarde %2 kan niet worden uitgewerkt: %3</translation>
     </message>
@@ -13368,6 +13716,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1: de waarde moet een eindig getal zijn, kreeg %2</translation>
     </message>
     <message>
+        <source>%1: the value must be greater than %2 mm, got %3</source>
+        <translation>%1: de waarde moet groter zijn dan %2 mm, is %3</translation>
+    </message>
+    <message>
         <source>%1: the value of %2 %3 is not finite</source>
         <translation>%1: de waarde van %2 %3 is niet eindig</translation>
     </message>
@@ -13376,8 +13728,8 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1: de waarde van optie %2 is geen constante: %3</translation>
     </message>
     <message>
-        <source>%1: the wall frame its %2 joins is gone</source>
-        <translation>%1: het wandframe waar de %2 aan vast zit is weg</translation>
+        <source>%1: the Ø%2 drill is over the tap drill Ø%3 of its %4 holes: the thread would be shallow.</source>
+        <translation>%1: de Ø%2-boor is groter dan de kernboor Ø%3 van zijn %4 gaten: de schroefdraad zou ondiep zijn.</translation>
     </message>
     <message>
         <source>%1: there is no embedded image to keep</source>
@@ -13464,6 +13816,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>%1: wat deze import leest is ingevoerd, functies die het niet kan lezen zijn plaatshouders met de reden en wat het niet weet wordt weggelaten.Functies kunnen anders worden gebouwd dan in het nieuwere SolidCraft, waardoor een bekende optie een nieuwe betekenis kan krijgen.</translation>
     </message>
     <message>
+        <source>%1: Ø%2 drill for Ø%3 holes: %4 mm oversize. Tick Accept Oversize in the drilling if it is meant (clearance holes).</source>
+        <translation>%1: Ø%2-boor voor Ø%3-gaten: %4 mm overmaat. Vink Overmaat accepteren aan bij het boren als het zo bedoeld is (doorgangsgaten).</translation>
+    </message>
+    <message>
         <source>%1: “%2” is no known value of %3</source>
         <translation>%1: “%2” is geen bekende waarde van %3</translation>
     </message>
@@ -13522,10 +13878,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1; its definition did not come in: %2</source>
         <translation>%1; zijn definitie kwam niet in: %2</translation>
-    </message>
-    <message>
-        <source>%1; its definition did not come in: %2%3</source>
-        <translation>%1; zijn definitie kwam niet in: %2%3</translation>
     </message>
     <message>
         <source>%1; its stored bodies: %2</source>
@@ -13590,6 +13942,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>%1; without its constraints: %2</source>
         <translation>%1; zonder beperkingen: %2</translation>
+    </message>
+    <message>
+        <source>%1Stepped (counterbore Ø%2): drilled only, the counterbore later.</source>
+        <translation>%1Getrapt (verzinking Ø%2): alleen geboord, de verzinking later.</translation>
     </message>
     <message>
         <source>%1[%2]: %3 is no path of a .json file in %4</source>
@@ -13756,6 +14112,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>, %1 nieuwer op de afstandsbediening</translation>
     </message>
     <message>
+        <source>, %1 of them made to the holes: check %2 before posting</source>
+        <translation>, %1 ervan aangepast aan de gaten: controleer %2 voor het postprocessen</translation>
+    </message>
+    <message>
         <source>, %1 replayed with their stored bodies in place of what differed</source>
         <translation>, %1 herspeeld met hun opgeslagen volumes in plaats van wat verschilde</translation>
     </message>
@@ -13778,6 +14138,14 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>, coedge reversed</source>
         <translation>, coedge omgekeerd</translation>
+    </message>
+    <message>
+        <source>, deviation %1 mm (measured in part: %2 of %3 points%4)</source>
+        <translation>, afwijking %1 mm (gedeeltelijk gemeten: %2 van %3 punten%4)</translation>
+    </message>
+    <message>
+        <source>, every face</source>
+        <translation>, elk vlak</translation>
     </message>
     <message>
         <source>, history of %1 states</source>
@@ -13810,6 +14178,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>, not built</source>
         <translation>, niet gebouwd</translation>
+    </message>
+    <message>
+        <source>, not every face</source>
+        <translation>, niet elk vlak</translation>
     </message>
     <message>
         <source>, not recorded</source>
@@ -13854,6 +14226,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>. Flip the flange, or make it shorter or narrower (its Length or Width), so that its wall clears the sheet&apos;s other walls.</source>
         <translation>Draai de flens om, of maak hem korter of smaller (zijn Lengte of Breedte), zodat zijn muur de andere muren van het blad vrijmaakt.</translation>
+    </message>
+    <message>
+        <source>. Flip the flange, or make it shorter or narrower (its Length or Width), so that its wall clears the sheet&apos;s other walls. Where a tab goes through a slot, cut the slot in %1 before this flange, or draw the slot as a hole in this flange&apos;s profile (Edit Profile).</source>
+        <translation>. Draai de flens om, of maak hem korter of smaller (zijn Lengte of Breedte), zodat de wand vrij komt van de andere wanden van de plaat. Waar een tab door een sleuf gaat, snijd de sleuf in %1 vóór deze flens, of teken de sleuf als gat in het profiel van deze flens (Profiel bewerken).</translation>
     </message>
     <message>
         <source>. Make the Corner Gap larger, or change the flange&apos;s angle, length or position so that its walls clear each other at the corners.</source>
@@ -13926,6 +14302,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>1 of its members is an occurrence no longer in the design</source>
         <translation>1 van de leden is een voorkomen niet meer in het ontwerp</translation>
+    </message>
+    <message>
+        <source>1 of the %1 curves its profile names is no longer in its sketch</source>
+        <translation>1 van de %1 curven die het profiel noemt, zit niet meer in de schets</translation>
     </message>
     <message>
         <source>1 opening of a wall is missing</source>
@@ -14152,6 +14532,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>; getransformeerde volume kopieën: %1</translation>
     </message>
     <message>
+        <source>&gt; 0, or none with a history of sketches only</source>
+        <translation>&gt; 0, of geen bij een geschiedenis met alleen schetsen</translation>
+    </message>
+    <message>
         <source>A %1 %2 holder needs a gauge length of %3 to %4 mm.</source>
         <translation>Een %1 %2 houder heeft een lengte van %3 tot %4 mm nodig.</translation>
     </message>
@@ -14212,6 +14596,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Een ronde buigontlasting heeft een breedte en een diepte boven 0 nodig. Geef een afmeting op, of kies Open scheur voor een ontlasting die geen materiaal verwijdert.</translation>
     </message>
     <message>
+        <source>A T-slot table has 1 to 100 slots.</source>
+        <translation>Een T-sleuftafel heeft 1 tot 100 sleuven.</translation>
+    </message>
+    <message>
         <source>A Trim Walls to Bend corner is for a flange with one bend on each edge; choose another shape for that corner.</source>
         <translation>Een hoek Wanden trimmen naar buigen is voor een flens met één bocht aan elke rand; kies een andere vorm voor die hoek.</translation>
     </message>
@@ -14230,6 +14618,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>A blob is not stored.</source>
         <translation>Een blob wordt niet opgeslagen.</translation>
+    </message>
+    <message>
+        <source>A body of %1 cannot be meshed.</source>
+        <translation>Een volume van %1 kan niet worden gemesht.</translation>
     </message>
     <message>
         <source>A body of the operation cannot be meshed.</source>
@@ -14258,6 +14650,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>A body the operation reads is not in the design at the timeline marker.</source>
         <translation>Een hoofdtekst die door de bewerking wordt gelezen, staat niet in het ontwerp bij de tijdlijnmarkering.</translation>
+    </message>
+    <message>
+        <source>A body to save as a fixture is not in the design at the timeline marker.</source>
+        <translation>Een volume om als opspanmiddel op te slaan staat niet in het ontwerp bij de tijdlijnmarkering.</translation>
     </message>
     <message>
         <source>A canned cycle in incremental distance is not read.</source>
@@ -14396,6 +14792,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>De verstek van een hoek noemt twee randen van de flens die niet ontmoeten.</translation>
     </message>
     <message>
+        <source>A counterbore is wider than its hole and deeper than zero.</source>
+        <translation>Een verzinking is breder dan zijn gat en dieper dan nul.</translation>
+    </message>
+    <message>
         <source>A curve cannot be offset exactly</source>
         <translation>Een curve kan niet exact worden verplaatst</translation>
     </message>
@@ -14418,34 +14818,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>A curve has no length</source>
         <translation>Een curve heeft geen lengte</translation>
-    </message>
-    <message>
-        <source>A curve is a %1, not a line or an arc</source>
-        <translation>Een kromme is een %1, geen lijn of boog</translation>
-    </message>
-    <message>
-        <source>A curve is a %1: Sketch Chamfer bevels corners of lines</source>
-        <translation>Een curve is een %1: Schets Afschuinen schuint hoeken van lijnen af</translation>
-    </message>
-    <message>
-        <source>A curve is a %1: Sketch Fillet rounds corners of lines</source>
-        <translation>De kromme is een %1. Schets afronden rondt hoeken tussen lijnen af</translation>
-    </message>
-    <message>
-        <source>A curve is a %1: Sketch Fillet rounds corners of lines, circular arcs, elliptical arcs and conics</source>
-        <translation>De kromme is een %1. Schets afronden rondt hoeken tussen lijnen, cirkelbogen, ellipsbogen en kegelsneden af</translation>
-    </message>
-    <message>
-        <source>A curve is a %1: only a fit point spline has tangent handles</source>
-        <translation>Een curve is een %1: alleen een fit point spline heeft tangent handgrepen</translation>
-    </message>
-    <message>
-        <source>A curve is a %1: points are inserted into splines only</source>
-        <translation>Een curve is een %1: punten worden alleen in splines ingevoegd</translation>
-    </message>
-    <message>
-        <source>A curve is a %1: points are removed from splines only</source>
-        <translation>Een curve is een %1: punten worden alleen uit splines verwijderd</translation>
     </message>
     <message>
         <source>A curve is a sketch axis</source>
@@ -14476,6 +14848,14 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Een kromme is geen cirkel</translation>
     </message>
     <message>
+        <source>A curve is not a circle or an arc</source>
+        <translation>Een curve is geen cirkel of boog</translation>
+    </message>
+    <message>
+        <source>A curve is not a conic</source>
+        <translation>Een curve is geen kegelsnede</translation>
+    </message>
+    <message>
         <source>A curve is not a curve</source>
         <translation>Een curve is geen curve</translation>
     </message>
@@ -14488,12 +14868,40 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Een curve is geen curve van de automatische vlakomtrek van de schets</translation>
     </message>
     <message>
+        <source>A curve is not a fit point spline, which alone has tangent handles</source>
+        <translation>Een curve is geen fit-point spline, de enige met tangenthandgrepen</translation>
+    </message>
+    <message>
         <source>A curve is not a line</source>
         <translation>Een curve is geen lijn</translation>
     </message>
     <message>
+        <source>A curve is not a line or an arc</source>
+        <translation>Een curve is geen lijn of boog</translation>
+    </message>
+    <message>
+        <source>A curve is not a line, a circular arc, an elliptical arc or a conic, whose corners Sketch Fillet rounds</source>
+        <translation>Een curve is geen lijn, cirkelboog, ellipsboog of kegelsnede, waarvan Sketch Fillet de hoeken afrondt</translation>
+    </message>
+    <message>
         <source>A curve is not a line, an arc, circle or ellipse in the %1 plane or a spline</source>
         <translation>Een kromme is geen lijn, een boog, cirkel of ellips in het vlak %1 of een spline</translation>
+    </message>
+    <message>
+        <source>A curve is not a line: Sketch Chamfer bevels corners of lines</source>
+        <translation>Een curve is geen lijn: Sketch Chamfer schuint hoeken van lijnen af</translation>
+    </message>
+    <message>
+        <source>A curve is not a line: Sketch Fillet rounds corners of lines</source>
+        <translation>Een curve is geen lijn: Sketch Fillet rondt hoeken van lijnen af</translation>
+    </message>
+    <message>
+        <source>A curve is not a spline: points are inserted into splines only</source>
+        <translation>Een curve is geen spline: punten worden alleen in splines ingevoegd</translation>
+    </message>
+    <message>
+        <source>A curve is not a spline: points are removed from splines only</source>
+        <translation>Een curve is geen spline: punten worden alleen uit splines verwijderd</translation>
     </message>
     <message>
         <source>A curve is not an arc or circle</source>
@@ -14636,6 +15044,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Een pauze aan de onderkant van het gat is alleen beschikbaar voor single-pass boren, niet incrementeel boren.</translation>
     </message>
     <message>
+        <source>A face for a height must be flat and level with the work plane.</source>
+        <translation>Een vlak voor een hoogte moet plat zijn en gelijk liggen met het werkvlak.</translation>
+    </message>
+    <message>
         <source>A face is no face name: %1</source>
         <translation>Een vlak is geen vlak naam: %1</translation>
     </message>
@@ -14714,6 +15126,14 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>A fillet on the edges of a shelled body fails.</source>
         <translation>Afronden op de randen van een uitgehold volume mislukt.</translation>
+    </message>
+    <message>
+        <source>A fixture of the setup is not in the design at the timeline marker.</source>
+        <translation>Een opspanmiddel van de opspanning staat niet in het ontwerp bij de tijdlijnmarkering.</translation>
+    </message>
+    <message>
+        <source>A fixture&apos;s name has at most %1 characters.</source>
+        <translation>De naam van een opspanmiddel heeft hoogstens %1 tekens.</translation>
     </message>
     <message>
         <source>A flange on several edges needs a wall after each of its bends.</source>
@@ -14804,12 +15224,24 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>De positie van een hole is geen getal.</translation>
     </message>
     <message>
+        <source>A lathe setup has no toolpath patterns to post copies of.</source>
+        <translation>Een draaiopspanning heeft geen gereedschapsbaanpatronen om kopieën van te posten.</translation>
+    </message>
+    <message>
+        <source>A lathe setup is generated whole: generate the setup.</source>
+        <translation>Een draaiopspanning wordt in zijn geheel gegenereerd: genereer de opspanning.</translation>
+    </message>
+    <message>
         <source>A lathe setup takes turning operations only.</source>
         <translation>Een draaibankopstelling neemt alleen draaibewerkingen.</translation>
     </message>
     <message>
         <source>A lathe&apos;s axes are its own: the orientation, a Y pick and the flips are a mill&apos;s; Reverse Z turns a lathe&apos;s part round.</source>
         <translation>De assen van een draaibank zijn eigen: de oriëntatie, een Y pick en de flips zijn van een frees; Reverse Z draait een draaibankdeel rond.</translation>
+    </message>
+    <message>
+        <source>A lathe&apos;s stock is a bar: give its diameter and length, or a stock body, not a fixed-size box.</source>
+        <translation>Het uitgangsmateriaal van een draaibank is een staaf: geef de diameter en lengte op, of een volume als uitgangsmateriaal, geen box met vaste grootte.</translation>
     </message>
     <message>
         <source>A lead at the entry position runs into the part; move the entry position or make the lead smaller.</source>
@@ -14948,6 +15380,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>De symmetrieën van een spiegel houden sommige punten tweemaal vast: 1 beperking volgt uit de andere</translation>
     </message>
     <message>
+        <source>A model box point needs bodies to machine.</source>
+        <translation>Een modelboxpunt heeft volumes nodig om te bewerken.</translation>
+    </message>
+    <message>
         <source>A move in machine coordinates (G53) must be absolute.</source>
         <translation>Een verplaatsing in machinecoördinaten (G53) moet absoluut zijn.</translation>
     </message>
@@ -15038,6 +15474,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>A planetary gear set with a sun, three planets and a ring gear, printable without supports.</source>
         <translation>Een planetaire tandwiel set met een zon, drie planeten en een ring tandwiel, printbaar zonder ondersteuningen.</translation>
+    </message>
+    <message>
+        <source>A plate has at most 10000 holes: the spacing is too small.</source>
+        <translation>Een plaat heeft hoogstens 10000 gaten: de afstand is te klein.</translation>
     </message>
     <message>
         <source>A pocket has 1 to 100 finishing passes.</source>
@@ -15172,6 +15612,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Een punt van de CAM-installatie of -bewerking kan niet worden gevonden.</translation>
     </message>
     <message>
+        <source>A point picked on the model</source>
+        <translation>Een punt dat in het model is gekozen</translation>
+    </message>
+    <message>
         <source>A point: X must not be below the axis.</source>
         <translation>Een punt: X mag niet onder de as liggen.</translation>
     </message>
@@ -15190,14 +15634,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>A point: the angle given is not the angle of the line from the point before: leave X, Z or the angle empty.</source>
         <translation>Een punt: de gegeven hoek is niet de hoek van de lijn vanaf het voorgaande punt: laat X, Z of de hoek leeg.</translation>
-    </message>
-    <message>
-        <source>A point: the corner&apos;s %1 (%2) does not fit on its lines.</source>
-        <translation>Een punt: de hoek %1 (%2) past niet op zijn lijnen.</translation>
-    </message>
-    <message>
-        <source>A point: the corner&apos;s %1 must be more than zero.</source>
-        <translation>Een punt: de %1 van de hoek moet meer dan nul zijn.</translation>
     </message>
     <message>
         <source>A point: the first and last points have no corner to round or cut off.</source>
@@ -15276,6 +15712,14 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>De contouren van een regio moeten gesloten zijn.</translation>
     </message>
     <message>
+        <source>A region: a sketch profile it marks meets none of its faces where its sketch&apos;s plane sees the body through it</source>
+        <translation>Een gebied: een schetsprofiel dat het markeert, raakt geen van zijn vlakken waar het vlak van zijn schets het volume erdoorheen ziet</translation>
+    </message>
+    <message>
+        <source>A region: a sketch profile it marks meets none of the body where its sketch&apos;s plane sees the body through it</source>
+        <translation>Een gebied: een schetsprofiel dat het markeert, raakt het volume niet waar het vlak van zijn schets het volume erdoorheen ziet</translation>
+    </message>
+    <message>
         <source>A renumbered tool&apos;s machine is not among the machines given.</source>
         <translation>Een gereedschapsmachine van een hernummerde machine is niet onder de opgegeven machines.</translation>
     </message>
@@ -15306,6 +15750,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>A setup uses the machine: choose another machine for it first.</source>
         <translation>Een setup gebruikt de machine: kies eerst een andere machine voor deze.</translation>
+    </message>
+    <message>
+        <source>A shop number for %1 is not a number above zero.</source>
+        <translation>Een werkplaatscijfer voor %1 is geen getal boven nul.</translation>
     </message>
     <message>
         <source>A sketch curve of the operation is gone.</source>
@@ -15528,6 +15976,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Activeren in %1</translation>
     </message>
     <message>
+        <source>Activate the design&apos;s root to insert a fixture: the active component is not placed once.</source>
+        <translation>Activeer de wortel van het ontwerp om een opspanmiddel in te voegen: de actieve component is niet precies één keer geplaatst.</translation>
+    </message>
+    <message>
         <source>Ada Example</source>
         <translation>Voorbeeld van Ada</translation>
     </message>
@@ -15717,7 +16169,7 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     </message>
     <message>
         <source>Add Shot %1</source>
-        <translation>Shot %1 toevoegen</translation>
+        <translation>Opname %1 toevoegen</translation>
     </message>
     <message>
         <source>Add Slot to %1</source>
@@ -15754,6 +16206,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>Add part %1 to %2</source>
         <translation>Voeg onderdeel %1 toe aan %2</translation>
+    </message>
+    <message>
+        <source>Add rectangle %1 to %2</source>
+        <translation>Voeg rechthoek %1 toe aan %2</translation>
     </message>
     <message>
         <source>Add revision %1 to %2</source>
@@ -15794,6 +16250,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>After the timeline marker among them (%1): that work will be lost.</source>
         <translation>Na de tijdlijnmarkering tussen hen (%1): dat werk zal verloren gaan.</translation>
+    </message>
+    <message>
+        <source>Air blast, no coolant: the cutting speed is 0.8 of flood&apos;s in steel.</source>
+        <translation>Luchtstraal, geen koeling: de snijsnelheid is 0,8 van die bij overvloedige koeling in staal.</translation>
     </message>
     <message>
         <source>Air filtration</source>
@@ -15898,6 +16358,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>An earlier operation of the setup fails, so the material it leaves is not known.</source>
         <translation>Een eerdere operatie van de installatie mislukt, dus het materiaal dat het achterlaat is niet bekend.</translation>
+    </message>
+    <message>
+        <source>An edge for a height must be level with the work plane: pick a level edge, a point or a flat face.</source>
+        <translation>Een rand voor een hoogte moet gelijk liggen met het werkvlak: kies een horizontale rand, een punt of een plat vlak.</translation>
     </message>
     <message>
         <source>An edge has no length</source>
@@ -16713,7 +17177,7 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     </message>
     <message>
         <source>C:/Program Files/KiCad</source>
-        <translation>C:/Programma bestanden/KiCad</translation>
+        <translation>C:/Program Files/KiCad</translation>
     </message>
     <message>
         <source>CAM setups</source>
@@ -16737,7 +17201,7 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     </message>
     <message>
         <source>CENTI METRE</source>
-        <translation>Honderden meters</translation>
+        <translation>CENTI METRE</translation>
     </message>
     <message>
         <source>CERN OHL-P 2.0</source>
@@ -16897,7 +17361,7 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     </message>
     <message>
         <source>Change Shot %1</source>
-        <translation>Verander schot %1</translation>
+        <translation>Opname %1 wijzigen</translation>
     </message>
     <message>
         <source>Change Spline Tangent in %1</source>
@@ -17294,6 +17758,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Converteer radialen naar graden</translation>
     </message>
     <message>
+        <source>Convert to Curve does not take %1</source>
+        <translation>Convert to Curve accepteert %1 niet</translation>
+    </message>
+    <message>
         <source>Convert to Curve in %1</source>
         <translation>Converteer naar Curve in %1</translation>
     </message>
@@ -17634,6 +18102,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Cyclustype, pauzeduur, incrementele boordieptevermindering en doorbraak van de boorpunt zijn van toepassing op freesmachines. Op een draaibank gebruikt u de opties voor incrementeel boren en spaanbreken.</translation>
     </message>
     <message>
+        <source>Cycle time</source>
+        <translation>Cyclustijd</translation>
+    </message>
+    <message>
         <source>D without G96 to use it</source>
         <translation>D zonder G96 om het te gebruiken</translation>
     </message>
@@ -17672,6 +18144,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>Deceleration share of acceleration</source>
         <translation>Aandeel vertraging in versnelling</translation>
+    </message>
+    <message>
+        <source>Decimals of %1</source>
+        <translation>Decimalen van %1</translation>
     </message>
     <message>
         <source>Decimate needs a triangle count, a tolerance or both</source>
@@ -17803,7 +18279,7 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     </message>
     <message>
         <source>Delete Shot %1</source>
-        <translation>Verwijderen van Shot %1</translation>
+        <translation>Opname %1 verwijderen</translation>
     </message>
     <message>
         <source>Delete Table %1</source>
@@ -17864,6 +18340,14 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>Design files with a saved conversation: %1</source>
         <translation>Ontwerpbestanden met een opgeslagen gesprek: %1</translation>
+    </message>
+    <message>
+        <source>Design policy: %1</source>
+        <translation>Ontwerpbeleid: %1</translation>
+    </message>
+    <message>
+        <source>Design policy: none</source>
+        <translation>Ontwerpbeleid: geen</translation>
     </message>
     <message>
         <source>Desk organizer</source>
@@ -18518,6 +19002,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Herhaalde onderdelen zoeken: te veel vlakken</translation>
     </message>
     <message>
+        <source>Find each in Simulate before running this program.</source>
+        <translation>Zoek elk in Simuleren voordat je dit programma draait.</translation>
+    </message>
+    <message>
         <source>Finger joints</source>
         <translation>Vingergewrichten</translation>
     </message>
@@ -18532,6 +19020,14 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>Finishing needs a clearance and a feed above zero.</source>
         <translation>Afwerking heeft een speling en een voeding boven nul nodig.</translation>
+    </message>
+    <message>
+        <source>Finishing of the bore needs a boring bar.</source>
+        <translation>Nabewerken van de boring vereist een kotterbaar.</translation>
+    </message>
+    <message>
+        <source>Finishing of the outside needs a turning tool.</source>
+        <translation>Nabewerken van de buitenkant vereist een draaigereedschap.</translation>
     </message>
     <message>
         <source>Finishing passes run beside the outline: choose Outside or Inside.</source>
@@ -18656,6 +19152,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>Fixed in the next version. Thank you for the report.</source>
         <translation>Bedankt voor het melden van dit probleem en ik hoop dat het snel opgelost wordt.</translation>
+    </message>
+    <message>
+        <source>Fixtures are for mill setups: a lathe holds the stock in its chuck.</source>
+        <translation>Opspanmiddelen zijn voor freesopspanningen: een draaibank houdt het uitgangsmateriaal vast in zijn klauwplaat.</translation>
     </message>
     <message>
         <source>Flat Pack</source>
@@ -18950,6 +19450,18 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>G30 goes to the tool change position here: nothing else in its block</source>
         <translation>G30 gaat hier naar de gereedschapswisselpositie: niets anders in zijn blok</translation>
+    </message>
+    <message>
+        <source>G30 in cylindrical interpolation</source>
+        <translation>G30 in cilindrische interpolatie</translation>
+    </message>
+    <message>
+        <source>G30 in polar coordinate interpolation</source>
+        <translation>G30 in interpolatie van polaire coördinaten</translation>
+    </message>
+    <message>
+        <source>G30 in the tilted working plane</source>
+        <translation>G30 in het gekantelde werkvlak</translation>
     </message>
     <message>
         <source>G30 needs U0. and W0. here, to go straight to the tool change position in both axes</source>
@@ -19634,6 +20146,14 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Randlus invoegen</translation>
     </message>
     <message>
+        <source>Insert Fixture</source>
+        <translation>Opspanmiddel invoegen</translation>
+    </message>
+    <message>
+        <source>Insert Fixture %1</source>
+        <translation>Opspanmiddel %1 invoegen</translation>
+    </message>
+    <message>
         <source>Insert Points into %1</source>
         <translation>Punten invoegen in %1</translation>
     </message>
@@ -19846,6 +20366,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>Keep %1 model annotations in %2</source>
         <translation>Houd %1 model annotaties in %2</translation>
+    </message>
+    <message>
+        <source>Keep Screen Size %1</source>
+        <translation>Schermgrootte behouden %1</translation>
     </message>
     <message>
         <source>Keep Thread Sizes</source>
@@ -20223,7 +20747,7 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     </message>
     <message>
         <source>MILLI METRE</source>
-        <translation>MILLI METER</translation>
+        <translation>MILLI METRE</translation>
     </message>
     <message>
         <source>MITCAD_TEST_IAM_REPLAY_FAIL names it</source>
@@ -20278,6 +20802,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Rijden in %1</translation>
     </message>
     <message>
+        <source>Make Hole Operations is for a mill setup: a lathe setup drills on its axis.</source>
+        <translation>Boorbewerkingen maken is voor een freesopspanning: een draaiopspanning boort op zijn as.</translation>
+    </message>
+    <message>
         <source>Make Radius in %1</source>
         <translation>Maak Radius in %1</translation>
     </message>
@@ -20304,6 +20832,14 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>Malformed lock or request refs dropped: %1</source>
         <translation>Misvormd slot of verzoekrefs verdwenen: %1</translation>
+    </message>
+    <message>
+        <source>Marked %1 regions of the body for the slicer&apos;s supports</source>
+        <translation>%1 gebieden van het volume gemarkeerd voor de supports van de slicer</translation>
+    </message>
+    <message>
+        <source>Marked 1 region of the body for the slicer&apos;s supports</source>
+        <translation>1 gebied van het volume gemarkeerd voor de supports van de slicer</translation>
     </message>
     <message>
         <source>Mask openings bottom</source>
@@ -20412,6 +20948,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>Missing File of %1</source>
         <translation>Ontbrekend bestand van %1</translation>
+    </message>
+    <message>
+        <source>Mist coolant: the cutting speed is 0.9 of flood&apos;s in steel.</source>
+        <translation>Nevelkoeling: de snijsnelheid is 0,9 van die bij overvloedige koeling in staal.</translation>
     </message>
     <message>
         <source>MitCad %1 binary STL</source>
@@ -20642,6 +21182,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Model Items schakelt de schetsdimensies, de annotaties van het model of beide in: geen van beide werd gevraagd</translation>
     </message>
     <message>
+        <source>Model Size %1</source>
+        <translation>Modelgrootte %1</translation>
+    </message>
+    <message>
         <source>Model Text</source>
         <translation>Modeltekst</translation>
     </message>
@@ -20694,12 +21238,20 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Verplaats %1 parameters naar groep %2</translation>
     </message>
     <message>
+        <source>Move %1 Parameters to User Parameters</source>
+        <translation>%1 parameters naar Gebruikersparameters verplaatsen</translation>
+    </message>
+    <message>
         <source>Move %1 onto the flange&apos;s wall</source>
         <translation>Beweeg %1 op de flenswand</translation>
     </message>
     <message>
         <source>Move %1 to Group %2</source>
         <translation>Verplaats %1 naar groep %2</translation>
+    </message>
+    <message>
+        <source>Move %1 to User Parameters</source>
+        <translation>%1 naar Gebruikersparameters verplaatsen</translation>
     </message>
     <message>
         <source>Move CAM Operation</source>
@@ -20782,6 +21334,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Tussenliggende waarden binnen één formule een naam geven</translation>
     </message>
     <message>
+        <source>Name the copies to post (1 is the operations as they are).</source>
+        <translation>Noem de kopieën om te posten (1 is de bewerkingen zoals ze zijn).</translation>
+    </message>
+    <message>
         <source>Name the entries, or all.</source>
         <translation>Noem de vermeldingen, of allemaal.</translation>
     </message>
@@ -20790,8 +21346,16 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Noem de functie naar het doel ervan, zodat latere bewerkingen begrijpelijk zijn.</translation>
     </message>
     <message>
+        <source>Name the fixture.</source>
+        <translation>Geef het opspanmiddel een naam.</translation>
+    </message>
+    <message>
         <source>Name the holder.</source>
         <translation>Noem de houder.</translation>
+    </message>
+    <message>
+        <source>Name the operations to generate.</source>
+        <translation>Noem de te genereren bewerkingen.</translation>
     </message>
     <message>
         <source>Named views</source>
@@ -20876,6 +21440,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Geen voorwaarden.</translation>
     </message>
     <message>
+        <source>No coolant: the cutting speed is 0.8 of flood&apos;s in steel.</source>
+        <translation>Geen koeling: de snijsnelheid is 0,8 van die bij overvloedige koeling in staal.</translation>
+    </message>
+    <message>
         <source>No cooling slowdown on outer walls</source>
         <translation>Geen koelvertraging op buitenwanden</translation>
     </message>
@@ -20892,6 +21460,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
 </source>
         <translation>Geen verschillen
 </translation>
+    </message>
+    <message>
+        <source>No drill this large (the largest searched is Ø%1): use a Pocket or a Bore.</source>
+        <translation>Geen boor zo groot (de grootste gezochte is Ø%1): gebruik een Pocket of een Boring.</translation>
     </message>
     <message>
         <source>No edit locks</source>
@@ -20930,6 +21502,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>No git: %1</source>
         <translation>Geen git: %1</translation>
+    </message>
+    <message>
+        <source>No holes to drill in this setup&apos;s range.</source>
+        <translation>Geen te boren gaten binnen het bereik van deze opspanning.</translation>
     </message>
     <message>
         <source>No interface filament against the part</source>
@@ -21010,6 +21586,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Geen sparse prime tower lagen</translation>
     </message>
     <message>
+        <source>No spot drill or chamfer mill for a Ø%1 spot in the places searched: the spotting is made without a tool.</source>
+        <translation>Geen centreerboor of afschuinfrees voor een aanboring van Ø%1 op de doorzochte plaatsen: het aanboren gebeurt zonder gereedschap.</translation>
+    </message>
+    <message>
         <source>No support under bridges</source>
         <translation>Geen ondersteuning onder bruggen</translation>
     </message>
@@ -21028,6 +21608,14 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>No versions: %1</source>
         <translation>Geen versies: %1</translation>
+    </message>
+    <message>
+        <source>No Ø%1 %2 long enough: the %3 %4 %5 mm of flute, %6 has %7 mm.</source>
+        <translation>Geen Ø%1 %2 lang genoeg: de %3 %4 heeft %5 mm snijlengte nodig, %6 heeft %7 mm.</translation>
+    </message>
+    <message>
+        <source>No Ø%1 %2%3 in the places searched.</source>
+        <translation>Geen Ø%1 %2%3 op de doorzochte plaatsen.</translation>
     </message>
     <message>
         <source>Non-Monolithic Landing</source>
@@ -21084,6 +21672,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Niet meer gemaakt door dit script: %1.</translation>
     </message>
     <message>
+        <source>Not open from this setup&apos;s side.</source>
+        <translation>Niet open vanaf de kant van deze opspanning.</translation>
+    </message>
+    <message>
         <source>Not pushed: %1 larger than %2 MiB, which git hosts refuse (GitHub allows 100 MiB per file): %3. B-rep data that large needs Git LFS.</source>
         <translation>Niet gepushed: %1 groter dan %2 MiB, die git hosts weigeren (GitHub staat 100 MiB per bestand toe): %3. B-rep data dat groot Git LFS nodig heeft.</translation>
     </message>
@@ -21106,6 +21698,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>Not sheet metal: the tool&apos;s own walls are cut.</source>
         <translation>Geen plaatwerk: de eigen wanden van het gereedschap worden gesneden.</translation>
+    </message>
+    <message>
+        <source>Not written: Simulate finds %1 in this program. Fix %2, or write it anyway.</source>
+        <translation>Niet geschreven: Simuleren vindt %1 in dit programma. Los %2 op, of schrijf het toch.</translation>
     </message>
     <message>
         <source>Nothing is grounded and the design has no bodies of its own: %1 is the base link</source>
@@ -21518,6 +22114,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Breedtelimiet voor geschilderd gebied</translation>
     </message>
     <message>
+        <source>Part (model box): %1</source>
+        <translation>Deel (modelbox): %1</translation>
+    </message>
+    <message>
         <source>Part Number</source>
         <translation>Onderdeelnummer</translation>
     </message>
@@ -21538,8 +22138,12 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Gedeeltelijke brug</translation>
     </message>
     <message>
+        <source>Partial holes (cut open at an edge): not drilled here.</source>
+        <translation>Gedeeltelijke gaten (aan een rand opengesneden): hier niet geboord.</translation>
+    </message>
+    <message>
         <source>Parting Off</source>
-        <translation>Afsnijden</translation>
+        <translation>Afsteken</translation>
     </message>
     <message>
         <source>Parting off must end inside the stock.</source>
@@ -21560,6 +22164,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>Partly imported: %1</source>
         <translation>Gedeeltelijk geïmporteerd: %1</translation>
+    </message>
+    <message>
+        <source>Past an end of the Bend Line, the material on its moving side runs on around the end into its fixed side, so the two sides cannot fold apart. Cut a relief from the end of the line to the outline, or draw the line to where the sides part.</source>
+        <translation>Voorbij een einde van de buiglijn loopt het materiaal aan de bewegende zijde om het einde heen door in de vaste zijde, zodat de twee zijden niet uit elkaar kunnen worden gevouwen. Snij een ontlasting van het einde van de lijn tot de omtrek, of teken de lijn tot waar de zijden scheiden.</translation>
     </message>
     <message>
         <source>Paste %1 items into %2</source>
@@ -21736,14 +22344,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>Point %1: the angle given is not the angle of the line from the point before: leave X, Z or the angle empty.</source>
         <translation>Punt %1: de hoek die wordt opgegeven is niet de hoek van de lijn vanaf het voorgaande punt: laat X, Z of de hoek leeg.</translation>
-    </message>
-    <message>
-        <source>Point %1: the corner&apos;s %2 (%3) does not fit on its lines.</source>
-        <translation>Punt %1: de hoek van %2 (%3) past niet op zijn lijnen.</translation>
-    </message>
-    <message>
-        <source>Point %1: the corner&apos;s %2 must be more than zero.</source>
-        <translation>Punt %1: de %2 van de hoek moet meer dan nul zijn.</translation>
     </message>
     <message>
         <source>Point %1: the first and last points have no corner to round or cut off.</source>
@@ -22094,6 +22694,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Project Weer in %1</translation>
     </message>
     <message>
+        <source>Project Sketch Again in %1</source>
+        <translation>Schets opnieuw projecteren in %1</translation>
+    </message>
+    <message>
         <source>Project in a Position in %1</source>
         <translation>Project in een positie in %1</translation>
     </message>
@@ -22120,6 +22724,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>Projection Link cannot turn on: the source of the selected geometry no longer matches its curves; the geometry stays where it is, unlinked (Project its source again to link it)</source>
         <translation>Projectie Link kan niet worden ingeschakeld: de bron van de geselecteerde geometrie komt niet meer overeen met zijn curven; de geometrie blijft waar hij is, ongekoppeld (Projecteer de bron opnieuw om te linken)</translation>
+    </message>
+    <message>
+        <source>Projection Link is off for the projected sketch: turn it on to project the sketch again</source>
+        <translation>Projectiekoppeling is uitgeschakeld voor de geprojecteerde schets: schakel deze in om de schets opnieuw te projecteren</translation>
     </message>
     <message>
         <source>Propose %1 weld symbols from the model in %2</source>
@@ -22439,7 +23047,7 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     </message>
     <message>
         <source>Redundant: the Perpendicular follows from the others</source>
-        <translation>Overbodig: de Perpendicular volgt van de anderen</translation>
+        <translation>Overbodig: de loodrechte stand volgt uit de andere beperkingen</translation>
     </message>
     <message>
         <source>Redundant: the Symmetry follows from the others</source>
@@ -22451,7 +23059,7 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     </message>
     <message>
         <source>Redundant: the Vertical follows from the others</source>
-        <translation>Redundant: de verticale volgt van de anderen</translation>
+        <translation>Overbodig: de verticale stand volgt uit de andere beperkingen</translation>
     </message>
     <message>
         <source>Redundant: the angle follows from the others</source>
@@ -22516,6 +23124,14 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>Region %1 takes none of the body: pick more of the body for it, or remove it</source>
         <translation>Regio %1 neemt niets van het volume: kies meer van het volume voor het, of verwijder het</translation>
+    </message>
+    <message>
+        <source>Region %1: a sketch profile it marks meets none of its faces where its sketch&apos;s plane sees the body through it</source>
+        <translation>Gebied %1: een schetsprofiel dat het markeert, raakt geen van zijn vlakken waar het vlak van zijn schets het volume erdoorheen ziet</translation>
+    </message>
+    <message>
+        <source>Region %1: a sketch profile it marks meets none of the body where its sketch&apos;s plane sees the body through it</source>
+        <translation>Gebied %1: een schetsprofiel dat het markeert, raakt het volume niet waar het vlak van zijn schets het volume erdoorheen ziet</translation>
     </message>
     <message>
         <source>Registering this computer</source>
@@ -22679,7 +23295,7 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     </message>
     <message>
         <source>Rename Shot %1 to %2</source>
-        <translation>Hernoem Shot %1 naar %2</translation>
+        <translation>Opname %1 hernoemen naar %2</translation>
     </message>
     <message>
         <source>Rename Table %1 to %2</source>
@@ -22942,6 +23558,14 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Voorbewerken vereist te veel passes: maak diepere sneden.</translation>
     </message>
     <message>
+        <source>Roughing of the bore needs a boring bar.</source>
+        <translation>Voorbewerken van de boring vereist een kotterbaar.</translation>
+    </message>
+    <message>
+        <source>Roughing of the outside needs a turning tool.</source>
+        <translation>Voorbewerken van de buitenkant vereist een draaigereedschap.</translation>
+    </message>
+    <message>
         <source>Round Bar %1</source>
         <translation>Ronde bar %1</translation>
     </message>
@@ -23060,6 +23684,18 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>Same Diameter takes the picked holes&apos; diameter: leave the diameters out.</source>
         <translation>De diameter wordt genomen van de geselecteerde gaten. Laat de diametervelden leeg.</translation>
+    </message>
+    <message>
+        <source>Same Thread takes the picked holes&apos; thread: leave the diameters out.</source>
+        <translation>Zelfde schroefdraad neemt de schroefdraad van de gekozen gaten over: laat de diameters weg.</translation>
+    </message>
+    <message>
+        <source>Same Thread takes the thread of a picked hole: pick a tapped hole&apos;s wall.</source>
+        <translation>Zelfde schroefdraad neemt de schroefdraad van een gekozen gat over: kies de wand van een gat met schroefdraad.</translation>
+    </message>
+    <message>
+        <source>Same Thread takes the thread of a picked tapped hole: no picked hole has one (a Hole feature&apos;s thread).</source>
+        <translation>Zelfde schroefdraad neemt de schroefdraad van een gekozen gat met schroefdraad over: geen gekozen gat heeft die (de schroefdraad van een Gat-bewerking).</translation>
     </message>
     <message>
         <source>Save %1 to Library</source>
@@ -23894,6 +24530,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Split Line</translation>
     </message>
     <message>
+        <source>Split as the body lies on the bed by its print orientation.</source>
+        <translation>Splits het lichaam zoals het volgens zijn printoriëntatie op het bed ligt.</translation>
+    </message>
+    <message>
         <source>Split at Point in %1</source>
         <translation>Split op Point in %1</translation>
     </message>
@@ -23974,6 +24614,14 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>Stock Contours: het gereedschap zou op ongesneden materiaal komen in dit gebied, maak het vrij met een Pocket.</translation>
     </message>
     <message>
+        <source>Stock box: %1</source>
+        <translation>Box uitgangsmateriaal: %1</translation>
+    </message>
+    <message>
+        <source>Stock top</source>
+        <translation>Bovenkant uitgangsmateriaal</translation>
+    </message>
+    <message>
         <source>Stored bodies</source>
         <translation>Opgeslagen volumes</translation>
     </message>
@@ -23996,6 +24644,18 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>Supplier URL</source>
         <translation>URL van leverancier</translation>
+    </message>
+    <message>
+        <source>Support Regions marks at most %1 regions, got %2</source>
+        <translation>Supportgebieden markeert maximaal %1 gebieden, kreeg %2</translation>
+    </message>
+    <message>
+        <source>Support Regions marks solid and mesh bodies; the body picked is neither</source>
+        <translation>Supportgebieden markeert massieve volumes en meshvolumes; het gekozen volume is geen van beide</translation>
+    </message>
+    <message>
+        <source>Support Regions needs a region to mark</source>
+        <translation>Supportgebieden heeft een gebied nodig om te markeren</translation>
     </message>
     <message>
         <source>Support and part gap</source>
@@ -24270,6 +24930,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>De %1 elementen van %2 niet gebouwd als features: %3 netten (van de geometrie die het bestand bewaart, de referentielichamen of opgeslagen netten) en %4 boxes (box van een familietype bij de transformatie van zijn instantie, of de box van het element; %5 verborgen); de elementregels van het importrapport vertellen waarom</translation>
     </message>
     <message>
+        <source>The %1 materials list is empty: keep at least one material.</source>
+        <translation>De materiaallijst %1 is leeg: houd minstens één materiaal.</translation>
+    </message>
+    <message>
         <source>The %1 of %2 cannot be read: %3.</source>
         <translation>De %1 van %2 kan niet worden gelezen: %3.</translation>
     </message>
@@ -24316,6 +24980,14 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>The B head has the letter B: give the sub-spindle&apos;s axis A or E.</source>
         <translation>De B-kop heeft de letter B: geef de subspindel as A of E.</translation>
+    </message>
+    <message>
+        <source>The Bend Line runs along an edge of the face or outside it: the face has no material on the line&apos;s fixed side to stay in place. Draw the line across the face (a Face made from the outline without its bend lines), or bend along that edge with Bend.</source>
+        <translation>De buiglijn loopt langs een rand van het vlak of erbuiten: het vlak heeft aan de vaste zijde van de lijn geen materiaal om op zijn plaats te blijven. Teken de lijn over het vlak (een vlak gemaakt van de omtrek zonder buiglijnen), of buig langs die rand met Buigen.</translation>
+    </message>
+    <message>
+        <source>The Bend Line runs along an edge of the face or outside it: the face has no material on the line&apos;s moving side to fold. Draw the line across the face (a Face made from the outline without its bend lines), or bend along that edge with Bend.</source>
+        <translation>De buiglijn loopt langs een rand van het vlak of erbuiten: het vlak heeft aan de bewegende zijde van de lijn geen materiaal om te vouwen. Teken de lijn over het vlak (een vlak gemaakt van de omtrek zonder buiglijnen), of buig langs die rand met Buigen.</translation>
     </message>
     <message>
         <source>The C axis needs one to eight blocks that switch it off.</source>
@@ -24394,6 +25066,18 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>De Voorraadverschuiving moet nul of meer zijn.</translation>
     </message>
     <message>
+        <source>The T-slots do not fit on the table&apos;s depth.</source>
+        <translation>De T-sleuven passen niet in de diepte van de tafel.</translation>
+    </message>
+    <message>
+        <source>The T-slots stand too close together for their width.</source>
+        <translation>De T-sleuven staan te dicht bij elkaar voor hun breedte.</translation>
+    </message>
+    <message>
+        <source>The T-slots&apos; width and spacing must be above zero.</source>
+        <translation>De breedte en afstand van de T-sleuven moeten boven nul liggen.</translation>
+    </message>
+    <message>
         <source>The X limit is at or outside the stock&apos;s diameter: facing has nothing to cut.</source>
         <translation>De X-grens ligt op of buiten de diameter van het materiaal: vlakken heeft niets te snijden.</translation>
     </message>
@@ -24444,6 +25128,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>The bodies cannot be cut through the spindle axis.</source>
         <translation>De volumes kunnen niet door de spindelas worden gesneden.</translation>
+    </message>
+    <message>
+        <source>The bodies do not fit in the %1 x %2 x %3 stock: it needs at least %4.</source>
+        <translation>De volumes passen niet in het uitgangsmateriaal van %1 x %2 x %3: het heeft minstens %4 nodig.</translation>
     </message>
     <message>
         <source>The bodies do not reach the spindle axis&apos;s plane: pick the axis they turn about.</source>
@@ -24590,14 +25278,6 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>De vrije hoogte mag niet onder de terugtrekkingshoogte zijn.</translation>
     </message>
     <message>
-        <source>The code that %1 must be one block of printable characters.</source>
-        <translation>De code die %1 moet zijn een blok van afdrukbare tekens.</translation>
-    </message>
-    <message>
-        <source>The code that %1 names something MitCad does not fill in: only {rpm} in the live spindle&apos;s codes.</source>
-        <translation>De code die %1 iets MitCad noemt vult niet in: alleen {rpm} in de codes van de live spindel.</translation>
-    </message>
-    <message>
         <source>The comment needs a text.</source>
         <translation>De opmerking heeft een tekst nodig.</translation>
     </message>
@@ -24674,6 +25354,10 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
         <translation>De hoek ligt tussen twee bochten; gebruik daar Corner Relief.</translation>
     </message>
     <message>
+        <source>The counterbores are deeper than the plate is thick.</source>
+        <translation>De verzinkingen zijn dieper dan de plaat dik is.</translation>
+    </message>
+    <message>
         <source>The cross-section does not start on the edge: its first line must begin on the edge&apos;s corner, on the face&apos;s front or back.</source>
         <translation>De doorsnede begint niet op de rand: de eerste lijn moet beginnen op de hoek van de rand, aan de voor- of achterkant van het vlak.</translation>
     </message>
@@ -24744,6 +25428,22 @@ Een MitCad-componentenbibliotheek (%2). Haal deze in MitCad op via Bibliotheken 
     <message>
         <source>The cut would take away a whole body of another component, so that body is left as it is.</source>
         <translation>De snede zou een heel lichaam van een andere component wegnemen; dat lichaam blijft daarom zoals het is.</translation>
+    </message>
+    <message>
+        <source>The cutting data</source>
+        <translation>De snijgegevens</translation>
+    </message>
+    <message>
+        <source>The cutting data cannot be written: %1</source>
+        <translation>De snijgegevens kunnen niet worden geschreven: %1</translation>
+    </message>
+    <message>
+        <source>The cutting data file cannot be read: %1</source>
+        <translation>Het snijgegevensbestand kan niet worden gelezen: %1</translation>
+    </message>
+    <message>
+        <source>The cutting data file is not a MitCad cutting data file.</source>
+        <translation>Het snijgegevensbestand is geen MitCad-snijgegevensbestand.</translation>
     </message>
     <message>
         <source>The cycle of %1 does not fit its moves.</source>
@@ -24842,6 +25542,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>De revisietabel van de tekening wordt die van MitCad, boven het titelblok.</translation>
     </message>
     <message>
+        <source>The drawing&apos;s revision table has no four columns between lines that MitCad reads: it gets MitCad&apos;s columns REV, DESCRIPTION, DATE and BY, which Edit Title Block changes.</source>
+        <translation>De revisietabel van de tekening heeft geen vier kolommen tussen lijnen die MitCad leest: ze krijgt de kolommen REV, DESCRIPTION, DATE en BY van MitCad, die Titelblok bewerken wijzigt.</translation>
+    </message>
+    <message>
         <source>The drilling has no holes.</source>
         <translation>De boring heeft geen gaten.</translation>
     </message>
@@ -24860,6 +25564,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>The edge borders no face level with the work plane: pick its edges one by one.</source>
         <translation>De rand grenst niet op vlakniveau met het werkvlak: kies de randen één voor één.</translation>
+    </message>
+    <message>
+        <source>The edge cannot be found.</source>
+        <translation>De rand is niet gevonden.</translation>
     </message>
     <message>
         <source>The edge is not found round the level face beside it: pick its edges one by one.</source>
@@ -24884,6 +25592,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>The edge the flange&apos;s length runs to slants along the wall; pick an edge parallel to the flange&apos;s edge, a vertex or a plane.</source>
         <translation>De rand waaraan de lengte van de flens schuin langs de muur loopt; kies een rand parallel aan de rand van de flens, een hoekpunt of een vlak.</translation>
+    </message>
+    <message>
+        <source>The edge&apos;s body is gone.</source>
+        <translation>Het volume van de rand is weg.</translation>
     </message>
     <message>
         <source>The edit lock of %1 changed meanwhile: look again (lock status)</source>
@@ -24978,6 +25690,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Het oppervlak waarop de router van de Router Edge zit, is niet naar boven gericht op de Z-as van de installatie: stel de werkassen van de opstelling zo in dat de router erop komt.</translation>
     </message>
     <message>
+        <source>The face&apos;s body is gone.</source>
+        <translation>Het volume van het vlak is weg.</translation>
+    </message>
+    <message>
         <source>The faces are too close together for a Full Radius double bend: they must lie more than the sheet&apos;s thickness apart.</source>
         <translation>De vlakken liggen te dicht bij elkaar voor een dubbele buiging met volledige straal: ze moeten meer dan de plaatdikte uit elkaar liggen.</translation>
     </message>
@@ -25062,8 +25778,40 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>De eerste tekens van een tekst</translation>
     </message>
     <message>
+        <source>The first hole must be on the plate.</source>
+        <translation>Het eerste gat moet op de plaat liggen.</translation>
+    </message>
+    <message>
         <source>The first point needs both X and Z.</source>
         <translation>Het eerste punt heeft zowel X als Z nodig.</translation>
+    </message>
+    <message>
+        <source>The fixture %1 cannot be meshed.</source>
+        <translation>Het opspanmiddel %1 kan niet worden gemesht.</translation>
+    </message>
+    <message>
+        <source>The fixture %1 cannot be read: %2</source>
+        <translation>Het opspanmiddel %1 kan niet worden gelezen: %2</translation>
+    </message>
+    <message>
+        <source>The fixture %1 is too large a file.</source>
+        <translation>Het opspanmiddel %1 is een te groot bestand.</translation>
+    </message>
+    <message>
+        <source>The fixture %1 shows no solid body.</source>
+        <translation>Het opspanmiddel %1 bevat geen solide volume.</translation>
+    </message>
+    <message>
+        <source>The fixture file cannot be written: %1</source>
+        <translation>Het opspanmiddelbestand kan niet worden geschreven: %1</translation>
+    </message>
+    <message>
+        <source>The fixture&apos;s name is its file&apos;s: it cannot be used as one. Leave out &lt; &gt; : &quot; / \ | ? * and dots at its ends.</source>
+        <translation>De naam van het opspanmiddel is die van zijn bestand: hij kan niet zo worden gebruikt. Laat &lt; &gt; : &quot; / \ | ? * en punten aan de uiteinden weg.</translation>
+    </message>
+    <message>
+        <source>The fixtures are not checked: %1</source>
+        <translation>De opspanmiddelen worden niet gecontroleerd: %1</translation>
     </message>
     <message>
         <source>The flange&apos;s body is not a sheet-metal body where the flange is made.</source>
@@ -25238,6 +25986,14 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>De gaten van %1 zijn verouderd: een latere stap heeft het component verplaatst. Neem ze mee om ze te snijden waar het nu staat.</translation>
     </message>
     <message>
+        <source>The holes stand too close together for their diameter.</source>
+        <translation>De gaten staan te dicht bij elkaar voor hun diameter.</translation>
+    </message>
+    <message>
+        <source>The holes&apos; spacing and diameter must be above zero.</source>
+        <translation>De afstand en diameter van de gaten moeten boven nul liggen.</translation>
+    </message>
+    <message>
         <source>The homepage must be an https address.</source>
         <translation>De startpagina moet een https-adres hebben.</translation>
     </message>
@@ -25284,6 +26040,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>The last characters of a text</source>
         <translation>De laatste tekens van een tekst</translation>
+    </message>
+    <message>
+        <source>The lathe %1 has no table.</source>
+        <translation>De draaibank %1 heeft geen tafel.</translation>
     </message>
     <message>
         <source>The lathe %1 needs a lathe controller; %2 writes for milling machines.</source>
@@ -25722,6 +26482,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Het deel heeft geen boring om te draaien.</translation>
     </message>
     <message>
+        <source>The part has no flat face looking up to be the table&apos;s top: choose which way is up in the file.</source>
+        <translation>Het deel heeft geen vlak naar boven dat de bovenkant van de tafel kan zijn: kies in het bestand welke kant boven is.</translation>
+    </message>
+    <message>
         <source>The part has no groove there.</source>
         <translation>Het onderdeel heeft daar geen groef.</translation>
     </message>
@@ -25734,8 +26498,16 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Het onderdeel heeft geen buitenprofiel om te draaien.</translation>
     </message>
     <message>
+        <source>The part has too much detail for a table: take the small screws, threads and texts out of it.</source>
+        <translation>Het deel heeft te veel details voor een tafel: haal de kleine schroeven, schroefdraad en teksten eruit.</translation>
+    </message>
+    <message>
         <source>The part is %1 thick; the job&apos;s stock is %2.</source>
         <translation>Het onderdeel is %1 dik; de voorraad van de taak is %2.</translation>
+    </message>
+    <message>
+        <source>The part is no table: it has no length, width or thickness, or is over 20 m.</source>
+        <translation>Het deel is geen tafel: het heeft geen lengte, breedte of dikte, of is langer dan 20 m.</translation>
     </message>
     <message>
         <source>The part is not of one thickness: it needs a flat face on top and one underneath.</source>
@@ -25748,6 +26520,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>The part stands above the bottom inside the area Stock Contours would clear: the tool would cut into it. Pick the floor round the bosses or of the open pocket, or set the bottom higher.</source>
         <translation>Het onderdeel steekt boven de bodem uit in het gebied dat Contouren uitgangsmateriaal zou frezen. Het gereedschap zou in het onderdeel snijden. Selecteer de bodem rond de nokken of van de open pocket, of stel de bodem hoger in.</translation>
+    </message>
+    <message>
+        <source>The part&apos;s back (towards the chuck)</source>
+        <translation>De achterkant van het deel (naar de klauwplaat toe)</translation>
     </message>
     <message>
         <source>The part&apos;s back cannot be cut through the spindle axis.</source>
@@ -25770,6 +26546,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Het vlak van het onderdeel kan niet worden gelezen.</translation>
     </message>
     <message>
+        <source>The part&apos;s front (away from the chuck)</source>
+        <translation>De voorkant van het deel (van de klauwplaat af)</translation>
+    </message>
+    <message>
         <source>The part&apos;s outline seen along its face cannot be worked out.</source>
         <translation>De omtrek van het onderdeel gezien langs zijn vlak kan niet worden uitgewerkt.</translation>
     </message>
@@ -25786,6 +26566,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Het profiel van het onderdeel moet aan één kant van de spindelas liggen.</translation>
     </message>
     <message>
+        <source>The part&apos;s shape cannot be read.</source>
+        <translation>De vorm van het deel kan niet worden gelezen.</translation>
+    </message>
+    <message>
         <source>The partial-profile insert&apos;s angle is not the thread&apos;s: give the thread&apos;s depth.</source>
         <translation>De hoek van het deelprofiel-inzetstuk is niet die van de schroefdraad: geef de diepte van de draad op.</translation>
     </message>
@@ -25796,26 +26580,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>The pattern has no copy %1 to skip: its copies are 1 to %2.</source>
         <translation>Het patroon heeft geen kopie %1 om over te slaan: de kopieën zijn 1 tot %2.</translation>
-    </message>
-    <message>
-        <source>The pattern&apos;s %1 count must be at least 1.</source>
-        <translation>De %1-telling van het patroon moet ten minste 1 zijn.</translation>
-    </message>
-    <message>
-        <source>The pattern&apos;s %1 count must be at most %2.</source>
-        <translation>De %1-telling van het patroon moet maximaal %2 zijn.</translation>
-    </message>
-    <message>
-        <source>The pattern&apos;s %1 direction must not be zero.</source>
-        <translation>De %1 richting van het patroon mag niet nul zijn.</translation>
-    </message>
-    <message>
-        <source>The pattern&apos;s %1 spacing must be at most 100 m.</source>
-        <translation>De %1-afstand van het patroon moet maximaal 100 m zijn.</translation>
-    </message>
-    <message>
-        <source>The pattern&apos;s %1 spacing must be more than zero.</source>
-        <translation>De %1-afstand van het patroon moet groter zijn dan nul.</translation>
     </message>
     <message>
         <source>The pattern&apos;s two directions must not be along each other.</source>
@@ -26010,6 +26774,14 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Het project heeft geen mitcad-library.json bovenaan.</translation>
     </message>
     <message>
+        <source>The project&apos;s design policy allows only designs of the %1 %2: a new design cannot start as %3.</source>
+        <translation>Het ontwerpbeleid van het project staat alleen ontwerpen van het type %1 %2 toe: een nieuw ontwerp kan niet starten als %3.</translation>
+    </message>
+    <message>
+        <source>The project&apos;s design policy allows only designs of the %1 %2: this change would allow %3, which the %4 preset does not.</source>
+        <translation>Het ontwerpbeleid van het project staat alleen ontwerpen van het type %1 %2 toe: deze wijziging zou %3 toestaan, wat de voorinstelling %4 niet doet.</translation>
+    </message>
+    <message>
         <source>The project&apos;s own author was removed</source>
         <translation>De eigen auteur van het project is verwijderd</translation>
     </message>
@@ -26094,10 +26866,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>De terugtrekkingshoogte mag niet onder de bovenkant zijn.</translation>
     </message>
     <message>
-        <source>The router bit&apos;s %1 must be above zero.</source>
-        <translation>De router bit %1 moet boven nul zijn.</translation>
-    </message>
-    <message>
         <source>The router bit&apos;s bearing diameter must be zero or more.</source>
         <translation>De dragende diameter van het routerbeetje moet nul of meer zijn.</translation>
     </message>
@@ -26158,6 +26926,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>De geselecteerde bestanden en hun bronnen zijn groter dan 512 MiB wanneer uitgepakt.</translation>
     </message>
     <message>
+        <source>The setup %1 has no operation %2.</source>
+        <translation>De opspanning %1 heeft geen bewerking %2.</translation>
+    </message>
+    <message>
         <source>The setup has no bodies to machine.</source>
         <translation>De opstelling heeft geen volumes te bewerken.</translation>
     </message>
@@ -26182,6 +26954,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>De setup heeft geen bewerkingen om te schrijven.</translation>
     </message>
     <message>
+        <source>The setup has no toolpath pattern: post it whole.</source>
+        <translation>De opspanning heeft geen gereedschapsbaanpatroon: post het in zijn geheel.</translation>
+    </message>
+    <message>
         <source>The setup is not on a lathe.</source>
         <translation>De opstelling is niet op een draaibank.</translation>
     </message>
@@ -26204,6 +26980,18 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>The setup&apos;s machine is not a lathe.</source>
         <translation>De machine van de opstelling is geen draaibank.</translation>
+    </message>
+    <message>
+        <source>The shaft (Ø%1 mm) is %2 mm smaller than the hole (Ø%3 mm), more than the clearance of %4 mm.</source>
+        <translation>De schacht (Ø%1 mm) is %2 mm kleiner dan het gat (Ø%3 mm), meer dan de speling van %4 mm.</translation>
+    </message>
+    <message>
+        <source>The shaft (Ø%1 mm) is larger than the hole (Ø%2 mm): it does not fit.</source>
+        <translation>De schacht (Ø%1 mm) is groter dan het gat (Ø%2 mm): hij past niet.</translation>
+    </message>
+    <message>
+        <source>The shaft goes %1 mm deeper than the hole, which is %2 mm deep.</source>
+        <translation>De schacht gaat %1 mm dieper dan het gat, dat %2 mm diep is.</translation>
     </message>
     <message>
         <source>The sheet&apos;s rules are not available where the flange is made.</source>
@@ -26330,6 +27118,14 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>De te verlaten voorraad mag niet negatiever zijn dan de radius van het gereedschap.</translation>
     </message>
     <message>
+        <source>The stock&apos;s Top Offset must be 0 or more: the bodies stand under its top.</source>
+        <translation>De Offset boven van het uitgangsmateriaal moet 0 of meer zijn: de volumes staan onder de bovenkant.</translation>
+    </message>
+    <message>
+        <source>The stock&apos;s X and Y Offset must be numbers.</source>
+        <translation>De X- en Y-offset van het uitgangsmateriaal moeten getallen zijn.</translation>
+    </message>
+    <message>
         <source>The stock&apos;s bore must be narrower than the stock.</source>
         <translation>De boring van de kolf moet smaller zijn dan de kolf.</translation>
     </message>
@@ -26338,8 +27134,20 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Het vlak van de voorraad mag niet achter het vlak van het deel zijn.</translation>
     </message>
     <message>
+        <source>The stock&apos;s front</source>
+        <translation>De voorkant van het uitgangsmateriaal</translation>
+    </message>
+    <message>
+        <source>The stock&apos;s offset leaves the bodies sticking out of it: %1. Make the offset smaller.</source>
+        <translation>De offset van het uitgangsmateriaal laat de volumes eruit steken: %1. Maak de offset kleiner.</translation>
+    </message>
+    <message>
         <source>The stock&apos;s outline is empty.</source>
         <translation>De omtrek van de voorraad is leeg.</translation>
+    </message>
+    <message>
+        <source>The stock&apos;s size must be more than zero.</source>
+        <translation>De grootte van het uitgangsmateriaal moet groter dan nul zijn.</translation>
     </message>
     <message>
         <source>The storage is full.</source>
@@ -26404,6 +27212,22 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>The surface lies %1 to %2 mm from the mesh</source>
         <translation>De oppervlakte ligt %1 tot %2 mm van het gaas</translation>
+    </message>
+    <message>
+        <source>The table is too thin for its T-slots.</source>
+        <translation>De tafel is te dun voor zijn T-sleuven.</translation>
+    </message>
+    <message>
+        <source>The table&apos;s length, depth and thickness must be above zero, at most 20 m.</source>
+        <translation>De lengte, diepte en dikte van de tafel moeten boven nul liggen, hoogstens 20 m.</translation>
+    </message>
+    <message>
+        <source>The table&apos;s position must be numbers.</source>
+        <translation>De positie van de tafel moet uit getallen bestaan.</translation>
+    </message>
+    <message>
+        <source>The table&apos;s shape cannot be read: choose its file again.</source>
+        <translation>De vorm van de tafel kan niet worden gelezen: kies het bestand opnieuw.</translation>
     </message>
     <message>
         <source>The tabs do not fit along an outline; use fewer or narrower tabs.</source>
@@ -26698,6 +27522,18 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Er zijn geen volumes te controleren.</translation>
     </message>
     <message>
+        <source>There is no copy %1: the pattern has %2 copies.</source>
+        <translation>Er is geen kopie %1: het patroon heeft %2 kopieën.</translation>
+    </message>
+    <message>
+        <source>There is no operation %1.</source>
+        <translation>Er is geen bewerking %1.</translation>
+    </message>
+    <message>
+        <source>There is no solid body to save as a fixture.</source>
+        <translation>Er is geen solide volume om als opspanmiddel op te slaan.</translation>
+    </message>
+    <message>
         <source>There is no such CAM operation.</source>
         <translation>Er is geen dergelijke CAM operatie.</translation>
     </message>
@@ -26716,6 +27552,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>There is no such tool library.</source>
         <translation>Er is geen dergelijke tool bibliotheek.</translation>
+    </message>
+    <message>
+        <source>There is no user library folder to keep the cutting data in.</source>
+        <translation>Er is geen gebruikersbibliotheekmap om de snijgegevens in te bewaren.</translation>
     </message>
     <message>
         <source>There is no user library folder.</source>
@@ -26790,6 +27630,14 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Dit volume houdt op plaatmateriaal te zijn: het toegevoegde materiaal ligt buiten de plaatdikte, extrudeer het anderszins in de plaat of voeg het toe met Face of Extend.</translation>
     </message>
     <message>
+        <source>This body stops being sheet metal: the added material runs into %1 at an angle. To join two walls at a corner, use Corner Seam with Extend Corner, or add the material with Face or Extend.</source>
+        <translation>Dit volume is geen plaatwerk meer: het toegevoegde materiaal loopt schuin tegen %1 aan. Gebruik Hoeknaad met Hoek verlengen om twee wanden op een hoek te verbinden, of voeg het materiaal toe met Vlak of Verlengen.</translation>
+    </message>
+    <message>
+        <source>This body stops being sheet metal: the added material runs into the sheet&apos;s other material at an angle. To join two walls at a corner, use Corner Seam with Extend Corner, or add the material with Face or Extend.</source>
+        <translation>Dit volume is geen plaatwerk meer: het toegevoegde materiaal loopt schuin tegen het andere materiaal van de plaat aan. Gebruik Hoeknaad met Hoek verlengen om twee wanden op een hoek te verbinden, of voeg het materiaal toe met Vlak of Verlengen.</translation>
+    </message>
+    <message>
         <source>This body stops being sheet metal: the added material touches no flat face of the sheet in its plane. Draw it so that it meets the sheet&apos;s edge, or add it with Face or Extend.</source>
         <translation>Dit volume houdt op een plaat te zijn: het toegevoegde materiaal raakt geen enkel vlak vlak van de plaat in zijn vlak aan.Teken het zo dat het de rand van de plaatranden raakt, of voeg het toe met Face of Extend.</translation>
     </message>
@@ -26848,10 +27696,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>This post file is not readable JSON.</source>
         <translation>Dit postbestand is niet leesbaar JSON.</translation>
-    </message>
-    <message>
-        <source>This post has no command for %1.</source>
-        <translation>Dit bericht heeft geen commando voor %1.</translation>
     </message>
     <message>
         <source>This post has no revision MitCad knows.</source>
@@ -26934,6 +27778,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Deze versie is eerder verzonden: geef de bibliotheek een nieuwere versie.</translation>
     </message>
     <message>
+        <source>Thousands Separator</source>
+        <translation>Duizendtalscheidingsteken</translation>
+    </message>
+    <message>
         <source>Thread Angle (deg)</source>
         <translation>Draadhoek (graad)</translation>
     </message>
@@ -27014,10 +27862,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>To offset</source>
         <translation>Naar offset</translation>
-    </message>
-    <message>
-        <source>Tongue and Groove</source>
-        <translation>Tong en groef</translation>
     </message>
     <message>
         <source>Too Many Requests</source>
@@ -27304,6 +28148,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Gereedschap %1: alleen draaigereedschappen en boorstaven nemen een wisselplaat en een houder.</translation>
     </message>
     <message>
+        <source>Tool changes</source>
+        <translation>Gereedschapswissels</translation>
+    </message>
+    <message>
         <source>Toolpath patterns are for mill setups: a lathe setup has none.</source>
         <translation>Gereedschapspadpatronen zijn voor freesopstellingen: een draaibankopstelling heeft er geen.</translation>
     </message>
@@ -27501,15 +28349,15 @@ Licentietekst: https://spdx.org/licenses/%2.html
     </message>
     <message>
         <source>Turn Facing</source>
-        <translation>Draai naar voren gericht</translation>
+        <translation>Vlakdraaien</translation>
     </message>
     <message>
         <source>Turn Finishing</source>
-        <translation>Draai het Afwerken</translation>
+        <translation>Nadraaien</translation>
     </message>
     <message>
         <source>Turn Roughing</source>
-        <translation>Draai het voorbewerken</translation>
+        <translation>Voordraaien</translation>
     </message>
     <message>
         <source>Turn part %1 of %2</source>
@@ -27818,6 +28666,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>WAARSCHUWING: MitCad CAM is zeer experimenteel.</translation>
     </message>
     <message>
+        <source>WARNING: written although these safety checks failed.</source>
+        <translation>WAARSCHUWING: geschreven hoewel deze veiligheidscontroles faalden.</translation>
+    </message>
+    <message>
         <source>Wall Sweep</source>
         <translation>Muur vegen</translation>
     </message>
@@ -27954,8 +28806,12 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Hout - Douglas spar</translation>
     </message>
     <message>
-        <source>Wood Joint %1</source>
-        <translation>Houten gewricht %1</translation>
+        <source>Work offset</source>
+        <translation>Werkoffset</translation>
+    </message>
+    <message>
+        <source>Work zero</source>
+        <translation>Werknulpunt</translation>
     </message>
     <message>
         <source>Works: a message published to %1 came back.
@@ -28048,8 +28904,16 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Uw bibliotheek %1 %2 is niet goedgekeurd</translation>
     </message>
     <message>
+        <source>Your library has a fixture named %1: replace it, or give this one another name.</source>
+        <translation>Je bibliotheek heeft een opspanmiddel met de naam %1: vervang het, of geef dit een andere naam.</translation>
+    </message>
+    <message>
         <source>Your library has a holder named %1: replace it, or give this one another name.</source>
         <translation>Uw bibliotheek heeft een houder met de naam %1: vervang deze, of geef deze een andere naam.</translation>
+    </message>
+    <message>
+        <source>Your library has no fixture named %1.</source>
+        <translation>Je bibliotheek heeft geen opspanmiddel met de naam %1.</translation>
     </message>
     <message>
         <source>Your organisation keeps reports private.</source>
@@ -28120,6 +28984,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>`%1` is geen oppervlaktefunctie die deze import kent</translation>
     </message>
     <message>
+        <source>`%1` must be true or false</source>
+        <translation>`%1` moet true of false zijn</translation>
+    </message>
+    <message>
         <source>`%1` needs arguments</source>
         <translation>`%1` heeft argumenten nodig</translation>
     </message>
@@ -28160,20 +29028,16 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>`refs` geeft één referentie, of null, voor elk van zijn punten</translation>
     </message>
     <message>
+        <source>`refs` gives one reference, or null, for each of its two corners</source>
+        <translation>`refs` geeft één referentie, of null, voor elk van de twee hoeken</translation>
+    </message>
+    <message>
         <source>`visible` and `expression` are both given: give the value, or the expression it follows</source>
         <translation>`visible` en `expression` zijn beide gegeven: geef de waarde, of de expressie die erop volgt</translation>
     </message>
     <message>
         <source>a %1 %2 extent along a custom direction is not translated</source>
         <translation>Een %1 %2 omvang langs een aangepaste richting wordt niet vertaald</translation>
-    </message>
-    <message>
-        <source>a %1 cannot be trimmed</source>
-        <translation>Een %1 kan niet worden bijgesneden</translation>
-    </message>
-    <message>
-        <source>a %1 constraint ties the path to other geometry: delete it first, then convert</source>
-        <translation>Een %1 beperking bindt het pad aan andere geometrie: eerst verwijderen, dan converteren</translation>
     </message>
     <message>
         <source>a %1 couples a turn and a slide (%2 %3 and %4 %5)</source>
@@ -28370,6 +29234,14 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a %1 mate of a point with this geometry is not mapped</source>
         <translation>een koppeling %1 van een punt met deze geometrie wordt niet toegewezen</translation>
+    </message>
+    <message>
+        <source>a %1 mm drill made</source>
+        <translation>een boor van %1 mm gemaakt</translation>
+    </message>
+    <message>
+        <source>a %1 mm spot drill made</source>
+        <translation>een centreerboor van %1 mm gemaakt</translation>
     </message>
     <message>
         <source>a %1 needs a belt profile</source>
@@ -28969,7 +29841,7 @@ Licentietekst: https://spdx.org/licenses/%2.html
     </message>
     <message>
         <source>a bead needs at least one line or arc of a sketch</source>
-        <translation>Een kraal heeft tenminste één lijn of boog van een schets nodig</translation>
+        <translation>een verstevigingsrib vereist minstens één lijn of boog in een schets</translation>
     </message>
     <message>
         <source>a bead or punch was pressed into the face while it lay flat: Refold cannot form it on the curved face</source>
@@ -29440,6 +30312,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een volume kon niet worden gelezen: %1</translation>
     </message>
     <message>
+        <source>a body cut has no id in the history</source>
+        <translation>een volumesnede heeft geen id in de geschiedenis</translation>
+    </message>
+    <message>
         <source>a body did not read: %1</source>
         <translation>Een volume heeft niet gelezen: %1</translation>
     </message>
@@ -29680,6 +30556,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een volume te snijden is in geen component</translation>
     </message>
     <message>
+        <source>a body to cut is in the replay (%1 named)</source>
+        <translation>een volume om te snijden zit in de herhaling (%1 benoemd)</translation>
+    </message>
+    <message>
         <source>a body to cut was not found</source>
         <translation>Een volume om te snijden is niet gevonden</translation>
     </message>
@@ -29870,6 +30750,14 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a break runs from one place to another</source>
         <translation>Een pauze loopt van de ene plaats naar de andere</translation>
+    </message>
+    <message>
+        <source>a break&apos;s gap is a length of paper, not negative</source>
+        <translation>de tussenruimte van een onderbreking is een lengte op papier, niet negatief</translation>
+    </message>
+    <message>
+        <source>a break&apos;s start lies before its end</source>
+        <translation>het begin van een onderbreking ligt vóór het einde ervan</translation>
     </message>
     <message>
         <source>a bridge has 1 to 100 segments across</source>
@@ -30216,6 +31104,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een cirkel of een boog</translation>
     </message>
     <message>
+        <source>a circle or an arc seen at a slant is drawn as an ellipse: no point where it crosses another edge is measured to</source>
+        <translation>een cirkel of boog die schuin wordt gezien, wordt als ellips getekend: er wordt niet gemeten tot een punt waar hij een andere rand kruist</translation>
+    </message>
+    <message>
         <source>a circle or an ellipse has no ends to hold an offset point at</source>
         <translation>Een cirkel of ellips heeft geen uiteinden om een offsetpunt op te houden</translation>
     </message>
@@ -30278,10 +31170,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a cliff-edge blend without its edge</source>
         <translation>een afronding op een scherpe rand zonder zijn rand</translation>
-    </message>
-    <message>
-        <source>a clockwise spindle</source>
-        <translation>Een kloksgewijze spindel</translation>
     </message>
     <message>
         <source>a closed curve breaks between two places where curves cross it or points lie on it, and this one has fewer</source>
@@ -30420,12 +31308,32 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een kleur staat niet in het palet</translation>
     </message>
     <message>
+        <source>a column is too narrow for its text and padding: it takes %1 mm at least</source>
+        <translation>een kolom is te smal voor zijn tekst en opvulling: hij heeft minstens %1 mm nodig</translation>
+    </message>
+    <message>
         <source>a column name</source>
         <translation>Een kolomnaam</translation>
     </message>
     <message>
+        <source>a column&apos;s formatting names a column the table cannot show</source>
+        <translation>de opmaak van een kolom noemt een kolom die de tabel niet kan tonen</translation>
+    </message>
+    <message>
+        <source>a column&apos;s header is %1 characters at most</source>
+        <translation>de kop van een kolom is hoogstens %1 tekens</translation>
+    </message>
+    <message>
+        <source>a column&apos;s header is a text: leave it empty for the column&apos;s own</source>
+        <translation>de kop van een kolom is een tekst: laat leeg voor de eigen kop van de kolom</translation>
+    </message>
+    <message>
         <source>a column&apos;s name is empty</source>
         <translation>Een kolomnaam is leeg</translation>
+    </message>
+    <message>
+        <source>a column&apos;s width is a length on the sheet up to %1 mm</source>
+        <translation>de breedte van een kolom is een lengte op het blad tot %1 mm</translation>
     </message>
     <message>
         <source>a combine needs join, cut or intersect</source>
@@ -30692,6 +31600,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een beperking van een later formaat</translation>
     </message>
     <message>
+        <source>a constraint or dimension holds a control polygon segment of a spline, which the conversion does not carry over: delete it before the conversion and add it again in the 3D sketch</source>
+        <translation>een beperking of maat bevat een segment van de controlepolygoon van een spline, dat de conversie niet overneemt: verwijder het vóór de conversie en voeg het opnieuw toe in de 3D-schets</translation>
+    </message>
+    <message>
         <source>a constraint or dimension holds a tangent handle of a fit point spline, which a 3D sketch does not take: delete it before the conversion</source>
         <translation>Een beperking of dimensie bevat een tangent handvat van een fit punt spline, die een 3D schets niet neemt: verwijder het voor de conversie</translation>
     </message>
@@ -30846,6 +31758,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a control point of the kept cage has a weight other than 1 (a rational surface), which a Form&apos;s cage does not have</source>
         <translation>Een controlepunt van de bewaakte kooi heeft een ander gewicht dan 1 (een rationeel oppervlak), wat een Form&apos;s kooi niet heeft</translation>
+    </message>
+    <message>
+        <source>a control polygon segment is not between two consecutive control points of its spline, in their order</source>
+        <translation>een segment van de controlepolygoon ligt niet tussen twee opeenvolgende controlepunten van zijn spline, in hun volgorde</translation>
     </message>
     <message>
         <source>a control-point spline is open: close a fit-point spline instead</source>
@@ -31032,10 +31948,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een telling werd niet gelezen</translation>
     </message>
     <message>
-        <source>a counter-clockwise spindle</source>
-        <translation>Een tegen de klok in draaiende spindel</translation>
-    </message>
-    <message>
         <source>a countersunk hole is developed as a round hole at its largest diameter within the sheet: a sheet&apos;s holes are cut square to it</source>
         <translation>een verzonken gat wordt als rond gat met zijn grootste diameter in de plaat ontwikkeld: de gaten van een plaat worden haaks op de plaat gesneden</translation>
     </message>
@@ -31220,6 +32132,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een kromme van %1 is geen lijn</translation>
     </message>
     <message>
+        <source>a curve of %1 of a way of the network is an inner curve: it has no continuity and no face to meet</source>
+        <translation>een kromme van %1 van een richting van het netwerk is een binnenste kromme: ze heeft geen continuïteit en geen vlak om op aan te sluiten</translation>
+    </message>
+    <message>
         <source>a curve of %1 that lies in no plane: Mitcad keeps curves in planar sketches</source>
         <translation>Een curve van %1 die in geen vlak ligt: Mitcad houdt curves in planar schetsen</translation>
     </message>
@@ -31314,6 +32230,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a curve on a surface the builder makes, moved</source>
         <translation>Een curve op een oppervlak dat de bouwer maakt, verplaatst</translation>
+    </message>
+    <message>
+        <source>a curve on several faces needs faces of a body</source>
+        <translation>een curve op meerdere vlakken heeft vlakken van een volume nodig</translation>
     </message>
     <message>
         <source>a curve or a point of the path</source>
@@ -31745,11 +32665,11 @@ Licentietekst: https://spdx.org/licenses/%2.html
     </message>
     <message>
         <source>a design keeps at most %1 shots</source>
-        <translation>Een ontwerp houdt maximaal %1 shots</translation>
+        <translation>een ontwerp bevat hoogstens %1 opnamen</translation>
     </message>
     <message>
         <source>a design keeps at most %1 shots, got %2</source>
-        <translation>Een ontwerp houdt maximaal %1 shots, kreeg %2</translation>
+        <translation>een ontwerp bevat hoogstens %1 opnamen, %2 ontvangen</translation>
     </message>
     <message>
         <source>a design linked with its sketches and construction geometry is linked whole; insert it again with chosen parts to link only some of its bodies</source>
@@ -31764,8 +32684,16 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een bestemming die is gemaakt door een modelleringsfunctie wordt niet ondersteund; gebruik een onafhankelijk gemaakt component</translation>
     </message>
     <message>
+        <source>a detail has one letter, the first</source>
+        <translation>een detailaanzicht heeft één letter, de eerste</translation>
+    </message>
+    <message>
         <source>a detail size goes with showing the envelope, not with showing the design in full</source>
         <translation>Een detailgrootte gaat samen met het tonen van de envelop, niet met het volledige ontwerp</translation>
+    </message>
+    <message>
+        <source>a detail size is for the Wrap shape; a box holds the source whole and has none</source>
+        <translation>een detailgrootte hoort bij de vorm Omwikkelen; een doos omsluit de bron als geheel en heeft er geen</translation>
     </message>
     <message>
         <source>a detail size of %1 mm needs a grid of %2 × %3 × %4 cells, more than %5; use a detail size of at least %6 mm</source>
@@ -31824,20 +32752,16 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een dimensie bestaat niet</translation>
     </message>
     <message>
+        <source>a dimension from the split curve&apos;s midpoint was removed: no piece has the old middle</source>
+        <translation>een maat vanaf het middenpunt van de gesplitste curve is verwijderd: geen stuk heeft nog het oude midden</translation>
+    </message>
+    <message>
         <source>a dimension has no value</source>
         <translation>Een dimensie heeft geen waarde</translation>
     </message>
     <message>
         <source>a dimension holds the path: delete it first, then convert</source>
         <translation>Een dimensie bevat het pad: eerst verwijderen, dan converteren</translation>
-    </message>
-    <message>
-        <source>a dimension is a %1, not a horizontal or vertical distance</source>
-        <translation>Een dimensie is een %1, niet een horizontale of verticale afstand</translation>
-    </message>
-    <message>
-        <source>a dimension is a %1, not a radius or a diameter</source>
-        <translation>Een dimensie is een %1, geen straal of diameter</translation>
     </message>
     <message>
         <source>a dimension is used more than once or is k0</source>
@@ -31964,6 +32888,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een richting werd niet gelezen</translation>
     </message>
     <message>
+        <source>a direction, one side only or a flip is taken only when sketch curves are projected onto faces or bodies</source>
+        <translation>een richting, één zijde of een omkering wordt alleen gebruikt wanneer schetscurven op vlakken of volumes worden geprojecteerd</translation>
+    </message>
+    <message>
         <source>a distance between lines that are not parallel: it holds the middle of one line, not the lines&apos; distance (the Dimension tool gives an angle for such lines)</source>
         <translation>Een afstand tussen lijnen die niet parallel zijn: het houdt het midden van een lijn vast, niet de afstand van de lijnen (het gereedschap Maat geeft een hoek voor dergelijke lijnen)</translation>
     </message>
@@ -31974,6 +32902,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a distance needs a direction</source>
         <translation>Een afstand heeft een richting nodig</translation>
+    </message>
+    <message>
+        <source>a distance or an angle needs a second pick</source>
+        <translation>een afstand of een hoek vereist een tweede keuze</translation>
     </message>
     <message>
         <source>a distance to a circle or arc is not supported</source>
@@ -32044,8 +32976,16 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een ontwerp over vaste randen heeft één hoek en neemt geen offset van zijn vlak</translation>
     </message>
     <message>
+        <source>a draft about fixed edges needs a fixed plane or a pull direction</source>
+        <translation>een lossingshoek rond vaste randen heeft een vast vlak of een lossingsrichting nodig</translation>
+    </message>
+    <message>
         <source>a draft about fixed edges needs one fixed edge for each drafted face</source>
         <translation>Een ontwerp over vaste randen heeft één vaste rand nodig voor elk getekend vlak</translation>
+    </message>
+    <message>
+        <source>a draft needs the fixed plane its faces turn about</source>
+        <translation>een lossingshoek heeft het vaste vlak nodig waaromheen de vlakken draaien</translation>
     </message>
     <message>
         <source>a draft of angle zero leaves its faces as they are: MitCad&apos;s draft needs an angle</source>
@@ -32054,6 +32994,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a draft taper needs its taper angle</source>
         <translation>Een draftaper heeft zijn taperhoek nodig</translation>
+    </message>
+    <message>
+        <source>a draft without a fixed plane has no plane to offset</source>
+        <translation>een lossingshoek zonder vast vlak heeft geen vlak om te verschuiven</translation>
     </message>
     <message>
         <source>a draft: a drafted face is not a face</source>
@@ -32148,8 +33092,16 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een tekening van een release vóór R13 (%1); open deze in een nieuwere release en sla deze opnieuw op</translation>
     </message>
     <message>
+        <source>a drawing pick is asked at a sheet point (at) or of a pick</source>
+        <translation>een tekeningkeuze wordt gevraagd op een bladpunt (at) of van een keuze (of)</translation>
+    </message>
+    <message>
         <source>a drawing saved with a password (its data is encrypted)</source>
         <translation>Een tekening opgeslagen met een wachtwoord (de gegevens zijn versleuteld)</translation>
+    </message>
+    <message>
+        <source>a drawing&apos;s Flat Pattern view of this body has breaks, and with this Fixed Face its blank turns by other than quarter turns, which breaks cannot follow (Remove Breaks first)</source>
+        <translation>de Uitslag-weergave van dit volume in een tekening heeft breaks, en met dit Vaste vlak draait de plaat niet in kwartslagen, wat breaks niet kunnen volgen (eerst Breaks verwijderen)</translation>
     </message>
     <message>
         <source>a drawing&apos;s grid step is %1 to %2 mm</source>
@@ -32158,10 +33110,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a drawing: not mapped</source>
         <translation>Een tekening: niet in kaart gebracht</translation>
-    </message>
-    <message>
-        <source>a drilling cycle in %1</source>
-        <translation>Een boorcyclus in %1</translation>
     </message>
     <message>
         <source>a driven dimension only measures: it takes no &quot;value&quot;</source>
@@ -32330,6 +33278,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a face is no point or curve: a point lies on it through an On Face relation</source>
         <translation>Een vlak is geen punt of curve: een punt ligt erop door middel van een On Face relatie</translation>
+    </message>
+    <message>
+        <source>a face is not cylindrical</source>
+        <translation>een vlak is niet cilindrisch</translation>
     </message>
     <message>
         <source>a face is not found</source>
@@ -32564,6 +33516,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een vlak van de kooi gebruikt een hoekpunt dat de kooi niet heeft</translation>
     </message>
     <message>
+        <source>a face of the curve on several faces is chosen twice: pick each face once</source>
+        <translation>een vlak van de curve op meerdere vlakken is twee keer gekozen: kies elk vlak één keer</translation>
+    </message>
+    <message>
         <source>a face of the draft was not found in the history state</source>
         <translation>Een vlak van het ontwerp werd niet gevonden in de geschiedenisstaat</translation>
     </message>
@@ -32610,6 +33566,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a face plane&apos;s placed frame needs an origin and two axes that are not along each other</source>
         <translation>Het geplaatste kader van een vlakvlak heeft een oorsprong en twee assen nodig die niet langs elkaar liggen</translation>
+    </message>
+    <message>
+        <source>a face profile selection needs a bounded list of different projected faces</source>
+        <translation>de selectie van een vlakprofiel heeft een begrensde lijst van verschillende geprojecteerde vlakken nodig</translation>
     </message>
     <message>
         <source>a face profile turned up to an object is not translated</source>
@@ -32662,6 +33622,18 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a face this reference copies can no longer be found on its source body: edit the reference and select its faces again</source>
         <translation>Een vlak dat deze referentie kopieert kan niet meer worden gevonden in de brontekst: bewerk de referentie en selecteer opnieuw het vlak</translation>
+    </message>
+    <message>
+        <source>a face to meet goes with G1 or G2: a curve of a network with G0 runs through the curve only</source>
+        <translation>een vlak om op aan te sluiten hoort bij G1 of G2: bij een kromme van een netwerk met G0 loopt het oppervlak alleen door de kromme zelf</translation>
+    </message>
+    <message>
+        <source>a face to meet is for an outer curve of a network; a boundary loop meets the faces beside its edges or its sketches&apos; planes</source>
+        <translation>een vlak om op aan te sluiten is voor een buitenste kromme van een netwerk; een randlus sluit aan op de vlakken naast zijn randen of op de schetsvlakken van zijn schetsen</translation>
+    </message>
+    <message>
+        <source>a face to meet is picked for sketch curves or a feature&apos;s curve; edges meet the face beside them</source>
+        <translation>een vlak om op aan te sluiten wordt gekozen voor schetskrommen of de kromme van een bewerking; randen sluiten aan op het vlak naast hen</translation>
     </message>
     <message>
         <source>a face to panelize is not planar: panels are made of planar faces</source>
@@ -32746,6 +33718,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a face&apos;s point is its center</source>
         <translation>Het punt van een vlak is het midden</translation>
+    </message>
+    <message>
+        <source>a face, edge or vertex it picks is on a body of another component, linked there so it follows that body&apos;s changes and its placement</source>
+        <translation>een vlak, rand of hoekpunt dat het kiest ligt op een volume van een andere component en is daar gekoppeld, zodat het de wijzigingen en de plaatsing van dat volume volgt</translation>
     </message>
     <message>
         <source>a face, edge or vertex name like &quot;E{F3:end(r%1)|F3:side(c5)}&quot;</source>
@@ -32890,6 +33866,14 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a feature that is not an object</source>
         <translation>Een eigenschap die geen object is</translation>
+    </message>
+    <message>
+        <source>a feature that must build failed</source>
+        <translation>een bewerking die moet worden opgebouwd is mislukt</translation>
+    </message>
+    <message>
+        <source>a feature took far longer to build than it did before</source>
+        <translation>een feature deed er veel langer over om te bouwen dan eerder</translation>
     </message>
     <message>
         <source>a feature without an id</source>
@@ -33472,8 +34456,28 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een vrije rand van de sectie omsluit een vlak zonder naam</translation>
     </message>
     <message>
+        <source>a free move about a point needs its pivot point</source>
+        <translation>een vrije beweging om een punt heeft zijn draaipunt nodig</translation>
+    </message>
+    <message>
+        <source>a free move has a pivot point only when it turns about a point</source>
+        <translation>een vrije beweging heeft alleen een draaipunt als hij om een punt draait</translation>
+    </message>
+    <message>
         <source>a free move must be a rotation and a translation</source>
         <translation>Een vrije zet moet een rotatie en een translatie zijn</translation>
+    </message>
+    <message>
+        <source>a free move&apos;s axes must be a rotation</source>
+        <translation>de assen van een vrije zet moeten een rotatie zijn</translation>
+    </message>
+    <message>
+        <source>a free move&apos;s distances and angles must be numbers</source>
+        <translation>de afstanden en hoeken van een vrije zet moeten getallen zijn</translation>
+    </message>
+    <message>
+        <source>a free move&apos;s pivot must be a point</source>
+        <translation>het draaipunt van een vrije zet moet een punt zijn</translation>
     </message>
     <message>
         <source>a full round is tangent continuous (G1): its cross-section is the circle that touches the three faces</source>
@@ -33665,7 +34669,7 @@ Licentietekst: https://spdx.org/licenses/%2.html
     </message>
     <message>
         <source>a grounded joint: %1 is grounded</source>
-        <translation>Een geaarde verbinding: %1 is geaard</translation>
+        <translation>een vastgezet gewricht: %1 is vastgezet</translation>
     </message>
     <message>
         <source>a grounded occurrence that could not be moved where the design&apos;s paths place it</source>
@@ -33706,10 +34710,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a guide curve is taken whole: it keeps no portions</source>
         <translation>Een gidscurve wordt in zijn geheel genomen: er blijven geen delen over</translation>
-    </message>
-    <message>
-        <source>a guide curve of a boundary loop is sketch curves</source>
-        <translation>Een gidscurve van een grenslus is schetscurven</translation>
     </message>
     <message>
         <source>a guide curve of a boundary loop needs its curves</source>
@@ -33928,6 +34928,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een gat in een bocht bereikt het materiaal van de bocht niet</translation>
     </message>
     <message>
+        <source>a hole is measured from an edge, a sketch line or an axis</source>
+        <translation>een gat wordt gemeten vanaf een rand, een schetslijn of een as</translation>
+    </message>
+    <message>
         <source>a hole laid flat crosses the pattern&apos;s outline or another hole: use more triangles</source>
         <translation>Een plat gelegd gat kruist de omtrek van het patroon of een ander gat: gebruik meer driehoeken</translation>
     </message>
@@ -33938,6 +34942,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a hole of the faces has no area laid flat</source>
         <translation>Een gat van de vlakken heeft geen vlak gelegd gebied</translation>
+    </message>
+    <message>
+        <source>a hole on every point of its sketch lists no points of its own</source>
+        <translation>een gat op elk punt van zijn schets geeft geen eigen punten op</translation>
     </message>
     <message>
         <source>a hole or pocket inside a bend does not go through the sheet square to it: the sheet cuts it through the bend&apos;s thickness, square to the material, and the Flat Pattern develops it at the bend&apos;s neutral layer</source>
@@ -33972,12 +34980,20 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een gat tot een vlak, gemaakt door alle</translation>
     </message>
     <message>
+        <source>a hole with its placement sketch is added at the marker: no uid, after, index or fit_faces</source>
+        <translation>een gat met zijn plaatsingsschets wordt bij de markering toegevoegd: geen uid, after, index of fit_faces</translation>
+    </message>
+    <message>
         <source>a hole&apos;s centre did not solve</source>
         <translation>Het centrum van een gat is niet opgelost</translation>
     </message>
     <message>
         <source>a hole&apos;s point lies on the axis of its cylindrical face</source>
         <translation>De punt van een gat ligt op de as van het cilindrische vlak</translation>
+    </message>
+    <message>
+        <source>a hole&apos;s point was not added to its sketch</source>
+        <translation>het punt van een gat is niet aan zijn schets toegevoegd</translation>
     </message>
     <message>
         <source>a hole&apos;s profile names no face</source>
@@ -34220,12 +35236,24 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een knock-out neemt een diameter, tabs, een tabbreedte en een sleuf</translation>
     </message>
     <message>
+        <source>a knot at one of its ends repeats more often than its degree plus one</source>
+        <translation>een knoop aan een van de uiteinden wordt vaker herhaald dan de graad plus één</translation>
+    </message>
+    <message>
+        <source>a knot inside it repeats more often than its degree</source>
+        <translation>een knoop erbinnen wordt vaker herhaald dan de graad</translation>
+    </message>
+    <message>
         <source>a knot multiplicity is out of range</source>
         <translation>een knoopmultipliciteit valt buiten het bereik</translation>
     </message>
     <message>
         <source>a knot that did not go in</source>
         <translation>Een knoop die er niet in ging</translation>
+    </message>
+    <message>
+        <source>a knurl over the whole face has no offset</source>
+        <translation>een kartel over het hele vlak heeft geen offset</translation>
     </message>
     <message>
         <source>a label&apos;s place is two numbers of millimetres</source>
@@ -34372,6 +35400,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Het id van een licht is tekst, kreeg %1</translation>
     </message>
     <message>
+        <source>a line a hole is measured from did not project</source>
+        <translation>een lijn waarvan een gat wordt gemeten is niet geprojecteerd</translation>
+    </message>
+    <message>
         <source>a line curve of a version MitCad does not read</source>
         <translation>Een lijncurve van een versie MitCad leest niet</translation>
     </message>
@@ -34390,6 +35422,14 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a line does not start at its anchor</source>
         <translation>Een lijn begint niet bij het anker</translation>
+    </message>
+    <message>
+        <source>a line drawn in the view is a reference of an angle or a linear dimension only</source>
+        <translation>een in de weergave getekende lijn is alleen een referentie van een hoek of een lineaire maat</translation>
+    </message>
+    <message>
+        <source>a line drawn in the view is picked whole or by its start or its end</source>
+        <translation>een in de weergave getekende lijn wordt geheel gekozen of via het begin of het einde ervan</translation>
     </message>
     <message>
         <source>a line drawn in the view or an edge extension&apos;s line is a reference of an angle dimension only</source>
@@ -34542,6 +35582,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a line&apos;s style names a body, an edge of one, or an occurrence</source>
         <translation>De stijl van een lijn geeft de naam aan een volume, een rand of een instantie</translation>
+    </message>
+    <message>
+        <source>a line&apos;s width is %1 to %2 mm</source>
+        <translation>de dikte van een lijn is %1 tot %2 mm</translation>
     </message>
     <message>
         <source>a line, a circle or an arc</source>
@@ -35158,6 +36202,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a midpoint of a line, an arc or an open reference curve</source>
         <translation>Een middelpunt van een lijn, een boog of een open referentiecurve</translation>
+    </message>
+    <message>
+        <source>a minimum distance</source>
+        <translation>een minimumafstand</translation>
     </message>
     <message>
         <source>a minimum distance is measured between bodies, faces, edges, vertices and components, not datums</source>
@@ -35868,18 +36916,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een partiële periodieke spline heeft een begrensde kernel representatie nodig</translation>
     </message>
     <message>
-        <source>a parting-line draft about its parting face (the same where the face is planar and square to the pull direction)</source>
-        <translation>Een scheidingslijntekening over het scheidingsvlak (hetzelfde als wanneer het vlak vlak en haaks op de trekrichting is)</translation>
-    </message>
-    <message>
-        <source>a parting-line draft with a parting tool of %1 faces: MitCad&apos;s draft turns faces about one plane (parting-line drafts are not modelled)</source>
-        <translation>Een schets van een scheidingslijn met een schetsgereedschap van %1 vlakken: de schets van MitCad draait vlakken om één vlak (scheidingslijnschetsen worden niet gemodelleerd)</translation>
-    </message>
-    <message>
-        <source>a parting-line draft: its parting face was not found</source>
-        <translation>Een schets van een scheidingslijn: het scheidingsvlak werd niet gevonden</translation>
-    </message>
-    <message>
         <source>a parts list has no tags or origin</source>
         <translation>Een onderdelenlijst heeft geen tags of oorsprong</translation>
     </message>
@@ -36160,12 +37196,20 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>De profielen van een perforatiecontour vereisen een schets</translation>
     </message>
     <message>
+        <source>a pick asked of is answered alone: no list and no tangent side</source>
+        <translation>een keuze waar naar &quot;of&quot; is gevraagd wordt apart beantwoord: geen lijst en geen raakzijde</translation>
+    </message>
+    <message>
         <source>a pick is a body with an optional face, edge or vertex, or a datum</source>
         <translation>Een pick is een volume met een optioneel vlak, rand of hoekpunt, of een datum</translation>
     </message>
     <message>
         <source>a pick is a body&apos;s edge or face</source>
         <translation>Een pick is een lichaamsrand of vlak</translation>
+    </message>
+    <message>
+        <source>a pick is answered on its view: the view is needed</source>
+        <translation>een keuze wordt beantwoord in haar weergave: de weergave is nodig</translation>
     </message>
     <message>
         <source>a pick is not there: %1</source>
@@ -36380,6 +37424,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een plaatsing op een vlak wordt gemeten vanaf twee randen (of vanaf de oorsprongsassen in een oorsprongsvlak)</translation>
     </message>
     <message>
+        <source>a placement sketch is a hole&apos;s: placement_sketch goes with a hole only</source>
+        <translation>een plaatsingsschets hoort bij een gat: placement_sketch past alleen bij een gat</translation>
+    </message>
+    <message>
         <source>a placement takes one of an axis, a point and a face</source>
         <translation>Een plaatsing neemt één van een as, een punt en een vlak</translation>
     </message>
@@ -36538,6 +37586,18 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a point alone measures nothing: pick a second edge, circle or point</source>
         <translation>Een punt alleen meet niets: kies een tweede rand, cirkel of punt</translation>
+    </message>
+    <message>
+        <source>a point along a center line is picked by the line alone: a round face&apos;s axis, a center mark&apos;s line or a centerline</source>
+        <translation>een punt langs een middellijn wordt alleen via de lijn gekozen: de as van een rond vlak, de lijn van een middenmarkering of een middellijn</translation>
+    </message>
+    <message>
+        <source>a point along a center line is what a line drawn in the view refers to, not a pick of an annotation</source>
+        <translation>een punt langs een middellijn is waar een in de weergave getekende lijn naar verwijst, geen keuze van een annotatie</translation>
+    </message>
+    <message>
+        <source>a point along a center line needs its distance along it</source>
+        <translation>een punt langs een middellijn heeft zijn afstand langs de lijn nodig</translation>
     </message>
     <message>
         <source>a point at a body&apos;s center of mass needs a solid body</source>
@@ -36816,6 +37876,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een punt dat werd weggelaten</translation>
     </message>
     <message>
+        <source>a point to snap is two numbers of millimetres</source>
+        <translation>een punt om aan te klikken bestaat uit twee getallen in millimeters</translation>
+    </message>
+    <message>
         <source>a point turns back on itself</source>
         <translation>een punt keert op zichzelf terug</translation>
     </message>
@@ -36986,6 +38050,18 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a position or vector</source>
         <translation>Een positie of vector</translation>
+    </message>
+    <message>
+        <source>a preset needs a name</source>
+        <translation>een voorinstelling heeft een naam nodig</translation>
+    </message>
+    <message>
+        <source>a preset&apos;s name cannot hold line breaks or tabs</source>
+        <translation>de naam van een voorinstelling mag geen regeleinden of tabs bevatten</translation>
+    </message>
+    <message>
+        <source>a preset&apos;s name is at most %1 characters</source>
+        <translation>de naam van een voorinstelling bestaat uit maximaal %1 tekens</translation>
     </message>
     <message>
         <source>a press brake lofted flange is made of flat facets and lies flat exactly: the triangulated development is for a die formed one</source>
@@ -37256,6 +38332,14 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een eigenschapsformulier heeft een naam nodig</translation>
     </message>
     <message>
+        <source>a property is shown with 0 to %1 decimals, not %2</source>
+        <translation>een eigenschap wordt getoond met 0 tot %1 decimalen, niet %2</translation>
+    </message>
+    <message>
+        <source>a property is shown with 0 to 6 decimals, not %1</source>
+        <translation>een eigenschap wordt getoond met 0 tot 6 decimalen, niet %1</translation>
+    </message>
+    <message>
         <source>a property needs a key</source>
         <translation>Een woning heeft een sleutel nodig</translation>
     </message>
@@ -37496,10 +38580,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een leuning: de rails en balusters komen als eigen elementen in beeld</translation>
     </message>
     <message>
-        <source>a rapid (G0) in %1, which the control does not take</source>
-        <translation>Een snelle (G0) in %1, die de controle niet neemt</translation>
-    </message>
-    <message>
         <source>a rational spline with a weight not above 0</source>
         <translation>Een rationale spline met een gewicht niet hoger dan 0</translation>
     </message>
@@ -37514,6 +38594,18 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a record starts with %1</source>
         <translation>Een record begint met %1</translation>
+    </message>
+    <message>
+        <source>a rectangle has a width and a height: its two corners lie on one side</source>
+        <translation>een rechthoek heeft een breedte en een hoogte: zijn twee hoeken liggen op één zijde</translation>
+    </message>
+    <message>
+        <source>a rectangle takes its two opposite corners on the sheet, `points`</source>
+        <translation>een rechthoek neemt zijn twee tegenoverliggende hoeken op het blad, `points`</translation>
+    </message>
+    <message>
+        <source>a rectangle takes its two opposite corners, `points`, and its pen only</source>
+        <translation>een rechthoek neemt alleen zijn twee tegenoverliggende hoeken, `points`, en zijn pen</translation>
     </message>
     <message>
         <source>a rectangular pattern has no angle or center</source>
@@ -37616,6 +38708,14 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een regio heeft geen picks: kies een gebied van het volume voor het, of verwijder het</translation>
     </message>
     <message>
+        <source>a region has no picks: pick faces or a sketch profile for it, or remove it</source>
+        <translation>een gebied heeft geen selecties: kies er vlakken of een schetsprofiel voor, of verwijder het</translation>
+    </message>
+    <message>
+        <source>a region is picked both as a profile and as a keep-out profile</source>
+        <translation>een gebied is zowel als profiel als als uitsluitingsprofiel gekozen</translation>
+    </message>
+    <message>
         <source>a region is split into %1 after a change in %2; select the profiles again</source>
         <translation>Een regio wordt gesplitst in %1 na een verandering in %2; selecteer de profielen opnieuw</translation>
     </message>
@@ -37646,6 +38746,14 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a region: a lasso needs at least 3 points</source>
         <translation>Een regio: een lasso heeft minimaal 3 punten nodig</translation>
+    </message>
+    <message>
+        <source>a region: a profile must be of a sketch of the body&apos;s own component</source>
+        <translation>een gebied: een profiel moet van een schets van de eigen component van het volume zijn</translation>
+    </message>
+    <message>
+        <source>a region: a sketch profile it marks is no longer in its sketch</source>
+        <translation>een gebied: een schetsprofiel dat het markeert, zit niet meer in zijn schets</translation>
     </message>
     <message>
         <source>a region: an angle growth&apos;s angle must be more than 0 and at most 180 degrees</source>
@@ -37760,6 +38868,18 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een revisie wordt genoemd met een letter</translation>
     </message>
     <message>
+        <source>a revision table has four columns: the revision&apos;s letter, its description, its date and who made it</source>
+        <translation>een revisietabel heeft vier kolommen: de letter van de revisie, de beschrijving, de datum en wie ze maakte</translation>
+    </message>
+    <message>
+        <source>a revision table shows 1 to 50 rows</source>
+        <translation>een revisietabel toont 1 tot 50 rijen</translation>
+    </message>
+    <message>
+        <source>a revision table&apos;s column is more than 0 and at most 2000 mm wide</source>
+        <translation>de kolom van een revisietabel is breder dan 0 en hoogstens 2000 mm breed</translation>
+    </message>
+    <message>
         <source>a revolution %1 is not translated yet</source>
         <translation>Een revolutie %1 is nog niet vertaald</translation>
     </message>
@@ -37782,10 +38902,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a revolution of a body face has no surface or curves</source>
         <translation>Een omwenteling van een lichaamsvlak heeft geen oppervlak of rondingen</translation>
-    </message>
-    <message>
-        <source>a revolution of a body face takes no sketch profiles</source>
-        <translation>Een revolutie van een lichaamsvlak neemt geen schetsprofielen</translation>
     </message>
     <message>
         <source>a revolution of a body face turns by angles (one side, full, symmetric or two sides)</source>
@@ -38076,6 +39192,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Het profiel van een frezen bit getekend in een schets heeft een lijn nodig</translation>
     </message>
     <message>
+        <source>a row is too low for its text and padding: it takes %1 mm at least</source>
+        <translation>een rij is te laag voor zijn tekst en opvulling: hij heeft minstens %1 mm nodig</translation>
+    </message>
+    <message>
         <source>a row of the bend table has a negative inside radius</source>
         <translation>Een rij van de buigtabel heeft een negatieve binnenradius</translation>
     </message>
@@ -38154,14 +39274,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a scale factor was not decoded</source>
         <translation>Een schaalfactor werd niet gedecodeerd</translation>
-    </message>
-    <message>
-        <source>a scale is &quot;1:2&quot;, &quot;2:1&quot;, a positive number, &quot;parent&quot; or &quot;fit&quot;, not %1</source>
-        <translation>Een schaal is &quot;1:2&quot;, &quot;2:1&quot;, een positief getal, &quot;parent&quot; of &quot;fit&quot;, niet %1</translation>
-    </message>
-    <message>
-        <source>a scale is &quot;fit&quot;, &quot;1:2&quot;, &quot;2:1&quot; or a positive number, not %1</source>
-        <translation>Een schaal is &quot;fit&quot;, &quot;1:2&quot;, &quot;2:1&quot; of een positief getal, niet %1</translation>
     </message>
     <message>
         <source>a scale takes either factor or factors</source>
@@ -38436,6 +39548,30 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een set die niet op een zijde staat heeft zijn spanwijdte (lengte) nodig</translation>
     </message>
     <message>
+        <source>a shaft goes into a hole: click the hole&apos;s round face or its rim</source>
+        <translation>een schacht gaat in een gat: klik op het ronde vlak van het gat of op de rand ervan</translation>
+    </message>
+    <message>
+        <source>a shaft goes into a hole: click the hole&apos;s round face or its rim; the pick is neither</source>
+        <translation>een schacht gaat in een gat: klik op het ronde vlak van het gat of op de rand ervan; de selectie is geen van beide</translation>
+    </message>
+    <message>
+        <source>a shaft held by its shaft frame goes in tip first: Flip is for a round face picked</source>
+        <translation>een schacht die door zijn schachtframe wordt vastgehouden, gaat met de punt voorop naar binnen: Omdraaien is voor een gekozen rond vlak</translation>
+    </message>
+    <message>
+        <source>a shaft is mounted by its round face: click the round face of the component</source>
+        <translation>een schacht wordt gemonteerd via zijn ronde vlak: klik op het ronde vlak van de component</translation>
+    </message>
+    <message>
+        <source>a shaft is mounted by its round face; the face picked is not round</source>
+        <translation>een schacht wordt gemonteerd via zijn ronde vlak; het gekozen vlak is niet rond</translation>
+    </message>
+    <message>
+        <source>a shaft mount is changed by its shaft, hole, depth, joint, angle, flip and clearance: %1</source>
+        <translation>een schachtmontage wordt gewijzigd via de schacht, het gat, de diepte, de verbinding, de hoek, omdraaien en de speling: %1</translation>
+    </message>
+    <message>
         <source>a shape without a box</source>
         <translation>Een vorm zonder een doos</translation>
     </message>
@@ -38470,6 +39606,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a sheet cut on a lofted flange&apos;s sheet cuts its transition, which stays fixed: cuts in its flanges are not taken yet</source>
         <translation>Een plaat die op de plaat van een opgeheven flens wordt gesneden, snijdt zijn overgang, die vast blijft: snijwonden in zijn flenzen worden nog niet gemaakt</translation>
+    </message>
+    <message>
+        <source>a sheet cut on a lofted flange&apos;s sheet cuts one face: a second face is not taken</source>
+        <translation>een plaatuitsnede op de plaat van een overgangsflens snijdt één vlak: een tweede vlak wordt niet geaccepteerd</translation>
     </message>
     <message>
         <source>a sheet cut on a lofted flange&apos;s sheet opens no bends: its profiles lie on a flat facet</source>
@@ -38613,11 +39753,11 @@ Licentietekst: https://spdx.org/licenses/%2.html
     </message>
     <message>
         <source>a shot is named %1 already</source>
-        <translation>Een shot is al genoemd %1</translation>
+        <translation>er is al een opname met de naam %1</translation>
     </message>
     <message>
         <source>a shot&apos;s id is text, got %1</source>
-        <translation>Een shot&apos;s id is tekst, kreeg %1</translation>
+        <translation>de id van een opname is tekst, %1 ontvangen</translation>
     </message>
     <message>
         <source>a side is not a line</source>
@@ -38700,6 +39840,14 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een schetscurve van het %1 profiel is niet beschikbaar</translation>
     </message>
     <message>
+        <source>a sketch curve or a feature&apos;s curve of a network meets a face with its continuity: pick the face it meets</source>
+        <translation>een schetskromme of de kromme van een bewerking van een netwerk sluit met haar continuïteit aan op een vlak: kies het vlak waarop ze aansluit</translation>
+    </message>
+    <message>
+        <source>a sketch does not follow its own geometry: pick an earlier sketch</source>
+        <translation>een schets volgt zijn eigen geometrie niet: kies een eerdere schets</translation>
+    </message>
+    <message>
         <source>a sketch does not project its own geometry; pick curves and points of another sketch</source>
         <translation>Een schets projecteert niet zijn eigen geometrie; kies curven en punten van een andere schets</translation>
     </message>
@@ -38722,6 +39870,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a sketch has &quot;shapes&quot; (older files) or &quot;entities&quot;, not both</source>
         <translation>Een schets heeft &quot;vormen&quot; (oudere bestanden) of &quot;entiteiten&quot;, niet beide</translation>
+    </message>
+    <message>
+        <source>a sketch later in the timeline cannot be followed: edit the earlier sketch, or move one of the two in the timeline where what they use allows it</source>
+        <translation>een schets later in de tijdlijn kan niet worden gevolgd: bewerk de eerdere schets, of verplaats een van beide in de tijdlijn waar wat ze gebruiken dat toelaat</translation>
     </message>
     <message>
         <source>a sketch of another component</source>
@@ -39008,6 +40160,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een spline van graad %1, %2 polen en %3 knopen</translation>
     </message>
     <message>
+        <source>a spline of the sketch cannot be built by the geometry kernel, so it is not shown and bounds no profile: %1</source>
+        <translation>een spline van de schets kan niet door de geometriekernel worden opgebouwd, dus wordt hij niet getoond en begrenst hij geen profiel: %1</translation>
+    </message>
+    <message>
         <source>a spline out of the sketch&apos;s plane</source>
         <translation>Een spline uit het schetsvlak</translation>
     </message>
@@ -39028,8 +40184,16 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een spline die niet eindig is</translation>
     </message>
     <message>
+        <source>a spline whose fit points all lie at one place</source>
+        <translation>een spline waarvan de paspunten allemaal op één plaats liggen</translation>
+    </message>
+    <message>
         <source>a spline whose knots and points do not agree</source>
         <translation>Een spline waarvan de knooppunten en punten niet overeenkomen</translation>
+    </message>
+    <message>
+        <source>a spline whose knots decrease</source>
+        <translation>een spline waarvan de knopen afnemen</translation>
     </message>
     <message>
         <source>a spline whose knots run backwards</source>
@@ -39040,8 +40204,24 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een spline met %1 eindpunten</translation>
     </message>
     <message>
+        <source>a spline with a weight that is not positive</source>
+        <translation>een spline met een gewicht dat niet positief is</translation>
+    </message>
+    <message>
+        <source>a spline without a parameter range</source>
+        <translation>een spline zonder parameterbereik</translation>
+    </message>
+    <message>
+        <source>a spline without a valid control polygon</source>
+        <translation>een spline zonder geldige controlepolygoon</translation>
+    </message>
+    <message>
         <source>a spline without a valid control polygon or fit points</source>
         <translation>Een spline zonder een geldige controlepolygoon of fitpunten</translation>
+    </message>
+    <message>
+        <source>a spline without length</source>
+        <translation>een spline zonder lengte</translation>
     </message>
     <message>
         <source>a spline&apos;s end tangent leaves the sketch plane</source>
@@ -39130,10 +40310,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a step of the drive made nothing</source>
         <translation>Een stap van de drive maakte niets</translation>
-    </message>
-    <message>
-        <source>a stored body: %1</source>
-        <translation>een opgeslagen volume: %1</translation>
     </message>
     <message>
         <source>a stored body: no body record names it</source>
@@ -39576,6 +40752,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>De plaats van een tafel is een punt</translation>
     </message>
     <message>
+        <source>a table&apos;s row height is a length on the sheet up to %1 mm</source>
+        <translation>de rijhoogte van een tabel is een lengte op het blad tot %1 mm</translation>
+    </message>
+    <message>
         <source>a tangency at a point of each arc or circle and at an end of each open spline</source>
         <translation>Een tangens op een punt van elke boog of cirkel en aan het eind van elke open spline</translation>
     </message>
@@ -39658,10 +40838,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a tangent plane turned from a reference plane on the side of a point, which MitCad&apos;s tangent plane does not take</source>
         <translation>Een raakvlak gedraaid van een referentievlak aan de zijde van een punt, dat het raakvlak van MitCad niet neemt</translation>
-    </message>
-    <message>
-        <source>a tangent row takes planar, cylindrical and spherical faces, not a %1</source>
-        <translation>Een raaklijn neemt vlakke, cilindrische en sferische vlakken aan, niet een %1</translation>
     </message>
     <message>
         <source>a tape mark (%), which ends the program there</source>
@@ -40044,6 +41220,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Er is geen schroefdraad gevonden</translation>
     </message>
     <message>
+        <source>a threaded face was not found: no state stored in the file holds it, and no face built here is the one its name gives</source>
+        <translation>een schroefdraadvlak is niet gevonden: geen in het bestand opgeslagen toestand bevat het, en geen hier opgebouwd vlak is het vlak dat zijn naam aangeeft</translation>
+    </message>
+    <message>
         <source>a threaded face: %1</source>
         <translation>Een schroefdraad vlak: %1</translation>
     </message>
@@ -40100,10 +41280,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een gereedschapslichaam werd niet gevonden</translation>
     </message>
     <message>
-        <source>a tool change in %1</source>
-        <translation>Een gereedschapswissel in %1</translation>
-    </message>
-    <message>
         <source>a tool mesh is picked more than once</source>
         <translation>Een gereedschapsnetwerk wordt meer dan één keer gekozen</translation>
     </message>
@@ -40150,6 +41326,14 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>a torus&apos;s section angles are the wrong way round</source>
         <translation>De doorsnedehoeken van een torus zijn verkeerd.</translation>
+    </message>
+    <message>
+        <source>a total area</source>
+        <translation>een totale oppervlakte</translation>
+    </message>
+    <message>
+        <source>a total length</source>
+        <translation>een totale lengte</translation>
     </message>
     <message>
         <source>a total volume of %1, got %2</source>
@@ -40420,6 +41604,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een te kopiëren weergave bevindt zich niet op dit werkblad</translation>
     </message>
     <message>
+        <source>a view with Inherit Break on takes its breaks across this direction from its parent, not breaks of its own</source>
+        <translation>een weergave met Onderbreking overnemen aan neemt haar onderbrekingen in deze richting over van de bovenliggende weergave, geen eigen onderbrekingen</translation>
+    </message>
+    <message>
         <source>a view&apos;s direction and its up direction must not be parallel</source>
         <translation>De richting van een weergave en de opwaartse richting mogen niet parallel zijn</translation>
     </message>
@@ -40648,6 +41836,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>a2 en b2 zijn voor de middelste rijen</translation>
     </message>
     <message>
+        <source>about %1 million triangles</source>
+        <translation>ongeveer %1 miljoen driehoeken</translation>
+    </message>
+    <message>
         <source>about a curve that is not a line</source>
         <translation>Over een kromme die geen lijn is</translation>
     </message>
@@ -40766,10 +41958,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>against[%1] is the moving body itself</source>
         <translation>Tegen[%1] is het bewegende volume zelf</translation>
-    </message>
-    <message>
-        <source>air blast</source>
-        <translation>Lucht ontploffing</translation>
     </message>
     <message>
         <source>airsoft balls</source>
@@ -41016,16 +42204,16 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een vleugel is één open spline vanaf de achterkant rond de voorkant: laat gesloten, of lees het bestand met airfoil false</translation>
     </message>
     <message>
-        <source>an align row does not take a %1</source>
-        <translation>Een align rij neemt geen %1</translation>
-    </message>
-    <message>
         <source>an aligned body was not found</source>
         <translation>Een uitgelijnd volume werd niet gevonden</translation>
     </message>
     <message>
         <source>an alignment along a direction takes a line</source>
         <translation>Een uitlijning langs een richting neemt een lijn</translation>
+    </message>
+    <message>
+        <source>an alignment keeps a control polygon segment along the sketch&apos;s normal</source>
+        <translation>een uitlijning houdt een segment van de controlepolygoon langs de normaal van de schets</translation>
     </message>
     <message>
         <source>an alignment keeps a line along the sketch&apos;s normal</source>
@@ -41106,10 +42294,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>an angle of zero between its sides is not mapped</source>
         <translation>een hoek van nul tussen zijn zijden wordt niet toegewezen</translation>
-    </message>
-    <message>
-        <source>an angle row takes planes and axes, not a %1</source>
-        <translation>Een hoek rij neemt vlakken en assen, niet een %1</translation>
     </message>
     <message>
         <source>an angle strictly between nothing and a half turn</source>
@@ -41292,14 +42476,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een boog of een cirkel</translation>
     </message>
     <message>
-        <source>an arc or circle</source>
-        <translation>Een boog of cirkel</translation>
-    </message>
-    <message>
-        <source>an arc or circle with a free normal</source>
-        <translation>Een boog of cirkel met een vrije normaal</translation>
-    </message>
-    <message>
         <source>an arc takes its center, start and end on the sheet, `points`</source>
         <translation>Een boog neemt zijn middelpunt, begin en eind op het vel, `points`</translation>
     </message>
@@ -41474,10 +42650,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>an axis</source>
         <translation>Een as</translation>
-    </message>
-    <message>
-        <source>an axis insert&apos;s b is a cylindrical face or a circle, not a %1</source>
-        <translation>De b van een as-inzetstuk is een cilindrisch vlak of een cirkel, niet een %1</translation>
     </message>
     <message>
         <source>an axis is one line of a sketch, not %1</source>
@@ -41996,10 +43168,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een ellips ligt niet in het schetsvlak (zijn normale is niet die van het vlak)</translation>
     </message>
     <message>
-        <source>an ellipse is tangent only to a circle or an arc</source>
-        <translation>Een ellips raakt alleen een cirkel of een boog</translation>
-    </message>
-    <message>
         <source>an ellipse needs a centre and a major point that are two points</source>
         <translation>Een ellips heeft een middelpunt en een hoofdpunt nodig die twee punten zijn</translation>
     </message>
@@ -42070,6 +43238,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>an elliptical arc needs two ends apart from its centre and major point</source>
         <translation>Een elliptische boog heeft twee uiteinden nodig die van het middelpunt en hoofdpunt verwijderd zijn</translation>
+    </message>
+    <message>
+        <source>an elliptical arc too short to keep</source>
+        <translation>een ellipsboog die te kort is om te bewaren</translation>
     </message>
     <message>
         <source>an elliptical arc with %1 end points</source>
@@ -42242,10 +43414,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>an equal spacing needs at least three anchors</source>
         <translation>Een gelijke afstand vereist minstens drie ankers</translation>
-    </message>
-    <message>
-        <source>an equation curve</source>
-        <translation>Een vergelijkingscurve</translation>
     </message>
     <message>
         <source>an equation curve crosses itself</source>
@@ -42512,6 +43680,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een inline verbinding neemt een plaat</translation>
     </message>
     <message>
+        <source>an inner curve of a network has no continuity: the surface runs through it on both sides; only the first and the last curve of each way meet a face</source>
+        <translation>een binnenste kromme van een netwerk heeft geen continuïteit: het oppervlak loopt aan beide zijden erdoorheen; alleen de eerste en de laatste kromme van elke richting sluiten aan op een vlak</translation>
+    </message>
+    <message>
         <source>an inner knot of a spline radius lies between 0 and 1 and is repeated at most %1 times</source>
         <translation>Een binnenste knooppunt van een spline radius ligt tussen 0 en 1 en wordt maximaal %1 keer herhaald</translation>
     </message>
@@ -42522,14 +43694,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>an insert of %1 scales or mirrors it: its contents are copied in place, not an occurrence</source>
         <translation>Een insert van %1 schaalt of spiegelt het: de inhoud wordt op zijn plaats gekopieerd, niet een voorkomen</translation>
-    </message>
-    <message>
-        <source>an insert&apos;s a is a circle (a circular edge or a sketch circle), not a %1</source>
-        <translation>De a van een insert is een cirkel (een ronde rand of een schetscirkel), niet een %1</translation>
-    </message>
-    <message>
-        <source>an insert&apos;s b is a circle, not a %1 (insert_axis takes a hole&apos;s face)</source>
-        <translation>Een insert&apos;s b is een cirkel, niet een %1 (insert_axis neemt het vlak van een gat)</translation>
     </message>
     <message>
         <source>an inset of %1 mm leaves nothing of the %2 x %3 mm section</source>
@@ -43028,6 +44192,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>Een overhang van %1 graden, steiler dan %2 graden, wanneer gedrukt met de as verticaal: een flankhoek van maximaal 45 graden</translation>
     </message>
     <message>
+        <source>an own preset needs a &quot;name&quot;</source>
+        <translation>een eigen voorinstelling heeft een &quot;name&quot; nodig</translation>
+    </message>
+    <message>
         <source>an unclamped B-spline: its ends may not meet the curves beside it</source>
         <translation>Een niet-geklemde B-spline: de uiteinden mogen de krommen ernaast niet raken</translation>
     </message>
@@ -43232,24 +44400,360 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>een ander van dezelfde soort heeft dezelfde maat: hun randen zijn niet te onderscheiden</translation>
     </message>
     <message>
-        <source>%1 is not mounted by Mount Component: there is no mount to %2</source>
-        <translation>%1 is niet gemonteerd met Component monteren: er is geen montage (%2)</translation>
+        <source>A point: the corner&apos;s chamfer (%1) does not fit on its lines.</source>
+        <translation>Een punt: de afschuining van de hoek (%1) past niet op zijn lijnen.</translation>
+    </message>
+    <message>
+        <source>A point: the corner&apos;s chamfer must be more than zero.</source>
+        <translation>Een punt: de afschuining van de hoek moet groter zijn dan nul.</translation>
+    </message>
+    <message>
+        <source>A point: the corner&apos;s radius (%1) does not fit on its lines.</source>
+        <translation>Een punt: de straal van de hoek (%1) past niet op zijn lijnen.</translation>
+    </message>
+    <message>
+        <source>A point: the corner&apos;s radius must be more than zero.</source>
+        <translation>Een punt: de straal van de hoek moet groter zijn dan nul.</translation>
     </message>
     <message>
         <source>Dissolve the mount of %1</source>
         <translation>Montage van %1 opheffen</translation>
     </message>
     <message>
+        <source>Point %1: the corner&apos;s chamfer (%2) does not fit on its lines.</source>
+        <translation>Punt %1: de afschuining van de hoek (%2) past niet op zijn lijnen.</translation>
+    </message>
+    <message>
+        <source>Point %1: the corner&apos;s chamfer must be more than zero.</source>
+        <translation>Punt %1: de afschuining van de hoek moet groter zijn dan nul.</translation>
+    </message>
+    <message>
+        <source>Point %1: the corner&apos;s radius (%2) does not fit on its lines.</source>
+        <translation>Punt %1: de straal van de hoek (%2) past niet op zijn lijnen.</translation>
+    </message>
+    <message>
+        <source>Point %1: the corner&apos;s radius must be more than zero.</source>
+        <translation>Punt %1: de straal van de hoek moet groter zijn dan nul.</translation>
+    </message>
+    <message>
         <source>Remove the mount of %1</source>
         <translation>Montage van %1 verwijderen</translation>
+    </message>
+    <message>
+        <source>The code that clamps the B head must be one block of printable characters.</source>
+        <translation>De code die kop B klemt moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that clamps the B head names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die kop B klemt noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that clamps the C axis must be one block of printable characters.</source>
+        <translation>De code die de C-as klemt moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that clamps the C axis names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die de C-as klemt noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that clamps the sub-spindle&apos;s C axis must be one block of printable characters.</source>
+        <translation>De code die de C-as van de subspindel klemt moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that clamps the sub-spindle&apos;s C axis names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die de C-as van de subspindel klemt noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that closes the sub-spindle&apos;s chuck must be one block of printable characters.</source>
+        <translation>De code die de klauwplaat van de subspindel sluit moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that closes the sub-spindle&apos;s chuck names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die de klauwplaat van de subspindel sluit noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that frees the B head must be one block of printable characters.</source>
+        <translation>De code die kop B vrijgeeft moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that frees the B head names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die kop B vrijgeeft noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that frees the C axis must be one block of printable characters.</source>
+        <translation>De code die de C-as vrijgeeft moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that frees the C axis names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die de C-as vrijgeeft noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that frees the sub-spindle&apos;s C axis must be one block of printable characters.</source>
+        <translation>De code die de C-as van de subspindel vrijgeeft moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that frees the sub-spindle&apos;s C axis names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die de C-as van de subspindel vrijgeeft noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that lets the spindles go must be one block of printable characters.</source>
+        <translation>De code die de spindels loslaat moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that lets the spindles go names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die de spindels loslaat noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that opens the main chuck must be one block of printable characters.</source>
+        <translation>De code die de hoofdklauwplaat opent moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that opens the main chuck names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die de hoofdklauwplaat opent noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that opens the sub-spindle&apos;s chuck must be one block of printable characters.</source>
+        <translation>De code die de klauwplaat van de subspindel opent moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that opens the sub-spindle&apos;s chuck names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die de klauwplaat van de subspindel opent noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that starts the live tool in reverse must be one block of printable characters.</source>
+        <translation>De code die het aangedreven gereedschap in tegengestelde richting start moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that starts the live tool in reverse names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die het aangedreven gereedschap in tegengestelde richting start noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that starts the live tool must be one block of printable characters.</source>
+        <translation>De code die het aangedreven gereedschap start moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that starts the live tool names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die het aangedreven gereedschap start noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that starts the sub-spindle in reverse must be one block of printable characters.</source>
+        <translation>De code die de subspindel in tegengestelde richting start moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that starts the sub-spindle in reverse names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die de subspindel in tegengestelde richting start noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that starts the sub-spindle must be one block of printable characters.</source>
+        <translation>De code die de subspindel start moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that starts the sub-spindle names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die de subspindel start noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that stops the live tool must be one block of printable characters.</source>
+        <translation>De code die het aangedreven gereedschap stopt moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that stops the live tool names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die het aangedreven gereedschap stopt noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that stops the sub-spindle must be one block of printable characters.</source>
+        <translation>De code die de subspindel stopt moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that stops the sub-spindle names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die de subspindel stopt noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that switches the C axis off must be one block of printable characters.</source>
+        <translation>De code die de C-as uitschakelt moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that switches the C axis off names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die de C-as uitschakelt noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that switches the C axis on must be one block of printable characters.</source>
+        <translation>De code die de C-as inschakelt moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that switches the C axis on names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die de C-as inschakelt noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that switches the sub-spindle&apos;s C axis off must be one block of printable characters.</source>
+        <translation>De code die de C-as van de subspindel uitschakelt moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that switches the sub-spindle&apos;s C axis off names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die de C-as van de subspindel uitschakelt noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that switches the sub-spindle&apos;s C axis on must be one block of printable characters.</source>
+        <translation>De code die de C-as van de subspindel inschakelt moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that switches the sub-spindle&apos;s C axis on names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die de C-as van de subspindel inschakelt noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The code that synchronises the spindles must be one block of printable characters.</source>
+        <translation>De code die de spindels synchroniseert moet één blok afdrukbare tekens zijn.</translation>
+    </message>
+    <message>
+        <source>The code that synchronises the spindles names something MitCad does not fill in: only %1 in the live spindle&apos;s codes.</source>
+        <translation>De code die de spindels synchroniseert noemt iets wat MitCad niet invult: alleen %1 in de codes van de aangedreven spindel.</translation>
+    </message>
+    <message>
+        <source>The pattern&apos;s first count must be at least 1.</source>
+        <translation>Het eerste aantal van het patroon moet minstens 1 zijn.</translation>
+    </message>
+    <message>
+        <source>The pattern&apos;s first count must be at most %1.</source>
+        <translation>Het eerste aantal van het patroon mag hoogstens %1 zijn.</translation>
+    </message>
+    <message>
+        <source>The pattern&apos;s first direction must not be zero.</source>
+        <translation>De eerste richting van het patroon mag niet nul zijn.</translation>
+    </message>
+    <message>
+        <source>The pattern&apos;s first spacing must be at most 100 m.</source>
+        <translation>De eerste tussenruimte van het patroon mag hoogstens 100 m zijn.</translation>
+    </message>
+    <message>
+        <source>The pattern&apos;s first spacing must be more than zero.</source>
+        <translation>De eerste tussenruimte van het patroon moet groter zijn dan nul.</translation>
+    </message>
+    <message>
+        <source>The pattern&apos;s second count must be at least 1.</source>
+        <translation>Het tweede aantal van het patroon moet minstens 1 zijn.</translation>
+    </message>
+    <message>
+        <source>The pattern&apos;s second count must be at most %1.</source>
+        <translation>Het tweede aantal van het patroon mag hoogstens %1 zijn.</translation>
+    </message>
+    <message>
+        <source>The pattern&apos;s second direction must not be zero.</source>
+        <translation>De tweede richting van het patroon mag niet nul zijn.</translation>
+    </message>
+    <message>
+        <source>The pattern&apos;s second spacing must be at most 100 m.</source>
+        <translation>De tweede tussenruimte van het patroon mag hoogstens 100 m zijn.</translation>
+    </message>
+    <message>
+        <source>The pattern&apos;s second spacing must be more than zero.</source>
+        <translation>De tweede tussenruimte van het patroon moet groter zijn dan nul.</translation>
+    </message>
+    <message>
+        <source>The router bit&apos;s cutting length must be above zero.</source>
+        <translation>De snijlengte van de routerbit moet groter zijn dan nul.</translation>
+    </message>
+    <message>
+        <source>The router bit&apos;s diameter must be above zero.</source>
+        <translation>De diameter van de routerbit moet groter zijn dan nul.</translation>
+    </message>
+    <message>
+        <source>The router bit&apos;s radius must be above zero.</source>
+        <translation>De straal van de routerbit moet groter zijn dan nul.</translation>
+    </message>
+    <message>
+        <source>This post has no command for a clockwise spindle.</source>
+        <translation>Deze postprocessor heeft geen commando voor een rechtsom draaiende spindel.</translation>
+    </message>
+    <message>
+        <source>This post has no command for a counter-clockwise spindle.</source>
+        <translation>Deze postprocessor heeft geen commando voor een linksom draaiende spindel.</translation>
+    </message>
+    <message>
+        <source>This post has no command for air blast.</source>
+        <translation>Deze postprocessor heeft geen commando voor luchtstraal.</translation>
+    </message>
+    <message>
+        <source>This post has no command for flood coolant.</source>
+        <translation>Deze postprocessor heeft geen commando voor overvloedige koeling.</translation>
+    </message>
+    <message>
+        <source>This post has no command for mist coolant.</source>
+        <translation>Deze postprocessor heeft geen commando voor nevelkoeling.</translation>
     </message>
     <message>
         <source>a %1 frame has no height (a grid&apos;s, a foot&apos;s or a shaft&apos;s)</source>
         <translation>een %1-frame heeft geen hoogte (die heeft alleen een raster, een voet of een as)</translation>
     </message>
     <message>
+        <source>a Tangent constraint at an end of the path ties it to other geometry: make that end Tangent or delete the constraint, then convert</source>
+        <translation>een Rakend-relatie aan een uiteinde van het pad koppelt het aan andere geometrie: maak dat uiteinde Rakend of verwijder de relatie, converteer dan</translation>
+    </message>
+    <message>
+        <source>a constraint ties the path to other geometry: delete it first, then convert</source>
+        <translation>een relatie koppelt het pad aan andere geometrie: verwijder die eerst, converteer dan</translation>
+    </message>
+    <message>
+        <source>a construction plane, axis or point it uses is in another component, linked there so it follows that datum and its component&apos;s placement</source>
+        <translation>een constructievlak, as of punt dat het gebruikt zit in een andere component, daar gekoppeld zodat het die referentie en de plaatsing van zijn component volgt</translation>
+    </message>
+    <message>
+        <source>a draft from a parting line on both sides of it has no other side to choose</source>
+        <translation>een lossing vanaf een scheidingslijn aan beide zijden ervan heeft geen andere zijde om uit te kiezen</translation>
+    </message>
+    <message>
+        <source>a draft from a parting line takes no offset of its pull direction</source>
+        <translation>een lossing vanaf een scheidingslijn accepteert geen offset van de lossingsrichting</translation>
+    </message>
+    <message>
+        <source>a drilling cycle in cylindrical interpolation</source>
+        <translation>een boorcyclus in cilindrische interpolatie</translation>
+    </message>
+    <message>
+        <source>a drilling cycle in polar coordinate interpolation</source>
+        <translation>een boorcyclus in interpolatie van polaire coördinaten</translation>
+    </message>
+    <message>
         <source>a mount frame&apos;s body is not in the component</source>
         <translation>het volume van een frame voor montage zit niet in het component</translation>
+    </message>
+    <message>
+        <source>a rapid (G0) in cylindrical interpolation, which the control does not take</source>
+        <translation>een snelle beweging (G0) in cilindrische interpolatie, die de besturing niet accepteert</translation>
+    </message>
+    <message>
+        <source>a rapid (G0) in polar coordinate interpolation, which the control does not take</source>
+        <translation>een snelle beweging (G0) in interpolatie van polaire coördinaten, die de besturing niet accepteert</translation>
+    </message>
+    <message>
+        <source>a tool change in cylindrical interpolation</source>
+        <translation>een gereedschapswissel in cilindrische interpolatie</translation>
+    </message>
+    <message>
+        <source>a tool change in polar coordinate interpolation</source>
+        <translation>een gereedschapswissel in interpolatie van polaire coördinaten</translation>
+    </message>
+    <message>
+        <source>a tool change in the tilted working plane</source>
+        <translation>een gereedschapswissel in het gekantelde werkvlak</translation>
+    </message>
+    <message>
+        <source>all its knots are the same, so it has no length</source>
+        <translation>al zijn knopen zijn gelijk, dus hij heeft geen lengte</translation>
+    </message>
+    <message>
+        <source>an equation curve: %1</source>
+        <translation>een vergelijkingscurve: %1</translation>
+    </message>
+    <message>
+        <source>an equation curve: its formulas are there more than once</source>
+        <translation>een vergelijkingscurve: de formules ervan komen meer dan eens voor</translation>
+    </message>
+    <message>
+        <source>an equation curve: not a fit point spline</source>
+        <translation>een vergelijkingscurve: geen spline met passpunten</translation>
+    </message>
+    <message>
+        <source>an equation curve: the curve does not exist</source>
+        <translation>een vergelijkingscurve: de curve bestaat niet</translation>
     </message>
     <message>
         <source>another reference</source>
@@ -43450,6 +44954,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>at most %1</source>
         <translation>hoogstens %1</translation>
+    </message>
+    <message>
+        <source>at most %1 own presets are kept</source>
+        <translation>er worden maximaal %1 eigen voorinstellingen bewaard</translation>
     </message>
     <message>
         <source>at most %1 part numbers are given at once</source>
@@ -44760,34 +46268,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>c%1 heeft geen lengte</translation>
     </message>
     <message>
-        <source>c%1 is a %2, not a line or an arc</source>
-        <translation>c%1 is een %2, geen lijn of boog</translation>
-    </message>
-    <message>
-        <source>c%1 is a %2: Sketch Chamfer bevels corners of lines</source>
-        <translation>c%1 is een %2: Schets Afschuinen schuint hoeken van lijnen af</translation>
-    </message>
-    <message>
-        <source>c%1 is a %2: Sketch Fillet rounds corners of lines</source>
-        <translation>c%1 is een %2. Schets afronden rondt hoeken tussen lijnen af</translation>
-    </message>
-    <message>
-        <source>c%1 is a %2: Sketch Fillet rounds corners of lines, circular arcs, elliptical arcs and conics</source>
-        <translation>c%1 is een %2. Schets afronden rondt hoeken tussen lijnen, cirkelbogen, ellipsbogen en kegelsneden af</translation>
-    </message>
-    <message>
-        <source>c%1 is a %2: only a fit point spline has tangent handles</source>
-        <translation>c%1 is een %2: alleen een fit point spline heeft tangent handgrepen</translation>
-    </message>
-    <message>
-        <source>c%1 is a %2: points are inserted into splines only</source>
-        <translation>c%1 is een %2: punten worden alleen in splines ingevoegd</translation>
-    </message>
-    <message>
-        <source>c%1 is a %2: points are removed from splines only</source>
-        <translation>c%1 is een %2: punten worden alleen uit splines verwijderd</translation>
-    </message>
-    <message>
         <source>c%1 is a sketch axis</source>
         <translation>c%1 is een schetsas</translation>
     </message>
@@ -45544,6 +47024,10 @@ Licentietekst: https://spdx.org/licenses/%2.html
         <translation>check_existing is voor URDF export (formaat urdf)</translation>
     </message>
     <message>
+        <source>checking that a curve can be built</source>
+        <translation>controleren of een curve kan worden opgebouwd</translation>
+    </message>
+    <message>
         <source>choose an insertion slot length or an exit face or plane</source>
         <translation>Kies een invoeggroeflengte of een uitgangsvlak of -vlak</translation>
     </message>
@@ -45582,18 +47066,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>circular reference: %1</source>
         <translation>Circulaire referentie: %1</translation>
-    </message>
-    <message>
-        <source>clamps the B head</source>
-        <translation>Klemmen van de B-kop</translation>
-    </message>
-    <message>
-        <source>clamps the C axis</source>
-        <translation>Klemmen van de C-as</translation>
-    </message>
-    <message>
-        <source>clamps the sub-spindle&apos;s C axis</source>
-        <translation>Klemt de C-as van de subspindel vast</translation>
     </message>
     <message>
         <source>class %1 (%2) has the item class id %3</source>
@@ -45646,10 +47118,6 @@ Licentietekst: https://spdx.org/licenses/%2.html
     <message>
         <source>closes every bend its Unfold (%1) opened, as the file&apos;s Refold paired with it</source>
         <translation>Sluit elke bocht die zijn Unfold (%1) geopend heeft, zoals de Refold van het bestand ermee gekoppeld is</translation>
-    </message>
-    <message>
-        <source>closes the sub-spindle&apos;s chuck</source>
-        <translation>Sluit de spindelhouder van de subspindel</translation>
     </message>
     <message>
         <source>closest points on faces</source>
@@ -45876,6 +47344,10 @@ ament_package()
     <message>
         <source>components in it</source>
         <translation>Componenten erin</translation>
+    </message>
+    <message>
+        <source>components in the root</source>
+        <translation>componenten in de root</translation>
     </message>
     <message>
         <source>components nest too deep</source>
@@ -46212,10 +47684,6 @@ ament_package()
     <message>
         <source>continuity analysis</source>
         <translation>De continuïteitsanalyse</translation>
-    </message>
-    <message>
-        <source>continuity is for the curves of a boundary loop; a network runs through its curves</source>
-        <translation>Continuïteit is voor de curven van een grenslus; een netwerk loopt door zijn curven</translation>
     </message>
     <message>
         <source>contour %1 is not laid out again</source>
@@ -46754,10 +48222,6 @@ ament_package()
         <translation>cilindrisch tussen %1 en eindigend op %2</translation>
     </message>
     <message>
-        <source>cylindrical interpolation</source>
-        <translation>Cilindrische interpolatie</translation>
-    </message>
-    <message>
         <source>cylindrical interpolation in polar coordinate interpolation</source>
         <translation>Cilindrische interpolatie in polaire coördinateninterpolatie</translation>
     </message>
@@ -46958,6 +48422,14 @@ ament_package()
         <translation>Ontwerpnaam</translation>
     </message>
     <message>
+        <source>design policy %1</source>
+        <translation>ontwerpbeleid %1</translation>
+    </message>
+    <message>
+        <source>design policy off</source>
+        <translation>ontwerpbeleid uit</translation>
+    </message>
+    <message>
         <source>design streams decoded</source>
         <translation>Ontwerpstromen gedecodeerd</translation>
     </message>
@@ -47008,14 +48480,6 @@ ament_package()
     <message>
         <source>dimension %1 has no value</source>
         <translation>Afmeting %1 heeft geen waarde</translation>
-    </message>
-    <message>
-        <source>dimension %1 is a %2, not a horizontal or vertical distance</source>
-        <translation>Afmeting %1 is een %2, geen horizontale of verticale afstand</translation>
-    </message>
-    <message>
-        <source>dimension %1 is a %2, not a radius or a diameter</source>
-        <translation>Afmeting %1 is een %2, geen straal of diameter</translation>
     </message>
     <message>
         <source>dimension %1 is used more than once or is k0</source>
@@ -47220,6 +48684,10 @@ ament_package()
     <message>
         <source>drawing views</source>
         <translation>Aanzichten van tekeningen</translation>
+    </message>
+    <message>
+        <source>drawing_snap snaps a command or a point, not both</source>
+        <translation>drawing_snap vangt een opdracht of een punt, niet allebei</translation>
     </message>
     <message>
         <source>drawing_snap snaps a drag: the command has no `move`</source>
@@ -48154,10 +49622,6 @@ ament_package()
         <translation>Vergelijking curve %1 behoudt zijn laatste vorm: %2</translation>
     </message>
     <message>
-        <source>equation curve c%1</source>
-        <translation>Vergelijking curve c%1</translation>
-    </message>
-    <message>
         <source>error sending request</source>
         <translation>Fout bij het verzenden van aanvraag</translation>
     </message>
@@ -48838,6 +50302,10 @@ ament_package()
         <translation>Vlakken bewegen omhoog naar een volume, niet door het volume</translation>
     </message>
     <message>
+        <source>faces narrower than a tolerance taken out</source>
+        <translation>vlakken smaller dan een tolerantie verwijderd</translation>
+    </message>
+    <message>
         <source>faces of several bodies</source>
         <translation>Vlakken van verschillende volumes</translation>
     </message>
@@ -49410,10 +50878,6 @@ ament_package()
         <translation>Flexibele voorvallen</translation>
     </message>
     <message>
-        <source>flood coolant</source>
-        <translation>Overstroming koelvloeistof</translation>
-    </message>
-    <message>
         <source>floor flap</source>
         <translation>De vloerklep van de vloer</translation>
     </message>
@@ -49638,32 +51102,12 @@ ament_package()
         <translation>Het resultaat van freecad is de vorm ervoor</translation>
     </message>
     <message>
-        <source>frees the B head</source>
-        <translation>Maakt de B-kop vrij</translation>
-    </message>
-    <message>
-        <source>frees the C axis</source>
-        <translation>Maakt de C-as vrij</translation>
-    </message>
-    <message>
-        <source>frees the sub-spindle&apos;s C axis</source>
-        <translation>Maakt de C-as van de subspindel vrij</translation>
-    </message>
-    <message>
         <source>from and to must be finite steps</source>
         <translation>Van en naar moeten eindige stappen zijn</translation>
     </message>
     <message>
         <source>from and to must be finite times in seconds</source>
         <translation>Van en naar moeten eindige tijden in seconden zijn</translation>
-    </message>
-    <message>
-        <source>from end B</source>
-        <translation>Vanaf eind B</translation>
-    </message>
-    <message>
-        <source>from the middle</source>
-        <translation>Vanuit het midden</translation>
     </message>
     <message>
         <source>front flap</source>
@@ -51934,6 +53378,10 @@ ament_package()
         <translation>Items van het type %1 worden niet gelezen</translation>
     </message>
     <message>
+        <source>its &quot;policy&quot; must be an object of settings</source>
+        <translation>zijn &quot;policy&quot; moet een object met instellingen zijn</translation>
+    </message>
+    <message>
         <source>its %1 are no base64: %2</source>
         <translation>Zijn %1 zijn geen base64: %2</translation>
     </message>
@@ -52028,14 +53476,6 @@ ament_package()
     <message>
         <source>its %1 of %2 does not match FreeCAD&apos;s</source>
         <translation>Zijn %1 van %2 komt niet overeen met FreeCAD&apos;s</translation>
-    </message>
-    <message>
-        <source>its %1 of %2 mm does not reach into the slots (%3 mm between the profiles)</source>
-        <translation>Zijn %1 van %2 mm reikt niet in de sleuven (%3 mm tussen de profielen)</translation>
-    </message>
-    <message>
-        <source>its %1 of %2 mm is more than the %3 mm the slots take</source>
-        <translation>Zijn %1 van %2 mm is meer dan de %3 mm die de sleuven nemen</translation>
     </message>
     <message>
         <source>its %1 openings are in %2</source>
@@ -53278,6 +54718,14 @@ ament_package()
         <translation>De hoogte van %1 mm bedekt niet de %2 mm van de vlakken</translation>
     </message>
     <message>
+        <source>its height of %1 mm does not reach into the slots (%2 mm between the profiles)</source>
+        <translation>de hoogte van %1 mm reikt niet tot in de sleuven (%2 mm tussen de profielen)</translation>
+    </message>
+    <message>
+        <source>its height of %1 mm is more than the %2 mm the slots take</source>
+        <translation>de hoogte van %1 mm is meer dan de %2 mm die de sleuven opnemen</translation>
+    </message>
+    <message>
         <source>its heights %1 to %2 mm lie %3 mm from %4&apos;s (%5 to %6 mm; %7)</source>
         <translation>Zijn hoogtes %1 tot %2 mm liggen %3 mm van %4&apos;s (%5 tot %6 mm; %7)</translation>
     </message>
@@ -53336,6 +54784,10 @@ ament_package()
     <message>
         <source>its knots and multiplicities do not match</source>
         <translation>zijn knopen en multipliciteiten komen niet overeen</translation>
+    </message>
+    <message>
+        <source>its knots are not finite numbers</source>
+        <translation>zijn knopen zijn geen eindige getallen</translation>
     </message>
     <message>
         <source>its knots decrease</source>
@@ -53958,10 +55410,6 @@ ament_package()
         <translation>Zijn profiel ligt in geen van zijn schetsen</translation>
     </message>
     <message>
-        <source>its profile names %1 %2 its sketch no longer has (the sketch was edited after the item was made; the history keeps its result, but no region of the sketch is its profile); %3</source>
-        <translation>%1 %2 de schets heeft deze namen niet meer (de schets werd bewerkt nadat het item was gemaakt; de geschiedenis bewaart het resultaat, maar geen gebied van de schets is zijn profiel); %3</translation>
-    </message>
-    <message>
         <source>its profile sketch did not come in</source>
         <translation>De profielschets kwam niet binnen</translation>
     </message>
@@ -54128,6 +55576,10 @@ ament_package()
     <message>
         <source>its risers slanted, %1</source>
         <translation>Zijn riser schuin, %1</translation>
+    </message>
+    <message>
+        <source>its root&apos;s policy: %1</source>
+        <translation>beleid van zijn root: %1</translation>
     </message>
     <message>
         <source>its rule&apos;s %1 was not decoded</source>
@@ -54806,6 +56258,14 @@ ament_package()
         <translation>De breedte van %1 mm bedekt niet de %2 mm van de vlakken</translation>
     </message>
     <message>
+        <source>its width of %1 mm does not reach into the slots (%2 mm between the profiles)</source>
+        <translation>de breedte van %1 mm reikt niet tot in de sleuven (%2 mm tussen de profielen)</translation>
+    </message>
+    <message>
+        <source>its width of %1 mm is more than the %2 mm the slots take</source>
+        <translation>de breedte van %1 mm is meer dan de %2 mm die de sleuven opnemen</translation>
+    </message>
+    <message>
         <source>its width of type %1 is not known</source>
         <translation>zijn breedte van type %1 is onbekend</translation>
     </message>
@@ -54820,6 +56280,10 @@ ament_package()
     <message>
         <source>joined by no bend (its bend part lists no edge), its regions apart from the sheet: new sheet bodies</source>
         <translation>Verbonden door geen bocht (zijn bochtgedeelte vermeldt geen rand), zijn regio&apos;s afgezien van het vel: nieuwe vellichamen</translation>
+    </message>
+    <message>
+        <source>joined into one spline where their pieces meet: %1</source>
+        <translation>samengevoegd tot één spline waar hun delen samenkomen: %1</translation>
     </message>
     <message>
         <source>joined to a line it overlaps</source>
@@ -55016,10 +56480,6 @@ ament_package()
     <message>
         <source>less than 0.001 mm</source>
         <translation>minder dan 0,001 mm</translation>
-    </message>
-    <message>
-        <source>lets the spindles go</source>
-        <translation>Laat de spindels gaan</translation>
     </message>
     <message>
         <source>letters are more than 0 and at most %1 mm high</source>
@@ -55778,10 +57238,6 @@ ament_package()
         <translation>Vermist in MitCad</translation>
     </message>
     <message>
-        <source>mist coolant</source>
-        <translation>Koelvloeistof mist</translation>
-    </message>
-    <message>
         <source>model_render&apos;s arguments must be an object</source>
         <translation>De argumenten van model_render moeten een object zijn</translation>
     </message>
@@ -55792,6 +57248,10 @@ ament_package()
     <message>
         <source>modeling features</source>
         <translation>Functies voor modelleren</translation>
+    </message>
+    <message>
+        <source>modeling features in the root</source>
+        <translation>modelleerbewerkingen in de root</translation>
     </message>
     <message>
         <source>modifier %1 on kind %2</source>
@@ -55888,14 +57348,6 @@ ament_package()
     <message>
         <source>mount_setup is &quot;later&quot; or the setup&apos;s face and holes</source>
         <translation>mount_setup is &quot;later&quot; of het vlak en de gaten van de instelling</translation>
-    </message>
-    <message>
-        <source>move along x</source>
-        <translation>Beweeg mee x</translation>
-    </message>
-    <message>
-        <source>move along y</source>
-        <translation>Verplaats langs y</translation>
     </message>
     <message>
         <source>move faces</source>
@@ -56012,6 +57464,22 @@ ament_package()
     <message>
         <source>must not be zero, got %1</source>
         <translation>Moet niet nul zijn, kreeg %1</translation>
+    </message>
+    <message>
+        <source>nail %1 embeds %2 mm in %3: at least %4 mm</source>
+        <translation>spijker %1 zit %2 mm in %3: minimaal %4 mm</translation>
+    </message>
+    <message>
+        <source>nail %1 goes through %2</source>
+        <translation>spijker %1 gaat dwars door %2</translation>
+    </message>
+    <message>
+        <source>nail %1 is %2 mm from an edge: at least %3 mm</source>
+        <translation>spijker %1 zit %2 mm van een rand: minimaal %3 mm</translation>
+    </message>
+    <message>
+        <source>nail %1 is %2 mm from the end of %3: at least %4 mm</source>
+        <translation>spijker %1 zit %2 mm van het einde van %3: minimaal %4 mm</translation>
     </message>
     <message>
         <source>name %1 not read</source>
@@ -56718,6 +58186,10 @@ ament_package()
         <translation>Geen curve eindigt op p%1</translation>
     </message>
     <message>
+        <source>no curve of the replacement maps for sure to %1</source>
+        <translation>geen curve van de vervanging komt zeker overeen met %1</translation>
+    </message>
+    <message>
         <source>no curves for a fixed path</source>
         <translation>Geen bochten voor een vast pad</translation>
     </message>
@@ -57411,7 +58883,7 @@ ament_package()
     </message>
     <message>
         <source>no longer grounded</source>
-        <translation>Niet meer geaard</translation>
+        <translation>niet meer vastgezet</translation>
     </message>
     <message>
         <source>no longer published on the form</source>
@@ -58518,6 +59990,14 @@ ament_package()
         <translation>Niet een cursus van MitCad Cloud</translation>
     </message>
     <message>
+        <source>not a design file</source>
+        <translation>geen ontwerpbestand</translation>
+    </message>
+    <message>
+        <source>not a design file: %1</source>
+        <translation>geen ontwerpbestand: %1</translation>
+    </message>
+    <message>
         <source>not a file of the library</source>
         <translation>Niet een bestand van de bibliotheek</translation>
     </message>
@@ -58818,8 +60298,24 @@ ament_package()
         <translation>alleen een gemodelleerde schroefdraad heeft afgeronde toppen en dalen</translation>
     </message>
     <message>
+        <source>only a section view or a detail view has a letter to move</source>
+        <translation>alleen een doorsnedeaanzicht of een detailaanzicht heeft een letter om te verplaatsen</translation>
+    </message>
+    <message>
+        <source>only a sketch can be followed: pick an earlier sketch</source>
+        <translation>alleen een schets kan worden gevolgd: kies een eerdere schets</translation>
+    </message>
+    <message>
+        <source>only a sketch&apos;s projections can be projected again</source>
+        <translation>alleen de projecties van een schets kunnen opnieuw worden geprojecteerd</translation>
+    </message>
+    <message>
         <source>only a straight edge, an arc or a circle is cut where the detail&apos;s circle crosses it</source>
         <translation>alleen een rechte rand, een boog of een cirkel wordt gesneden waar de cirkel van het detail hem kruist</translation>
+    </message>
+    <message>
+        <source>only numbers and quantities have decimals of their own, not a %1 value</source>
+        <translation>alleen getallen en hoeveelheden hebben eigen decimalen, niet een waarde van het type %1</translation>
     </message>
     <message>
         <source>only one point can be a profile at each end of the path</source>
@@ -58830,12 +60326,32 @@ ament_package()
         <translation>opties gelden voor een ontwerpbestand of een bibliotheekonderdeel, niet voor een STEP-, IGES- of printplaatbestand</translation>
     </message>
     <message>
+        <source>other components&apos; first sketches attached to the root</source>
+        <translation>eerste schetsen van andere componenten die aan de root zijn gekoppeld</translation>
+    </message>
+    <message>
+        <source>other components&apos; sketches attached to the root</source>
+        <translation>schetsen van andere componenten die aan de root zijn gekoppeld</translation>
+    </message>
+    <message>
         <source>other feature</source>
         <translation>andere bewerking</translation>
     </message>
     <message>
+        <source>other settings</source>
+        <translation>andere instellingen</translation>
+    </message>
+    <message>
         <source>outer boundary length %1 mm</source>
         <translation>lengte buitengrens %1 mm</translation>
+    </message>
+    <message>
+        <source>own presets are not JSON: %1</source>
+        <translation>eigen voorinstellingen zijn geen JSON: %1</translation>
+    </message>
+    <message>
+        <source>own presets must be a list</source>
+        <translation>eigen voorinstellingen moeten een lijst zijn</translation>
     </message>
     <message>
         <source>pick two points or more for the curve to run through</source>
@@ -58862,6 +60378,22 @@ ament_package()
         <translation>punten hebben %1 mm nodig van de %2 mm ertussen</translation>
     </message>
     <message>
+        <source>polar coordinate interpolation while the main spindle turns: stop it (M5) first</source>
+        <translation>interpolatie van polaire coördinaten terwijl de hoofdspindel draait: stop deze eerst (M5)</translation>
+    </message>
+    <message>
+        <source>preset is hybrid, assembly, part or an own preset&apos;s name</source>
+        <translation>preset is hybrid, assembly, part of de naam van een eigen voorinstelling</translation>
+    </message>
+    <message>
+        <source>preset must be hybrid, assembly, part or an own preset&apos;s name; there is no preset %1</source>
+        <translation>preset moet hybrid, assembly, part of de naam van een eigen voorinstelling zijn; er is geen voorinstelling %1</translation>
+    </message>
+    <message>
+        <source>print settings have no decimals of their own</source>
+        <translation>afdrukinstellingen hebben geen eigen decimalen</translation>
+    </message>
+    <message>
         <source>profiles raised on a face</source>
         <translation>profielen verhoogd op een vlak</translation>
     </message>
@@ -58884,6 +60416,22 @@ ament_package()
     <message>
         <source>rip edge %1 lies where no two walls of the sheet meet without a bend between them</source>
         <translation>scheurrand %1 ligt waar geen twee wanden van de plaat zonder buiging ertussen samenkomen</translation>
+    </message>
+    <message>
+        <source>screw %1 embeds %2 mm in %3: at least %4 mm</source>
+        <translation>schroef %1 zit %2 mm in %3: minimaal %4 mm</translation>
+    </message>
+    <message>
+        <source>screw %1 goes through %2</source>
+        <translation>schroef %1 gaat dwars door %2</translation>
+    </message>
+    <message>
+        <source>screw %1 is %2 mm from an edge: at least %3 mm</source>
+        <translation>schroef %1 zit %2 mm van een rand: minimaal %3 mm</translation>
+    </message>
+    <message>
+        <source>screw %1 is %2 mm from the end of %3: at least %4 mm</source>
+        <translation>schroef %1 zit %2 mm van het einde van %3: minimaal %4 mm</translation>
     </message>
     <message>
         <source>setup is for the preview only: give the component its mount setup first (build_mount_setup)</source>
@@ -59146,6 +60694,14 @@ ament_package()
         <translation>de vlakken die het verschuift, liggen op meer dan één volume</translation>
     </message>
     <message>
+        <source>the corner of c%1 and c%2 is no corner of two lines: c%3 is not a line</source>
+        <translation>de hoek van c%1 en c%2 is geen hoek van twee lijnen: c%3 is geen lijn</translation>
+    </message>
+    <message>
+        <source>the corner of curves is no corner of two lines: a curve is not a line</source>
+        <translation>de hoek van curves is geen hoek van twee lijnen: een curve is geen lijn</translation>
+    </message>
+    <message>
         <source>the faces it offsets were not decoded</source>
         <translation>de vlakken die het verschuift, zijn niet gedecodeerd</translation>
     </message>
@@ -59226,12 +60782,44 @@ ament_package()
         <translation>de geometriekernel vindt het ongeldig</translation>
     </message>
     <message>
+        <source>the guide is a conic</source>
+        <translation>de gids is een kegelsnede</translation>
+    </message>
+    <message>
+        <source>the guide is a fitted spline</source>
+        <translation>de gids is een fit-point spline</translation>
+    </message>
+    <message>
+        <source>the guide is a line, a circle or an arc</source>
+        <translation>de gids is een lijn, een cirkel of een boog</translation>
+    </message>
+    <message>
+        <source>the guide is a point</source>
+        <translation>de gids is een punt</translation>
+    </message>
+    <message>
+        <source>the guide is a spline</source>
+        <translation>de gids is een spline</translation>
+    </message>
+    <message>
+        <source>the guide is an ellipse</source>
+        <translation>de gids is een ellips</translation>
+    </message>
+    <message>
+        <source>the guide is an elliptical arc</source>
+        <translation>de gids is een ellipsboog</translation>
+    </message>
+    <message>
         <source>the history holds no feature that makes a body</source>
         <translation>de geschiedenis bevat geen bewerking die een volume maakt</translation>
     </message>
     <message>
         <source>the history&apos;s design is not well formed: %1</source>
         <translation>het ontwerp van de geschiedenis is niet goed gevormd: %1</translation>
+    </message>
+    <message>
+        <source>the hold on %1 was left out: %2</source>
+        <translation>de vastlegging op %1 is weggelaten: %2</translation>
     </message>
     <message>
         <source>the imported body the history starts from was not built</source>
@@ -59266,6 +60854,18 @@ ament_package()
         <translation>de verbinding: %1</translation>
     </message>
     <message>
+        <source>the keep-out profiles cover the whole field</source>
+        <translation>de uitsluitingsprofielen bedekken het hele veld</translation>
+    </message>
+    <message>
+        <source>the keep-out profiles must come from one sketch</source>
+        <translation>de uitsluitingsprofielen moeten uit één schets komen</translation>
+    </message>
+    <message>
+        <source>the keep-out profiles must lie in the plane of the field&apos;s profiles</source>
+        <translation>de uitsluitingsprofielen moeten in het vlak van de profielen van het veld liggen</translation>
+    </message>
+    <message>
         <source>the license %1 is not one MitCad accepts for shared libraries</source>
         <translation>de licentie %1 is geen licentie die MitCad accepteert voor gedeelde bibliotheken</translation>
     </message>
@@ -59296,6 +60896,10 @@ ament_package()
     <message>
         <source>the mates leave three turns, not about one point</source>
         <translation>de koppelingen laten drie draaiingen over, niet om één punt</translation>
+    </message>
+    <message>
+        <source>the mesh made a solid of planar faces, its curved regions as planar facets</source>
+        <translation>de mesh gaf een solide van platte vlakken, waarvan de gekromde delen als platte facetten</translation>
     </message>
     <message>
         <source>the missing file is a part, but the chosen file is not one</source>
@@ -59344,6 +60948,14 @@ ament_package()
     <message>
         <source>the part has no configuration &quot;%1&quot;: its active one is taken</source>
         <translation>het onderdeel heeft geen configuratie &quot;%1&quot;: de actieve wordt genomen</translation>
+    </message>
+    <message>
+        <source>the part has no length to measure from end B</source>
+        <translation>het onderdeel heeft geen lengte om vanaf einde B te meten</translation>
+    </message>
+    <message>
+        <source>the part has no length to measure from the middle</source>
+        <translation>het onderdeel heeft geen lengte om vanaf het midden te meten</translation>
     </message>
     <message>
         <source>the part keeps no bodies</source>
@@ -59396,6 +61008,18 @@ ament_package()
     <message>
         <source>the profile&apos;s curves, cut near an end</source>
         <translation>de krommen van het profiel, afgesneden vlak bij een uiteinde</translation>
+    </message>
+    <message>
+        <source>the program ends in cylindrical interpolation</source>
+        <translation>het programma eindigt in cilindrische interpolatie</translation>
+    </message>
+    <message>
+        <source>the program ends in polar coordinate interpolation</source>
+        <translation>het programma eindigt in interpolatie van polaire coördinaten</translation>
+    </message>
+    <message>
+        <source>the program ends in the tilted working plane</source>
+        <translation>het programma eindigt in het gekantelde werkvlak</translation>
     </message>
     <message>
         <source>the projection of the edge made %1 curves and used %2 the sketch had</source>
@@ -59610,6 +61234,10 @@ ament_package()
         <translation>twee punten na elkaar liggen op dezelfde plek: de curve kan niet van een punt naar zichzelf lopen; kies elk punt één keer of verplaats er één</translation>
     </message>
     <message>
+        <source>unknown preset %1 (hybrid, part or assembly, or the name of an own preset)</source>
+        <translation>onbekende voorinstelling %1 (hybrid, part of assembly, of de naam van een eigen voorinstelling)</translation>
+    </message>
+    <message>
         <source>vertex blend</source>
         <translation>hoekpuntafronding</translation>
     </message>
@@ -59632,10 +61260,6 @@ ament_package()
     <message>
         <source>not an installation key</source>
         <translation>Geen installatiesleutel</translation>
-    </message>
-    <message>
-        <source>%1 (%2) makes no curve: a curve of a network names a feature that makes one, such as a blend curve or an intersection curve</source>
-        <translation>%1 (%2) maakt geen curve: een curve van een netwerk noemt een bewerking die er een maakt, zoals een mengcurve of een kruispuntcurve</translation>
     </message>
     <message>
         <source>%1 are two lines on top of each other</source>
@@ -59702,10 +61326,6 @@ ament_package()
         <translation>een grenscurve is schetscurven, randen van een volume, de curve van een bewerking of een punt, een van deze</translation>
     </message>
     <message>
-        <source>a boundary loop is made of sketch curves and edges; a feature&apos;s curve is a curve of a network</source>
-        <translation>een randlus bestaat uit schetscurven en randen; de curve van een bewerking is een curve van een netwerk</translation>
-    </message>
-    <message>
         <source>a closed fit has no ends to keep directions at</source>
         <translation>een gesloten fit heeft geen einden om richtingen aan te houden</translation>
     </message>
@@ -59750,8 +61370,240 @@ ament_package()
         <translation>zijn middellijn is niet recht</translation>
     </message>
     <message>
+        <source>&quot;%1&quot; is no point or curve id like &quot;p3&quot; or &quot;c4&quot;</source>
+        <translation>&quot;%1&quot; is geen punt- of curve-id zoals &quot;p3&quot; of &quot;c4&quot;</translation>
+    </message>
+    <message>
+        <source>%1 (%2) is a boundary curve of the loop more than once</source>
+        <translation>%1 (%2) is meer dan eens een grenskromme van de lus</translation>
+    </message>
+    <message>
+        <source>%1 (%2) is a guide curve of the loop more than once</source>
+        <translation>%1 (%2) is meer dan eens een gidskromme van de lus</translation>
+    </message>
+    <message>
+        <source>%1 (%2) is both a boundary curve and a guide curve of the loop</source>
+        <translation>%1 (%2) is zowel een grenskromme als een gidskromme van de lus</translation>
+    </message>
+    <message>
+        <source>%1 (%2) makes no curve: %3 names a feature that makes one, such as a blend curve or an intersection curve</source>
+        <translation>%1 (%2) levert geen kromme op: %3 noemt een feature die er wel een maakt, zoals een overgangskromme of een snijkromme</translation>
+    </message>
+    <message>
+        <source>%1 cannot be copied</source>
+        <translation>%1 kan niet worden gekopieerd</translation>
+    </message>
+    <message>
+        <source>%1 copies of pieces left out: they do not fit</source>
+        <translation>%1 kopieën van stukken weggelaten: ze passen niet</translation>
+    </message>
+    <message>
+        <source>%1 is a curve of the sketch itself (%2)</source>
+        <translation>%1 is een curve van de schets zelf (%2)</translation>
+    </message>
+    <message>
+        <source>%1 is a curve where a point goes</source>
+        <translation>%1 is een curve waar een punt hoort</translation>
+    </message>
+    <message>
+        <source>%1 is a point where a curve goes</source>
+        <translation>%1 is een punt waar een curve hoort</translation>
+    </message>
+    <message>
+        <source>%1 is no mirror or pattern</source>
+        <translation>%1 is geen spiegeling of patroon</translation>
+    </message>
+    <message>
+        <source>%1 is no mirror or pattern of %2</source>
+        <translation>%1 is geen spiegeling of patroon van %2</translation>
+    </message>
+    <message>
+        <source>%1 is not a radius or a diameter</source>
+        <translation>%1 is geen straal of diameter</translation>
+    </message>
+    <message>
+        <source>%1 is not a reference curve</source>
+        <translation>%1 is geen referentiecurve</translation>
+    </message>
+    <message>
+        <source>%1 is not an attachment or a point on a face</source>
+        <translation>%1 is geen bijlage of punt op een vlak</translation>
+    </message>
+    <message>
         <source>%1 of its %2 wall-end offsets were found in its edges&apos; wrappers</source>
         <translation>%1 van de %2 wandeinde-verschuivingen gevonden in de omhulsels van de randen</translation>
+    </message>
+    <message>
+        <source>%1: %2 bottom plates; one or two</source>
+        <translation>%1: %2 onderplaten; een of twee</translation>
+    </message>
+    <message>
+        <source>%1: %2 instances; at most %3</source>
+        <translation>%1: %2 instanties; maximaal %3</translation>
+    </message>
+    <message>
+        <source>%1: %2 is a copy of the same pattern</source>
+        <translation>%1: %2 is een kopie van hetzelfde patroon</translation>
+    </message>
+    <message>
+        <source>%1: %2 is not a spline by control points</source>
+        <translation>%1: %2 is geen spline met stuurpunten</translation>
+    </message>
+    <message>
+        <source>%1: %2 top plates; one or two</source>
+        <translation>%1: %2 bovenplaten; een of twee</translation>
+    </message>
+    <message>
+        <source>%1: a curve is not a line or another segment</source>
+        <translation>%1: een curve is geen lijn of ander segment</translation>
+    </message>
+    <message>
+        <source>%1: a curve is not a line, an arc or circle (its normal), or another segment</source>
+        <translation>%1: een curve is geen lijn, boog of cirkel (de normaal ervan) of ander segment</translation>
+    </message>
+    <message>
+        <source>%1: a curve is not a spline</source>
+        <translation>%1: een curve is geen spline</translation>
+    </message>
+    <message>
+        <source>%1: a curve is not an arc</source>
+        <translation>%1: een curve is geen boog</translation>
+    </message>
+    <message>
+        <source>%1: a curve is not an arc or circle</source>
+        <translation>%1: een curve is geen boog of cirkel</translation>
+    </message>
+    <message>
+        <source>%1: a curve is not an arc or circle with a free normal</source>
+        <translation>%1: een curve is geen boog of cirkel met een vrije normaal</translation>
+    </message>
+    <message>
+        <source>%1: a curve is not an ellipse</source>
+        <translation>%1: een curve is geen ellips</translation>
+    </message>
+    <message>
+        <source>%1: a direction or axis has no length</source>
+        <translation>%1: een richting of as heeft geen lengte</translation>
+    </message>
+    <message>
+        <source>%1: a distance is not finite</source>
+        <translation>%1: een afstand is niet eindig</translation>
+    </message>
+    <message>
+        <source>%1: a distance of nothing puts the copies on their originals</source>
+        <translation>%1: een afstand van nul zet de kopieën op hun originelen</translation>
+    </message>
+    <message>
+        <source>%1: a quantity is at least 1</source>
+        <translation>%1: een hoeveelheid is minstens 1</translation>
+    </message>
+    <message>
+        <source>%1: a reference is null</source>
+        <translation>%1: een referentie is null</translation>
+    </message>
+    <message>
+        <source>%1: a symmetric direction or axis needs an odd quantity</source>
+        <translation>%1: een symmetrische richting of as heeft een oneven hoeveelheid nodig</translation>
+    </message>
+    <message>
+        <source>%1: an angle is at most a full turn, got %2 rad</source>
+        <translation>%1: een hoek is hoogstens een volle draai, kreeg %2 rad</translation>
+    </message>
+    <message>
+        <source>%1: an angle is not finite</source>
+        <translation>%1: een hoek is niet eindig</translation>
+    </message>
+    <message>
+        <source>%1: an angle of nothing puts the copies on their originals</source>
+        <translation>%1: een hoek van nul zet de kopieën op hun originelen</translation>
+    </message>
+    <message>
+        <source>%1: c%2 is not a line or another segment</source>
+        <translation>%1: c%2 is geen lijn of ander segment</translation>
+    </message>
+    <message>
+        <source>%1: c%2 is not a line, an arc or circle (its normal), or another segment</source>
+        <translation>%1: c%2 is geen lijn, boog of cirkel (de normaal ervan) of ander segment</translation>
+    </message>
+    <message>
+        <source>%1: c%2 is not a spline</source>
+        <translation>%1: c%2 is geen spline</translation>
+    </message>
+    <message>
+        <source>%1: c%2 is not an arc</source>
+        <translation>%1: c%2 is geen boog</translation>
+    </message>
+    <message>
+        <source>%1: c%2 is not an arc or circle</source>
+        <translation>%1: c%2 is geen boog of cirkel</translation>
+    </message>
+    <message>
+        <source>%1: c%2 is not an arc or circle with a free normal</source>
+        <translation>%1: c%2 is geen boog of cirkel met een vrije normaal</translation>
+    </message>
+    <message>
+        <source>%1: c%2 is not an ellipse</source>
+        <translation>%1: c%2 is geen ellips</translation>
+    </message>
+    <message>
+        <source>%1: curve %2 does not exist</source>
+        <translation>%1: curve %2 bestaat niet</translation>
+    </message>
+    <message>
+        <source>%1: its end runs along %2, it does not butt against it</source>
+        <translation>%1: het einde loopt langs %2, het sluit er niet tegenaan</translation>
+    </message>
+    <message>
+        <source>%1: its reference %2 was not found</source>
+        <translation>%1: de bijbehorende referentie %2 is niet gevonden</translation>
+    </message>
+    <message>
+        <source>%1: its start runs along %2, it does not butt against it</source>
+        <translation>%1: het begin loopt langs %2, het sluit er niet tegenaan</translation>
+    </message>
+    <message>
+        <source>%1: no originals</source>
+        <translation>%1: geen originelen</translation>
+    </message>
+    <message>
+        <source>%1: one to %2 %3s, got %4</source>
+        <translation>%1: %3: één tot %2, kreeg %4</translation>
+    </message>
+    <message>
+        <source>%1: point %2 does not exist</source>
+        <translation>%1: punt %2 bestaat niet</translation>
+    </message>
+    <message>
+        <source>%1: reference %2 was not found</source>
+        <translation>%1: referentie %2 is niet gevonden</translation>
+    </message>
+    <message>
+        <source>%1: the copy %2 is no instance of the pattern</source>
+        <translation>%1: de kopie %2 is geen instantie van het patroon</translation>
+    </message>
+    <message>
+        <source>%1: the copy %2 → %3 does not fit the pattern</source>
+        <translation>%1: de kopie %2 → %3 past niet in het patroon</translation>
+    </message>
+    <message>
+        <source>%1: the mirror plane has no normal</source>
+        <translation>%1: het spiegelvlak heeft geen normaal</translation>
+    </message>
+    <message>
+        <source>%1: the quantities make no copies</source>
+        <translation>%1: de hoeveelheden maken geen kopieën</translation>
+    </message>
+    <message>
+        <source>%1: the wall frame its end joins is gone</source>
+        <translation>%1: het wandframe waar het einde op aansluit bestaat niet meer</translation>
+    </message>
+    <message>
+        <source>%1: the wall frame its start joins is gone</source>
+        <translation>%1: het wandframe waar het begin op aansluit bestaat niet meer</translation>
+    </message>
+    <message>
+        <source>%1; its definition did not come in: %2%3%4</source>
+        <translation>%1; de definitie is niet binnengekomen: %2%3%4</translation>
     </message>
     <message>
         <source>%1; its parameters make it %2</source>
@@ -59762,12 +61614,104 @@ ament_package()
         <translation>%1; de parameters maken het %2, onderscheiden aan de hand van het resultaat van het bestand</translation>
     </message>
     <message>
+        <source>: TRANSMIT FILE (partition) created by modeller version 1700229</source>
+        <translation>: TRANSMIT FILE (partition) created by modeller version 1700229</translation>
+    </message>
+    <message>
+        <source>: TRANSMIT FILE created by modeller version 1700229</source>
+        <translation>: TRANSMIT FILE created by modeller version 1700229</translation>
+    </message>
+    <message>
+        <source>A curve cannot be trimmed</source>
+        <translation>Een curve kan niet worden bijgesneden</translation>
+    </message>
+    <message>
         <source>A newer version</source>
         <translation>Een nieuwere versie</translation>
     </message>
     <message>
+        <source>Circular Pattern</source>
+        <translation>Cirkelvormig patroon</translation>
+    </message>
+    <message>
+        <source>Edit Pattern</source>
+        <translation>Patroon bewerken</translation>
+    </message>
+    <message>
+        <source>Mirror and the patterns copy points and curves of the sketch</source>
+        <translation>Spiegelen en de patronen kopiëren punten en curven van de schets</translation>
+    </message>
+    <message>
+        <source>Mirror and the patterns copy points and curves, not a midpoint</source>
+        <translation>Spiegelen en de patronen kopiëren punten en curven, geen middenpunt</translation>
+    </message>
+    <message>
+        <source>Mirror and the patterns copy points, lines, arcs, circles and splines</source>
+        <translation>Spiegelen en de patronen kopiëren punten, lijnen, bogen, cirkels en splines</translation>
+    </message>
+    <message>
+        <source>Rectangular Pattern</source>
+        <translation>Rechthoekig patroon</translation>
+    </message>
+    <message>
+        <source>Taper Edges lean the walls of sketch profiles, a face or thin walls, not of a profile of body edges</source>
+        <translation>Taper randen laten de wanden van schetsprofielen, een oppervlak of dunne wanden hellen, niet die van een profiel van volumerandden</translation>
+    </message>
+    <message>
+        <source>Wood Joint Dado</source>
+        <translation>Houtverbinding sleuf</translation>
+    </message>
+    <message>
+        <source>Wood Joint Rabbet</source>
+        <translation>Houtverbinding sponning</translation>
+    </message>
+    <message>
+        <source>Wood Joint Tongue and Groove</source>
+        <translation>Houtverbinding tong en groef</translation>
+    </message>
+    <message>
         <source>a blend curve joins ends of sketch curves, model edges or curve features: pick one curve of a sketch or a 3D sketch, one edge of a body or a curve feature</source>
         <translation>een overgangskromme verbindt uiteinden van schetskrommen, modelranden of krommefuncties: kies één kromme van een schets of een 3D-schets, één rand van een volume of een krommefunctie</translation>
+    </message>
+    <message>
+        <source>a boundary curve of a loop</source>
+        <translation>een grenskromme van een lus</translation>
+    </message>
+    <message>
+        <source>a boundary curve of the loop has no curve</source>
+        <translation>een grenskromme van de lus heeft geen kromme</translation>
+    </message>
+    <message>
+        <source>a boundary curve of the loop is a feature that makes no curve</source>
+        <translation>een grenskromme van de lus is een feature die geen kromme maakt</translation>
+    </message>
+    <message>
+        <source>a boundary curve of the loop is not one continuous curve: its pieces do not join end to end</source>
+        <translation>een grenskromme van de lus is geen aaneengesloten kromme: de delen sluiten niet van begin tot eind op elkaar aan</translation>
+    </message>
+    <message>
+        <source>a copy of an arc, circle or spline is no such curve</source>
+        <translation>de kopie van een boog, cirkel of spline is zo&apos;n curve niet</translation>
+    </message>
+    <message>
+        <source>a curve feature is a boundary curve of the loop more than once</source>
+        <translation>een curve-feature is meer dan eens een grenskromme van de lus</translation>
+    </message>
+    <message>
+        <source>a curve feature is a guide curve of the loop more than once</source>
+        <translation>een curve-feature is meer dan eens een gidskromme van de lus</translation>
+    </message>
+    <message>
+        <source>a curve feature is both a boundary curve and a guide curve of the loop</source>
+        <translation>een curve-feature is zowel een grenskromme als een gidskromme van de lus</translation>
+    </message>
+    <message>
+        <source>a curve feature&apos;s curve in a boundary loop has no continuity: the surface runs through it</source>
+        <translation>de kromme van een curve-feature in een grenslus heeft geen continuïteit: het oppervlak loopt erdoorheen</translation>
+    </message>
+    <message>
+        <source>a curve of a network</source>
+        <translation>een kromme van een netwerk</translation>
     </message>
     <message>
         <source>a custom thread&apos;s pitch of %1 mm is too coarse for its diameter of %2 mm: the Whitworth profile leaves no core (the pitch must be under %3 mm)</source>
@@ -59790,8 +61734,48 @@ ament_package()
         <translation>een sticker komt op een vlak waarvan de rechte lijnen in één punt samenkomen of naast elkaar lopen; de rechte lijnen van dit vlak doen geen van beide</translation>
     </message>
     <message>
+        <source>a dimension is not a horizontal or vertical distance</source>
+        <translation>een maat is geen horizontale of verticale afstand</translation>
+    </message>
+    <message>
+        <source>a dimension is not a radius or a diameter</source>
+        <translation>een maat is geen straal of diameter</translation>
+    </message>
+    <message>
+        <source>a dimension measures from the midpoint of a curve that an offset of a spline or an ellipse computes, which a 3D sketch only computes: dimension from another point before the conversion</source>
+        <translation>een maat meet vanaf het middenpunt van een kromme die de offset van een spline of een ellips berekent en die een 3D-schets alleen berekent: bemaat vóór de conversie vanaf een ander punt</translation>
+    </message>
+    <message>
+        <source>a dimension measures from the midpoint of a curve that is not a line or an arc of the sketch</source>
+        <translation>een maat meet vanaf het middenpunt van een kromme die geen lijn of boog van de schets is</translation>
+    </message>
+    <message>
+        <source>a dimension&apos;s length display is decimal, fractional_inches, feet_inches, mm, cm, m, in or ft, not “%1”</source>
+        <translation>de lengteweergave van een maat is decimal, fractional_inches, feet_inches, mm, cm, m, in of ft, niet “%1”</translation>
+    </message>
+    <message>
+        <source>a direction needs &quot;distance&quot;</source>
+        <translation>een richting heeft &quot;distance&quot; nodig</translation>
+    </message>
+    <message>
+        <source>a direction or axis of the pattern has no length</source>
+        <translation>een richting of as van het patroon heeft geen lengte</translation>
+    </message>
+    <message>
+        <source>a draft from a parting line needs a pull direction</source>
+        <translation>een lossingshoek vanaf een scheidingslijn heeft een trekrichting nodig</translation>
+    </message>
+    <message>
+        <source>a draft turns its faces about fixed edges or drafts them from a parting line, not both</source>
+        <translation>een lossingshoek draait zijn vlakken om vaste randen of geeft ze lossing vanaf een scheidingslijn, niet beide</translation>
+    </message>
+    <message>
         <source>a flange with both widths and offsets: not seen</source>
         <translation>een flens met zowel breedtes als verschuivingen: niet herkend</translation>
+    </message>
+    <message>
+        <source>a fraction precision is 1/2, 1/4, 1/8, 1/16, 1/32 or 1/64 inch</source>
+        <translation>een breukprecisie is 1/2, 1/4, 1/8, 1/16, 1/32 of 1/64 inch</translation>
     </message>
     <message>
         <source>a group of its offsets or target selects several objects</source>
@@ -59800,6 +61784,222 @@ ament_package()
     <message>
         <source>a group of its offsets or target was not read</source>
         <translation>een groep van de verschuivingen of het doel is niet gelezen</translation>
+    </message>
+    <message>
+        <source>a guide curve of a boundary loop is sketch curves or a curve feature&apos;s curve</source>
+        <translation>een gidskromme van een grenslus bestaat uit schetskrommen of uit de kromme van een curve-feature</translation>
+    </message>
+    <message>
+        <source>a guide curve of a loop</source>
+        <translation>een gidskromme van een lus</translation>
+    </message>
+    <message>
+        <source>a guide curve of the loop has no curve</source>
+        <translation>een gidskromme van de lus heeft geen kromme</translation>
+    </message>
+    <message>
+        <source>a guide curve of the loop is a feature that makes no curve</source>
+        <translation>een gidskromme van de lus is een feature die geen kromme maakt</translation>
+    </message>
+    <message>
+        <source>a guide curve of the loop is not one continuous curve: its pieces do not join end to end</source>
+        <translation>een gidskromme van de lus is geen aaneengesloten kromme: de delen sluiten niet van begin tot eind op elkaar aan</translation>
+    </message>
+    <message>
+        <source>a mirror stays a mirror and a pattern its kind</source>
+        <translation>een spiegeling blijft een spiegeling en een patroon behoudt zijn soort</translation>
+    </message>
+    <message>
+        <source>a mirror takes a plane, a rectangular pattern directions and a circular pattern axes</source>
+        <translation>een spiegeling neemt een vlak, een rechthoekig patroon richtingen en een cirkelvormig patroon assen</translation>
+    </message>
+    <message>
+        <source>a new direction or axis of a pattern needs its value</source>
+        <translation>een nieuwe richting of as van een patroon heeft zijn waarde nodig</translation>
+    </message>
+    <message>
+        <source>a parallel relation cannot change two normals bound to the sketch&apos;s planes</source>
+        <translation>een parallelrelatie kan niet twee normalen veranderen die aan de vlakken van de schets zijn gebonden</translation>
+    </message>
+    <message>
+        <source>a parallel relation needs two different curves</source>
+        <translation>een parallelrelatie heeft twee verschillende curven nodig</translation>
+    </message>
+    <message>
+        <source>a parallel relation needs two different segments</source>
+        <translation>een parallelrelatie heeft twee verschillende segmenten nodig</translation>
+    </message>
+    <message>
+        <source>a parallel relation takes a control polygon segment with a line, an arc or circle (its normal), or another segment</source>
+        <translation>een parallelrelatie accepteert een segment van een controlepolygoon met een lijn, boog of cirkel (de normaal ervan) of een ander segment</translation>
+    </message>
+    <message>
+        <source>a parallel relation takes two lines, or a line and an arc or circle (its normal)</source>
+        <translation>een parallelrelatie accepteert twee lijnen, of een lijn en een boog of cirkel (de normaal ervan)</translation>
+    </message>
+    <message>
+        <source>a parting-line draft whose parting tool meets its drafted faces along no edge of the body: MitCad drafts from a parting line of the body&apos;s edges</source>
+        <translation>lossingshoek vanaf een scheidingslijn waarvan het scheidingsgereedschap zijn vlakken langs geen enkele rand van het lichaam ontmoet: MitCad geeft lossing vanaf een scheidingslijn van de randen van het lichaam</translation>
+    </message>
+    <message>
+        <source>a parting-line draft: a face of its parting tool was not found</source>
+        <translation>lossingshoek vanaf een scheidingslijn: een vlak van het scheidingsgereedschap is niet gevonden</translation>
+    </message>
+    <message>
+        <source>a parting-line draft: its parting tool is not faces</source>
+        <translation>lossingshoek vanaf een scheidingslijn: het scheidingsgereedschap bestaat niet uit vlakken</translation>
+    </message>
+    <message>
+        <source>a parting-line draft: its pull direction was not decoded</source>
+        <translation>lossingshoek vanaf een scheidingslijn: de trekrichting is niet gedecodeerd</translation>
+    </message>
+    <message>
+        <source>a parting-line draft: its pull direction was not found</source>
+        <translation>lossingshoek vanaf een scheidingslijn: de trekrichting is niet gevonden</translation>
+    </message>
+    <message>
+        <source>a parting-line draft: the body of its drafted faces was not found</source>
+        <translation>lossingshoek vanaf een scheidingslijn: het lichaam van de vlakken is niet gevonden</translation>
+    </message>
+    <message>
+        <source>a pattern cannot copy its own copies</source>
+        <translation>een patroon kan zijn eigen kopieën niet kopiëren</translation>
+    </message>
+    <message>
+        <source>a pattern copies points and curves, not a midpoint</source>
+        <translation>een patroon kopieert punten en curven, geen middenpunt</translation>
+    </message>
+    <message>
+        <source>a pattern has at most %1 instances</source>
+        <translation>een patroon heeft hoogstens %1 instanties</translation>
+    </message>
+    <message>
+        <source>a pattern has one to %1 of its %2s</source>
+        <translation>een patroon heeft één tot %1 elementen van type %2</translation>
+    </message>
+    <message>
+        <source>a pattern names a curve that does not exist</source>
+        <translation>een patroon noemt een curve die niet bestaat</translation>
+    </message>
+    <message>
+        <source>a pattern names a point that does not exist</source>
+        <translation>een patroon noemt een punt dat niet bestaat</translation>
+    </message>
+    <message>
+        <source>a pattern needs points or curves to copy</source>
+        <translation>een patroon heeft punten of curven nodig om te kopiëren</translation>
+    </message>
+    <message>
+        <source>a pattern&apos;s angle is not finite</source>
+        <translation>de hoek van een patroon is niet eindig</translation>
+    </message>
+    <message>
+        <source>a pattern&apos;s angle of nothing puts the copies on their originals</source>
+        <translation>een hoek van nul zet de kopieën van het patroon op hun originelen</translation>
+    </message>
+    <message>
+        <source>a pattern&apos;s copy is no instance of it</source>
+        <translation>de kopie van een patroon is er geen instantie van</translation>
+    </message>
+    <message>
+        <source>a pattern&apos;s copy names what it does not copy</source>
+        <translation>de kopie van een patroon noemt wat het niet kopieert</translation>
+    </message>
+    <message>
+        <source>a pattern&apos;s distance is not finite</source>
+        <translation>de afstand van een patroon is niet eindig</translation>
+    </message>
+    <message>
+        <source>a pattern&apos;s distance of nothing puts the copies on their originals</source>
+        <translation>een afstand van nul zet de kopieën van het patroon op hun originelen</translation>
+    </message>
+    <message>
+        <source>a pattern&apos;s plane, direction or axis is missing</source>
+        <translation>het vlak, de richting of de as van het patroon ontbreekt</translation>
+    </message>
+    <message>
+        <source>a pattern&apos;s quantity is at least 1</source>
+        <translation>de hoeveelheid van een patroon is minstens 1</translation>
+    </message>
+    <message>
+        <source>a pattern&apos;s total angle is at most a full turn</source>
+        <translation>de totale hoek van een patroon is hoogstens een volle draai</translation>
+    </message>
+    <message>
+        <source>a perpendicular relation cannot change two normals bound to the sketch&apos;s planes</source>
+        <translation>een loodrechte relatie kan niet twee normalen veranderen die aan de vlakken van de schets zijn gebonden</translation>
+    </message>
+    <message>
+        <source>a perpendicular relation needs two different curves</source>
+        <translation>een loodrechte relatie heeft twee verschillende curven nodig</translation>
+    </message>
+    <message>
+        <source>a perpendicular relation needs two different segments</source>
+        <translation>een loodrechte relatie heeft twee verschillende segmenten nodig</translation>
+    </message>
+    <message>
+        <source>a perpendicular relation takes a control polygon segment with a line, an arc or circle (its normal), or another segment</source>
+        <translation>een loodrechte relatie accepteert een segment van een controlepolygoon met een lijn, boog of cirkel (de normaal ervan) of een ander segment</translation>
+    </message>
+    <message>
+        <source>a perpendicular relation takes two lines, or a line and an arc or circle (its normal)</source>
+        <translation>een loodrechte relatie accepteert twee lijnen, of een lijn en een boog of cirkel (de normaal ervan)</translation>
+    </message>
+    <message>
+        <source>a plane, direction or axis of a mirror or pattern was not found</source>
+        <translation>een vlak, richting of as van een spiegeling of patroon is niet gevonden</translation>
+    </message>
+    <message>
+        <source>a plane, direction or axis of the pattern was not found</source>
+        <translation>een vlak, richting of as van het patroon is niet gevonden</translation>
+    </message>
+    <message>
+        <source>a profile of body edges goes alone: no profiles, face or curves beside it</source>
+        <translation>een profiel van volumerandden staat alleen: geen profielen, oppervlak of krommen ernaast</translation>
+    </message>
+    <message>
+        <source>a profile of body edges goes alone: no profiles, face, curves or wrap beside it</source>
+        <translation>een profiel van volumerandden staat alleen: geen profielen, oppervlak, krommen of omwikkeling ernaast</translation>
+    </message>
+    <message>
+        <source>a profile of body edges makes a solid or a surface; thin walls follow edges as thin.edges</source>
+        <translation>een profiel van volumerandden maakt een massief volume of een oppervlak; dunne wanden volgen randen als thin.edges</translation>
+    </message>
+    <message>
+        <source>a profile of body edges starts in the edges&apos; plane or offset from it</source>
+        <translation>een profiel van volumerandden begint in het vlak van de randen of verschoven daarvan</translation>
+    </message>
+    <message>
+        <source>a profile of body edges works on the bodies of its own component, without cut_scope</source>
+        <translation>een profiel van volumerandden werkt op de volumes van zijn eigen component, zonder cut_scope</translation>
+    </message>
+    <message>
+        <source>a revolution of a body face takes no sketch profiles or edges</source>
+        <translation>een rotatie van een volumeoppervlak accepteert geen schetsprofielen of randen</translation>
+    </message>
+    <message>
+        <source>a revolution of body edges does not project its axis</source>
+        <translation>een rotatie van volumerandden projecteert zijn as niet</translation>
+    </message>
+    <message>
+        <source>a scale is &quot;1:2&quot;, &quot;2:1&quot;, an architectural scale such as 3/4&quot; = 1&apos;, a positive number, &quot;parent&quot; or &quot;fit&quot;, not %1</source>
+        <translation>een schaal is &quot;1:2&quot;, &quot;2:1&quot;, een architectuurschaal zoals 3/4&quot; = 1&apos;, een positief getal, &quot;parent&quot; of &quot;fit&quot;, niet %1</translation>
+    </message>
+    <message>
+        <source>a scale is &quot;fit&quot;, &quot;1:2&quot;, &quot;2:1&quot;, an architectural scale such as 3/4&quot; = 1&apos; or a positive number, not %1</source>
+        <translation>een schaal is &quot;fit&quot;, &quot;1:2&quot;, &quot;2:1&quot;, een architectuurschaal zoals 3/4&quot; = 1&apos; of een positief getal, niet %1</translation>
+    </message>
+    <message>
+        <source>a second axis of a circular pattern needs its axis</source>
+        <translation>een tweede as van een cirkelvormig patroon heeft zijn as nodig</translation>
+    </message>
+    <message>
+        <source>a symmetric direction needs an odd quantity</source>
+        <translation>een symmetrische richting heeft een oneven hoeveelheid nodig</translation>
+    </message>
+    <message>
+        <source>a tangent row takes planar, cylindrical and spherical faces</source>
+        <translation>een tangentrij accepteert vlakke, cilindrische en bolvormige vlakken</translation>
     </message>
     <message>
         <source>a tapered loop on the face has a top curve for each of its curves</source>
@@ -59826,12 +62026,100 @@ ament_package()
         <translation>de letters van een aanzichtlabel zijn %1 tot %2 mm hoog</translation>
     </message>
     <message>
+        <source>all its copies left out as not fitting</source>
+        <translation>al zijn kopieën weggelaten omdat ze niet passen</translation>
+    </message>
+    <message>
+        <source>alternate units are a unit (mm, cm, m, in, ft) or a fractional display</source>
+        <translation>alternatieve eenheden zijn een eenheid (mm, cm, m, in, ft) of een breukweergave</translation>
+    </message>
+    <message>
+        <source>an align row takes two planes, two points, two axes, a point and a plane or an axis, or an axis and a plane</source>
+        <translation>een uitlijnrij accepteert twee vlakken, twee punten, twee assen, een punt en een vlak of een as, of een as en een vlak</translation>
+    </message>
+    <message>
+        <source>an angle cannot change two normals bound to the sketch&apos;s planes</source>
+        <translation>een hoek kan niet twee normalen veranderen die aan de vlakken van de schets zijn gebonden</translation>
+    </message>
+    <message>
+        <source>an angle needs two different curves</source>
+        <translation>een hoek heeft twee verschillende curven nodig</translation>
+    </message>
+    <message>
+        <source>an angle needs two different segments</source>
+        <translation>een hoek heeft twee verschillende segmenten nodig</translation>
+    </message>
+    <message>
+        <source>an angle row takes planes and axes</source>
+        <translation>een hoekrij accepteert vlakken en assen</translation>
+    </message>
+    <message>
+        <source>an angle takes a control polygon segment with a line, an arc or circle (its normal), or another segment</source>
+        <translation>een hoek accepteert een segment van een controlepolygoon met een lijn, boog of cirkel (de normaal ervan) of een ander segment</translation>
+    </message>
+    <message>
+        <source>an angle takes two lines, or a line and an arc or circle (its normal)</source>
+        <translation>een hoek accepteert twee lijnen, of een lijn en een boog of cirkel (de normaal ervan)</translation>
+    </message>
+    <message>
+        <source>an axis insert&apos;s b must be a cylindrical face or a circle</source>
+        <translation>de b van een as-insert moet een cilindrisch vlak of een cirkel zijn</translation>
+    </message>
+    <message>
         <source>an edge of it has no width of its own</source>
         <translation>een van de randen heeft geen eigen breedte</translation>
     </message>
     <message>
+        <source>an ellipse is tangent only to a line, a circle or an arc</source>
+        <translation>een ellips is alleen tangent aan een lijn, een cirkel of een boog</translation>
+    </message>
+    <message>
+        <source>an equal relation needs two different segments</source>
+        <translation>een gelijkheidsrelatie heeft twee verschillende segmenten nodig</translation>
+    </message>
+    <message>
+        <source>an equal relation takes a control polygon segment with a line or another segment</source>
+        <translation>een gelijkheidsrelatie accepteert een segment van een controlepolygoon met een lijn of een ander segment</translation>
+    </message>
+    <message>
         <source>an extrusion of a sketch on a curved face goes a distance along the face&apos;s normals</source>
         <translation>een extrusie van een schets op een gebogen vlak gaat een afstand langs de normalen van het vlak</translation>
+    </message>
+    <message>
+        <source>an image along directions takes unit directions</source>
+        <translation>een afbeelding langs richtingen neemt eenheidsrichtingen</translation>
+    </message>
+    <message>
+        <source>an image of a normal takes a copy with a free normal</source>
+        <translation>de afbeelding van een normaal neemt een kopie met een vrije normaal</translation>
+    </message>
+    <message>
+        <source>an image of a normal takes two arcs or circles</source>
+        <translation>de afbeelding van een normaal neemt twee bogen of cirkels</translation>
+    </message>
+    <message>
+        <source>an image of a normal takes two arcs or circles and a rigid map</source>
+        <translation>de afbeelding van een normaal neemt twee bogen of cirkels en een starre afbeelding</translation>
+    </message>
+    <message>
+        <source>an image of an end tangent takes an open spline and a fit-point spline with a free end</source>
+        <translation>de afbeelding van een eindtangent neemt een open spline en een spline met passpunten met een vrij uiteinde</translation>
+    </message>
+    <message>
+        <source>an image of an end tangent takes two splines, an end and a rigid map</source>
+        <translation>de afbeelding van een eindtangent neemt twee splines, een uiteinde en een starre afbeelding</translation>
+    </message>
+    <message>
+        <source>an image takes a rigid map</source>
+        <translation>een afbeelding neemt een starre afbeelding</translation>
+    </message>
+    <message>
+        <source>an insert&apos;s a must be a circle (a circular edge or a sketch circle)</source>
+        <translation>de a van een insert moet een cirkel zijn (een cirkelvormige rand of een schetscirkel)</translation>
+    </message>
+    <message>
+        <source>an insert&apos;s b must be a circle (insert_axis takes a hole&apos;s face)</source>
+        <translation>de b van een insert moet een cirkel zijn (insert_axis accepteert het vlak van een gat)</translation>
     </message>
     <message>
         <source>an object its wall&apos;s end is on is not in the replay</source>
@@ -59862,6 +62150,82 @@ ament_package()
         <translation>bodies[%1]: de nerf moet een richting met een lengte zijn</translation>
     </message>
     <message>
+        <source>body{font-family:sans-serif;font-size:11pt;margin:1.5cm;color:#000}
+h1{font-size:16pt;margin:0 0 .4cm}h2{font-size:13pt;margin:.6cm 0 .2cm}
+table{border-collapse:collapse;width:100%}th,td%1
+th%2table.facts%3table.facts th%4
+td.notes{white-space:pre-wrap}p.foot{font-size:8pt;color:#555;margin-top:.6cm}
+@media print{body%5}
+</source>
+        <translation>body{font-family:sans-serif;font-size:11pt;margin:1.5cm;color:#000}
+h1{font-size:16pt;margin:0 0 .4cm}h2{font-size:13pt;margin:.6cm 0 .2cm}
+table{border-collapse:collapse;width:100%}th,td%1
+th%2table.facts%3table.facts th%4
+td.notes{white-space:pre-wrap}p.foot{font-size:8pt;color:#555;margin-top:.6cm}
+@media print{body%5}
+</translation>
+    </message>
+    <message>
+        <source>c%1 cannot be trimmed</source>
+        <translation>c%1 kan niet worden bijgesneden</translation>
+    </message>
+    <message>
+        <source>c%1 is not a circle or an arc</source>
+        <translation>c%1 is geen cirkel of boog</translation>
+    </message>
+    <message>
+        <source>c%1 is not a conic</source>
+        <translation>c%1 is geen kegelsnede</translation>
+    </message>
+    <message>
+        <source>c%1 is not a fit point spline, which alone has tangent handles</source>
+        <translation>c%1 is geen fit-point spline, de enige met tangenthandgrepen</translation>
+    </message>
+    <message>
+        <source>c%1 is not a line or an arc</source>
+        <translation>c%1 is geen lijn of boog</translation>
+    </message>
+    <message>
+        <source>c%1 is not a line, a circular arc, an elliptical arc or a conic, whose corners Sketch Fillet rounds</source>
+        <translation>c%1 is geen lijn, cirkelboog, ellipsboog of kegelsnede, waarvan Sketch Fillet de hoeken afrondt</translation>
+    </message>
+    <message>
+        <source>c%1 is not a line: Sketch Chamfer bevels corners of lines</source>
+        <translation>c%1 is geen lijn: Sketch Chamfer schuint hoeken van lijnen af</translation>
+    </message>
+    <message>
+        <source>c%1 is not a line: Sketch Fillet rounds corners of lines</source>
+        <translation>c%1 is geen lijn: Sketch Fillet rondt hoeken van lijnen af</translation>
+    </message>
+    <message>
+        <source>c%1 is not a spline: points are inserted into splines only</source>
+        <translation>c%1 is geen spline: punten worden alleen in splines ingevoegd</translation>
+    </message>
+    <message>
+        <source>c%1 is not a spline: points are removed from splines only</source>
+        <translation>c%1 is geen spline: punten worden alleen uit splines verwijderd</translation>
+    </message>
+    <message>
+        <source>click the hole the shaft goes into</source>
+        <translation>klik op het gat waar de schacht in gaat</translation>
+    </message>
+    <message>
+        <source>click the round face of %1 that goes into the hole: it has no shaft frame</source>
+        <translation>klik op het ronde vlak van %1 dat in het gat gaat: het heeft geen schachtframe</translation>
+    </message>
+    <message>
+        <source>conic_rhos: a curve is not a conic</source>
+        <translation>conic_rhos: een curve is geen kegelsnede</translation>
+    </message>
+    <message>
+        <source>conic_rhos: c%1 is not a conic</source>
+        <translation>conic_rhos: c%1 is geen kegelsnede</translation>
+    </message>
+    <message>
+        <source>constraints or dimensions stay on the old geometry: check them</source>
+        <translation>beperkingen of maten blijven op de oude geometrie staan: controleer ze</translation>
+    </message>
+    <message>
         <source>copy %1 of %2 cannot be mounted where the pattern puts it: %3 mm or a turn off</source>
         <translation>kopie %1 van %2 kan niet worden gemonteerd waar het patroon die plaatst: afwijking van %3 mm of een draai</translation>
     </message>
@@ -59882,8 +62246,84 @@ ament_package()
         <translation>drietal over clausules heen</translation>
     </message>
     <message>
+        <source>curve %1 of %2 of a way of the network is an inner curve: it has no continuity and no face to meet</source>
+        <translation>kromme %1 van %2 van een richting van het netwerk is een binnenste kromme: ze heeft geen continuïteit en geen vlak om op aan te sluiten</translation>
+    </message>
+    <message>
+        <source>curves kept as construction references, as constraints, dimensions or curves still use them: %1</source>
+        <translation>curven behouden als constructiereferenties, omdat beperkingen, maten of curven ze nog gebruiken: %1</translation>
+    </message>
+    <message>
+        <source>curves of the projected sketch added: %1</source>
+        <translation>curven van de geprojecteerde schets toegevoegd: %1</translation>
+    </message>
+    <message>
+        <source>curves of the projected sketch taken out: %1</source>
+        <translation>curven van de geprojecteerde schets verwijderd: %1</translation>
+    </message>
+    <message>
+        <source>curves of the projected sketch unchanged: %1</source>
+        <translation>curven van de geprojecteerde schets ongewijzigd: %1</translation>
+    </message>
+    <message>
+        <source>curves of the projected sketch updated: %1</source>
+        <translation>curven van de geprojecteerde schets bijgewerkt: %1</translation>
+    </message>
+    <message>
+        <source>curves on several faces</source>
+        <translation>curves op meerdere vlakken</translation>
+    </message>
+    <message>
+        <source>cylindrical interpolation while the main spindle turns: stop it (M5) first</source>
+        <translation>cilindrische interpolatie terwijl de hoofdspindel draait: stop deze eerst (M5)</translation>
+    </message>
+    <message>
+        <source>decimals must be a number of decimals or null, not %1</source>
+        <translation>decimals moet een aantal decimalen of null zijn, niet %1</translation>
+    </message>
+    <message>
+        <source>dimension %1 is not a horizontal or vertical distance</source>
+        <translation>maat %1 is geen horizontale of verticale afstand</translation>
+    </message>
+    <message>
+        <source>dimension %1 is not a radius or a diameter</source>
+        <translation>maat %1 is geen straal of diameter</translation>
+    </message>
+    <message>
+        <source>each direction of a rectangular pattern needs its distance</source>
+        <translation>elke richting van een rechthoekig patroon heeft zijn afstand nodig</translation>
+    </message>
+    <message>
+        <source>equation curve c%1: %2</source>
+        <translation>vergelijkingscurve c%1: %2</translation>
+    </message>
+    <message>
+        <source>equation curve c%1: its formulas are there more than once</source>
+        <translation>vergelijkingscurve c%1: de formules ervan komen meer dan eens voor</translation>
+    </message>
+    <message>
+        <source>equation curve c%1: not a fit point spline</source>
+        <translation>vergelijkingscurve c%1: geen spline met passpunten</translation>
+    </message>
+    <message>
+        <source>equation curve c%1: the curve does not exist</source>
+        <translation>vergelijkingscurve c%1: de curve bestaat niet</translation>
+    </message>
+    <message>
         <source>every copy of the faces lands where the faces are, so the body does not change</source>
         <translation>elke kopie van de vlakken komt waar de vlakken zijn, dus het volume verandert niet</translation>
+    </message>
+    <message>
+        <source>face %1 is not cylindrical</source>
+        <translation>vlak %1 is niet cilindrisch</translation>
+    </message>
+    <message>
+        <source>faces to emboss</source>
+        <translation>vlakken om te embossen</translation>
+    </message>
+    <message>
+        <source>features[%1] (%2): &quot;screen_size&quot; must be true or false</source>
+        <translation>features[%1] (%2): &quot;screen_size&quot; moet true of false zijn</translation>
     </message>
     <message>
         <source>formed bend %1, split by a hole or cut-out across it: the pieces of its cylinder do not end where its flat faces&apos; edges do</source>
@@ -59900,6 +62340,14 @@ ament_package()
     <message>
         <source>give the offset along the profile, or a point on it</source>
         <translation>geef de offset langs het profiel, of een punt erop</translation>
+    </message>
+    <message>
+        <source>it cannot be a curve of the sketch itself, which its solve moves: pick a plane, an edge, an axis or another sketch&apos;s line, or none for the sketch&apos;s own</source>
+        <translation>het kan geen curve van de schets zelf zijn, die zijn oplossing verplaatst: kies een vlak, een rand, een as of de lijn van een andere schets, of niets voor de eigen schets</translation>
+    </message>
+    <message>
+        <source>its %1 is not a point of the model: %2</source>
+        <translation>de %1 ervan is geen punt van het model: %2</translation>
     </message>
     <message>
         <source>its center mark is no longer on a round face seen from the side</source>
@@ -59930,8 +62378,16 @@ ament_package()
         <translation>de id wordt ook gebruikt door de lijst “%1” (%2): geen van beide lijsten is geladen</translation>
     </message>
     <message>
+        <source>its margin is kept from the keep-outs&apos; snapped edge cells too, not only from the whole ones</source>
+        <translation>de marge wordt ook aangehouden ten opzichte van de uitgelijnde randcellen van de uitsluitingen, niet alleen van de hele</translation>
+    </message>
+    <message>
         <source>its parameters are those of no hem form</source>
         <translation>de parameters zijn die van geen enkele zoomvorm</translation>
+    </message>
+    <message>
+        <source>its result comes close to the file&apos;s by volume only (%1 % off), and %2</source>
+        <translation>het resultaat komt alleen qua volume overeen met dat van het bestand (%1 % afwijking), en %2</translation>
     </message>
     <message>
         <source>its round face is no longer seen from the side: no centerline runs along it</source>
@@ -59958,8 +62414,48 @@ ament_package()
         <translation>de uiteinden van de wand zijn verschoven ten opzichte van gekozen vlakken, punten of vlakken: de flens van MitCad loopt alleen zonder verschuiving tussen gekozen objecten</translation>
     </message>
     <message>
+        <source>keep-out edge cells `%1`</source>
+        <translation>randcellen van uitsluitingen `%1`</translation>
+    </message>
+    <message>
+        <source>left-chamfer bevel butt with broad root face</source>
+        <translation>afgeschuind uiteinde met brede wortelvlak met linker afschuining</translation>
+    </message>
+    <message>
+        <source>line or segment</source>
+        <translation>lijn of segment</translation>
+    </message>
+    <message>
+        <source>material only in the replay %1; only in the file %2</source>
+        <translation>materiaal alleen in de herhaling %1; alleen in het bestand %2</translation>
+    </message>
+    <message>
+        <source>material only in the replay and only in the file not known: %1</source>
+        <translation>materiaal alleen in de herhaling en alleen in het bestand niet bekend: %1</translation>
+    </message>
+    <message>
+        <source>no edge is like it</source>
+        <translation>geen rand lijkt erop</translation>
+    </message>
+    <message>
+        <source>no face is like it</source>
+        <translation>geen vlak lijkt erop</translation>
+    </message>
+    <message>
         <source>no library thread size is designated %1</source>
         <translation>geen enkele bibliotheekschroefdraadgrootte heeft de aanduiding %1</translation>
+    </message>
+    <message>
+        <source>no parameter given to move to User Parameters</source>
+        <translation>geen parameter opgegeven om naar Gebruikersparameters te verplaatsen</translation>
+    </message>
+    <message>
+        <source>no profile in the file rebuilds its stored result: %1 (the sketch was edited after the item was made), and no region of the sketch the import tried, alone or with others, gives that result</source>
+        <translation>geen profiel in het bestand bouwt het opgeslagen resultaat opnieuw op: %1 (de schets is bewerkt nadat het item was gemaakt), en geen gebied van de schets dat de import heeft geprobeerd, alleen of met andere, geeft dat resultaat</translation>
+    </message>
+    <message>
+        <source>no profile of the sketch lies inside the face it projects</source>
+        <translation>geen enkel profiel van de schets ligt binnen het vlak dat het projecteert</translation>
     </message>
     <message>
         <source>no proof of the edge recipe&apos;s topology names one edge</source>
@@ -59980,6 +62476,10 @@ ament_package()
     <message>
         <source>no screw size fits the hole %1 of %2 mm: it gets no screw</source>
         <translation>geen schroefmaat past bij het gat %1 van %2 mm: het krijgt geen schroef</translation>
+    </message>
+    <message>
+        <source>no state of the item (%1) or of the replay (%2)</source>
+        <translation>geen staat van het item (%1) of van de herhaling (%2)</translation>
     </message>
     <message>
         <source>no thread of the design has a newer library size</source>
@@ -60062,6 +62562,10 @@ ament_package()
         <translation>Niet omgezet</translation>
     </message>
     <message>
+        <source>not copied: %1</source>
+        <translation>niet gekopieerd: %1</translation>
+    </message>
+    <message>
         <source>not decoded</source>
         <translation>Niet gedecodeerd</translation>
     </message>
@@ -60072,6 +62576,10 @@ ament_package()
     <message>
         <source>not detached</source>
         <translation>Niet losgekoppeld</translation>
+    </message>
+    <message>
+        <source>not enough memory to write %1</source>
+        <translation>niet genoeg geheugen om %1 te schrijven</translation>
     </message>
     <message>
         <source>not fetched or pushed yet</source>
@@ -60214,6 +62722,14 @@ ament_package()
         <translation>Niet in de nieuwste versie</translation>
     </message>
     <message>
+        <source>not kept</source>
+        <translation>niet bewaard</translation>
+    </message>
+    <message>
+        <source>not known: %1</source>
+        <translation>niet bekend: %1</translation>
+    </message>
+    <message>
         <source>not listed: %1</source>
         <translation>Niet vermeld: %1</translation>
     </message>
@@ -60304,6 +62820,10 @@ ament_package()
     <message>
         <source>not translated</source>
         <translation>Niet vertaald</translation>
+    </message>
+    <message>
+        <source>not tried: an item before it fell back, and the file&apos;s history keeps no later state to check its result against</source>
+        <translation>niet geprobeerd: een item ervoor is teruggevallen en de geschiedenis van het bestand bewaart geen latere status om het resultaat mee te vergelijken</translation>
     </message>
     <message>
         <source>not updated</source>
@@ -60818,6 +63338,10 @@ ament_package()
         <translation>Offsets van het type %1 worden niet ondersteund</translation>
     </message>
     <message>
+        <source>offsets, size rounding and an orientation are for the Box shape; a wrapped envelope has none</source>
+        <translation>offsets, maatafronding en een oriëntatie horen bij de vorm Doos; een omwikkelde envelop heeft ze niet</translation>
+    </message>
+    <message>
         <source>ogee bit</source>
         <translation>Ogeebeetje</translation>
     </message>
@@ -60938,10 +63462,6 @@ ament_package()
         <translation>één helix</translation>
     </message>
     <message>
-        <source>one input is sketch curves and the other faces or bodies: take both from sketches, or both faces or bodies</source>
-        <translation>Een input is schetscurven en de andere vlakken of volumes: neem beide uit schetsen, of beide vlakken of lichaamjes</translation>
-    </message>
-    <message>
         <source>one of %1</source>
         <translation>Een van %1</translation>
     </message>
@@ -60956,6 +63476,14 @@ ament_package()
     <message>
         <source>one of its curves is not in the design at the timeline marker: edit the analysis to choose its curves again</source>
         <translation>Een van de curves is niet in het ontwerp bij de tijdlijnmarkering: bewerk de analyse om de curves opnieuw te kiezen</translation>
+    </message>
+    <message>
+        <source>one of its edges is gone</source>
+        <translation>een van de randen ervan bestaat niet meer</translation>
+    </message>
+    <message>
+        <source>one of its edges is seen end on, as a point</source>
+        <translation>een van de randen ervan wordt van de kant gezien, als een punt</translation>
     </message>
     <message>
         <source>one of its occurrences</source>
@@ -60996,6 +63524,10 @@ ament_package()
     <message>
         <source>only PNG and JPEG images can be attached, and this one is %1</source>
         <translation>Alleen PNG en JPEG afbeeldingen kunnen worden toegevoegd, en deze is %1</translation>
+    </message>
+    <message>
+        <source>only a Flat Pattern view can be flipped</source>
+        <translation>alleen een Uitslag-aanzicht kan worden omgedraaid</translation>
     </message>
     <message>
         <source>only a Flat Pattern view has bend notes</source>
@@ -61042,6 +63574,10 @@ ament_package()
         <translation>Hier kan alleen een bouwvlak, as of punt worden gebruikt</translation>
     </message>
     <message>
+        <source>only a copy within the same design can share the components below it</source>
+        <translation>alleen een kopie binnen hetzelfde ontwerp kan de onderdelen eronder delen</translation>
+    </message>
+    <message>
         <source>only a crown gear&apos;s pinion takes a mesh angle: the second gear of another pair is placed on its axis</source>
         <translation>Alleen de tandwiel van een kroonwiel neemt een maashoek aan: het tweede tandwiel is op zijn as geplaatst</translation>
     </message>
@@ -61084,6 +63620,10 @@ ament_package()
     <message>
         <source>only a dimension, a hole callout, a center mark or a centerline has a color of its own</source>
         <translation>Alleen een dimensie, een gatenlabel, een middenmarkering of een middellijn heeft een eigen kleur</translation>
+    </message>
+    <message>
+        <source>only a draft from a parting line drafts the faces on the other side</source>
+        <translation>alleen een lossingshoek vanaf een scheidingslijn geeft de vlakken aan de andere kant lossing</translation>
     </message>
     <message>
         <source>only a feature control frame has a geometric tolerance</source>
@@ -61226,6 +63766,10 @@ ament_package()
         <translation>Alleen een project of bestand kan worden geopend</translation>
     </message>
     <message>
+        <source>only a projected view in line with its parent beside, above or below it takes its parent&apos;s breaks</source>
+        <translation>alleen een geprojecteerde weergave op één lijn met de bovenliggende weergave, ernaast, erboven of eronder, neemt de onderbrekingen ervan over</translation>
+    </message>
+    <message>
         <source>only a projection of a body&apos;s geometry can be seen in a saved position</source>
         <translation>Alleen een projectie van de geometrie van een volume kan worden gezien in een opgeslagen positie</translation>
     </message>
@@ -61244,10 +63788,6 @@ ament_package()
     <message>
         <source>only a section view has arrows on a cutting line</source>
         <translation>Alleen een doorsnedeweergave heeft pijlen op een snijlijn</translation>
-    </message>
-    <message>
-        <source>only a section view has letters on a cutting line</source>
-        <translation>Alleen een sectieweergave heeft letters op een snijlijn</translation>
     </message>
     <message>
         <source>only a sheet cut to a plane names a plane and faces to trim</source>
@@ -61354,6 +63894,10 @@ ament_package()
         <translation>Alleen een open fit-point spline heeft tangent handvatten</translation>
     </message>
     <message>
+        <source>only construction planes and axes have a display size</source>
+        <translation>alleen constructievlakken en assen hebben een weergavegrootte</translation>
+    </message>
+    <message>
         <source>only copies of features take a row&apos;s values: bodies are copied as they are</source>
         <translation>Alleen kopieën van objecten nemen de waarden van een rij over: volumes worden gekopieerd zoals ze zijn</translation>
     </message>
@@ -61430,6 +63974,10 @@ ament_package()
         <translation>Alleen splines zijn vaste curves van een 3D schets hier</translation>
     </message>
     <message>
+        <source>only straight edges, circles and arcs are measured to where they cross</source>
+        <translation>alleen rechte randen, cirkels en bogen worden gemeten tot waar ze elkaar kruisen</translation>
+    </message>
+    <message>
         <source>only the body the tool divides</source>
         <translation>Alleen het volume dat de tool verdeelt</translation>
     </message>
@@ -61452,6 +64000,14 @@ ament_package()
     <message>
         <source>open boundaries</source>
         <translation>De open grenzen</translation>
+    </message>
+    <message>
+        <source>open or non-planar edges make a surface only: use Surface Extrude</source>
+        <translation>open of niet-vlakke randen maken alleen een oppervlak: gebruik Het Oppervlakte extrudeert</translation>
+    </message>
+    <message>
+        <source>open or non-planar edges make a surface only: use Surface Revolve</source>
+        <translation>open of niet-vlakke randen maken alleen een oppervlak: gebruik Surface Revolve spelen</translation>
     </message>
     <message>
         <source>opening #%1 has no shape to cut</source>
@@ -61512,14 +64068,6 @@ ament_package()
     <message>
         <source>openings are for a shell; an offset has none</source>
         <translation>openingen horen bij Uithollen. Een offset heeft geen openingen</translation>
-    </message>
-    <message>
-        <source>opens the main chuck</source>
-        <translation>Opent de hoofdboorkop</translation>
-    </message>
-    <message>
-        <source>opens the sub-spindle&apos;s chuck</source>
-        <translation>Opent de spankop van de subspindel</translation>
     </message>
     <message>
         <source>operation %1 is not known</source>
@@ -61978,6 +64526,10 @@ ament_package()
         <translation>parameter: een gebonden lengte meet een eigen parameter; geef de eerste waarde als getal, niet “%1”</translation>
     </message>
     <message>
+        <source>parameter: a measured parameter sets a parameter of its own; give a new name and its first value (“name = value”), not “%1”</source>
+        <translation>parameter: een gemeten parameter stelt een eigen parameter in; geef een nieuwe naam en zijn eerste waarde (“naam = waarde”), niet “%1”</translation>
+    </message>
+    <message>
         <source>parameter_range takes values or steps, not both</source>
         <translation>parameter_range neemt waarden of stappen, niet beide</translation>
     </message>
@@ -62398,6 +64950,10 @@ ament_package()
         <translation>Kies een van hen opnieuw</translation>
     </message>
     <message>
+        <source>pick points or curves of the sketch to copy</source>
+        <translation>kies punten of curven van de schets om te kopiëren</translation>
+    </message>
+    <message>
         <source>pick the circular rim of a hole in the target</source>
         <translation>Kies de ronde rand van een gat in het doel</translation>
     </message>
@@ -62450,6 +65006,10 @@ ament_package()
         <translation>Kies twee verschillende bochten om uit te breiden om te voldoen</translation>
     </message>
     <message>
+        <source>picks: pick what to measure</source>
+        <translation>keuzes: kies wat er gemeten moet worden</translation>
+    </message>
+    <message>
         <source>picture %1 is not a PNG or JPEG file</source>
         <translation>Afbeelding %1 is geen PNG of JPEG bestand</translation>
     </message>
@@ -62490,6 +65050,10 @@ ament_package()
         <translation>Pitchcorrectie</translation>
     </message>
     <message>
+        <source>pivot point: %1</source>
+        <translation>draaipunt: %1</translation>
+    </message>
+    <message>
         <source>place_on_plate needs the bodies or occurrences to put on it</source>
         <translation>place_on_plate heeft de volumes of gebeurtenissen nodig om erop te zetten</translation>
     </message>
@@ -62512,6 +65076,10 @@ ament_package()
     <message>
         <source>placement changed</source>
         <translation>Plaatsing is gewijzigd</translation>
+    </message>
+    <message>
+        <source>placement_sketch lists the places of the holes: one at least</source>
+        <translation>placement_sketch somt de plaatsen van de gaten op: ten minste één</translation>
     </message>
     <message>
         <source>placements agree with the displayed ones</source>
@@ -62630,6 +65198,14 @@ ament_package()
         <translation>Puntindex %1 buiten bereik</translation>
     </message>
     <message>
+        <source>point is for the preview only: give the hole the shaft goes into</source>
+        <translation>point is alleen voor het voorbeeld: geef het gat waar de schacht in gaat</translation>
+    </message>
+    <message>
+        <source>point on the circle</source>
+        <translation>punt op de cirkel</translation>
+    </message>
+    <message>
         <source>point p%1 does not exist</source>
         <translation>punt p%1 bestaat niet</translation>
     </message>
@@ -62710,10 +65286,6 @@ ament_package()
         <translation>Punten herhaald op de volgende regel, eenmaal gelezen: %1</translation>
     </message>
     <message>
-        <source>polar coordinate interpolation</source>
-        <translation>Polar coordinate interpolation</translation>
-    </message>
-    <message>
         <source>polar coordinate interpolation in cylindrical interpolation</source>
         <translation>Interpolatie van polaire coördinaten in cilindrische interpolatie</translation>
     </message>
@@ -62776,10 +65348,6 @@ ament_package()
     <message>
         <source>preserve the permissions of</source>
         <translation>De machtigingen van de gebruiker behouden</translation>
-    </message>
-    <message>
-        <source>preset must be hybrid, assembly or part</source>
-        <translation>Preset moet hybride, assemblage of onderdeel zijn</translation>
     </message>
     <message>
         <source>press pull straight or along the walls</source>
@@ -62938,6 +65506,18 @@ ament_package()
         <translation>De door u opgevraagde pagina kon niet worden gevonden.</translation>
     </message>
     <message>
+        <source>projected along the direction, the curves do not meet the faces or bodies: pick another direction, or faces the curves lie over</source>
+        <translation>langs de richting geprojecteerd raken de curven de vlakken of volumes niet: kies een andere richting, of de vlakken waarboven de curven liggen</translation>
+    </message>
+    <message>
+        <source>projected curve: %1</source>
+        <translation>geprojecteerde curve: %1</translation>
+    </message>
+    <message>
+        <source>projected curve: the curves could not be swept: %1</source>
+        <translation>geprojecteerde curve: de curven konden niet worden gesweept: %1</translation>
+    </message>
+    <message>
         <source>projected curves that stay use %1: %2 projected</source>
         <translation>Geprojecteerde curven die blijven gebruiken %1: %2 geprojecteerd</translation>
     </message>
@@ -62948,6 +65528,18 @@ ament_package()
     <message>
         <source>projected geometry follows its source and is not scaled: leave it out of the selection</source>
         <translation>De geprojecteerde geometrie volgt de bron en wordt niet geschaald: laat deze buiten de selectie</translation>
+    </message>
+    <message>
+        <source>projected one way along the direction, the curves do not meet the faces or bodies: project the other way, or both ways</source>
+        <translation>in één richting langs de richting geprojecteerd raken de curven de vlakken of volumes niet: projecteer in de andere richting, of in beide</translation>
+    </message>
+    <message>
+        <source>projected onto the faces or bodies, the curves fall in %1 separate pieces: it must be one curve; project one way only where the direction meets the faces twice, or pick only the faces the curve should lie on</source>
+        <translation>op de vlakken of volumes geprojecteerd vallen de curven uiteen in %1 afzonderlijke stukken: het moet één curve zijn; projecteer maar in één richting waar de richting de vlakken twee keer snijdt, of kies alleen de vlakken waarop de curve moet liggen</translation>
+    </message>
+    <message>
+        <source>projected onto the faces or bodies, the curves give a curve that branches: it must be one curve without forks; pick fewer curves or faces</source>
+        <translation>op de vlakken of volumes geprojecteerd geven de curven een curve die vertakt: het moet één curve zonder vertakkingen zijn; kies minder curven of vlakken</translation>
     </message>
     <message>
         <source>projected or intersected geometry cannot go into a block: use Convert to Unlinked Sketch Geometry first</source>
@@ -63284,6 +65876,10 @@ ament_package()
         <translation>Referenties komen met de punten waar ze voor zijn, `points`</translation>
     </message>
     <message>
+        <source>references from other components to the root</source>
+        <translation>verwijzingen van andere componenten naar de root</translation>
+    </message>
+    <message>
         <source>references of references are followed %1 levels deep</source>
         <translation>Referenties van referenties worden %1 niveaus diep gevolgd</translation>
     </message>
@@ -63312,6 +65908,10 @@ ament_package()
         <translation>regio %1 heeft geen picks: kies een gebied van het volume voor het, of verwijder het</translation>
     </message>
     <message>
+        <source>region %1 has no picks: pick faces or a sketch profile for it, or remove it</source>
+        <translation>gebied %1 heeft geen selecties: kies er vlakken of een schetsprofiel voor, of verwijder het</translation>
+    </message>
+    <message>
         <source>region %1 is split into %2 after a change in %3; select the profiles again</source>
         <translation>regio %1 is gesplitst in %2 na een verandering in %3; selecteer de profielen opnieuw</translation>
     </message>
@@ -63334,6 +65934,14 @@ ament_package()
     <message>
         <source>region %1: a lasso needs at least 3 points</source>
         <translation>regio %1: een lasso heeft minimaal 3 punten nodig</translation>
+    </message>
+    <message>
+        <source>region %1: a profile must be of a sketch of the body&apos;s own component</source>
+        <translation>gebied %1: een profiel moet van een schets van de eigen component van het volume zijn</translation>
+    </message>
+    <message>
+        <source>region %1: a sketch profile it marks is no longer in its sketch</source>
+        <translation>gebied %1: een schetsprofiel dat het markeert, zit niet meer in zijn schets</translation>
     </message>
     <message>
         <source>region %1: an angle growth&apos;s angle must be more than 0 and at most 180 degrees</source>
@@ -63480,6 +66088,10 @@ ament_package()
         <translation>Replay vervangen door opgeslagen volumes</translation>
     </message>
     <message>
+        <source>replayed, its sketches are the design (it makes no body)</source>
+        <translation>bij het opnieuw afspelen vormen de schetsen het ontwerp (er ontstaat geen volume)</translation>
+    </message>
+    <message>
         <source>replies[%1]: a reply has an author and a text</source>
         <translation>replies[%1]: een antwoord heeft een auteur en een tekst</translation>
     </message>
@@ -63614,6 +66226,10 @@ ament_package()
     <message>
         <source>right hand</source>
         <translation>De rechterhand</translation>
+    </message>
+    <message>
+        <source>right-chamfer bevel butt with broad root face</source>
+        <translation>afgeschuind uiteinde met brede wortelvlak met rechter afschuining</translation>
     </message>
     <message>
         <source>rim joist</source>
@@ -64004,6 +66620,10 @@ ament_package()
         <translation>Secties van vlakken en volumes</translation>
     </message>
     <message>
+        <source>sections that go on past a cancel</source>
+        <translation>secties die doorlopen na een annulering</translation>
+    </message>
+    <message>
         <source>sector %1 has no FAT entry</source>
         <translation>Sector %1 heeft geen FAT-vermelding</translation>
     </message>
@@ -64042,6 +66662,10 @@ ament_package()
     <message>
         <source>segment crossings: short result</source>
         <translation>Segmentkruisingen: kort resultaat</translation>
+    </message>
+    <message>
+        <source>segment length</source>
+        <translation>segmentlengte</translation>
     </message>
     <message>
         <source>segments along x</source>
@@ -64086,6 +66710,10 @@ ament_package()
     <message>
         <source>select one preset per material, printer and nozzle</source>
         <translation>selecteer één voorinstelling per combinatie van materiaal, printer en spuitmond</translation>
+    </message>
+    <message>
+        <source>select the edges of the profile</source>
+        <translation>selecteer de randen van het profiel</translation>
     </message>
     <message>
         <source>selected sheet domain is not planar</source>
@@ -64724,6 +67352,10 @@ ament_package()
         <translation>Schetscurve %1 van het profiel %2 is niet beschikbaar</translation>
     </message>
     <message>
+        <source>sketch curves are projected onto faces or bodies, not onto a plane: pick the faces or bodies to project onto</source>
+        <translation>schetscurven worden op vlakken of volumes geprojecteerd, niet op een vlak: kies de vlakken of volumes waarop geprojecteerd moet worden</translation>
+    </message>
+    <message>
         <source>sketch curves of a boundary need their sketch</source>
         <translation>Schetscurven van een grens hebben hun schets nodig</translation>
     </message>
@@ -64834,6 +67466,10 @@ ament_package()
     <message>
         <source>sketch_length_decimals is an object of units</source>
         <translation>sketch_length_decimals is een object van units</translation>
+    </message>
+    <message>
+        <source>sketches in the root</source>
+        <translation>schetsen in de root</translation>
     </message>
     <message>
         <source>skins are not read: skinned meshes come in as their nodes place them</source>
@@ -64968,6 +67604,14 @@ ament_package()
         <translation>Opgelost binnen de geometrische tolerantie: punten tot %1 mm van het bestand</translation>
     </message>
     <message>
+        <source>some curves of the projected sketch match no curve of the new sketch for sure: they are taken out; project them on their own where they are needed</source>
+        <translation>sommige curven van de geprojecteerde schets komen zeker met geen enkele curve van de nieuwe schets overeen: ze worden verwijderd; projecteer ze afzonderlijk waar ze nodig zijn</translation>
+    </message>
+    <message>
+        <source>some faces or sketch profiles of support regions are no longer on their bodies, so the slicer does not get their marks</source>
+        <translation>enkele vlakken of schetsprofielen van supportgebieden liggen niet meer op hun volumes, dus de slicer krijgt hun markeringen niet</translation>
+    </message>
+    <message>
         <source>someone else is editing it</source>
         <translation>Iemand anders bewerkt het</translation>
     </message>
@@ -65056,6 +67700,10 @@ ament_package()
         <translation>Splinegewichten komen niet overeen met de controlepunten</translation>
     </message>
     <message>
+        <source>splines saved in a form the geometry kernel cannot build, so that they were not shown and bounded no profile, are now in the form it builds, with the same shape; %1</source>
+        <translation>splines die zijn opgeslagen in een vorm die de geometriekernel niet kan opbouwen, waardoor ze niet werden getoond en geen profiel begrensden, hebben nu de vorm die hij wel opbouwt, met dezelfde gedaante; %1</translation>
+    </message>
+    <message>
         <source>split body</source>
         <translation>volume splitsen</translation>
     </message>
@@ -65070,6 +67718,10 @@ ament_package()
     <message>
         <source>split pieces</source>
         <translation>Gebroken stukken</translation>
+    </message>
+    <message>
+        <source>split where their pieces do not meet: %1, now %2 splines</source>
+        <translation>gesplitst waar hun delen niet samenkomen: %1, nu %2 splines</translation>
     </message>
     <message>
         <source>splitting tool %1: %2</source>
@@ -65152,20 +67804,20 @@ ament_package()
         <translation>start_meets/end_meets: de rand is geen schetslijn</translation>
     </message>
     <message>
-        <source>starts the live tool</source>
-        <translation>Start de live tool</translation>
+        <source>state %1 adds %2 kept in the design and %3 not (%4 bodies named to cut), each kept one the same as one not kept: %5</source>
+        <translation>staat %1 voegt %2 toe die in het ontwerp blijven en %3 die niet blijven (%4 volumes benoemd om te snijden), elk behouden volume gelijk aan een niet-behouden volume: %5</translation>
     </message>
     <message>
-        <source>starts the live tool in reverse</source>
-        <translation>Start de live tool in omgekeerde volgorde</translation>
+        <source>state %1 has %2 bodies, the replay %3</source>
+        <translation>staat %1 heeft %2 volumes, de herhaling %3</translation>
     </message>
     <message>
-        <source>starts the sub-spindle</source>
-        <translation>Start de sub-spindel</translation>
+        <source>state %1&apos;s body %2 is not in state %3 (%4)</source>
+        <translation>volume %2 van staat %1 zit niet in staat %3 (%4)</translation>
     </message>
     <message>
-        <source>starts the sub-spindle in reverse</source>
-        <translation>Start de subspindel in omgekeerde richting</translation>
+        <source>state %1&apos;s body is not in state %2 (%3)</source>
+        <translation>het volume van staat %1 zit niet in staat %2 (%3)</translation>
     </message>
     <message>
         <source>stationary %1 is not a material domain of this sheet</source>
@@ -65210,14 +67862,6 @@ ament_package()
     <message>
         <source>stops at the first wall&apos;s end</source>
         <translation>Stopt aan het einde van de eerste muur</translation>
-    </message>
-    <message>
-        <source>stops the live tool</source>
-        <translation>Stopt de live tool</translation>
-    </message>
-    <message>
-        <source>stops the sub-spindle</source>
-        <translation>Stopt de sub-spindel</translation>
     </message>
     <message>
         <source>storages nested deeper than %1 levels</source>
@@ -65488,22 +68132,6 @@ ament_package()
         <translation>langs een pad verplaatste schijven met afrondingsstralen zijn niet gelezen</translation>
     </message>
     <message>
-        <source>switches the C axis off</source>
-        <translation>Schakelt de C-as uit</translation>
-    </message>
-    <message>
-        <source>switches the C axis on</source>
-        <translation>Schakelt de C-as in</translation>
-    </message>
-    <message>
-        <source>switches the sub-spindle&apos;s C axis off</source>
-        <translation>Schakelt de C-as van de subspindel uit</translation>
-    </message>
-    <message>
-        <source>switches the sub-spindle&apos;s C axis on</source>
-        <translation>Schakelt de C-as van de subspindel in</translation>
-    </message>
-    <message>
         <source>symmetric about the plane</source>
         <translation>Symmetrisch over het vlak</translation>
     </message>
@@ -65526,10 +68154,6 @@ ament_package()
     <message>
         <source>sync: the versions before the sync</source>
         <translation>Sync: de versies vóór de synchronisatie</translation>
-    </message>
-    <message>
-        <source>synchronises the spindles</source>
-        <translation>Synchroniseert de spindels</translation>
     </message>
     <message>
         <source>t%1 (text parameter)</source>
@@ -65654,6 +68278,10 @@ ament_package()
     <message>
         <source>tangent splines must share an end point</source>
         <translation>Tangent splines moeten een eindpunt delen</translation>
+    </message>
+    <message>
+        <source>tap drill</source>
+        <translation>kernboor</translation>
     </message>
     <message>
         <source>tap left hand</source>
@@ -65836,6 +68464,10 @@ ament_package()
         <translation>Teksten zijn niet blokgeometrie</translation>
     </message>
     <message>
+        <source>texts drawn with the file&apos;s own letters (%1), their font not installed</source>
+        <translation>teksten getekend met de eigen letters van het bestand (%1), omdat hun lettertype niet is geïnstalleerd</translation>
+    </message>
+    <message>
         <source>texts drawn with the file&apos;s own letters (%1), which the installed font draws otherwise</source>
         <translation>Teksten getekend met de eigen letters van het bestand (%1), die het geïnstalleerde lettertype anders tekent</translation>
     </message>
@@ -65948,8 +68580,16 @@ ament_package()
         <translation>De %1 worden niet vastgehouden: ze bereiken %2 mm voorbij de %3 van de loopbaan, minstens %4 mm (een kleinere axiale speling of een groter element)</translation>
     </message>
     <message>
+        <source>the %1 between a control polygon segment and %2</source>
+        <translation>de %1 tussen een segment van de controlepolygoon en %2</translation>
+    </message>
+    <message>
         <source>the %1 between a spline handle and %2</source>
         <translation>De %1 tussen een spline handvat en %2</translation>
+    </message>
+    <message>
+        <source>the %1 between two control polygon segments</source>
+        <translation>de %1 tussen twee segmenten van de controlepolygoon</translation>
     </message>
     <message>
         <source>the %1 between two spline handles</source>
@@ -65994,6 +68634,10 @@ ament_package()
     <message>
         <source>the %1 could not be computed</source>
         <translation>De %1 kon niet worden berekend</translation>
+    </message>
+    <message>
+        <source>the %1 curves its profile names are no longer in its sketch</source>
+        <translation>de %1 curven die het profiel noemt, zitten niet meer in de schets</translation>
     </message>
     <message>
         <source>the %1 cut does not meet the component</source>
@@ -66112,10 +68756,6 @@ ament_package()
         <translation>De %1 bibliotheek heeft geen profiel %2</translation>
     </message>
     <message>
-        <source>the %1 miter needs its angle</source>
-        <translation>De %1 verstek heeft zijn hoek nodig</translation>
-    </message>
-    <message>
         <source>the %1 mm airsoft balls do not fit the section: their cage is %2 mm across, below the smallest wall of %3 mm</source>
         <translation>De %1 mm airsoftballen passen niet in de sectie: hun kooi is %2 mm breed, onder de kleinste muur van %3 mm</translation>
     </message>
@@ -66182,6 +68822,10 @@ ament_package()
     <message>
         <source>the %1 offset must not be negative, got %2</source>
         <translation>De %1 offset mag niet negatief zijn, ik kreeg %2</translation>
+    </message>
+    <message>
+        <source>the %1 on a control polygon segment</source>
+        <translation>de %1 op een segment van de controlepolygoon</translation>
     </message>
     <message>
         <source>the %1 on a spline handle</source>
@@ -67056,6 +69700,14 @@ ament_package()
         <translation>Het toegevoegde materiaal ligt buiten de plaatdikte</translation>
     </message>
     <message>
+        <source>the added material runs into %1 at an angle; to join two walls at a corner, use Corner Seam</source>
+        <translation>het toegevoegde materiaal loopt schuin tegen %1 aan; gebruik Hoeknaad om twee wanden op een hoek te verbinden</translation>
+    </message>
+    <message>
+        <source>the added material runs into the sheet&apos;s other material at an angle; to join two walls at a corner, use Corner Seam</source>
+        <translation>het toegevoegde materiaal loopt schuin tegen het andere materiaal van de plaat aan; gebruik Hoeknaad om twee wanden op een hoek te verbinden</translation>
+    </message>
+    <message>
         <source>the added material touches no flat face of the sheet in its plane</source>
         <translation>Het toegevoegde materiaal raakt geen vlakke zijde van de plaat in zijn vlak aan</translation>
     </message>
@@ -67090,6 +69742,10 @@ ament_package()
     <message>
         <source>the allowances must be zero or more</source>
         <translation>De toelatingen moeten nul of meer zijn</translation>
+    </message>
+    <message>
+        <source>the allowed presets are names of presets</source>
+        <translation>de toegestane voorinstellingen zijn namen van voorinstellingen</translation>
     </message>
     <message>
         <source>the allowed values of %1</source>
@@ -67332,6 +69988,10 @@ ament_package()
         <translation>De assen moeten uit elkaar staan om een paar tandwielen te dragen, kreeg %1 mm</translation>
     </message>
     <message>
+        <source>the axis</source>
+        <translation>de as</translation>
+    </message>
+    <message>
         <source>the axis direction is zero</source>
         <translation>De asrichting is nul</translation>
     </message>
@@ -67368,6 +70028,10 @@ ament_package()
         <translation>De as is geen lijn: een contourrol draait om een schetslijn</translation>
     </message>
     <message>
+        <source>the axis is not parallel to the neutral face: pick an axis parallel to it</source>
+        <translation>de as is niet parallel aan het neutrale vlak: kies een as parallel eraan</translation>
+    </message>
+    <message>
         <source>the axis is not supported</source>
         <translation>De as wordt niet ondersteund</translation>
     </message>
@@ -67378,6 +70042,10 @@ ament_package()
     <message>
         <source>the axis is square to the plane, so no plane at an angle from it goes through the axis</source>
         <translation>De as staat rechthoekig ten opzichte van het vlak, dus geen enkel vlak onder een hoek ervan gaat door de as</translation>
+    </message>
+    <message>
+        <source>the axis lies on the neutral face: pick an axis off the face, as far from it as the radius to bend round</source>
+        <translation>de as ligt op het neutrale vlak: kies een as buiten het vlak, even ver ervan af als de buigstraal</translation>
     </message>
     <message>
         <source>the axis line has no id</source>
@@ -68028,6 +70696,10 @@ ament_package()
         <translation>De volumes veranderden</translation>
     </message>
     <message>
+        <source>the bodies have %1 faces, more than the %2 the trace cuts</source>
+        <translation>de volumes hebben %1 vlakken, meer dan de %2 die de trace snijdt</translation>
+    </message>
+    <message>
         <source>the bodies have no triangles to wrap</source>
         <translation>De volumes hebben geen driehoeken om te wikkelen</translation>
     </message>
@@ -68054,6 +70726,18 @@ ament_package()
     <message>
         <source>the bodies to cut are in several components</source>
         <translation>De te snijden volumes zijn in meerdere componenten</translation>
+    </message>
+    <message>
+        <source>the bodies turned into the box&apos;s frame: %1</source>
+        <translation>de volumes omgezet naar het frame van de doos: %1</translation>
+    </message>
+    <message>
+        <source>the bodies wrap through %1 degrees about the axis: %2 copies close a full turn</source>
+        <translation>de volumes worden %1 graden om de as gewikkeld: %2 kopieën sluiten een volledige draai</translation>
+    </message>
+    <message>
+        <source>the bodies wrap through %1 degrees about the axis: a full turn takes %2 copies; %3 copies close it with the axis %4 mm from the neutral face</source>
+        <translation>de volumes worden %1 graden om de as gewikkeld: een volledige draai vraagt %2 kopieën; met %3 kopieën sluit de draai met de as %4 mm van het neutrale vlak</translation>
     </message>
     <message>
         <source>the bodies&apos; edges could not be projected: %1</source>
@@ -68196,6 +70880,10 @@ ament_package()
         <translation>Het volume heeft geen vlak</translation>
     </message>
     <message>
+        <source>the body has no triangles to mark</source>
+        <translation>het volume heeft geen driehoeken om te markeren</translation>
+    </message>
+    <message>
         <source>the body has no triangles with area</source>
         <translation>Het volume heeft geen driehoeken met oppervlakte</translation>
     </message>
@@ -68214,6 +70902,10 @@ ament_package()
     <message>
         <source>the body is empty</source>
         <translation>Het volume is leeg</translation>
+    </message>
+    <message>
+        <source>the body is empty: there is nothing to wrap</source>
+        <translation>het volume is leeg: er valt niets om te wikkelen</translation>
     </message>
     <message>
         <source>the body is gone</source>
@@ -68408,6 +71100,10 @@ ament_package()
         <translation>Het volume wordt gekozen omdat het object geen vlakke zijde heeft die parallel is aan de vlakken om voor hen te bewegen; kies een van zijn zijden, een hoekpunt of een vlak in plaats daarvan</translation>
     </message>
     <message>
+        <source>the body reaches the axis: move the axis farther from the neutral face, or pick the neutral face on the axis&apos; side of the body</source>
+        <translation>het volume raakt de as: verplaats de as verder van het neutrale vlak, of kies het neutrale vlak aan de kant van het volume waar de as ligt</translation>
+    </message>
+    <message>
         <source>the body rebuilt around them does not close up</source>
         <translation>Het volume dat om hen heen is opgebouwd, sluit zich niet af</translation>
     </message>
@@ -68424,6 +71120,10 @@ ament_package()
         <translation>De body die geknipt moet worden ontbreekt in het bestand (de referentie is daar mislukt): het bestand houdt het cache-resultaat</translation>
     </message>
     <message>
+        <source>the body would wrap past one full turn: move the axis farther from the neutral face</source>
+        <translation>het volume zou meer dan een volledige draai worden gewikkeld: verplaats de as verder van het neutrale vlak</translation>
+    </message>
+    <message>
         <source>the body%1</source>
         <translation>Het volume%1</translation>
     </message>
@@ -68436,12 +71136,20 @@ ament_package()
         <translation>De vlakken van het volume zijn onbekend</translation>
     </message>
     <message>
+        <source>the body&apos;s faces: %1</source>
+        <translation>de vlakken van het volume: %1</translation>
+    </message>
+    <message>
         <source>the body&apos;s kind: %1</source>
         <translation>Het type van het volume: %1</translation>
     </message>
     <message>
         <source>the body&apos;s placement turns the plane of symmetry into none</source>
         <translation>De plaatsing van het volume verandert het symmetrievlak in niets</translation>
+    </message>
+    <message>
+        <source>the body&apos;s print bed face is not found as a planar face before the split: the body is split as it lies in the design</source>
+        <translation>het printbedvlak van het lichaam wordt vóór het splitsen niet als vlak oppervlak gevonden: het lichaam wordt gesplitst zoals het in het ontwerp ligt</translation>
     </message>
     <message>
         <source>the body&apos;s triangles: %1</source>
@@ -68652,8 +71360,16 @@ ament_package()
         <translation>De blank van de doos loopt op zichzelf bij deze maten (zijn %1 en %2): maak het lager of breder</translation>
     </message>
     <message>
+        <source>the box&apos;s offsets must be finite</source>
+        <translation>de offsets van de doos moeten eindig zijn</translation>
+    </message>
+    <message>
         <source>the box&apos;s options: %1</source>
         <translation>Opties van de doos: %1</translation>
+    </message>
+    <message>
+        <source>the box&apos;s size rounding must be 0 (off) or more</source>
+        <translation>de maatafronding van de doos moet 0 (uit) of meer zijn</translation>
     </message>
     <message>
         <source>the broker %1 has no address</source>
@@ -68920,6 +71636,10 @@ ament_package()
         <translation>De cellen die tot het veld zijn bijgesneden, laten niets over om te knippen</translation>
     </message>
     <message>
+        <source>the cells trimmed to the keep-out profiles leave nothing to cut</source>
+        <translation>de op de uitsluitingsprofielen bijgesneden cellen laten niets over om te snijden</translation>
+    </message>
+    <message>
         <source>the cells&apos; depth must be greater than zero, got %1</source>
         <translation>De diepte van de cellen moet groter zijn dan nul, kreeg %1</translation>
     </message>
@@ -68942,6 +71662,10 @@ ament_package()
     <message>
         <source>the center line crosses or touches itself, so the loft along it would cross itself there; change the curve&apos;s formulas or range so that it does not</source>
         <translation>De middellijn kruist of raakt zichzelf, zodat de loft langs deze lijn zichzelf daar zou kruisen; verander de formules van de kromme of het bereik zodat het niet</translation>
+    </message>
+    <message>
+        <source>the center line it lies on is no longer seen as a line</source>
+        <translation>de middellijn waarop het ligt wordt niet langer als lijn gezien</translation>
     </message>
     <message>
         <source>the center lines&apos; extra reach is at most %1 mm either way</source>
@@ -69268,6 +71992,14 @@ ament_package()
         <translation>De klassen hebben geen wachters</translation>
     </message>
     <message>
+        <source>the cleaning gave no result</source>
+        <translation>de opschoning gaf geen resultaat</translation>
+    </message>
+    <message>
+        <source>the clearance is 0 or more</source>
+        <translation>de speling is 0 of meer</translation>
+    </message>
+    <message>
         <source>the clearance must be greater than zero, got %1</source>
         <translation>De speling moet groter zijn dan nul, kreeg %1</translation>
     </message>
@@ -69333,7 +72065,7 @@ ament_package()
     </message>
     <message>
         <source>the collet nut</source>
-        <translation>De klemmenmoer</translation>
+        <translation>de spantangmoer</translation>
     </message>
     <message>
         <source>the color is a texture image (%1), which the file does not hold: the stored color is used</source>
@@ -69542,6 +72274,10 @@ ament_package()
     <message>
         <source>the component places no sheet-metal body</source>
         <translation>De component plaatst geen plaatmetalen volume</translation>
+    </message>
+    <message>
+        <source>the component to copy does not exist</source>
+        <translation>het te kopiëren onderdeel bestaat niet</translation>
     </message>
     <message>
         <source>the component was made by combining bodies outside it, which needs its history: Discard History cannot run on it</source>
@@ -69880,6 +72616,10 @@ ament_package()
         <translation>Aantal exemplaren van %1: %2</translation>
     </message>
     <message>
+        <source>the copies of a mirror or pattern stay where they are, no longer bound to their originals</source>
+        <translation>de kopieën van een spiegeling of patroon blijven waar ze zijn en zijn niet langer aan hun originelen gebonden</translation>
+    </message>
+    <message>
         <source>the copies split the body or made a body</source>
         <translation>De kopieën splitsten het volume of maakten een volume</translation>
     </message>
@@ -70004,14 +72744,6 @@ ament_package()
         <translation>De hoek gap mag niet negatief zijn, kreeg %1</translation>
     </message>
     <message>
-        <source>the corner of c%1 and c%2 is no corner of two lines: c%3 is a %4</source>
-        <translation>De hoek van c%1 en c%2 is geen hoek van twee lijnen: c%3 is een %4</translation>
-    </message>
-    <message>
-        <source>the corner of curves is no corner of two lines: a curve is a %1</source>
-        <translation>De hoek van een kromme is geen hoek van twee lijnen: een kromme heeft een %1</translation>
-    </message>
-    <message>
         <source>the corner radius %1 mm must be less than half the shorter side (%2 mm)</source>
         <translation>De hoekstraal %1 mm moet kleiner zijn dan de helft van de kortere zijde (%2 mm)</translation>
     </message>
@@ -70046,6 +72778,10 @@ ament_package()
     <message>
         <source>the corner seam</source>
         <translation>De hoeknaad</translation>
+    </message>
+    <message>
+        <source>the corner where the router bit turns within its reach</source>
+        <translation>de hoek waar de frees draait binnen zijn bereik</translation>
     </message>
     <message>
         <source>the corners of a curve with %1 are at the same end of it</source>
@@ -70138,6 +72874,14 @@ ament_package()
     <message>
         <source>the crease table has no row for a fold of %1 mm board%2 %3 with the front %4 the fold</source>
         <translation>De vouwtafel heeft geen rij voor een vouw van %1 mm board%2 %3 met de voorzijde %4 de vouw</translation>
+    </message>
+    <message>
+        <source>the crib</source>
+        <translation>het magazijn</translation>
+    </message>
+    <message>
+        <source>the crib&apos;s T%1</source>
+        <translation>T%1 van het magazijn</translation>
     </message>
     <message>
         <source>the crop box&apos;s lowest corner must be below its highest one</source>
@@ -70416,6 +73160,10 @@ ament_package()
         <translation>De curve is recht: het ligt niet in één vlak voor een rib of web om te groeien</translation>
     </message>
     <message>
+        <source>the curve its profile names is no longer in its sketch</source>
+        <translation>de curve die het profiel noemt, zit niet meer in de schets</translation>
+    </message>
+    <message>
         <source>the curve needs its %1</source>
         <translation>De curve heeft zijn %1 nodig</translation>
     </message>
@@ -70438,6 +73186,10 @@ ament_package()
     <message>
         <source>the curve of %1 (%2)</source>
         <translation>de kromme van %1 (%2)</translation>
+    </message>
+    <message>
+        <source>the curve of %1 (%2) in the loop has no continuity: the surface runs through it</source>
+        <translation>de kromme van %1 (%2) in de lus heeft geen continuïteit: het oppervlak loopt erdoorheen</translation>
     </message>
     <message>
         <source>the curve of %1 has no pieces</source>
@@ -70604,12 +73356,24 @@ ament_package()
         <translation>De krommen van zijn grens: %1</translation>
     </message>
     <message>
+        <source>the curves: %1</source>
+        <translation>de curven: %1</translation>
+    </message>
+    <message>
         <source>the cut</source>
         <translation>De snede</translation>
     </message>
     <message>
         <source>the cut along %1 at %2 mm: %3</source>
         <translation>De snede langs %1 bij %2 mm: %3</translation>
+    </message>
+    <message>
+        <source>the cut along an edge</source>
+        <translation>de snede langs een rand</translation>
+    </message>
+    <message>
+        <source>the cut along the path</source>
+        <translation>de snede langs het pad</translation>
     </message>
     <message>
         <source>the cut at the plane: %1</source>
@@ -70640,6 +73404,10 @@ ament_package()
         <translation>Het snijvlak is %1 mm dik: te dun voor pinnen, die %2 mm nodig hebben; kies Zwaluwstaart of Geen, of geef de maat van de pinnen op</translation>
     </message>
     <message>
+        <source>the cut failed: %1</source>
+        <translation>het snijden is mislukt: %1</translation>
+    </message>
+    <message>
         <source>the cut has no normal</source>
         <translation>De snede heeft geen normale</translation>
     </message>
@@ -70668,20 +73436,44 @@ ament_package()
         <translation>De snede van %1 is niet gemaakt: %2</translation>
     </message>
     <message>
+        <source>the cut on its first face takes away its second face whole</source>
+        <translation>de uitsnede op het eerste vlak neemt het tweede vlak helemaal weg</translation>
+    </message>
+    <message>
         <source>the cut parts the lofted flange&apos;s sheet in pieces: its sheet stays one piece</source>
         <translation>De snede breekt de plaat van de lofted flens in stukken: zijn plaat blijft één stuk</translation>
+    </message>
+    <message>
+        <source>the cut profiles do not reach the material of one of its two faces</source>
+        <translation>de snijprofielen bereiken het materiaal van een van de twee vlakken niet</translation>
     </message>
     <message>
         <source>the cut profiles do not reach the sheet material</source>
         <translation>De gesneden profielen bereiken het plaatmateriaal niet</translation>
     </message>
     <message>
+        <source>the cut ran out of memory</source>
+        <translation>het snijden had onvoldoende geheugen</translation>
+    </message>
+    <message>
         <source>the cut runs across an opening of the mesh (holes: %1, open edges: %2, edges of more than two triangles: %3), so it cannot be capped; Repair Mesh fills holes, or cut without a cap</source>
         <translation>De snede loopt over een opening van het gaas (gaten: %1, open randen: %2, randen van meer dan twee driehoeken: %3), zodat deze niet kan worden afgedekt; Repair Mesh vult gaten op of snijdt zonder afdekking</translation>
     </message>
     <message>
-        <source>the cut sketch %1 is not on a surface of the developed %2</source>
-        <translation>De snijschets %1 staat niet op een vlak van de ontwikkelde %2</translation>
+        <source>the cut was stopped after %1 s, the trace&apos;s time for a body</source>
+        <translation>het snijden is gestopt na %1 s, de tijd van de trace voor een volume</translation>
+    </message>
+    <message>
+        <source>the cut was stopped when the trace&apos;s cuts had used their %1 s for all bodies</source>
+        <translation>het snijden is gestopt toen de sneden van de trace hun %1 s voor alle volumes hadden gebruikt</translation>
+    </message>
+    <message>
+        <source>the cut was stopped: %1</source>
+        <translation>het snijden is gestopt: %1</translation>
+    </message>
+    <message>
+        <source>the cut was stopped: the import was stopped or memory got tight</source>
+        <translation>het snijden is gestopt: de import is gestopt of het geheugen raakte krap</translation>
     </message>
     <message>
         <source>the cut&apos;s depth must be greater than zero</source>
@@ -70690,6 +73482,10 @@ ament_package()
     <message>
         <source>the cut&apos;s sketch does not lie on the front or the back of a flat facet of the lofted flange</source>
         <translation>De schets van de snede ligt niet op de voor- of achterkant van een vlak facet van de lofted flens</translation>
+    </message>
+    <message>
+        <source>the cut&apos;s sketch is not parallel to the face it cuts: draw it on that face or on a plane parallel to it</source>
+        <translation>de schets van de uitsnede is niet evenwijdig aan het vlak dat hij snijdt: teken hem op dat vlak of op een vlak evenwijdig eraan</translation>
     </message>
     <message>
         <source>the cuts make %1 pieces: at most %2</source>
@@ -70806,6 +73602,10 @@ ament_package()
     <message>
         <source>the default of %1 is not %2</source>
         <translation>De standaardwaarde van %1 is niet %2</translation>
+    </message>
+    <message>
+        <source>the default preset %1 must be one of the allowed presets</source>
+        <translation>de standaardvoorinstelling %1 moet een van de toegestane voorinstellingen zijn</translation>
     </message>
     <message>
         <source>the default row %1 is not in the table</source>
@@ -71020,6 +73820,10 @@ ament_package()
         <translation>Het ontwerp is nog niet opgeslagen, dus er is geen project om het bestand naar te kopiëren; sla eerst het ontwerp op</translation>
     </message>
     <message>
+        <source>the design is saved without a preview: %1</source>
+        <translation>het ontwerp wordt zonder voorbeeld opgeslagen: %1</translation>
+    </message>
+    <message>
         <source>the design itself does not move: animate its occurrences or bodies</source>
         <translation>Het ontwerp zelf beweegt niet: animatie van de gebeurtenissen of volumes</translation>
     </message>
@@ -71040,8 +73844,28 @@ ament_package()
         <translation>Het ontwerp van %1 kan niet worden gelezen</translation>
     </message>
     <message>
+        <source>the design policy has no setting `%1`</source>
+        <translation>het ontwerpbeleid heeft geen instelling `%1`</translation>
+    </message>
+    <message>
+        <source>the design policy is off: %1</source>
+        <translation>het ontwerpbeleid is uit: %1</translation>
+    </message>
+    <message>
+        <source>the design policy names the preset %1, which is neither built in nor stored with it</source>
+        <translation>het ontwerpbeleid noemt de voorinstelling %1, die niet ingebouwd is en er ook niet mee is opgeslagen</translation>
+    </message>
+    <message>
+        <source>the design policy needs a &quot;default&quot; preset</source>
+        <translation>het ontwerpbeleid heeft een voorinstelling &quot;default&quot; nodig</translation>
+    </message>
+    <message>
         <source>the design refers to B-rep data in a project&apos;s store; give it as a single file</source>
         <translation>Het ontwerp verwijst naar B-rep data in de opslag van een project; geef het als één bestand</translation>
+    </message>
+    <message>
+        <source>the design shows no bodies to draw</source>
+        <translation>het ontwerp toont geen volumes om te tekenen</translation>
     </message>
     <message>
         <source>the design shows no solid body to save as a single body: show the bodies to keep first</source>
@@ -72020,6 +74844,10 @@ ament_package()
         <translation>het einde van een middenmarkering of een middellijn is een punt waarvanaf een lineaire of ordinaatmaat meet</translation>
     </message>
     <message>
+        <source>the end of a line drawn in the view is a point a linear or an ordinate dimension measures from</source>
+        <translation>het einde van een in de weergave getekende lijn is een punt van waaruit een lineaire of ordinaatmaat meet</translation>
+    </message>
+    <message>
         <source>the end of manual code that did not begin</source>
         <translation>Het einde van handmatige code die niet begon</translation>
     </message>
@@ -72090,6 +74918,10 @@ ament_package()
     <message>
         <source>the envelope&apos;s %1 faces do not build a closed solid (%2 left out)</source>
         <translation>De %1 vlakken van de envelop vormen geen gesloten lichaam (%2 is weggelaten)</translation>
+    </message>
+    <message>
+        <source>the envelope&apos;s box: %1</source>
+        <translation>de doos van de envelop: %1</translation>
     </message>
     <message>
         <source>the envelope&apos;s faces: %1</source>
@@ -72182,6 +75014,10 @@ ament_package()
     <message>
         <source>the events at %1 mm and %2 mm fall on one layer boundary (%3 mm): the one at %4 mm is kept</source>
         <translation>De gebeurtenissen bij %1 mm en %2 mm vallen op één laaggrens (%3 mm): die bij %4 mm wordt behouden</translation>
+    </message>
+    <message>
+        <source>the existing miter needs its angle</source>
+        <translation>het bestaande verstek heeft zijn hoek nodig</translation>
     </message>
     <message>
         <source>the exit face must open away from the seated part</source>
@@ -72452,6 +75288,10 @@ ament_package()
         <translation>Het vlak is een kegel, geen cilinder</translation>
     </message>
     <message>
+        <source>the face is a hole&apos;s wall: a knurl goes on the outside of a shaft</source>
+        <translation>het vlak is de wand van een gat: een kartel komt op de buitenkant van een as</translation>
+    </message>
+    <message>
         <source>the face is cut out of its surface (its area is %1 mm², its surface&apos;s between its parameter lines %2 mm²): triangulation runs between two edges of a face bounded by its surface&apos;s parameter lines, as a loft&apos;s or a ruled face is</source>
         <translation>Het vlak wordt uitgesneden uit zijn oppervlak (zijn oppervlakte is %1 mm², het oppervlak tussen de parameterlijnen is %2 mm²): triangulatie loopt tussen twee randen van een vlak die worden begrensd door de parameterlijn van het oppervlak, zoals een loft of een geregeld vlak</translation>
     </message>
@@ -72478,6 +75318,10 @@ ament_package()
     <message>
         <source>the face is no longer as %1&apos;s diameter made it</source>
         <translation>Het vlak is niet meer zoals de diameter van %1 het maakte</translation>
+    </message>
+    <message>
+        <source>the face is not cylindrical: a knurl goes on the round side of a shaft</source>
+        <translation>het vlak is niet cilindrisch: een kartel komt op de ronde zijde van een as</translation>
     </message>
     <message>
         <source>the face is not flat: a member along an edge lies on a flat face</source>
@@ -72590,6 +75434,10 @@ ament_package()
     <message>
         <source>the face picked for the depth is not on its body</source>
         <translation>Het voor de diepte gekozen vlak staat niet op het volume</translation>
+    </message>
+    <message>
+        <source>the face picked is round: a component picked by a round face is mounted as a shaft into a hole, without a mount setup; click the hole to put it in</source>
+        <translation>het gekozen vlak is rond: een component die via een rond vlak is gekozen, wordt zonder montage-instelling als schacht in een gat gemonteerd; klik op het gat waar hij in moet</translation>
     </message>
     <message>
         <source>the face still does not fit after the change</source>
@@ -72820,6 +75668,10 @@ ament_package()
         <translation>De vlakken van %1: %2</translation>
     </message>
     <message>
+        <source>the faces of a curve on several faces must all be faces of one body: pick faces of the first face&apos;s body</source>
+        <translation>de vlakken van een curve op meerdere vlakken moeten allemaal vlakken van één volume zijn: kies vlakken van het volume van het eerste vlak</translation>
+    </message>
+    <message>
         <source>the faces of a panel that a cut-out splits into %1 pieces do not make one region each (%2 found)</source>
         <translation>de vlakken van een paneel dat een uitsparing in %1 stukken splitst vormen niet elk één regio (%2 gevonden)</translation>
     </message>
@@ -72958,6 +75810,14 @@ ament_package()
     <message>
         <source>the feature has no sheet-metal form</source>
         <translation>Het object heeft geen plaatwerkvorm</translation>
+    </message>
+    <message>
+        <source>the feature history read</source>
+        <translation>de bewerkingsgeschiedenis gelezen</translation>
+    </message>
+    <message>
+        <source>the feature history replayed: %1</source>
+        <translation>de bewerkingsgeschiedenis herhaald: %1</translation>
     </message>
     <message>
         <source>the feature is gone</source>
@@ -73590,6 +76450,10 @@ ament_package()
     <message>
         <source>the final bodies differ from those stored in the file: %1</source>
         <translation>De uiteindelijke volumes verschillen van die opgeslagen in het bestand: %1</translation>
+    </message>
+    <message>
+        <source>the final bodies: %1</source>
+        <translation>de uiteindelijke volumes: %1</translation>
     </message>
     <message>
         <source>the finger width must be greater than zero, got %1</source>
@@ -74328,6 +77192,10 @@ ament_package()
         <translation>De geometriekernel kan de vlakken van het vel niet samenvoegen</translation>
     </message>
     <message>
+        <source>the geometry kernel could not join %1 to the rest of the router bit&apos;s cut: %2</source>
+        <translation>de geometriekern kon %1 niet verbinden met de rest van de snede van de frees: %2</translation>
+    </message>
+    <message>
         <source>the geometry kernel did not finish a definition of it (given up by the import&apos;s watchdog)</source>
         <translation>De geometriekernel heeft een definitie ervan niet voltooid (opgegeven door de watchdog van de import)</translation>
     </message>
@@ -74354,6 +77222,14 @@ ament_package()
     <message>
         <source>the geometry kernel gave %1 cells for %2 points</source>
         <translation>De geometrie kernel gaf %1 cellen voor %2 punten</translation>
+    </message>
+    <message>
+        <source>the geometry kernel left %1 uncut, so nothing was cut</source>
+        <translation>de geometriekern liet %1 ongesneden, dus er is niets gesneden</translation>
+    </message>
+    <message>
+        <source>the geometry kernel lost %1 when it joined the router bit&apos;s cut, so nothing was cut</source>
+        <translation>de geometriekern verloor %1 bij het samenvoegen van de snede van de frees, dus er is niets gesneden</translation>
     </message>
     <message>
         <source>the geometry kernel placed %1 of %2 points</source>
@@ -74465,7 +77341,7 @@ ament_package()
     </message>
     <message>
         <source>the grounded occurrence</source>
-        <translation>De gegronde gebeurtenis</translation>
+        <translation>de vastgezette instantie</translation>
     </message>
     <message>
         <source>the group %1 cannot go into itself</source>
@@ -74506,10 +77382,6 @@ ament_package()
     <message>
         <source>the guide curve is not a curve of the sketch</source>
         <translation>De hulpcurve is geen curve van de schets</translation>
-    </message>
-    <message>
-        <source>the guide is a %1</source>
-        <translation>De gids is een %1</translation>
     </message>
     <message>
         <source>the guide line runs along the second direction: the copies cannot slide onto it</source>
@@ -74720,10 +77592,6 @@ ament_package()
         <translation>De geschiedenisstaat waaruit het begint, is niet gelezen</translation>
     </message>
     <message>
-        <source>the hold %1 was left out: %2</source>
-        <translation>Het ruim %1 werd weggelaten: %2</translation>
-    </message>
-    <message>
         <source>the hole</source>
         <translation>Door het gat</translation>
     </message>
@@ -74756,6 +77624,10 @@ ament_package()
         <translation>Het gat gemonteerd op de schroefdraad: %1</translation>
     </message>
     <message>
+        <source>the hole has no axis</source>
+        <translation>het gat heeft geen as</translation>
+    </message>
+    <message>
         <source>the hole has no position</source>
         <translation>Het gat heeft geen positie</translation>
     </message>
@@ -74766,6 +77638,14 @@ ament_package()
     <message>
         <source>the hole in a bend</source>
         <translation>Het gat in een bocht</translation>
+    </message>
+    <message>
+        <source>the hole is in %1 itself: click a hole of another component</source>
+        <translation>het gat zit in %1 zelf: klik op een gat van een andere component</translation>
+    </message>
+    <message>
+        <source>the hole is not on the occurrence picked</source>
+        <translation>het gat zit niet op de gekozen instantie</translation>
     </message>
     <message>
         <source>the hole is not square to the mount face: its axis must cross the face at a right angle</source>
@@ -74786,6 +77666,10 @@ ament_package()
     <message>
         <source>the hole table shows %1 of %2 holes: the sheet has no room for more</source>
         <translation>De gatenlijst toont %1 van de %2 gaten: er is geen ruimte voor meer</translation>
+    </message>
+    <message>
+        <source>the hole the rim picked belongs to cannot be told: click the hole&apos;s round face</source>
+        <translation>het gat waartoe de gekozen rand behoort, is niet vast te stellen: klik op het ronde vlak van het gat</translation>
     </message>
     <message>
         <source>the hole&apos;s body</source>
@@ -74820,8 +77704,24 @@ ament_package()
         <translation>De offset van het gat mag niet negatief zijn, kreeg %1</translation>
     </message>
     <message>
+        <source>the hole&apos;s place does not resolve to a point</source>
+        <translation>de plaats van het gat wordt niet tot een punt herleid</translation>
+    </message>
+    <message>
+        <source>the hole&apos;s placement is no sketch</source>
+        <translation>de plaatsing van het gat is geen schets</translation>
+    </message>
+    <message>
         <source>the hole&apos;s plane does not cross the axis of its face</source>
         <translation>Het vlak van het gat kruist niet de as van zijn vlak</translation>
+    </message>
+    <message>
+        <source>the hole&apos;s rim cannot be read: %1</source>
+        <translation>de rand van het gat kan niet worden gelezen: %1</translation>
+    </message>
+    <message>
+        <source>the hole&apos;s rim has no axis</source>
+        <translation>de rand van het gat heeft geen as</translation>
     </message>
     <message>
         <source>the hole&apos;s side must be a finite point</source>
@@ -74834,6 +77734,10 @@ ament_package()
     <message>
         <source>the hole&apos;s size is not known</source>
         <translation>De grootte van het gat is niet bekend</translation>
+    </message>
+    <message>
+        <source>the hole&apos;s sketch has no points for the holes</source>
+        <translation>de schets van het gat heeft geen punten voor de gaten</translation>
     </message>
     <message>
         <source>the hole&apos;s taper must be less than 90 degrees either way, got %1 rad</source>
@@ -74862,6 +77766,14 @@ ament_package()
     <message>
         <source>the holes of %1: %2</source>
         <translation>De gaten van %1: %2</translation>
+    </message>
+    <message>
+        <source>the holes of a placement sketch are placed on a face of a body</source>
+        <translation>de gaten van een plaatsingsschets worden op een vlak van een lichaam geplaatst</translation>
+    </message>
+    <message>
+        <source>the holes of a placement sketch are placed on one face</source>
+        <translation>de gaten van een plaatsingsschets worden op één vlak geplaatst</translation>
     </message>
     <message>
         <source>the holes of the %1 pieces overlap: %2 mm along the face each with the clearance, their middles %3 mm apart</source>
@@ -74986,6 +77898,10 @@ ament_package()
     <message>
         <source>the image&apos;s width must be greater than zero, got %1</source>
         <translation>De breedte van de afbeelding moet groter zijn dan nul, kreeg %1</translation>
+    </message>
+    <message>
+        <source>the import gave no reason</source>
+        <translation>de import gaf geen reden</translation>
     </message>
     <message>
         <source>the import made no bodies</source>
@@ -75236,8 +78152,16 @@ ament_package()
         <translation>De tijd van het item was voorbij voordat de definitie werd geëvalueerd</translation>
     </message>
     <message>
+        <source>the item&apos;s time was over while the items suppressed in the file before it were built again</source>
+        <translation>de tijd van het item was om terwijl de eerder in het bestand onderdrukte items opnieuw werden opgebouwd</translation>
+    </message>
+    <message>
         <source>the items from timeline item %1 on took the stored bodies</source>
         <translation>De items van tijdlijn item %1 namen de opgeslagen volumes</translation>
+    </message>
+    <message>
+        <source>the items suppressed in the file before it could not be built again</source>
+        <translation>de eerder in het bestand onderdrukte items konden niet opnieuw worden opgebouwd</translation>
     </message>
     <message>
         <source>the job has %1 bodies, not %2</source>
@@ -75428,10 +78352,6 @@ ament_package()
         <translation>De delen van de kruising zijn weg</translation>
     </message>
     <message>
-        <source>the keep-outs&apos; edge cells are %1 as the field&apos;s, not %2</source>
-        <translation>De randcellen van de keep-outs zijn %1 zoals het veld, niet %2</translation>
-    </message>
-    <message>
         <source>the kept cage has control points beside its vertices&apos; own, which a Form&apos;s cage does not have</source>
         <translation>De bewaakte kooi heeft controlepunten naast die van de hoekpunten, wat een vormkooi niet heeft.</translation>
     </message>
@@ -75598,6 +78518,34 @@ ament_package()
     <message>
         <source>the knots of a spline radius run from 0 to 1, each repeated %1 times</source>
         <translation>De knopen van een spline radius lopen van 0 tot 1, elk herhaald %1 keer</translation>
+    </message>
+    <message>
+        <source>the knurl gave no result</source>
+        <translation>het kartelen gaf geen resultaat</translation>
+    </message>
+    <message>
+        <source>the knurl of %1 mm from %2 mm runs past the end of a face mm long</source>
+        <translation>de kartel van %1 mm vanaf %2 mm loopt voorbij het einde van een vlak van mm lang</translation>
+    </message>
+    <message>
+        <source>the knurl of %1 mm from %2 mm runs past the end of face %3, %4 mm long</source>
+        <translation>de kartel van %1 mm vanaf %2 mm loopt voorbij het einde van vlak %3, %4 mm lang</translation>
+    </message>
+    <message>
+        <source>the knurl runs past the end of the face</source>
+        <translation>de kartel loopt voorbij het einde van het vlak</translation>
+    </message>
+    <message>
+        <source>the knurl&apos;s length must be greater than zero, got %1</source>
+        <translation>de lengte van de kartel moet groter zijn dan nul, kreeg %1</translation>
+    </message>
+    <message>
+        <source>the knurl&apos;s offset must not be negative, got %1</source>
+        <translation>de offset van de kartel mag niet negatief zijn, kreeg %1</translation>
+    </message>
+    <message>
+        <source>the knurl&apos;s pitch must be greater than zero, got %1</source>
+        <translation>de steek van de kartel moet groter zijn dan nul, kreeg %1</translation>
     </message>
     <message>
         <source>the lantern gear&apos;s number of pins must be whole and at least %1, got %2</source>
@@ -76016,6 +78964,10 @@ ament_package()
         <translation>De langste %1 mm %2 is %3 mm: %4 mm zou 8 diameters insluiten</translation>
     </message>
     <message>
+        <source>the machine</source>
+        <translation>de machine</translation>
+    </message>
+    <message>
         <source>the machine has %1 tools already</source>
         <translation>De machine heeft al %1 gereedschappen</translation>
     </message>
@@ -76396,10 +79348,6 @@ ament_package()
         <translation>Het gaas is open (het heeft gaten) en niet veelvoudig na lassen binnen %1 mm: randen van slechts één driehoek: %2, randen van meer dan twee driehoeken: %3; Faceted solid heeft een gesloten gaas nodig waarin elke rand op twee driehoken staat</translation>
     </message>
     <message>
-        <source>the mesh made a solid of planar faces</source>
-        <translation>Het gaas maakte een solide van vlakke vlakken</translation>
-    </message>
-    <message>
         <source>the mesh needed no repair</source>
         <translation>Het gaas had geen reparatie nodig</translation>
     </message>
@@ -76442,6 +79390,10 @@ ament_package()
     <message>
         <source>the mesh&apos;s vertices: %1</source>
         <translation>Aantal hoekpunten van het net: %1</translation>
+    </message>
+    <message>
+        <source>the meshes are too large for one 3MF file: their %1 take more than the 4 GB its model can hold; choose a coarser refinement or export fewer bodies</source>
+        <translation>de meshes zijn te groot voor één 3MF-bestand: hun %1 nemen meer dan de 4 GB die zijn model kan bevatten; kies een grovere verfijning of exporteer minder volumes</translation>
     </message>
     <message>
         <source>the message</source>
@@ -76570,6 +79522,10 @@ ament_package()
     <message>
         <source>the mirror line is not a line</source>
         <translation>De spiegellijn is geen lijn</translation>
+    </message>
+    <message>
+        <source>the mirror or pattern does not exist</source>
+        <translation>de spiegeling of het patroon bestaat niet</translation>
     </message>
     <message>
         <source>the mirror plane has no normal</source>
@@ -76840,6 +79796,10 @@ ament_package()
         <translation>De dichtstbijzijnde rand van de replay, een rand van %1, is er %2 mm vanaf en %3 mm lang</translation>
     </message>
     <message>
+        <source>the negative offsets leave no box: together they take more than the source&apos;s size across it</source>
+        <translation>de negatieve offsets laten geen doos over: samen nemen ze meer dan de afmeting van de bron in die richting</translation>
+    </message>
+    <message>
         <source>the neighbouring faces do not close the gap</source>
         <translation>De aangrenzende vlakken sluiten de opening niet af</translation>
     </message>
@@ -76910,6 +79870,10 @@ ament_package()
     <message>
         <source>the new mesh body: %1</source>
         <translation>De nieuwe mesh body: %1</translation>
+    </message>
+    <message>
+        <source>the new miter needs its angle</source>
+        <translation>het nieuwe verstek heeft zijn hoek nodig</translation>
     </message>
     <message>
         <source>the new part has no mount frame %1</source>
@@ -77612,6 +80576,14 @@ ament_package()
         <translation>De omtrek van vlak %1 is niet één regio (%2 gevonden)</translation>
     </message>
     <message>
+        <source>the outline of the face the sketch projects did not come in</source>
+        <translation>de omtrek van het vlak dat de schets projecteert is niet binnengekomen</translation>
+    </message>
+    <message>
+        <source>the outline of the face the sketch projects makes no profile</source>
+        <translation>de omtrek van het vlak dat de schets projecteert levert geen profiel op</translation>
+    </message>
+    <message>
         <source>the outline set in does not close</source>
         <translation>De overzichtsinstelling sluit niet af</translation>
     </message>
@@ -77860,10 +80832,6 @@ ament_package()
         <translation>Het deel heeft geen lengte om het einde van de vrije strek te vinden</translation>
     </message>
     <message>
-        <source>the part has no length to measure %1</source>
-        <translation>Het onderdeel heeft geen lengte om te meten %1</translation>
-    </message>
-    <message>
         <source>the part has no solid body to make a pocket</source>
         <translation>Het onderdeel heeft geen solide volume om een zak te maken</translation>
     </message>
@@ -77894,6 +80862,10 @@ ament_package()
     <message>
         <source>the part is suppressed: unsuppress it first</source>
         <translation>Het onderdeel is onderdrukt: ontdek het eerst</translation>
+    </message>
+    <message>
+        <source>the part keeps no body to compare its history with</source>
+        <translation>de component houdt geen volume over om zijn geschiedenis mee te vergelijken</translation>
     </message>
     <message>
         <source>the part lists %1 bodies that neither its B-rep record nor a mesh feature holds: they were not imported</source>
@@ -78384,6 +81356,10 @@ ament_package()
         <translation>de keuze ligt niet op %1: kies de eigen vlakken en gaten ervan</translation>
     </message>
     <message>
+        <source>the pick is not where two edges cross</source>
+        <translation>de keuze ligt niet waar twee randen elkaar kruisen</translation>
+    </message>
+    <message>
         <source>the pick is on no body of the design</source>
         <translation>de keuze ligt op geen enkel volume van het ontwerp</translation>
     </message>
@@ -78416,6 +81392,10 @@ ament_package()
         <translation>De gekozen punten liggen op een lijn; kies drie of meer die niet</translation>
     </message>
     <message>
+        <source>the picks could not be measured against each other (%1)</source>
+        <translation>de keuzes konden niet tegen elkaar worden gemeten (%1)</translation>
+    </message>
+    <message>
         <source>the picks have no %1</source>
         <translation>De picks hebben geen %1</translation>
     </message>
@@ -78430,6 +81410,10 @@ ament_package()
     <message>
         <source>the picks have no %1; they have %2</source>
         <translation>De picks hebben geen %1; zij hebben %2</translation>
+    </message>
+    <message>
+        <source>the picks have no angle between them: pick planes, flat faces, straight edges or axes</source>
+        <translation>de keuzes hebben geen hoek tussen zich: kies vlakken, platte zijvlakken, rechte randen of assen</translation>
     </message>
     <message>
         <source>the picks lie on one point</source>
@@ -78452,8 +81436,16 @@ ament_package()
         <translation>Twee concentrische bogen (de zijkanten van een gebogen sleuf) vormen de middenboog, hele cirkels geen</translation>
     </message>
     <message>
+        <source>the picture could not be drawn: %1</source>
+        <translation>de afbeelding kon niet worden getekend: %1</translation>
+    </message>
+    <message>
         <source>the picture could not be kept</source>
         <translation>De foto kon niet worden bewaard</translation>
+    </message>
+    <message>
+        <source>the picture could not be stored: %1</source>
+        <translation>de afbeelding kon niet worden opgeslagen: %1</translation>
     </message>
     <message>
         <source>the picture is larger than MitCad takes</source>
@@ -78540,6 +81532,14 @@ ament_package()
         <translation>De pitchcorrectie moet binnen %1 mm (een kwart van de pitch) zijn, kreeg %2</translation>
     </message>
     <message>
+        <source>the pitch is too coarse for the face: fewer than %1 teeth fit round it</source>
+        <translation>de steek is te grof voor het vlak: er passen minder dan %1 tanden omheen</translation>
+    </message>
+    <message>
+        <source>the pitch is too fine for the face: more than %1 teeth would go round it</source>
+        <translation>de steek is te fijn voor het vlak: er zouden meer dan %1 tanden omheen gaan</translation>
+    </message>
+    <message>
         <source>the pitch is two lengths above 0</source>
         <translation>De toonhoogte is twee lengtes boven 0</translation>
     </message>
@@ -78596,6 +81596,14 @@ ament_package()
         <translation>De plaatsing van dit ontwerp waarin de projectie is gemaakt, bevindt zich niet meer in de montage</translation>
     </message>
     <message>
+        <source>the placement sketch does not evaluate on the face</source>
+        <translation>de plaatsingsschets is op het vlak niet te berekenen</translation>
+    </message>
+    <message>
+        <source>the placement sketch was not added</source>
+        <translation>de plaatsingsschets is niet toegevoegd</translation>
+    </message>
+    <message>
         <source>the placement the projected geometry was in is no longer in the assembly</source>
         <translation>De plaatsing van de geprojecteerde geometrie is niet meer in de assemblage</translation>
     </message>
@@ -78622,6 +81630,10 @@ ament_package()
     <message>
         <source>the placements of an occurrence are in the design&apos;s coordinates</source>
         <translation>De plaatsingen van een gebeurtenis zijn in de coördinaten van het ontwerp</translation>
+    </message>
+    <message>
+        <source>the plane</source>
+        <translation>het vlak</translation>
     </message>
     <message>
         <source>the plane along the line was not found</source>
@@ -78778,6 +81790,22 @@ ament_package()
     <message>
         <source>the plane&apos;s y axis is zero or along its x axis</source>
         <translation>De y-as van het vlak is nul of langs de x-as</translation>
+    </message>
+    <message>
+        <source>the plane, direction or axis has no direction</source>
+        <translation>het vlak, de richting of de as heeft geen richting</translation>
+    </message>
+    <message>
+        <source>the plane, direction or axis of a mirror or pattern cannot be a curve of the sketch itself, which its solve moves: pick a plane, an edge, an axis or another sketch&apos;s line, or none for the sketch&apos;s own</source>
+        <translation>het vlak, de richting of de as van een spiegeling of patroon kan geen curve van de schets zelf zijn, die zijn oplossing verplaatst: kies een vlak, een rand, een as of de lijn van een andere schets, of niets voor de eigen schets</translation>
+    </message>
+    <message>
+        <source>the plane, direction or axis of a mirror or pattern cannot be read: %1</source>
+        <translation>het vlak, de richting of de as van een spiegeling of patroon kan niet worden gelezen: %1</translation>
+    </message>
+    <message>
+        <source>the plane, direction or axis of a mirror or pattern: %1</source>
+        <translation>het vlak, de richting of de as van een spiegeling of patroon: %1</translation>
     </message>
     <message>
         <source>the plane: %1</source>
@@ -79236,6 +82264,10 @@ ament_package()
         <translation>De voorinstelling</translation>
     </message>
     <message>
+        <source>the preset %1: %2</source>
+        <translation>de voorinstelling %1: %2</translation>
+    </message>
+    <message>
         <source>the preset says neither its type nor a printer, process or filament id</source>
         <translation>De preset zegt noch het type, noch een printer, proces of filament id</translation>
     </message>
@@ -79386,6 +82418,10 @@ ament_package()
     <message>
         <source>the profile %1 is on has no length</source>
         <translation>Het profiel %1 staat aan heeft geen lengte</translation>
+    </message>
+    <message>
+        <source>the profile along an edge picked</source>
+        <translation>het profiel langs een gekozen rand</translation>
     </message>
     <message>
         <source>the profile does not lie along a free straight edge of the sheet: a joined roll&apos;s profile is one line along an edge of a flat face, on the edge&apos;s end face</source>
@@ -79636,10 +82672,6 @@ ament_package()
         <translation>Het programma begint niet met #TS0200 maar met %1</translation>
     </message>
     <message>
-        <source>the program ends in %1</source>
-        <translation>Het programma eindigt in %1</translation>
-    </message>
-    <message>
         <source>the project %1 has no version history (its folder is not the root of a git repository)</source>
         <translation>Het project %1 heeft geen versiegeschiedenis (zijn map is niet de root van een git repository)</translation>
     </message>
@@ -79708,12 +82740,24 @@ ament_package()
         <translation>De geprojecteerde geometrie wordt gemaakt vanuit dit ontwerp via een ander ontwerp van de assemblage: een cirkelreferentie kan niet worden bijgewerkt</translation>
     </message>
     <message>
+        <source>the projected sketch cannot be reached from this sketch</source>
+        <translation>de geprojecteerde schets is vanuit deze schets niet bereikbaar</translation>
+    </message>
+    <message>
+        <source>the projected sketch now comes after this sketch in the timeline: move it back before this sketch, or move this sketch after it, where what they use allows it</source>
+        <translation>de geprojecteerde schets komt nu na deze schets in de tijdlijn: verplaats hem terug vóór deze schets, of verplaats deze schets erachter, waar wat ze gebruiken dat toelaat</translation>
+    </message>
+    <message>
         <source>the projection direction has no length</source>
         <translation>De projectierichting heeft geen lengte</translation>
     </message>
     <message>
         <source>the projection direction lies in the sketch plane: it must cross it</source>
         <translation>De projectierichting ligt in het schetsvlak: deze moet dit vlak kruisen</translation>
+    </message>
+    <message>
+        <source>the projection direction lies in the sketch&apos;s plane: the curves would sweep along themselves; pick a direction across the sketch&apos;s plane</source>
+        <translation>de projectierichting ligt in het schetsvlak: de curven zouden langs zichzelf worden gesweept; kies een richting dwars op het schetsvlak</translation>
     </message>
     <message>
         <source>the projection direction: %1</source>
@@ -79816,8 +82860,16 @@ ament_package()
         <translation>De projectie van %1 vermeldt %2, die de schets niet heeft</translation>
     </message>
     <message>
+        <source>the projection of %1: %2 kept as construction references, held by %3</source>
+        <translation>de projectie van %1: %2 behouden als constructiereferenties, vastgehouden door %3</translation>
+    </message>
+    <message>
         <source>the projection of %1: %2 kept as construction references, held by %3 that could not be carried over</source>
         <translation>de projectie van %1: %2 bewaard als bouwreferenties, gehouden door %3 die niet konden worden overgedragen</translation>
+    </message>
+    <message>
+        <source>the projection of %1: %2 stay on the old geometry</source>
+        <translation>de projectie van %1: %2 blijven op de oude geometrie staan</translation>
     </message>
     <message>
         <source>the projection of a face cannot be projected again: its source is gone (Clean Up Stale Projections unlinks it)</source>
@@ -80076,6 +83128,10 @@ ament_package()
         <translation>De projectie van een rand volgt zijn bron: niets om opnieuw te projecteren</translation>
     </message>
     <message>
+        <source>the projections of %1 in %2 are not linked</source>
+        <translation>de projecties van %1 in %2 zijn niet gekoppeld</translation>
+    </message>
+    <message>
         <source>the projections of the assembly are up to date</source>
         <translation>De projecties van de assemblage zijn up-to-date</translation>
     </message>
@@ -80096,8 +83152,16 @@ ament_package()
         <translation>de eigenschapsnaam %1 bevat een accolade</translation>
     </message>
     <message>
+        <source>the pull direction</source>
+        <translation>de trekrichting</translation>
+    </message>
+    <message>
         <source>the pull direction has no length</source>
         <translation>De trekrichting heeft geen lengte</translation>
+    </message>
+    <message>
+        <source>the pull direction of the draft has no length at the copy</source>
+        <translation>de lossingsrichting van de lossingshoek heeft geen lengte bij de kopie</translation>
     </message>
     <message>
         <source>the pull direction taken as the neutral plane&apos;s normal</source>
@@ -80106,6 +83170,10 @@ ament_package()
     <message>
         <source>the pull direction: %1</source>
         <translation>De trekrichting: %1</translation>
+    </message>
+    <message>
+        <source>the pull direction: the face is neither planar nor round about an axis</source>
+        <translation>de lossingsrichting: het vlak is noch plat noch rond om een as</translation>
     </message>
     <message>
         <source>the pulleys are in different components: check a belt on pulleys of one component</source>
@@ -80150,6 +83218,10 @@ ament_package()
     <message>
         <source>the purge volumes (the table is not one of %1 filaments)</source>
         <translation>De purge volumes (de tabel is niet één van %1 filamenten)</translation>
+    </message>
+    <message>
+        <source>the quantities make no copies</source>
+        <translation>de hoeveelheden maken geen kopieën</translation>
     </message>
     <message>
         <source>the quantity cannot be worked out: %1</source>
@@ -80368,6 +83440,10 @@ ament_package()
         <translation>De referentie heeft geen curve om te houden: het is niet gebouwd</translation>
     </message>
     <message>
+        <source>the reference has no direction</source>
+        <translation>de referentie heeft geen richting</translation>
+    </message>
+    <message>
         <source>the reference has no shape to keep: it must build at the timeline marker</source>
         <translation>De referentie heeft geen vorm om te behouden: deze moet worden gebouwd bij de tijdlijnmarkering</translation>
     </message>
@@ -80378,6 +83454,10 @@ ament_package()
     <message>
         <source>the reference has no surface body to keep: it did not build</source>
         <translation>De referentie heeft geen oppervlaktelichaam om te houden: het is niet gebouwd</translation>
+    </message>
+    <message>
+        <source>the reference is a curve of the sketch itself</source>
+        <translation>de referentie is een curve van de schets zelf</translation>
     </message>
     <message>
         <source>the reference is detached already</source>
@@ -80604,8 +83684,16 @@ ament_package()
         <translation>De vervanging heeft geen %1 die overeenkomt met zijn richting door naam of plaats; de richting is verloren en het gewricht faalt totdat het een nieuwe krijgt</translation>
     </message>
     <message>
+        <source>the replacement is a sketch of another component than the projected sketch: pick a sketch of that component, or project the replacement as a new projection</source>
+        <translation>de vervanging is een schets van een ander component dan de geprojecteerde schets: kies een schets van dat component, of projecteer de vervanging als een nieuwe projectie</translation>
+    </message>
+    <message>
         <source>the replay</source>
         <translation>Bekijk de replay</translation>
+    </message>
+    <message>
+        <source>the replay at state %1, the item&apos;s %2</source>
+        <translation>de herhaling bij staat %1, %2 van het item</translation>
     </message>
     <message>
         <source>the replay differs from the stored design: %1</source>
@@ -80638,6 +83726,10 @@ ament_package()
     <message>
         <source>the replay stands for no state</source>
         <translation>De replay staat voor geen status</translation>
+    </message>
+    <message>
+        <source>the replay undone</source>
+        <translation>de herhaling ongedaan gemaakt</translation>
     </message>
     <message>
         <source>the report</source>
@@ -80864,6 +83956,10 @@ ament_package()
         <translation>De ruimte voor de dia&apos;s mag niet negatief zijn</translation>
     </message>
     <message>
+        <source>the root component cannot be filled or copied so</source>
+        <translation>het hoofdonderdeel kan niet zo worden gevuld of gekopieerd</translation>
+    </message>
+    <message>
         <source>the root component cannot be filled with a copy</source>
         <translation>De root component kan niet worden gevuld met een kopie</translation>
     </message>
@@ -80906,6 +84002,18 @@ ament_package()
     <message>
         <source>the root storage&apos;s class is {%1}, not a part&apos;s</source>
         <translation>De klasse van de root-opslag is {%1}, niet die van een onderdeel</translation>
+    </message>
+    <message>
+        <source>the root&apos;s first sketch attached to other components</source>
+        <translation>de eerste schets van de root die aan andere componenten is gekoppeld</translation>
+    </message>
+    <message>
+        <source>the root&apos;s references to other components</source>
+        <translation>de verwijzingen van de root naar andere componenten</translation>
+    </message>
+    <message>
+        <source>the root&apos;s sketches attached to other components</source>
+        <translation>de schetsen van de root die aan andere componenten zijn gekoppeld</translation>
     </message>
     <message>
         <source>the rotation axis is zero</source>
@@ -80954,6 +84062,14 @@ ament_package()
     <message>
         <source>the round face has no axis</source>
         <translation>het ronde vlak heeft geen as</translation>
+    </message>
+    <message>
+        <source>the round face picked is a hole&apos;s wall: a shaft is mounted by its outside</source>
+        <translation>het gekozen ronde vlak is de wand van een gat: een schacht wordt via zijn buitenkant gemonteerd</translation>
+    </message>
+    <message>
+        <source>the round face picked is a shaft&apos;s outside, not a hole&apos;s wall: click a hole</source>
+        <translation>het gekozen ronde vlak is de buitenkant van een schacht, niet de wand van een gat: klik op een gat</translation>
     </message>
     <message>
         <source>the round face the section cuts is not seen from the side: the section&apos;s plane leaves too little of it behind to show its diameter; dimension it in a view that sees it whole</source>
@@ -81006,6 +84122,14 @@ ament_package()
     <message>
         <source>the router bit&apos;s profile lines must join end to end into one open line</source>
         <translation>De profiellijnen van de frezen moeten van eind tot eind in één open lijn samenkomen</translation>
+    </message>
+    <message>
+        <source>the router bit&apos;s round at a corner or a stop</source>
+        <translation>de afronding van de frees bij een hoek of een aanslag</translation>
+    </message>
+    <message>
+        <source>the router bit&apos;s turn at an inside corner</source>
+        <translation>de draai van de frees bij een binnenhoek</translation>
     </message>
     <message>
         <source>the row %1 is in the file twice</source>
@@ -81484,6 +84608,14 @@ ament_package()
         <translation>De geselecteerde randen liggen niet in één vlak: Dunne Extrude wanden liggen in één vlak</translation>
     </message>
     <message>
+        <source>the selected edges do not lie in one plane: a surface of them is extruded along a direction; choose one</source>
+        <translation>de geselecteerde randen liggen niet in één vlak: een oppervlak ervan wordt in een richting geëxtrudeerd; kies een richting</translation>
+    </message>
+    <message>
+        <source>the selected edges do not make loops: more than two of them meet at one point</source>
+        <translation>de geselecteerde randen vormen geen lussen: meer dan twee komen samen in één punt</translation>
+    </message>
+    <message>
         <source>the selected edges lie on one straight line and bound no planar face: select edges that turn, or the face itself</source>
         <translation>De geselecteerde randen liggen op een rechte lijn en zijn niet gebonden aan een vlak: selecteer de randen die draaien, of het vlak zelf</translation>
     </message>
@@ -81608,6 +84740,10 @@ ament_package()
         <translation>De setup %1 gebruikt een machine die het ontwerp niet aanhoudt</translation>
     </message>
     <message>
+        <source>the shaft</source>
+        <translation>de schacht</translation>
+    </message>
+    <message>
         <source>the shaft angle must be between 0 and 180 degrees</source>
         <translation>De ashoek moet tussen 0 en 180 graden liggen</translation>
     </message>
@@ -81626,6 +84762,18 @@ ament_package()
     <message>
         <source>the shaft is thinner than the spline&apos;s major diameter of %1 mm</source>
         <translation>De as is dunner dan de hoofddiameter van de spline van %1 mm</translation>
+    </message>
+    <message>
+        <source>the shaft&apos;s body has no component</source>
+        <translation>het volume van de schacht heeft geen component</translation>
+    </message>
+    <message>
+        <source>the shaft&apos;s body is not in the component</source>
+        <translation>het volume van de schacht zit niet in de component</translation>
+    </message>
+    <message>
+        <source>the shaft&apos;s round face has no axis</source>
+        <translation>het ronde vlak van de schacht heeft geen as</translation>
     </message>
     <message>
         <source>the shaft&apos;s spline it mates with is not made at this point of the timeline</source>
@@ -81658,6 +84806,14 @@ ament_package()
     <message>
         <source>the sheet cannot be the form&apos;s own tool or cutting body</source>
         <translation>De plaat kan niet het eigen gereedschap of snijlichaam van de vorm zijn</translation>
+    </message>
+    <message>
+        <source>the sheet cut&apos;s two faces are the same face</source>
+        <translation>de twee vlakken van de plaatuitsnede zijn hetzelfde vlak</translation>
+    </message>
+    <message>
+        <source>the sheet cut&apos;s two faces lie in one plane: one of them cuts both</source>
+        <translation>de twee vlakken van de plaatuitsnede liggen in één vlak: één ervan snijdt beide</translation>
     </message>
     <message>
         <source>the sheet flange&apos;s boundary lies in no loop of its panel</source>
@@ -81966,6 +85122,10 @@ ament_package()
         <translation>De schets heeft geen gekoppelde projectie %1</translation>
     </message>
     <message>
+        <source>the sketch has no linked projection of that sketch</source>
+        <translation>de schets heeft geen gekoppelde projectie van die schets</translation>
+    </message>
+    <message>
         <source>the sketch has no normal</source>
         <translation>De schets heeft geen normale</translation>
     </message>
@@ -81992,6 +85152,10 @@ ament_package()
     <message>
         <source>the sketch has no projection %1</source>
         <translation>De schets heeft geen projectie %1</translation>
+    </message>
+    <message>
+        <source>the sketch has no projection of the face the profile was picked on</source>
+        <translation>de schets heeft geen projectie van het vlak waarop het profiel is gekozen</translation>
     </message>
     <message>
         <source>the sketch has no straight lines to place members along</source>
@@ -82098,8 +85262,16 @@ ament_package()
         <translation>Het schetspunt</translation>
     </message>
     <message>
-        <source>the sketch&apos;s %1 on its plane must be a finite number, got %2</source>
-        <translation>De schets %1 op zijn vlak moet een eindig getal zijn, kreeg %2</translation>
+        <source>the sketch projects that sketch through more than one occurrence: pick the projected geometry of the one to project again</source>
+        <translation>de schets projecteert die schets via meer dan één instantie: kies de geprojecteerde geometrie van de instantie die opnieuw moet worden geprojecteerd</translation>
+    </message>
+    <message>
+        <source>the sketch to follow does not evaluate; its curves cannot be projected</source>
+        <translation>de te volgen schets kan niet worden geëvalueerd; de curven ervan kunnen niet worden geprojecteerd</translation>
+    </message>
+    <message>
+        <source>the sketch to follow uses this sketch&apos;s geometry, which would make a loop: pick a sketch that does not use it</source>
+        <translation>de te volgen schets gebruikt de geometrie van deze schets, wat een lus zou veroorzaken: kies een schets die deze niet gebruikt</translation>
     </message>
     <message>
         <source>the sketch&apos;s axes cannot be split</source>
@@ -82146,6 +85318,18 @@ ament_package()
         <translation>Het frame van de schets op zijn vlak is MitCad&apos;s</translation>
     </message>
     <message>
+        <source>the sketch&apos;s move along x on its plane must be a finite number, got %1</source>
+        <translation>de verschuiving van de schets langs x in zijn vlak moet een eindig getal zijn, kreeg %1</translation>
+    </message>
+    <message>
+        <source>the sketch&apos;s move along y on its plane must be a finite number, got %1</source>
+        <translation>de verschuiving van de schets langs y in zijn vlak moet een eindig getal zijn, kreeg %1</translation>
+    </message>
+    <message>
+        <source>the sketch&apos;s offset on its plane must be a finite number, got %1</source>
+        <translation>de offset van de schets in zijn vlak moet een eindig getal zijn, kreeg %1</translation>
+    </message>
+    <message>
         <source>the sketch&apos;s origin: %1</source>
         <translation>Herkomst van de schets: %1</translation>
     </message>
@@ -82180,6 +85364,10 @@ ament_package()
     <message>
         <source>the sketch&apos;s plane does not cut the mesh</source>
         <translation>Het vlak van de schets snijdt het gaas niet</translation>
+    </message>
+    <message>
+        <source>the sketch&apos;s rotation on its plane must be a finite number, got %1</source>
+        <translation>de rotatie van de schets in zijn vlak moet een eindig getal zijn, kreeg %1</translation>
     </message>
     <message>
         <source>the slide along the side is missing</source>
@@ -82590,8 +85778,24 @@ ament_package()
         <translation>De opgeslagen volumes gekozen</translation>
     </message>
     <message>
+        <source>the stored body could not be read: %1</source>
+        <translation>het opgeslagen volume kon niet worden gelezen: %1</translation>
+    </message>
+    <message>
+        <source>the stored body could not be read: XT data of modeller version %1, which this import does not read</source>
+        <translation>het opgeslagen volume kon niet worden gelezen: XT-gegevens van modeller-versie %1, die deze import niet leest</translation>
+    </message>
+    <message>
         <source>the stored edge</source>
         <translation>De opgeslagen rand</translation>
+    </message>
+    <message>
+        <source>the stored state it ran on was cleaned of %1 faces narrower than the import tolerance</source>
+        <translation>de opgeslagen toestand waarop het draaide is opgeschoond van %1 vlakken smaller dan de importtolerantie</translation>
+    </message>
+    <message>
+        <source>the stored state it ran on was cleaned of 1 face narrower than the import tolerance</source>
+        <translation>de opgeslagen toestand waarop het draaide is opgeschoond van 1 vlak smaller dan de importtolerantie</translation>
     </message>
     <message>
         <source>the straight cut leaves %1 pieces of the sheet</source>
@@ -83182,6 +86386,10 @@ ament_package()
         <translation>De derde ketting: %1</translation>
     </message>
     <message>
+        <source>the thousands separator of property values is damaged: true or false</source>
+        <translation>het duizendtalscheidingsteken van eigenschapswaarden is ongeldig: true of false</translation>
+    </message>
+    <message>
         <source>the thread came from no thread library</source>
         <translation>de schroefdraad komt niet uit een schroefdraadbibliotheek</translation>
     </message>
@@ -83316,10 +86524,6 @@ ament_package()
     <message>
         <source>the tilt is %1 degrees; it is from -%2 up to %3</source>
         <translation>De tilt is %1 graden; het gaat van -%2 tot %3</translation>
-    </message>
-    <message>
-        <source>the tilted working plane</source>
-        <translation>Het gekantelde werkvlak</translation>
     </message>
     <message>
         <source>the time codes must be finite numbers</source>
@@ -83478,6 +86682,10 @@ ament_package()
         <translation>De positie van de torus werd niet gedecodeerd</translation>
     </message>
     <message>
+        <source>the trace&apos;s cuts have used their %1 s for all bodies</source>
+        <translation>de sneden van de trace hebben hun %1 s voor alle volumes gebruikt</translation>
+    </message>
+    <message>
         <source>the traced curves did not solve with their horizontal, vertical and tangent relations, so they were added without them</source>
         <translation>De getraceerde curven losten niet op met hun horizontale, verticale en tangentiële relaties, dus werden ze zonder hen toegevoegd</translation>
     </message>
@@ -83596,6 +86804,14 @@ ament_package()
     <message>
         <source>the two directions are parallel</source>
         <translation>De twee richtingen zijn parallel</translation>
+    </message>
+    <message>
+        <source>the two edges no longer cross where it was picked</source>
+        <translation>de twee randen kruisen elkaar niet meer waar is gekozen</translation>
+    </message>
+    <message>
+        <source>the two edges no longer touch where it was picked</source>
+        <translation>de twee randen raken elkaar niet meer waar is gekozen</translation>
     </message>
     <message>
         <source>the two extrude distances must add up to more than zero</source>
@@ -83938,6 +87154,10 @@ ament_package()
         <translation>De weergave toont niet de body%1</translation>
     </message>
     <message>
+        <source>the view has no such break</source>
+        <translation>de weergave heeft geen dergelijke onderbreking</translation>
+    </message>
+    <message>
         <source>the view has no such local section</source>
         <translation>De weergave heeft geen lokale sectie</translation>
     </message>
@@ -83964,6 +87184,10 @@ ament_package()
     <message>
         <source>the view no longer shows %1: its line style is kept</source>
         <translation>De weergave toont niet langer %1: de lijnstijl wordt behouden</translation>
+    </message>
+    <message>
+        <source>the view no longer shows the body of one of its edges</source>
+        <translation>de weergave toont het volume van een van de randen niet meer</translation>
     </message>
     <message>
         <source>the view sees no tangent point of the circle that way</source>
@@ -84218,6 +87442,10 @@ ament_package()
         <translation>De waarden van de worm moeten eindig zijn</translation>
     </message>
     <message>
+        <source>the wrap gave no body</source>
+        <translation>het omwikkelen leverde geen volume op</translation>
+    </message>
+    <message>
         <source>the wrap&apos;s offset %1 is not a number</source>
         <translation>De offset van de wrap %1 is geen getal</translation>
     </message>
@@ -84274,6 +87502,10 @@ ament_package()
         <translation>Er zijn geen volumes om doorheen te extruderen</translation>
     </message>
     <message>
+        <source>there are no bodies to hold in the box</source>
+        <translation>er zijn geen volumes om in de doos te omsluiten</translation>
+    </message>
+    <message>
         <source>there are no bodies to wrap</source>
         <translation>Er zijn geen volumes om in te wikkelen</translation>
     </message>
@@ -84307,7 +87539,7 @@ ament_package()
     </message>
     <message>
         <source>there are two shots %1</source>
-        <translation>Er zijn twee schoten %1</translation>
+        <translation>er zijn twee opnamen %1</translation>
     </message>
     <message>
         <source>there is more after its top list</source>
@@ -84579,7 +87811,7 @@ ament_package()
     </message>
     <message>
         <source>there is no shot %1</source>
-        <translation>Er is geen schot %1</translation>
+        <translation>er is geen opname %1</translation>
     </message>
     <message>
         <source>there is no slot %1 on that side of %2: slots on it: %3</source>
@@ -84624,6 +87856,10 @@ ament_package()
     <message>
         <source>there is no wood under the kerf %1 mm from the end</source>
         <translation>Er is geen hout onder de kerf %1 mm vanaf het einde</translation>
+    </message>
+    <message>
+        <source>there is not enough memory to write the 3MF file of %1; choose a coarser refinement or export fewer bodies</source>
+        <translation>er is niet genoeg geheugen om het 3MF-bestand van %1 te schrijven; kies een grovere verfijning of exporteer minder volumes</translation>
     </message>
     <message>
         <source>there is nothing to capture: the design has no joint that moves and no parameter was chosen</source>
@@ -84950,6 +88186,10 @@ ament_package()
         <translation>Deze sessie bekijken</translation>
     </message>
     <message>
+        <source>this setup</source>
+        <translation>deze opspanning</translation>
+    </message>
+    <message>
         <source>this sheet has no panel</source>
         <translation>Dit blad heeft geen paneel</translation>
     </message>
@@ -84960,6 +88200,14 @@ ament_package()
     <message>
         <source>those points are not kept on the sketch plane</source>
         <translation>Deze punten worden niet bewaard op het schetsvlak</translation>
+    </message>
+    <message>
+        <source>thread %1 not drawn: the hole&apos;s Ø%2 does not match the thread&apos;s minor diameter Ø%3</source>
+        <translation>schroefdraad %1 niet getekend: de Ø%2 van het gat komt niet overeen met de kleine diameter Ø%3 van de schroefdraad</translation>
+    </message>
+    <message>
+        <source>thread %1 not drawn: the shaft&apos;s Ø%2 does not match the thread&apos;s major diameter Ø%3</source>
+        <translation>schroefdraad %1 niet getekend: de Ø%2 van de schacht komt niet overeen met de grote diameter Ø%3 van de schroefdraad</translation>
     </message>
     <message>
         <source>thread library command</source>
@@ -85106,8 +88354,20 @@ ament_package()
         <translation>Te projecteren op vlak %1: %2</translation>
     </message>
     <message>
+        <source>to project onto faces %1: %2</source>
+        <translation>om op vlakken %1 te projecteren: %2</translation>
+    </message>
+    <message>
+        <source>to project onto faces: %1</source>
+        <translation>om op vlakken te projecteren: %1</translation>
+    </message>
+    <message>
         <source>to project onto the face: %1</source>
         <translation>Op het vlak te projecteren: %1</translation>
+    </message>
+    <message>
+        <source>to project onto the faces: %1</source>
+        <translation>om op de vlakken te projecteren: %1</translation>
     </message>
     <message>
         <source>to wrap onto a face, the sketch plane must be parallel to the cone&apos;s axis</source>
@@ -85308,6 +88568,14 @@ ament_package()
     <message>
         <source>torus section diameter</source>
         <translation>Torus sectie diameter</translation>
+    </message>
+    <message>
+        <source>total area</source>
+        <translation>totale oppervlakte</translation>
+    </message>
+    <message>
+        <source>total length</source>
+        <translation>totale lengte</translation>
     </message>
     <message>
         <source>touch over a face</source>
@@ -85530,6 +88798,10 @@ ament_package()
         <translation>Twee openingen van de kooi ontmoeten elkaar op een hoekpunt: de opening is niet één lus van randen</translation>
     </message>
     <message>
+        <source>two own presets are named %1</source>
+        <translation>twee eigen voorinstellingen heten %1</translation>
+    </message>
+    <message>
         <source>two points of the curve on the face, one after the other, are at the same place: pick each point once</source>
         <translation>Twee punten van de curve op het vlak, één na de ander, zijn op dezelfde plaats: kies elk punt een keer</translation>
     </message>
@@ -85568,6 +88840,10 @@ ament_package()
     <message>
         <source>two walls of the sheet pass through each other: a sheet cannot be ripped there</source>
         <translation>twee wanden van de plaat gaan door elkaar heen: daar kan een plaat niet worden opengescheurd</translation>
+    </message>
+    <message>
+        <source>two-sided: its second angle on the other side of the parting line</source>
+        <translation>tweezijdig: de tweede hoek aan de andere kant van de scheidingslijn</translation>
     </message>
     <message>
         <source>two-sided: its second angle on the other side of the plane</source>
@@ -85878,10 +89154,6 @@ ament_package()
         <translation>Onbekend punt %1</translation>
     </message>
     <message>
-        <source>unknown preset %1 (hybrid, part or assembly)</source>
-        <translation>Onbekende preset %1 (hybride, onderdeel of assemblage)</translation>
-    </message>
-    <message>
         <source>unknown primitive type %1</source>
         <translation>Onbekend primitief type %1</translation>
     </message>
@@ -85906,8 +89178,16 @@ ament_package()
         <translation>Onbekende sectie</translation>
     </message>
     <message>
+        <source>unknown setting `%1`</source>
+        <translation>onbekende instelling `%1`</translation>
+    </message>
+    <message>
         <source>unknown slot mode “%1” (center_to_center, center_point, arc)</source>
         <translation>Onbekende sleufmodus “%1” (centrum_tot_centrum, middelpunt, boog)</translation>
+    </message>
+    <message>
+        <source>unknown stock point `%1`: a corner, edge middle or face middle of the stock&apos;s box such as `top_front_left`, `top_front`, `middle_front_left` or `top_center`</source>
+        <translation>onbekend punt van het uitgangsmateriaal `%1`: een hoek, randmidden of vlakmidden van de box van het uitgangsmateriaal, zoals `top_front_left`, `top_front`, `middle_front_left` of `top_center`</translation>
     </message>
     <message>
         <source>unknown table %1</source>
@@ -86466,6 +89746,22 @@ ament_package()
         <translation>Waar zijn dikte ligt werd niet gelezen</translation>
     </message>
     <message>
+        <source>where two edges cross is a point a linear or an ordinate dimension measures from</source>
+        <translation>waar twee randen elkaar kruisen is een punt waarvandaan een lineaire maat of een ordinaatmaat meet</translation>
+    </message>
+    <message>
+        <source>where two edges cross is picked by the two edges alone</source>
+        <translation>waar twee randen elkaar kruisen wordt alleen door die twee randen gekozen</translation>
+    </message>
+    <message>
+        <source>where two edges cross is picked by two different edges</source>
+        <translation>waar twee randen elkaar kruisen wordt gekozen door twee verschillende randen</translation>
+    </message>
+    <message>
+        <source>where two edges cross is picked by two edges</source>
+        <translation>waar twee randen elkaar kruisen wordt gekozen door twee randen</translation>
+    </message>
+    <message>
         <source>where walls of the sheet meet without a bend, a rip would shorten a formed bend that a hole or cut-out across it splits; the conversion cannot end such a bend at a rip</source>
         <translation>waar wanden van de plaat zonder buiging samenkomen, zou een inkeping een gevormde buiging verkorten die door een gat of uitsparing wordt doorsneden; de conversie kan zo&apos;n buiging niet laten eindigen bij een inkeping</translation>
     </message>
@@ -86484,6 +89780,10 @@ ament_package()
     <message>
         <source>which side of a cut that reaches the sheet&apos;s edge was taken away could not be told</source>
         <translation>Welke kant van een snede die de rand van het vel bereikt werd weggenomen kon niet worden verteld</translation>
+    </message>
+    <message>
+        <source>which way one edge crosses the other is 1, -1, or 0 where they touch</source>
+        <translation>de richting waarin de ene rand de andere kruist is 1, -1 of 0 waar ze elkaar raken</translation>
     </message>
     <message>
         <source>wide flange</source>
@@ -86538,6 +89838,14 @@ ament_package()
         <translation>Met de vlakken tangerend aan de getekende degenen</translation>
     </message>
     <message>
+        <source>with the items suppressed in the file before it built again, a feature that builds without them fails, so it was not tried there</source>
+        <translation>wanneer de eerder in het bestand onderdrukte items opnieuw zijn opgebouwd, mislukt een bewerking die zonder hen wordt opgebouwd, dus is die daar niet geprobeerd</translation>
+    </message>
+    <message>
+        <source>with the items suppressed in the file before it built again, a feature that builds without them took far longer than it did then, so it was not tried there</source>
+        <translation>met de items die in het bestand eerder onderdrukt waren, voordat het opnieuw werd opgebouwd, deed een feature die zonder hen bouwt er veel langer over dan toen, dus werd het daar niet geprobeerd</translation>
+    </message>
+    <message>
         <source>without %1 of its edges (%2); %3</source>
         <translation>zonder %1 van zijn randen (%2); %3</translation>
     </message>
@@ -86550,6 +89858,10 @@ ament_package()
     <message>
         <source>without a dimension a circle&apos;s radius is a number</source>
         <translation>De straal van een cirkel is een getal.</translation>
+    </message>
+    <message>
+        <source>without the end control points that had no influence on their shape: %1</source>
+        <translation>zonder de eindcontrolepunten die geen invloed op hun vorm hadden: %1</translation>
     </message>
     <message>
         <source>works on a mesh body and stores a new version of its triangles grouped into faces; a mesh body brought in keeps no face groups, and this kind of step is not decoded</source>
@@ -86570,6 +89882,10 @@ ament_package()
     <message>
         <source>would fail: %1</source>
         <translation>Het zou mislukken: %1</translation>
+    </message>
+    <message>
+        <source>wrapping bodies round an axis</source>
+        <translation>het omwikkelen van volumes om een as</translation>
     </message>
     <message>
         <source>writing files</source>
@@ -86614,6 +89930,10 @@ ament_package()
     <message>
         <source>{if previous_extruder &gt; -1}{if previous_extruder != next_extruder}M600%1%2</source>
         <translation>{if previous_extruder &gt; -1}{if previous_extruder != next_extruder}M600%1%2</translation>
+    </message>
+    <message>
+        <source>Ø%1 drill for Ø%2 %3 (%4): %5 mm oversize. OK for clearance holes?</source>
+        <translation>Ø%1-boor voor Ø%2 %3 (%4): %5 mm overmaat. Goed voor doorgangsgaten?</translation>
     </message>
     <message>
         <source>“%1” cannot be read: %2</source>
@@ -87049,6 +90369,13 @@ ament_package()
         <translation>
             <numerusform>%n mesh toegevoegd: een gesloten mesh met een inhoud van %1 mm³ (driehoeken: %2)</numerusform>
             <numerusform>%n meshes samengevoegd: een gesloten mesh met een inhoud van %1 mm³ (driehoeken: %2)</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Marked %n regions of the body for the slicer&apos;s supports</source>
+        <translation>
+            <numerusform>%n gebied van het volume gemarkeerd voor de supports van de slicer</numerusform>
+            <numerusform>%n gebieden van het volume gemarkeerd voor de supports van de slicer</numerusform>
         </translation>
     </message>
     <message numerus="yes">

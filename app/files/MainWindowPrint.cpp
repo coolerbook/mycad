@@ -1291,7 +1291,9 @@ CommandDef MainWindow::print3dCommand() {
   const auto pickBedFace = [this, panel, planBed](const SelectionItem& item, CommandState& state) {
     state.setItems(QStringLiteral("print_bed"), Selection());
     const DocumentSnapshot::Body body = m_snapshot.bodies.value(item.owner);
-    if (!isPrintBedFace(item, body.printBedFaces, bodyShape(item.owner)) || !body.printBedError.isEmpty()) {
+    const bool alreadySet =
+        isPrintBedFace(item, body.printBedFaces, bodyShape(item.owner)) && body.printBedError.isEmpty();
+    if (!alreadySet) {
       if (!canChangePrintSettings()) {
         showError(changeBlockedReason());
         return;
@@ -1304,10 +1306,16 @@ CommandDef MainWindow::print3dCommand() {
       }
       qInfo().noquote() << QStringLiteral("3D Print bed face set: %1 %2").arg(bodyName(item.owner), item.name);
     }
-    // Once planned (in the background, mitcad#1121): a piece kept for
-    // several print bed faces takes the body's at the occurrence picked,
-    // and is planned again so.
-    planBed(state, [this, panel, planBed, item] {
+    const QString message = alreadySet ? tr("%1: this face is already set as the print bed face.")
+                                       : tr("%1: this face is now the print bed face.");
+    const auto confirmPick = [this, text = message.arg(bodyName(item.owner))] {
+      m_session->runPendingPreview();
+      showStatus(text, NoticeLevel::Information);
+    };
+    // A piece kept for several print bed faces takes the body's at the
+    // occurrence picked (mitcad#857). Confirm after the final plan has
+    // refreshed the panel and the pick's preview has posted its hint.
+    planBed(state, [this, panel, planBed, item, confirmPick] {
       bool chose = false;
       for (const PrintBedAsk& ask : std::as_const(panel->bedAsks)) {
         for (const PrintBedFace& face : ask.faces) {
@@ -1320,8 +1328,10 @@ CommandDef MainWindow::print3dCommand() {
           }
         }
       }
-      if (chose && m_session) {
-        planBed(m_session->state(), {});
+      if (chose) {
+        planBed(m_session->state(), confirmPick);
+      } else {
+        confirmPick();
       }
     });
   };
@@ -1871,12 +1881,14 @@ CommandDef MainWindow::print3dCommand() {
       // Sheet and empty bodies cannot be picked, and are not sent.
       selectionInput(QStringLiteral("bodies"), tr("Bodies"), SelectKind::Body, 1, 0)
           .withAccepts([this](const SelectionItem& item) { return printable(bodyShape(item.owner)); })
+          .withTooltip(tr("The bodies sent: a click on a body adds or removes it"))
           .withOnChange(sentChanged),
       // The design's print plates instead of the bodies (mitcad#1050): on
       // by default when the design has plates, with 3MF only; off when the
       // bodies come from a printable selection or Isolate (mitcad#2475).
       checkInput(QStringLiteral("plates"), tr("Send the Design's Plates"), false)
           .withTextBeside()
+          .withTooltip(tr("Sends the bodies on the design's print plates instead of the bodies picked"))
           .withVisible([this, threeMf](const CommandState& state) { return threeMf(state) && printPlateCount() > 0; })
           // With the plates sent, the Process row shows what the plates'
           // bodies print with (mitcad#1799, mitcad#1807, readProcess).
@@ -1902,6 +1914,7 @@ CommandDef MainWindow::print3dCommand() {
       // Tab picks the faces in turn (drawn in the input's blue instead of
       // the green), Enter sends on the one picked.
       selectionInput(QStringLiteral("bed_face"), tr("Bed Face"), SelectKind::Face, 1, 1)
+          .withTooltip(tr("The face of the piece that lies on the bed: one of those highlighted in green"))
           .withVisible(asking)
           .withAccepts([askedFace](const SelectionItem& item) { return askedFace(item) >= 0; })
           .withColor(commandInputColor(0))
@@ -1942,12 +1955,17 @@ CommandDef MainWindow::print3dCommand() {
       // Both on by default (mitcad#1109): the piece's box over the plate's
       // centre, its lowest point on the bed; also without a bed face and
       // for a piece kept as assembled.
-      checkInput(QStringLiteral("center"), tr("Center on Plate"), true).withOnChange(keepPlacement),
-      checkInput(QStringLiteral("drop"), tr("Drop to Bed"), true).withOnChange(keepPlacement),
+      checkInput(QStringLiteral("center"), tr("Center on Plate"), true)
+          .withTooltip(tr("Puts the middle of the piece over the middle of the plate"))
+          .withOnChange(keepPlacement),
+      checkInput(QStringLiteral("drop"), tr("Drop to Bed"), true)
+          .withTooltip(tr("Puts the piece's lowest point on the bed"))
+          .withOnChange(keepPlacement),
       // Short values, no rules in tooltips (mitcad#655). The format is
       // remembered as soon as it is chosen; 3MF the first time.
       choiceInput(QStringLiteral("format"), tr("Format"),
                   {{QStringLiteral("stl"), QStringLiteral("STL")}, {QStringLiteral("3mf"), QStringLiteral("3MF")}}, QStringLiteral("3mf"))
+          .withTooltip(tr("3MF: one file with the parts, colors and print settings. STL: a file per body"))
           .withOnChange([sentChanged](CommandState& state, const CommandContext& context) {
             PrintSettings settings = PrintSettings::load();
             settings.format = state.choice(QStringLiteral("format"));
@@ -2142,10 +2160,13 @@ CommandDef MainWindow::print3dCommand() {
                    {QStringLiteral("medium"), QStringLiteral("Medium")},
                    {QStringLiteral("high"), QStringLiteral("High")},
                    {QStringLiteral("custom"), QStringLiteral("Custom")}},
-                  QStringLiteral("high")),
+                  QStringLiteral("high"))
+          .withTooltip(tr("How finely curved faces are divided into triangles; Custom: by the values below")),
       valueInput(QStringLiteral("deviation"), tr("Deviation"), ValueKind::Length, QStringLiteral("0.01 mm"))
+          .withTooltip(tr("How far the triangles may lie from the surface"))
           .withVisible(custom),
       valueInput(QStringLiteral("angle"), tr("Angle"), ValueKind::Angle, QStringLiteral("8 deg"))
+          .withTooltip(tr("The largest angle between neighboring triangles"))
           .withVisible(custom),
       // Where the files are opened (mitcad#655): Folder only, a slicer, or
       // another program; "None" would read as the print settings' unset.
@@ -2153,6 +2174,7 @@ CommandDef MainWindow::print3dCommand() {
           .withChoices([panel](const CommandState&) {
             return slicerChoices(panel->found, panel->saved, panel->other);
           })
+          .withTooltip(tr("The slicer or other program that opens the files, or Folder only"))
           .withOnChange([this, panel](CommandState& state, const CommandContext&) {
             const QString choice = state.choice(QStringLiteral("slicer"));
             if (choice != otherSlicerChoice()) {
@@ -2182,6 +2204,7 @@ CommandDef MainWindow::print3dCommand() {
       // (found in bundle 1102d).
       checkInput(QStringLiteral("reuse"), tr("Use the Open Slicer Window"), true)
           .withTextBeside()
+          .withTooltip(tr("Sends to the slicer window MitCad opened for this design, not a new one"))
           .withEnabled([](const CommandState& state) {
             return slicerOfChoice(state.choice(QStringLiteral("slicer"))).isValid();
           })

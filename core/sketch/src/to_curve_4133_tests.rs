@@ -283,7 +283,7 @@ fn a_tangent_tie_at_an_end_moves_to_the_spline_or_is_refused_with_position() {
         .convert_to_curve_with(&[b.a, b.arc], &asked)
         .unwrap_err();
     assert!(
-        shown(&error).contains("tangent constraint ties the path"),
+        shown(&error).contains("a Tangent constraint at an end of the path ties it"),
         "{error}"
     );
     assert_eq!(edit.def, before);
@@ -383,8 +383,8 @@ fn kept_end_points_keep_their_fix_and_dimensions_with_and_without_originals() {
         let across = edit
             .add_dimension(
                 DimensionKind::HorizontalDistance {
-                    a: anchor,
-                    b: b.top,
+                    a: crate::Ref::Point(anchor),
+                    b: crate::Ref::Point(b.top),
                     signed: false,
                 },
                 None,

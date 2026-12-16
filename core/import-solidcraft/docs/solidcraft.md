@@ -57,7 +57,7 @@ goes on. Command, options and report: [commands.md](../../model-api/src/commands
 | motion links (`a`/`ia`, `b`/`ib`, `ratio`, coupling: gear, rack and pinion, screw by their sizes as numbers, expressions or picked circle centres, cam by its sketch or picked edges, knife, roller or flat follower and tip; `assembly.rs`) | `motion_link` features (mitcad#466) between the `joint` (or `as_built_joint`) features the file's joints became, the value indices as the kinds' motions; a plain link a `ratio`; a screw's pitch its lead; a cam's sketch profile the sketch's curves, its picked edges the planar face of the cam whose plane holds them; the offset MitCad's own (`as_built`: the joints stay where the file places the parts). A link whose joints did not come in, that does not fit or that would move the parts is left out with a note (the report's `links`) |
 | bounding solid (`bodies`, none: every body; `margin`, 0 when the file has none; mitcad#460) | `bounding_solid` over the same bodies (none: every body of the feature's component, with a note when bodies of other components are left out), the margin its input's parameter; the box named as the file names it (its stored body name, else `Bounding`, made unique). The box is that of the exact geometry, where SolidCraft bounds the display mesh: on curved bodies the file's box can be a little smaller |
 | boundary fill (tools, a point in each cell, operation, `remove_tools`; `features.rs`) | `boundary_fill` (mitcad#457): the same tools and points; a join, cut or intersection works on the feature's participants (`*` or none: all bodies of its component), the tools it removes left out of them. Two points in one cell fill it once (the file makes two bodies there); a join of cells that touch no participant fails (the file adds them to its first body as lumps of their own) |
-| cell grid (field profiles, shape, sides, dot grid, size, web, angle, anchor, clip, keep-out clip, snap inset, margin, depth or through all, direction, targets; `features.rs`, mitcad#2238) | `cell_grid` with the same profiles, shape, sides (`rows` for the dot grid), size, web, angle, edge cells (`clip`), depth (a symmetric one is the file's total: half to each side) or through all, direction and targets; the anchor a fixed point where its expressions put it now (a note when they are not numbers). Notes: snapped edge cells are cut along the cells' own lines where the file also moves straight field edges onto the lattice's lines; a keep-out clip other than the field's is the field's; a snap inset is left out; a margin comes in with whole cells only, as the file uses it |
+| cell grid (field profiles, shape, sides, dot grid, size, web, angle, anchor, clip, keep-out clip, snap inset, margin, depth or through all, direction, targets; `features.rs`, mitcad#2238) | `cell_grid` with the same profiles, shape, sides (`rows` for the dot grid), size, web, angle, edge cells (`clip`), a keep-out clip other than the field's as the keep-outs' own edge cells (`keepout_clip`, the loops nested in the field; mitcad#4775), depth (a symmetric one is the file's total: half to each side) or through all, direction and targets; the anchor a fixed point where its expressions put it now (a note when they are not numbers). Notes: snapped edge cells are cut along the cells' own lines where the file also moves straight field edges onto the lattice's lines; a snap inset is left out; a margin comes in with whole cells only, as the file uses it (with snapped keep-out edge cells it is kept from the keep-outs too, a note) |
 | mesh conversion (`imports.rs`, mitcad#462) | `mesh_convert` of the body by its name, the tolerance its input's parameter (the body keeps its name) |
 | patch (sketch regions; a closed loop of a body's edges picked by points, its continuity and points; `surfaces.rs`), stitch, thicken (one side or symmetric, new body or joined, cut or intersected with its targets; mitcad#456) | `patch` (a region's surface body each; the loop the named edges at the picks, or the body's opening the picks lie on, by the faces it runs along; single edges' continuity where they have names; the crown left out with a note), `stitch` (the first body keeps its name; a tolerance of 0 MitCad's own precision), `thicken` (the surfaces stay) |
 | surface extrude, surface revolve, surface sweep (profiles, none without a selection; curves; `surface_modelling.rs`, mitcad#455) | `extrude`, `revolve`, `sweep` with `surface` and `curves`, mapped as the solid ones (extent, angles turned towards the sketch normal, path); a sweep of curves with a twist, an end scale or rails is not mapped (MitCad sweeps curves without them) |
@@ -245,12 +245,12 @@ on `format-80-unresolved-forms`):
 
 | Change (format) | SolidCraft | MitCad |
 |---|---|---|
-| `plane-square-to-line` (64) | `PlaneRef::SquareToLine`: through a point, square to a straight edge, sketch line or axis | a straight edge or sketch line: a hidden `normal_at_point` plane on it at the point, and the plane `offset_through_point` of it through the point (exact also where the line ends short of the point); the X, Y or Z axis (or this component's origin axis): the origin plane square to it `offset_through_point`; another component's origin axis: a fixed plane square to where its placement puts it, moved through the point, with a note. A construction axis, a round face's or a round edge's axis: MitCad's `normal_to_line` plane through the point, its normal along that axis, so it follows the axis (mitcad#3981, [commands.md](../../model-api/src/commands.md#plane-lying-along-path-and-plane-normal-to-line-mitcad3981)); the side it faces is the axis's direction as MitCad reads it (a round edge's or face's axis along its largest component) |
-| `point-at-average-of-points` (67) | a point at the average of two or more points | MitCad's `construction_point` `average` of the same points ([commands.md](../../model-api/src/commands.md#point-at-the-average-of-points-mitcad3969)) |
+| `plane-square-to-line` (64) | `PlaneRef::SquareToLine`: through a point, square to a straight edge, sketch line or axis | a straight edge or sketch line: a hidden `normal_at_point` plane on it at the point, and the plane `offset_through_point` of it through the point (exact also where the line ends short of the point); the X, Y or Z axis (or this component's origin axis): the origin plane square to it `offset_through_point`; another component's origin axis: a fixed plane square to where its placement puts it, moved through the point, with a note. A construction axis, a round face's or a round edge's axis: MitCad's `normal_to_line` plane through the point, its normal along that axis, so it follows the axis (mitcad#3981, [commands.md](../../model-api/src/commands-3.md#plane-lying-along-path-and-plane-normal-to-line-mitcad3981)); the side it faces is the axis's direction as MitCad reads it (a round edge's or face's axis along its largest component) |
+| `point-at-average-of-points` (67) | a point at the average of two or more points | MitCad's `construction_point` `average` of the same points ([commands.md](../../model-api/src/commands-3.md#point-at-the-average-of-points-mitcad3969)) |
 | `plane-at-angle-through-axis` (74) | `through_axis`: the base brought onto the axis (moved along its normal, tilted by the least turn), then turned about it | MitCad's `angle` plane about the line from the base, which brings its plane onto the line the same way (the same plane, also where the axis lies off the base); the sketch's frame SolidCraft's. Without `through_axis` a turn about a line outside the plane stays fixed, as before |
 | `plane-at-angle-from-one-line` (78) | the `sketch_plane` reference (the plane a sketch lies on, found again), a perpendicular base through the sketch line | the plane the MitCad sketch lies on (an origin plane, a construction plane or a face); the perpendicular base an `angle` plane a quarter turn about the line from it, the plane at an angle an `angle` plane from that, so it follows the sketch's plane and the line |
 | `along-path-chain` (80) | `chain` on Plane and Point Along Path: an edge with the edges that continue it smoothly, a sketch curve with the curves of its sketch that do | the path of the chain in walking order: from the far end behind the picked edge or curve, through it, to the far end ahead (a closed chain from the picked one's start). Edges: the group of the kernel's tangent chains that holds the edge; sketch curves: walked in the file's sketch within 2 degrees, of the picked curve's kind (drawn or construction), infinite lines and centerlines left out, with drawn ones the sketch's 3D curves, as SolidCraft walks them; a fit spline's and a 3D curve's ends and directions are read from the MitCad sketch's curve, which runs through the same points (mitcad#3981), the others' from the file's points. A chain of 3D curves is the 3D sketch's path of them, running through the first the way the walk does. A chain that branches is a placeholder, as SolidCraft refuses it; so is one that runs from the sketch's curves on into its 3D curves, as one MitCad path takes the curves of one sketch (`PathRef` in `core/model/src/features/geom_ref.rs`) |
-| `plane-along-path-orientation` (80) | `lie_along`: the plane holds the path's tangent and stands square to the path's own plane, facing out of the way the path turns in all | MitCad's `lying_along_path` plane on the same path at the same position (mitcad#3981, [commands.md](../../model-api/src/commands.md#plane-lying-along-path-and-plane-normal-to-line-mitcad3981)), which works the plane out from the path on every recompute as SolidCraft does: the path's turn read along it, and on an edge of the model the face beside the edge within 60 degrees of the plane's normal deciding the side, out of the material. Any path the import takes: a sketch's lines, arcs, conics, ellipses and splines (MitCad's sketch paths run along ellipses and splines since mitcad#3981), a 3D curve, an edge, a chain of them. A straight path is a placeholder, as SolidCraft refuses it ("a straight path turns in no plane for the plane to lie in") |
+| `plane-along-path-orientation` (80) | `lie_along`: the plane holds the path's tangent and stands square to the path's own plane, facing out of the way the path turns in all | MitCad's `lying_along_path` plane on the same path at the same position (mitcad#3981, [commands.md](../../model-api/src/commands-3.md#plane-lying-along-path-and-plane-normal-to-line-mitcad3981)), which works the plane out from the path on every recompute as SolidCraft does: the path's turn read along it, and on an edge of the model the face beside the edge within 60 degrees of the plane's normal deciding the side, out of the material. Any path the import takes: a sketch's lines, arcs, conics, ellipses and splines (MitCad's sketch paths run along ellipses and splines since mitcad#3981), a 3D curve, an edge, a chain of them. A straight path is a placeholder, as SolidCraft refuses it ("a straight path turns in no plane for the plane to lie in") |
 | `driven-sketch-offset-distance` (80) | an offset's `offset_distance` constraint with `driven`: the distance other constraints set | a driven dimension reads it: MitCad's offset record has no distance that other relations set, so an offset of one line, arc or circle is held by its relations (parallel to its source, or round its centre) and the dimension, whose reference is the file's parameter; an offset of several curves keeps each curve to its source the same way and names the one distance they share as left out (mitcad#3980, [Sketch offsets](#sketch-offsets-mitcad3980)) |
 
 The documented base stays format 63: format 64 alone brings changes this
@@ -514,3 +514,134 @@ mitcad#4414's order of profiles by index it is one body of SolidCraft's
 `MITCAD_MITCAD_REPORTED`, skipped without it). Tests:
 `tests::a_curve_loop_cut_by_other_curves_picks_the_pieces_inside_it` and
 `tests::a_line_angle_is_an_angle_from_the_x_axis`.
+
+## Picks on other components and whole-face profiles (mitcad#4893)
+
+A reported design (cloud report #1859, format 89) builds a component's
+first construction planes and sketches, and sketches of the root, on
+faces of another component's bodies; its extrudes on face sketches pick
+their profiles as the whole face. Both failed: the planes and sketches
+with "no face at …: no body", the extrudes with "unknown variant
+`linked_faces`". Read from SolidCraft's sources at upstream commit
+71c04c695ea5 (14.12.2026):
+
+- **Picks on other components' bodies.** SolidCraft builds a
+  component's construction geometry and sketch planes on the model as
+  that component sees it: every other component's bodies moved into its
+  frame through both placements, and in the root every placement of
+  every component (`construction_state`, `state_in_frame` in
+  `crates/doc/src/eval.rs`); a pick that names no body takes the nearest
+  face of any of those bodies (`face_at` there). The import looks for a
+  pick that names no body on the feature's own component's bodies first,
+  as before; when none of them has a face, edge or vertex within reach
+  (0.05 mm), on the bodies of the other components where each of their
+  occurrences places them, the pick taken from the feature's component's
+  coordinates into theirs (`refs.rs`). A pick that names a body, or that
+  lies on the own component's bodies, resolves as before. The feature
+  then links the body ([Geometry of other
+  components](../../model-api/src/commands-2.md#geometry-of-other-components),
+  mitcad#100): a construction plane, axis or point by its `links`, an
+  extrusion or revolution by its `object_links`, a sketch on such a face
+  by its `plane_link`, each `{"source": <the occurrence path>}` with the
+  own component seen at its first path. So it follows edits of the body
+  and moves of either occurrence. The Import Report notes on the feature
+  that a face, edge or vertex it picks is on a body of another component.
+  Other features that pick another component's body (a fillet, a shell)
+  are refused by MitCad as before: a feature changes its own component's
+  bodies only.
+- **Whole-face profiles.** The table row below; the selection is found
+  in `curve_loops.rs` (`linked_faces`).
+
+| Change (format) | SolidCraft | MitCad |
+|---|---|---|
+| `face-extrude-whole-face` (76) | a face extrude's profiles saved as `{"type": "linked_faces", "links": [<link ids>]}`: the face projections of its sketch, every profile inside the faces their outlines bound found again on each evaluation (`linked_face_indices`, `linked_face_regions` in `crates/doc/src/profile_refs.rs`) | every profile of the sketch inside those faces: a projection's curves alone make regions, those inside no other of them are the face with its holes, and a profile whose inside point lies in one of the faces is taken (a curve drawn across the face takes all its pieces). A link that is not a face projection of the sketch, or a face whose outline did not come in or makes no profile, fails the feature with the reason. Every feature that takes a profile selection reads it (extrude, revolve, sheet and surface features) |
+
+Tests (mock kernel):
+`tests::picks_on_another_components_body_link_it_and_follow_its_edits`
+(a construction plane and a sketch of a second component and of the
+root on a first component's face, placed apart, follow a change of the
+body's height), `tests::a_pick_on_the_own_components_body_stays_there`,
+`tests::a_linked_faces_selection_takes_every_profile_inside_the_face`.
+The reported design itself was not attached when this was written; its
+narrow test is a follow-up.
+
+## Named picks on other components' faces (mitcad#5088)
+
+A reported design (GitHub mitcad/Mitcad#1686, format 91, saved by a
+SolidCraft newer than this import reads) is built of four components
+that stand on each other's faces: a board, a button whose first plane
+lies on the board's post, a cover plate on a plane over the button, and
+a second plate on a root plane over the button, coincident with the
+cover plate. 0.89.0, which did not have mitcad#4893, failed 27 of its 35
+features: its first planes found no body, its whole-face profile was not
+read, and the rest followed. With mitcad#4893 those picks are found on
+the other components' bodies.
+
+One pick was still taken from the wrong body: the second plate's extrude
+runs up to the cover plate's start face (its name, `F21:start`, is the
+cover plate's extrude's) and keeps that body apart, joining its own. The
+second plate's own start face lies at the same place, and a pick that
+names no body is looked for on the own component's bodies first, so the
+import took the own face: the extrude kept its own plate apart, joined
+nothing and became a body of its own. SolidCraft looks a pick up by its
+name first, and a name holds the feature that made the face, which makes
+faces only in its own component. So a face pick whose name the import
+translates and which no body of the own component has is now looked for
+by that name on the other components' bodies, where their occurrences
+place them, before the point decides (`names.rs`, `face_named`;
+`refs.rs`, `named_face_elsewhere`): of the faces of that name the one
+nearest the pick, kept as a pick on another component's body and linked
+as mitcad#4893 links one. A pick on a face the own component's bodies
+have by its name, a pick that names a body, and a pick without a name
+(or with one the import does not translate) resolve as before. Format
+91's `anchor` beside a face pick (the body, its component and its
+occurrence path as SolidCraft saved them) is read and not used: the
+name and the point find the same face.
+
+Tests:
+`tests::a_named_pick_on_another_components_face_is_not_taken_by_an_own_face_there`
+(mock kernel: two components' coincident plates, planes of the second
+and of the root picked on either plate's top by name, and one by the
+point alone) and the reported design itself, the ctest
+`cli.solidcraft_stacked_components_reported` (the file under
+`MITCAD_MITCAD_REPORTED`, skipped without it): its four bodies valid,
+none of its 35 features failed or unmapped, the picks on other
+components' faces linked, every timeline feature computing.
+
+The design's first run on dev showed two more causes, each failing a
+chain of features:
+
+- Two dimensions are written with their decimal comma first (`,8`,
+  `,2m`); SolidCraft solved them as 0.8 mm and 200 mm (the values the
+  file keeps beside them). The expression reader took a comma only after
+  a digit, so the parameters had no value and the sketch that uses one
+  failed, then the extrude of it, the sketch on that extrude's face, its
+  cut, the chamfer and the cut on its edges and faces, and the mirrors of
+  those. A comma outside parentheses, followed by a digit and not right
+  after a number, a name or `)`, now starts a number as a point does
+  (`mitcad_solidcraft::expr`); inside a function's parentheses it still
+  separates arguments.
+- The second plate's sketch is on a construction plane of the root.
+  MitCad's sketch uses another component's plane only through a
+  `plane_link` (as a construction plane, axis or point uses another
+  component's datum through `datum_links`), so the model refused it, and
+  the second plate's first body, its extrude up to the cover plate (with
+  no body of its own to join) and the mirror of its last extrude
+  followed. A construction plane, axis or point the import takes from
+  another component (a plane reference by feature, an axis or point by
+  name) is now kept for the feature being mapped (`refs.rs`,
+  `datum_elsewhere`) and linked when the feature is added
+  (`with_datum_links`): a sketch's `plane_link`, a construction
+  feature's `datum_links`, each naming the first path to the datum's
+  component (none for the root). The Import Report notes it: "a
+  construction plane, axis or point it uses is in another component,
+  linked there so it follows that datum and its component's placement".
+  Other features that use another component's datum are left as before;
+  the model says which one they cannot use.
+
+Tests: `expr::tests::a_number_may_start_with_its_decimal_comma`,
+`tests::a_components_sketch_on_a_root_plane_links_the_plane` (a
+component placed 3 mm lower: its sketch on the root's plane at z 5 is at
+z 8 in the component, its plane 1 mm above it at z 9), and the reported
+design's ctest, which also checks the sketch's note and that the second
+plate's extrude joins its own plate.

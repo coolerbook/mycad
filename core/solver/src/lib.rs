@@ -100,6 +100,8 @@ pub use spatial::SpatialDir;
 // Relations along constant directions: a rotated placement plane's axes and
 // normal (mitcad#1661).
 pub use spatial::SpatialAlong;
+// Rigid maps of a 3D sketch's Mirror and patterns (mitcad#4707).
+pub use spatial::SpatialMap;
 // Points on offsets of curves (mitcad#2278).
 pub use types::OffsetAt;
 // Tangent handles of fitted splines (mitcad#3619).
@@ -108,3 +110,6 @@ pub use types::{Handle, HandleDir};
 // Through Points).
 mod fit_spline;
 pub use fit_spline::{FitSpline, fit_spline_through};
+// The rows an image of a 3D sketch's pattern copy binds (mitcad#5038: one
+// across two arc copies ending at the point).
+pub use spatial::ImageAlong;

@@ -7,8 +7,10 @@
 // OCCT's OpenGL headers before Qt's: on macOS Qt's qopengl.h brings in
 // <OpenGL/gl3.h>, whose function pointer types clash with OCCT's glext.h
 // unless OCCT's come first (as in OCCT's own Qt samples).
+#include <OpenGl_ArbFBO.hxx>
 #include <OpenGl_Context.hxx>
 #include <OpenGl_FrameBuffer.hxx>
+#include <OpenGl_GlCore32.hxx>
 #include <OpenGl_GraphicDriver.hxx>
 #include <OpenGl_GlCore11.hxx>
 #include <OpenGl_Group.hxx>
@@ -43,6 +45,7 @@
 #include "view/MouseGestureGuide.hpp"
 #include "view/DefaultView.hpp"
 #include "view/FaceProjection.hpp"
+#include "view/StereoProjection.hpp"
 #include "view/AnchoredDashes.hpp"
 #include "view/HiddenEdgeLines.hpp"
 #include "view/HiddenEdgeStylePreference.hpp"
@@ -61,7 +64,10 @@
 #include "view/ViewViewport.hpp"
 #include "view/ViewportSamples.hpp"
 #include "view/MeasurementWire.hpp"
+#include "view/OrbitRoll.hpp"
+#include "view/ViewGlState.hpp"
 #include "sketch/PointMarkers.hpp"
+#include "sketch/SketchPreferences.hpp" // Pause alignment hints with (mitcad#4771)
 #ifdef __APPLE__
 #include "render/MacFrameDisplay.hpp"
 #endif
@@ -356,7 +362,9 @@ constexpr int kSightSamples = 32;
 // cube's size; the cube itself is drawn in device pixels and scaled by the
 // device pixel ratio, see applyDevicePixelRatio).
 // A press on the cube orbits the view (Aspect_VKeyFlags of its own, which
-// no key gives).
+// no key gives), an orbit like every other: it goes on past the edge of the
+// screen (wrapOrbitCursor, view/OrbitWrap.hpp), with the pointer hidden until
+// the release puts it back on the cube (hideCubeDragPointer, mitcad#4234).
 constexpr Aspect_VKeyFlags kCubeDrag = Aspect_VKeyFlags_META;
 constexpr Aspect_VKeyFlags kF4Drag = Aspect_VKeyFlags_META | Aspect_VKeyFlags_ALT;
 // Ctrl+Shift with a click or a window (mitcad#217: add and widen at once).
@@ -1139,10 +1147,6 @@ Graphic3d_MaterialAspect flatMaterial(float transparency) {
   return material;
 }
 
-// The ambient light's share (linear RGB) at the standard brightness; the
-// key light is white (OcctViewer's constructor, setShadedBrightness).
-constexpr double kAmbientLight = 0.35;
-
 // How much of the face under a highlight shows through it: the hover's
 // and OCCT's own selection's, and the command and idle selections'
 // (setHighlights; a whole body's more, as it covers more).
@@ -1237,7 +1241,8 @@ struct PlainEdges {
 // styles.
 bool shadedFaces(VisualStyle visual) {
   return visual == VisualStyle::Shaded || visual == VisualStyle::ShadedVisibleEdges ||
-         visual == VisualStyle::ShadedHiddenEdges || visual == VisualStyle::Translucent;
+         visual == VisualStyle::ShadedHiddenEdges || visual == VisualStyle::Translucent ||
+         visual == VisualStyle::ShadedHiddenEdgesOnHover; // drawn as Shaded (mitcad#5160)
 }
 
 // What the shaded view draws of a look's texture (mitcad#2186): its image
@@ -1324,6 +1329,29 @@ bool sameFaceLooks(const std::vector<BodyDisplay::FaceLook>& a, const std::vecto
                     [](const BodyDisplay::FaceLook& x, const BodyDisplay::FaceLook& y) {
                       return x.faces == y.faces && x.appearance.sameLook(y.appearance);
                     });
+}
+
+// The bodies' highlight in the modeling view (mitcad#4846,
+// view/ViewLighting.hpp): OCCT's default shading material (Brass) adds a
+// warm highlight of 99 % of white, which washed a flat face near the Main
+// light's half-way vector out to white as a whole; the bodies take a
+// neutral one of a quarter of white (kBodySpecular) at the same shininess
+// (kBodyShininess). Set on the body's own shading aspect after its color
+// (AIS_Shape::SetColor changes only the material's ambient and diffuse
+// colors, so later color changes keep it) and before the faces' own colors,
+// whose aspects copy the body's, as a textured body's face groups do.
+void setBodyHighlight(const occ::handle<AIS_Shape>& body) {
+  const occ::handle<Prs3d_Drawer>& drawer = body->Attributes();
+  if (!drawer->HasOwnShadingAspect()) {
+    drawer->SetupOwnShadingAspect();
+  }
+  const occ::handle<Graphic3d_AspectFillArea3d>& faces = drawer->ShadingAspect()->Aspect();
+  const Quantity_Color specular(kBodySpecular[0], kBodySpecular[1], kBodySpecular[2], Quantity_TOC_RGB);
+  const float shininess = static_cast<float>(kBodyShininess / 128.0);
+  faces->ChangeFrontMaterial().SetSpecularColor(specular);
+  faces->ChangeFrontMaterial().SetShininess(shininess);
+  faces->ChangeBackMaterial().SetSpecularColor(specular);
+  faces->ChangeBackMaterial().SetShininess(shininess);
 }
 
 // A body a section's plane cuts (Section Analysis, Hide Above Sketch): its
@@ -1438,6 +1466,7 @@ occ::handle<AIS_Shape> makeBodyObject(const geometry::Shape& named, BodyDisplay:
     // Faint enough to see and pick what lies behind (mitcad#147).
     occ::handle<AIS_Shape> body = object();
     body->SetColor(color.isValid() ? occtColor(color) : kBodyColor);
+    setBodyHighlight(body);
     behindSection(body, sectioned);
     body->SetTransparency(kGhostTransparency);
     return body;
@@ -1463,6 +1492,7 @@ occ::handle<AIS_Shape> makeBodyObject(const geometry::Shape& named, BodyDisplay:
                                                     : object();
   body->SetColor(color.isValid() ? occtColor(color) : kBodyColor);
   // Before the faces' own colours: their aspects copy the body's.
+  setBodyHighlight(body);
   behindSection(body, sectioned);
   if (faceColors) {
     for (const BodyDisplay::FaceLook& look : faceLooks) {
@@ -1519,6 +1549,8 @@ occ::handle<AIS_Shape> makeBodyObject(const geometry::Shape& named, BodyDisplay:
   case VisualStyle::Shaded:
   case VisualStyle::ShadedHiddenEdges:
   case VisualStyle::Translucent: // its normal bodies are ghosts (showBody)
+  // As Shaded; the hovered body's edges are the hover's (mitcad#5160).
+  case VisualStyle::ShadedHiddenEdgesOnHover:
     break; // the hidden-edge style adds its edges separately
   }
   return body;
@@ -2017,7 +2049,26 @@ struct OcctViewer::Occluder {
   std::unique_ptr<IntCurvesFace_ShapeIntersector> intersector;
 };
 
+namespace {
+
+// The 3D views alive, in the order they were made (mitcad#5171): a view
+// that lets go of its OpenGL context tells the others
+// (OcctViewer::noteOtherViewGone). The GUI thread's only.
+std::vector<OcctViewer*>& liveViews() {
+  static std::vector<OcctViewer*> views;
+  return views;
+}
+
+// The number the next view made gets in the log.
+int nextViewNumber() {
+  static int made = 0;
+  return ++made;
+}
+
+} // namespace
+
 OcctViewer::OcctViewer(QWidget* parent) : QOpenGLWidget(parent) {
+  m_viewNumber = nextViewNumber();
   if (headlessUiTest()) {
     QSizePolicy policy = sizePolicy();
     policy.setRetainSizeWhenHidden(true);
@@ -2062,14 +2113,23 @@ OcctViewer::OcctViewer(QWidget* parent) : QOpenGLWidget(parent) {
 #endif
 
   m_viewer = new V3d_Viewer(driver);
-  // A key light from the upper left of the camera instead of OCCT's default
-  // headlight, which lights all three faces of an isometric view equally.
-  // Kept, so that the dark theme's gentler brightness (setShadedBrightness,
-  // mitcad#3285) scales both.
-  m_ambientLight = new V3d_AmbientLight(Quantity_Color(kAmbientLight, kAmbientLight, kAmbientLight, Quantity_TOC_RGB));
-  m_keyLight = new V3d_DirectionalLight(gp_Dir(0.3, -0.5, -1.0), Quantity_NOC_WHITE, true);
+  // Three directional lights that turn with the camera (headlights: their
+  // directions are in the camera's frame) and an ambient light instead of
+  // OCCT's default headlight, which lights all three faces of an isometric
+  // view equally (mitcad#4698, view/ViewLighting.hpp). One key light of full
+  // strength (before mitcad#4698) gave a face turned to it 109 % of what a
+  // white face can show and the material's highlight up to 99 % more: the
+  // faces near its half-way vector washed out to white as the view turned
+  // (the bodies' weaker neutral highlight since mitcad#4846: setBodyHighlight).
+  // Kept, so that Light sources (setLighting) and the dark
+  // theme's gentler brightness (setShadedBrightness, mitcad#3285) set them.
+  m_ambientLight = new V3d_AmbientLight();
   m_viewer->AddLight(m_ambientLight);
-  m_viewer->AddLight(m_keyLight);
+  for (occ::handle<V3d_Light>& light : m_directionalLights) {
+    light = new V3d_DirectionalLight(gp_Dir(0.0, 0.0, -1.0), Quantity_Color(), true);
+    m_viewer->AddLight(light);
+  }
+  applyLights();
   m_viewer->SetLightOn();
   // The layout grid under everything else: drawn first, without depth.
   Graphic3d_ZLayerSettings underlay;
@@ -2489,6 +2549,9 @@ OcctViewer::OcctViewer(QWidget* parent) : QOpenGLWidget(parent) {
   m_selectionLook = savedSelectionLook();
   // The fully constrained curves' style (Preferences › Sketch, mitcad#3201).
   m_constrainedLook = savedConstrainedCurveLook();
+  // Plane color and Construction curve color (Preferences, mitcad#4680).
+  m_planeColor = savedPlaneColor();
+  m_constructionColor = savedConstructionCurveColor();
   // The projected curves' line width (Preferences › Sketch, mitcad#4536).
   m_projectedWidth = savedProjectedLineWidth();
   m_highlightRatio = devicePixelRatioF() > 0.0 ? devicePixelRatioF() : 1.0;
@@ -2725,6 +2788,14 @@ OcctViewer::OcctViewer(QWidget* parent) : QOpenGLWidget(parent) {
 
   setMouseTracking(true);
   setFocusPolicy(Qt::StrongFocus);
+#ifdef Q_OS_MACOS
+  if (QGuiApplication::platformName() == QLatin1String("cocoa")) {
+    // Qt's Cocoa plugin sends raw touchpad contacts to this widget. Accept
+    // the first finger too, so the sequence starts under the pointer.
+    setAttribute(Qt::WA_AcceptTouchEvents);
+    setAttribute(Qt::WA_TouchPadAcceptSingleTouchEvents);
+  }
+#endif
   // Tab from the view: the cube's Home button, then its handle, then on to
   // what follows the view (mitcad#3453).
   setTabOrder(this, m_homeButton);
@@ -2737,6 +2808,8 @@ OcctViewer::OcctViewer(QWidget* parent) : QOpenGLWidget(parent) {
   }
 
   setFormat(viewportSurfaceFormat());
+  // Told when another view lets go of its context (mitcad#5171).
+  liveViews().push_back(this);
 }
 
 namespace {
@@ -2752,6 +2825,9 @@ void eraseBrowserDatumHover(occ::handle<Graphic3d_Structure>& structure) {
 } // namespace
 
 OcctViewer::~OcctViewer() {
+  // No longer told of other views going (mitcad#5171).
+  std::vector<OcctViewer*>& views = liveViews();
+  views.erase(std::remove(views.begin(), views.end(), this), views.end());
   // ~QOpenGLWidget destroys the context after this part of the view is
   // gone: no reset handling then (mitcad#3319).
   QObject::disconnect(m_glContextWatch);
@@ -2759,6 +2835,11 @@ OcctViewer::~OcctViewer() {
   if (m_cubeCursor >= 0) {
     QGuiApplication::restoreOverrideCursor();
     m_cubeCursor = -1;
+  }
+  // The pointer a cube drag hid (mitcad#4234).
+  if (m_cubeDragHidden) {
+    QGuiApplication::restoreOverrideCursor();
+    m_cubeDragHidden = false;
   }
   // Keep the X11 display connection alive until Qt's own context is current
   // again; releasing it earlier can crash in ~QOpenGLWidget().
@@ -2772,9 +2853,20 @@ OcctViewer::~OcctViewer() {
   if (QCoreApplication::instance() != nullptr) {
     QCoreApplication::instance()->removeEventFilter(this);
   }
+  // OCCT's resources go in the context they were made in. Where OCCT
+  // draws with Qt's context of this view (EGL on Linux, Windows, macOS),
+  // that context is made current through Qt first (mitcad#5171): OCCT's
+  // view removal makes its context current behind Qt's back
+  // (OpenGl_GraphicDriver::RemoveView), and Qt's count of the current
+  // context would otherwise name another view's, or the one Qt composes
+  // the window with, while OCCT lets go. The view's own EGL one where Qt
+  // runs on GLX (mitcad#2292): ViewGlCurrent switches to it from Qt's.
+  const bool attached = m_glAttached && !m_view.IsNull() && !m_view->Window().IsNull();
+  if (attached) {
+    makeCurrent();
+  }
+  QString releasedIn = attached ? QStringLiteral("in its own context") : QStringLiteral("(never drawn)");
   {
-    // OCCT's resources go in the context they were made in: the view's
-    // own EGL one where Qt runs on GLX (mitcad#2292).
     const ViewGlCurrent current(*this);
 #ifdef MITCAD_OCCT_EGL
     if (m_viewEgl != nullptr && m_viewEgl->context != nullptr && m_viewEgl->context->isCurrent() && m_glAttached &&
@@ -2782,6 +2874,18 @@ OcctViewer::~OcctViewer() {
       m_viewEgl->framebuffer->Release(glContextOf(m_view).get());
     }
 #endif
+    if (attached) {
+#ifdef MITCAD_OCCT_EGL
+      const occ::handle<OpenGl_Context> gl = glContextOf(m_view);
+      const bool own = !gl.IsNull() && static_cast<const void*>(eglGetCurrentContext()) ==
+                                           static_cast<const void*>(gl->RenderingContext());
+#else
+      const bool own = QOpenGLContext::currentContext() == context();
+#endif
+      if (!own) {
+        releasedIn = QStringLiteral("with another OpenGL context current (the view's could not be made current)");
+      }
+    }
     eraseBrowserDatumHover(m_browserDatumStructure);
     m_context->RemoveFilters();
     m_context->RemoveAll(false);
@@ -2790,6 +2894,12 @@ OcctViewer::~OcctViewer() {
     m_view.Nullify();
     m_viewer.Nullify();
   }
+  // Said for each view that goes (mitcad#5171): a report's log shows which
+  // view a later broken frame followed.
+  qInfo().noquote() << QStringLiteral("3D view %1: closed after %2 frames, its OpenGL resources let go %3")
+                           .arg(m_viewNumber)
+                           .arg(m_framesDrawn)
+                           .arg(releasedIn);
 
   makeCurrent();
 #ifdef MITCAD_OCCT_EGL
@@ -2800,6 +2910,11 @@ OcctViewer::~OcctViewer() {
   }
 #endif
   display.Nullify();
+  // ~QOpenGLWidget destroys the context next: the other views are drawn
+  // in full and checked at their next frame (mitcad#5171).
+  if (attached) {
+    tellOtherViewsGone();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2819,6 +2934,11 @@ void OcctViewer::display(const occ::handle<AIS_Shape>& object, int displayMode, 
   // in a placement input, mitcad#656) hold as for any plane.
   if (m_originOnScreen && isOriginItem(info.item)) {
     object->SetTransformPersistence(new Graphic3d_TransformPers(Graphic3d_TMF_ZoomPers, gp::Origin()));
+  } else if (const std::optional<gp_Pnt> anchor = screenDatumAnchor(info.item)) {
+    // A construction plane or axis kept at a size on the screen
+    // (mitcad#4634), and its highlights: scaled about where it is drawn,
+    // in depth with the model as the origin's.
+    object->SetTransformPersistence(new Graphic3d_TransformPers(Graphic3d_TMF_ZoomPers, *anchor));
   }
   if (!pickable) {
     m_context->Display(object, displayMode, -1, false);
@@ -3261,19 +3381,56 @@ void OcctViewer::setShadedBrightness(int percent) {
     return;
   }
   m_shadedBrightness = level;
-  // Both lights by the same share: the faces keep their shading against
-  // each other, and the edges, highlights and overlays, which no light
-  // changes (unlit, or emitting their colour, flatMaterial), keep theirs.
-  const double scale = level / 100.0;
-  m_ambientLight->SetColor(
-      Quantity_Color(kAmbientLight * scale, kAmbientLight * scale, kAmbientLight * scale, Quantity_TOC_RGB));
-  m_keyLight->SetColor(Quantity_Color(scale, scale, scale, Quantity_TOC_RGB));
-  m_viewer->UpdateLights();
+  // Every light by the same share (applyLights): the faces keep their
+  // shading against each other, and the edges, highlights and overlays,
+  // which no light changes (unlit, or emitting their colour, flatMaterial),
+  // keep theirs.
+  applyLights();
   qDebug().noquote() << QStringLiteral("View shaded brightness: %1%").arg(level);
   sceneChanged();
 }
 
 int OcctViewer::shadedBrightness() const { return m_shadedBrightness; }
+
+void OcctViewer::setLighting(const ViewLighting& lighting) {
+  const ViewLighting bounded = lighting.bounded();
+  if (bounded == m_lighting) {
+    return;
+  }
+  m_lighting = bounded;
+  applyLights();
+  qDebug().noquote() << QStringLiteral("View lighting: %1").arg(m_lighting.describe());
+  sceneChanged();
+}
+
+void OcctViewer::applyLights() {
+  const double scale = m_shadedBrightness / 100.0;
+  // OCCT takes the lights' colours in linear RGB (lightColor converts the
+  // chosen sRGB colour and applies the intensity and the brightness).
+  const auto occtLight = [](const LinearRgb& color) {
+    return Quantity_Color(std::min(color.red, 1.0), std::min(color.green, 1.0), std::min(color.blue, 1.0),
+                          Quantity_TOC_RGB);
+  };
+  m_ambientLight->SetColor(occtLight(lightColor(m_lighting.ambientColor, m_lighting.ambientIntensity, scale)));
+  // OCCT's materials reflect a quarter of the ambient light
+  // (kAmbientReflectance): four times as strong, a body shows the Ambient
+  // light's intensity of its color, as the Preview and lightReaching count
+  // it (OCCT sums the ambient lights' colors times their intensities).
+  m_ambientLight->SetIntensity(static_cast<float>(1.0 / kAmbientReflectance));
+  for (int i = 0; i < kViewLightCount; ++i) {
+    const DirectionalViewLight& chosen = m_lighting.lights[static_cast<std::size_t>(i)];
+    const occ::handle<V3d_Light>& light = m_directionalLights[static_cast<std::size_t>(i)];
+    // A headlight's direction is where its light goes in the camera's
+    // frame: away from where it comes from (lightSource).
+    const std::array<double, 3> source = lightSource(chosen.horizontal, chosen.vertical);
+    light->SetDirection(gp_Dir(-source[0], -source[1], -source[2]));
+    light->SetColor(occtLight(lightColor(chosen.color, chosen.intensity, scale)));
+    // Off: kept in the view without effect, so that turning it on again
+    // needs no new light.
+    light->SetEnabled(chosen.on && chosen.intensity > 0);
+  }
+  m_viewer->UpdateLights();
+}
 
 void OcctViewer::logFaded() {
   int count = 0;
@@ -3508,8 +3665,9 @@ void OcctViewer::applyRenderedVisibility(BodyEntry& entry) {
       m_context->SetZLayer(entry.object, layer);
     }
   }
-  // Their edges are in layers above the image: hidden under one.
-  const bool visible = !showsRenderedImage();
+  // Their edges are in layers above the image: hidden under one (shown
+  // while a snapshot has it taken out, mitcad#4886).
+  const bool visible = !showsRenderedImage() || m_renderedTakenOut;
   for (const occ::handle<AIS_Shape>* object : {&entry.hiddenEdges, &entry.visibleEdges}) {
     if (!object->IsNull()) {
       m_context->SetViewAffinity(*object, m_view, visible);
@@ -3528,6 +3686,7 @@ void OcctViewer::setRenderedMode(bool on) {
   for (auto& [key, entry] : m_bodies) {
     applyRenderedVisibility(entry);
   }
+  updateHoverReveal(); // none in the rendered view (mitcad#5160)
   m_view->Invalidate();
   requestFrame();
 }
@@ -3655,6 +3814,54 @@ QString OcctViewer::renderedImageStale() const {
   return sameView(now, m_renderedPose) ? QString() : QStringLiteral("camera moved");
 }
 
+bool OcctViewer::takeOutRenderedImage(const QSize& size, QString& why) {
+  why.clear();
+  if (m_renderedTakenOut || !showsRenderedImage() || size.width() <= 0 || size.height() <= 0) {
+    return false;
+  }
+  // The quad fills the picture whatever its size: of the image's camera
+  // and of the view's aspect within a hundredth (a snapshot of the view's
+  // size times a scale, rounded to pixels), it shows what the bodies would;
+  // else the image would be stretched or of another camera.
+  why = renderedImageStale();
+  if (why.isEmpty()) {
+    const ViewPose now = viewPose();
+    if (now.width <= 0 || now.height <= 0) {
+      why = QStringLiteral("no view size");
+    } else {
+      const double view = static_cast<double>(now.width) / now.height;
+      const double asked = static_cast<double>(size.width()) / size.height();
+      if (std::abs(asked / view - 1.0) > 0.01) {
+        why = QStringLiteral("aspect %1 of a view of %2")
+                  .arg(QString::number(asked, 'f', 3), QString::number(view, 'f', 3));
+      }
+    }
+  }
+  if (why.isEmpty()) {
+    return false;
+  }
+  m_renderedTakenOut = true;
+  m_context->Erase(m_renderedQuad, false);
+  for (auto& [key, entry] : m_bodies) {
+    applyRenderedVisibility(entry);
+  }
+  return true;
+}
+
+void OcctViewer::putBackRenderedImage() {
+  if (!m_renderedTakenOut) {
+    return;
+  }
+  m_renderedTakenOut = false;
+  if (showsRenderedImage()) {
+    m_context->Display(m_renderedQuad, 0, -1, false);
+    m_context->SetZLayer(m_renderedQuad, m_renderedImageLayer);
+  }
+  for (auto& [key, entry] : m_bodies) {
+    applyRenderedVisibility(entry);
+  }
+}
+
 void OcctViewer::backgroundColors(QColor& top, QColor& bottom) const {
   top = m_backgroundTop;
   bottom = m_backgroundGradient ? m_backgroundBottom : m_backgroundTop;
@@ -3721,24 +3928,22 @@ void OcctViewer::drawBody(BodyEntry& entry, bool shared) {
     entry.edges.reset();
   } else if (!entry.edges || !entry.edges->source().IsSame(shape)) {
     // Another place of the same body (an occurrence, a pattern's copy)
-    // shares them, or their copies where it has the shape elsewhere.
-    std::shared_ptr<const ViewEdges> same;
-    std::vector<const ViewEdges*> partners;
-    for (const auto& [key, other] : m_bodies) {
-      if (&other == &entry || !other.edges) {
-        continue;
+    // shares them, or their copies where it has the shape elsewhere: found
+    // by the shape's data (mitcad#4664), not by a walk over every body
+    // shown, once for each body drawn.
+    const SharedByShape<ViewEdges>::Found found = m_sharedEdges.find(shape);
+    if (found.same) {
+      entry.edges = found.same;
+    } else {
+      std::vector<const ViewEdges*> partners;
+      if (found.partner) {
+        partners.push_back(found.partner.get());
       }
-      if (other.edges->source().IsSame(shape)) {
-        same = other.edges;
-        break;
-      }
-      if (partners.empty() && other.edges->source().IsPartner(shape)) {
-        partners.push_back(other.edges.get());
-      }
+      // Its smooth seams (mitcad#1773) by its faces' names too: pieces of
+      // one face that a split left.
+      entry.edges = std::make_shared<const ViewEdges>(shape, partners, entry.shape.get());
+      m_sharedEdges.add(entry.edges);
     }
-    // Its smooth seams (mitcad#1773) by its faces' names too: pieces of one
-    // face that a split left.
-    entry.edges = same ? same : std::make_shared<const ViewEdges>(shape, partners, entry.shape.get());
   }
   // A mesh body's display copy with its sharp edges kept (mitcad#2795,
   // view/MeshShading.hpp), in every style: made once for its shape, and
@@ -3746,15 +3951,11 @@ void OcctViewer::drawBody(BodyEntry& entry, bool shared) {
   if (geometry::body_kind(shape) != geometry::BodyKind::Mesh) {
     entry.meshShading.reset();
   } else if (!entry.meshShading || !entry.meshShading->source().IsSame(shape)) {
-    entry.meshShading.reset();
-    for (const auto& [key, other] : m_bodies) {
-      if (&other != &entry && other.meshShading && other.meshShading->source().IsSame(shape)) {
-        entry.meshShading = other.meshShading;
-        break;
-      }
-    }
+    // Found by the shape's data as the edges are (mitcad#4664).
+    entry.meshShading = m_sharedMeshShading.find(shape).same;
     if (!entry.meshShading) {
       entry.meshShading = MeshShading::of(shape);
+      m_sharedMeshShading.add(entry.meshShading);
       if (entry.meshShading) {
         // For the UI tests: how the mesh is drawn.
         qDebug().noquote() << QStringLiteral("View mesh shading %1: %2 nodes drawn as %3 vertices, %4 triangles, "
@@ -3938,6 +4139,15 @@ void OcctViewer::placeBody(BodyEntry& entry, const TopLoc_Location& placement) {
 }
 
 void OcctViewer::removeBody(BodyEntry& entry) {
+  // A body with faces its display job could not mesh, kept in the record
+  // while it lives: hidden, its faces still come to the timeline's hover
+  // and must not be meshed by a highlight (mitcad#4652).
+  if (entry.shape && !viewMeshes(*entry.shape)) {
+    if (!m_leftBodies) {
+      m_leftBodies = std::make_unique<UnmeshableBodies>();
+    }
+    m_leftBodies->note(entry.shape);
+  }
   if (!entry.instanceLook.empty()) {
     removeInstancedCopy(entry);
     return;
@@ -4204,9 +4414,14 @@ const ViewEdges* OcctViewer::bodyEdges(const geometry::Shape* body) const {
 
 std::size_t OcctViewer::unmeshableFaces(const TopoDS_Shape& shape, const geometry::Shape* body) const {
   // The shown bodies (a body drawn at several places once) and the one the
-  // highlight names, which a preview may draw in its place.
+  // highlight names, which a preview may draw in its place; then the
+  // bodies shown before that the view still may not mesh (mitcad#4652: a
+  // hidden body's faces, which the timeline's hover takes from every
+  // body), held while their faces are looked at.
+  const std::vector<std::shared_ptr<const geometry::Shape>> left =
+      m_leftBodies ? m_leftBodies->alive() : std::vector<std::shared_ptr<const geometry::Shape>>();
   std::vector<const geometry::Shape*> bodies;
-  bodies.reserve(m_bodies.size() + 1);
+  bodies.reserve(m_bodies.size() + left.size() + 1);
   if (body != nullptr) {
     bodies.push_back(body);
   }
@@ -4215,6 +4430,9 @@ std::size_t OcctViewer::unmeshableFaces(const TopoDS_Shape& shape, const geometr
     if (entry.shape) {
       bodies.push_back(entry.shape.get());
     }
+  }
+  for (const auto& shape : left) {
+    bodies.push_back(shape.get());
   }
   std::sort(bodies.begin(), bodies.end());
   bodies.erase(std::unique(bodies.begin(), bodies.end()), bodies.end());
@@ -4332,6 +4550,9 @@ void OcctViewer::setVisualStyle(VisualStyle style) {
     showBody(entry);
   }
   showInstancedCopies();
+  // Shown or ended for the body under the pointer (mitcad#5160); the
+  // presentations drawn anew are taken by sceneChanged's refresh.
+  updateHoverReveal();
   logSeeThrough(); // the wireframe styles draw none see-through
   sceneChanged();
 }
@@ -4630,9 +4851,12 @@ Quantity_Color OcctViewer::sketchCurveColor(const occ::handle<AIS_Shape>& object
   // Construction curves keep their dashes and take the constrained colour
   // when fully constrained (mitcad#3685).
   const Quantity_Color fixed = m_backgroundDark ? kConstrainedColorDark : kConstrainedColor;
+  // Free ones in Construction curve color (mitcad#4680), the role's orange
+  // without one.
+  const Quantity_Color construction = m_constructionColor ? occtColor(*m_constructionColor) : kConstructionColor;
   const Quantity_Color own = customConstrainedStroke(look) ? occtColor(m_constrainedLook.color)
                              : look.reference              ? kReferenceColor
-                             : look.construction           ? (look.constrained ? fixed : kConstructionColor)
+                             : look.construction           ? (look.constrained ? fixed : construction)
                              : look.centerline  ? (m_backgroundDark ? kCenterlineColorDark : kCenterlineColor)
                              : look.constrained ? fixed
                                                 : kSketchColor;
@@ -5120,6 +5344,102 @@ void OcctViewer::setConstrainedCurveLook(const ConstrainedCurveLook& look) {
   }
 }
 
+void OcctViewer::setPlaneColor(const std::optional<QColor>& color) {
+  const bool same = color.has_value() == m_planeColor.has_value() && (!color || color->rgb() == m_planeColor->rgb());
+  if (same) {
+    return;
+  }
+  m_planeColor = color;
+  // The planes restyled in place: their picks, hover and selection stay,
+  // the pale ones of an inactive component stay pale.
+  bool restyled = false;
+  for (const occ::handle<AIS_Shape>& datum : m_datums) {
+    const auto info = m_pickInfo.find(datum.get());
+    if (info == m_pickInfo.end() || info->second.item.kind != SelectKind::Plane) {
+      continue;
+    }
+    styleDatum(datum, info->second.item.kind, info->second.item.owner);
+    m_context->Redisplay(datum, false);
+    restyled = true;
+  }
+  // The hovered plane's mark made again against the new fill.
+  if (!m_planeHoverSource.IsNull()) {
+    m_context->Remove(m_planeHoverCue, false);
+    m_planeHoverCue.Nullify();
+    m_planeHoverSource.Nullify();
+    updatePlaneHoverCue();
+  }
+  updateReadableHovers(); // a command input's hover against the new fill (mitcad#3180)
+  logPlaneColor();
+  if (restyled) {
+    sceneChanged();
+  }
+}
+
+void OcctViewer::setConstructionCurveColor(const std::optional<QColor>& color) {
+  const bool same = color.has_value() == m_constructionColor.has_value() &&
+                    (!color || color->rgb() == m_constructionColor->rgb());
+  if (same) {
+    return;
+  }
+  m_constructionColor = color;
+  // The free construction curves restyled in place (their picks, hover and
+  // selection stay), their copies through the bodies with them; fully
+  // constrained and projected ones keep their colours.
+  bool restyled = false;
+  for (const occ::handle<AIS_Shape>& object : m_sketchEntities) {
+    const auto entity = m_sketchEntityLooks.find(object.get());
+    if (entity == m_sketchEntityLooks.end() || entity->second.point || !entity->second.construction ||
+        entity->second.constrained || entity->second.reference) {
+      continue;
+    }
+    styleSketchEntity(object, entity->second);
+    m_context->Redisplay(object, false);
+    updateSketchThrough(object, entity->second);
+    restyled = true;
+  }
+  // The sketch cursor's construction badge in the new colour.
+  if (m_sketchInput) {
+    updateCursor(true);
+  }
+  updateReadableHovers(); // a command input's hover against their colour now (mitcad#3180)
+  logSketchHalos();       // and the construction curves (logConstrainedCurves)
+  logSketchThrough();
+  if (restyled) {
+    sceneChanged();
+  }
+}
+
+void OcctViewer::logPlaneColor() {
+  int planes = 0;
+  QString drawn;
+  for (const occ::handle<AIS_Shape>& datum : m_datums) {
+    const auto info = m_pickInfo.find(datum.get());
+    if (info == m_pickInfo.end() || info->second.item.kind != SelectKind::Plane) {
+      continue;
+    }
+    ++planes;
+    if (!drawn.isEmpty() || drawnInactive(datum)) {
+      continue;
+    }
+    Quantity_Color fill;
+    datum->Color(fill);
+    drawn = qtColor(fill).name();
+    const occ::handle<Prs3d_LineAspect>& outline = datum->Attributes()->FaceBoundaryAspect();
+    if (!outline.IsNull() && m_planeColor) {
+      drawn += QStringLiteral(" outlined %1").arg(qtColor(outline->Aspect()->Color()).name());
+    }
+  }
+  const QString text = QStringLiteral("%1, %2 planes%3")
+                           .arg(describeChosenColor(m_planeColor))
+                           .arg(planes)
+                           .arg(drawn.isEmpty() ? QString() : QStringLiteral(" in %1").arg(drawn));
+  if (text != m_loggedPlaneColor) {
+    m_loggedPlaneColor = text;
+    qDebug().noquote() << QStringLiteral("View plane color: %1").arg(text);
+  }
+}
+
 void OcctViewer::setProfileFillLook(const ProfileFillLook& look) {
   if (look == m_profileFillLook) {
     return;
@@ -5397,7 +5717,8 @@ OcctViewer::SketchPointMarkers OcctViewer::sketchPointMarkers(const QString& ske
 
 void OcctViewer::countSketchPointMarker(const SketchEntityLook& look, SketchPointMarkers& markers) const {
   // A centre's marker and a lone point's cross apart (mitcad#3669): Show
-  // points off leaves both in sight.
+  // points off leaves both in sight. A centre hidden with Show center
+  // points off (mitcad#4705) counts as hidden.
   if (look.hidden) {
     ++markers.hidden;
   } else if (look.crossed) {
@@ -5419,12 +5740,17 @@ QString OcctViewer::sketchPointMarkerCounts(const SketchPointMarkers& markers) {
 
 bool OcctViewer::sketchPointHidden(const SketchEntityLook& look) const {
   // Only the points on curves (mitcad#3669), of 3D sketches too
-  // (mitcad#3625): a centre keeps its marker, a lone point gets its cross.
-  return m_sketchPointsHidden && look.point && !look.centre && !look.lone;
+  // (mitcad#3625): a centre keeps its marker unless Show center points is
+  // off (mitcad#4705), a lone point gets its cross.
+  using sketch::PointMarkerKind;
+  return look.point && sketch::sketchPointMarkerKind(!m_sketchPointsHidden, m_sketchCentresShown, look.centre,
+                                                     look.lone) == PointMarkerKind::Hidden;
 }
 
 bool OcctViewer::sketchPointCrossed(const SketchEntityLook& look) const {
-  return m_sketchPointsHidden && look.point && look.lone;
+  using sketch::PointMarkerKind;
+  return look.point && sketch::sketchPointMarkerKind(!m_sketchPointsHidden, m_sketchCentresShown, look.centre,
+                                                     look.lone) == PointMarkerKind::Cross;
 }
 
 void OcctViewer::setSketchPointsHidden(bool hidden) {
@@ -5432,6 +5758,18 @@ void OcctViewer::setSketchPointsHidden(bool hidden) {
     return;
   }
   m_sketchPointsHidden = hidden;
+  restyleSketchPointMarkers();
+}
+
+void OcctViewer::setSketchCentresShown(bool shown) {
+  if (shown == m_sketchCentresShown) {
+    return;
+  }
+  m_sketchCentresShown = shown;
+  restyleSketchPointMarkers();
+}
+
+void OcctViewer::restyleSketchPointMarkers() {
   // The points shown restyled in place: they keep their picks, and the
   // hover and selection on them stay.
   bool restyled = false;
@@ -5540,6 +5878,14 @@ void OcctViewer::setDatums(const std::vector<DatumDisplay>& datums) {
   }
   m_datums.clear();
   m_originPlanes.clear();
+  // Those kept at a size on the screen (mitcad#4634), before they are
+  // displayed: display() scales them, and their highlights, about these.
+  m_screenDatums.clear();
+  for (const DatumDisplay& datum : datums) {
+    if (datum.keepScreenSize && datum.screenAnchor && !datum.shape.IsNull()) {
+      m_screenDatums.insert(datum.uid + QLatin1Char('|') + datum.occurrence, *datum.screenAnchor);
+    }
+  }
   for (const DatumDisplay& datum : datums) {
     if (datum.shape.IsNull()) {
       continue;
@@ -5555,7 +5901,9 @@ void OcctViewer::setDatums(const std::vector<DatumDisplay>& datums) {
     // The active component's origin at a size on the screen (mitcad#3322):
     // scaled about where its occurrence places it, as the root's is about
     // the design's origin (display).
-    if (m_originOnScreen && datum.screenAnchor) {
+    // A construction plane or axis kept at a size on the screen
+    // (mitcad#4634) likewise, about where it is drawn.
+    if ((m_originOnScreen || datum.keepScreenSize) && datum.screenAnchor) {
       object->SetTransformPersistence(new Graphic3d_TransformPers(Graphic3d_TMF_ZoomPers, *datum.screenAnchor));
     }
     int mode = 0;
@@ -5591,6 +5939,7 @@ void OcctViewer::setDatums(const std::vector<DatumDisplay>& datums) {
   updateReadableHovers(); // a command input's hover on them (mitcad#3180)
   logOriginPlanesOver(); // the planes over the bodies now (mitcad#4299)
   logOriginSize(); // its size as drawn now (mitcad#1748)
+  logPlaneColor(); // their colour as drawn now (mitcad#4680)
   // For UI tests (mitcad#1642): what of the design's origin is drawn, when
   // that changes.
   const OriginDrawing origin = originDrawing();
@@ -5668,6 +6017,17 @@ bool OcctViewer::isOriginItem(const SelectionItem& item) {
                                    QStringLiteral("origin")};
   return (item.kind == SelectKind::Plane || item.kind == SelectKind::Axis || item.kind == SelectKind::Point) &&
          item.occurrence.isEmpty() && kOrigin.contains(item.owner);
+}
+
+std::optional<gp_Pnt> OcctViewer::screenDatumAnchor(const SelectionItem& item) const {
+  if ((item.kind != SelectKind::Plane && item.kind != SelectKind::Axis) || m_screenDatums.isEmpty()) {
+    return std::nullopt;
+  }
+  const auto found = m_screenDatums.constFind(item.owner + QLatin1Char('|') + item.occurrence);
+  if (found == m_screenDatums.cend()) {
+    return std::nullopt;
+  }
+  return found.value();
 }
 
 double OcctViewer::modelPerPixel(const gp_Pnt& at) const {
@@ -5872,11 +6232,15 @@ int OcctViewer::styleDatum(const occ::handle<AIS_Shape>& object, SelectKind kind
   }
   switch (kind) {
   case SelectKind::Plane: {
-    object->SetColor(look(kPlaneColor));
+    // In Plane color with its outline drawn from it (mitcad#4680); the
+    // DatumPlane fill and the DatumAxis outline without one.
+    const Quantity_Color fill = m_planeColor ? occtColor(*m_planeColor) : kPlaneColor;
+    const Quantity_Color outline = m_planeColor ? occtColor(planeOutlineColor(*m_planeColor)) : kAxisColor;
+    object->SetColor(look(fill));
     object->SetTransparency(inactive ? kInactivePlaneTransparency : 0.75);
     const occ::handle<Prs3d_Drawer>& drawer = object->Attributes();
     drawer->SetFaceBoundaryDraw(true);
-    drawer->SetFaceBoundaryAspect(new Prs3d_LineAspect(look(kAxisColor), Aspect_TOL_SOLID, 1.0));
+    drawer->SetFaceBoundaryAspect(new Prs3d_LineAspect(look(outline), Aspect_TOL_SOLID, 1.0));
     return AIS_Shaded;
   }
   case SelectKind::Axis:
@@ -6103,6 +6467,10 @@ void OcctViewer::setHighlights(const std::vector<HighlightDisplay>& highlights) 
           // The origin's shape is in device pixels (setOriginLook): where
           // it is in the model now.
           middle = gp_Pnt(middle.XYZ() * (modelPerPixel(gp::Origin()) / devicePixelRatioF()));
+        } else if (const std::optional<gp_Pnt> anchor = screenDatumAnchor(highlight.item)) {
+          // A construction plane or axis kept at a size on the screen
+          // (mitcad#4634): its pixels about where it is drawn.
+          middle = anchor->Translated(gp_Vec(middle.XYZ()) * (modelPerPixel(*anchor) / devicePixelRatioF()));
         }
         const SelectionItem& item = highlight.item;
         places << QStringLiteral("%1 %2%3%4 at %5,%6,%7")
@@ -7321,8 +7689,8 @@ void OcctViewer::applyHoverColor(const QColor& color) {
                       highlightBoundaryWidth());
   }
   updateReadableHovers();
-  if (m_browserHover.shown) {
-    drawBrowserHover(); // in the new colour (mitcad#1022)
+  if (drawnHover() != nullptr) {
+    drawBrowserHover(); // in the new colour (mitcad#1022, mitcad#5160)
   }
   if (!m_browserDatumHover.shape.IsNull()) {
     drawBrowserDatumHover();
@@ -7427,7 +7795,13 @@ void OcctViewer::updatePlaneHoverCue() {
     // hides it as it hides the plane.
     m_planeHoverCue = new AIS_Shape(plane->Shape());
     drawWithoutMeshing(m_planeHoverCue);
-    const Quantity_Color color = occtColor(m_hoverColor);
+    // Over a Plane color of the user's own (mitcad#4680) the hover's colour
+    // made readable against it, as a command input's hover is; the plain
+    // hover colour over the default fill.
+    const QColor cue =
+        m_planeColor ? readableHoverColor(m_hoverColor, *m_planeColor, viewColor(ColorRole::Hover, m_backgroundDark))
+                     : m_hoverColor;
+    const Quantity_Color color = occtColor(cue);
     m_planeHoverCue->SetColor(color);
     m_planeHoverCue->SetMaterial(flatMaterial(0.0f));
     m_planeHoverCue->SetTransparency(kPlaneHoverTransparency);
@@ -7561,7 +7935,7 @@ void OcctViewer::drawBrowserDatumHover() {
   m_browserDatumStructure = new Graphic3d_Structure(m_viewer->StructureManager());
   m_browserDatumStructure->SetInfiniteState(true);
   m_browserDatumStructure->SetZLayer(m_browserHoverLayer);
-  if (m_originOnScreen && datum.screenAnchor) {
+  if ((m_originOnScreen || datum.keepScreenSize) && datum.screenAnchor) {
     m_browserDatumStructure->SetTransformPersistence(
         new Graphic3d_TransformPers(Graphic3d_TMF_ZoomPers, *datum.screenAnchor));
   }
@@ -7625,24 +7999,43 @@ int OcctViewer::setBrowserHover(const QString& body, const QString& occurrence, 
   m_browserHover.shown = shown;
   m_browserHover.body = shown ? body.toStdString() : std::string();
   m_browserHover.occurrence = shown ? occurrence.toStdString() : std::string();
-  return drawBrowserHover();
+  // Left: a view's revealed body drawn instead (mitcad#5160), not counted
+  // as the row's.
+  const int drawn = drawBrowserHover();
+  return shown ? drawn : 0;
+}
+
+QString OcctViewer::hoverRevealName() const {
+  QString body = QString::fromStdString(m_hoverReveal.body);
+  if (!m_hoverReveal.occurrence.empty()) {
+    body += QStringLiteral(" in ") + QString::fromStdString(m_hoverReveal.occurrence);
+  }
+  return body;
+}
+
+const OcctViewer::BrowserHover* OcctViewer::drawnHover() const {
+  if (m_browserHover.shown) {
+    return &m_browserHover;
+  }
+  return m_hoverReveal.shown ? &m_hoverReveal : nullptr;
 }
 
 std::vector<occ::handle<Graphic3d_Structure>> OcctViewer::browserHoverPresentations(
     std::vector<std::pair<const void*, const void*>>& sources) const {
   std::vector<occ::handle<Graphic3d_Structure>> presentations;
   sources.clear();
-  if (!m_browserHover.shown) {
+  const BrowserHover* hover = drawnHover();
+  if (hover == nullptr) {
     return presentations;
   }
-  const std::string& occurrence = m_browserHover.occurrence;
+  const std::string& occurrence = hover->occurrence;
   const std::string inside = occurrence + "/";
   for (const auto& [key, entry] : m_bodies) {
     // A body row: that body where its occurrence places it; a component's
     // or an occurrence's row: all its bodies, those of the occurrences in
-    // it too.
-    const bool wanted = !m_browserHover.body.empty()
-                            ? entry.uid == m_browserHover.body && entry.occurrence == occurrence
+    // it too. The view's revealed body (mitcad#5160) as a body row's.
+    const bool wanted = !hover->body.empty()
+                            ? entry.uid == hover->body && entry.occurrence == occurrence
                             : entry.occurrence == occurrence || entry.occurrence.rfind(inside, 0) == 0;
     if (!wanted || entry.object.IsNull()) {
       continue;
@@ -7703,9 +8096,94 @@ int OcctViewer::drawBrowserHover() {
       }
     }
   }
+  // The view's revealed body's edges (mitcad#5160), while no Browser row
+  // is hovered and its presentation is drawn.
+  const BodyEntry* revealed = nullptr;
+  if (!m_browserHover.shown && m_hoverReveal.shown && !presentations.empty()) {
+    for (const auto& [key, entry] : m_bodies) {
+      if (entry.uid == m_hoverReveal.body && entry.occurrence == m_hoverReveal.occurrence && !entry.object.IsNull()) {
+        revealed = &entry;
+        break;
+      }
+    }
+  }
+  drawHoverRevealEdges(revealed);
   // Only the immediate layers changed: drawn over the frame kept.
   requestFrame();
   return static_cast<int>(presentations.size());
+}
+
+void OcctViewer::drawHoverRevealEdges(const BodyEntry* entry) {
+  if (entry == nullptr) {
+    if (!m_hoverRevealEdges.IsNull() && m_context->IsDisplayed(m_hoverRevealEdges)) {
+      m_context->Erase(m_hoverRevealEdges, false);
+    }
+    return;
+  }
+  // The style's faces draw no edges, so the shadows of the body's
+  // presentation have none: its edges are an object of their own, from
+  // the same copies of its edges the other styles draw (mitcad#1633; a
+  // mesh body's from its mesh), made again only for another body or shape.
+  const TopoDS_Shape& source = entry->object->Shape();
+  // In the hover colour, opaque, as the face boundaries of the Browser
+  // hover's look.
+  const QString look = QStringLiteral("%1 %2").arg(m_hoverColor.name()).arg(highlightBoundaryWidth());
+  bool restyled = false;
+  if (m_hoverRevealEdges.IsNull() || !m_hoverRevealSource.IsSame(source)) {
+    if (!m_hoverRevealEdges.IsNull()) {
+      m_context->Remove(m_hoverRevealEdges, false);
+    }
+    m_hoverRevealSource = source;
+    m_hoverRevealEdges = new AIS_Shape(entry->edges ? entry->edges->drawn() : edgesOf(source));
+    drawWithoutMeshing(m_hoverRevealEdges);
+    m_hoverRevealLook.clear();
+  }
+  if (look != m_hoverRevealLook) {
+    // Its lines take the aspects when computed: drawn anew below.
+    setEdgeStyle(m_hoverRevealEdges, occtColor(m_hoverColor), highlightBoundaryWidth());
+    restyled = !m_hoverRevealLook.isEmpty();
+    m_hoverRevealLook = look;
+  }
+  // Placed and cut (Section Analysis) as the body is.
+  m_hoverRevealEdges->SetLocalTransformation(entry->object->Transformation());
+  m_hoverRevealEdges->SetClipPlanes(entry->object->ClipPlanes());
+  m_context->SetZLayer(m_hoverRevealEdges, m_browserHoverLayer);
+  if (!m_context->IsDisplayed(m_hoverRevealEdges)) {
+    m_context->Display(m_hoverRevealEdges, AIS_WireFrame, -1, false); // never picked
+  }
+  if (restyled) {
+    m_context->Redisplay(m_hoverRevealEdges, false);
+  }
+}
+
+void OcctViewer::updateHoverReveal() {
+  BrowserHover wanted;
+  if (m_visualStyle == VisualStyle::ShadedHiddenEdgesOnHover && !m_renderedMode && !m_sketchEditing &&
+      !m_sketchInput && !m_pointerOutside && !m_hoveredOwner.IsNull() && !hoverHeldBack()) {
+    // A face, edge or vertex of a body or the whole body (the Bodies
+    // filter): the body, where its occurrence places it.
+    const auto info =
+        m_pickInfo.find(dynamic_cast<const AIS_InteractiveObject*>(m_hoveredOwner->Selectable().get()));
+    if (info != m_pickInfo.end() && info->second.body && !info->second.item.owner.isEmpty()) {
+      wanted.shown = true;
+      wanted.body = info->second.item.owner.toStdString();
+      wanted.occurrence = info->second.item.occurrence.toStdString();
+    }
+  }
+  if (wanted.shown == m_hoverReveal.shown && wanted.body == m_hoverReveal.body &&
+      wanted.occurrence == m_hoverReveal.occurrence) {
+    return;
+  }
+  m_hoverReveal = wanted;
+  if (wanted.shown) {
+    qDebug().noquote() << QStringLiteral("View hover reveal: %1 shown").arg(hoverRevealName());
+  } else {
+    qDebug().noquote() << QStringLiteral("View hover reveal: hidden");
+  }
+  // A Browser row's hover stays as it is; the body shows when it ends.
+  if (!m_browserHover.shown) {
+    drawBrowserHover();
+  }
 }
 
 occ::handle<Prs3d_Drawer> OcctViewer::hoverThroughStyle(const occ::handle<Prs3d_Drawer>& style) const {
@@ -7726,7 +8204,7 @@ occ::handle<Prs3d_Drawer> OcctViewer::hoverThroughStyle(const occ::handle<Prs3d_
 }
 
 void OcctViewer::refreshBrowserHover() {
-  if (!m_browserHover.shown) {
+  if (drawnHover() == nullptr) {
     return;
   }
   std::vector<std::pair<const void*, const void*>> sources;
@@ -9029,16 +9507,55 @@ void OcctViewer::windowSelectionApplied() {
 // Camera
 
 void OcctViewer::lookAtSketchPlane(bool saveCamera, const TopoDS_Shape& face) {
-  // Where the view is going: an animation ended at its end, a pending fit
-  // made (a new design's), so that neither moves the camera afterwards.
+  if (saveCamera) {
+    beginSketchView(face, true);
+    return;
+  }
+  // Look At: where the view is going first (an animation ended at its end,
+  // a pending fit made), so that neither moves the camera afterwards.
   settleCamera();
-  if (saveCamera || m_savedCamera.IsNull()) {
+  if (m_savedCamera.IsNull()) {
     m_savedCamera = new Graphic3d_Camera();
     m_savedCamera->Copy(m_view->Camera());
   }
-  if (saveCamera) {
-    m_editingSketch2d = true;
+  turnToSketchPlane(false, face);
+}
+
+void OcctViewer::beginSketchView(const TopoDS_Shape& face, bool turn) {
+  // Where the view is going: an animation ended at its end, a pending fit
+  // made (a new design's), so that neither moves the camera afterwards.
+  settleCamera();
+  // Saved whether the view turns or not: Finish Sketch and Cancel Sketch
+  // put back the view the sketch was opened from either way (mitcad#5163).
+  m_savedCamera = new Graphic3d_Camera();
+  m_savedCamera->Copy(m_view->Camera());
+  m_editingSketch2d = true;
+  if (!turn) {
+    // A plane seen (nearly) edge-on cannot be drawn on: its points under
+    // the pointer run off to the horizon. Within kSketchEdgeOnDegrees of
+    // that the view turns as with the preference on.
+    const double facing = std::abs(m_view->Camera()->Direction().Dot(m_sketchPlane.Direction()));
+    constexpr double kDegree = 3.14159265358979323846 / 180.0;
+    if (facing < std::sin(kSketchEdgeOnDegrees * kDegree)) {
+      qDebug().noquote() << QStringLiteral("Sketch view turned: plane seen edge-on");
+      turn = true;
+    }
   }
+  if (turn) {
+    turnToSketchPlane(true, face);
+    return;
+  }
+  // The view the user had: eye, target and up as they are, no glide. Only
+  // the projection follows the 2D rule (Perspective with Orthographic
+  // Faces is orthographic in a 2D sketch, also seen at an angle); picks are
+  // ray to plane (sketchPlanePoint), so the tools draw on the plane.
+  qDebug().noquote() << QStringLiteral("Sketch view kept: the preference is off");
+  followFacesInView();
+  cameraMoved();
+  sceneChanged();
+}
+
+void OcctViewer::turnToSketchPlane(bool saveCamera, const TopoDS_Shape& face) {
   // A fit moves the camera's centre off what the middle of the free area
   // shows (fitToFreeArea), and a turn about that centre took the sketch's
   // origin off the middle in a direction of each plane's own (mitcad#738).
@@ -9702,6 +10219,10 @@ void OcctViewer::applyPendingFit() {
       m_logNewDesignLook = false;
       logNewDesignLook();
     }
+  } else {
+    // For UI tests (mitcad#4768): the model height a fit of what is shown
+    // frames (Fit, the design's first bodies), at any view size the same.
+    qDebug().noquote() << QStringLiteral("View: fitted, scale %1 mm per view height").arg(visibleHeight(), 0, 'f', 3);
   }
 }
 
@@ -9750,6 +10271,33 @@ void OcctViewer::lookAlong(const gp_Dir& normal, const gp_Dir& up) { turnToFace(
 
 void OcctViewer::lookHome() { goHome(); }
 
+namespace {
+
+// What a fit frames: the shown objects' box, without the Layout Grid
+// (mitcad#4768). The grid is an infinite structure about the view's middle
+// and reaches three view sizes past it; OCCT's box leaves such a structure
+// out but takes its centre once it is 500 m or more across. After a fit
+// around a plane 50 m wide, the next Fit then also framed the middle of the
+// view before it, and came out twice as wide.
+Bnd_Box shownObjectsBox(const occ::handle<V3d_View>& view, const occ::handle<LayoutGrid>& grid) {
+  std::vector<occ::handle<PrsMgr_Presentation>> hidden;
+  if (!grid.IsNull()) {
+    for (const occ::handle<PrsMgr_Presentation>& presentation : grid->Presentations()) {
+      if (!presentation.IsNull() && presentation->IsDisplayed()) {
+        presentation->SetVisible(false);
+        hidden.push_back(presentation);
+      }
+    }
+  }
+  const Bnd_Box box = view->View()->MinMaxValues();
+  for (const occ::handle<PrsMgr_Presentation>& presentation : hidden) {
+    presentation->SetVisible(true);
+  }
+  return box;
+}
+
+} // namespace
+
 void OcctViewer::fitCamera(const occ::handle<Graphic3d_Camera>& fitted) const {
   // Fitted in the projection Perspective with Orthographic Faces gives its
   // direction (mitcad#2473): a turn from a face to a corner fits the
@@ -9768,9 +10316,57 @@ void OcctViewer::fitCamera(const occ::handle<Graphic3d_Camera>& fitted) const {
   if (hoverWasVisible) {
     hover->SetVisible(false);
   }
-  // What FitAll fits: the shown objects, without the orientation cube.
+  // A construction plane or axis kept at a size on the screen counts only
+  // with the point it is scaled about (mitcad#4768). OCCT's box takes just
+  // that point, but its fit then widens the view until each such object
+  // lies wholly inside (V3d_View::FitMinMax, ConsiderZoomPersistenceObjects,
+  // measured with the camera before the fit and the window's pixels): in
+  // the Docked layout's smaller view, a plane drawn 80 px about the origin
+  // at the frame's edge fitted 15 % wider than the same plane at 100 mm.
+  // Hidden (with their highlights)
+  // until the fit is made, and their points added here instead.
+  std::vector<occ::handle<PrsMgr_Presentation>> screenSized;
+  std::vector<gp_Pnt> screenAnchors;
+  if (!m_screenDatums.isEmpty()) {
+    for (const auto* objects : {&m_datums, &m_highlights}) {
+      for (const occ::handle<AIS_Shape>& object : *objects) {
+        if (object.IsNull() || object->TransformPersistence().IsNull()) {
+          continue;
+        }
+        const auto info = m_pickInfo.find(object.get());
+        if (info == m_pickInfo.end()) {
+          continue;
+        }
+        const std::optional<gp_Pnt> anchor = screenDatumAnchor(info->second.item);
+        if (!anchor) {
+          continue;
+        }
+        bool shown = false;
+        for (const occ::handle<PrsMgr_Presentation>& presentation : object->Presentations()) {
+          if (!presentation.IsNull() && presentation->IsDisplayed()) {
+            presentation->SetVisible(false);
+            screenSized.push_back(presentation);
+            shown = true;
+          }
+        }
+        if (shown) {
+          screenAnchors.push_back(*anchor);
+        }
+      }
+    }
+  }
+  const auto restoreScreenSized = qScopeGuard([&] {
+    for (const occ::handle<PrsMgr_Presentation>& presentation : screenSized) {
+      presentation->SetVisible(true);
+    }
+  });
+  // What FitAll fits: the shown objects, without the orientation cube and
+  // the Layout Grid.
   m_viewStep = "the shown objects' box";
-  const Bnd_Box box = m_view->View()->MinMaxValues();
+  Bnd_Box box = shownObjectsBox(m_view, m_grid);
+  for (const gp_Pnt& anchor : screenAnchors) {
+    box.Add(anchor);
+  }
   if (box.IsVoid()) {
     // Nothing to fit: an empty design, whose origin is hidden. OCCT's fit
     // would keep the camera as it was (the previous design's or the
@@ -10010,7 +10606,7 @@ bool OcctViewer::fitCubeTurn(const occ::handle<Graphic3d_Camera>& end) const {
     box = m_context->BoundingBoxOfSelection(m_view);
   }
   if (box.IsVoid()) {
-    box = m_view->View()->MinMaxValues();
+    box = shownObjectsBox(m_view, m_grid); // as fitCamera (mitcad#4768)
   }
   if (box.IsVoid() || box.IsWhole()) {
     return true; // nothing to fit: the camera stays as turned, as in AIS_ViewCube
@@ -10165,6 +10761,18 @@ void OcctViewer::setCubeLabelHeight(int percent) {
   qDebug().noquote() << QStringLiteral("Orientation cube label height %1 %").arg(percent);
   if (setViewCubeLabelHeight(*m_orientationCube, percent)) {
     m_context->Redisplay(m_orientationCube, false); // the faces' textures anew
+    sceneChanged();
+  }
+}
+
+void OcctViewer::setCubeStyle(CubeStyle style) {
+  if (style == m_cubeStyle) {
+    return;
+  }
+  m_cubeStyle = style;
+  qDebug().noquote() << QStringLiteral("Orientation cube style %1").arg(cubeStyleId(style));
+  if (setViewCubeStyle(*m_orientationCube, style)) {
+    m_context->Redisplay(m_orientationCube, false); // the faces and bevels anew (mitcad#4774)
     sceneChanged();
   }
 }
@@ -11163,17 +11771,21 @@ QString OcctViewer::projectionName() const {
 }
 
 void OcctViewer::keepProjection(Graphic3d_Camera& camera) const {
+  // Each switch keeps the height shown at the target (mitcad#4773): an
+  // orthographic camera's scale is apart from its eye, so the switch goes
+  // through the perspective with the height kept (view/StereoProjection.hpp).
+  // Then the focal length in force (mitcad#1717), the model as large at
+  // the target as before.
   if (m_anaglyph) {
-    camera.SetProjectionType(Graphic3d_Camera::Projection_Stereo);
+    mitcad::setStereoKeepingHeight(camera);
     camera.SetIOD(Graphic3d_Camera::IODType_Relative, m_stereoDepth);
     camera.SetZFocus(Graphic3d_Camera::FocusType_Relative, m_stereoConvergence);
+    mitcad::setFieldOfViewKeepingHeight(camera, m_anaglyphFieldOfView);
   } else if (camera.IsStereo()) {
-    camera.SetProjectionType(m_monoPerspective ? Graphic3d_Camera::Projection_Perspective
-                                               : Graphic3d_Camera::Projection_Orthographic);
+    mitcad::setMonoKeepingHeight(camera, !m_monoPerspective, m_perspectiveFieldOfView);
+  } else {
+    mitcad::setFieldOfViewKeepingHeight(camera, m_perspectiveFieldOfView);
   }
-  // The focal length in force (mitcad#1717), the model as large at the
-  // target as before.
-  mitcad::setFieldOfViewKeepingHeight(camera, m_anaglyph ? m_anaglyphFieldOfView : m_perspectiveFieldOfView);
   // Perspective with Orthographic Faces (mitcad#2473): a mono camera put
   // back (Anaglyph 3D off, a sketch's camera) in the projection it gives.
   followFaces(camera);
@@ -11348,7 +11960,8 @@ void OcctViewer::bindGestures() {
   gestures.Bind(Aspect_VKeyMouse_LeftButton | Aspect_VKeyFlags_SHIFT,
                 AIS_MouseGesture_SelectRectangle);
   gestures.Bind(Aspect_VKeyMouse_LeftButton | kCtrlShift, AIS_MouseGesture_SelectRectangle);
-  // Dragging the orientation cube orbits.
+  // Dragging the orientation cube orbits, past the edge of the screen with
+  // the pointer hidden (hideCubeDragPointer, mitcad#4234).
   gestures.Bind(Aspect_VKeyMouse_LeftButton | kCubeDrag, AIS_MouseGesture_RotateOrbit);
   const auto gesture = [](NavigationAction action) {
     switch (action) {
@@ -11435,6 +12048,11 @@ void OcctViewer::setNavigation(const NavigationSettings& settings) {
     // Middle click accepts (mitcad#4136).
     qDebug().noquote() << QStringLiteral("View middle click accepts: %1")
                               .arg(settings.middleClickAccepts ? QStringLiteral("on") : QStringLiteral("off"));
+  }
+  if (settings.orbitEdgeRoll != m_navigation.orbitEdgeRoll) {
+    // Roll near the edge (mitcad#5006).
+    qDebug().noquote() << QStringLiteral("View roll near the edge: %1")
+                              .arg(settings.orbitEdgeRoll ? QStringLiteral("on") : QStringLiteral("off"));
   }
   if (!settings.animate) {
     finishWheelGlide(); // Smooth view transitions off: the wheel zooms at once (mitcad#3367)
@@ -11560,10 +12178,71 @@ void OcctViewer::handlePanning(const occ::handle<V3d_View>& view) {
 // the camera is the user's orbit (mitcad#2369).
 void OcctViewer::handleOrbitRotation(const occ::handle<V3d_View>& view, const gp_Pnt& point, bool lockZUp) {
   const CameraPose before = cameraPose(*view->Camera());
-  AIS_ViewController::handleOrbitRotation(view, point, lockZUp);
+  if (!edgeRollOrbit(view, lockZUp)) {
+    AIS_ViewController::handleOrbitRotation(view, point, lockZUp);
+  }
   if (cameraMovedFrom(before, *view->Camera())) {
     userNavigated(NavigationAction::Orbit);
   }
+}
+
+// Roll near the edge (mitcad#5006, GitHub mitcad/Mitcad#1650): an orbit
+// drag of the mouse (any scheme's orbit button, MiddlePanF4's F4, the left
+// and the right button, PointerMove's orbit) pressed in the band along the
+// view's edges rolls the view about its line of sight through the view's
+// centre, the way the pointer goes round that centre, for the whole drag
+// (decided as it starts, so also after the cursor wrapped at the screen's
+// edge); the zoom, the projection and the target stay. With Constrained
+// orbit on (Z stays up) it orbits as everywhere else, as rollView does
+// nothing then. The trackpad's scroll orbit and the orientation cube's drag
+// never roll.
+bool OcctViewer::edgeRollOrbit(const occ::handle<V3d_View>& view, bool lockZUp) {
+  const AIS_ViewInputBuffer& input = InputBuffer(AIS_ViewInputBufferType_GL);
+  if (input.OrbitRotation.ToStart) {
+    m_edgeRoll.reset();
+    int width = 0;
+    int height = 0;
+    if (view == m_view && !view->Window().IsNull()) {
+      view->Window()->Size(width, height);
+    }
+    const QPointF press(input.OrbitRotation.PointStart.x(), input.OrbitRotation.PointStart.y());
+    if (m_navigation.orbitEdgeRoll && !m_navigation.constrainedOrbit && !lockZUp && m_edgeRollSource &&
+        OrbitRoll::inBand(QSizeF(width, height), press)) {
+      m_edgeRoll = press;
+      qDebug() << "View orbit rolls: pressed near the edge";
+      // It turns about the view's centre, not the point under the cursor.
+      if (!m_orbitCenter && m_orbitMarkerAt) {
+        showOrbitMarker(std::nullopt);
+      }
+    }
+  }
+  if (!m_edgeRoll) {
+    return false;
+  }
+  if (!input.OrbitRotation.ToRotate) {
+    return true;
+  }
+  // The pointer's own position: OCCT's target is the press moved by the
+  // drag times the orbit speed (refineOrbit).
+  const NCollection_Vec2<double> start = input.OrbitRotation.PointStart;
+  const double speed = std::max(static_cast<double>(OrbitAcceleration()), 1e-6);
+  const NCollection_Vec2<double> to = start + (input.OrbitRotation.PointTo - start) / speed;
+  const QPointF at(to.x(), to.y());
+  int width = 0;
+  int height = 0;
+  view->Window()->Size(width, height);
+  const double degrees = OrbitRoll::sweptDegrees(QPointF(width / 2.0, height / 2.0), *m_edgeRoll, at);
+  m_edgeRoll = at;
+  if (degrees == 0.0 || !std::isfinite(degrees)) {
+    return true;
+  }
+  const occ::handle<Graphic3d_Camera>& camera = view->Camera();
+  // The up vector turns against the content: a clockwise sweep rolls the
+  // view clockwise, as rollView's positive degrees do.
+  camera->SetUp(camera->Up().Rotated(gp_Ax1(gp_Pnt(), camera->Direction()), -qDegreesToRadians(degrees)));
+  camera->OrthogonalizeUp();
+  view->Invalidate();
+  return true;
 }
 
 // The zooms OCCT applies from the input (the wheel, a drag the scheme binds
@@ -12029,7 +12708,8 @@ void OcctViewer::setSectionCaps(const std::vector<SectionCap>& caps, const gp_Ax
     // lie just behind the plane by their polygon offset (which does not
     // move lines), the clipped bodies' faces further back, and the hatch is
     // drawn in the layer of the edges in sight, after the caps' layer.
-    const TopoDS_Shape hatch = caps[i].hatch ? *caps[i].hatch : sectionHatch(caps[i].faces, plane, mirrored);
+    const TopoDS_Shape hatch =
+        caps[i].hatch ? *caps[i].hatch : sectionHatch(caps[i].faces, plane, mirrored, caps[i].hatchSpacing);
     if (!hatch.IsNull()) {
       for (TopExp_Explorer edges(hatch, TopAbs_EDGE); edges.More(); edges.Next()) {
         ++lines;
@@ -12043,12 +12723,14 @@ void OcctViewer::setSectionCaps(const std::vector<SectionCap>& caps, const gp_Ax
       m_sectionHatches.push_back(hatchObject);
     }
     // For UI tests: the hatch's largest distance from the plane (mm), 0
-    // when it lies in it.
-    m_sectionLook.append(QStringLiteral("%1 hatch %2 at %3 deg, %4 lines, %5 mm off the plane")
+    // when it lies in it, and the spacing of its lines (mitcad#5023: the
+    // same in every group; 0 for the group's own caps' size).
+    m_sectionLook.append(QStringLiteral("%1 hatch %2 at %3 deg, %4 lines, %5 mm off the plane, %6 mm apart")
                              .arg(color.name(), hatchColor.name())
                              .arg(mirrored ? 135 : 45)
                              .arg(lines)
-                             .arg(sectionHatchPlaneDistance(hatch, plane), 0, 'f', 6));
+                             .arg(sectionHatchPlaneDistance(hatch, plane), 0, 'f', 6)
+                             .arg(caps[i].hatchSpacing, 0, 'f', 4));
   }
   logSectionCaps();
   sceneChanged();
@@ -12082,6 +12764,9 @@ void OcctViewer::logSectionCaps() {
     break;
   case VisualStyle::Translucent:
     style = "Translucent";
+    break;
+  case VisualStyle::ShadedHiddenEdgesOnHover:
+    style = "Shaded with Hidden Edges on Hover";
     break;
   }
   const QString logged = QStringLiteral("Section caps: %1 colour(s) [%2] in %3, bodies in %4 colours")
@@ -12166,6 +12851,7 @@ void OcctViewer::setPlateView(const TopoDS_Shape& bed, const TopoDS_Shape& bodie
       m_plateBodies->Attributes()->SetAutoTriangulation(false);
     }
     m_plateBodies->SetColor(viewRole(ColorRole::Body, m_backgroundDark));
+    setBodyHighlight(m_plateBodies); // as the bodies' (mitcad#4846)
     m_context->Display(m_plateBodies, AIS_Shaded, -1, false);
   }
   sceneChanged();
@@ -12399,6 +13085,13 @@ std::optional<SelectionItem> OcctViewer::takeRefusedClick() {
   }
   m_clickPickedNothing = false;
   return untestedClickItem();
+}
+
+bool OcctViewer::emptySpaceAt(const QPointF& position) {
+  if (isCovered(position)) {
+    return false;
+  }
+  return !modelPointAt(toDevicePixels(position)).has_value();
 }
 
 std::optional<SelectionItem> OcctViewer::untestedClickItem() {
@@ -12879,6 +13572,7 @@ void OcctViewer::noteGlReset(const QString& reason, QOpenGLContext* lost) {
   m_glReset.reason = reason;
   m_glReset.lost = lost;
   m_glReset.released = false;
+  m_glReset.otherViewGone = false; // checkAfterOtherViewGone sets it after this
   qInfo().noquote() << QStringLiteral("3D view: graphics reset detected (%1); rebuilding the view").arg(reason);
   // A view that gets no working context in time says so once, as a failed
   // attach does; it goes on trying.
@@ -12952,9 +13646,11 @@ void OcctViewer::rebuildAfterGlReset() {
 
 void OcctViewer::finishGlReset() {
   qInfo().noquote() << QStringLiteral("Graphics reset detected: %1; view rebuilt").arg(m_glReset.reason);
+  const bool otherViewGone = m_glReset.otherViewGone;
   m_glReset = GlReset();
   ++m_glResetGeneration;
-  emit glRecovered(tr("The graphics driver restarted; MitCad redrew its window."));
+  emit glRecovered(otherViewGone ? tr("Closing another design left this 3D view unable to draw; MitCad drew it again.")
+                                 : tr("The graphics driver restarted; MitCad redrew its window."));
   // Qt composes the whole window through OpenGL: every widget drawn again.
   if (QWidget* top = window()) {
     top->update();
@@ -12981,6 +13677,12 @@ void OcctViewer::watchGlContext() {
 void OcctViewer::glContextAboutToGo(QOpenGLContext* glContext) {
   if (!m_glAttached || m_view.IsNull() || m_view->Window().IsNull()) {
     return;
+  }
+  // Qt destroys a working context of this view (a move to another
+  // window): the other views are checked at their next frame as after a
+  // close (mitcad#5171).
+  if (glContext->isValid()) {
+    tellOtherViewsGone();
   }
 #ifdef MITCAD_OCCT_EGL
   // OCCT draws in the view's own EGL context (mitcad#2292), which Qt's
@@ -13009,6 +13711,113 @@ void OcctViewer::glContextAboutToGo(QOpenGLContext* glContext) {
                           .arg(m_glReset.reason));
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Another view let go of its context (mitcad#5171)
+
+#ifndef GL_VERTEX_ARRAY_BINDING
+#define GL_VERTEX_ARRAY_BINDING 0x85B5
+#endif
+
+void OcctViewer::tellOtherViewsGone() {
+  // Not while the application ends: every view goes then.
+  if (QCoreApplication::closingDown()) {
+    return;
+  }
+  // A copy: a view told may not go meanwhile, but the list is not this
+  // function's to hold while others run.
+  const std::vector<OcctViewer*> others = liveViews();
+  for (OcctViewer* other : others) {
+    if (other != this) {
+      other->noteOtherViewGone(m_viewNumber);
+    }
+  }
+}
+
+void OcctViewer::noteOtherViewGone(int gone) {
+  if (!m_glAttached || m_view.IsNull() || m_view->Window().IsNull()) {
+    return; // never drawn: its first frame attaches anew
+  }
+  m_otherViewGone = gone;
+  // Drawn in full at its next frame, not from OCCT's kept frame, and its
+  // window composed anew (every widget of it drawn again, as after a
+  // graphics reset). A hidden view (another design's tab) is drawn and
+  // checked once it is shown.
+  m_view->Invalidate();
+  if (m_documentVisible) {
+    requestFrame();
+    if (QWidget* top = window()) {
+      top->update();
+    }
+  }
+}
+
+void OcctViewer::checkAfterOtherViewGone() {
+  const int gone = std::exchange(m_otherViewGone, 0);
+  if (m_view.IsNull() || m_view->Window().IsNull()) {
+    return;
+  }
+  const occ::handle<OpenGl_Context> gl = glContextOf(m_view);
+  if (gl.IsNull() || !gl->IsValid() || gl->core11fwd == nullptr) {
+    return;
+  }
+  ViewGlState state;
+  // The context OCCT drew in: Qt's own EGL one of this view, or the view's
+  // own where Qt runs on GLX (mitcad#2292), which Qt does not count.
+#ifdef MITCAD_OCCT_EGL
+  state.contextCurrent =
+      static_cast<const void*>(eglGetCurrentContext()) == static_cast<const void*>(gl->RenderingContext());
+  if (m_viewEgl == nullptr || m_viewEgl->context == nullptr) {
+    state.contextCurrent = state.contextCurrent && QOpenGLContext::currentContext() == context();
+  }
+#else
+  state.contextCurrent = QOpenGLContext::currentContext() == context();
+#endif
+  // Read only in the view's own context: in another one the names mean
+  // that context's objects.
+  if (state.contextCurrent) {
+    GLint framebuffer = 0;
+    gl->core11fwd->glGetIntegerv(GL_FRAMEBUFFER_BINDING, &framebuffer);
+    state.framebuffer = static_cast<unsigned int>(framebuffer);
+    if (gl->arbFBO != nullptr) {
+      state.framebufferStatus = gl->arbFBO->glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    }
+    // OCCT makes and binds a vertex array of its own in a core profile
+    // (OpenGl_Context::BindDefaultVao at every frame).
+    state.coreProfile = gl->core11ffp == nullptr && gl->core32 != nullptr;
+    if (state.coreProfile) {
+      GLint vertexArray = 0;
+      gl->core11fwd->glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vertexArray);
+      state.vertexArray = static_cast<unsigned int>(vertexArray);
+      state.vertexArrayValid =
+          vertexArray != 0 && gl->core32->glIsVertexArray(static_cast<GLuint>(vertexArray)) == GL_TRUE;
+    }
+    // A lost context answers GL_CONTEXT_LOST at every call: a few at most.
+    for (int i = 0; i < 8; ++i) {
+      const GLenum error = gl->core11fwd->glGetError();
+      if (error == GL_NO_ERROR) {
+        break;
+      }
+      state.errors.push_back(error);
+    }
+  }
+  qInfo().noquote() << viewGlStateLine(m_viewNumber, gone, state);
+  QString broken = viewGlBroken(state);
+  // Tests only: the state counted as broken, the context left working.
+  if (broken.isEmpty() && !qEnvironmentVariableIsEmpty("MITCAD_TEST_GL_OTHER_VIEW_GONE")) {
+    broken = QStringLiteral("simulated by MITCAD_TEST_GL_OTHER_VIEW_GONE");
+  }
+  if (broken.isEmpty() || !m_glReset.reason.isEmpty()) {
+    return;
+  }
+  // OCCT's resources let go and the view attached again at its next frame,
+  // through the graphics reset's path (rebuildAfterGlReset).
+  noteGlReset(QStringLiteral("3D view %1 let go of its OpenGL context, and this view's state was left broken: %2")
+                  .arg(gone)
+                  .arg(broken),
+              nullptr);
+  m_glReset.otherViewGone = true;
 }
 
 void OcctViewer::watchGlTestScreen() {
@@ -13110,10 +13919,20 @@ void OcctViewer::applyViewportSamples(const QString& vendor, const QString& rend
 #else
   constexpr bool windows = false;
 #endif
+  if (driverKnown) {
+    // Kept for a later change of Preferences' Anti-aliasing (mitcad#5002).
+    m_glVendor = vendor;
+    m_glRenderer = renderer;
+    m_glDriverKnown = true;
+  }
   const QString aa = qEnvironmentVariable("MITCAD_VIEWPORT_AA");
-  const ViewportSamples chosen = viewportSamples(aa, vendor, renderer, windows && driverKnown);
+  const ViewportSamples chosen =
+      viewportSamples(aa, vendor, renderer, windows && driverKnown, m_antialiasing, driverKnown ? m_maxSamples : 0);
   Graphic3d_RenderingParams& params = m_view->ChangeRenderingParams();
-  params.NbMsaaSamples = chosen.samples;
+  // During a live window resize the resize's samples (mitcad#2967); its
+  // end puts the configured ones back.
+  params.NbMsaaSamples =
+      m_liveResize.live() ? liveResizeSamples(chosen.samples, liveResizeWithoutSamples()) : chosen.samples;
   // OCCT 8's flag affects its ray tracer, not this raster viewport.
   params.IsAntialiasingEnabled = chosen.rayAntialiasing;
   // The samples outside a live window resize (mitcad#2967, endLiveResize).
@@ -13121,16 +13940,35 @@ void OcctViewer::applyViewportSamples(const QString& vendor, const QString& rend
   if (!driverKnown) {
     return; // told with the driver, at the first attach
   }
-  // Once a session: every view has the same driver.
-  static bool told = false;
-  if (told) {
-    return;
-  }
-  told = true;
-  if (!chosen.knownValue) {
+  // Every view has the same driver: a line once a session, and again when
+  // Preferences' Anti-aliasing changes it (once for all windows).
+  static bool warned = false;
+  if (!chosen.knownValue && !warned) {
+    warned = true;
     qWarning().noquote() << QStringLiteral("Unknown MITCAD_VIEWPORT_AA; keeping the default: %1").arg(aa);
   }
+  static QString told;
+  if (chosen.line == told) {
+    return;
+  }
+  told = chosen.line;
   qInfo().noquote() << chosen.line;
+}
+
+void OcctViewer::setViewportAntialiasing(ViewportAntialiasing choice) {
+  if (choice == m_antialiasing) {
+    return;
+  }
+  m_antialiasing = choice;
+  const int before = m_configuredSamples;
+  // Before the first attach the choice waits for the driver (attachGl).
+  applyViewportSamples(m_glVendor, m_glRenderer, m_glDriverKnown);
+  if (m_glDriverKnown && m_configuredSamples != before) {
+    // Drawn again with the new samples, as after a live resize
+    // (endLiveResize): OCCT makes its framebuffers anew at the next frame.
+    m_view->Invalidate();
+    requestFrame();
+  }
 }
 
 QString OcctViewer::attachGl() {
@@ -13258,6 +14096,19 @@ QString OcctViewer::attachGl() {
     };
 #endif
     const char* renderer = glString(GL_RENDERER);
+    // The most samples the driver allows: Preferences' Anti-aliasing is
+    // kept within it (mitcad#5002) and offers 8x only up to it.
+    GLint maxSamples = 0;
+#ifdef MITCAD_OCCT_EGL
+    if (ownContext) {
+      attached->core11fwd->glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
+    } else {
+      context()->functions()->glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
+    }
+#else
+    context()->functions()->glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
+#endif
+    m_maxSamples = std::max(0, int(maxSamples));
     // The view's samples for this driver (mitcad#2874: none on Windows with
     // Intel's), before its first frame: OCCT makes its framebuffers only as
     // it draws, so none was made with the samples of before.
@@ -13268,16 +14119,6 @@ QString OcctViewer::attachGl() {
     const char* version = glString(GL_VERSION);
     m_glVersion = QString::fromLatin1(version != nullptr ? version : "");
     if (timingLogged()) {
-      GLint maxSamples = 0;
-#ifdef MITCAD_OCCT_EGL
-      if (ownContext) {
-        attached->core11fwd->glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
-      } else {
-        context()->functions()->glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
-      }
-#else
-      context()->functions()->glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
-#endif
       const QScreen* display = screen();
       qDebug().noquote() << QStringLiteral("Viewport timing environment: renderer=%1; GL=%2; "
                                           "scale=%3; logical=%4x%5; backing=%6x%7; refresh=%8 Hz; "
@@ -14082,6 +14923,11 @@ void OcctViewer::paintView() {
     // A click on the cube turns the view here (mitcad#773).
     qWarning() << "OCCT view event failed:" << failure.what();
   }
+  // The first frame after another view let go of its context
+  // (mitcad#5171): what it left read, with OCCT's context still current.
+  if (m_otherViewGone != 0) {
+    checkAfterOtherViewGone();
+  }
   if (m_wheelGlide.active() && !m_wheelGlideCamera.IsNull()) {
     // The camera as this frame left it, the wheel's glide step included: a
     // camera moved otherwise before the next frame ends the glide
@@ -14108,6 +14954,9 @@ void OcctViewer::paintView() {
     // Move/Copy's point a click takes marked (mitcad#3544).
     updatePointHoverCue();
   }
+  // Shaded with Hidden Edges on Hover's body under the pointer (mitcad#5160):
+  // also when a navigation starts or ends over the same owner.
+  updateHoverReveal();
   // The point under the mouse on it (mitcad#417), once per move of the
   // mouse over the view: a frame drawn for anything else (a preview) after
   // the mouse left keeps the last detection, which is no hover any more.
@@ -14339,6 +15188,7 @@ Aspect_VKeyFlags OcctViewer::viewFlags(Qt::KeyboardModifiers modifiers) const {
 
 void OcctViewer::setSketchInput(bool enabled, const QString& toolIcon, bool construction) {
   m_sketchInput = enabled;
+  m_sketchHintKeyNavigation = false; // a 2D sketch tool sets it after (mitcad#4771)
   m_sketchToolIcon = enabled ? toolIcon : QString();
   m_sketchSnapping = false;
   m_sketchConstruction = enabled && construction;
@@ -14365,6 +15215,7 @@ void OcctViewer::setSketchEditing(bool editing) {
   }
   m_sketchEditing = editing;
   updateCursor(true);
+  updateHoverReveal(); // none while a sketch is edited (mitcad#5160)
 }
 
 void OcctViewer::setDragCursor(bool shown) {
@@ -14522,6 +15373,9 @@ void OcctViewer::logViewCursor() const {
 
 void OcctViewer::cancelPointerInteraction() {
   disarmPickList(); // a press cut off opens no pick list (mitcad#1703)
+#ifdef Q_OS_MACOS
+  resetMacTrackpadTouch();
+#endif
   endScrollDrag();
   endPointerMove();
   endCubeNavigate(true); // a drag of the cube's Pan or Zoom (mitcad#3794)
@@ -14594,6 +15448,10 @@ void OcctViewer::deactivated(const QWidget* active) {
     qDebug().noquote() << QStringLiteral("View interaction cancelled: the window was deactivated");
     cancelPointerInteraction();
   }
+#ifdef Q_OS_MACOS
+  // The next window owns the raw contacts, even if they had not started a drag.
+  resetMacTrackpadTouch();
+#endif
 }
 
 void OcctViewer::buttonsReleased() {
@@ -14616,9 +15474,28 @@ bool OcctViewer::event(QEvent* event) {
     return QWidget::event(event);
   }
   if (event->type() == QEvent::NativeGesture) {
+#ifdef Q_OS_MACOS
+    // The raw slide already owns this gesture. Two-finger native events
+    // resume their normal path on the next change of contacts.
+    if (m_macThreeFingerTracker.sliding() && m_threeFingerSlide) {
+      event->accept();
+      return true;
+    }
+#endif
     nativeGesture(static_cast<QNativeGestureEvent*>(event));
     return true;
   }
+#ifdef Q_OS_MACOS
+  if ((event->type() == QEvent::TouchBegin || event->type() == QEvent::TouchUpdate ||
+       event->type() == QEvent::TouchEnd || event->type() == QEvent::TouchCancel) &&
+      macTrackpadTouch(static_cast<QTouchEvent*>(event))) {
+    return true;
+  }
+  if (event->type() == QEvent::Hide || event->type() == QEvent::Leave) {
+    // Qt disables touch delivery on leaving the widget.
+    resetMacTrackpadTouch();
+  }
+#endif
   if (event->type() == QEvent::Hide) {
     // Another workspace or a drawing in front of the view (mitcad#3249).
     stopTurntable(QStringLiteral("the view was hidden"));
@@ -14691,6 +15568,14 @@ bool OcctViewer::event(QEvent* event) {
   if (event->type() == QEvent::Leave) {
     endPointerMove(); // out of the view (mitcad#2784)
     emit pointerLeft(); // mitcad#1196
+    // The revealed body ends with the pointer out of the view (mitcad#5160),
+    // also when the last move in it is still to be detected (a quick move
+    // out), until the pointer moves in the view again. The UI tests' posted
+    // moves send a Leave only when the pointer goes to another widget
+    // (TestDriver::sendMouse, the leave-widget step).
+    // (An Enter is not enough: the hover still names what the pointer left.)
+    m_pointerOutside = true;
+    updateHoverReveal();
   }
   if (event->type() == QEvent::Leave && m_hoveredPoint) {
     // Out of the view (to a panel): the point is under the mouse no more.
@@ -14782,6 +15667,8 @@ void OcctViewer::mousePressEvent(QMouseEvent* event) {
   disarmPickList(); // another button too: a held left press lists nothing
   if (event->buttons() == event->button()) {
     resetOrbitWrap(); // the first button: a new drag
+    // An orbit it starts may roll near the edge, not the cube's (mitcad#5006).
+    m_edgeRollSource = !(event->button() == Qt::LeftButton && isOnOrientationCube(event->position()));
   }
   // The keys of the first button's press decide the whole press, also for
   // a button pressed while it is held (mitcad#1571): OCCT looks up the
@@ -14852,6 +15739,9 @@ void OcctViewer::mousePressEvent(QMouseEvent* event) {
       return;
     }
     m_pressPosition = event->position();
+    // Where a cube drag puts the pointer back at the release (mitcad#4234).
+    m_cubeDragPress = event->globalPosition().toPoint();
+    m_cubeDragScreen = QGuiApplication::screenAt(m_cubeDragPress);
     m_pressModifiers = keys;
     // (QWidget's mouseDoubleClickEvent passes the second press here.)
     m_pressDoubleClick = event->type() == QEvent::MouseButtonDblClick;
@@ -14943,6 +15833,7 @@ void OcctViewer::startLeftRightChord(const QMouseEvent* event) {
   }
   cancelPointerInteraction();
   m_leftRight.begin();
+  m_edgeRollSource = true; // its orbit may roll near the edge (mitcad#5006)
   m_pointerModifiers = event->modifiers();
   m_buttonKeys = Qt::KeyboardModifiers(Qt::NoModifier);
   m_navigationState.setButtons(true);
@@ -15394,6 +16285,11 @@ void OcctViewer::mouseReleaseEvent(QMouseEvent* event) {
   // Where the view has the release: after an orbit past the edge of the
   // screen, as far from the press as the whole drag went.
   const QPointF released = orbitPosition(event);
+  // A cube drag's hidden pointer comes back where the press was on the cube
+  // (mitcad#4234); the view still has the release where the drag went.
+  if (event->button() == Qt::LeftButton && m_cubeDragHidden) {
+    showCubeDragPointer(true);
+  }
   // The release belongs to the press: its keys, not the ones held now
   // (mitcad#1571); the live keys count again once every button is up.
   const Qt::KeyboardModifiers keys = pressKeys(event->modifiers());
@@ -15612,6 +16508,7 @@ void OcctViewer::mouseReleaseEvent(QMouseEvent* event) {
 void OcctViewer::mouseMoveEvent(QMouseEvent* event) {
   QOpenGLWidget::mouseMoveEvent(event);
   m_pointerModifiers = event->modifiers();
+  m_pointerOutside = false; // in the view again (mitcad#5160)
   // The pick list (mitcad#1703): a press that moves is a drag, not a hold;
   // the moves of the press that opened the list are the list's.
   if (m_pickListHeld) {
@@ -15748,6 +16645,7 @@ void OcctViewer::mouseMoveEvent(QMouseEvent* event) {
     requestFrame();
   }
   wrapOrbitCursor(event);
+  hideCubeDragPointer(event, at);
 }
 
 // At the edge of the screen the cursor would stop and the orbit with it: the
@@ -15799,21 +16697,85 @@ void OcctViewer::wrapOrbitCursor(const QMouseEvent* event) {
 }
 
 void OcctViewer::resetOrbitWrap() {
+  showCubeDragPointer(false); // a drag cut off: shown where it is
   m_orbitWrap.reset();
   m_orbitScreen = nullptr;
 }
 
+// A drag that began on the orientation cube hides the pointer (mitcad#4234,
+// GitHub mitcad/Mitcad#1434): the cube turns as a hand turning it would, the
+// orbit goes on past the edges of the screen unseen (the jumps of
+// wrapOrbitCursor), and the release puts the pointer back where the press
+// was on the cube, so a small turn one way and back does not leave it at
+// the other edge of the screen. Hidden once the drag goes further than a
+// click. Not where the system does not move the cursor (Wayland: the
+// pointer stays visible and the orbit stops at the edge), and shown again
+// when the system refuses a jump or puts one back (XWayland, an absolute
+// pointer), where it stays then. Not for F4 + left drag, the other orbit
+// bindings, touch or pens: they keep the visible pointer.
+void OcctViewer::hideCubeDragPointer(const QMouseEvent* event, const QPointF& at) {
+  if (m_cubeDragHidden) {
+    if (m_orbitWrap.stopped()) {
+      qDebug().noquote() << QStringLiteral("Orbit pointer shown: the system does not move it");
+      showCubeDragPointer(false);
+    }
+    return;
+  }
+  if (!m_cubePress || m_f4Press || myMouseActiveGesture != AIS_MouseGesture_RotateOrbit ||
+      event->source() != Qt::MouseEventNotSynthesized || !(event->buttons() & Qt::LeftButton) ||
+      m_orbitWrap.stopped() || QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
+    return;
+  }
+  const QPointF moved = at - m_pressPosition;
+  if (std::hypot(moved.x(), moved.y()) <= kDragPixels) {
+    return;
+  }
+  QGuiApplication::setOverrideCursor(QCursor(Qt::BlankCursor));
+  m_cubeDragHidden = true;
+  qDebug().noquote() << QStringLiteral("Orbit pointer hidden: a drag on the orientation cube");
+}
+
+// The pointer a cube drag hid shown again: at the release put back where the
+// press was on the cube (`putBack`), otherwise where it is.
+void OcctViewer::showCubeDragPointer(bool putBack) {
+  if (!m_cubeDragHidden) {
+    return;
+  }
+  m_cubeDragHidden = false;
+  if (putBack) {
+    if (m_cubeDragScreen) {
+      QCursor::setPos(m_cubeDragScreen, m_cubeDragPress);
+    } else {
+      QCursor::setPos(m_cubeDragPress);
+    }
+    qDebug().noquote() << QStringLiteral("Orbit pointer back on the orientation cube at %1,%2")
+                              .arg(m_cubeDragPress.x())
+                              .arg(m_cubeDragPress.y());
+  }
+  QGuiApplication::restoreOverrideCursor();
+  updateCubeMoveCursor(); // a hand it held back meanwhile
+}
+
 // The position the view gets for a mouse event during an orbit past the edge
 // of the screen (view/OrbitWrap.hpp): the event's timestamp tells moves
-// queued before a jump from later ones, a later one from the old edge is the
-// cursor put back (GitHub mitcad/Mitcad#546, mitcad#2205). A jump put back is
-// undone and logged with the move and where the cursor is then, which tells a
-// move that only waited in the queue (the cursor on the far side) from the
-// system putting the cursor back.
+// queued before a jump from later ones; a later one from the old edge is the
+// cursor put back (GitHub mitcad/Mitcad#546) only when the cursor itself is
+// back at that edge. While a jump is to arrive the cursor is asked before
+// the wrap decides (mitcad#4234, GitHub mitcad/Mitcad#1434): on Windows a
+// move made before the jump may arrive after it with a later stamp, while
+// the cursor already is on the far side; it only waited in the queue. Not
+// asked on other moves, so an orbit makes no call to the system on every
+// move. A jump put back is undone and logged with the move and where the
+// cursor is.
 QPointF OcctViewer::orbitPosition(const QMouseEvent* event) {
-  const QPointF at = m_orbitWrap.position(event->position(), event->globalPosition(), event->timestamp());
+  std::optional<QPointF> asked;
+  if (m_orbitWrap.pending()) {
+    asked = QPointF(m_orbitScreen ? QCursor::pos(m_orbitScreen) : QCursor::pos());
+  }
+  const QPointF at = m_orbitWrap.position(event->position(), event->globalPosition(), event->timestamp(), asked);
   if (m_orbitWrap.takeUndone()) {
-    const QPoint cursor = m_orbitScreen ? QCursor::pos(m_orbitScreen) : QCursor::pos();
+    const QPoint cursor =
+        asked ? asked->toPoint() : (m_orbitScreen ? QCursor::pos(m_orbitScreen) : QCursor::pos());
     const QPoint move = event->globalPosition().toPoint();
     qDebug().noquote() << QStringLiteral("Orbit cursor jump not taken: the system put the cursor back at the edge "
                                          "(move at %1,%2, cursor at %3,%4)")
@@ -15826,6 +16788,14 @@ QPointF OcctViewer::orbitPosition(const QMouseEvent* event) {
 }
 
 void OcctViewer::wheelEvent(QWheelEvent* event) {
+#ifdef Q_OS_MACOS
+  // Do not feed translated scroll steps from this trackpad motion into a
+  // second drag. An ordinary mouse wheel stays independent.
+  if (m_macThreeFingerTracker.sliding() && m_threeFingerSlide && isTrackpadScroll(event)) {
+    event->accept();
+    return;
+  }
+#endif
   // That the wheel reached the view, not a card over it (mitcad#2414: the
   // wheel between the Browser's rows scrolls them), once per burst of
   // events.
@@ -15858,34 +16828,49 @@ void OcctViewer::wheelEvent(QWheelEvent* event) {
   // A scroll ends a pointer move gesture (mitcad#2784): it is its own
   // drag, or a zoom about where the pointer is.
   endPointerMove();
-  if (navigationScrollFollowsTable(m_navigation.scheme) && isTrackpadScroll(event)) {
-    trackpadScroll(event);
-    return;
-  }
+  // Where the scroll goes (view/Navigation.hpp, navigationScrollRoute,
+  // mitcad#4327): a trackpad's scroll in the schemes whose scroll follows
+  // the table does what its row says, also on Windows, where a precision
+  // touchpad's two-finger scroll comes as wheel messages a mouse wheel could
+  // send and only two fingers on the pad tell it apart, with any keys.
   // The default mapping on Windows and Linux (mitcad#3794, GitHub
   // mitcad/Mitcad#1312): a two-finger scroll without keys that is surely a
   // touchpad's pans as in the Trackpad schemes (its table's row says Pan);
   // with keys, from a mouse wheel, or not to be told from a wheel's, it
-  // zooms below as before. A key pressed during the pan ends its drag.
-  if (navigationPansRecognizedTouchpad(m_navigation.scheme)) {
-    const auto anyKey = Qt::ShiftModifier | Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier;
-    if ((event->modifiers() & anyKey) == Qt::NoModifier) {
-      const TouchpadScrollEvidence evidence = touchpadScrollEvidence(event);
-      if (recognizedTouchpadScroll(evidence)) {
-        if (m_scrollMode == ScrollMode::None && event->phase() != Qt::ScrollEnd) {
-          qDebug().noquote() << QStringLiteral("Default mapping: a two-finger scroll pans (%1)")
-                                    .arg(QLatin1String(touchpadScrollEvidenceName(evidence)));
-        }
-        trackpadScroll(event);
-        return;
-      }
+  // zooms below as before. A key pressed during the pan ends its drag. The
+  // evidence is asked once per event: the touchpad's watch counts the
+  // answers.
+  const bool trackpad = isTrackpadScroll(event);
+  const auto anyKeys = Qt::ShiftModifier | Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier;
+  const bool anyKey = (event->modifiers() & anyKeys) != Qt::NoModifier;
+  const TouchpadScrollEvidence evidence = navigationScrollNeedsEvidence(m_navigation.scheme, trackpad, anyKey)
+                                              ? touchpadScrollEvidence(event)
+                                              : TouchpadScrollEvidence{};
+  const ScrollRoute route = navigationScrollRoute(m_navigation.scheme, trackpad, anyKey, evidence);
+  if (route == ScrollRoute::Table) {
+    if (!trackpad && m_scrollMode == ScrollMode::None && event->phase() != Qt::ScrollEnd) {
+      // The wheel delta tells whether the system turned the scroll
+      // sideways under a key.
+      qDebug().noquote() << QStringLiteral("Two-finger scroll follows the bindings table (%1, delta %2, %3)")
+                                .arg(QLatin1String(touchpadScrollEvidenceName(evidence)))
+                                .arg(event->angleDelta().x())
+                                .arg(event->angleDelta().y());
     }
-    if (m_scrollMode != ScrollMode::None) {
-      endScrollDrag();
+    trackpadScroll(event);
+    return;
+  }
+  if (route == ScrollRoute::DefaultPan) {
+    if (m_scrollMode == ScrollMode::None && event->phase() != Qt::ScrollEnd) {
+      qDebug().noquote() << QStringLiteral("Default mapping: a two-finger scroll pans (%1)")
+                                .arg(QLatin1String(touchpadScrollEvidenceName(evidence)));
     }
+    trackpadScroll(event);
+    return;
+  }
+  if (navigationPansRecognizedTouchpad(m_navigation.scheme) && m_scrollMode != ScrollMode::None) {
+    endScrollDrag();
   }
   double steps = event->angleDelta().y() / 8.0;
-  const bool trackpad = isTrackpadScroll(event);
   if (trackpad) {
     steps *= m_navigation.trackpadSpeed;
   }
@@ -16039,6 +17024,7 @@ void OcctViewer::scrollStep(ScrollMode mode, const QPointF& position, const QPoi
     m_scrollGlideClock.start();
     m_scrollSteps = 0;
     m_pointerInputPending = true;
+    m_edgeRollSource = false; // a trackpad orbit never rolls (mitcad#5006)
     UpdateMouseButtons(devicePixel(m_scrollPoint), Aspect_VKeyMouse_LeftButton, flags, false);
   }
   const double step = std::hypot(delta.x(), delta.y()) / m_navigation.trackpadSpeed;
@@ -16139,7 +17125,7 @@ bool OcctViewer::pointerMoveNavigation(const QMouseEvent* event) {
   if (!m_pointerMove) {
     // Not while something else holds the view's buttons: a lost release is
     // cleared by the hover's guards first (mouseMoveEvent).
-    if (!pointerMoveAllowed(event->position()) || PressedMouseButtons() != Aspect_VKeyMouse_NONE ||
+    if (!pointerMoveAllowed(event->position(), keys) || PressedMouseButtons() != Aspect_VKeyMouse_NONE ||
         m_navigationState.buttons() || m_dragItem || m_cubePress || m_scrollDragging) {
       return false;
     }
@@ -16150,6 +17136,7 @@ bool OcctViewer::pointerMoveNavigation(const QMouseEvent* event) {
       MenuBarReveal::instance().altUsedByGesture();
     }
     resetOrbitWrap();
+    m_edgeRollSource = true; // its orbit may roll near the edge (mitcad#5006)
     m_navigationState.setPointerMove(true);
     updateNavigation();
     m_pointerInputPending = true;
@@ -16170,9 +17157,26 @@ bool OcctViewer::pointerMoveNavigation(const QMouseEvent* event) {
   return true;
 }
 
-bool OcctViewer::pointerMoveAllowed(const QPointF& position) const {
-  if (m_view.IsNull() || m_view->Window().IsNull() || m_sketchInput || isCovered(position)) {
+bool OcctViewer::pointerMoveAllowed(const QPointF& position, Qt::KeyboardModifiers keys) const {
+  if (m_view.IsNull() || m_view->Window().IsNull() || isCovered(position)) {
     return false;
+  }
+  // A sketch tool takes Shift and Alt (mitcad#2784, GitHub
+  // mitcad/Mitcad#737). A 2D sketch tool whose alignment hints pause with
+  // one key only (Pause alignment hints with, mitcad#4771, GitHub
+  // mitcad/Mitcad#1539) leaves the gestures without that key to the view;
+  // its pending point and preview stay and go on after the gesture.
+  if (m_sketchInput) {
+    if (!m_sketchHintKeyNavigation) {
+      return false;
+    }
+    // Read as the gesture would start: a change in Preferences applies at once.
+    const Qt::KeyboardModifiers pauseKeys = sketch::hintPauseKeys(sketch::hintPauseKey());
+    const bool oneKey = pauseKeys == Qt::KeyboardModifiers(Qt::AltModifier) ||
+                        pauseKeys == Qt::KeyboardModifiers(Qt::ShiftModifier);
+    if (!oneKey || (keys & pauseKeys) != Qt::NoModifier) {
+      return false;
+    }
   }
   // The window the view is in is the active one (or a floating panel's of
   // it, as deactivated() counts it), and the keys are not typing.
@@ -16181,7 +17185,11 @@ bool OcctViewer::pointerMoveAllowed(const QPointF& position) const {
   if (active == nullptr || (active != host && GlassCard::keyboardHost(active) != host)) {
     return false;
   }
-  return !PreviewHold::editsText(QApplication::focusWidget());
+  // A 2D sketch tool's value fields float over the view and take the
+  // keyboard after its first point (the Line tool's length and angle): the
+  // pointer moves of the key left free still navigate (mitcad#4771).
+  const QWidget* focus = QApplication::focusWidget();
+  return !PreviewHold::editsText(focus) || (m_sketchInput && focus != nullptr && isAncestorOf(focus));
 }
 
 void OcctViewer::endPointerMove() {
@@ -16452,6 +17460,68 @@ void OcctViewer::nativeGesture(QNativeGestureEvent* event) {
     break;
   }
 }
+
+#ifdef Q_OS_MACOS
+void OcctViewer::finishMacThreeFingerSlide() {
+  if (m_threeFingerSlide) {
+    m_threeFingerSlide = false;
+    endScrollDrag();
+  }
+  // Raw contacts have no momentum. A two-finger scroll after this slide
+  // can begin right away without being mistaken for the orbit's momentum.
+  m_scrollOrbitEnded.invalidate();
+}
+
+void OcctViewer::resetMacTrackpadTouch() {
+  if (m_macThreeFingerTracker.sliding()) {
+    finishMacThreeFingerSlide();
+  }
+  m_macThreeFingerTracker.reset();
+  m_macTrackpadDevice = nullptr;
+}
+
+// Qt's Cocoa plugin projects the trackpad positions into screen coordinates:
+// their differences are still distances in NSTouch.deviceSize's 72-dpi
+// points. Reuse the same contact tracker and gain as the precision touchpad.
+bool OcctViewer::macTrackpadTouch(QTouchEvent* event) {
+  const QPointingDevice* device = event->pointingDevice();
+  if (!device || device->type() != QInputDevice::DeviceType::TouchPad) {
+    return false;
+  }
+  event->accept();
+  if (!m_macTrackpadDevice && event->type() == QEvent::TouchBegin && !event->points().isEmpty()) {
+    m_macTrackpadDevice = device;
+    m_macTrackpadStartAt = mapFromGlobal(event->points().front().globalPosition());
+  }
+  if (device != m_macTrackpadDevice) {
+    return true;
+  }
+  if (event->type() == QEvent::TouchCancel || event->type() == QEvent::TouchEnd) {
+    resetMacTrackpadTouch();
+    return true;
+  }
+  if (navigationAction(m_navigation, NavigationInput::ThreeFingerScroll, Qt::NoModifier) ==
+      NavigationAction::None) {
+    return true;
+  }
+
+  constexpr double millimetersPerPoint = 25.4 / 72.0;
+  std::vector<TouchpadContact> contacts;
+  contacts.reserve(static_cast<std::size_t>(event->points().size()));
+  for (const auto& point : event->points()) {
+    contacts.push_back({point.id(), point.state() != QEventPoint::State::Released,
+                        point.globalPosition().x() * millimetersPerPoint,
+                        point.globalPosition().y() * millimetersPerPoint});
+  }
+  const ThreeFingerStep step = m_macThreeFingerTracker.frame(contacts);
+  if (step.kind == ThreeFingerStep::Kind::End) {
+    finishMacThreeFingerSlide();
+  } else if (step.kind != ThreeFingerStep::Kind::None) {
+    threeFingerSlide(m_macTrackpadStartAt, QPointF(step.dx, step.dy), event->timestamp());
+  }
+  return true;
+}
+#endif
 
 // The three-finger slide (mitcad#3398, GitHub mitcad/Mitcad#1084): what the
 // navigation's Three-finger scroll row says, whatever keys are held (the

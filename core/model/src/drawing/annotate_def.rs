@@ -348,6 +348,8 @@ impl Drawn {
             Self::Centerline { .. } | Self::AxisCenterline { .. } => {
                 matches!(point, PickPoint::Start | PickPoint::End)
             }
+            // A line drawn in the view by either end (mitcad#5003).
+            Self::ViewLine { .. } => matches!(point, PickPoint::Start | PickPoint::End),
             _ => false,
         }
     }
@@ -355,9 +357,24 @@ impl Drawn {
 
 /// Whether a pick is the outer end of a center mark's line or an end of a
 /// centreline the view draws (mitcad#4289, [`Drawn::takes_end`]): a point
-/// a linear or an ordinate dimension measures from.
+/// a linear or an ordinate dimension measures from. An end of a line drawn
+/// in the view is not (mitcad#5003, [`is_view_line_end`]).
 pub fn is_center_end(pick: &ViewPick) -> bool {
-    matches!((pick.drawn, pick.point), (Some(drawn), Some(point)) if drawn.takes_end(point))
+    !matches!(pick.drawn, Some(Drawn::ViewLine { .. }))
+        && matches!((pick.drawn, pick.point), (Some(drawn), Some(point)) if drawn.takes_end(point))
+}
+
+/// Whether a pick is an end of a line drawn in its view (mitcad#5003,
+/// [`Drawn::ViewLine`] with `point` `start` or `end`): a point a linear or
+/// an ordinate dimension measures from.
+pub fn is_view_line_end(pick: &ViewPick) -> bool {
+    matches!(
+        (pick.drawn, pick.point),
+        (
+            Some(Drawn::ViewLine { .. }),
+            Some(PickPoint::Start | PickPoint::End)
+        )
+    )
 }
 
 /// Which line of a centre mark, from the circle's centre: toward the
@@ -506,6 +523,57 @@ pub struct ViewPick {
     /// follows the model while the bend is there.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bend: Option<BendLinePick>,
+    /// Where this pick's edge and a second edge the view draws cross
+    /// (mitcad#4626, [`EdgeCrossing`]): the pick is then that point, its
+    /// edge (picked whole) the first of the two. Found again on every draw
+    /// from both edges, so it follows the model; broken when they no
+    /// longer cross so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crossing: Option<Box<EdgeCrossing>>,
+    /// A point on a centre line (mitcad#5003): the pick names the line
+    /// whole (a round face seen from the side, by its axis; a centre mark's
+    /// line or a centreline, by `drawn`) and this is how far along it the
+    /// point lies from the line's start as the view sees it, view mm
+    /// (the model's), negative before it. Found again on every draw from
+    /// the line, so it follows the model. Only what a line or an arc drawn
+    /// in a view refers to takes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub along: Option<f64>,
+}
+
+/// The second edge of a pick where two edges a view draws cross
+/// (mitcad#4626, [`ViewPick::crossing`]): its body (in its occurrence) and
+/// its name, and which of the points where the two cross as the view sees
+/// them it is. Straight edges and circles or arcs, as the view draws them
+/// (a circle seen end on, or from the side as a line).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EdgeCrossing {
+    pub body: BodyUid,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occurrence: Option<OccurrencePath>,
+    pub edge: EdgeName,
+    /// Which way the second edge crosses the first there, each followed
+    /// from its start as the view sees it (an arc counter-clockwise): 1
+    /// from the first's right to its left, -1 from its left to its right,
+    /// 0 where it touches the first without crossing it.
+    pub sense: i8,
+    /// Which of the points of that `sense`, from 0, in order along the
+    /// first edge from its start: two crossings of one pair of edges are
+    /// told apart, and one that is gone is not taken for another.
+    #[serde(default, skip_serializing_if = "is_first_crossing")]
+    pub index: u32,
+}
+
+fn is_first_crossing(index: &u32) -> bool {
+    *index == 0
+}
+
+impl EdgeCrossing {
+    /// The occurrence path it names, empty for none.
+    pub fn path(&self) -> &[crate::ids::OccurrenceUid] {
+        self.occurrence.as_ref().map_or(&[], |p| p.0.as_slice())
+    }
 }
 
 /// A bend line of a Flat Pattern (mitcad#2280): a bend of the sheet and
@@ -566,11 +634,90 @@ impl ViewPick {
                  end"
                 .to_owned()
             }
+            Drawn::ViewLine { .. } => {
+                "a line drawn in the view is picked whole or by its start or its end".to_owned()
+            }
             _ => "a center line or a center pattern's circle is picked whole: no point".to_owned(),
         })
     }
 
+    /// Whether a point along a centre line (mitcad#5003, [`ViewPick::along`])
+    /// is one: a finite distance on a round face picked whole (its axis) or
+    /// on a centre mark's line or a centreline, nothing more (Ok for any
+    /// other pick).
+    pub fn check_along(&self) -> Result<(), String> {
+        let Some(along) = self.along else {
+            return Ok(());
+        };
+        if !along.is_finite() {
+            return Err("a point along a center line needs its distance along it".to_owned());
+        }
+        let line = match self.drawn {
+            None => self.face.is_some() && self.edge.is_none(),
+            Some(
+                Drawn::CenterMark { .. } | Drawn::Centerline { .. } | Drawn::PatternLine { .. },
+            ) => true,
+            Some(_) => false,
+        };
+        if !line
+            || self.point.is_some()
+            || self.on_face.is_some()
+            || self.on_cut.is_some()
+            || self.side.is_some()
+            || self.outline.is_some()
+            || self.extreme.is_some()
+            || self.bend.is_some()
+            || self.crossing.is_some()
+        {
+            return Err(
+                "a point along a center line is picked by the line alone: a round face's axis, a \
+                 center mark's line or a centerline"
+                    .to_owned(),
+            );
+        }
+        Ok(())
+    }
+
+    /// Whether a pick where two edges cross (mitcad#4626) is one: its first
+    /// edge whole and a second edge, nothing more (Ok for any other pick).
+    /// A pick is resolved before its annotation's check, which asks it too.
+    pub fn check_crossing(&self) -> Result<(), String> {
+        if let Some(crossing) = &self.crossing {
+            if self.edge.is_none()
+                || self.face.is_some()
+                || self.point.is_some()
+                || self.on_face.is_some()
+                || self.on_cut.is_some()
+                || self.drawn.is_some()
+                || self.side.is_some()
+                || self.outline.is_some()
+                || self.extreme.is_some()
+                || self.bend.is_some()
+            {
+                return Err("where two edges cross is picked by the two edges alone".to_owned());
+            }
+            if crossing.body == self.body
+                && crossing.path() == self.path()
+                && self.edge.as_ref() == Some(&crossing.edge)
+            {
+                return Err("where two edges cross is picked by two different edges".to_owned());
+            }
+            if !(-1..=1).contains(&crossing.sense) {
+                return Err(
+                    "which way one edge crosses the other is 1, -1, or 0 where they touch"
+                        .to_owned(),
+                );
+            }
+        }
+        Ok(())
+    }
+
     fn check(&self) -> Result<(), String> {
+        // Where two edges cross (mitcad#4626): the first edge whole and
+        // the second, nothing more.
+        if self.crossing.is_some() {
+            return self.check_crossing();
+        }
         // Where a detail's circle cuts an edge (mitcad#4411): a point of
         // the edge alone.
         if self.point.is_some_and(PickPoint::on_detail_circle)
@@ -627,10 +774,15 @@ impl ViewPick {
                     .to_owned(),
             );
         }
+        // A point along a centre line (mitcad#5003).
+        if self.along.is_some() {
+            return self.check_along();
+        }
         // An edge extension's line or a line drawn in the view
-        // (mitcad#4500): picked whole, by its edge or face alone.
+        // (mitcad#4500): picked whole, by its edge or face alone; a line
+        // drawn in the view by an end too (mitcad#5003).
         if self.drawn_sheet_line()
-            && (self.point.is_some()
+            && ((self.point.is_some() && !is_view_line_end(self))
                 || self.on_face.is_some()
                 || self.on_cut.is_some()
                 || self.side.is_some()
@@ -884,10 +1036,18 @@ pub enum WeldKind {
     Backing,
     /// Surfacing: two arcs side by side.
     Surfacing,
+    /// Single bevel butt with a broad root face, its chamfer on the left
+    /// (mitcad#4710): a full-height upright on the right, the sloping
+    /// branch leaving it partway up toward the left.
+    BevelRootFaceLeft,
+    /// Single bevel butt with a broad root face, its chamfer on the right
+    /// (mitcad#4710; ISO 2553's form): a full-height upright on the left,
+    /// the sloping branch leaving it partway up toward the right.
+    BevelRootFaceRight,
 }
 
 impl WeldKind {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 17] = [
         Self::Fillet,
         Self::Square,
         Self::V,
@@ -903,6 +1063,8 @@ impl WeldKind {
         Self::BackWeld,
         Self::Backing,
         Self::Surfacing,
+        Self::BevelRootFaceLeft,
+        Self::BevelRootFaceRight,
     ];
 
     /// Its name in commands and files.
@@ -923,6 +1085,8 @@ impl WeldKind {
             Self::BackWeld => "back_weld",
             Self::Backing => "backing",
             Self::Surfacing => "surfacing",
+            Self::BevelRootFaceLeft => "bevel_root_face_left",
+            Self::BevelRootFaceRight => "bevel_root_face_right",
         }
     }
 
@@ -944,6 +1108,8 @@ impl WeldKind {
             Self::BackWeld => "back weld",
             Self::Backing => "backing",
             Self::Surfacing => "surfacing",
+            Self::BevelRootFaceLeft => "left-chamfer bevel butt with broad root face",
+            Self::BevelRootFaceRight => "right-chamfer bevel butt with broad root face",
         }
     }
 
@@ -960,6 +1126,8 @@ impl WeldKind {
                 | Self::J
                 | Self::FlareV
                 | Self::FlareBevel
+                | Self::BevelRootFaceLeft
+                | Self::BevelRootFaceRight
         )
     }
 }
@@ -1753,11 +1921,39 @@ impl ViewAnnotation {
             return Err("only an angle dimension measures another corner of its lines".to_owned());
         }
         // A line drawn in the view or an edge extension's line as a
-        // reference (mitcad#4500): what an angle measures from.
-        if kind != AnnotationType::Angle && self.picks.iter().any(|p| p.drawn_sheet_line()) {
-            return Err(
+        // reference (mitcad#4500): what an angle measures from; a line
+        // drawn in the view also what a linear dimension measures from or
+        // to, and its ends points a linear or an ordinate dimension
+        // measures from (mitcad#5003).
+        let sheet_line_taken = |p: &ViewPick| match p.drawn {
+            Some(Drawn::ViewLine { .. }) if is_view_line_end(p) => {
+                matches!(kind, AnnotationType::Linear | AnnotationType::Ordinate)
+            }
+            Some(Drawn::ViewLine { .. }) => {
+                matches!(kind, AnnotationType::Angle | AnnotationType::Linear)
+            }
+            _ => kind == AnnotationType::Angle || !p.drawn_sheet_line(),
+        };
+        if let Some(p) = self.picks.iter().find(|p| !sheet_line_taken(p)) {
+            return Err(if is_view_line_end(p) {
+                "the end of a line drawn in the view is a point a linear or an ordinate \
+                 dimension measures from"
+                    .to_owned()
+            } else if matches!(p.drawn, Some(Drawn::ViewLine { .. })) {
+                "a line drawn in the view is a reference of an angle or a linear dimension only"
+                    .to_owned()
+            } else {
                 "a line drawn in the view or an edge extension's line is a reference of an \
                  angle dimension only"
+                    .to_owned()
+            });
+        }
+        // A point along a centre line (mitcad#5003) is what a line or an
+        // arc drawn in the view refers to, not an annotation's pick.
+        if self.picks.iter().any(|p| p.along.is_some()) {
+            return Err(
+                "a point along a center line is what a line drawn in the view refers to, not a \
+                 pick of an annotation"
                     .to_owned(),
             );
         }
@@ -1812,6 +2008,18 @@ impl ViewAnnotation {
             return Err(
                 "where an edge extension's lines cross is a point: an angle, a radius or a \
                  diameter does not measure to it"
+                    .to_owned(),
+            );
+        }
+        // Where two edges cross (mitcad#4626) is a point a linear or an
+        // ordinate dimension measures from, a baseline's and a chain's
+        // too.
+        if !matches!(kind, AnnotationType::Linear | AnnotationType::Ordinate)
+            && self.picks.iter().any(|p| p.crossing.is_some())
+        {
+            return Err(
+                "where two edges cross is a point a linear or an ordinate dimension measures \
+                 from"
                     .to_owned(),
             );
         }
@@ -2637,6 +2845,41 @@ impl SketchItem {
                 *end = *start + sweep;
             }
             Self::Text { at, .. } | Self::Hatch { at, .. } => *at = f(*at),
+        }
+    }
+
+    /// Mirrored by `mirror` (mitcad#4827: a reflection about the origin of
+    /// its coordinates, a Flat Pattern view seen from the other side): its
+    /// points where the mirror takes them; an arc, which runs
+    /// counter-clockwise, from where its end goes to where its start goes
+    /// (its centre, start and end references with them); a text's and a
+    /// hatch's place mirrored as it is (the letters of a text still read
+    /// from left to right: where they lie is the caller's).
+    pub fn mirrored(&mut self, mirror: [[f64; 2]; 2]) {
+        let apply = |p: P2| super::mirrored_point(mirror, p);
+        match self {
+            Self::Line { from, to, .. } => {
+                *from = apply(*from);
+                *to = apply(*to);
+            }
+            Self::Arc {
+                center,
+                start,
+                end,
+                refs,
+                ..
+            } => {
+                *center = apply(*center);
+                let sweep = *end - *start;
+                let from = super::mirrored_angle(mirror, *end).rem_euclid(TAU);
+                // A start a rounding below a whole turn is at none.
+                *start = if TAU - from < 1e-12 { 0.0 } else { from };
+                *end = *start + sweep;
+                if refs.len() == 3 {
+                    refs.swap(1, 2);
+                }
+            }
+            Self::Text { at, .. } | Self::Hatch { at, .. } => *at = apply(*at),
         }
     }
 }

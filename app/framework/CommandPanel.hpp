@@ -15,12 +15,14 @@
 #include <QWidget>
 
 #include "CommandPresenter.hpp"
+#include "InputPicks.hpp"
 
 class QAbstractButton;
 class QAction;
 class QComboBox;
 class QEvent;
 class QFormLayout;
+class QHBoxLayout;
 class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
@@ -41,6 +43,7 @@ class CutTargetsPanel;
 class ListLineLayout;
 class NoteRow;
 class PickHoverWatch;
+class FieldHoverWatch;
 class PreferenceLinkButton;
 class ResultRows;
 
@@ -217,6 +220,9 @@ private:
     // The key of the input whose heading's section the row is in; empty
     // for none.
     QString section;
+    // Whether its input is shown at the last refresh (folded or not): a
+    // heading shows while any row of its section does.
+    bool shownNow = false;
     QLabel* note = nullptr;      // error or value under the field
     QPushButton* select = nullptr;
     QToolButton* clear = nullptr;
@@ -227,6 +233,9 @@ private:
     // the pointer (mitcad#2064).
     QToolButton* picksToggle = nullptr;
     PickHoverWatch* pickHover = nullptr;
+    // The pointer over the selection button (mitcad#4636): the field's
+    // picks drawn in its colour meanwhile.
+    FieldHoverWatch* fieldHover = nullptr;
     bool missingShown = false;    // the chip shows gone picks in the error colour
     // The selection button's own caption while it does not take the picks
     // (its count, its picks by name, what an empty input stands for), and
@@ -235,6 +244,7 @@ private:
     // (showSelectCaption, mitcad#3541).
     QString selectCaption;
     bool selectEmpty = true;
+    bool selectHasEmptyCaption = false; // emptyShows gives the empty row a meaning
     bool selectListed = false;
     int selectCount = 0;        // its picks
     bool selectMissing = false; // some of them gone
@@ -254,6 +264,9 @@ private:
     NoteRow* noteRow = nullptr;   // a note row (InputDef::Type::Note)
     // A choice shown as icon buttons (InputDef::choiceIcons), by option.
     QHash<QString, QToolButton*> choiceButtons;
+    // Of such a row whose options follow other inputs (InputDef::choicesFor,
+    // mitcad#4784): the labels of the buttons shown, as last logged.
+    QStringList choiceShown;
     QAbstractButton* check = nullptr;
     // The settings button after the field (mitcad#3246,
     // framework/PreferenceLinks.hpp preferenceLinkOf).
@@ -273,8 +286,8 @@ private:
                  const CommandState& state, const QString& list, int index);
   void refreshRows(const CommandState& state);
   // A selection row's button text: its own caption, or while it is the
-  // input taking the picks (m_active) Selecting… with its count or picks
-  // (mitcad#3541).
+  // active input Selecting… with its count, picks or empty caption
+  // (mitcad#3541, mitcad#4892).
   void showSelectCaption(Row& row);
   void scheduleLogLayout();
   // "panel WxH, needs H": the panel's size and the height its rows ask
@@ -306,7 +319,9 @@ private:
   QWidget* makeHeading(Row& row, const InputDef& input, const CommandState& state);
   // Opens or folds the section of the heading of input `key`; the rows
   // shown again. Logged "Panel <command> section <heading> shown|folded".
-  void setSectionOpen(const QString& key, bool open);
+  // `byUser`: a click on the heading, which a remembered section keeps
+  // (InputDef::headingRemember); an error opening it or a script does not.
+  void setSectionOpen(const QString& key, bool open, bool byUser = false);
   // The heading's line after it shown while folded and not empty.
   void updateHeadingSummary(Row& row);
   // Whether the row is in a folded section (a list's row: its list).
@@ -336,8 +351,8 @@ private:
   void refreshRow(Row& row, const CommandState& scope, const CommandState& state);
   void updateNote(Row& row);
   // Shows or hides the list of picks of an input that is not ordered
-  // (mitcad#2064): shown while it has picks and the lists are open
-  // (inputPicksShown) or a pick is gone (mitcad#1780); logged "Panel
+  // (mitcad#2064): shown while it has picks and this panel's lists are open
+  // (m_picksState) or a pick is gone (mitcad#1780); logged "Panel
   // <command> picks <key> shown: 1. <words>; 2. …" (again when its rows
   // change) and "… hidden". `changed`: its rows were filled again.
   void updatePicksShown(Row& row, bool changed);
@@ -371,6 +386,9 @@ private:
   // It edits a feature: an input that takes several items for a new one
   // may take one (InputDef::editMax, mitcad#2670).
   bool m_editing = false;
+  // Whether this panel's lists of picks are open (mitcad#4783): closed
+  // when the panel is made, not remembered, not shared with other panels.
+  PanelPicksState m_picksState;
   QFormLayout* m_form = nullptr;
   CommandMessage* m_message = nullptr;
   // The message as given and its level (mitcad#1040): the box shows it
@@ -389,6 +407,9 @@ private:
   // The prompt for an input still to be picked under the title
   // (setPickPrompt, mitcad#3467); null unless the command asks for it.
   QLabel* m_pickPrompt = nullptr;
+  // The title row (the icon, the name and the buttons addHeaderAction
+  // adds after it, mitcad#4943), also when the prompt is under it.
+  QHBoxLayout* m_titleRow = nullptr;
   // A new error or warning not yet scrolled into view (revealMessage).
   bool m_revealMessage = false;
   // Where in the panel the message box was when it was last brought into

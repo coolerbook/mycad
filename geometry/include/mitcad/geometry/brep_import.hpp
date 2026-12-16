@@ -200,6 +200,12 @@ struct BuildReport {
   double raw_volume = 0.0;
   double volume = 0.0;
   double area = 0.0;
+  // A measured solid body's centre (the volume's), with `has_centre`: with
+  // the volume and area what geometry::mass_properties gives the shape, so
+  // that the caller keeps them with it (Shape::set_measured) and the body
+  // is not integrated again (mitcad#4882).
+  bool has_centre = false;
+  std::array<double, 3> centre{};
   std::array<double, 6> bbox{}; // xmin ymin zmin xmax ymax zmax
   int faces = 0;
   int edges = 0;
@@ -211,6 +217,11 @@ struct BuildReport {
   int faces_failed = 0;
   // Faces taken as healed from BuildOptions::bases (0: healed as a whole).
   int reused_faces = 0;
+  // Edges given their curves on B-spline, Bezier, extruded and offset faces
+  // by walking the faces' loops, before healing, which would start each
+  // edge's projection with a search of the whole surface (mitcad#4954;
+  // counted in the body's first build).
+  int walked_curves = 0;
   std::vector<std::string> messages;
 };
 

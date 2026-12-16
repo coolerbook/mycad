@@ -139,6 +139,142 @@ pub struct Linker {
     /// Where the file places the design's own occurrences on the positions'
     /// paths right after each item of the timeline ([`Linker::set_outer`]).
     outer: Outer,
+    /// What the copies may share ([`Linker::share_below`], mitcad#4905).
+    sharing: Option<Sharing>,
+    /// With `MITCAD_IMPORT_TRACE`, each feature the fills and the copies of
+    /// them made, with the name of its document and the feature of the
+    /// document it is ([`Linker::trace_evaluations`], mitcad#4979).
+    origins: HashMap<FeatureUid, (String, FeatureUid)>,
+    /// The occurrences the copies of the filled components made, each in
+    /// place of one of the component it copies ([`Linker::original_path`],
+    /// mitcad#5053): not the fills' own, which stand for the documents'.
+    made: std::collections::BTreeSet<OccurrenceUid>,
+    /// For the trace (mitcad#5174): the components the rule of the
+    /// positions inside kept copied in the copies made, with their copies
+    /// ([`Linker::follow_kept`]), and those it let the copies share, as
+    /// every copy places the occurrences in them alike.
+    kept: std::collections::BTreeSet<ComponentUid>,
+    alike: std::collections::BTreeSet<ComponentUid>,
+}
+
+/// Notes the occurrences `copy` made (those that are not their own copies:
+/// the occurrences inside the components it shares are, mitcad#4905).
+fn note_made(made: &mut std::collections::BTreeSet<OccurrenceUid>, copy: &ComponentCopy) {
+    made.extend(
+        copy.occurrences
+            .iter()
+            .filter(|(of, to)| of != to)
+            .map(|(_, to)| *to),
+    );
+}
+
+/// [`Linker::original_path`] of the occurrence paths `paths` to a
+/// component, given the occurrences the copies made.
+fn original_path(
+    paths: Vec<Vec<OccurrenceUid>>,
+    made: &std::collections::BTreeSet<OccurrenceUid>,
+) -> Option<Vec<OccurrenceUid>> {
+    if paths.len() < 2 {
+        return None;
+    }
+    let mut originals = paths
+        .into_iter()
+        .filter(|path| !path.iter().any(|o| made.contains(o)));
+    let first = originals.next()?;
+    originals.next().is_none().then_some(first)
+}
+
+/// What the copies of a filled component may share (mitcad#4905): a
+/// second arrangement of a document is filled from the component the first
+/// was filled with, and the components made unique inside copies are
+/// copied, keeping the components placed below them that nothing makes
+/// differ ([`Document::make_unique_sharing`]); the components the design
+/// treats one placement at a time are copied as before.
+#[derive(Debug, Default)]
+struct Sharing {
+    /// What the design names without a context.
+    named: Named,
+    /// The components made for a second arrangement of a document
+    /// ([`split_variants`]), each with the component it was made from.
+    variants: HashMap<ComponentUid, ComponentUid>,
+    /// What each filled component was filled with: each occurrence and
+    /// feature of its document with its copy.
+    fills: HashMap<ComponentUid, ComponentCopy>,
+}
+
+/// The entities of other documents that the design's items name without
+/// the placement of the occurrence they are in (`_f3d.context`): the import
+/// finds those in the first copy that has them, and the occurrence they are
+/// in by the one path that leads to it that no copy made
+/// ([`Linker::original_path`], mitcad#5053); the component of a body named
+/// so is copied wherever a copy is made (mitcad#4905, mitcad#4979). Those
+/// with a context are found in the occurrence it says (`focus.rs`).
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Named {
+    /// Bodies, as `<document GUID>|<stored body>`
+    /// ([`crate::components::ComponentReport::external_bodies`]).
+    pub stored: std::collections::BTreeSet<String>,
+    /// The documents (GUIDs, lower case) of the entities named otherwise
+    /// (faces, edges): found among the bodies of every copy of the
+    /// document and seen through the path to the original's
+    /// ([`Linker::original_path`]), so their copies share as the others'
+    /// do (mitcad#5053; before, nothing in them was shared).
+    pub documents: std::collections::BTreeSet<String>,
+    /// Of `stored`, the bodies some item also names with a context
+    /// (mitcad#4979): every copy of them keeps a component of its own, as
+    /// the links of those references may need the one path to it.
+    pub with_context: std::collections::BTreeSet<String>,
+}
+
+impl Named {
+    /// What the items of a design name without a context.
+    pub fn of_items(items: &[mitcad_dump::TimelineItem]) -> Self {
+        let mut named = Self::default();
+        for item in items {
+            if let Some(detail) = item
+                .detail
+                .as_ref()
+                .and_then(|d| serde_json::to_value(d).ok())
+            {
+                named.collect(&detail);
+            }
+        }
+        named
+    }
+
+    fn collect(&mut self, value: &Value) {
+        match value {
+            Value::Object(map) => {
+                if let Some(f) = map.get("_f3d").and_then(Value::as_object)
+                    && let Some(document) = f.get("document").and_then(Value::as_str)
+                {
+                    let document = document.to_lowercase();
+                    let stored = f.get("stored").and_then(Value::as_str);
+                    match (stored, f.get("context").is_none()) {
+                        (Some(stored), true) => {
+                            self.stored.insert(format!("{document}|{stored}"));
+                        }
+                        (None, true) => {
+                            self.documents.insert(document);
+                        }
+                        (Some(stored), false) => {
+                            self.with_context.insert(format!("{document}|{stored}"));
+                        }
+                        (None, false) => {}
+                    }
+                }
+                for v in map.values() {
+                    self.collect(v);
+                }
+            }
+            Value::Array(list) => {
+                for v in list {
+                    self.collect(v);
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 /// What the design's timeline does to the occurrences above the positions
@@ -168,8 +304,153 @@ impl Linker {
         self.outer = outer;
     }
 
+    /// Lets the copies share what nothing makes differ (mitcad#4905): the
+    /// components made for the second arrangements of documents
+    /// (`variants`, [`split_variants`], each with the component it was
+    /// made from) are filled from the component the first one was filled
+    /// with, and [`Linker::separate`] and the contexts (`focus.rs`) copy
+    /// only what must differ, except what the design names without a
+    /// context (`named`). Without it every copy is a whole one.
+    pub fn share_below(&mut self, named: Named, variants: &[(ComponentUid, ComponentUid)]) {
+        self.sharing = Some(Sharing {
+            named,
+            variants: variants.iter().map(|(of, made)| (*made, *of)).collect(),
+            fills: HashMap::new(),
+        });
+    }
+
+    /// The components a copy made now must copy wherever they are below
+    /// what it copies (mitcad#4905): those the design hides occurrences in
+    /// and those its captured positions place occurrences in differently
+    /// along different paths ([`touched`], mitcad#5174: one placed alike
+    /// on every path is shared), and those holding the bodies it names
+    /// without a context. The components filled from a document whose
+    /// other entities it names without a context are no longer among them
+    /// (mitcad#5053, [`Linker::original_path`]). None: the copy is a whole
+    /// one (sharing is off, or the design names a body the import cannot
+    /// tell the component of). `alias`: a component not filled yet, read
+    /// as the one it will be filled from.
+    pub(crate) fn copy_also<K: Kernel>(
+        &mut self,
+        doc: &Document<K>,
+        report: &DesignReport,
+        alias: Option<(ComponentUid, ComponentUid)>,
+    ) -> Option<std::collections::BTreeSet<ComponentUid>> {
+        let why = self.copy_also_why(doc, report, alias)?;
+        self.kept.extend(why.touched.iter().copied());
+        self.alike.extend(why.alike.iter().copied());
+        let mut also = why.touched;
+        also.extend(why.named_bodies);
+        Some(also)
+    }
+
+    /// [`Linker::copy_also`] for a copy made for the contexts of the items'
+    /// references (`find_contexts`): every component the captured positions
+    /// place occurrences in, also those placed alike on every path, as
+    /// before mitcad#5174. Those copies are made once the positions are
+    /// planned ([`Linker::plan`]), which then does not name the occurrences
+    /// inside them: they stay where its last placements put them all
+    /// through the timeline, where a shared component would take the
+    /// positions' placements at their points (a different result).
+    pub(crate) fn copy_also_for_contexts<K: Kernel>(
+        &mut self,
+        doc: &Document<K>,
+        report: &DesignReport,
+    ) -> Option<std::collections::BTreeSet<ComponentUid>> {
+        let why = self.copy_also_why(doc, report, None)?;
+        self.kept
+            .extend(why.touched.iter().chain(&why.alike).copied());
+        let mut also = why.touched;
+        also.extend(why.alike);
+        also.extend(why.named_bodies);
+        Some(also)
+    }
+
+    /// Notes, for the trace, the copies `copy` made of the components the
+    /// rule of the positions inside kept copied (mitcad#5174).
+    fn follow_kept<K: Kernel>(&mut self, doc: &Document<K>, copy: &ComponentCopy) {
+        let a = doc.assembly();
+        let more: Vec<ComponentUid> = copy
+            .occurrences
+            .iter()
+            .filter(|(of, to)| of != to)
+            .filter_map(|(of, to)| {
+                let of = a.occurrence(*of)?.component;
+                let to = a.occurrence(*to)?.component;
+                (self.kept.contains(&of) && of != to).then_some(to)
+            })
+            .collect();
+        self.kept.extend(more);
+    }
+
+    /// [`Linker::copy_also`] by the rule that names each component
+    /// (mitcad#4979, also for the trace of the filling).
+    fn copy_also_why<K: Kernel>(
+        &self,
+        doc: &Document<K>,
+        report: &DesignReport,
+        alias: Option<(ComponentUid, ComponentUid)>,
+    ) -> Option<CopyAlso> {
+        let named = &self.sharing.as_ref()?.named;
+        let components = &report.components;
+        let found = touched(doc, report, &self.inside, alias);
+        // Of the components the positions place occurrences in, those
+        // they place differently along different paths (mitcad#5174).
+        let apart = if found.positioned.is_empty() {
+            std::collections::BTreeSet::new()
+        } else {
+            crate::inside_plans::placed_apart(doc, report, &self.inside, &self.outer, alias)
+        };
+        let mut why = CopyAlso::default();
+        for c in found.positioned {
+            if apart.contains(&c) || found.hidden.contains(&c) {
+                why.touched.insert(c);
+            } else {
+                why.alike.insert(c);
+            }
+        }
+        why.touched.extend(found.hidden);
+        let (owners, unmatched) = named_body_owners(named, &components.external_bodies, |body| {
+            doc.body_component(body)
+                .or_else(|| doc.feature(body.feature).map(|f| f.component))
+        })?;
+        why.named_bodies = owners;
+        // (The documents whose other entities it names without a context
+        // are shared like the rest, mitcad#5053: their lookups see what
+        // they find through its original path, [`Linker::original_path`].
+        // Before, everything filled from them was copied whole.)
+        why.named_documents = named.documents.clone();
+        why.named_documents.extend(unmatched);
+        Some(why)
+    }
+
+    /// The one occurrence path to `component`, placed on several, that no
+    /// copy of a filled component made (mitcad#5053): the path a lookup
+    /// that finds an entity of another document without the occurrence it
+    /// is in (`refs::bodies_for` without a focus, a reference named without
+    /// a context) sees it through. The copies made since the fills
+    /// ([`Linker::fill`] from another fill, [`Linker::separate`],
+    /// `find_contexts`) share the components nothing makes differ: such a
+    /// component is placed in each copy by an occurrence the copy made, and
+    /// is the one a whole copy would have copied there. The path made of
+    /// none of them is the one it had before it was shared, where a whole
+    /// copy left it (the original's, whose bodies come first among the
+    /// copies'). None when its paths are not several, or when none or
+    /// several are free of the copies' occurrences (a component placed
+    /// more than once in the file): then nothing tells them apart, as
+    /// before.
+    pub(crate) fn original_path(
+        &self,
+        assembly: &Assembly,
+        component: ComponentUid,
+    ) -> Option<Vec<OccurrenceUid>> {
+        original_path(assembly.paths_to(component), &self.made)
+    }
+
     /// Fills the components standing for components of the document
-    /// `document` (its URN) with copies of `source`.
+    /// `document` (its URN) with copies of `source`; a second arrangement
+    /// ([`Linker::share_below`]) with a copy of the first one's component
+    /// that shares what nothing makes differ (mitcad#4905).
     pub fn fill<K: Kernel>(
         &mut self,
         doc: &mut Document<K>,
@@ -177,17 +458,45 @@ impl Linker {
         document: &str,
         source: &Referenced<'_, K>,
     ) {
-        let components = &mut report.components;
-        for inserted in components.inserted.clone() {
+        for inserted in report.components.inserted.clone() {
             if inserted.document != document {
                 continue;
             }
             if crate::abandoned() {
                 break;
             }
-            let copy =
-                doc.fill_component_copy(source.document, inserted.component, Some(&source.name));
+            // A second arrangement: from the first one's copy.
+            let from_first = self.sharing.as_ref().and_then(|s| {
+                let of = *s.variants.get(&inserted.component)?;
+                Some((of, s.fills.get(&of)?.clone()))
+            });
+            let from_first = from_first.and_then(|(of, first)| {
+                let also = self.copy_also(doc, report, Some((inserted.component, of)))?;
+                Some((of, first, also))
+            });
+            let copy = match from_first {
+                Some((of, first, also)) => doc
+                    .fill_component_sharing(of, inserted.component, Some(&source.name), &also)
+                    .map(|level| {
+                        if crate::tracing() {
+                            eprintln!(
+                                "import: {} filled from the copy in {}: {} features copied, {} shared",
+                                doc.assembly().name(inserted.component),
+                                doc.assembly().name(of),
+                                level.features.len(),
+                                first.features.len().saturating_sub(level.features.len())
+                            );
+                        }
+                        note_made(&mut self.made, &level);
+                        self.follow_kept(doc, &level);
+                        through(&first, &level)
+                    }),
+                None => {
+                    doc.fill_component_copy(source.document, inserted.component, Some(&source.name))
+                }
+            };
             crate::tick();
+            let components = &mut report.components;
             match copy {
                 Ok(copies) => {
                     // Its sketches and construction features shown or
@@ -212,25 +521,35 @@ impl Linker {
                             (!copied.is_empty()).then(|| (g.clone(), copied))
                         })
                         .collect();
-                    // Its stored bodies, as the copies' bodies.
+                    // Its stored bodies, as the copies' bodies (a body a
+                    // second arrangement shares, once, mitcad#4905).
+                    let add = |list: &mut Vec<BodyUid>, body: BodyUid| {
+                        if !list.contains(&body) {
+                            list.push(body);
+                        }
+                    };
                     if let Some(guid) = inserted.document_guid.as_deref() {
                         for (stored, body) in source.stored_bodies {
                             if let Some(feature) = copies.features.get(&body.feature) {
-                                components
-                                    .external_bodies
-                                    .entry(format!("{}|{stored}", guid.to_lowercase()))
-                                    .or_default()
-                                    .push(BodyUid::new(*feature, body.index));
+                                add(
+                                    components
+                                        .external_bodies
+                                        .entry(format!("{}|{stored}", guid.to_lowercase()))
+                                        .or_default(),
+                                    BodyUid::new(*feature, body.index),
+                                );
                             }
                         }
                         // By the body objects a derive names (mitcad#324).
                         for (object, body) in source.entity_bodies {
                             if let Some(feature) = copies.features.get(&body.feature) {
-                                components
-                                    .external_entities
-                                    .entry(format!("{}|{object}", guid.to_lowercase()))
-                                    .or_default()
-                                    .push(BodyUid::new(*feature, body.index));
+                                add(
+                                    components
+                                        .external_entities
+                                        .entry(format!("{}|{object}", guid.to_lowercase()))
+                                        .or_default(),
+                                    BodyUid::new(*feature, body.index),
+                                );
                             }
                         }
                     }
@@ -243,6 +562,16 @@ impl Linker {
                         }
                     }
                     self.inside.insert(inserted.component, guids);
+                    // (Which feature of the document each one is, for the
+                    // trace of how often each is evaluated, mitcad#4979.)
+                    if crate::tracing() {
+                        for (of, made) in &copies.features {
+                            self.origins.insert(*made, (source.name.clone(), *of));
+                        }
+                    }
+                    if let Some(sharing) = self.sharing.as_mut() {
+                        sharing.fills.insert(inserted.component, copies);
+                    }
                     components.filled.push(inserted.component);
                     components.linked += inserted.occurrences;
                     self.out.linked.push(Linked {
@@ -263,7 +592,13 @@ impl Linker {
     /// Makes the occurrences of a copy of a component inside a filled
     /// component ([`Document::make_unique`]) known by the GUIDs of the
     /// occurrences they copy.
-    pub(crate) fn register_copy(&mut self, copy: &ComponentCopy, report: &mut DesignReport) {
+    pub(crate) fn register_copy<K: Kernel>(
+        &mut self,
+        doc: &Document<K>,
+        copy: &ComponentCopy,
+        report: &mut DesignReport,
+    ) {
+        self.follow_kept(doc, copy);
         let name = |lists: &mut HashMap<String, Vec<OccurrenceUid>>| {
             for list in lists.values_mut() {
                 let more: Vec<OccurrenceUid> = list
@@ -289,7 +624,111 @@ impl Linker {
                 .collect();
             bodies.extend(more);
         }
+        for (of, made) in &copy.features {
+            if let Some(origin) = self.origins.get(of).cloned() {
+                self.origins.insert(*made, origin);
+            }
+        }
+        note_made(&mut self.made, copy);
         report.components.copies += 1;
+    }
+
+    /// Says (`MITCAD_IMPORT_TRACE`) how often the design evaluates each
+    /// feature of the documents it filled components with, once the
+    /// copies are made (mitcad#4979): each document's features, how many
+    /// of them are evaluated more than once (a copy of a copy that could
+    /// not share them), each of those with its count and why its component
+    /// is copied, and the components each rule of [`Linker::copy_also`]
+    /// keeps copied.
+    pub(crate) fn trace_evaluations<K: Kernel>(&self, doc: &Document<K>, report: &DesignReport) {
+        if !crate::tracing() {
+            return;
+        }
+        let a = doc.assembly();
+        let mut why = self.copy_also_why(doc, report, None);
+        // The components the rule of the positions inside kept copied
+        // when the copies were made, with their copies (mitcad#5174): now
+        // that each copy has its own, they are placed on one path each.
+        if let Some(why) = why.as_mut() {
+            why.touched
+                .extend(self.kept.iter().copied().filter(|c| a.exists(*c)));
+        }
+        match &why {
+            Some(why) => {
+                let names = |set: &std::collections::BTreeSet<ComponentUid>| {
+                    set.iter().map(|c| a.name(*c)).collect::<Vec<_>>()
+                };
+                eprintln!(
+                    "import: copies keep a component of their own for the positions inside: {:?}",
+                    names(&why.touched)
+                );
+                let alike: std::collections::BTreeSet<ComponentUid> = self
+                    .alike
+                    .iter()
+                    .copied()
+                    .filter(|c| a.exists(*c) && !why.touched.contains(c))
+                    .collect();
+                eprintln!(
+                    "import: copies share the components every copy places the occurrences in alike (mitcad#5174): {:?}",
+                    names(&alike)
+                );
+                eprintln!(
+                    "import: copies keep a component of their own for the bodies named without a context: {:?}",
+                    names(&why.named_bodies)
+                );
+                for document in &why.named_documents {
+                    eprintln!(
+                        "import: copies keep no component of their own for document {document}: its entities named without a context are seen through the original's path (mitcad#5053)"
+                    );
+                }
+            }
+            None => eprintln!("import: every copy is a whole one (nothing shared)"),
+        }
+        let also = why
+            .map(|w| {
+                let mut also = w.touched;
+                also.extend(w.named_bodies);
+                also
+            })
+            .unwrap_or_default();
+        // Each feature of each document with the design's features that
+        // are it (only those still in the design).
+        let mut by_document: BTreeMap<&str, BTreeMap<FeatureUid, Vec<FeatureUid>>> =
+            BTreeMap::new();
+        for (made, (document, of)) in &self.origins {
+            if doc.feature(*made).is_some() {
+                by_document
+                    .entry(document.as_str())
+                    .or_default()
+                    .entry(*of)
+                    .or_default()
+                    .push(*made);
+            }
+        }
+        for (document, features) in by_document {
+            let again: Vec<_> = features.values().filter(|m| m.len() > 1).collect();
+            eprintln!(
+                "import: document {document}: {} features, {} of them evaluated more than once",
+                features.len(),
+                again.len()
+            );
+            for made in again {
+                let mut made = made.clone();
+                made.sort();
+                let Some(first) = doc.feature(made[0]) else {
+                    continue;
+                };
+                let component = first.component;
+                eprint!(
+                    "import:   {} ({}) in {}: evaluated {} times; its component is copied because ",
+                    first.name,
+                    first.def.type_name(),
+                    a.name(component),
+                    made.len(),
+                );
+                trace_blocker(doc, doc.sharing_blocker(component, &also));
+            }
+        }
     }
 
     /// Gives the occurrences inside the filled components that the design's
@@ -299,7 +738,10 @@ impl Linker {
     /// design that arranges what is inside each occurrence of it
     /// differently needs a component of its own for each arrangement
     /// ([`Document::make_unique`]); the positions then name the
-    /// occurrences of the copy. Returns how many it made.
+    /// occurrences of the copy. The copy shares the components below it
+    /// that nothing makes differ ([`Linker::copy_also`]), those the
+    /// positions place occurrences in alike along every path too
+    /// (mitcad#5174). Returns how many it made.
     pub fn separate<K: Kernel>(
         &mut self,
         doc: &mut Document<K>,
@@ -321,11 +763,22 @@ impl Linker {
             let Some(occurrence) = parting.map(|k| conflict.second[k]) else {
                 break;
             };
-            let copy = doc.make_unique(occurrence);
+            // Only the levels that must differ (mitcad#4905).
+            let copy = match self.copy_also(doc, report, None) {
+                Some(also) => doc.make_unique_sharing(occurrence, &also),
+                None => doc.make_unique(occurrence),
+            };
             crate::tick();
             match copy {
                 Ok((_, copy)) => {
-                    self.register_copy(&copy, report);
+                    if crate::tracing() {
+                        eprintln!(
+                            "import: {} made unique inside a copy: {} features copied",
+                            doc.assembly().occurrence_name(occurrence),
+                            copy.features.len()
+                        );
+                    }
+                    self.register_copy(doc, &copy, report);
                     made += 1;
                 }
                 Err(e) => {
@@ -1117,9 +1570,207 @@ fn renote<K: Kernel>(
     let _ = doc.set_import_notes(&notes);
 }
 
+/// Ends a line of the trace with why a copy copies a component
+/// ([`Linker::trace_evaluations`], mitcad#4979).
+fn trace_blocker<K: Kernel>(doc: &Document<K>, blocker: Option<mitcad_model::SharingBlocker>) {
+    use mitcad_model::SharingBlocker as B;
+    let a = doc.assembly();
+    let feature = |uid: FeatureUid| {
+        doc.feature(uid)
+            .map_or_else(|| uid.to_string(), |f| f.name.clone())
+    };
+    match blocker {
+        None => eprintln!("it is the level a copy makes or places one that must differ"),
+        Some(B::Named(c)) => eprintln!("{} must differ (a rule of copy_also)", a.name(c)),
+        Some(B::Missing(c)) => eprintln!("{c} is not in the design"),
+        Some(B::Linked(c)) => eprintln!("{} is linked", a.name(c)),
+        Some(B::MadeByFeature(c)) => eprintln!("{} is made by a feature", a.name(c)),
+        Some(B::GivenBodies(c)) => eprintln!("{} is given bodies by a feature", a.name(c)),
+        Some(B::ReadsAround(c, f)) => eprintln!(
+            "{} in {} reads the assembly around it, has no result or is after the marker",
+            feature(f),
+            a.name(c)
+        ),
+        Some(B::Reads(c, f, x)) => {
+            eprintln!("{} in {} reads {}", feature(f), a.name(c), a.name(x));
+        }
+    }
+}
+
+/// The components a copy made now must copy wherever they are below what
+/// it copies ([`Linker::copy_also`]), by the rule that names them
+/// (mitcad#4979).
+#[derive(Debug, Default)]
+struct CopyAlso {
+    /// Those the design hides occurrences in, and those its captured
+    /// positions place occurrences in differently along different paths
+    /// ([`touched`], [`crate::inside_plans::placed_apart`], mitcad#5174).
+    touched: std::collections::BTreeSet<ComponentUid>,
+    /// Those its captured positions place occurrences in alike on every
+    /// path: not named, a copy shares them (mitcad#5174; before, they were
+    /// named as the others).
+    alike: std::collections::BTreeSet<ComponentUid>,
+    /// Those holding the bodies it names without a context
+    /// ([`named_body_owners`]).
+    named_bodies: std::collections::BTreeSet<ComponentUid>,
+    /// The documents (GUIDs) whose other entities it names without a
+    /// context, and those of the bodies no copy has matched yet: none of
+    /// their components is named for them (mitcad#5053), the lookups see
+    /// what they find there through [`Linker::original_path`]. Before,
+    /// everything filled from them was copied whole. For the trace.
+    named_documents: std::collections::BTreeSet<String>,
+}
+
+/// The components holding the bodies the design names without a context
+/// (`named.stored`) that must keep the one path that leads to them, with
+/// the documents of the names no copy has matched yet (found by the
+/// lookups among the copies of their document, [`Linker::original_path`],
+/// mitcad#5053); None when the component of such a body is not known. `found` lists the bodies matched to each stored body, one per
+/// copy of its document, first the first copy's; `owner` gives a body's
+/// component.
+///
+/// A reference without a context is found on the first of them
+/// ([`crate::Importer::external_body`]), seen through the one path to its
+/// component: only that component must be copied wherever a copy is made
+/// (mitcad#4979). The other copies' ones are found only by references with
+/// a context, through the occurrence the context says; where an item names
+/// the same body with a context too (`named.with_context`), every copy's
+/// is kept, as before (mitcad#4905).
+fn named_body_owners(
+    named: &Named,
+    found: &HashMap<String, Vec<BodyUid>>,
+    owner: impl Fn(BodyUid) -> Option<ComponentUid>,
+) -> Option<(
+    std::collections::BTreeSet<ComponentUid>,
+    std::collections::BTreeSet<String>,
+)> {
+    let mut owners = std::collections::BTreeSet::new();
+    let mut unmatched = std::collections::BTreeSet::new();
+    for key in &named.stored {
+        match found.get(key) {
+            Some(bodies) => {
+                let used = if named.with_context.contains(key) {
+                    &bodies[..]
+                } else {
+                    &bodies[..bodies.len().min(1)]
+                };
+                for body in used {
+                    owners.insert(owner(*body)?);
+                }
+            }
+            None => {
+                unmatched.insert(key.split('|').next().unwrap_or_default().to_owned());
+            }
+        }
+    }
+    Some((owners, unmatched))
+}
+
+/// What a fill of another document (`first`: each occurrence and feature
+/// of the document with its copy) and a copy of that copy (`level`, which
+/// shares what it does not copy, mitcad#4905) make of the document's
+/// occurrences and features: the copy's own, else the shared one.
+fn through(first: &ComponentCopy, level: &ComponentCopy) -> ComponentCopy {
+    ComponentCopy {
+        occurrences: first
+            .occurrences
+            .iter()
+            .map(|(o, c)| (*o, level.occurrences.get(c).copied().unwrap_or(*c)))
+            .collect(),
+        features: first
+            .features
+            .iter()
+            .map(|(f, c)| (*f, level.features.get(c).copied().unwrap_or(*c)))
+            .collect(),
+    }
+}
+
+/// The components the design's captured positions inside the filled
+/// components place occurrences in, and those it hides occurrences in
+/// ([`touched`]).
+#[derive(Debug, Default)]
+struct Touched {
+    positioned: std::collections::BTreeSet<ComponentUid>,
+    hidden: std::collections::BTreeSet<ComponentUid>,
+}
+
+/// The components that the design's captured positions inside the filled
+/// components place occurrences in, and those it hides occurrences in
+/// (mitcad#4905): a copy that shared them would move or hide them in the
+/// original too (of the first, only those placed differently along
+/// different paths must differ, mitcad#5174). `alias`: a component not
+/// filled yet, whose paths are read as those of the one it will be filled
+/// from.
+fn touched<K: Kernel>(
+    doc: &Document<K>,
+    report: &DesignReport,
+    inside: &HashMap<ComponentUid, HashMap<String, Vec<OccurrenceUid>>>,
+    alias: Option<(ComponentUid, ComponentUid)>,
+) -> Touched {
+    let components = &report.components;
+    Touched {
+        positioned: touched_by(
+            doc,
+            inside,
+            alias,
+            components
+                .positions_inside
+                .iter()
+                .map(|p| (&p.outer, &p.inner)),
+        ),
+        hidden: touched_by(
+            doc,
+            inside,
+            alias,
+            components
+                .hidden_inside
+                .iter()
+                .map(|h| (&h.outer, &h.inner)),
+        ),
+    }
+}
+
+/// [`touched`] by the paths of the positions or of what is hidden.
+fn touched_by<'p, K: Kernel>(
+    doc: &Document<K>,
+    inside: &HashMap<ComponentUid, HashMap<String, Vec<OccurrenceUid>>>,
+    alias: Option<(ComponentUid, ComponentUid)>,
+    paths: impl Iterator<Item = (&'p Vec<OccurrenceUid>, &'p Vec<String>)>,
+) -> std::collections::BTreeSet<ComponentUid> {
+    let a = doc.assembly();
+    let mut out = std::collections::BTreeSet::new();
+    for (outer, inner) in paths {
+        let Some(mut component) = outer
+            .last()
+            .and_then(|o| a.occurrence(*o))
+            .map(|o| o.component)
+        else {
+            continue;
+        };
+        if let Some((filled, from)) = alias
+            && component == filled
+        {
+            component = from;
+        }
+        let Some(guids) = inside.get(&component) else {
+            continue;
+        };
+        for (k, g) in inner.iter().enumerate() {
+            let Some(o) = inside_occurrence(a, guids, g, component) else {
+                break;
+            };
+            if k + 1 == inner.len() {
+                out.insert(component);
+            }
+            component = o.component;
+        }
+    }
+    out
+}
+
 /// The occurrence of a copy that a GUID of the other document names in
 /// `parent` (a GUID names one per copy of the occurrence's component).
-fn inside_occurrence<'a>(
+pub(crate) fn inside_occurrence<'a>(
     a: &'a Assembly,
     guids: &HashMap<String, Vec<OccurrenceUid>>,
     guid: &str,
@@ -1286,7 +1937,7 @@ pub(crate) fn split_variants<K: Kernel>(
 }
 
 /// Whether two placements are the same within rounding.
-fn same(a: &Transform, b: &Transform) -> bool {
+pub(crate) fn same(a: &Transform, b: &Transform) -> bool {
     (0..3).all(|r| {
         (0..3).all(|c| (a.linear[r][c] - b.linear[r][c]).abs() <= 1e-9)
             && (a.translation[r] - b.translation[r]).abs() <= 1e-6
@@ -2165,7 +2816,7 @@ fn insert_transform_only(
 
 /// Whether two placements (mm) are the same within the files' rounding
 /// (as the decoder compares placements: 1e-5 in the rotation, 5 µm).
-fn same_within(a: &Transform, b: &Transform) -> bool {
+pub(crate) fn same_within(a: &Transform, b: &Transform) -> bool {
     (0..3).all(|r| {
         (0..3).all(|c| (a.linear[r][c] - b.linear[r][c]).abs() <= 1e-5)
             && (a.translation[r] - b.translation[r]).abs() <= 5e-3
@@ -2313,4 +2964,169 @@ fn inner_placement<K: Kernel>(
         parent = o.component;
     }
     Some(placement)
+}
+
+#[cfg(test)]
+mod sharing_tests {
+    use super::*;
+
+    #[test]
+    fn what_a_design_names_without_a_context_is_collected_by_its_document() {
+        // (mitcad#4905) A body by its stored name, an entity of another
+        // document without one, and one with a context, which the import
+        // finds in the occurrence the context says: left out.
+        let mut named = Named::default();
+        named.collect(&json!({
+            "inputs": [
+                {"_f3d": {"document": "AB12", "stored": "BREP.x.smbh#3"}},
+                {"faces": [{"_f3d": {"document": "cd34"}}]},
+                {"_f3d": {"document": "ef56", "context": [1.0]}},
+                {"_f3d": {"producer": 4}},
+            ]
+        }));
+        assert_eq!(
+            named.stored,
+            std::collections::BTreeSet::from(["ab12|BREP.x.smbh#3".to_owned()])
+        );
+        assert_eq!(
+            named.documents,
+            std::collections::BTreeSet::from(["cd34".to_owned()])
+        );
+    }
+
+    #[test]
+    fn a_body_named_with_a_context_too_is_noted() {
+        // (mitcad#4979) The same stored body named without a context by one
+        // item and with one by another.
+        let mut named = Named::default();
+        named.collect(&json!({
+            "a": {"_f3d": {"document": "AB12", "stored": "BREP.x.smbh#3"}},
+            "b": {"_f3d": {"document": "ab12", "stored": "BREP.x.smbh#3", "context": [1.0]}},
+            "c": {"_f3d": {"document": "ab12", "stored": "BREP.y.smbh#4", "context": [1.0]}},
+        }));
+        assert_eq!(
+            named.stored,
+            std::collections::BTreeSet::from(["ab12|BREP.x.smbh#3".to_owned()])
+        );
+        assert_eq!(
+            named.with_context,
+            std::collections::BTreeSet::from([
+                "ab12|BREP.x.smbh#3".to_owned(),
+                "ab12|BREP.y.smbh#4".to_owned()
+            ])
+        );
+        assert!(named.documents.is_empty());
+    }
+
+    #[test]
+    fn only_the_first_copy_of_a_body_named_without_a_context_keeps_its_own_component() {
+        // (mitcad#4979) Three copies of a document, each with its copy of
+        // the named body in a component of its own: a reference without a
+        // context is found on the first one, so only its component must
+        // keep its one path; the others may be shared.
+        let body = |f: u64| BodyUid::new(FeatureUid(f), 0);
+        let owner = |b: BodyUid| u32::try_from(b.feature.0 * 10).ok().map(ComponentUid);
+        let found = HashMap::from([(
+            "ab12|BREP.x.smbh#3".to_owned(),
+            vec![body(1), body(2), body(3)],
+        )]);
+        let mut named = Named {
+            stored: std::collections::BTreeSet::from([
+                "ab12|BREP.x.smbh#3".to_owned(),
+                "cd34|BREP.z.smbh#9".to_owned(),
+            ]),
+            ..Named::default()
+        };
+        let (owners, unmatched) = named_body_owners(&named, &found, owner).unwrap();
+        assert_eq!(owners, std::collections::BTreeSet::from([ComponentUid(10)]));
+        // A body no copy has matched yet: its document is noted (since
+        // mitcad#5053 for the trace only: the lookups find it among the
+        // copies and see it through the original's path).
+        assert_eq!(
+            unmatched,
+            std::collections::BTreeSet::from(["cd34".to_owned()])
+        );
+        // Named with a context too: every copy's component, as before.
+        named.with_context.insert("ab12|BREP.x.smbh#3".to_owned());
+        let (owners, _) = named_body_owners(&named, &found, owner).unwrap();
+        assert_eq!(
+            owners,
+            std::collections::BTreeSet::from([
+                ComponentUid(10),
+                ComponentUid(20),
+                ComponentUid(30)
+            ])
+        );
+        // A body whose component is not known: no sharing at all.
+        assert!(named_body_owners(&named, &found, |_| None).is_none());
+    }
+
+    #[test]
+    fn an_entity_named_without_a_context_is_seen_through_the_original_path() {
+        // (mitcad#5053) A component of a document filled into component 1
+        // (placed by occurrence 1, its occurrence 5 placing the component),
+        // shared by a second arrangement filled from it (placed by
+        // occurrence 2: its occurrence 15 copies 5 and places the same
+        // component) and by a copy made unique for a context (occurrence 25
+        // copies 5 there). What was not copied keeps its own occurrences
+        // (6 inside the shared component maps to itself).
+        let o = OccurrenceUid;
+        let mut made = std::collections::BTreeSet::new();
+        note_made(
+            &mut made,
+            &ComponentCopy {
+                occurrences: HashMap::from([(o(5), o(15)), (o(6), o(6))]),
+                features: HashMap::new(),
+            },
+        );
+        note_made(
+            &mut made,
+            &ComponentCopy {
+                occurrences: HashMap::from([(o(5), o(25))]),
+                features: HashMap::new(),
+            },
+        );
+        assert_eq!(made, std::collections::BTreeSet::from([o(15), o(25)]));
+        // The path a whole copy left it on: the one no copy made.
+        let shared = vec![vec![o(2), o(15)], vec![o(1), o(5)], vec![o(3), o(25)]];
+        assert_eq!(original_path(shared, &made), Some(vec![o(1), o(5)]));
+        // One path: the users take it as they did.
+        assert_eq!(original_path(vec![vec![o(1), o(5)]], &made), None);
+        // Placed twice in the file (no copy made either path): nothing
+        // tells them apart, as before.
+        assert_eq!(
+            original_path(vec![vec![o(1), o(5)], vec![o(4), o(5)]], &made),
+            None
+        );
+        // Every path through a copy's occurrence: none is the original.
+        assert_eq!(
+            original_path(vec![vec![o(2), o(15)], vec![o(3), o(25)]], &made),
+            None
+        );
+    }
+
+    #[test]
+    fn a_copy_of_a_copy_maps_the_document_to_its_own_or_the_shared_ones() {
+        let first = ComponentCopy {
+            occurrences: HashMap::from([
+                (OccurrenceUid(1), OccurrenceUid(11)),
+                (OccurrenceUid(2), OccurrenceUid(12)),
+            ]),
+            features: HashMap::from([
+                (FeatureUid(1), FeatureUid(21)),
+                (FeatureUid(2), FeatureUid(22)),
+            ]),
+        };
+        // The level copied the first occurrence and feature, shared the
+        // others.
+        let level = ComponentCopy {
+            occurrences: HashMap::from([(OccurrenceUid(11), OccurrenceUid(31))]),
+            features: HashMap::from([(FeatureUid(21), FeatureUid(41))]),
+        };
+        let made = through(&first, &level);
+        assert_eq!(made.occurrences[&OccurrenceUid(1)], OccurrenceUid(31));
+        assert_eq!(made.occurrences[&OccurrenceUid(2)], OccurrenceUid(12));
+        assert_eq!(made.features[&FeatureUid(1)], FeatureUid(41));
+        assert_eq!(made.features[&FeatureUid(2)], FeatureUid(22));
+    }
 }

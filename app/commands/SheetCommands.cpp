@@ -640,6 +640,7 @@ QVector<InputDef> overrideInputs(bool relief) {
       checkInput(QStringLiteral("custom_radius"), QObject::tr("Own Bend Radius"), false)
           .withTooltip(QObject::tr("Off: the rules' bend radius")),
       valueInput(QStringLiteral("radius"), QObject::tr("Bend Radius"), ValueKind::Length, QStringLiteral("1 mm")).withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("The bend's inside radius, in place of the rules'"))
           .withVisible(custom),
   };
   if (relief) {
@@ -650,6 +651,7 @@ QVector<InputDef> overrideInputs(bool relief) {
                   .withVisible(own)
            << valueInput(QStringLiteral("relief_width"), QObject::tr("Relief Width"), ValueKind::Length,
                          QStringLiteral("1 mm"))
+                  .withTooltip(QObject::tr("How wide the bend relief cuts into the face, in place of the rules'"))
                   .withVisible([own](const CommandState& state) {
                     return own(state) && reliefWidthShown(state.choice(QStringLiteral("relief_type")));
                   })
@@ -884,6 +886,7 @@ QVector<InputDef> ruleInputs(std::function<bool(const CommandState&)> shown, boo
           .withTooltip(QObject::tr("From the part's material, else metal; metal folds, board creases, laser sheet joins"))
           .withVisible(any),
       valueInput(QStringLiteral("thickness"), QObject::tr("Thickness"), ValueKind::Length, QStringLiteral("1 mm"))
+          .withTooltip(QObject::tr("The sheet's thickness, for every face and flange of these rules"))
           .withVisible(shown),
       valueInput(QStringLiteral("bend_radius"), QObject::tr("Bend Radius"), ValueKind::Length, QStringLiteral("1 mm")).withStepMinimum(0.0, true)
           .withTooltip(QObject::tr("The default inside radius of bends"))
@@ -910,22 +913,29 @@ QVector<InputDef> ruleInputs(std::function<bool(const CommandState&)> shown, boo
       listInput(QStringLiteral("crease_rows"), QObject::tr("Crease Table"),
                 {valueInput(QStringLiteral("thickness"), QObject::tr("Thickness"), ValueKind::Length,
                             QStringLiteral("4 mm"))
-                     .withStepMinimum(0.0, true),
-                 choiceInput(QStringLiteral("flute"), QObject::tr("Flute"), kRowFlutes, QStringLiteral("any")),
+                     .withStepMinimum(0.0, true)
+                     .withTooltip(QObject::tr("The board's thickness; a fold takes the matching row of the "
+                                              "nearest thickness")),
+                 choiceInput(QStringLiteral("flute"), QObject::tr("Flute"), kRowFlutes, QStringLiteral("any"))
+                     .withTooltip(QObject::tr("The flute this row is for; Any: every flute")),
                  choiceInput(QStringLiteral("direction"), QObject::tr("Direction"),
                              {{QStringLiteral("any"), QStringLiteral("Any")},
                               {QStringLiteral("along"), QStringLiteral("Along the Flutes")},
                               {QStringLiteral("across"), QStringLiteral("Across the Flutes")}},
-                             QStringLiteral("any")),
+                             QStringLiteral("any"))
+                     .withTooltip(QObject::tr("For creases along the flutes, across them, or either")),
                  choiceInput(QStringLiteral("side"), QObject::tr("Front"),
                              {{QStringLiteral("any"), QStringLiteral("Either Side")},
                               {QStringLiteral("inner"), QStringLiteral("Inside the Fold")},
                               {QStringLiteral("outer"), QStringLiteral("Outside the Fold")}},
-                             QStringLiteral("any")),
+                             QStringLiteral("any"))
+                     .withTooltip(QObject::tr("For folds with the sheet's front inside the fold, outside it, or "
+                                              "either")),
                  choiceInput(QStringLiteral("kind"), QObject::tr("Measured"),
                              {{QStringLiteral("deduction"), QStringLiteral("Deduction")},
                               {QStringLiteral("allowance"), QStringLiteral("Allowance")}},
-                             QStringLiteral("deduction")),
+                             QStringLiteral("deduction"))
+                     .withTooltip(QObject::tr("Whether the value is a measured deduction or a flat length")),
                  valueInput(QStringLiteral("value"), QObject::tr("Value per 90°"), ValueKind::Length,
                             QStringLiteral("4 mm"))
                      .withTooltip(QObject::tr("The measured deduction or flat length of a 90° crease"))},
@@ -946,6 +956,7 @@ QVector<InputDef> ruleInputs(std::function<bool(const CommandState&)> shown, boo
           .withVisible(visible("equation")),
       valueInput(QStringLiteral("slit_length"), QObject::tr("Slit Length"), ValueKind::Length, QStringLiteral("20 mm"))
           .withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("How long each slit of the kerf bend's lattice is, along the bend line"))
           .withVisible(visible("kerf_bend")),
       valueInput(QStringLiteral("slit_gap"), QObject::tr("Slit Gap"), ValueKind::Length, QStringLiteral("3 mm"))
           .withStepMinimum(0.0, true)
@@ -969,6 +980,7 @@ QVector<InputDef> ruleInputs(std::function<bool(const CommandState&)> shown, boo
                   .withHeading(QObject::tr("Reliefs"))
            << valueInput(QStringLiteral("bend_relief_width"), QObject::tr("Bend Relief Width"), ValueKind::Length,
                          QStringLiteral("1 mm"))
+                  .withTooltip(QObject::tr("How wide a bend relief cuts into the face"))
                   .withVisible([](const CommandState& state) {
                     return reliefWidthShown(state.choice(QStringLiteral("bend_relief")));
                   })
@@ -984,6 +996,7 @@ QVector<InputDef> ruleInputs(std::function<bool(const CommandState&)> shown, boo
                   .withTooltip(QObject::tr("Used where two bends meet: at Flange corners and by Corner Relief"))
            << valueInput(QStringLiteral("corner_relief_width"), QObject::tr("Corner Relief Width"),
                          ValueKind::Length, QStringLiteral("1 mm"))
+                  .withTooltip(QObject::tr("The width of the relief cut where two bends meet"))
            << valueInput(QStringLiteral("corner_relief_depth"), QObject::tr("Corner Relief Depth"),
                          ValueKind::Length, QStringLiteral("2 mm"))
                   .withVisible([](const CommandState&) { return false; });
@@ -1237,7 +1250,8 @@ CommandDef sheetFaceCommand(const CommandContext& context) {
     return !joins(s) && s.choice(QStringLiteral("rules")) == QStringLiteral("new");
   };
   def.inputs = {
-      selectionInput(QStringLiteral("profiles"), QObject::tr("Profiles"), SelectKind::Profile, 1, 0),
+      selectionInput(QStringLiteral("profiles"), QObject::tr("Profiles"), SelectKind::Profile, 1, 0)
+          .withTooltip(QObject::tr("Closed sketch profiles the sheet's outline is made of")),
       choiceInput(QStringLiteral("operation"), QObject::tr("Operation"),
                   {{QStringLiteral("new_body"), QStringLiteral("New Body")}, {QStringLiteral("join"), QStringLiteral("Join")}},
                   QStringLiteral("new_body"))
@@ -1553,8 +1567,10 @@ CommandDef sheetFlangeCommand(const CommandContext& context) {
                                    "edge's ends"))
           .withVisible(widthShown),
       valueInput(QStringLiteral("start"), QObject::tr("Start Offset"), ValueKind::Length, QStringLiteral("0 mm")).withStepMinimum(0.0)
+          .withTooltip(QObject::tr("How far the wall starts in from the edge's start"))
           .withVisible(offsets),
       valueInput(QStringLiteral("end"), QObject::tr("End Offset"), ValueKind::Length, QStringLiteral("0 mm")).withStepMinimum(0.0)
+          .withTooltip(QObject::tr("How far the wall ends short of the edge's other end"))
           .withVisible(offsets),
       valueInput(QStringLiteral("before"), QObject::tr("Before the Middle"), ValueKind::Length, QStringLiteral("10 mm"))
           .withTooltip(QObject::tr("From the edge's middle towards the end the Start Offset is measured from"))
@@ -2076,9 +2092,11 @@ CommandDef sheetHemCommand(const CommandContext& context) {
           .withTooltip(QObject::tr("How much of the edge the hem covers")),
       valueInput(QStringLiteral("start"), QObject::tr("Start Offset"), ValueKind::Length, QStringLiteral("0 mm"))
           .withStepMinimum(0.0)
+          .withTooltip(QObject::tr("How far the hem starts in from the edge's start"))
           .withVisible(offsets),
       valueInput(QStringLiteral("end"), QObject::tr("End Offset"), ValueKind::Length, QStringLiteral("0 mm"))
           .withStepMinimum(0.0)
+          .withTooltip(QObject::tr("How far the hem ends short of the edge's other end"))
           .withVisible(offsets),
       valueInput(QStringLiteral("before"), QObject::tr("Before the Middle"), ValueKind::Length, QStringLiteral("10 mm"))
           .withTooltip(QObject::tr("From the edge's middle towards the end the Start Offset is measured from"))
@@ -2627,10 +2645,12 @@ CommandDef sheetFoldCommand(const CommandContext& context) {
       choiceInput(QStringLiteral("stationary_side"), QObject::tr("Fixed Side"),
                   {{QStringLiteral("left"), QStringLiteral("Left of the Line")},
                    {QStringLiteral("right"), QStringLiteral("Right of the Line")}},
-                  QStringLiteral("left")),
+                  QStringLiteral("left"))
+          .withTooltip(QObject::tr("The side of the line, seen along its direction, that stays; the other side folds")),
       angleInput(),
       flipInput(QStringLiteral("flip"), QObject::tr("Flip")),
-      choiceInput(QStringLiteral("position"), QObject::tr("Position"), kPositions, QStringLiteral("bend_line")),
+      choiceInput(QStringLiteral("position"), QObject::tr("Position"), kPositions, QStringLiteral("bend_line"))
+          .withTooltip(QObject::tr("Where the bend lies against the line; At Edge: the bend starts at the line")),
   };
   def.inputs += overrideInputs(true);
   def.enabled = [&context] { return hasSheets(context); };
@@ -2697,7 +2717,9 @@ CommandDef cornerCommand(const CommandContext& context, bool round) {
           .withAccepts(isCorner),
   };
   if (round) {
-    def.inputs << valueInput(QStringLiteral("radius"), QObject::tr("Radius"), ValueKind::Length, QStringLiteral("2 mm")).withStepMinimum(0.0, true);
+    def.inputs << valueInput(QStringLiteral("radius"), QObject::tr("Radius"), ValueKind::Length, QStringLiteral("2 mm"))
+                      .withTooltip(QObject::tr("The rounding's radius at each corner, seen on the face"))
+                      .withStepMinimum(0.0, true);
   } else {
     // A distance and the bevel's angle besides two distances (mitcad#3125).
     const auto byAngle = [](const CommandState& s) {
@@ -2828,6 +2850,7 @@ CommandDef sheetCornerReliefCommand(const CommandContext& context) {
       checkInput(QStringLiteral("custom_relief"), QObject::tr("Own Corner Relief"), false)
           .withTooltip(QObject::tr("Off: the rules' corner relief")),
       choiceInput(QStringLiteral("relief_type"), QObject::tr("Relief Shape"), kCornerReliefs, QStringLiteral("round"))
+          .withTooltip(QObject::tr("The notch cut where the two bends meet: rectangular, round or a tear"))
           .withVisible(own),
       valueInput(QStringLiteral("relief_width"), QObject::tr("Relief Size"), ValueKind::Length, QStringLiteral("2 mm"))
           .withTooltip(QObject::tr("A round relief's diameter, a rectangular one's side"))
@@ -3054,15 +3077,17 @@ namespace {
 const Choices kSheetCutTypes = {{QStringLiteral("profiles"), QStringLiteral("Profiles")},
                                 {QStringLiteral("straight"), QStringLiteral("Straight")},
                                 {QStringLiteral("plane"), QStringLiteral("To Plane")}};
-// How far a straight cut reaches along the sketch's normal.
+// How far a straight cut reaches along the sketch's normal; Symmetric
+// (mitcad#4697, GitHub #1628) through all on both sides of the sketch.
 const Choices kSheetCutExtents = {{QStringLiteral("through_all"), QStringLiteral("All")},
-                                  {QStringLiteral("distance"), QStringLiteral("Distance")}};
+                                  {QStringLiteral("distance"), QStringLiteral("Distance")},
+                                  {QStringLiteral("symmetric"), QStringLiteral("Symmetric")}};
 // Their labels for the catalogues: the panel translates them in the
 // context Choice (choiceLabel, framework/CommandPanel.cpp).
 [[maybe_unused]] constexpr const char* kSheetCutTypeLabels[] = {
     QT_TRANSLATE_NOOP("Choice", "Profiles"), QT_TRANSLATE_NOOP("Choice", "Straight"),
     QT_TRANSLATE_NOOP("Choice", "To Plane"), QT_TRANSLATE_NOOP("Choice", "All"),
-    QT_TRANSLATE_NOOP("Choice", "Distance")};
+    QT_TRANSLATE_NOOP("Choice", "Distance"), QT_TRANSLATE_NOOP("Choice", "Symmetric")};
 
 bool cutToPlane(const CommandState& state) {
   return state.choice(QStringLiteral("cut_type")) == QStringLiteral("plane");
@@ -3081,6 +3106,15 @@ bool cutDeveloped(const CommandState& state) { return !cutToPlane(state) && !cut
 bool straightByDistance(const CommandState& state) {
   return cutStraight(state) && state.choice(QStringLiteral("extent")) == QStringLiteral("distance");
 }
+
+// A straight cut through all on both sides (mitcad#4697).
+bool straightSymmetric(const CommandState& state) {
+  return cutStraight(state) && state.choice(QStringLiteral("extent")) == QStringLiteral("symmetric");
+}
+
+// Flip only where the side changes the cut: not for Symmetric, which
+// reaches both sides.
+bool straightFlips(const CommandState& state) { return cutStraight(state) && !straightSymmetric(state); }
 
 // The sheet a straight cut cuts: the one sheet of the design, when there is
 // one, else none (picked in the panel).
@@ -3115,13 +3149,17 @@ Built buildStraightCut(const CommandState& state, const CommandContext& context)
   if (straightByDistance(state)) {
     extent = {{QStringLiteral("type"), QStringLiteral("distance")},
               {QStringLiteral("distance"), state.expression(QStringLiteral("distance"))}};
+  } else if (straightSymmetric(state)) {
+    extent = {{QStringLiteral("type"), QStringLiteral("symmetric")}};
   }
   result.def = {{QStringLiteral("type"), QStringLiteral("sheet_cut")},
                 {QStringLiteral("body"), bodies.first().owner},
                 {QStringLiteral("mode"), QStringLiteral("straight")},
                 {QStringLiteral("extent"), extent},
                 {QStringLiteral("profiles"), profileRefsOf(profiles, state, context)}};
-  if (state.checked(QStringLiteral("straight_flip"))) {
+  // A Flip left on from another extent is hidden with Symmetric and not
+  // saved: both sides are cut either way.
+  if (straightFlips(state) && state.checked(QStringLiteral("straight_flip"))) {
     result.def.insert(QStringLiteral("flip"), true);
   }
   return result;
@@ -3177,9 +3215,11 @@ CommandDef sheetCutCommand(const CommandContext& context) {
           .withTooltip(QObject::tr("Profiles: square to the material; Straight: along the sketch's normal; "
                                    "To Plane: trims flat faces")),
       selectionInput(QStringLiteral("profiles"), QObject::tr("Profiles"), SelectKind::Profile, 1, 0)
+          .withTooltip(QObject::tr("Closed sketch profiles to cut through the sheet's thickness"))
           .withVisible(cutByProfiles),
-      selectionInput(QStringLiteral("stationary"), QObject::tr("Face"), SelectKind::Face, 1, 1)
-          .withTooltip(QObject::tr("The flat face the sketch lies on"))
+      // A second face parallel to the first cuts it too (mitcad#4772).
+      selectionInput(QStringLiteral("stationary"), QObject::tr("Face"), SelectKind::Face, 1, 2)
+          .withTooltip(QObject::tr("The flat face the sketch lies on or is parallel to; a second face is cut too"))
           .withAccepts(isPanelFace)
           .withVisible(cutDeveloped),
       selectionInput(QStringLiteral("bends"), QObject::tr("Across Bends"), SelectKind::Face, 0, 0)
@@ -3210,15 +3250,17 @@ CommandDef sheetCutCommand(const CommandContext& context) {
           })
           .withVisible(cutStraight),
       choiceInput(QStringLiteral("extent"), QObject::tr("Extent"), kSheetCutExtents, QStringLiteral("through_all"))
-          .withTooltip(QObject::tr("How far the cut reaches along the sketch's normal: All, or a Distance"))
+          .withTooltip(QObject::tr("How far the cut reaches along the sketch's normal; Symmetric: through all "
+                                   "on both sides"))
           .withVisible(cutStraight),
       valueInput(QStringLiteral("distance"), QObject::tr("Distance"), ValueKind::Length, QStringLiteral("10 mm"))
           .withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("How far the cut reaches from the sketch along its normal"))
           .withDefaultDistance() // mitcad#3245
           .withVisible(straightByDistance),
       flipInput(QStringLiteral("straight_flip"), QObject::tr("Flip"))
           .withTooltip(QObject::tr("On: cuts against the sketch's normal"))
-          .withVisible(cutStraight),
+          .withVisible(straightFlips),
       // To Plane (mitcad#2675).
       // A sketch's profile or curve clicked here is no plane: why, in the
       // status bar, instead of a click that does nothing (mitcad#3088).
@@ -3267,8 +3309,22 @@ CommandDef sheetCutCommand(const CommandContext& context) {
     Built result;
     const Selection& profiles = state.items(QStringLiteral("profiles"));
     // Profiles of several sketches are one cut (mitcad#209).
-    const SelectionItem fixed = state.items(QStringLiteral("stationary")).first();
+    const Selection& faces = state.items(QStringLiteral("stationary"));
+    const SelectionItem fixed = faces.first();
     const QJsonObject panel = pickedPanel(fixed, context, result, QStringLiteral("stationary"));
+    // A second face, parallel to the sketch (a channel's other flange), is
+    // cut from the same profiles (mitcad#4772); the front and the back of
+    // one face are that face once.
+    QJsonObject second;
+    if (faces.size() > 1 && result.error.isEmpty()) {
+      if (faces.at(1).owner != fixed.owner) {
+        return Built::failure(QObject::tr("Select two faces of one sheet."), QStringLiteral("stationary"));
+      }
+      second = pickedPanel(faces.at(1), context, result, QStringLiteral("stationary"));
+      if (second == panel) {
+        second = QJsonObject();
+      }
+    }
     QJsonArray bends;
     for (const SelectionItem& item : state.items(QStringLiteral("bends"))) {
       const QJsonObject bend = pickedBend(item, context, result, QStringLiteral("bends"));
@@ -3284,6 +3340,9 @@ CommandDef sheetCutCommand(const CommandContext& context) {
                   {QStringLiteral("stationary"), panel},
                   {QStringLiteral("open_bends"), bends},
                   {QStringLiteral("profiles"), profileRefsOf(profiles, state, context)}};
+    if (!second.isEmpty()) {
+      result.def.insert(QStringLiteral("second_stationary"), second);
+    }
     return result;
   };
   def.load = [](const QJsonObject& feature, CommandState& state, const CommandContext& context) {
@@ -3309,6 +3368,8 @@ CommandDef sheetCutCommand(const CommandContext& context) {
       if (str(extent, "type") == QStringLiteral("distance")) {
         state.setChoice(QStringLiteral("extent"), QStringLiteral("distance"));
         loadValue(state, QStringLiteral("distance"), extent.value(QStringLiteral("distance")), feature, context);
+      } else if (str(extent, "type") == QStringLiteral("symmetric")) {
+        state.setChoice(QStringLiteral("extent"), QStringLiteral("symmetric"));
       } else {
         state.setChoice(QStringLiteral("extent"), QStringLiteral("through_all"));
       }
@@ -3317,7 +3378,12 @@ CommandDef sheetCutCommand(const CommandContext& context) {
     }
     state.setChoice(QStringLiteral("cut_type"), QStringLiteral("profiles"));
     loadProfiles(state, QStringLiteral("profiles"), feature.value(QStringLiteral("profiles")).toArray());
-    state.setItems(QStringLiteral("stationary"), {panelFace(body, feature.value(QStringLiteral("stationary")).toObject())});
+    // Its second face (mitcad#4772), when it cuts two.
+    Selection faces{panelFace(body, feature.value(QStringLiteral("stationary")).toObject())};
+    if (feature.contains(QStringLiteral("second_stationary"))) {
+      faces.append(panelFace(body, feature.value(QStringLiteral("second_stationary")).toObject()));
+    }
+    state.setItems(QStringLiteral("stationary"), faces);
     Selection bends;
     for (const QJsonValue& bend : feature.value(QStringLiteral("open_bends")).toArray()) {
       bends.append(bendFace(body, bend.toObject()));
@@ -3333,13 +3399,16 @@ CommandDef sheetCutCommand(const CommandContext& context) {
     if (cutStraight(state)) {
       return QStringLiteral("Added straight sheet cut of %1 profile(s) %2%3")
           .arg(state.items(QStringLiteral("profiles")).size())
-          .arg(straightByDistance(state) ? QStringLiteral("for ") + state.text(QStringLiteral("distance"))
-                                         : QStringLiteral("through all"))
-          .arg(state.checked(QStringLiteral("straight_flip")) ? QStringLiteral(" flipped") : QString());
+          .arg(straightByDistance(state)  ? QStringLiteral("for ") + state.text(QStringLiteral("distance"))
+               : straightSymmetric(state) ? QStringLiteral("through all on both sides")
+                                          : QStringLiteral("through all"))
+          .arg(straightFlips(state) && state.checked(QStringLiteral("straight_flip")) ? QStringLiteral(" flipped")
+                                                                                     : QString());
     }
-    return QStringLiteral("Added sheet cut of %1 profile(s) across %2 bend(s)")
+    return QStringLiteral("Added sheet cut of %1 profile(s) across %2 bend(s)%3")
         .arg(state.items(QStringLiteral("profiles")).size())
-        .arg(state.items(QStringLiteral("bends")).size());
+        .arg(state.items(QStringLiteral("bends")).size())
+        .arg(state.items(QStringLiteral("stationary")).size() > 1 ? QStringLiteral(" on two faces") : QString());
   };
   return def;
 }
@@ -3378,7 +3447,8 @@ CommandDef sheetPerforateCommand(const CommandContext& context) {
             return body;
           }),
       valueInput(QStringLiteral("diameter"), QObject::tr("Diameter"), ValueKind::Length, QStringLiteral("5 mm"))
-          .withStepMinimum(0.0, true),
+          .withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("The diameter of each round hole")),
       valueInput(QStringLiteral("pitch"), QObject::tr("Pitch"), ValueKind::Length, QStringLiteral("10 mm"))
           .withTooltip(QObject::tr("The distance between neighboring hole centers"))
           .withStepMinimum(0.0, true),
@@ -3389,7 +3459,8 @@ CommandDef sheetPerforateCommand(const CommandContext& context) {
       choiceInput(QStringLiteral("pattern"), QObject::tr("Pattern"),
                   {{QStringLiteral("staggered"), QStringLiteral("Staggered")},
                    {QStringLiteral("square"), QStringLiteral("Square")}},
-                  QStringLiteral("staggered")),
+                  QStringLiteral("staggered"))
+          .withTooltip(QObject::tr("Staggered: each row offset from the last; Square: holes in rows and columns")),
       selectionInput(QStringLiteral("stationary"), QObject::tr("Fixed Panel"), SelectKind::Face, 0, 1)
           .withTooltip(QObject::tr("The flat face whose axes set the grid direction"))
           .withAccepts(isPanelFace)
@@ -5180,9 +5251,11 @@ CommandDef sheetContourFlangeCommand(const CommandContext& context) {
           .withVisible(single),
       valueInput(QStringLiteral("start"), QObject::tr("Start Offset"), ValueKind::Length, QStringLiteral("0 mm"))
           .withStepMinimum(0.0)
+          .withTooltip(QObject::tr("How far the sheet starts in from the edge's start"))
           .withVisible(offsets),
       valueInput(QStringLiteral("end"), QObject::tr("End Offset"), ValueKind::Length, QStringLiteral("0 mm"))
           .withStepMinimum(0.0)
+          .withTooltip(QObject::tr("How far the sheet ends short of the edge's other end"))
           .withVisible(offsets),
       valueInput(QStringLiteral("length"), QObject::tr("Length"), ValueKind::Length, QStringLiteral("10 mm"))
           .withStepMinimum(0.0, true)

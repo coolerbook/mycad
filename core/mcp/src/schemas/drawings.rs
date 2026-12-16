@@ -239,7 +239,7 @@ fn template() -> Value {
 }
 
 fn scale() -> Value {
-    json!({"type": ["string", "number"], "description": "\"1:2\", \"2:1\" or a positive number; \"parent\" for its parent's; \"fit\" for one that fits the sheet (a base view's)"})
+    json!({"type": ["string", "number"], "description": "\"1:2\", \"2:1\", an architectural scale (\"3/4\\\" = 1'\", \"5/8\\\" = 1'\", \"1 1/2\\\" = 1'-0\\\"\"; its label and the title block then write it so) or a positive number; \"parent\" for its parent's; \"fit\" for one that fits the sheet (a base view's)"})
 }
 
 fn style() -> Value {
@@ -288,7 +288,7 @@ fn camera() -> Value {
 fn subject() -> Value {
     json!({
         "type": "object",
-        "description": "What a base view shows: {\"type\": \"design\"} (the bodies shown now), {\"type\": \"occurrence\", \"occurrence\": \"O1/O4\"} or {\"type\": \"bodies\", \"bodies\": [{\"body\": \"F2.b0\", \"occurrence\": \"O1\"}]} or a sheet-metal body's Flat Pattern {\"type\": \"flat_pattern\", \"body\": \"F3.b0\", \"occurrence\": \"O1\", \"bend_notes\": false} (its developed blank seen square on with its bend lines; occurrence and bend_notes optional)",
+        "description": "What a base view shows: {\"type\": \"design\"} (the bodies shown now), {\"type\": \"occurrence\", \"occurrence\": \"O1/O4\"} or {\"type\": \"bodies\", \"bodies\": [{\"body\": \"F2.b0\", \"occurrence\": \"O1\"}]} or a sheet-metal body's Flat Pattern {\"type\": \"flat_pattern\", \"body\": \"F3.b0\", \"occurrence\": \"O1\", \"bend_notes\": false, \"flipped\": true} (its developed blank seen square on with its bend lines; occurrence, bend_notes and flipped optional; flipped shows the other side of the body's Seen From)",
         "properties": {"type": {"type": "string", "enum": ["design", "occurrence", "bodies", "flat_pattern"]}},
         "required": ["type"]
     })
@@ -447,7 +447,14 @@ fn drawings(name: &str) -> Option<Value> {
                 "grid": nullable("Its grid's step, paper mm, 0.1 to 100; null: 5", "number"),
                 "snap_grid": json!({"type": "boolean", "description": "Snap to Grid: views placed or dragged snap their place to the sheet's grid, annotations on a view to their view's grid (drawing_snap tells where)"}),
                 "label_height": nullable("View Label Height: the letters' height of every view's label (SECTION A-A, DETAIL B) and of its section lines' and detail circles' letters, paper mm, 1.8 to 20; null: 5", "number"),
-                "extension_gap": nullable("Extension Line Gap: how far every extension line of its dimensions, edge extensions and datum labels stands off what it starts from (past the tip of a center mark's arm it runs along), paper mm, 0 to 10; null: 1", "number")
+                "extension_gap": nullable("Extension Line Gap: how far every extension line of its dimensions, edge extensions and datum labels stands off what it starts from (past the tip of a center mark's arm it runs along), paper mm, 0 to 10; null: 1", "number"),
+                "paper_units": nullable("Paper Units: the length unit (mm, cm, m, in, ft, um, mil) the application shows and takes its Drawing settings' paper lengths in on every sheet; they stay stored in paper mm and nothing drawn, printed or exported changes; null: the shown sheet's Units", "string"),
+                "line_widths": json!({"type": "string", "enum": ["iso_128", "asme_y14_2", "custom"], "description": "Line Widths: the widths of every narrow, wide and extra wide line of the drawing (views, annotations, sheet, print and every export): iso_128 0.18/0.35/0.7 mm (the default), asme_y14_2 0.3/0.6/1.2 mm, custom its thin_width, thick_width and extra_thick_width; hatching and the frame keep theirs; Standard does not change it"}),
+                "thin_width": nullable("Custom Line Widths' Thin Line Width, paper mm, 0.05 to 2; null: 0.18", "number"),
+                "thick_width": nullable("Custom Line Widths' Thick Line Width, paper mm, 0.05 to 2; null: 0.35", "number"),
+                "extra_thick_width": nullable("Custom Line Widths' Extra Thick Line Width, paper mm, 0.05 to 2; null: 0.7", "number"),
+                "length_display": json!({"type": "string", "enum": ["decimal", "fractional_inches", "feet_inches"], "description": "Length Display: the lengths its dimensions, hole callouts and tables write on its inch and foot sheets, as decimals (the default), fractional inches (122 1/2\") or feet and fractional inches (10' 2 1/2\"); metric sheets stay decimal"}),
+                "fraction_precision": json!({"type": ["integer", "null"], "enum": [2, 4, 8, 16, 32, 64, null], "description": "Fraction Precision: the denominator its fractions are rounded to (1/2 to 1/64 inch); null: 64"})
             },
             "required": ["drawing"],
             "examples": [{"cmd": "edit_drawing", "drawing": "D1", "name": "Bracket", "decimals": 1}, {"cmd": "edit_drawing", "drawing": "D1", "standard": "asme"}]
@@ -532,7 +539,9 @@ fn drawings(name: &str) -> Option<Value> {
                 "explode": text("A base view's explode view by name: its subject at the explode's places with thin phantom trail lines; assembled when left out"),
                 "frame": frame(),
                 "camera": camera(),
-                "on_grid": json!({"type": "boolean", "description": "Its place snapped to the drawing's grid while the drawing's Snap to Grid is on (an aligned view's along its parent only); as worked out when left out"})
+                "on_grid": json!({"type": "boolean", "description": "Its place snapped to the drawing's grid while the drawing's Snap to Grid is on (an aligned view's along its parent only); as worked out when left out"}),
+                "inherit_breaks": json!({"type": "boolean", "description": "Inherit Break: a projected view beside, above or below its parent takes the parent's breaks across the axis both share (on when left out for such a view; true for another view is refused)"}),
+                "thread_symbols": json!({"type": "boolean", "description": "Thread Symbols: its threads drawn by the drawing convention, or as their edges show them; off for an isometric or shaded view, on for others when left out"})
             },
             "required": ["drawing", "type"],
             "examples": [
@@ -555,8 +564,8 @@ fn drawings(name: &str) -> Option<Value> {
                 "label": text("Its label; \"\" for the default"),
                 "label_offset": p2("Where its label goes from under the middle of its box, sheet mm; [0, 0] puts it back"),
                 "label_move": p2("Its label moved by this on the sheet (a drag)"),
-                "letter_move": json!({"type": "object", "properties": {"end": {"type": "integer", "enum": [0, 1]}, "by": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}}, "required": ["end", "by"], "description": "A section's letter on its parent's cutting line moved on the sheet by `by` (mm): end 0 the one at the line's start, 1 at its end; the other letter stays"}),
-                "letter_reset": json!({"type": "integer", "enum": [0, 1], "description": "A section's letter put back behind its arrow: 0 the one at the line's start, 1 at its end"}),
+                "letter_move": json!({"type": "object", "properties": {"end": {"type": "integer", "enum": [0, 1]}, "by": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}}, "required": ["end", "by"], "description": "A section's letter on its parent's cutting line moved on the sheet by `by` (mm): end 0 the one at the line's start, 1 at its end; the other letter stays; a detail's one letter beside its circle is end 0"}),
+                "letter_reset": json!({"type": "integer", "enum": [0, 1], "description": "A section's letter put back behind its arrow: 0 the one at the line's start, 1 at its end; a detail's letter 0, back beside its circle"}),
                 "direction": direction(),
                 "subject": subject(),
                 "side": choice(SIDES, "A projected view's side of its parent"),
@@ -582,10 +591,14 @@ fn drawings(name: &str) -> Option<Value> {
                 "rotation": number("How far it is turned on the sheet, degrees counter-clockwise"),
                 "explode": text("A base view's explode view by name; \"\" shows the design assembled"),
                 "bend_notes": json!({"type": "boolean", "description": "A Flat Pattern view's bend notes (direction, angle and inside radius beside each bend line) on or off"}),
+                "flipped": json!({"type": "boolean", "description": "A Flat Pattern view's Flip: its blank seen from the other side of the body's Seen From (bend directions, notes and bend tables follow), or false to follow the body's Seen From again"}),
                 "hidden": json!({"type": "boolean", "description": "Hidden on the sheet (kept with its annotations and links, not drawn, exported or printed), or shown again"}),
                 "warn_out_of_date": json!({"type": "boolean", "description": "Warn When View Is Out of Date, of a base view placed with the whole component (others are refused): false keeps it off the sheet's marks and warnings; the drawing query still reports it"}),
                 "frame": frame(),
-                "camera": camera()
+                "camera": camera(),
+                "inherit_breaks": json!({"type": "boolean", "description": "Inherit Break of a projected view in line with its parent: on, its own breaks across the shared axis give way to the parent's; off, the parent's bands it took stay as its own"}),
+                "edit_break": json!({"type": "object", "properties": {"index": {"type": "integer", "minimum": 0}, "from": {"type": "number"}, "to": {"type": "number"}, "gap": {"type": "number", "minimum": 0}}, "required": ["index"], "additionalProperties": false, "description": "One of its own breaks (by its index in breaks) edited in place: from and to in view mm along its direction (model mm from the component's origin), gap in paper mm; what is left out stays; an overlapping band is refused"}),
+                "thread_symbols": json!({"type": "boolean", "description": "Thread Symbols: its threads drawn by the drawing convention (on) or as their edges show them (off); the view's own, kept through style and orientation changes"})
             },
             "required": ["drawing", "view"],
             "examples": [
@@ -806,7 +819,7 @@ fn drawings(name: &str) -> Option<Value> {
             "examples": [{"cmd": "move_drawing_sheet", "drawing": "D1", "sheet": 2, "to": 0}]
         }),
         "edit_drawing_title_block" => json!({
-            "description": "Sets a sheet's title block as the title block editor leaves it: its size, lines, fields and images, kept in the sheet's copy of its template, and whether the template draws its frame and its title block.",
+            "description": "Sets a sheet's title block as the title block editor leaves it: its size, lines, fields and images, kept in the sheet's copy of its template, whether the template draws its frame and its title block, and its revision table.",
             "properties": {
                 "drawing": drawing(),
                 "sheet": sheet("The sheet, from 0 (default 0)"),
@@ -826,6 +839,28 @@ fn drawings(name: &str) -> Option<Value> {
                 },
                 "show_frame": {"type": "boolean", "description": "Whether the sheet's template draws its frame (mitcad#2325); as it is when left out"},
                 "show_title_block": {"type": "boolean", "description": "Whether the sheet's template draws its title block, its fields and the revision table (mitcad#2325); as it is when left out. A sheet without a title block is refused unless this is true"},
+                "revision_table": {
+                    "type": ["object", "null"],
+                    "description": "The template's revision table above the title block (mitcad#5159), drawn once the drawing has a revision; null removes it, as it is when left out. Its rows and its header (5 mm each) must fit in the frame above the block",
+                    "properties": {
+                        "rows": {"type": "integer", "minimum": 1, "maximum": 50, "description": "How many of the latest revisions it shows (default 4)"},
+                        "columns": {
+                            "type": "array",
+                            "minItems": 4,
+                            "maxItems": 4,
+                            "description": "The columns of the revision's letter, description, date and author, in that order; left out: REV 12 mm, DESCRIPTION the rest, DATE 24 mm, BY 28 mm",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "heading": {"type": "string", "description": "Written in the header row"},
+                                    "width": {"type": "number", "exclusiveMinimum": 0, "maximum": 2000, "description": "mm; left out, the default (the description's then takes the rest of the block's width; given, the table is as wide as its columns, its right edge on the block's)"}
+                                },
+                                "additionalProperties": false
+                            }
+                        }
+                    },
+                    "additionalProperties": false
+                },
                 "properties": {
                     "type": "array",
                     "description": "The template's own properties (mitcad#4505), replacing its list; as they are when left out. Each is filled in per sheet (title_block.properties of add_drawing_sheet and edit_drawing_sheet) and shown by a field's {Name}; a name is not one a field fills in by itself (title, author, …), has no brace and is not taken twice",

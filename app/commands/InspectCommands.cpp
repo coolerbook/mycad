@@ -30,6 +30,7 @@
 #include <utility>
 #include <vector>
 
+#include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
 #include <QCoreApplication>
@@ -104,6 +105,7 @@
 #include "SymmetryCheck.hpp"
 #include "ThicknessAnalysis.hpp"
 #include "ThreadOfFace.hpp"
+#include "MeasuredParameterCommand.hpp"
 #include "../view/MeasurementWire.hpp"
 #include "mitcad/geometry/datum.hpp"
 #include "mitcad/geometry/import.hpp"
@@ -317,9 +319,10 @@ Inspection::Value boundaryRow(double length, const LengthFormat& unit) {
   return row;
 }
 
-// A planar face's Outer and Inner under its Total boundary length
+// A face's Outer and Inner under its Total boundary length
 // (mitcad#4132): its outer boundary alone and its holes' boundaries added
-// together, when the measure query gives them (a planar face with holes).
+// together, when the measure query gives them (a face with holes, planar
+// or curved, mitcad#4688).
 void addBoundarySplitRows(std::vector<Inspection::Value>& values, const QJsonObject& item, const LengthFormat& unit) {
   const QJsonValue outer = item.value(QStringLiteral("outer_boundary_length"));
   const QJsonValue inner = item.value(QStringLiteral("inner_boundary_length"));
@@ -366,7 +369,7 @@ void addThreadRow(std::vector<Inspection::Value>& values, const SelectionItem& i
 // What the measure query says of one selection as the rows of its group in
 // the panel (mitcad#1010): Diameter, Radius, a toroidal face's Inner
 // diameter, Outer diameter and Tube radius (mitcad#3101), a body's Volume and
-// Surface area, a face's Area and Total boundary length (a planar face with
+// Surface area, a face's Area and Total boundary length (a face with
 // holes its Outer and Inner under it, mitcad#4132), an edge's Length (a
 // full circle's Circumference, an arc's Arc length and Chord length), a
 // point's X, Y and Z (mitcad#3551), the axis through its point and its
@@ -771,6 +774,167 @@ QJsonValue measureRef(const SelectionItem& item) {
 
 bool isSketchItem(const SelectionItem& item) {
   return item.kind == SelectKind::SketchCurve || item.kind == SelectKind::SketchPoint;
+}
+
+// ---------------------------------------------------------------------------
+// Make Parameter… (mitcad#4708, GitHub mitcad/Mitcad#1590; app/COMMANDS.md
+// "Make Parameter from Measure"): a value row of Measure offers the
+// Measured Parameter its value makes (Inspection::Value::parameter); the
+// session asks for the name and adds it.
+
+// A pick as the measured_parameter feature takes it: its geometry and the
+// occurrence path that places it; none for what the feature does not
+// measure (sketch curves and points, fixed planes, mount frames).
+std::optional<QJsonObject> parameterPick(const SelectionItem& item) {
+  switch (item.kind) {
+  case SelectKind::Face:
+  case SelectKind::Edge:
+  case SelectKind::Vertex:
+  case SelectKind::Body:
+  case SelectKind::Axis:
+  case SelectKind::Point:
+    break;
+  case SelectKind::Plane:
+    if (isFixedPlane(item) || isMountFrame(item)) {
+      return std::nullopt;
+    }
+    break;
+  default:
+    return std::nullopt;
+  }
+  const QJsonValue geometry = item.reference();
+  if (geometry.isNull() || geometry.isUndefined()) {
+    return std::nullopt;
+  }
+  QJsonObject pick{{QStringLiteral("geometry"), geometry}};
+  if (!item.occurrence.isEmpty()) {
+    pick.insert(QStringLiteral("occurrence"), item.occurrence);
+  }
+  return pick;
+}
+
+// What a row offers: the definition without its parameter, the start of
+// the name proposed (the value's kind: "total_length") and the value as
+// the model reads it (millimetres, square or cubic ones, or degrees).
+QJsonObject parameterOffer(const QString& value, const QString& measured, const QJsonArray& picks,
+                           const QJsonArray& second = QJsonArray()) {
+  QJsonObject offer{{QStringLiteral("type"), QStringLiteral("measured_parameter")},
+                    {QStringLiteral("value"), value},
+                    {QStringLiteral("picks"), picks},
+                    {QStringLiteral("name"), value},
+                    {QStringLiteral("measured"), measured}};
+  if (!second.isEmpty()) {
+    offer.insert(QStringLiteral("second"), second);
+  }
+  return offer;
+}
+
+// Make Parameter… while a sub-component is active (mitcad#4787): the
+// feature goes into the active component's timeline, which reads its picks'
+// occurrence paths from there. Each offer's paths, from the root as Measure
+// picks them, are made paths from the active component; an offer whose
+// picks that component cannot read keeps the reason in "refused", which
+// Make Parameter… shows instead of asking for a name.
+void placeParameterOffers(Inspection& result, const CommandContext& context) {
+  std::optional<QString> active;
+  const auto place = [&active, &context](QJsonObject& offer) {
+    if (offer.isEmpty()) {
+      return;
+    }
+    if (!active) {
+      active = activeComponentUid(context);
+    }
+    const QString refused = measuredPicksFrom(offer, *active, context);
+    if (!refused.isEmpty()) {
+      offer.insert(QStringLiteral("refused"), refused);
+    }
+  };
+  for (Inspection::Value& row : result.values) {
+    place(row.parameter);
+  }
+  for (Inspection::Group& group : result.groups) {
+    for (Inspection::Value& row : group.values) {
+      place(row.parameter);
+    }
+  }
+}
+
+// A measured number with its unit, as an expression reads it.
+QString measuredText(double value, const char* unit) {
+  return QStringLiteral("%1 %2").arg(QString::number(value, 'g', 12), QLatin1String(unit));
+}
+
+// The offers of one pick's rows: an edge's Length (a circle's
+// Circumference, an arc's Arc length), a face's Area or a body's Surface
+// area, a body's Volume, a round pick's Diameter and Radius, from the
+// measure query's answer about it (`item`).
+void offerPickParameters(std::vector<Inspection::Value>& rows, const SelectionItem& picked, const QJsonObject& item) {
+  const std::optional<QJsonObject> pick = parameterPick(picked);
+  if (!pick) {
+    return;
+  }
+  const QJsonArray picks{*pick};
+  const double radius = item.value(QStringLiteral("circle")).toObject().value(QStringLiteral("radius")).toDouble(-1.0);
+  for (Inspection::Value& row : rows) {
+    const QString& name = row.name;
+    if ((name == QObject::tr("Length") || name == QObject::tr("Circumference") ||
+         name == QObject::tr("Arc length")) &&
+        picked.kind == SelectKind::Edge && item.value(QStringLiteral("length")).isDouble()) {
+      row.parameter = parameterOffer(QStringLiteral("length"),
+                                     measuredText(item.value(QStringLiteral("length")).toDouble(), "mm"), picks);
+    } else if ((name == QObject::tr("Area") || name == QObject::tr("Surface area")) &&
+               item.value(QStringLiteral("area")).isDouble()) {
+      row.parameter = parameterOffer(QStringLiteral("area"),
+                                     measuredText(item.value(QStringLiteral("area")).toDouble(), "mm^2"), picks);
+    } else if (name == QObject::tr("Volume") && item.value(QStringLiteral("volume")).isDouble()) {
+      row.parameter = parameterOffer(QStringLiteral("volume"),
+                                     measuredText(item.value(QStringLiteral("volume")).toDouble(), "mm^3"), picks);
+    } else if (name == QObject::tr("Diameter") && radius > 0.0) {
+      row.parameter = parameterOffer(QStringLiteral("diameter"), measuredText(2.0 * radius, "mm"), picks);
+    } else if (name == QObject::tr("Radius") && radius > 0.0) {
+      row.parameter = parameterOffer(QStringLiteral("radius"), measuredText(radius, "mm"), picks);
+    }
+  }
+}
+
+// The offers of the rows between two picks: the main Distance (across two
+// parallel planes, or between two points) or Minimum distance, the
+// Minimum distance beside a plane gap, the Angle, and two edges' Total
+// length or two faces' Total area, from the measure query's `answer`.
+void offerPairParameters(std::vector<Inspection::Value>& rows, const SelectionItem& first,
+                         const SelectionItem& second, const QJsonObject& answer) {
+  const std::optional<QJsonObject> a = parameterPick(first);
+  const std::optional<QJsonObject> b = parameterPick(second);
+  if (!a || !b) {
+    return;
+  }
+  const QJsonObject between = answer.value(QStringLiteral("between")).toObject();
+  const QJsonObject itemA = answer.value(QStringLiteral("a")).toObject();
+  const QJsonObject itemB = answer.value(QStringLiteral("b")).toObject();
+  const bool planeGap = between.value(QStringLiteral("main")).toString() == QStringLiteral("offset");
+  const double minimum = between.value(QStringLiteral("distance")).toDouble();
+  const double main = planeGap ? between.value(QStringLiteral("offset")).toDouble() : minimum;
+  for (Inspection::Value& row : rows) {
+    const QString& name = row.name;
+    if (name == QObject::tr("Distance") && row.main) {
+      row.parameter = parameterOffer(QStringLiteral("distance"), measuredText(main, "mm"), {*a}, {*b});
+    } else if (name == QObject::tr("Minimum distance")) {
+      row.parameter = parameterOffer(QStringLiteral("minimum_distance"), measuredText(minimum, "mm"), {*a}, {*b});
+    } else if (name == QObject::tr("Angle") && between.value(QStringLiteral("angle")).isDouble()) {
+      const double angle = qRadiansToDegrees(between.value(QStringLiteral("angle")).toDouble());
+      row.parameter = parameterOffer(QStringLiteral("angle"), measuredText(angle, "deg"), {*a}, {*b});
+    } else if (name == QObject::tr("Total length") && first.kind == SelectKind::Edge &&
+               second.kind == SelectKind::Edge) {
+      const double total =
+          itemA.value(QStringLiteral("length")).toDouble() + itemB.value(QStringLiteral("length")).toDouble();
+      row.parameter = parameterOffer(QStringLiteral("total_length"), measuredText(total, "mm"), {*a, *b});
+    } else if (name == QObject::tr("Total area") && first.kind == SelectKind::Face &&
+               second.kind == SelectKind::Face) {
+      const double total =
+          itemA.value(QStringLiteral("area")).toDouble() + itemB.value(QStringLiteral("area")).toDouble();
+      row.parameter = parameterOffer(QStringLiteral("total_area"), measuredText(total, "mm^2"), {*a, *b});
+    }
+  }
 }
 
 QString pointText(const gp_Pnt& p) { return QStringLiteral("(%1, %2, %3)").arg(n(p.X()), n(p.Y()), n(p.Z())); }
@@ -1790,6 +1954,19 @@ Inspection measurePickSet(const Selection& picks, const CommandContext& context)
   totalLength.tip = curves ? QObject::tr("The lengths of the picked curves added together, each curve once")
                            : QObject::tr("The lengths of the picked edges added together, each edge once");
   totalLength.places = places;
+  // The edges' Total length as a parameter (mitcad#4708); sketch curves
+  // are no picks of a Measured Parameter.
+  if (!curves) {
+    QJsonArray edges;
+    for (const SelectionItem& item : picks) {
+      if (const std::optional<QJsonObject> pick = parameterPick(item)) {
+        edges.append(*pick);
+      }
+    }
+    if (edges.size() == picks.size()) {
+      totalLength.parameter = parameterOffer(QStringLiteral("total_length"), measuredText(total, "mm"), edges);
+    }
+  }
   group.values.push_back(totalLength);
   result.groups.push_back(std::move(group));
   // The last pick's callout: at its click, on the edge or curve it picked;
@@ -2035,11 +2212,15 @@ CommandDef measureCommand() {
                    {QStringLiteral("bodies"), QStringLiteral("Bodies")},
                    {QStringLiteral("sketch"), QStringLiteral("Sketch Curves and Points")},
                    {kPointsFilter, QStringLiteral("Points on Faces")}},
-                  QStringLiteral("geometry")),
+                  QStringLiteral("geometry"))
+          .withTooltip(QObject::tr("What a click picks: faces, edges and vertices, whole bodies, sketch geometry "
+                                   "or points on faces")),
       // Several edges, or several sketch curves, by Ctrl + click
       // (mitcad#4419): their count and Total length, Selection 2 hidden and
       // emptied meanwhile.
       selectionInput(QStringLiteral("a"), QObject::tr("Selection 1"), kinds, 1, 1)
+          .withTooltip(QObject::tr("The item measured: a face, edge, vertex, datum or sketch item; "
+                                   "Ctrl+click adds edges"))
           .withVisible(geometry)
           .withSketchesBehind()
           .withCtrlAdds(SelectKind::Edge | SelectKind::SketchCurve)
@@ -2047,20 +2228,26 @@ CommandDef measureCommand() {
       // After an item selected before the command, the next click is the
       // second (mitcad#3168).
       selectionInput(QStringLiteral("b"), QObject::tr("Selection 2"), kinds, 0, 1)
+          .withTooltip(QObject::tr("A second item: the distance and angle between the two; empty: the first alone"))
           .withVisible([geometry](const CommandState& s) {
             return geometry(s) && s.items(QStringLiteral("a")).size() <= 1;
           })
           .withSketchesBehind()
           .withActiveAfterPreselection(),
-      selectionInput(QStringLiteral("body_a"), QObject::tr("Body 1"), SelectKind::Body, 1, 1).withVisible(bodies),
+      selectionInput(QStringLiteral("body_a"), QObject::tr("Body 1"), SelectKind::Body, 1, 1)
+          .withTooltip(QObject::tr("The body measured: its volume and surface area"))
+          .withVisible(bodies),
       selectionInput(QStringLiteral("body_b"), QObject::tr("Body 2"), SelectKind::Body, 0, 1)
+          .withTooltip(QObject::tr("A second body: the distance between the two; empty: the first alone"))
           .withVisible(bodies)
           .withActiveAfterPreselection(),
       selectionInput(QStringLiteral("sketch_a"), QObject::tr("Selection 1"), sketchKinds, 1, 1)
+          .withTooltip(QObject::tr("The sketch curve or point measured; Ctrl+click adds curves"))
           .withVisible(sketches)
           .withCtrlAdds(SelectKind::SketchCurve)
           .withOnChange(onePickBeside(QStringLiteral("sketch_a"), QStringLiteral("sketch_b"))),
       selectionInput(QStringLiteral("sketch_b"), QObject::tr("Selection 2"), sketchKinds, 0, 1)
+          .withTooltip(QObject::tr("A second sketch curve or point: the distance and angle between the two"))
           .withVisible([sketches](const CommandState& s) {
             return sketches(s) && s.items(QStringLiteral("sketch_a")).size() <= 1;
           })
@@ -2070,10 +2257,12 @@ CommandDef measureCommand() {
       // new pick of Point 1 opens a pair, Point 2's completes it, and the
       // click after it starts the next pair (clickPoint2).
       selectionInput(kClickPoint1, QObject::tr("Point 1"), SelectKind::Face, 1, 1)
+          .withTooltip(QObject::tr("Where the first click hits a face, without snapping: the distance starts there"))
           .withVisible(pointsOnFaces)
           .withClickPoints()
           .withOnChange([](CommandState& s, const CommandContext&) { s.setText(kClickPointsPaired, QString()); }),
       selectionInput(kClickPoint2, QObject::tr("Point 2"), SelectKind::Face, 0, 1)
+          .withTooltip(QObject::tr("Where the second click hits a face: the distance ends there"))
           .withVisible(pointsOnFaces)
           .withClickPoints()
           .withOnPick(clickPoint2, true)
@@ -2088,6 +2277,8 @@ CommandDef measureCommand() {
                   {{QStringLiteral("design"), QStringLiteral("Design")},
                    {QStringLiteral("sketch"), QStringLiteral("Sketch")}},
                   QStringLiteral("design"))
+          .withTooltip(QObject::tr("Design: positions and directions in the design's coordinates. Sketch: in the "
+                                   "sketch's own"))
           .withVisible([](const CommandState& s) {
             // Not for several picks in Selection 1 (mitcad#4419), which
             // show no positions or directions.
@@ -2119,7 +2310,20 @@ CommandDef measureCommand() {
   // It only shows: Close (mitcad#1010). What Keep as Dimension and the
   // Annotate menu add are undo steps of their own outside the panel.
   def.closeOnly = true;
-  def.inspect = [bodies, sketches](const CommandState& state, const CommandContext& context) {
+  // A plain click on empty space clears the picks of the Selection Filter,
+  // Selection 1 (Body 1, Point 1) taking the next click; the History keeps
+  // the measurement (mitcad#5069).
+  def.emptyClickClears = true;
+  // Ctrl + click (Cmd + click on macOS) while Selection 2 (Body 2, Point 2)
+  // holds a pick chains the measurements (mitcad#5069): Selection 2 becomes
+  // Selection 1, the clicked item Selection 2. With Selection 2 empty or
+  // hidden, Ctrl + click adds edges and sketch curves to Selection 1
+  // (mitcad#4419).
+  def.ctrlClickChains = {{QStringLiteral("a"), QStringLiteral("b")},
+                         {QStringLiteral("body_a"), QStringLiteral("body_b")},
+                         {QStringLiteral("sketch_a"), QStringLiteral("sketch_b")},
+                         {kClickPoint1, kClickPoint2}};
+  const auto measure = [bodies, sketches](const CommandState& state, const CommandContext& context) -> Inspection {
     if (pointsOnFaces(state)) {
       return measureClickedPoints(state, context); // mitcad#4114
     }
@@ -2305,17 +2509,24 @@ CommandDef measureCommand() {
         result.values.push_back(
             totalRow(QObject::tr("Total length"), lengthInUnit(sum(QStringLiteral("length")), unit)));
       }
+      // Their values as parameters (mitcad#4708).
+      if (!second.isEmpty()) {
+        offerPairParameters(result.values, first.first(), second.first(), answer);
+      }
       parts << lines.join(QStringLiteral("<br>"));
     }
     // Each pick's rows under its kind (mitcad#1010).
     // A threaded face's Thread too (mitcad#4533).
     const bool pickBodies = bodies(state);
     std::vector<Inspection::Value> rowsA = measuredValues(answer.value(QStringLiteral("a")).toObject(), unit);
+    // Each value as a parameter (mitcad#4708).
+    offerPickParameters(rowsA, first.first(), answer.value(QStringLiteral("a")).toObject());
     addThreadRow(rowsA, first.first(), context);
     result.groups.push_back(pickGroup(1, pickBodies, first.first(), context, rowsA));
     const bool pair = !second.isEmpty() && answer.contains(QStringLiteral("b"));
     if (pair) {
       std::vector<Inspection::Value> rowsB = measuredValues(answer.value(QStringLiteral("b")).toObject(), unit);
+      offerPickParameters(rowsB, second.first(), answer.value(QStringLiteral("b")).toObject());
       addThreadRow(rowsB, second.first(), context);
       result.groups.push_back(pickGroup(2, pickBodies, second.first(), context, rowsB));
     }
@@ -2367,6 +2578,13 @@ CommandDef measureCommand() {
     result.record.inputs = inputs;
     result.record.main = mainValue(result);
     result.record.kinds = pickedKinds(first.first(), second.isEmpty() ? nullptr : &second.first());
+    return result;
+  };
+  // The rows' Make Parameter… as the active component reads its picks
+  // (mitcad#4787).
+  def.inspect = [measure](const CommandState& state, const CommandContext& context) {
+    Inspection result = measure(state, context);
+    placeParameterOffers(result, context);
     return result;
   };
   return def;
@@ -2821,6 +3039,7 @@ CommandDef sectionCommand() {
           .withAccepts(placesSectionPlane)
           .withTooltip(QObject::tr("A plane or planar face; through the axis of a round face or circular edge; across a straight edge")),
       valueInput(QStringLiteral("offset"), QObject::tr("Distance"), ValueKind::Length, QStringLiteral("0 mm"))
+          .withTooltip(QObject::tr("How far the cut plane lies from the plane picked, along its normal"))
           .withManipulator([](const CommandState& state, const CommandContext& context) -> std::optional<Manipulator> {
             const Selection& plane = state.items(QStringLiteral("plane"));
             if (plane.isEmpty()) {
@@ -2840,6 +3059,7 @@ CommandDef sectionCommand() {
           .withAccepts(isAxial)
           .withTooltip(QObject::tr("An axis to turn the plane about")),
       valueInput(QStringLiteral("angle"), QObject::tr("Angle"), ValueKind::Angle, QStringLiteral("0 deg"))
+          .withTooltip(QObject::tr("Turns the cut plane about the Axis, or about the round face's own axis"))
           .withManipulator(sectionRing),
       flipInput(QStringLiteral("flip"), QObject::tr("Flip")).withTooltip(QObject::tr("Cut away the other side")),
   };
@@ -3287,27 +3507,32 @@ CommandDef printAnalysisCommand(const CommandContext& model) {
       checkInput(QStringLiteral("estimate"), QObject::tr("Estimate"), true)
           .withTooltip(QObject::tr("About the weight, filament length and cost of the print")),
       choiceInput(QStringLiteral("material"), QObject::tr("Material"), printMaterials(), QStringLiteral("bodies"))
-          .withVisible(estimate),
+          .withVisible(estimate)
+          .withTooltip(QObject::tr("Its density gives the weight: the bodies' own material, or one for them all")),
       valueInput(QStringLiteral("line_width"), QObject::tr("Line width"), ValueKind::Length, QStringLiteral("0.4 mm")).withStepMinimum(0.0, true)
           .withExactDefault()
-          .withVisible(estimate),
+          .withVisible(estimate)
+          .withTooltip(QObject::tr("How wide each extruded line is; with the walls, how thick the shell is")),
       valueInput(QStringLiteral("walls"), QObject::tr("Walls"), ValueKind::Unitless, QStringLiteral("2"))
           .withVisible(estimate)
           .withTooltip(QObject::tr("The perimeters around each layer")),
       valueInput(QStringLiteral("layer_height"), QObject::tr("Layer Height"), ValueKind::Length,
                  QStringLiteral("0.2 mm")).withStepMinimum(0.0, true)
           .withExactDefault()
-          .withVisible(estimate),
+          .withVisible(estimate)
+          .withTooltip(QObject::tr("How thick each printed layer is")),
       valueInput(QStringLiteral("top_bottom_layers"), QObject::tr("Top/bottom layers"), ValueKind::Unitless,
                  QStringLiteral("4"))
-          .withVisible(estimate),
+          .withVisible(estimate)
+          .withTooltip(QObject::tr("How many solid layers close the print at the top and at the bottom")),
       valueInput(QStringLiteral("infill"), QObject::tr("Infill %"), ValueKind::Unitless, QStringLiteral("15"))
           .withVisible(estimate)
           .withTooltip(QObject::tr("How much of the inside is filled, in per cent")),
       valueInput(QStringLiteral("filament_diameter"), QObject::tr("Filament diameter"), ValueKind::Length,
                  QStringLiteral("1.75 mm")).withStepMinimum(0.0, true)
           .withExactDefault()
-          .withVisible(estimate),
+          .withVisible(estimate)
+          .withTooltip(QObject::tr("The filament's diameter, which turns the volume printed into a length")),
       textInput(QStringLiteral("price"), QObject::tr("Price €/kg"))
           .withVisible(estimate)
           .withTooltip(QObject::tr("The filament's price per kilogram; empty: no cost")),
@@ -4664,6 +4889,16 @@ QComboBox* propertiesDecimalsChoice(std::optional<int> decimals) {
   return choice;
 }
 
+// The Properties window's Thousands separator (mitcad#4791): the design's
+// grouping of property values of 1000 and more, as Property Sets has it.
+QCheckBox* propertiesThousandsCheck(bool on) {
+  auto* check = new QCheckBox(QObject::tr("Thousands separator"));
+  check->setObjectName(QStringLiteral("propertiesThousands"));
+  check->setChecked(on);
+  check->setToolTip(QObject::tr("Group the digits of property values from 1000 up in title blocks and bills of materials"));
+  return check;
+}
+
 void presentProperties(const Inspection& result, QWidget* window, CommandHost* host, const QString& unit) {
   qDebug().noquote() << QStringLiteral("Physical properties: %1").arg(result.log);
   const QString title = result.report.value(QStringLiteral("title")).toString(QObject::tr("Properties"));
@@ -4700,10 +4935,15 @@ void presentProperties(const Inspection& result, QWidget* window, CommandHost* h
   unitsRow->addSpacing(12);
   unitsRow->addWidget(decimalsLabel);
   unitsRow->addWidget(decimalsBox);
+  QCheckBox* thousandsBox = propertiesThousandsCheck(report->thousandsSeparator);
+  unitsRow->addSpacing(12);
+  unitsRow->addWidget(thousandsBox);
   unitsRow->addStretch(1);
   layout->addLayout(unitsRow);
   qDebug().noquote() << QStringLiteral("Properties units: %1").arg(unitsBox->currentText());
   qDebug().noquote() << QStringLiteral("Properties decimals: %1").arg(decimalsBox->currentText());
+  qDebug().noquote() << QStringLiteral("Properties thousands separator: %1")
+                            .arg(thousandsBox->isChecked() ? QStringLiteral("on") : QStringLiteral("off"));
   auto* content = new QWidget;
   content->setObjectName(QStringLiteral("physicalPropertiesReport"));
   auto* contentLayout = new QVBoxLayout(content);
@@ -4845,6 +5085,17 @@ void presentProperties(const Inspection& result, QWidget* window, CommandHost* h
     if (host != nullptr) {
       host->runCommand({{QStringLiteral("cmd"), QStringLiteral("set_physical_decimals")},
                         {QStringLiteral("decimals"), chosen < 0 ? QJsonValue(QJsonValue::Null) : QJsonValue(chosen)}});
+    }
+  });
+  // The Thousands separator is the design's too (mitcad#4791): one undo
+  // step; the window's own values stay as they are, property values in
+  // Property Sets, title blocks and bills of materials follow it.
+  QObject::connect(thousandsBox, &QCheckBox::toggled, &dialog, [host](bool on) {
+    qDebug().noquote() << QStringLiteral("Properties thousands separator: %1")
+                              .arg(on ? QStringLiteral("on") : QStringLiteral("off"));
+    if (host != nullptr) {
+      host->runCommand({{QStringLiteral("cmd"), QStringLiteral("set_thousands_separator")},
+                        {QStringLiteral("on"), on}});
     }
   });
   auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close);
@@ -4990,7 +5241,8 @@ CommandDef minimumDistanceCommand() {
       choiceInput(kDistanceFilter, QObject::tr("Selection Filter"),
                   {{kDistanceBodies, QStringLiteral("Bodies and Components")},
                    {kDistanceGeometry, QStringLiteral("Faces, Edges and Vertices")}},
-                  kDistanceBodies),
+                  kDistanceBodies)
+          .withTooltip(QObject::tr("What a click picks: whole bodies and components, or faces, edges and vertices")),
       selectionInput(QStringLiteral("first"), QObject::tr("Selection 1"), bodies, 1, 0)
           .withVisible(onBodies)
           .withTooltip(QObject::tr("Bodies and components measured from: a click adds or removes one")),
@@ -5524,6 +5776,9 @@ void registerInspectCommands(CommandRegistry& registry, const CommandContext& co
   registry.add(accessibilityAnalysisCommand(context)); // mitcad#2638
   registry.add(thicknessAnalysisCommand(context)); // mitcad#2639
   registry.add(checkGeometryCommand(context));     // mitcad#3113
+  // The feature Measure's Make Parameter… adds, edited from the timeline
+  // (mitcad#4708).
+  registry.add(measuredParameterCommand());
 
   CommandDef properties;
   properties.id = QStringLiteral("inspect.properties");
