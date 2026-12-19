@@ -11,14 +11,17 @@
 #include <QStringList>
 #include <QTimer>
 
+#include <memory>
 #include <vector>
 
 #include "../framework/NoticeLevel.hpp"
 
 class QEvent;
+class QJsonObject;
 
 class QKeyEvent;
 class QLabel;
+class QMenu;
 class QMouseEvent;
 class QResizeEvent;
 
@@ -63,7 +66,11 @@ class SketchModel;
 // item's row. A selected cell is drawn as the timeline draws one (a tint
 // of the accent colour and its ring) with its icon in its own colours, a
 // step whose items are all inactive with its icon in the disabled colours,
-// and an inactive item's row so too (mitcad#1763). Texts follow
+// and an inactive item's row so too (mitcad#1763). While Show constraints
+// hides the constraints, a step of one constraint and a constraint's row
+// reveal that constraint's symbol in the view (mitcad#3647,
+// SketchController::setStepHover), and their context menu has Delete for
+// that constraint alone. Texts follow
 // docs/ui-conventions.md: no ids, names or coordinates.
 //
 // For UI tests it logs "Sketch steps: s1 project x8, s2 rectangle x12
@@ -80,13 +87,42 @@ class SketchModel;
 // and for the hover list "Sketch step s1 hover list: Project: c2 line,
 // p3 point", "Sketch step item c2 at x,y" for its rows, "Sketch step item
 // c2 hovered" (or none), "Sketch step item c2 clicked" and "Sketch step
-// hover list closed".
+// hover list closed"; "Sketch step s3 menu: Delete" and "Sketch step item
+// k8 menu: Delete" for the menus.
+//
+// A preview (mitcad#5214, Preferences › Display › Sketch steps: Above the
+// timeline) lists the steps of a sketch that is not edited, read from its
+// `sketch` query (showPreview), for reading only: the same cells, icons,
+// badges and counts, the step's name as the cell's tooltip, no hover list,
+// no selection, and a click, a double-click, a key or a context menu does
+// nothing (a click logs "Sketch preview step s2 clicked: nothing"). The
+// pointer over a cell asks for its curves and points to be marked in the
+// view (previewHovered). Its log lines say "Sketch preview step" where the
+// edited sketch's say "Sketch step": "Sketch preview steps: s1 add_line
+// x4, …", "Sketch preview steps bar at …", "Sketch preview step s1 at
+// x,y", "Sketch preview step hovered: s1" (or none).
 class SketchItemList : public QListWidget {
   Q_OBJECT
 
 public:
-  explicit SketchItemList(SketchController& controller, QWidget* parent = nullptr);
+  // Editing: the edited sketch's steps, following the controller. Preview:
+  // another sketch's, from showPreview.
+  enum class Mode { Editing, Preview };
+  explicit SketchItemList(SketchController& controller, QWidget* parent = nullptr, Mode mode = Mode::Editing);
   ~SketchItemList() override;
+
+  // A preview's sketch and its `sketch` query; false when the model does
+  // not read it or it has no steps or items (the cells are then empty).
+  bool showPreview(const QString& sketch, const QJsonObject& data);
+  void clearPreview();
+  QString previewSketch() const { return m_previewSketch; }
+
+signals:
+  // The pointer over a preview's cell: the sketch, the curves and the
+  // points of its step (all empty when it left the cells).
+  void previewHovered(const QString& sketch, const QStringList& curves, const QStringList& points);
+
+public:
 
   // A row of cells high; a taller place keeps its rows in its middle.
   QSize sizeHint() const override;
@@ -137,12 +173,15 @@ private:
     bool dimmed = false;
     QString logged; // "s2 rectangle x12"
   };
-  ItemRow pointRow(const PointData& point) const;
+  // `origin`: the sketch's origin point (SketchModel::originPoint), looked
+  // up once for all the rows: the lookup goes through every point
+  // (mitcad#4966).
+  ItemRow pointRow(const PointData& point, const QString& origin) const;
   ItemRow curveRow(const CurveData& curve) const;
   ItemRow constraintRow(const ConstraintData& constraint) const;
   ItemRow dimensionRow(const DimensionData& dimension) const;
   // The row of an id of the sketch; false for one it lacks.
-  bool itemRow(const QString& id, ItemRow& row) const;
+  bool itemRow(const QString& id, const QString& origin, ItemRow& row) const;
   // The tool's name and icon for a step of `kind` made of `items`.
   void describeStep(const QString& kind, Cell& cell) const;
   // The level a row is marked with: an error for a conflict, a warning
@@ -166,6 +205,14 @@ private:
   const Cell* cellOf(const QString& key) const;
   // Logs a place once the list has laid out its cells.
   void schedulePlaces();
+  // The model the cells are of (the controller's, or a preview's), whether
+  // there is one to show, and the log lines' word for a cell
+  // (mitcad#5214).
+  const SketchModel& shownModel() const;
+  bool showing() const;
+  QString word() const;
+  // A preview's cell under the pointer (empty: none), told when it changed.
+  void hoverPreviewStep(const QString& key);
 
   // The hover list.
   void showHoverList(const QString& key, const QRect& cellRect);
@@ -175,8 +222,21 @@ private:
   void hideHoverListLater();
   void hoverRow(const QString& id);
   void logRowPlaces();
+  // The step list's reveal of a hidden constraint (mitcad#3647): the
+  // constraint of the row under the pointer, else of a step of one
+  // constraint whose cell or hover list the pointer is on, handed to
+  // SketchController::setStepHover (and highlighted in the view as a row
+  // is); nothing for a step of several items as a whole.
+  void updateStepReveal();
+  // The sketch's Delete for the constraint alone, added to `menu` (its
+  // words to `entries`, for the log).
+  void addDeleteAction(QMenu& menu, const QString& constraint, QStringList& entries);
 
   SketchController& m_c;
+  Mode m_mode = Mode::Editing;
+  std::unique_ptr<SketchModel> m_previewModel;
+  QString m_previewSketch;
+  QString m_previewHovered;
   bool m_marking = false; // the cells' selection set from the view's
   // What the cells show (a line per cell), the conflicts their badges are
   // of, and whether they were made: a reload that changes neither keeps
@@ -196,6 +256,7 @@ private:
   QString m_hoverKey;   // the step it shows
   QRect m_hoverCell;    // where its cell is, in the list's viewport
   QString m_hoveredRow; // the item its row under the pointer highlights
+  QString m_cellHighlight; // the constraint a step of one highlights (mitcad#3647)
   QString m_loggedRowPlaces;
   bool m_inCell = false;
   bool m_inHoverList = false;

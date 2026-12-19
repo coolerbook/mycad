@@ -7,6 +7,22 @@
 //! its colours and opacities (mitcad#1627, [`super::svg_image`]), an image
 //! that cannot be read as its outline; a shaded view's faces as triangle
 //! mesh shadings in their bodies' colours (mitcad#2660, [`super::shade`]).
+//!
+//! Hangul, kana and CJK ideographs (mitcad#4011; [`super::sheet::is_wide`])
+//! are written in an East Asian font of Adobe's character collections,
+//! Korean, Japanese or Simplified Chinese, through its predefined Unicode
+//! CMap, not embedded: the PDF reader shows them in its own font of that
+//! collection, every glyph one em wide as [`super::sheet::text_width`]
+//! measures them. A text's Latin letters stay in Helvetica, so a mixed
+//! text ("M10 볼트") switches fonts between its runs. A document title
+//! beyond Latin-1 is written in UTF-16.
+//!
+//! A bold or italic text (a table's styled header, mitcad#5247) is written
+//! in Helvetica's standard faces Helvetica-Bold (`/F5`), Helvetica-Oblique
+//! (`/F6`) and Helvetica-BoldOblique (`/F7`), named by the pages only when
+//! a text uses them; a bold text's East Asian letters are filled and
+//! outlined (their fonts have no bold face every reader has), its italic
+//! ones stay upright.
 
 use std::f64::consts::{FRAC_PI_2, TAU};
 use std::fmt::Write as _;
@@ -14,7 +30,9 @@ use std::fmt::Write as _;
 use super::P2;
 use super::pdf_image::{self, PdfImage};
 use super::shade::{self, Gradient};
-use super::sheet::{Anchor, Item, Pen, Sheet, font_size, text_width};
+use super::sheet::{
+    Anchor, Item, LineWidths, Pen, Sheet, TextFace, font_size, is_wide, text_width_in,
+};
 use super::svg_image::{self, Cap, Join, Segment, Shape, Subpath, SvgImage};
 use super::template::ImageKind;
 use super::trim_number;
@@ -223,12 +241,185 @@ fn pdf_string(text: &str) -> Vec<u8> {
     out
 }
 
-fn set_pen(content: &mut String, pen: Pen, current: &mut Option<Pen>) {
+/// A document's text string (its title): as [`pdf_string`] when Latin-1
+/// holds it, otherwise UTF-16BE after its byte order mark, in hex
+/// (mitcad#4011: a design named in Hangul).
+fn pdf_text_string(text: &str) -> Vec<u8> {
+    if text
+        .chars()
+        .all(|c| matches!(c, ' '..='~' | '\u{a0}'..='\u{ff}'))
+    {
+        return pdf_string(text);
+    }
+    let mut out = String::from("<FEFF");
+    for unit in text.encode_utf16() {
+        let _ = write!(out, "{unit:04X}");
+    }
+    out.push('>');
+    out.into_bytes()
+}
+
+/// An East Asian font of the PDF (mitcad#4011): one of Adobe's character
+/// collections with its predefined Unicode (UCS-2) CMap and a font name
+/// PDF readers with Asian font support know. Not embedded: the reader takes
+/// its own font of the collection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EastAsian {
+    Korean,
+    Japanese,
+    Chinese,
+}
+
+impl EastAsian {
+    const ALL: [Self; 3] = [Self::Korean, Self::Japanese, Self::Chinese];
+
+    fn index(self) -> usize {
+        match self {
+            Self::Korean => 0,
+            Self::Japanese => 1,
+            Self::Chinese => 2,
+        }
+    }
+
+    /// Its name among a page's font resources (Helvetica is `/F1`).
+    fn resource(self) -> &'static str {
+        match self {
+            Self::Korean => "/F2",
+            Self::Japanese => "/F3",
+            Self::Chinese => "/F4",
+        }
+    }
+
+    /// The font, its CMap, its collection and the collection's supplement.
+    fn font(self) -> (&'static str, &'static str, &'static str, u32) {
+        match self {
+            Self::Korean => ("HYGoThic-Medium", "UniKS-UCS2-H", "Korea1", 1),
+            Self::Japanese => ("HeiseiKakuGo-W5", "UniJIS-UCS2-H", "Japan1", 2),
+            Self::Chinese => ("STSong-Light", "UniGB-UCS2-H", "GB1", 2),
+        }
+    }
+
+    /// The font a text's full-width characters are written in: Korean when
+    /// it has Hangul, else Japanese when it has kana, else Simplified
+    /// Chinese when it has other full-width characters (ideographs alone
+    /// tell no language); None for a text without them.
+    fn of(text: &str) -> Option<Self> {
+        let mut wide = false;
+        let mut kana = false;
+        for c in text.chars() {
+            match c as u32 {
+                0x1100..=0x115F | 0x3131..=0x318E | 0xAC00..=0xD7A3 => return Some(Self::Korean),
+                0x3041..=0x30FF | 0x31F0..=0x31FF => kana = true,
+                _ => wide |= is_wide(c),
+            }
+        }
+        if kana {
+            Some(Self::Japanese)
+        } else if wide {
+            Some(Self::Chinese)
+        } else {
+            None
+        }
+    }
+
+    /// Its three objects from `first` on: the Type 0 font, its CIDFont
+    /// (every glyph one em wide) and the CIDFont's descriptor.
+    fn objects(self, first: usize) -> [Vec<u8>; 3] {
+        let (name, cmap, ordering, supplement) = self.font();
+        [
+            format!(
+                "<< /Type /Font /Subtype /Type0 /BaseFont /{name} /Encoding /{cmap} /DescendantFonts [{} 0 R] >>",
+                first + 1
+            )
+            .into_bytes(),
+            format!(
+                "<< /Type /Font /Subtype /CIDFontType0 /BaseFont /{name} /CIDSystemInfo << /Registry (Adobe) /Ordering ({ordering}) /Supplement {supplement} >> /FontDescriptor {} 0 R /DW 1000 >>",
+                first + 2
+            )
+            .into_bytes(),
+            format!(
+                "<< /Type /FontDescriptor /FontName /{name} /Flags 4 /FontBBox [-200 -200 1200 1000] /ItalicAngle 0 /Ascent 880 /Descent -120 /CapHeight 720 /StemV 80 >>"
+            )
+            .into_bytes(),
+        ]
+    }
+}
+
+/// A text as the runs it is shown in, each with its font (None:
+/// Helvetica) and its PDF string: the full-width characters in `east`'s
+/// font as UCS-2 in hex, the rest as [`pdf_string`] writes them. One
+/// Helvetica run for a text without full-width characters (an empty text
+/// too).
+fn text_runs(text: &str, east: Option<EastAsian>) -> Vec<(Option<EastAsian>, Vec<u8>)> {
+    let mut runs: Vec<(Option<EastAsian>, String)> = Vec::new();
+    for c in text.chars() {
+        let font = east.filter(|_| is_wide(c));
+        match runs.last_mut() {
+            Some((last, run)) if *last == font => run.push(c),
+            _ => runs.push((font, c.to_string())),
+        }
+    }
+    if runs.is_empty() {
+        runs.push((None, String::new()));
+    }
+    runs.into_iter()
+        .map(|(font, run)| {
+            let bytes = match font {
+                None => pdf_string(&run),
+                Some(_) => {
+                    let mut hex = String::from("<");
+                    for c in run.chars() {
+                        // Full-width characters are all in the BMP.
+                        let _ = write!(hex, "{:04X}", c as u32);
+                    }
+                    hex.push('>');
+                    hex.into_bytes()
+                }
+            };
+            (font, bytes)
+        })
+        .collect()
+}
+
+/// Helvetica's other standard faces (mitcad#5247: a table's bold or italic
+/// headers), each a font resource of its own beside `/F1` and after the
+/// East Asian fonts' names: their index among a page's fonts (after the
+/// three East Asian ones), their resource and their base font.
+const LATIN_FACES: [(usize, &str, &str); 3] = [
+    (3, "/F5", "Helvetica-Bold"),
+    (4, "/F6", "Helvetica-Oblique"),
+    (5, "/F7", "Helvetica-BoldOblique"),
+];
+
+/// The Latin font of a text's face (mitcad#5247): `/F1` Helvetica for the
+/// regular one, else its entry of [`LATIN_FACES`].
+fn latin_face(face: TextFace) -> Option<(usize, &'static str, &'static str)> {
+    match (face.bold, face.italic) {
+        (false, false) => None,
+        (true, false) => Some(LATIN_FACES[0]),
+        (false, true) => Some(LATIN_FACES[1]),
+        (true, true) => Some(LATIN_FACES[2]),
+    }
+}
+
+/// The width of the outline that thickens a bold text's East Asian letters
+/// (mitcad#5247: their fonts have no bold face the reader is sure to have),
+/// per em.
+const EAST_ASIAN_BOLD: f64 = 0.03;
+
+/// A pen's width (by the sheet's Line Widths, mitcad#4683) and dashes, when
+/// it is not the one in use.
+fn set_pen(content: &mut String, pen: Pen, current: &mut Option<Pen>, widths: &LineWidths) {
     if *current == Some(pen) {
         return;
     }
     let dashes: Vec<String> = pen.dashes().iter().map(|d| n(*d)).collect();
-    let _ = writeln!(content, "{} w [{}] 0 d", n(pen.width()), dashes.join(" "));
+    let _ = writeln!(
+        content,
+        "{} w [{}] 0 d",
+        n(pen.width_in(widths)),
+        dashes.join(" ")
+    );
     *current = Some(pen);
 }
 
@@ -334,7 +525,15 @@ fn paint_shades(
 
 /// The page's content stream; its images are `/Im<index in images>`, its
 /// shaded faces' meshes `/Sh<index in shadings>`.
-fn content(sheet: &Sheet, images: &mut Images, shadings: &mut Vec<(String, Vec<u8>)>) -> Vec<u8> {
+/// A page's content stream; `fonts` notes the East Asian fonts its texts
+/// use (by [`EastAsian::index`]) and Helvetica's other faces (by their
+/// index in [`LATIN_FACES`], mitcad#5247).
+fn content(
+    sheet: &Sheet,
+    images: &mut Images,
+    shadings: &mut Vec<(String, Vec<u8>)>,
+    fonts: &mut [bool; 6],
+) -> Vec<u8> {
     let mut out: Vec<u8> = Vec::new();
     let mut text = String::new();
     let _ = writeln!(text, "{k} 0 0 {k} 0 0 cm", k = n(PT));
@@ -370,7 +569,7 @@ fn content(sheet: &Sheet, images: &mut Images, shadings: &mut Vec<(String, Vec<u
             }
             match item {
                 Item::Line { pen: p, a, b } => {
-                    set_pen(&mut text, *p, &mut pen);
+                    set_pen(&mut text, *p, &mut pen, &sheet.widths);
                     let _ = writeln!(
                         text,
                         "{} {} m {} {} l S",
@@ -387,7 +586,7 @@ fn content(sheet: &Sheet, images: &mut Images, shadings: &mut Vec<(String, Vec<u
                     start,
                     end,
                 } => {
-                    set_pen(&mut text, *p, &mut pen);
+                    set_pen(&mut text, *p, &mut pen, &sheet.widths);
                     arc_path(&mut text, *center, *radius, *start, *end);
                     let closed = end - start >= TAU - 1e-9;
                     let _ = writeln!(text, "{}", if closed { "s" } else { "S" });
@@ -400,7 +599,7 @@ fn content(sheet: &Sheet, images: &mut Images, shadings: &mut Vec<(String, Vec<u
                     if points.len() < 2 {
                         continue;
                     }
-                    set_pen(&mut text, *p, &mut pen);
+                    set_pen(&mut text, *p, &mut pen, &sheet.widths);
                     let _ = write!(text, "{} {} m", n(points[0][0]), n(points[0][1]));
                     for q in &points[1..] {
                         let _ = write!(text, " {} {} l", n(q[0]), n(q[1]));
@@ -443,7 +642,7 @@ fn content(sheet: &Sheet, images: &mut Images, shadings: &mut Vec<(String, Vec<u
                         Form::Vector(svg) => vector_image(&mut text, &svg.placed(*at, *size)),
                         Form::Outline => {
                             // A file that cannot be read: its outline.
-                            set_pen(&mut text, Pen::Thin, &mut pen);
+                            set_pen(&mut text, Pen::Thin, &mut pen, &sheet.widths);
                             let _ = writeln!(
                                 text,
                                 "{} {} {} {} re S",
@@ -461,19 +660,39 @@ fn content(sheet: &Sheet, images: &mut Images, shadings: &mut Vec<(String, Vec<u
                     angle,
                     anchor,
                     text: value,
+                    face,
                 } => {
+                    // Its face's width (mitcad#5247: a bold header is
+                    // wider) and Helvetica's face of it for its Latin runs.
+                    let width = text_width_in(value, *height, *face);
                     let shift = match anchor {
                         Anchor::Start => 0.0,
-                        Anchor::Middle => text_width(value, *height) / 2.0,
-                        Anchor::End => text_width(value, *height),
+                        Anchor::Middle => width / 2.0,
+                        Anchor::End => width,
+                    };
+                    let latin = match latin_face(*face) {
+                        Some((index, resource, _)) => {
+                            fonts[index] = true;
+                            resource
+                        }
+                        None => "/F1",
                     };
                     let (c, s) = (angle.cos(), angle.sin());
                     let x = at[0] - shift * c;
                     let y = at[1] - shift * s;
+                    let em = font_size(*height);
+                    let size = n(em);
+                    let east = EastAsian::of(value);
+                    // A bold text's East Asian runs filled and outlined
+                    // (mitcad#5247), in a state of its own so that the
+                    // pens' width and dashes stay.
+                    let thicken = face.bold && east.is_some();
+                    if thicken {
+                        let _ = write!(text, "q {} w [] 0 d ", n(em * EAST_ASIAN_BOLD));
+                    }
                     let _ = write!(
                         text,
-                        "BT /F1 {} Tf {} {} {} {} {} {} Tm ",
-                        n(font_size(*height)),
+                        "BT {latin} {size} Tf {} {} {} {} {} {} Tm ",
                         n(c),
                         n(s),
                         n(-s),
@@ -481,10 +700,34 @@ fn content(sheet: &Sheet, images: &mut Images, shadings: &mut Vec<(String, Vec<u
                         n(x),
                         n(y)
                     );
-                    out.extend_from_slice(text.as_bytes());
-                    text.clear();
-                    out.extend_from_slice(&pdf_string(value));
-                    text.push_str(" Tj ET\n");
+                    // Its runs, a font switch before each run in another
+                    // font than the last (mitcad#4011).
+                    let mut current: Option<EastAsian> = None;
+                    for (i, (font, run)) in text_runs(value, east).into_iter().enumerate() {
+                        if i > 0 {
+                            text.push(' ');
+                        }
+                        if font != current {
+                            let name = font.map_or(latin, EastAsian::resource);
+                            let _ = write!(text, "{name} {size} Tf ");
+                            if let Some(east) = font {
+                                fonts[east.index()] = true;
+                            }
+                            if thicken {
+                                text.push_str(if font.is_some() { "2 Tr " } else { "0 Tr " });
+                            }
+                            current = font;
+                        }
+                        out.extend_from_slice(text.as_bytes());
+                        text.clear();
+                        out.extend_from_slice(&run);
+                        text.push_str(" Tj");
+                    }
+                    text.push_str(" ET");
+                    if thicken {
+                        text.push_str(" Q");
+                    }
+                    text.push('\n');
                 }
             }
         }
@@ -514,7 +757,7 @@ pub fn write(sheets: &[Sheet], title: &str) -> Vec<u8> {
             .to_vec(),
     );
     let mut info = b"<< /Producer (MitCad) /Title ".to_vec();
-    info.extend_from_slice(&pdf_string(title));
+    info.extend_from_slice(&pdf_text_string(title));
     info.extend_from_slice(b" >>");
     objects.push(info);
     // The pages' contents first: they find the images (mitcad#1625).
@@ -522,11 +765,14 @@ pub fn write(sheets: &[Sheet], title: &str) -> Vec<u8> {
     // The shaded faces' meshes (mitcad#2660), each page's range of them.
     let mut shadings: Vec<(String, Vec<u8>)> = Vec::new();
     let mut page_shadings: Vec<std::ops::Range<usize>> = Vec::with_capacity(pages);
+    // The East Asian fonts the texts use (mitcad#4011), and Helvetica's
+    // bold and oblique faces (mitcad#5247).
+    let mut fonts = [false; 6];
     let contents: Vec<Vec<u8>> = sheets
         .iter()
         .map(|s| {
             let first = shadings.len();
-            let page = content(s, &mut images, &mut shadings);
+            let page = content(s, &mut images, &mut shadings, &mut fonts);
             page_shadings.push(first..shadings.len());
             page
         })
@@ -547,6 +793,33 @@ pub fn write(sheets: &[Sheet], title: &str) -> Vec<u8> {
     }
     // The shadings' objects after the images'.
     let first_shading = next;
+    // The East Asian fonts' objects after the shadings', three each, and
+    // the pages' font resources: Helvetica and those fonts (mitcad#4011).
+    let first_font = first_shading + shadings.len();
+    let used_fonts: Vec<EastAsian> = EastAsian::ALL
+        .into_iter()
+        .filter(|f| fonts[f.index()])
+        .collect();
+    let mut font_resources = String::from("/F1 3 0 R");
+    for (k, font) in used_fonts.iter().enumerate() {
+        let _ = write!(
+            font_resources,
+            " {} {} 0 R",
+            font.resource(),
+            first_font + 3 * k
+        );
+    }
+    // Helvetica's other faces the texts use (mitcad#5247) after them, one
+    // object each.
+    let used_faces: Vec<(&str, &str)> = LATIN_FACES
+        .iter()
+        .filter(|(index, _, _)| fonts[*index])
+        .map(|(_, resource, base)| (*resource, *base))
+        .collect();
+    let first_face = first_font + 3 * used_fonts.len();
+    for (k, (resource, _)) in used_faces.iter().enumerate() {
+        let _ = write!(font_resources, " {resource} {} 0 R", first_face + k);
+    }
     for (i, sheet) in sheets.iter().enumerate() {
         // The images this page draws.
         let used: Vec<String> = numbers
@@ -585,7 +858,7 @@ pub fn write(sheets: &[Sheet], title: &str) -> Vec<u8> {
         };
         objects.push(
             format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Resources << /Font << /F1 3 0 R >>{x_objects}{states}{meshes} >> /Contents {} 0 R >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Resources << /Font << {font_resources} >>{x_objects}{states}{meshes} >> /Contents {} 0 R >>",
                 n(sheet.width * PT),
                 n(sheet.height * PT),
                 6 + 2 * i
@@ -622,6 +895,19 @@ pub fn write(sheets: &[Sheet], title: &str) -> Vec<u8> {
         object.extend_from_slice(stream);
         object.extend_from_slice(b"\nendstream");
         objects.push(object);
+    }
+    debug_assert_eq!(objects.len() + 1, first_font);
+    for (k, font) in used_fonts.iter().enumerate() {
+        objects.extend(font.objects(first_font + 3 * k));
+    }
+    debug_assert_eq!(objects.len() + 1, first_face);
+    for (_, base) in &used_faces {
+        objects.push(
+            format!(
+                "<< /Type /Font /Subtype /Type1 /BaseFont /{base} /Encoding /WinAnsiEncoding >>"
+            )
+            .into_bytes(),
+        );
     }
     let mut out: Vec<u8> = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n".to_vec();
     let mut offsets = Vec::with_capacity(objects.len());
@@ -714,10 +1000,12 @@ mod tests {
             height: 50.0,
             title: "Shaded".to_owned(),
             groups: vec![group],
+            widths: Default::default(),
         };
         let mut images = Images::new();
         let mut shadings = Vec::new();
-        let page = String::from_utf8(content(&sheet, &mut images, &mut shadings)).unwrap();
+        let page = String::from_utf8(content(&sheet, &mut images, &mut shadings, &mut [false; 6]))
+            .unwrap();
         // One mesh, painted before the line.
         assert_eq!(shadings.len(), 1);
         let sh = page.find("/Sh0 sh").unwrap_or_else(|| panic!("{page}"));
@@ -759,5 +1047,196 @@ mod tests {
         let pdf = String::from_utf8_lossy(&write(&[sheet], "Shaded")).into_owned();
         assert!(pdf.contains("/Shading << /Sh0 7 0 R >>"), "{pdf}");
         assert!(pdf.contains("7 0 obj\n<< /ShadingType 4"), "{pdf}");
+    }
+
+    /// A sheet of one group with these texts, 3.5 mm tall.
+    fn text_sheet(texts: &[&str]) -> Sheet {
+        use crate::sheet::Group;
+        let mut group = Group::new("title-block");
+        for (i, value) in texts.iter().enumerate() {
+            group.text(
+                [10.0, 10.0 + 10.0 * i as f64],
+                3.5,
+                0.0,
+                Anchor::Start,
+                *value,
+            );
+        }
+        Sheet {
+            width: 297.0,
+            height: 210.0,
+            title: "Sheet1".to_owned(),
+            groups: vec![group],
+            widths: Default::default(),
+        }
+    }
+
+    #[test]
+    fn latin_texts_are_written_as_before_in_helvetica_alone() {
+        let size = n(font_size(3.5));
+        let mut fonts = [false; 6];
+        let page = content(
+            &text_sheet(&["Ø10 H7 (2×)", "Größe"]),
+            &mut Images::new(),
+            &mut Vec::new(),
+            &mut fonts,
+        );
+        let page = String::from_utf8_lossy(&page).into_owned();
+        assert!(
+            page.contains(&format!(
+                "BT /F1 {size} Tf 1 0 0 1 10 10 Tm (\u{fffd}10 H7 \\(2\u{fffd}\\)) Tj ET\n"
+            )),
+            "{page}"
+        );
+        assert_eq!(fonts, [false; 6]);
+        let pdf = String::from_utf8_lossy(&write(&[text_sheet(&["Part"])], "Part")).into_owned();
+        assert!(pdf.contains("/Font << /F1 3 0 R >>"), "{pdf}");
+        assert!(!pdf.contains("/Type0"), "{pdf}");
+        assert!(pdf.contains("/Title (Part)"), "{pdf}");
+    }
+
+    #[test]
+    fn hangul_is_written_in_the_korean_font_and_latin_in_helvetica() {
+        // A mixed text (mitcad#4011): "M10 볼트" is a Latin run, then the
+        // two syllables as UCS-2 in the Korean font.
+        let size = n(font_size(3.5));
+        let mut fonts = [false; 6];
+        let page = content(
+            &text_sheet(&["M10 볼트", "도면"]),
+            &mut Images::new(),
+            &mut Vec::new(),
+            &mut fonts,
+        );
+        let page = String::from_utf8(page).unwrap();
+        assert!(
+            page.contains(&format!(
+                "BT /F1 {size} Tf 1 0 0 1 10 10 Tm (M10 ) Tj /F2 {size} Tf <BCFCD2B8> Tj ET\n"
+            )),
+            "{page}"
+        );
+        // A text of Hangul alone switches to the Korean font at once.
+        assert!(
+            page.contains(&format!(
+                "BT /F1 {size} Tf 1 0 0 1 10 20 Tm /F2 {size} Tf <B3C4BA74> Tj ET\n"
+            )),
+            "{page}"
+        );
+        assert!(!page.contains('?'), "{page}");
+        assert_eq!(fonts, [true, false, false, false, false, false]);
+        // The document: the page names the font, which is a Type 0 font of
+        // Adobe's Korean collection with its Unicode CMap, one em a glyph.
+        // The file's binary comment line is not UTF-8.
+        let pdf =
+            String::from_utf8_lossy(&write(&[text_sheet(&["M10 볼트"])], "Part")).into_owned();
+        assert!(pdf.contains("/Font << /F1 3 0 R /F2 7 0 R >>"), "{pdf}");
+        assert!(
+            pdf.contains(
+                "7 0 obj\n<< /Type /Font /Subtype /Type0 /BaseFont /HYGoThic-Medium /Encoding /UniKS-UCS2-H /DescendantFonts [8 0 R] >>"
+            ),
+            "{pdf}"
+        );
+        assert!(pdf.contains("/Ordering (Korea1)"), "{pdf}");
+        assert!(pdf.contains("/FontDescriptor 9 0 R /DW 1000"), "{pdf}");
+        assert!(pdf.contains("9 0 obj\n<< /Type /FontDescriptor"), "{pdf}");
+        assert!(pdf.contains("/Size 10 "), "{pdf}");
+    }
+
+    #[test]
+    fn kana_and_ideographs_take_their_collections_font() {
+        assert_eq!(EastAsian::of("Part 1"), None);
+        assert_eq!(EastAsian::of("한국 規格"), Some(EastAsian::Korean));
+        assert_eq!(EastAsian::of("部品 ボルト"), Some(EastAsian::Japanese));
+        assert_eq!(EastAsian::of("零件"), Some(EastAsian::Chinese));
+        let mut fonts = [false; 6];
+        let page = content(
+            &text_sheet(&["ボルト", "零件"]),
+            &mut Images::new(),
+            &mut Vec::new(),
+            &mut fonts,
+        );
+        let page = String::from_utf8(page).unwrap();
+        assert!(page.contains("Tf <30DC30EB30C8> Tj ET"), "{page}");
+        assert!(page.contains("Tf <96F64EF6> Tj ET"), "{page}");
+        assert_eq!(fonts, [false, true, true, false, false, false]);
+        let pdf =
+            String::from_utf8_lossy(&write(&[text_sheet(&["ボルト", "零件"])], "x")).into_owned();
+        assert!(
+            pdf.contains("/Font << /F1 3 0 R /F3 7 0 R /F4 10 0 R >>"),
+            "{pdf}"
+        );
+        assert!(pdf.contains("/Encoding /UniJIS-UCS2-H"), "{pdf}");
+        assert!(pdf.contains("/Encoding /UniGB-UCS2-H"), "{pdf}");
+    }
+
+    #[test]
+    fn a_title_beyond_latin_1_is_utf_16() {
+        // A design named in Hangul keeps its name in the document's title.
+        let pdf = String::from_utf8_lossy(&write(&[text_sheet(&[])], "브래킷 A")).into_owned();
+        assert!(pdf.contains("/Title <FEFFBE0CB798D0B700200041>"), "{pdf}");
+        assert_eq!(pdf_text_string("Größe"), pdf_string("Größe"));
+    }
+
+    #[test]
+    fn bold_and_italic_texts_take_helvetica_s_faces() {
+        // A table's styled headers (mitcad#5247): Helvetica-Bold,
+        // -Oblique and -BoldOblique beside /F1; a bold text's Hangul
+        // filled and outlined in its own state.
+        use crate::sheet::Group;
+        let mut sheet = text_sheet(&[]);
+        let mut group = Group::new("parts-list");
+        let faces = [
+            ("ITEM", true, false),
+            ("QTY", false, true),
+            ("NAME", true, true),
+            ("볼트", true, false),
+        ];
+        for (i, (value, bold, italic)) in faces.iter().enumerate() {
+            group.styled_text(
+                [10.0, 10.0 + 10.0 * i as f64],
+                3.5,
+                0.0,
+                Anchor::Start,
+                *value,
+                TextFace {
+                    bold: *bold,
+                    italic: *italic,
+                },
+            );
+        }
+        sheet.groups = vec![group];
+        let size = n(font_size(3.5));
+        let mut fonts = [false; 6];
+        let page = content(&sheet, &mut Images::new(), &mut Vec::new(), &mut fonts);
+        let page = String::from_utf8(page).unwrap();
+        for (font, y, value) in [("/F5", 10, "ITEM"), ("/F6", 20, "QTY"), ("/F7", 30, "NAME")] {
+            assert!(
+                page.contains(&format!(
+                    "BT {font} {size} Tf 1 0 0 1 10 {y} Tm ({value}) Tj ET\n"
+                )),
+                "{page}"
+            );
+        }
+        let outline = n(font_size(3.5) * EAST_ASIAN_BOLD);
+        assert!(
+            page.contains(&format!(
+                "q {outline} w [] 0 d BT /F5 {size} Tf 1 0 0 1 10 40 Tm /F2 {size} Tf 2 Tr <BCFCD2B8> Tj ET Q\n"
+            )),
+            "{page}"
+        );
+        assert_eq!(fonts, [true, false, false, true, true, true]);
+        let pdf = String::from_utf8_lossy(&write(&[sheet], "Part")).into_owned();
+        assert!(
+            pdf.contains("/Font << /F1 3 0 R /F2 7 0 R /F5 10 0 R /F6 11 0 R /F7 12 0 R >>"),
+            "{pdf}"
+        );
+        assert!(
+            pdf.contains(
+                "10 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"
+            ),
+            "{pdf}"
+        );
+        assert!(pdf.contains("/BaseFont /Helvetica-Oblique "), "{pdf}");
+        assert!(pdf.contains("/BaseFont /Helvetica-BoldOblique "), "{pdf}");
+        assert!(pdf.contains("/Size 13 "), "{pdf}");
     }
 }

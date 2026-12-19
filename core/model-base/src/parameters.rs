@@ -505,6 +505,15 @@ pub fn slot_unit(slot: &str) -> Unit {
     if field == "text" && slot.starts_with("texts[") {
         return Unit::TEXT;
     }
+    // A sketch text's character spacing, percent (`texts[t5].spacing`,
+    // mitcad#4328); its height, x and y are lengths, its angle an angle.
+    if field == "spacing" && slot.starts_with("texts[") {
+        return Unit::NONE;
+    }
+    // A mount frame's system and a foot's systems (mitcad#3997).
+    if slot == "mount.system" || slot.starts_with("mount.systems[") {
+        return Unit::TEXT;
+    }
     // A triangulated sheet development's triangles (mitcad#2442): a count,
     // though its name has `angle` in it.
     if slot == "triangles" {
@@ -550,6 +559,11 @@ pub fn slot_unit(slot: &str) -> Unit {
             slot,
             "mount.cells_x" | "mount.cells_y" | "mount.footprint_x" | "mount.footprint_y"
         )
+        // Decimate Mesh's share of the triangles to keep, in percent
+        // (mitcad#3528).
+        || slot == "keep"
+        // A pattern's Size per Step, in percent (mitcad#5440).
+        || field == "size_step"
     {
         Unit::NONE
     } else {

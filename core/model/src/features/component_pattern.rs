@@ -25,10 +25,26 @@
 //!   feature's component (omitted: its first).
 //! - A mirrored copy is the same component, so it cannot be a mirror image:
 //!   its placement is the mirror image of the original's made rigid again
-//!   by reflecting it in the component's own origin plane that is most
-//!   nearly at right angles to the mirror plane ([`mirrored_placement`]). A
-//!   component symmetric about that plane comes out as its exact mirror
-//!   image; any other comes out turned, not mirrored.
+//!   by reflecting it in one of the component's own planes through the
+//!   centre of its contents (the bounding box of its bodies and of its
+//!   occurrences' bodies, mitcad#5135; [`mirrored_placement`]): the copy
+//!   fills the box the mirror image fills. The plane is the first that the
+//!   contents are symmetric about (mitcad#5446, [`reflection_axis`]: the
+//!   one most nearly at right angles to the mirror plane, then X, Y, Z),
+//!   so that such a component comes out as its exact mirror image; one
+//!   symmetric about none is reflected in the plane most nearly at right
+//!   angles to the mirror plane and comes out turned, not mirrored. A
+//!   mirror saved before mitcad#5135 reflects in the component's origin
+//!   plane at right angles to the mirror plane instead until it is edited
+//!   (`MirrorDef::about_centre`).
+//! - A copy can be released (mitcad#3657, `Document::release_pattern_copy`):
+//!   it becomes an ordinary occurrence where it is, and the pattern lists it
+//!   in its `released` copies ([`ReleasedCopy`], by its source and step, a
+//!   Pattern at Points' by its source and target), so that it no longer
+//!   makes it, whatever its quantities become. A joint may move a copy the
+//!   pattern still owns (it comes after the pattern in the timeline and
+//!   wins); release the copy to delete it, make it unique or give it a
+//!   component or a parent of its own.
 
 use serde::{Deserialize, Serialize};
 
@@ -36,7 +52,7 @@ use super::pattern::{
     CircularPatternDef, PathPatternDef, PatternObjects, RectangularLayout, RectangularPatternDef,
     positions, quantity, repeated,
 };
-use super::point_pattern::{PatternInstance, axis_in, placement, plane_in};
+use super::point_pattern::{PatternInstance, PointReference, axis_in, placement, plane_in};
 use super::{
     EvalContext, FeatureDef, FeatureEntry, FeatureOutput, OccurrencePath, PlacementChange,
     References,
@@ -44,7 +60,7 @@ use super::{
 use crate::assembly::{Assembly, inverse};
 use crate::datum::{DatumAxis, DatumPlane};
 use crate::ids::{ComponentUid, FeatureUid};
-use crate::kernel::Kernel;
+use crate::kernel::{Kernel, SymmetryClass};
 use crate::parameters::ParamId;
 use crate::transform::Transform;
 use mitcad_vec3::dot;
@@ -56,6 +72,94 @@ use super::geom_ref::GeomRef;
 /// A mirror's copy is `[1, 0, 0]`, the copy at a Pattern at Points' n-th
 /// target `[n, 0, 0]`.
 pub type Step = [i32; 3];
+
+/// A copy of a pattern or mirror of components, or of a Pattern at
+/// Points, that was released (mitcad#3657): an ordinary occurrence now,
+/// which the pattern no longer makes. Keyed as the copy was
+/// ([`PatternInstance`]): by its source and its step for a Rectangular,
+/// Circular or Path Pattern or a Mirror, so that changing a grid's
+/// quantities keeps the same copy out; by its source and target for a
+/// Pattern at Points.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReleasedCopy {
+    /// The source occurrence's absolute path, as the copy's key had it.
+    pub source: OccurrencePath,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<Step>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<PointReference>,
+}
+
+impl ReleasedCopy {
+    /// The released copy of a pattern-owned occurrence's key.
+    pub(crate) fn of(key: &PatternInstance) -> Self {
+        Self {
+            source: key.source.clone(),
+            step: key.step,
+            target: key.target.clone(),
+        }
+    }
+
+    /// Whether this is the copy `key` names (its feature aside).
+    pub(crate) fn is(&self, key: &PatternInstance) -> bool {
+        self.source == key.source && self.step == key.step && self.target == key.target
+    }
+}
+
+/// The copies a pattern, mirror or Pattern at Points of components no
+/// longer makes (mitcad#3657); none for other features.
+pub(crate) fn released(def: &FeatureDef) -> &[ReleasedCopy] {
+    match def {
+        FeatureDef::RectangularPattern(d) => &d.released,
+        FeatureDef::CircularPattern(d) => &d.released,
+        FeatureDef::PathPattern(d) => &d.released,
+        FeatureDef::Mirror(d) => &d.released,
+        FeatureDef::PatternAtPoints(d) => &d.released,
+        _ => &[],
+    }
+}
+
+/// [`released`], to add to: None for a feature that makes no copies of
+/// components.
+pub(crate) fn released_mut(def: &mut FeatureDef) -> Option<&mut Vec<ReleasedCopy>> {
+    let objects_and_list = match def {
+        FeatureDef::RectangularPattern(d) => (&d.objects, &mut d.released),
+        FeatureDef::CircularPattern(d) => (&d.objects, &mut d.released),
+        FeatureDef::PathPattern(d) => (&d.objects, &mut d.released),
+        FeatureDef::Mirror(d) => (&d.objects, &mut d.released),
+        FeatureDef::PatternAtPoints(d) => (&d.objects, &mut d.released),
+        _ => return None,
+    };
+    match objects_and_list {
+        (PatternObjects::Components { .. }, list) => Some(list),
+        _ => None,
+    }
+}
+
+/// Whether a pattern of components still repeats the source of a released
+/// copy (and, a Pattern at Points, has its target): what an edit keeps of
+/// its `released` (mitcad#3657).
+pub(crate) fn still_makes(def: &FeatureDef, copy: &ReleasedCopy) -> bool {
+    let objects = match def {
+        FeatureDef::PatternAtPoints(d) => {
+            if copy.target.as_ref().is_some_and(|t| !d.targets.contains(t)) {
+                return false;
+            }
+            &d.objects
+        }
+        _ => match repeated(def) {
+            Some((objects, _)) => objects,
+            None => return false,
+        },
+    };
+    matches!(objects, PatternObjects::Components { occurrences } if occurrences.contains(&copy.source))
+}
+
+/// Whether the copy `key` names is among `released`.
+pub(crate) fn is_released(released: &[ReleasedCopy], key: &PatternInstance) -> bool {
+    released.iter().any(|r| r.is(key))
+}
 
 /// The pattern a set of components follows (mitcad#3111): a Rectangular,
 /// Circular or Path Pattern, or a Pattern at Points, usually of holes, in
@@ -148,10 +252,14 @@ pub(crate) fn paths(def: &FeatureDef) -> Vec<&OccurrencePath> {
     out
 }
 
-/// [`paths`], to change (occurrences renamed or re-pointed).
+/// [`paths`], to change (occurrences renamed or re-pointed), with the
+/// sources of the copies it released (mitcad#3657), whose keys follow the
+/// sources.
 pub(crate) fn paths_mut(def: &mut FeatureDef) -> Vec<&mut OccurrencePath> {
     let mut out: Vec<&mut OccurrencePath> = Vec::new();
-    let objects = match def {
+    // The sources of the copies it released go with the others
+    // (mitcad#3657).
+    let (objects, released) = match def {
         FeatureDef::RectangularPattern(d) => {
             out.extend(d.context.iter_mut());
             for direction in std::iter::once(&mut d.direction1)
@@ -161,31 +269,32 @@ pub(crate) fn paths_mut(def: &mut FeatureDef) -> Vec<&mut OccurrencePath> {
                 out.extend(direction.occurrence.iter_mut());
             }
             out.extend(d.follow.iter_mut().filter_map(|f| f.occurrence.as_mut()));
-            &mut d.objects
+            (&mut d.objects, &mut d.released)
         }
         FeatureDef::CircularPattern(d) => {
             out.extend(d.context.iter_mut());
             out.extend(d.axis_occurrence.iter_mut());
             out.extend(d.axis2.iter_mut().filter_map(|a| a.occurrence.as_mut()));
             out.extend(d.follow.iter_mut().filter_map(|f| f.occurrence.as_mut()));
-            &mut d.objects
+            (&mut d.objects, &mut d.released)
         }
         FeatureDef::PathPattern(d) => {
             out.extend(d.context.iter_mut());
             out.extend(d.path_occurrence.iter_mut());
             out.extend(d.follow.iter_mut().filter_map(|f| f.occurrence.as_mut()));
-            &mut d.objects
+            (&mut d.objects, &mut d.released)
         }
         FeatureDef::Mirror(d) => {
             out.extend(d.context.iter_mut());
             out.extend(d.plane_occurrence.iter_mut());
-            &mut d.objects
+            (&mut d.objects, &mut d.released)
         }
         _ => return out,
     };
     if let PatternObjects::Components { occurrences } = objects {
         out.extend(occurrences.iter_mut());
     }
+    out.extend(released.iter_mut().map(|r| &mut r.source));
     out
 }
 
@@ -637,6 +746,11 @@ pub(crate) fn followed_copies<K: Kernel>(
         );
     }
     let its = repeated(&entry.def).map_or(&[][..], |(_, s)| s);
+    // The copies its Boundary or stepped values left out (mitcad#5454).
+    let not_made = ctx
+        .feature_copy_steps(follow.feature)
+        .map(|record| record.left_out)
+        .unwrap_or_default();
     let frame = match &follow.occurrence {
         Some(path) => frame_of(
             ctx,
@@ -650,7 +764,7 @@ pub(crate) fn followed_copies<K: Kernel>(
     let mut copies = Vec::new();
     for (i, (transform, step)) in all.iter().zip(&steps).enumerate().skip(1) {
         let number = i as u32;
-        if its.contains(&number) || suppressed.contains(&number) {
+        if its.contains(&number) || suppressed.contains(&number) || not_made.contains(&number) {
             continue;
         }
         if !transform.is_rigid() {
@@ -665,16 +779,52 @@ pub(crate) fn followed_copies<K: Kernel>(
     Ok(copies)
 }
 
+/// The mirror plane of a Mirror of components, for [`place_copies`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct MirrorPlane {
+    /// The plane's unit normal, in the feature's component.
+    pub normal: [f64; 3],
+    /// Each copy is turned about a plane through the centre of its
+    /// component's contents (mitcad#5135), the own plane they are
+    /// symmetric about where there is one (mitcad#5446), not about the
+    /// origin plane at right angles to the mirror plane (a mirror saved
+    /// before mitcad#5135, until it is edited).
+    pub about_centre: bool,
+}
+
 /// The placement of a mirrored copy of a component (mitcad#3111): the
 /// mirror image of `original` (its placement in the feature's component)
-/// in the plane of unit `normal` that `reflection` reflects in, made rigid
-/// by reflecting the component in its own origin plane most nearly at
-/// right angles to the mirror plane (its X, then Y, then Z axis on a tie).
+/// in the plane that `reflection` reflects in, made rigid by reflecting
+/// the component in its own plane through `centre` (in its own
+/// coordinates) across its own axis `own_axis` (0 X, 1 Y, 2 Z):
+/// `R ∘ P ∘ S_c` with `S_c = T(c) ∘ S ∘ T(−c)`. With `centre` the centre
+/// of the component's contents (mitcad#5135) the copy fills the box the
+/// mirror image fills: `c` lands on its mirror image and the box is
+/// symmetric about it. Two reflections, so the placement stays rigid. The
+/// copy is the exact mirror image when the contents are symmetric about
+/// that own plane (mitcad#5446, [`reflection_axis`] chooses it).
 pub(crate) fn mirrored_placement(
     reflection: &Transform,
-    normal: [f64; 3],
     original: &Transform,
+    centre: [f64; 3],
+    own_axis: usize,
 ) -> Transform {
+    let flip = Transform::mirror(centre, unit_axis(own_axis)).expect("a unit axis");
+    reflection.after(&original.after(&flip))
+}
+
+/// The unit vector of a component's own axis `k` (0 X, 1 Y, 2 Z).
+fn unit_axis(k: usize) -> [f64; 3] {
+    std::array::from_fn(|r| f64::from(u8::from(r == k)))
+}
+
+/// The component's own axis most nearly parallel to the mirror plane of
+/// unit `normal` as `original` places the component (its X, then Y, then
+/// Z axis on a tie): its own plane across that axis is the one most nearly
+/// at right angles to the mirror plane, the plane a mirrored copy is
+/// reflected in when its contents are symmetric about none of its own
+/// planes (mitcad#3111, mitcad#5135).
+pub(crate) fn across_axis(original: &Transform, normal: [f64; 3]) -> usize {
     let mut best = (f64::INFINITY, 0usize);
     for k in 0..3 {
         // Where the component's own axis k points (a column of the
@@ -685,21 +835,109 @@ pub(crate) fn mirrored_placement(
             best = (along, k);
         }
     }
-    let own_axis: [f64; 3] = std::array::from_fn(|r| f64::from(u8::from(r == best.1)));
-    let flip = Transform::mirror([0.0; 3], own_axis).expect("a unit axis");
-    reflection.after(&original.after(&flip))
+    best.1
+}
+
+/// The bodies of a component's contents at this point of the timeline, in
+/// its own coordinates, and the centre of their bounding box
+/// (mitcad#5135): its bodies and those of the occurrences placed in it,
+/// as an envelope gathers them; the centre its origin when it has none.
+/// Read through the context, so that a mirror of it is computed again when
+/// they change.
+struct Contents<S> {
+    sources: super::envelope::Sources<S>,
+    centre: [f64; 3],
+}
+
+fn contents_of<K: Kernel>(
+    ctx: &mut EvalContext<'_, K>,
+    component: ComponentUid,
+) -> Result<Contents<K::Shape>, String> {
+    let mut sources = Vec::new();
+    super::envelope::gather(ctx, component, Transform::IDENTITY, &mut sources, 0)?;
+    let bounds = super::envelope::placed_bounds(ctx.kernel, &sources)?;
+    let centre = bounds.map_or([0.0; 3], |b| {
+        std::array::from_fn(|i| (b.min[i] + b.max[i]) / 2.0)
+    });
+    Ok(Contents { sources, centre })
+}
+
+/// The component's own axis across whose plane through the centre of its
+/// contents a mirrored copy is reflected ([`mirrored_placement`],
+/// mitcad#5446): the first own plane through the centre that the contents
+/// are symmetric about, every face of every body of them within the
+/// design's tolerance (its join tolerance, else
+/// [`crate::DEFAULT_SYMMETRY_TOLERANCE`]; [`Kernel::symmetry_faces`] on
+/// the bodies together), so that the copy is their exact mirror image.
+/// The plane at right angles to the mirror plane ([`across_axis`], the
+/// rule before) is tried first, so that a copy that was already the exact
+/// mirror image keeps its placement, then the X, Y and Z planes. A plane
+/// the kernel cannot test the contents about is not one they are
+/// symmetric about, and the next one is tested (mitcad#5459: lettering
+/// whose letters nearly match across one plane, symmetric about its Z
+/// mid-plane). Contents symmetric about none of them, without bodies, or
+/// that the kernel cannot test about any are reflected in the plane at
+/// right angles to the mirror plane, as before: the test never fails the
+/// feature.
+fn reflection_axis<K: Kernel>(
+    ctx: &mut EvalContext<'_, K>,
+    contents: &Contents<K::Shape>,
+    original: &Transform,
+    normal: [f64; 3],
+) -> usize {
+    let across = across_axis(original, normal);
+    if contents.sources.is_empty() {
+        return across;
+    }
+    let tolerance = ctx
+        .join_tolerance()
+        .unwrap_or(crate::DEFAULT_SYMMETRY_TOLERANCE);
+    let Ok(shape) = placed_together(ctx.kernel, &contents.sources) else {
+        return across;
+    };
+    std::iter::once(across)
+        .chain((0..3).filter(|k| *k != across))
+        .find(|k| {
+            ctx.kernel
+                .symmetry_faces(&shape, contents.centre, unit_axis(*k), tolerance)
+                .is_ok_and(|faces| faces.iter().all(|f| f.class == SymmetryClass::Symmetric))
+        })
+        .unwrap_or(across)
+}
+
+/// The sources placed in the component's coordinates as one shape: the
+/// one body as it is, several in a compound. The inputs stay as they are.
+fn placed_together<K: Kernel>(
+    kernel: &K,
+    sources: &super::envelope::Sources<K::Shape>,
+) -> Result<K::Shape, crate::kernel::KernelError> {
+    let mut shapes = Vec::with_capacity(sources.len());
+    for (shape, placement) in sources {
+        shapes.push(if *placement == Transform::IDENTITY {
+            shape.clone()
+        } else {
+            kernel.transform_shape(shape, placement, None)?
+        });
+    }
+    if shapes.len() == 1 {
+        Ok(shapes.remove(0))
+    } else {
+        kernel.compound(&shapes)
+    }
 }
 
 /// Places the copies of the sources: every source at every copy, each in
-/// the occurrence the definition state keeps for it (`step`). `mirror`:
-/// the copies are mirror images in the plane of this unit normal
+/// the occurrence the definition state keeps for it (`step`), but the
+/// copies `released` (mitcad#3657), which are ordinary occurrences now.
+/// `mirror`: the copies are mirror images in its plane
 /// ([`mirrored_placement`]).
 pub(crate) fn place_copies<K: Kernel>(
     ctx: &mut EvalContext<'_, K>,
     occurrences: &[OccurrencePath],
     context: Option<&OccurrencePath>,
     copies: &[(Step, Transform)],
-    mirror: Option<[f64; 3]>,
+    mirror: Option<MirrorPlane>,
+    released: &[ReleasedCopy],
 ) -> Result<FeatureOutput<K::Shape>, String> {
     // Read even missing paths, so that undo or a restored occurrence
     // evaluates the feature again; a missing one never resolves to the
@@ -710,33 +948,46 @@ pub(crate) fn place_copies<K: Kernel>(
         }
     }
     let local = local_frame(ctx, context)?;
+    // The copies by their sources and steps: a search of every occurrence
+    // per copy grew with the square of the copies (mitcad#3721).
+    let assembly = ctx.env.assembly;
+    let placed_copies = assembly.pattern_copies(ctx.uid);
     let mut placements = Vec::new();
     for source in occurrences {
-        if crate::joints::path_component(ctx.env.assembly, ComponentUid::ROOT, &source.0).is_err() {
+        let Ok(component) =
+            crate::joints::path_component(ctx.env.assembly, ComponentUid::ROOT, &source.0)
+        else {
             return Err("a component the pattern repeats is no longer in the design".to_owned());
-        }
+        };
         let original = local.after(&placement(ctx, source).map_err(|_| {
             "a component the pattern repeats is not in the design at this point of the timeline"
                 .to_owned()
         })?);
+        // A mirrored copy turns about the centre of its contents
+        // (mitcad#5135), in the own plane through it that they are
+        // symmetric about (mitcad#5446), once per source.
+        let (centre, own_axis) = match mirror {
+            Some(plane) if plane.about_centre => {
+                let contents = contents_of(ctx, component)?;
+                let axis = reflection_axis(ctx, &contents, &original, plane.normal);
+                (contents.centre, axis)
+            }
+            Some(plane) => ([0.0; 3], across_axis(&original, plane.normal)),
+            None => ([0.0; 3], 0),
+        };
         for (step, element) in copies {
-            let uid = ctx
-                .env
-                .assembly
-                .occurrences
-                .iter()
-                .find(|o| {
-                    o.pattern.as_ref().is_some_and(|p| {
-                        p.feature == ctx.uid && &p.source == source && p.step == Some(*step)
-                    })
-                })
-                .map(|o| o.uid)
+            if is_released(released, &instance(ctx.uid, source, *step)) {
+                continue;
+            }
+            let uid = placed_copies
+                .get(&(source.0.as_slice(), *step))
+                .copied()
                 .ok_or_else(|| {
                     "a copy of a repeated component is not set up; edit the pattern to place it"
                         .to_owned()
                 })?;
             let placed = match mirror {
-                Some(normal) => mirrored_placement(element, normal, &original),
+                Some(_) => mirrored_placement(element, &original, centre, own_axis),
                 None => element.after(&original),
             };
             if !placed.is_rigid() {
@@ -768,3 +1019,7 @@ pub(crate) fn instance(
         step: Some(step),
     }
 }
+
+#[cfg(test)]
+#[path = "component_pattern_tests.rs"]
+mod tests;

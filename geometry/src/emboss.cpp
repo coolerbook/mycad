@@ -99,12 +99,12 @@ gp_Pnt2d cone_uv(const Wrap& wrap, const gp_Pnt2d& p) {
   return gp_Pnt2d(std::atan2(p.X(), along) / wrap.sin_angle, std::hypot(p.X(), along) - wrap.rho0);
 }
 
-// The sketch's frame in flat coordinates: s across the axis (along the
-// frame's Y direction, axis × radial), z along it, 0.
-Frame flat_frame(const Frame& frame, const gp_Ax3& cylinder) {
-  const gp_Vec across(cylinder.YDirection());
-  const gp_Vec along(cylinder.Direction());
-  const gp_Vec origin(cylinder.Location(), frame.origin);
+// The sketch's frame in flat coordinates: s along `across_dir`, t along
+// `along_dir`, measured from `from`, and 0.
+Frame flat_frame(const Frame& frame, const gp_Pnt& from, const gp_Dir& across_dir, const gp_Dir& along_dir) {
+  const gp_Vec across(across_dir);
+  const gp_Vec along(along_dir);
+  const gp_Vec origin(from, frame.origin);
   const auto flat = [&](const gp_Dir& d) {
     return gp_Dir(gp_Vec(d).Dot(across), gp_Vec(d).Dot(along), 0.0);
   };
@@ -113,6 +113,53 @@ Frame flat_frame(const Frame& frame, const gp_Ax3& cylinder) {
   result.x_axis = flat(frame.x_axis);
   result.y_axis = flat(frame.y_axis);
   return result;
+}
+
+// On a cylinder: s across the axis (along the frame's Y direction, axis ×
+// radial), z along it.
+Frame flat_frame(const Frame& frame, const gp_Ax3& cylinder) {
+  return flat_frame(frame, cylinder.Location(), cylinder.YDirection(), cylinder.Direction());
+}
+
+// How a sketch plane lies against a cone of `angle` about `axis` whose
+// circle at the sketch origin's height has its centre at `centre`
+// (mitcad#5404): the wrap frame's radial direction and the direction the
+// development's t runs along on the plane. A plane parallel to the axis
+// (its normal within 1e-6 of right angles to it) faces the side towards
+// its origin from the axis (through the axis, the side its normal points
+// to), and t runs along the axis, as before. A plane tangent to the cone
+// (its normal within 1e-6 of the half angle from right angles to the
+// axis, as the cone's normals are) touches it along the generator whose
+// radial direction is the normal's part across the axis, and t runs along
+// that generator: the plane is the development there, so a length or an
+// angle drawn on it is one on the cone. Any other plane: none.
+struct ConeLay {
+  gp_Dir radial;
+  gp_Dir along;
+};
+
+std::optional<ConeLay> cone_lay(const Frame& frame, const gp_Dir& axis_dir, double angle, const gp_Pnt& centre) {
+  const gp_Vec axis(axis_dir);
+  gp_Vec normal(frame.normal());
+  const double across = normal.Dot(axis);
+  if (std::abs(across) <= 1.0e-6) {
+    if (gp_Vec(centre, frame.origin).Dot(normal) < 0.0) {
+      normal.Reverse();
+    }
+    normal -= axis * normal.Dot(axis);
+    return ConeLay{gp_Dir(normal), axis_dir};
+  }
+  const double sine = std::sin(angle);
+  if (std::abs(std::abs(across) - sine) > 1.0e-6) {
+    return std::nullopt;
+  }
+  // The cone's normal away from the axis, cos(angle) radial - sin(angle)
+  // axis, whichever way the sketch's normal points.
+  if (across > 0.0) {
+    normal.Reverse();
+  }
+  const gp_Dir radial(normal - axis * normal.Dot(axis));
+  return ConeLay{radial, gp_Dir(gp_Vec(radial) * sine + axis * std::cos(angle))};
 }
 
 // A curve in the cylinders' (angle, height) parameters over its range.
@@ -639,10 +686,13 @@ void trace_events(const std::string& what) {
 // at the top development's parameters of (x, y), on which the untapered
 // emboss's walls lie (space_map.hpp). Its foot and top lie on the two
 // surfaces exactly; at the top its loops are those moved by the shift,
-// with mitred corners, as tapered_tops moves them. Rethrows the collapse
-// when the taper closes the whole profile before the top (the emboss's
-// own refusal, as mitcad#1851's); throws in words when this cannot be
-// built (the reason in the detail, the foot's edges as places).
+// with mitred corners, as tapered_tops moves them. When the taper closes
+// the whole profile before the top, throws the emboss's own refusal (as
+// mitcad#1851's), which asks for a smaller Depth or a Taper Angle closer
+// to zero (taper_closes_emboss, mitcad#3868: the collapse naming the
+// region in the detail, the foot's edges as places); throws in words when
+// this cannot be built (the reason in the detail, the foot's edges as
+// places).
 ShapePtr wrapped_events(const std::string& feature, const Wrap& wrap, const detail::SweepFace& profile,
                         const EdgeMap& edges, const std::string& collapse) {
   trace_events("the top's loops collapse: " + error_message(collapse));
@@ -674,9 +724,9 @@ ShapePtr wrapped_events(const std::string& feature, const Wrap& wrap, const deta
     throw;
   } catch (const std::invalid_argument& error) {
     // The whole profile closes: the emboss's own refusal (as mitcad#1851's
-    // projected one).
+    // projected one), saying what to change (mitcad#3868).
     trace_events("the flat taper refused: " + error_message(error.what()));
-    throw std::invalid_argument(collapse);
+    throw std::invalid_argument(detail::taper_closes_emboss(why, places));
   } catch (const std::exception& error) {
     if (std::string(error.what()).find("out of memory") != std::string::npos) {
       throw;
@@ -688,14 +738,18 @@ ShapePtr wrapped_events(const std::string& feature, const Wrap& wrap, const deta
   // an extrusion's taper builds it): the emboss would not reach its top.
   if (!straight || straight->occt().IsNull()) {
     trace_events("the flat taper built nothing");
-    throw std::invalid_argument(detail::taper_closes_part(why, places));
+    throw std::invalid_argument(detail::taper_closes_emboss(why, places));
   }
   const double reached = detail::bounds_of(straight->occt()).CornerMax().Z();
   trace_events("the flat taper: " + std::to_string(straight->face_count()) + " faces, " +
                (detail::is_valid(straight->occt()) ? "valid" : "INVALID") + ", reaching " + std::to_string(reached) +
                " of " + std::to_string(wrap.depth));
   if (reached < wrap.depth * (1.0 - 1.0e-7) - wrap.tolerance) {
-    throw std::invalid_argument(collapse); // (the emboss's own refusal, as #1851)
+    // (The emboss's own refusal, as #1851's, saying what to change.)
+    throw std::invalid_argument(detail::taper_closes_emboss(
+        why + "; the profile closes " + std::to_string(reached) + " mm from the face, before the depth " +
+            std::to_string(wrap.depth) + " mm",
+        places));
   }
   // The point h / depth of the way from the foot to the top.
   const Wrap* on = &wrap;
@@ -907,21 +961,17 @@ ShapePtr wrapped_cone(const EmbossWrapSpec& spec) {
     throw std::invalid_argument("the emboss reaches the cone's axis");
   }
   const gp_Dir axis = spec.axis.Direction();
-  gp_Vec normal(spec.frame.normal());
-  if (std::abs(normal.Dot(gp_Vec(axis))) > 1.0e-6) {
-    throw std::invalid_argument("to wrap onto a cone, the sketch plane must be parallel to its axis");
+  const gp_Pnt apex = spec.axis.Location();
+  const double height = gp_Vec(apex, spec.frame.origin).Dot(gp_Vec(axis));
+  const gp_Pnt centre = apex.Translated(gp_Vec(axis) * height);
+  const std::optional<ConeLay> lay = cone_lay(spec.frame, axis, angle, centre);
+  if (!lay) {
+    throw std::invalid_argument(
+        "to wrap onto a cone, the sketch plane must be parallel to its axis or tangent to the cone");
   }
   return detail::run("emboss", [&] {
-    const gp_Pnt apex = spec.axis.Location();
-    // Towards the sketch plane from the axis.
-    const double height = gp_Vec(apex, spec.frame.origin).Dot(gp_Vec(axis));
-    const gp_Pnt centre = apex.Translated(gp_Vec(axis) * height);
-    if (gp_Vec(centre, spec.frame.origin).Dot(normal) < 0.0) {
-      normal.Reverse();
-    }
-    normal -= gp_Vec(axis) * normal.Dot(gp_Vec(axis));
     Wrap wrap;
-    wrap.frame = gp_Ax3(centre, axis, gp_Dir(normal));
+    wrap.frame = gp_Ax3(centre, axis, lay->radial);
     wrap.radius = spec.radius;
     wrap.to = spec.to_radius;
     wrap.tolerance = 1.0e-7 * std::max(1.0, std::max(spec.radius, std::abs(offset)));
@@ -939,7 +989,10 @@ ShapePtr wrapped_cone(const EmbossWrapSpec& spec) {
     shifted.SetLocation(centre.Translated(gp_Vec(axis) * (-offset * wrap.sin_angle)));
     wrap.top = new Geom_ConicalSurface(shifted, angle, spec.radius + offset * std::cos(angle));
 
-    const Frame flat = flat_frame(spec.frame, wrap.frame);
+    // From the cone's point on the reference circle under the sketch: s
+    // round the cone, t along the axis or the tangent generator.
+    const gp_Pnt on_cone = centre.Translated(gp_Vec(lay->radial) * spec.radius);
+    const Frame flat = flat_frame(spec.frame, on_cone, wrap.frame.YDirection(), lay->along);
     std::vector<ShapePtr> parts;
     for (const detail::SweepFace& face : detail::region_faces(spec.feature, flat, spec.regions)) {
       Bnd_Box box;
@@ -1043,23 +1096,22 @@ ShapePtr wrapped_curves(const WrappedCurvesSpec& spec) {
     throw std::invalid_argument("the curves' band reaches the face's axis");
   }
   const gp_Dir axis = spec.axis.Direction();
-  gp_Vec normal(spec.frame.normal());
-  if (std::abs(normal.Dot(gp_Vec(axis))) > 1.0e-6) {
-    throw std::invalid_argument("the curves' plane must be parallel to the face's axis");
+  gp_Pnt centre = spec.axis.Location();
+  if (cone) {
+    const double height = gp_Vec(centre, spec.frame.origin).Dot(gp_Vec(axis));
+    centre = centre.Translated(gp_Vec(axis) * height);
+  }
+  // A cylinder (an angle of 0) takes a plane parallel to its axis; a cone
+  // one parallel to its axis or tangent to it (mitcad#5404), as an
+  // emboss's profiles.
+  const std::optional<ConeLay> lay = cone_lay(spec.frame, axis, cone ? angle : 0.0, centre);
+  if (!lay) {
+    throw std::invalid_argument(cone ? "the curves' plane must be parallel to the face's axis or tangent to the cone"
+                                     : "the curves' plane must be parallel to the face's axis");
   }
   return detail::run("curves on the face", [&] {
-    gp_Pnt centre = spec.axis.Location();
-    if (cone) {
-      const double height = gp_Vec(centre, spec.frame.origin).Dot(gp_Vec(axis));
-      centre = centre.Translated(gp_Vec(axis) * height);
-    }
-    // Towards the curves' plane from the axis.
-    if (gp_Vec(centre, spec.frame.origin).Dot(normal) < 0.0) {
-      normal.Reverse();
-    }
-    normal -= gp_Vec(axis) * normal.Dot(gp_Vec(axis));
     Wrap wrap;
-    wrap.frame = gp_Ax3(centre, axis, gp_Dir(normal));
+    wrap.frame = gp_Ax3(centre, axis, lay->radial);
     wrap.tolerance =
         1.0e-7 * std::max(1.0, spec.radius + std::max(std::abs(spec.inner), std::abs(spec.outer)));
     if (cone) {
@@ -1086,7 +1138,10 @@ ShapePtr wrapped_curves(const WrappedCurvesSpec& spec) {
       wrap.base = new Geom_CylindricalSurface(wrap.frame, wrap.radius);
       wrap.top = new Geom_CylindricalSurface(wrap.frame, wrap.to);
     }
-    const Frame flat = flat_frame(spec.frame, wrap.frame);
+    // From the face's point under the curves' origin: s round the face, t
+    // along the axis or a cone's tangent generator.
+    const gp_Pnt on_face = centre.Translated(gp_Vec(lay->radial) * spec.radius);
+    const Frame flat = flat_frame(spec.frame, on_face, wrap.frame.YDirection(), lay->along);
     BRep_Builder builder;
     TopoDS_Compound bands;
     builder.MakeCompound(bands);

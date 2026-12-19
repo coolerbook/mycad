@@ -137,7 +137,8 @@ void resolveImage(const QString& imagePath, bool embedded, const QString& sha256
 } // namespace
 
 const std::array<const char*, kTextureMapCount>& textureMapNames() {
-  static const std::array<const char*, kTextureMapCount> names = {"normal", "roughness", "metalness", "occlusion"};
+  static const std::array<const char*, kTextureMapCount> names = {"normal", "roughness", "metalness", "occlusion",
+                                                                  "displacement"};
   return names;
 }
 
@@ -155,8 +156,14 @@ void resolveTextureMaps(AppearanceTexture& texture, const QString& documentFolde
     }
     return [&embeddedImage, map] { return embeddedImage(map); };
   };
-  resolveImage(texture.path, texture.embedded, texture.imageSha256, documentFolder,
-               bytesOf(QStringLiteral("base_color")), texture.file, texture.missing);
+  // A set without a base colour image (mitcad#4093) misses none.
+  if (texture.hasBase()) {
+    resolveImage(texture.path, texture.embedded, texture.imageSha256, documentFolder,
+                 bytesOf(QStringLiteral("base_color")), texture.file, texture.missing);
+  } else {
+    texture.file.clear();
+    texture.missing.clear();
+  }
   for (std::size_t i = 0; i < texture.maps.size(); ++i) {
     AppearanceMap& map = texture.maps[i];
     map.file.clear();
@@ -233,8 +240,13 @@ Appearance appearanceOf(const QJsonObject& value) {
                                                           : -1;
         // Its values scaled (mitcad#1874).
         map.factor = object.value(QStringLiteral("factor")).toDouble(1.0);
+        // The displacement's height (mitcad#4093).
+        map.amount = object.value(QStringLiteral("amount")).toDouble(kDefaultDisplacementAmount);
       }
     }
+    // The image's colour multiplied by the tint (mitcad#3712).
+    const QColor tint = colorOf(texture.value(QStringLiteral("tint")));
+    a.texture.tint = tint.isValid() ? tint : QColor(Qt::white);
   }
   a.displayColor = colorOf(value.value(QStringLiteral("display_color")));
   if (!a.displayColor.isValid()) {
@@ -247,6 +259,8 @@ Appearance appearanceOf(const QJsonObject& value) {
     a.faces.append({face.toObject().value(QStringLiteral("body")).toString(),
                     face.toObject().value(QStringLiteral("face")).toString()});
   }
+  // A library look's texture set on the internet (mitcad#4092).
+  a.onlineTexture = value.value(QStringLiteral("online_texture")).toObject();
   return a;
 }
 
@@ -289,6 +303,22 @@ QHash<QString, Appearance> appearancesById(const QVector<Appearance>& appearance
     byId.insert(appearance.id, appearance);
   }
   return byId;
+}
+
+std::optional<std::array<double, 3>> bodyGrainOf(const QJsonObject& body) {
+  const QJsonArray grain = body.value(QStringLiteral("grain")).toArray();
+  if (grain.size() != 3) {
+    return std::nullopt;
+  }
+  std::array<double, 3> along{};
+  for (int i = 0; i < 3; ++i) {
+    const QJsonValue value = grain.at(i);
+    if (!value.isDouble() || !std::isfinite(value.toDouble())) {
+      return std::nullopt;
+    }
+    along[static_cast<std::size_t>(i)] = value.toDouble();
+  }
+  return along;
 }
 
 namespace {
@@ -358,6 +388,7 @@ QImage appearanceSwatch(const Appearance& a, int size, qreal devicePixelRatio) {
   QImage image(n, n, QImage::Format_ARGB32);
   image.setDevicePixelRatio(devicePixelRatio);
   const Rgb baseColor = linearOf(a.baseColor);
+  const Rgb tint = a.hasTexture ? linearOf(a.texture.tint) : Rgb{1.0, 1.0, 1.0};
   // The texture's base colour image (mitcad#2186), one repeat scaled to
   // the pixels the sphere shows of it: kSwatchSpan mm over its diameter.
   QImage wood;
@@ -406,7 +437,8 @@ QImage appearanceSwatch(const Appearance& a, int size, qreal devicePixelRatio) {
         const Vec mirrored{2.0 * facing * normal.x, 2.0 * facing * normal.y, 2.0 * facing * normal.z - 1.0};
         // The texture's colour replaces the base colour, as in the
         // rendered view.
-        const Rgb base = wood.isNull() ? baseColor : woodAt(u, v);
+        // A texture's tint multiplies its image (mitcad#3712).
+        const Rgb base = wood.isNull() ? baseColor : woodAt(u, v) * tint;
         const Rgb world = environment(mirrored, a.roughness);
         const double spot = highlight(normal, half, a.roughness, lit);
         // Metal: a coloured reflection of the world and the light.

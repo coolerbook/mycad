@@ -376,7 +376,27 @@ const std::vector<RoleEntry>& roleTable() {
       MITCAD_ROLE(CamStock, hex(0xb0aaa2), hex(0x8c877f), View, CamStock),
       MITCAD_ROLE(CamLeftThin, hex(0x4fb3bf), hex(0x6fd0db), View, CamLeftThin),
       MITCAD_ROLE(CamLeftThick, hex(0x5e35b1), hex(0x9575cd), View, CamLeftThick),
-      MITCAD_ROLE(CamGouge, hex(0xd81b60), hex(0xff5c8d), View, CamGouge),
+      MITCAD_ROLE(CamGouge, hex(0xb3123a), hex(0xd62d55), View, CamGouge),
+      // The stock compared with the part (mitcad#4262): teal still to cut
+      // (at least 30° in hue from the success's green, as Symmetry
+      // Check's teal), deep crimson a gouge (red is always trouble; 12° off
+      // the error badge's red, as the domain colours keep), blue over-cut
+      // within what was allowed, a pale grey not judged; within tolerance
+      // the stock's own material colour.
+      MITCAD_ROLE(CamCompareLeft, hex(0x26a69a), hex(0x4db6ac), View, CamCompareLeft),
+      MITCAD_ROLE(CamCompareOver, hex(0x7fb3e0), hex(0x6a9fcc), View, CamCompareOver),
+      MITCAD_ROLE(CamCompareGouge, hex(0xb3123a), hex(0xd62d55), View, CamCompareGouge),
+      MITCAD_ROLE(CamCompareNotJudged, hex(0xececec), hex(0x5a5a5a), View, CamCompareNotJudged),
+      // The stock in its Stock Material's colour (S6-4), lit as metal or
+      // plastic or wood by the overlay; greys and soft tans, none of the
+      // status hues.
+      MITCAD_ROLE(CamStockAluminium, hex(0xc9ccd0), hex(0xb4b8bd), View, CamStockAluminium),
+      MITCAD_ROLE(CamStockSteel, hex(0x8e9297), hex(0x7d8186), View, CamStockSteel),
+      MITCAD_ROLE(CamStockStainless, hex(0xa9afb6), hex(0x979ea6), View, CamStockStainless),
+      MITCAD_ROLE(CamStockPlastic, hex(0xe8e6e1), hex(0xd6d3cc), View, CamStockPlastic),
+      MITCAD_ROLE(CamStockWood, hex(0xc8a47a), hex(0xb08d64), View, CamStockWood),
+      MITCAD_ROLE(CamStockBrass, hex(0xc2ad80), hex(0xad9a72), View, CamStockBrass),
+      MITCAD_ROLE(CamStockCopper, hex(0xc07a52), hex(0xa86846), View, CamStockCopper),
       // Draft Analysis' classes (mitcad#2166): blue towards the pull,
       // raspberry where a face needs more draft, violet against the pull;
       // none of the status hues, each far in hue from the others.
@@ -472,6 +492,57 @@ const std::vector<RoleEntry>& roleTable() {
       // Edges whatever the background (the faces are light), its dark value
       // on the dark paper of Wireframe with Hidden Edges.
       MITCAD_ROLE(HiddenEdgeSolid, hex(0x5f58a8), hex(0x9f95ea), View, HiddenEdgeSolid),
+      // The designs' tag colors (mitcad#3634): teal, orange, violet, sea
+      // green, magenta, indigo, brown and orchid, in the order designs take
+      // them, far apart in hue one after another; away from the error's red
+      // and the warning's yellow and from the accent's blue (the chosen
+      // tab's block), darker on a light theme and lighter on a dark one, at
+      // least 3:1 on the chrome's surfaces. Each is named beside its swatch
+      // (Tab Color) and the design's name stands beside it everywhere.
+      MITCAD_ROLE(DesignTag0, hex(0x158993), hex(0x19a4b0), Indicator, DesignTag0),
+      MITCAD_ROLE(DesignTag1, hex(0xc16310), hex(0xe77613), Indicator, DesignTag1),
+      MITCAD_ROLE(DesignTag2, hex(0x7a33cc), hex(0xad81df), Indicator, DesignTag2),
+      MITCAD_ROLE(DesignTag3, hex(0x198d66), hex(0x1ea97b), Indicator, DesignTag3),
+      MITCAD_ROLE(DesignTag4, hex(0xd22da1), hex(0xdf6abc), Indicator, DesignTag4),
+      MITCAD_ROLE(DesignTag5, hex(0x3939c6), hex(0x8c8cde), Indicator, DesignTag5),
+      MITCAD_ROLE(DesignTag6, hex(0xb56a4a), hex(0xc3866c), Indicator, DesignTag6),
+      MITCAD_ROLE(DesignTag7, hex(0xb339c6), hex(0xca75d7), Indicator, DesignTag7),
+      // Symmetry Check's classes (mitcad#3867): teal where a face's mirror
+      // image lies on the body everywhere, violet where only in part,
+      // raspberry where nowhere; none of the status hues (the teal at least
+      // 30° from the success's green), each at least 60° in hue from the
+      // others, lighter on a dark view background.
+      MITCAD_ROLE(SymmetrySymmetric, hex(0x128c7e), hex(0x4ccbbd), View, SymmetrySymmetric),
+      MITCAD_ROLE(SymmetryAsymmetric, hex(0x7b4fd0), hex(0xb398f2), View, SymmetryAsymmetric),
+      MITCAD_ROLE(SymmetryUnique, hex(0xad1457), hex(0xf06292), View, SymmetryUnique),
+      // Simulate's tool as solids (S4a): lit steel greys stepping darker from
+      // the shank to the holder to the spindle nose, and a carbide gold for a
+      // lathe insert; the same on either background (lit solids, not lines).
+      MITCAD_SAME(CamToolShank, hex(0xb4bac2), View),
+      MITCAD_SAME(CamToolHolder, hex(0x7d8590), View),
+      MITCAD_SAME(CamToolSpindle, hex(0x5f6670), View),
+      MITCAD_SAME(CamToolInsert, hex(0xd4a017), View),
+      // A hidden Browser row's name in the Docked layout (mitcad#4676): the
+      // dimmest grey (dark) and the lightest (light) of TextHidden's blue
+      // grey that keep 4.5:1 on the window, the panels, the raised controls
+      // and the Rows background's box under the pointer's tint (the text at
+      // 8% over the panel): about 2.4:1 (dark) and 2.9:1 (light) apart from
+      // Text, where TextHidden is 1.2:1 and 2.1:1. Not on the Floating card,
+      // whose see-through material keeps TextHidden, nor on the active
+      // component's tint, where the name keeps TextHidden too.
+      MITCAD_ROLE(TextHiddenDocked, hex(0x636870), hex(0x9398a0), Text, TextHiddenDocked),
+      // The machine's table in Simulate (FX1): a cast iron grey under the
+      // stock, its holes' rings dark on it.
+      MITCAD_SAME(CamTable, hex(0x9aa0a6), View),
+      MITCAD_SAME(CamTableHole, hex(0x2b2e32), View),
+      // What holds the stock (FX2): a blued steel, apart from the table's
+      // grey and from every stock material.
+      MITCAD_SAME(CamFixture, hex(0x8fabc8), View),
+      // The revealed body's edges behind its faces (mitcad#5425): HiddenEdgeSolid's
+      // indigo, deeper and more saturated, so that it keeps 3:1 also on the
+      // hovered face's tint in the default Hover color (HiddenEdgeSolid read
+      // 2.7:1 there); about 6.9:1 on the body's faces.
+      MITCAD_SAME(HoverHiddenEdge, hex(0x4436a0), View),
   };
   return table;
 }
@@ -573,6 +644,8 @@ QString componentPaletteId(ComponentPalette palette) {
     return QStringLiteral("monochrome");
   case ComponentPalette::Custom:
     return QStringLiteral("custom");
+  case ComponentPalette::None:
+    return QStringLiteral("none");
   case ComponentPalette::Default:
     break;
   }
@@ -591,7 +664,8 @@ ComponentPalette componentPaletteFromId(const QString& id) {
 const std::vector<ComponentPalette>& allComponentPalettes() {
   static const std::vector<ComponentPalette> palettes = {
       ComponentPalette::Default,    ComponentPalette::Deuteranopia, ComponentPalette::Protanopia,
-      ComponentPalette::Tritanopia, ComponentPalette::Monochrome,   ComponentPalette::Custom};
+      ComponentPalette::Tritanopia, ComponentPalette::Monochrome,   ComponentPalette::Custom,
+      ComponentPalette::None};
   return palettes;
 }
 
@@ -616,6 +690,7 @@ QColor componentPaletteColor(ComponentPalette palette, int index, bool dark) {
     const std::size_t at = static_cast<std::size_t>(slot);
     return at < custom.size() && custom[at].isValid() ? custom[at] : defaultComponentColor(slot);
   }
+  case ComponentPalette::None: // Default's where a color is still drawn
   case ComponentPalette::Default:
     break;
   }
@@ -641,6 +716,8 @@ void setComponentPalette(ComponentPalette palette, const std::vector<QColor>& cu
 }
 
 ComponentPalette componentPalette() { return paletteState().palette; }
+
+bool componentColorsShown() { return paletteState().palette != ComponentPalette::None; }
 
 std::vector<QColor> customComponentColors() {
   std::vector<QColor> colors = paletteState().custom;

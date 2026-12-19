@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// The ASSEMBLE group of the SOLID tab (mitcad#55; commands.md, "Joints"):
+// The ASSEMBLE group of the SOLID tab (mitcad#55; reference/assemblies.md, "Joints"):
 // Joint, As-Built Joint, Joint Origin, Rigid Group and Drive Joint, in menu
 // order. A joint goes into the active component (an edit keeps the
 // joint's own): its origins are geometry of occurrences inside that
@@ -17,16 +17,19 @@
 #include <initializer_list>
 #include <limits>
 #include <optional>
+#include <utility>
 
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QKeySequence>
 #include <QRegularExpression>
+#include <QSet>
 #include <QStringList>
 #include <QtLogging>
 
 #include <gp_Trsf.hxx>
+#include <gp_Vec.hxx>
 
 #include "../browser/DocumentHost.hpp"
 #include "../framework/CommandRegistry.hpp"
@@ -44,6 +47,8 @@
     QT_TRANSLATE_NOOP("Choice", "Turns and slides"),
     QT_TRANSLATE_NOOP("Choice", "Slides"),
     QT_TRANSLATE_NOOP("Choice", "Free on the face"),
+    QT_TRANSLATE_NOOP("Choice", "Axis"),
+    QT_TRANSLATE_NOOP("Choice", "Back"),
 };
 
 namespace mitcad {
@@ -81,7 +86,7 @@ QString motionLabel(const QString& motion) {
   return isTurn(motion) ? QObject::tr("Turn %1").arg(axis) : QObject::tr("Slide %1").arg(axis);
 }
 
-// A kind's free motions (commands.md, "Kinds and frames").
+// A kind's free motions (reference/assemblies.md, "Kinds and frames").
 QStringList motionsOf(const QString& kind, const QString& slideAxis) {
   if (kind == QStringLiteral("revolute")) {
     return {QStringLiteral("rz")};
@@ -333,7 +338,7 @@ constexpr SelectFilter kOriginKinds = SelectKind::Face | SelectKind::Edge | Sele
                                       SelectKind::SketchCurve | SelectKind::SketchPoint |
                                       kConstructionGeometry;
 
-// Geometry that gives a joint a frame (commands.md, "Kinds and frames"):
+// Geometry that gives a joint a frame (reference/assemblies.md, "Kinds and frames"):
 // planar, cylindrical, conical, spherical and toroidal faces; straight and
 // circular edges and sketch curves; points, axes and planes.
 bool givesFrame(const SelectionItem& item) {
@@ -749,7 +754,12 @@ std::optional<gp_Trsf> pickMovedInPreview(const SelectionItem& item, const Comma
 // by ground or by other joints), origin A's as Flip turns it, its Z axis
 // reversed: the offset's arrow then reaches where B's origin goes, and the
 // angle's ring turns as B turns.
-std::optional<Frame> jointHandleFrame(const CommandState& state, const CommandContext& context) {
+// `onA` (when given) tells whether it is origin A's frame.
+std::optional<Frame> jointHandleFrame(const CommandState& state, const CommandContext& context,
+                                      bool* onA = nullptr) {
+  if (onA != nullptr) {
+    *onA = false;
+  }
   const Selection& a = state.items(QStringLiteral("a"));
   const Selection& b = state.items(QStringLiteral("b"));
   if (!a.isEmpty() && !b.isEmpty() && movedInPreview(b.first(), state) && !movedInPreview(a.first(), state)) {
@@ -760,10 +770,112 @@ std::optional<Frame> jointHandleFrame(const CommandState& state, const CommandCo
         frame->z.Reverse();
         frame->y.Reverse();
       }
+      if (onA != nullptr) {
+        *onA = true;
+      }
       return frame;
     }
   }
   return pickedFrame(state, context, {QStringLiteral("b"), QStringLiteral("a")});
+}
+
+// --- Where a click would put an origin, shown before it (mitcad#4350,
+// GitHub mitcad/Mitcad#1496)
+
+// Where an origin on `item` lands, in words, by the rows of reference/assemblies.md
+// "Kinds and frames": the caption of the hover's marker.
+QString originCaption(const SelectionItem& item) {
+  switch (item.kind) {
+  case SelectKind::Face:
+    if (item.geometry == QStringLiteral("cylinder") || item.geometry == QStringLiteral("cone")) {
+      return QObject::tr("Axis point");
+    }
+    if (item.geometry == QStringLiteral("sphere")) {
+      return QObject::tr("Sphere center");
+    }
+    if (item.geometry == QStringLiteral("torus")) {
+      return QObject::tr("Torus center");
+    }
+    return QObject::tr("Face center");
+  case SelectKind::Edge:
+    return item.geometry == QStringLiteral("circle") ? QObject::tr("Circle center") : QObject::tr("Edge midpoint");
+  case SelectKind::SketchCurve:
+    if (item.geometry == QStringLiteral("circle")) {
+      return QObject::tr("Circle center");
+    }
+    return item.geometry == QStringLiteral("arc") ? QObject::tr("Arc center") : QObject::tr("Line start");
+  case SelectKind::Axis:
+    return QObject::tr("Line start");
+  case SelectKind::Plane:
+    return QObject::tr("Plane origin");
+  default:
+    return QObject::tr("Point");
+  }
+}
+
+// The provisional marker of what a click on `item` would give one of the
+// origin inputs `origins` (CommandDef::hoverMarker): the frame the model's
+// joint_frame resolves for it as the click's pick would (originFrame, with
+// the override an edit keeps while the item is the one it was loaded on
+// and the direction of an origin on a point), at its origin with an arrow
+// along its Z axis, captioned with what it lands on (originCaption); drawn
+// where the preview moves the item's component, as the pick's handles are.
+// None when the model cannot give a frame. Asked once per hovered item
+// (hoverMarkerByItem): the frame does not depend on where the pointer is
+// on it.
+std::function<std::optional<PreviewMarker>(const QString&, const SelectionItem&, const CommandState&,
+                                           const CommandContext&)>
+originHoverMarker(const QStringList& origins) {
+  return [origins](const QString& input, const SelectionItem& item, const CommandState& state,
+                   const CommandContext& context) -> std::optional<PreviewMarker> {
+    if (!origins.contains(input) || !givesFrame(item)) {
+      return std::nullopt;
+    }
+    // The inputs as the click would leave them: the item picked.
+    CommandState clicked = state;
+    clicked.setItems(input, Selection{item});
+    const auto frame = originFrame(item, context, keptOverride(clicked, input), directionOf(clicked, input));
+    if (!frame) {
+      return std::nullopt;
+    }
+    gp_Pnt point = frame->origin;
+    gp_Dir z = frame->z;
+    if (const auto moved = pickMovedInPreview(item, state, context)) {
+      point.Transform(*moved);
+      z.Transform(*moved);
+    }
+    PreviewMarker marker{originCaption(item), point};
+    marker.direction = z;
+    marker.captioned = true;
+    return marker;
+  };
+}
+
+// X Offset's and Y Offset's arrows (mitcad#4298): the offsets go along the
+// joint's X and Y axes as Angle turns them, so on origin B's frame the
+// arrows are its X and Y axes turned by Angle about Z. On origin A's frame
+// (the preview moves B's side) Angle has turned it already, and its Y axis
+// is reversed with Z (jointHandleFrame): the arrows reach where B's origin
+// goes, Y along the frame's Y and X against the frame's X.
+HandleMaker jointSideOffsetHandle(bool alongY) {
+  return [alongY](const CommandState& state, const CommandContext& context) -> std::optional<Manipulator> {
+    bool onA = false;
+    const auto frame = jointHandleFrame(state, context, &onA);
+    if (!frame) {
+      return std::nullopt;
+    }
+    if (onA) {
+      return arrow(frame->origin, alongY ? frame->y : frame->x.Reversed());
+    }
+    double angle = state.value(QStringLiteral("angle"));
+    if (!std::isfinite(angle)) {
+      angle = 0.0;
+    }
+    const gp_Vec x(frame->x);
+    const gp_Vec y(frame->y);
+    const gp_Vec way = alongY ? x * -std::sin(angle) + y * std::cos(angle) : x * std::cos(angle) + y * std::sin(angle);
+    return arrow(frame->origin, gp_Dir(way));
+  };
 }
 
 std::optional<Manipulator> jointOffsetHandle(const CommandState& state, const CommandContext& context) {
@@ -784,6 +896,69 @@ std::optional<Manipulator> jointAngleHandle(const CommandState& state, const Com
   return handle;
 }
 
+// --- A slider's axis in the preview (mitcad#4418)
+//
+// Slide Along names an axis of the joint's frame, not of the design: the
+// preview shows the way the slider moves as a captioned arrow at the
+// joint's origin, named as the panel names the motion (Slide X, Slide Y or
+// Slide Z, as in Slide Y Limits).
+
+QString slideAxisOf(const CommandState& state) {
+  const QString axis = state.choice(QStringLiteral("slide_axis"));
+  return axis.isEmpty() ? QStringLiteral("z") : axis;
+}
+
+gp_Dir frameAxis(const Frame& frame, const QString& axis) {
+  if (axis == QStringLiteral("x")) {
+    return frame.x;
+  }
+  return axis == QStringLiteral("y") ? frame.y : frame.z;
+}
+
+PreviewMarker slideAxisMarker(const gp_Pnt& at, const gp_Dir& way, const QString& axis) {
+  PreviewMarker marker;
+  marker.label = motionLabel(QStringLiteral("t") + axis);
+  marker.point = at;
+  marker.direction = way;
+  marker.captioned = true;
+  return marker;
+}
+
+// Joint's slider: the slide goes along origin B's axes, before Angle and
+// Flip (reference/assemblies.md, "Kinds and frames"), so on origin B's frame the
+// arrow is its axis: where A's side goes as the slide's value grows. When
+// the preview moves B's side instead (jointHandleFrame gives origin A's
+// frame, Angle turned in and Y and Z reversed), B's axes are that frame
+// turned back by Angle, and the arrow points where B's side goes as the
+// value grows: against B's axis, as the offsets' arrows point there.
+std::vector<PreviewMarker> jointSlideMarkers(const CommandState& state, const CommandContext& context) {
+  if (state.choice(QStringLiteral("kind")) != QStringLiteral("slider")) {
+    return {};
+  }
+  bool onA = false;
+  const auto frame = jointHandleFrame(state, context, &onA);
+  if (!frame) {
+    return {};
+  }
+  const QString axis = slideAxisOf(state);
+  if (!onA) {
+    return {slideAxisMarker(frame->origin, frameAxis(*frame, axis), axis)};
+  }
+  double angle = state.value(QStringLiteral("angle"));
+  if (!std::isfinite(angle)) {
+    angle = 0.0;
+  }
+  const gp_Vec x(frame->x);
+  const gp_Vec y(frame->y);
+  gp_Vec way(frame->z);
+  if (axis == QStringLiteral("x")) {
+    way = (x * std::cos(angle) + y * std::sin(angle)).Reversed();
+  } else if (axis == QStringLiteral("y")) {
+    way = x * -std::sin(angle) + y * std::cos(angle);
+  }
+  return {slideAxisMarker(frame->origin, gp_Dir(way), axis)};
+}
+
 // --- Limits and positions
 
 QVector<InputDef> limitInputs() {
@@ -800,15 +975,18 @@ QVector<InputDef> limitInputs() {
                   .withVisible(has)
            << valueInput(QStringLiteral("min_") + motion, QObject::tr("Minimum"), kind,
                          isTurn(motion) ? QStringLiteral("-180 deg") : QStringLiteral("0 mm"))
+                  .withTooltip(QObject::tr("The smallest value this motion of the joint may reach"))
                   .withVisible(limited)
            << valueInput(QStringLiteral("max_") + motion, QObject::tr("Maximum"), kind,
                          isTurn(motion) ? QStringLiteral("180 deg") : QStringLiteral("100 mm"))
+                  .withTooltip(QObject::tr("The largest value this motion of the joint may reach"))
                   .withVisible(limited)
            << checkInput(rest, QObject::tr("%1 Rest").arg(motionLabel(motion)), false)
                   .withTooltip(QObject::tr("The value the motion is held at unless driven elsewhere"))
                   .withVisible(has)
            << valueInput(QStringLiteral("rest_") + motion, QObject::tr("Rest Value"), kind,
                          isTurn(motion) ? QStringLiteral("0 deg") : QStringLiteral("0 mm"))
+                  .withTooltip(QObject::tr("The value this motion is held at unless driven or dragged"))
                   .withVisible(resting)
            // A drag's release sends the motion back to its rest value
            // (mitcad#2812, the limit's `return_on_release`).
@@ -1195,6 +1373,23 @@ double plainValue(const QString& text, bool turn) {
   return turn && match.captured(2) == QStringLiteral("deg") ? number * kFullTurn / 360.0 : number;
 }
 
+// A joint's definition with `motion` driven to `value`: its position, not
+// where it starts (Play's frames, mitcad#1790; a limit field's preview,
+// mitcad#5096).
+QJsonObject drivenAt(QJsonObject def, const QString& motion, double value) {
+  QJsonObject driven = def.value(QStringLiteral("position")).toObject();
+  driven.insert(motion, value);
+  def.insert(QStringLiteral("position"), driven);
+  QJsonObject start = def.value(kStart).toObject();
+  start.remove(motion);
+  if (start.isEmpty()) {
+    def.remove(kStart);
+  } else {
+    def.insert(kStart, start);
+  }
+  return def;
+}
+
 // The Joint panel's motions: the kind's free motions.
 Choices jointMotionChoices(const CommandState& state) {
   Choices motions;
@@ -1230,21 +1425,45 @@ std::optional<DocumentHost::PanelMotion> jointPanelMotion(const CommandState& st
   const bool limited = state.checked(QStringLiteral("limit_") + motion);
   playRange(panel, limited ? state.value(QStringLiteral("min_") + motion) : std::numeric_limits<double>::quiet_NaN(),
             limited ? state.value(QStringLiteral("max_") + motion) : std::numeric_limits<double>::quiet_NaN());
-  panel.at = [motion](QJsonObject def, double value) {
-    // Driven there: its position, not where it starts.
-    QJsonObject driven = def.value(QStringLiteral("position")).toObject();
-    driven.insert(motion, value);
-    def.insert(QStringLiteral("position"), driven);
-    QJsonObject start = def.value(kStart).toObject();
-    start.remove(motion);
-    if (start.isEmpty()) {
-      def.remove(kStart);
-    } else {
-      def.insert(kStart, start);
-    }
-    return def;
-  };
+  panel.at = [motion](const QJsonObject& def, double value) { return drivenAt(def, motion, value); };
   return panel;
+}
+
+// The preview of a Joint's or As-Built Joint's limit field that has the
+// keyboard (mitcad#5096): its Minimum, Maximum or Rest Value shown as the
+// motion's `position`, as Play's frames are, while the panel shows that
+// field. Nothing moves for a value that is not a number yet, nor while the
+// position the joint keeps is outside the limits: the model's own error
+// then says so, as OK would meet it.
+QJsonObject jointFocusedPreview(const QJsonObject& def, const QString& input, const CommandState& state) {
+  QString motion;
+  QString needs;
+  for (const auto& [prefix, check] : {std::pair{QStringLiteral("min_"), QStringLiteral("limit_")},
+                                      std::pair{QStringLiteral("max_"), QStringLiteral("limit_")},
+                                      std::pair{QStringLiteral("rest_"), QStringLiteral("rest_on_")}}) {
+    if (input.startsWith(prefix)) {
+      motion = input.mid(prefix.size());
+      needs = check + motion;
+      break;
+    }
+  }
+  if (!kMotions.contains(motion) || !motionsIn(state).contains(motion) || !state.checked(needs)) {
+    return def;
+  }
+  const double value = state.value(input);
+  if (!std::isfinite(value)) {
+    return def;
+  }
+  const QJsonValue kept = def.value(QStringLiteral("position")).toObject().value(motion);
+  const double at = kept.isDouble() ? kept.toDouble() : plainValue(kept.toString(), isTurn(motion));
+  if (std::isfinite(at) && state.checked(QStringLiteral("limit_") + motion)) {
+    const double min = state.value(QStringLiteral("min_") + motion);
+    const double max = state.value(QStringLiteral("max_") + motion);
+    if ((std::isfinite(min) && at < min) || (std::isfinite(max) && at > max)) {
+      return def;
+    }
+  }
+  return drivenAt(def, motion, value);
 }
 
 } // namespace
@@ -1277,6 +1496,13 @@ CommandDef jointCommand(const CommandContext& context) {
                                 QObject::tr("An edge or axis of origin B's component that its Z axis points along"));
   def.inputs += kindInputs();
   def.inputs += {
+      // Across the joint's Z axis (mitcad#4298), above Offset along it.
+      valueInput(QStringLiteral("x_offset"), QObject::tr("X Offset"), ValueKind::Length, QStringLiteral("0 mm"))
+          .withTooltip(QObject::tr("Along the joint's X axis as Angle turns it"))
+          .withManipulator(jointSideOffsetHandle(false)),
+      valueInput(QStringLiteral("y_offset"), QObject::tr("Y Offset"), ValueKind::Length, QStringLiteral("0 mm"))
+          .withTooltip(QObject::tr("Along the joint's Y axis as Angle turns it"))
+          .withManipulator(jointSideOffsetHandle(true)),
       valueInput(QStringLiteral("offset"), QObject::tr("Offset"), ValueKind::Length, QStringLiteral("0 mm"))
           .withTooltip(QObject::tr("Along the joint's Z axis"))
           .withManipulator(jointOffsetHandle),
@@ -1301,6 +1527,14 @@ CommandDef jointCommand(const CommandContext& context) {
   def.previewReported = keepPlacements;
   // An origin on the component the preview moves is drawn where it goes.
   def.pickMoved = pickMovedInPreview;
+  // Where a click would put origin A or B, under the pointer before the
+  // click (mitcad#4350, GitHub mitcad/Mitcad#1496).
+  def.hoverMarker = originHoverMarker({QStringLiteral("a"), QStringLiteral("b")});
+  def.hoverMarkerByItem = true;
+  // A slider's arrow along the axis Slide Along names (mitcad#4418).
+  def.previewMarkersIn = [&context](const QJsonObject&, const CommandState& state) {
+    return jointSlideMarkers(state, context);
+  };
 
   def.build = [](const CommandState& state, const CommandContext& context) {
     QJsonObject joint{{QStringLiteral("type"), QStringLiteral("joint")}};
@@ -1313,8 +1547,10 @@ CommandDef jointCommand(const CommandContext& context) {
     if (!start.isEmpty()) {
       joint.insert(kStart, start);
     }
-    if (nonZero(state, QStringLiteral("offset"))) {
-      joint.insert(QStringLiteral("offset"), state.expression(QStringLiteral("offset")));
+    for (const QString& field : {QStringLiteral("x_offset"), QStringLiteral("y_offset"), QStringLiteral("offset")}) {
+      if (nonZero(state, field)) {
+        joint.insert(field, state.expression(field));
+      }
     }
     if (nonZero(state, QStringLiteral("angle"))) {
       joint.insert(QStringLiteral("angle"), state.expression(QStringLiteral("angle")));
@@ -1338,7 +1574,9 @@ CommandDef jointCommand(const CommandContext& context) {
     }
     loadMotions(feature, state, context);
     loadStart(feature, state, jointsOf(context));
-    loadValue(state, QStringLiteral("offset"), feature.value(QStringLiteral("offset")), feature, context);
+    for (const QString& field : {QStringLiteral("x_offset"), QStringLiteral("y_offset"), QStringLiteral("offset")}) {
+      loadValue(state, field, feature.value(field), feature, context);
+    }
     loadValue(state, QStringLiteral("angle"), feature.value(QStringLiteral("angle")), feature, context);
     state.setChecked(QStringLiteral("flip"), feature.value(QStringLiteral("flip")).toBool());
   };
@@ -1353,6 +1591,9 @@ CommandDef jointCommand(const CommandContext& context) {
   };
 
   withAnimate(def, jointPanelMotion);
+  // The moving side at the Minimum, Maximum or Rest Value being edited
+  // (mitcad#5096).
+  def.previewFocused = jointFocusedPreview;
 
   def.describe = [](const CommandState&, const CommandContext& context) {
     return addedJoint(context, QStringLiteral("joint"), QStringLiteral("joint"));
@@ -1361,7 +1602,337 @@ CommandDef jointCommand(const CommandContext& context) {
 }
 
 // ---------------------------------------------------------------------------
+// Pocket Insert: use the placed part as the pattern for a pocket and its exit.
+
+const QString kPocketTarget = QStringLiteral("target_axis");
+const QString kPocketFace = QStringLiteral("target_face");
+const QString kPocketExplicitAxis = QStringLiteral("pocket_loaded_explicit_axis");
+const QString kPocketExit = QStringLiteral("exit_face");
+const QString kPocketPart = QStringLiteral("part_face");
+const QString kPocketAxis = QStringLiteral("part_axis");
+const QString kPocketFrame = QStringLiteral("pocket_insert_frame");
+const QString kPocketContext = QStringLiteral("context");
+
+bool isPocketRim(const SelectionItem& item) {
+  return item.kind == SelectKind::Edge && item.geometry == QStringLiteral("circle");
+}
+
+bool pocketNeedsFace(const CommandState& state) {
+  const Selection& target = state.items(kPocketTarget);
+  return !target.isEmpty() &&
+         (!isPocketRim(target.first()) || state.items(kPocketExplicitAxis) == target);
+}
+
+SelectionItem pocketTargetBody(const CommandState& state) {
+  return state.items(pocketNeedsFace(state) ? kPocketFace : kPocketTarget).value(0);
+}
+
+bool isPocketFace(const SelectionItem& item) {
+  return item.kind == SelectKind::Face && isPlanar(item);
+}
+
+bool isPocketExit(const SelectionItem& item, const CommandState& state) {
+  const SelectionItem body = pocketTargetBody(state);
+  return body.isValid() && item.owner == body.owner && item.occurrence == body.occurrence;
+}
+
+bool isPocketPart(const SelectionItem& item, const CommandState& state) {
+  return !item.occurrence.isEmpty() && item.occurrence != pocketTargetBody(state).occurrence;
+}
+
+bool isPocketPartAxis(const SelectionItem& item, const CommandState& state) {
+  const auto part = sideOccurrence(state, kPocketPart);
+  return part && item.occurrence == *part;
+}
+
+bool belowOccurrence(const QString& path, const QString& parent) {
+  return parent.isEmpty() || path == parent || path.startsWith(parent + QLatin1Char('/'));
+}
+
+// The two picks must be on independently moving branches of their nearest
+// common assembly. A root body belongs directly to the root's assembly.
+QString pocketAssembly(const QString& target, const QString& part) {
+  QString path = target;
+  while (!belowOccurrence(part, path)) {
+    const auto slash = path.lastIndexOf(QLatin1Char('/'));
+    path = slash < 0 ? QString() : path.left(slash);
+  }
+  return path;
+}
+
+Built buildPocketInsert(const CommandState& state, const CommandContext& context) {
+  const SelectionItem axis = state.items(kPocketTarget).value(0);
+  const SelectionItem body = pocketTargetBody(state);
+  const SelectionItem exit = state.items(kPocketExit).value(0);
+  const SelectionItem part = state.items(kPocketPart).value(0);
+  const SelectionItem partAxis = state.items(kPocketAxis).value(0);
+  if (!axis.isValid()) {
+    return Built::asking(QObject::tr("Pick the rim of a hole or an axis for the target."), kPocketTarget);
+  }
+  if (!body.isValid() || body.occurrence != axis.occurrence) {
+    return Built::asking(QObject::tr("Pick a planar face on the target to measure the offset from."), kPocketFace);
+  }
+  if (!exit.isValid() || !isPocketExit(exit, state)) {
+    return Built::asking(QObject::tr("Pick a planar exit face on the target body."), kPocketExit);
+  }
+  if (!part.isValid() || !isPocketPart(part, state)) {
+    return Built::asking(QObject::tr("Pick the seating face of the part in another component occurrence."), kPocketPart);
+  }
+  if (!partAxis.isValid() || !isPocketPartAxis(partAxis, state)) {
+    return Built::asking(QObject::tr("Pick an axis in the part's occurrence."), kPocketAxis);
+  }
+
+  QJsonObject owner = state.object(kPocketContext);
+  const QString assembly = owner.isEmpty() ? pocketAssembly(body.occurrence, part.occurrence)
+                                          : str(owner, "occurrence");
+  QString component = body.occurrence.isEmpty() ? kRoot : QString();
+  QString assemblyComponent = assembly.isEmpty() ? kRoot : QString();
+  if (component.isEmpty() || (owner.isEmpty() && assemblyComponent.isEmpty())) {
+    eachOccurrence(context, [&](const QJsonObject& occurrence, const QString& path) {
+      if (path == body.occurrence) {
+        component = str(occurrence, "component");
+      }
+      if (path == assembly) {
+        assemblyComponent = str(occurrence, "component");
+      }
+    });
+  }
+  if (component.isEmpty()) {
+    return Built::failure(QObject::tr("The target's occurrence is missing. Pick the target again."), kPocketTarget);
+  }
+  if (owner.isEmpty()) {
+    owner = {{QStringLiteral("component"), assemblyComponent}, {QStringLiteral("occurrence"), assembly}};
+  }
+  const QJsonObject target{{QStringLiteral("component"), component},
+                           {QStringLiteral("occurrence"), body.occurrence},
+                           {QStringLiteral("body"), body.owner}};
+  QJsonObject def{{QStringLiteral("type"), QStringLiteral("pocket_insert")},
+                  {kPocketContext, owner},
+                  {QStringLiteral("target"), target},
+                  {kPocketTarget, axis.reference()},
+                  {kPocketExit, exit.reference()},
+                  {QStringLiteral("part_occurrence"), part.occurrence},
+                  {kPocketPart, part.reference()},
+                  {kPocketAxis, partAxis.reference()},
+                  {QStringLiteral("sweep_from"), state.choice(QStringLiteral("sweep_from"))}};
+  if (pocketNeedsFace(state)) {
+    def.insert(kPocketFace, body.reference());
+  }
+  for (const QString& field : {QStringLiteral("offset"), QStringLiteral("angle"), QStringLiteral("clearance")}) {
+    def.insert(field, state.expression(field));
+  }
+  return Built::of(def);
+}
+
+void loadPocketInsert(const QJsonObject& feature, CommandState& state, const CommandContext& context) {
+  state.setObject(kPocketContext, feature.value(kPocketContext).toObject());
+  const QString target = str(feature.value(QStringLiteral("target")).toObject(), "occurrence");
+  const QString part = str(feature, "part_occurrence");
+  for (const QString& input : {kPocketTarget, kPocketFace, kPocketExit, kPocketPart, kPocketAxis}) {
+    SelectionItem item = itemOf(feature.value(input), context);
+    if (!item.isValid()) {
+      continue;
+    }
+    item.occurrence = input == kPocketPart || input == kPocketAxis ? part : target;
+    if (input == kPocketTarget && !feature.contains(kPocketFace) && item.kind == SelectKind::Edge) {
+      // The panel loads before the marker rolls back to expose the hole's rim.
+      item.geometry = QStringLiteral("circle");
+    }
+    state.setItems(input, {item});
+    if (input == kPocketTarget && feature.contains(kPocketFace)) {
+      state.setItems(kPocketExplicitAxis, {item});
+    }
+  }
+  for (const QString& field : {QStringLiteral("offset"), QStringLiteral("angle"), QStringLiteral("clearance")}) {
+    loadValue(state, field, feature.value(field), feature, context);
+  }
+  state.setChoice(QStringLiteral("sweep_from"),
+                  feature.value(QStringLiteral("sweep_from")).toString(QStringLiteral("axis")));
+}
+
+std::optional<Manipulator> pocketAngleHandle(const CommandState& state, const CommandContext& context) {
+  const QJsonObject preview = state.object(kPocketFrame);
+  const std::optional<Frame> frame = preview.isEmpty() ? pickedFrame(state, context, {kPocketTarget})
+                                                      : std::optional<Frame>{frameOf(preview)};
+  if (!frame) {
+    return std::nullopt;
+  }
+  Manipulator handle = ring(frame->origin, frame->z);
+  handle.reference = frame->x;
+  handle.valueBox = true;
+  return handle;
+}
+
+CommandDef pocketInsertCommand(const CommandContext& context) {
+  const auto faceKinds = [](const CommandState&) { return SelectFilter(SelectKind::Face); };
+  const auto axisKinds = [](const CommandState&) { return kAxisKinds; };
+  CommandDef def;
+  def.id = QStringLiteral("assemble.pocket_insert");
+  def.name = QObject::tr("Pocket Insert");
+  def.icon = QStringLiteral("slot");
+  def.tooltip = QObject::tr("Cut a pocket and side opening for a part using its solid shape");
+  def.keywords = {QStringLiteral("assembly"), QStringLiteral("pocket"), QStringLiteral("insert"), QStringLiteral("slot")};
+  def.featureType = QStringLiteral("pocket_insert");
+  def.cutPreview = true;
+  def.enabled = [&context] { return occurrenceCount(context) > 0; };
+  def.inputs = {
+      selectionInput(kPocketTarget, QObject::tr("Target"), kAxisKinds, 1, 1)
+          .withAccepts(isAxial)
+          .withTooltip(QObject::tr("Pick the circular rim of the hole or a separate axis for the pocket")),
+      selectionInput(kPocketFace, QObject::tr("Offset Face"), SelectKind::Face, 1, 1)
+          .withAccepts(isPocketFace)
+          .withPickRule(faceKinds, [](const SelectionItem& item, const CommandState& state) {
+            return sideOccurrence(state, kPocketTarget) == item.occurrence;
+          })
+          .withVisible(pocketNeedsFace)
+          .withTooltip(QObject::tr("The planar face of the target body that the offset starts from")),
+      selectionInput(kPocketExit, QObject::tr("Exit Face"), SelectKind::Face, 1, 1)
+          .withAccepts(isPocketFace)
+          .withPickRule(faceKinds, isPocketExit)
+          .withTooltip(QObject::tr("The planar side face of the target that the insertion opening reaches")),
+      selectionInput(kPocketPart, QObject::tr("Part"), SelectKind::Face, 1, 1)
+          .withAccepts(isPocketFace)
+          .withPickRule(faceKinds, isPocketPart)
+          .withTooltip(QObject::tr("Pick the seating face of the part in its component occurrence")),
+      selectionInput(kPocketAxis, QObject::tr("Part Axis"), kAxisKinds, 1, 1)
+          .withAccepts(isAxial)
+          .withPickRule(axisKinds, isPocketPartAxis)
+          .withTooltip(QObject::tr("The part's axis that aligns with the target axis")),
+      valueInput(QStringLiteral("offset"), QObject::tr("Offset"), ValueKind::Length, QStringLiteral("0 mm"))
+          .withTooltip(QObject::tr("The depth of the seating face measured from the selected hole rim or offset face")),
+      valueInput(QStringLiteral("angle"), QObject::tr("Angle"), ValueKind::Angle, QStringLiteral("0 deg"))
+          .withTooltip(QObject::tr("The part's rotation about the target axis"))
+          .withManipulator(pocketAngleHandle),
+      valueInput(QStringLiteral("clearance"), QObject::tr("Clearance"), ValueKind::Length, QStringLiteral("0 mm"))
+          .withTooltip(QObject::tr("Total clearance across the pocket, shared equally on both sides")),
+      choiceInput(QStringLiteral("sweep_from"), QObject::tr("Sweep From"),
+                  {{QStringLiteral("axis"), QStringLiteral("Axis")}, {QStringLiteral("back"), QStringLiteral("Back")}},
+                  QStringLiteral("axis"))
+          .withTooltip(QObject::tr("Start the insertion sweep at the axis or at the back of the seated part")),
+  };
+  def.build = buildPocketInsert;
+  def.load = loadPocketInsert;
+  def.addOptions = [](QJsonObject& command, const CommandState&) {
+    const QJsonObject location = command.value(QStringLiteral("def")).toObject().value(kPocketContext).toObject();
+    command.insert(QStringLiteral("component"), location.value(QStringLiteral("component")));
+  };
+  def.previewReported = [](QJsonObject& report, CommandState& state) {
+    state.setObject(kPocketFrame, report.value(kPocketFrame).toObject());
+    return false;
+  };
+  return def;
+}
+
+// ---------------------------------------------------------------------------
 // As-Built Joint: two components joined where they are.
+
+namespace {
+
+// --- A slider's line (mitcad#3856, GitHub mitcad/Mitcad#1286): Slide
+// Direction picks a straight edge, a sketch line or an axis of any
+// component in the joint's, which the model keeps as the definition's
+// `slide_direction` (a reference with its occurrence path, as the Motion
+// Origin is); the slide then runs along it, the other way with Reverse
+// (`slide_reverse`). The axis Slide Along names stays the motion's name
+// (its limits, rest and drive); the Motion Origin stays where the motion
+// is measured from.
+
+const QString kSlideDirection = QStringLiteral("slide_direction");
+const QString kSlideReverse = QStringLiteral("slide_reverse");
+
+bool isSlider(const CommandState& state) { return state.choice(QStringLiteral("kind")) == QStringLiteral("slider"); }
+
+// A straight edge, a sketch line, an origin or construction axis.
+bool givesLine(const SelectionItem& item) {
+  switch (item.kind) {
+  case SelectKind::Edge:
+  case SelectKind::SketchCurve:
+    return item.geometry == QStringLiteral("line");
+  case SelectKind::Axis:
+    return true;
+  default:
+    return false;
+  }
+}
+
+// The slider's line, while the joint is a slider and one is picked.
+const SelectionItem* slideLine(const CommandState& state) {
+  const Selection& items = state.items(kSlideDirection);
+  return isSlider(state) && !items.isEmpty() ? &items.first() : nullptr;
+}
+
+QVector<InputDef> slideDirectionInputs() {
+  const SelectFilter kinds = SelectKind::Edge | SelectKind::SketchCurve | SelectKind::Axis;
+  return {
+      selectionInput(kSlideDirection, QObject::tr("Slide Direction"), kinds, 0, 1)
+          .withTooltip(QObject::tr("A straight edge, sketch line or axis the slider moves along, instead of the "
+                                   "axis Slide Along names"))
+          .withAccepts(givesLine)
+          // A circular or curved edge or sketch curve is no line to slide
+          // along: said in words (mitcad#3914), as the model refuses it.
+          .withRefusedHint([](const SelectionItem&, const CommandState&) {
+            return QObject::tr("Not a straight line: a slider slides along a straight edge, a sketch line or an axis.");
+          })
+          .withVisible(isSlider),
+      flipInput(kSlideReverse, QObject::tr("Reverse"))
+          .withTooltip(QObject::tr("Slides the other way along the line"))
+          .withVisible([](const CommandState& state) { return slideLine(state) != nullptr; }),
+  };
+}
+
+// The arrow the preview shows on the picked line: the way the slide's
+// values grow.
+std::vector<PreviewMarker> slideDirectionMarkers(const CommandState& state, const CommandContext& context) {
+  const SelectionItem* line = slideLine(state);
+  if (!line) {
+    return {};
+  }
+  const auto frame = originFrame(*line, context);
+  if (!frame) {
+    return {};
+  }
+  PreviewMarker marker;
+  marker.label = QObject::tr("Slide direction");
+  marker.point = frame->origin;
+  marker.direction = state.checked(kSlideReverse) ? frame->z.Reversed() : frame->z;
+  marker.captioned = true;
+  return {marker};
+}
+
+// A slider's arrow (mitcad#4418): on the picked line, the Slide direction
+// arrow; without one, the arrow along the axis Slide Along names of the
+// motion frame, the Motion Origin's frame, else component B's coordinates
+// at its origin: where A's side goes as the slide's value grows.
+std::vector<PreviewMarker> asBuiltSlideMarkers(const CommandState& state, const CommandContext& context) {
+  if (!isSlider(state)) {
+    return {};
+  }
+  if (slideLine(state) != nullptr) {
+    return slideDirectionMarkers(state, context);
+  }
+  std::optional<Frame> frame;
+  const Selection& origin = state.items(QStringLiteral("origin"));
+  const Selection& b = state.items(QStringLiteral("b"));
+  if (!origin.isEmpty()) {
+    frame = originFrame(origin.first(), context, keptOverride(state, QStringLiteral("origin")));
+  } else if (!b.isEmpty()) {
+    if (const auto world = worldOf(b.first().occurrence, context)) {
+      Frame placed;
+      placed.origin = gp_Pnt(0, 0, 0).Transformed(*world);
+      placed.x = gp_Dir(1, 0, 0).Transformed(*world);
+      placed.y = gp_Dir(0, 1, 0).Transformed(*world);
+      placed.z = gp_Dir(0, 0, 1).Transformed(*world);
+      frame = placed;
+    }
+  }
+  if (!frame) {
+    return {};
+  }
+  const QString axis = slideAxisOf(state);
+  return {slideAxisMarker(frame->origin, frameAxis(*frame, axis), axis)};
+}
+
+} // namespace
 
 CommandDef asBuiltJointCommand(const CommandContext& context) {
   CommandDef def;
@@ -1389,6 +1960,8 @@ CommandDef asBuiltJointCommand(const CommandContext& context) {
                 QStringLiteral("a"), QObject::tr("That is component A: pick another component as component B.")),
   };
   def.inputs += kindInputs();
+  // A slider along a picked line (mitcad#3856).
+  def.inputs += slideDirectionInputs();
   def.inputs += {
       originInput(QStringLiteral("origin"), QObject::tr("Motion Origin"),
                   QObject::tr("Where the free motions turn and slide (B's coordinates when none)"), 0),
@@ -1404,6 +1977,17 @@ CommandDef asBuiltJointCommand(const CommandContext& context) {
   def.inputs += {hidden(overrideInput(QStringLiteral("origin")))};
   def.addOptions = intoHolder(context);
   def.enabled = [&context] { return occurrenceCount(context) > 1; };
+  // Component A at the Minimum, Maximum or Rest Value being edited, as in
+  // Joint (mitcad#5096).
+  def.previewFocused = jointFocusedPreview;
+  // The slider's picked line shows the way it slides (mitcad#3856); without
+  // one, the axis Slide Along names (mitcad#4418).
+  def.previewMarkersIn = [&context](const QJsonObject&, const CommandState& state) {
+    return asBuiltSlideMarkers(state, context);
+  };
+  // Where a click would put the Motion Origin, before the click (mitcad#4350).
+  def.hoverMarker = originHoverMarker({QStringLiteral("origin")});
+  def.hoverMarkerByItem = true;
 
   def.build = [](const CommandState& state, const CommandContext& context) {
     const QString component = jointComponent(state, context);
@@ -1431,6 +2015,20 @@ CommandDef asBuiltJointCommand(const CommandContext& context) {
                               QStringLiteral("origin"));
       }
       joint.insert(QStringLiteral("origin"), withKeptOverride(originOf(origin, *path), state, QStringLiteral("origin")));
+    }
+    // A slider's line (mitcad#3856), with its occurrence path as the
+    // Motion Origin's.
+    if (const SelectionItem* line = slideLine(state)) {
+      const auto path = pathFrom(*line, paths);
+      if (!path) {
+        return Built::failure(
+            QObject::tr("Select a line inside %1, the component the joint goes into.").arg(componentName(component, context)),
+            kSlideDirection);
+      }
+      joint.insert(kSlideDirection, originOf(*line, *path));
+      if (state.checked(kSlideReverse)) {
+        joint.insert(kSlideReverse, true);
+      }
     }
     // A's placement in B's coordinates where they are now; an edit keeps
     // the recorded one while A and B stay.
@@ -1473,6 +2071,13 @@ CommandDef asBuiltJointCommand(const CommandContext& context) {
       state.setItems(QStringLiteral("origin"), {item});
       loadOverride(state, overrideInput(QStringLiteral("origin")), origin, item);
     }
+    // A slider's line (mitcad#3856): none when the definition has none.
+    SelectionItem line;
+    if (feature.contains(kSlideDirection)) {
+      line = originItem(feature.value(kSlideDirection), prefix, context, true);
+    }
+    state.setItems(kSlideDirection, line.isValid() ? Selection{line} : Selection());
+    state.setChecked(kSlideReverse, feature.value(kSlideReverse).toBool());
     const QJsonArray relative = feature.value(QStringLiteral("relative")).toArray();
     if (!relative.isEmpty()) {
       state.setText(QStringLiteral("relative"), QString::fromUtf8(QJsonDocument(relative).toJson(QJsonDocument::Compact)));
@@ -1481,11 +2086,14 @@ CommandDef asBuiltJointCommand(const CommandContext& context) {
     loadMotions(feature, state, context);
   };
 
+  // A slider's line the panel cannot show (a fixed axis) refuses as an
+  // origin does, rather than being dropped by OK (mitcad#3856).
   def.canEdit = [&context](const QJsonObject& feature) {
-    return originsRefusal(feature, {QStringLiteral("origin")}, context).isEmpty() && limitsEditable(feature);
+    return originsRefusal(feature, {QStringLiteral("origin"), kSlideDirection}, context).isEmpty() &&
+           limitsEditable(feature);
   };
   def.editRefusal = [&context](const QJsonObject& feature) {
-    const QString origin = originsRefusal(feature, {QStringLiteral("origin")}, context);
+    const QString origin = originsRefusal(feature, {QStringLiteral("origin"), kSlideDirection}, context);
     return !origin.isEmpty() ? origin : limitsRefusal(feature);
   };
 
@@ -1497,7 +2105,7 @@ CommandDef asBuiltJointCommand(const CommandContext& context) {
 
 // ---------------------------------------------------------------------------
 // Joint Origin: a frame on geometry of the active component, optionally a
-// mount frame of the part (mitcad#525; commands.md, "Mount frames").
+// mount frame of the part (mitcad#525; reference/linked-designs.md, "Mount frames").
 
 namespace {
 
@@ -1611,16 +2219,53 @@ std::optional<QJsonObject> mountOf(const CommandState& state, QString& error) {
     }
     mount.insert(grid ? QStringLiteral("cells") : QStringLiteral("footprint"), *counts);
     // A grid's free height, a foot's own height (mitcad#2912); 0: none.
-    const double height = state.value(grid ? QStringLiteral("grid_height") : QStringLiteral("foot_height"));
-    if (!std::isfinite(height) || height < 0.0) {
+    // A value of the parameters goes as typed and follows them
+    // (mitcad#2949); the model says what is wrong with it.
+    const QString heightId = grid ? QStringLiteral("grid_height") : QStringLiteral("foot_height");
+    const QString heightExpression = state.expression(heightId).trimmed();
+    const double height = state.value(heightId);
+    const bool plainHeight = heightExpression.isEmpty() || isPlainNumber(heightExpression);
+    if ((plainHeight && !std::isfinite(height)) || (std::isfinite(height) && height < 0.0)) {
       error = QObject::tr("The height is a length of 0 or more.");
       return std::nullopt;
     }
-    if (height > 0.0) {
+    if (!plainHeight) {
+      mount.insert(QStringLiteral("height"), heightExpression);
+    } else if (height > 0.0) {
       mount.insert(QStringLiteral("height"), height);
+    }
+    // A grid's system and the systems a foot fits (mitcad#3997): names, or
+    // a text parameter of the design (System), which the model follows.
+    if (grid) {
+      const QString system = state.text(QStringLiteral("mount_system")).trimmed();
+      if (!system.isEmpty()) {
+        mount.insert(QStringLiteral("system"), system);
+      }
+    } else {
+      QJsonArray systems;
+      for (const QString& one : state.text(QStringLiteral("mount_systems")).split(QLatin1Char(','))) {
+        if (!one.trimmed().isEmpty()) {
+          systems.append(one.trimmed());
+        }
+      }
+      if (!systems.isEmpty()) {
+        mount.insert(QStringLiteral("systems"), systems);
+      }
     }
   }
   return mount;
+}
+
+// A mount frame's system as the panel shows it (mitcad#3997): a name as
+// it is; a text of the parameters (`{"param": ...}`) as loadValue shows a
+// value: the frame's own parameter (an expression, `System & ' Heavy'`)
+// as its expression, a parameter it borrows (`System`) by name, so that
+// OK sends the expression again and no parameter is made for it.
+QString systemText(const QJsonValue& value, const QJsonObject& feature, const CommandContext& context) {
+  if (value.isObject()) {
+    return context.valueText(value.toObject().value(QStringLiteral("param")), str(feature, "uid"));
+  }
+  return value.toString();
 }
 
 } // namespace
@@ -1655,7 +2300,10 @@ CommandDef jointOriginCommand(const CommandContext& context) {
           .withVisible(mountOn),
       choiceInput(QStringLiteral("mount_joint"), QObject::tr("Moves"), mountJoints(QStringLiteral("face")),
                   QStringLiteral("rigid"))
-          .withChoices([](const CommandState& state) { return mountJoints(state.choice(QStringLiteral("mount_kind"))); })
+          // In the interface language (mitcad#3938).
+          .withChoices([](const CommandState& state) {
+            return shownChoices(mountJoints(state.choice(QStringLiteral("mount_kind"))));
+          })
           .withTooltip(QObject::tr("How the placed component may move: the joint its placement makes"))
           .withVisible([](const CommandState& state) { return mountOn(state) && !mountKindIs(state, {"grid", "foot"}); }),
       valueInput(QStringLiteral("pitch_x"), QObject::tr("Pitch X"), ValueKind::Length, QStringLiteral("25 mm"))
@@ -1685,10 +2333,22 @@ CommandDef jointOriginCommand(const CommandContext& context) {
       valueInput(QStringLiteral("foot_height"), QObject::tr("Height"), ValueKind::Length, QStringLiteral("0 mm"))
           .withTooltip(QObject::tr("The component's height above its foot when its size gives a wrong one; 0: from its size"))
           .withVisible([](const CommandState& state) { return mountKindIs(state, {"foot"}); }),
+      // A grid's system and the systems a foot fits (mitcad#3997).
+      textInput(QStringLiteral("mount_system"), QObject::tr("System"), QString())
+          .withTooltip(QObject::tr("The grid's system: a name (openGrid Lite) or a design's text parameter; "
+                                   "empty: any foot fits"))
+          .withVisible([](const CommandState& state) { return mountKindIs(state, {"grid"}); }),
+      textInput(QStringLiteral("mount_systems"), QObject::tr("Systems"), QString())
+          .withTooltip(QObject::tr("The grid systems the foot fits, separated by commas (openGrid, openGrid Heavy); "
+                                   "empty: any grid"))
+          .withVisible([](const CommandState& state) { return mountKindIs(state, {"foot"}); }),
       hidden(QStringLiteral("component")),
       hidden(QStringLiteral("override")),
   };
   def.enabled = [&context] { return hasBodies(context); };
+  // Where a click would put the frame, before the click (mitcad#4350).
+  def.hoverMarker = originHoverMarker({QStringLiteral("geometry")});
+  def.hoverMarkerByItem = true;
 
   def.build = [](const CommandState& state, const CommandContext& context) {
     const QString component = jointComponent(state, context);
@@ -1767,13 +2427,23 @@ CommandDef jointOriginCommand(const CommandContext& context) {
       pair(mount.value(QStringLiteral("pitch")), QStringLiteral("pitch_x"), QStringLiteral("pitch_y"), true);
       pair(mount.value(QStringLiteral("cells")), QStringLiteral("cells_x"), QStringLiteral("cells_y"), false);
       pair(mount.value(QStringLiteral("footprint")), QStringLiteral("footprint_x"), QStringLiteral("footprint_y"), false);
-      // A grid's free height, a foot's own height (mitcad#2912).
+      // A grid's free height, a foot's own height (mitcad#2912), a value
+      // of the parameters as typed (mitcad#2949).
       const QJsonValue height = mount.value(QStringLiteral("height"));
+      const QString heightId =
+          str(mount, "kind") == QStringLiteral("foot") ? QStringLiteral("foot_height") : QStringLiteral("grid_height");
       if (height.isDouble()) {
-        const bool foot = str(mount, "kind") == QStringLiteral("foot");
-        state.setText(foot ? QStringLiteral("foot_height") : QStringLiteral("grid_height"),
-                      lengthText(height.toDouble(), context));
+        state.setText(heightId, lengthText(height.toDouble(), context));
+      } else if (height.isString()) {
+        loadValue(state, heightId, height, feature, context);
       }
+      // A grid's system, a foot's systems (mitcad#3997).
+      state.setText(QStringLiteral("mount_system"), systemText(mount.value(QStringLiteral("system")), feature, context));
+      QStringList systems;
+      for (const QJsonValue& one : mount.value(QStringLiteral("systems")).toArray()) {
+        systems << systemText(one, feature, context);
+      }
+      state.setText(QStringLiteral("mount_systems"), systems.join(QStringLiteral(", ")));
     }
   };
 
@@ -1855,6 +2525,18 @@ CommandDef rigidGroupCommand(const CommandContext& context) {
   def.build = [](const CommandState& state, const CommandContext& context) {
     const QString component = jointComponent(state, context);
     const QStringList paths = placingPaths(component, context);
+    // The Flexible placements, by their paths from the root (mitcad#4009).
+    QSet<QString> flexible;
+    eachOccurrence(context, [&flexible](const QJsonObject& node, const QString& at) {
+      if (node.value(QStringLiteral("flexible")).toBool(false)) {
+        flexible.insert(at);
+      }
+    });
+    // Each pick's member: its path from the component down through the
+    // Flexible placements it lies in (as the model's rigid_group_members).
+    // Each pick keeps its own path (mitcad#4012): picks at different levels
+    // give members the group holds together; a rigid sub-assembly moves
+    // whole.
     QJsonArray occurrences;
     for (const SelectionItem& item : state.items(QStringLiteral("occurrences"))) {
       const auto path = pathFrom(item, paths);
@@ -1862,10 +2544,16 @@ CommandDef rigidGroupCommand(const CommandContext& context) {
         return Built::failure(QObject::tr("Select components inside %1.").arg(componentName(component, context)),
                               QStringLiteral("occurrences"));
       }
-      // The occurrence placed in the component: a sub-assembly moves whole.
-      const QString top = path->section(QLatin1Char('/'), 0, 0);
-      if (!occurrences.contains(top)) {
-        occurrences.append(top);
+      const QStringList levels = path->split(QLatin1Char('/'));
+      const QString prefix = item.occurrence.left(item.occurrence.size() - path->size());
+      qsizetype depth = 0;
+      while (depth + 1 < levels.size() &&
+             flexible.contains(prefix + QStringList(levels.mid(0, depth + 1)).join(QLatin1Char('/')))) {
+        ++depth;
+      }
+      const QString member = QStringList(levels.mid(0, depth + 1)).join(QLatin1Char('/'));
+      if (!occurrences.contains(member)) {
+        occurrences.append(member);
       }
     }
     if (occurrences.size() < 2) {
@@ -2026,11 +2714,14 @@ CommandDef driveJointCommand(const CommandContext& context) {
             }
             return choices;
           })
+          .withTooltip(QObject::tr("Which of the joint's free motions is driven: a turn or a slide"))
           .withOnChange([](CommandState& state, const CommandContext& model) { takeCurrentValue(state, model); }),
       valueInput(QStringLiteral("angle"), QObject::tr("Angle"), ValueKind::Angle, QStringLiteral("0 deg"))
+          .withTooltip(QObject::tr("The angle the joint's turn goes to: the components follow"))
           .withVisible(turning)
           .withManipulator(driveHandle()),
       valueInput(QStringLiteral("distance"), QObject::tr("Distance"), ValueKind::Length, QStringLiteral("0 mm"))
+          .withTooltip(QObject::tr("The distance the joint's slide goes to: the components follow"))
           .withVisible(sliding)
           .withManipulator(driveHandle()),
   };
@@ -2279,6 +2970,47 @@ std::optional<DocumentHost::PanelMotion> constraintPanelMotion(const CommandStat
     return def;
   };
   return panel;
+}
+
+// The preview of a Constraint Set row's limit field that has the keyboard
+// (mitcad#5096): its Minimum, Maximum or Rest Value as the row's rest
+// value, as Play's frames hold it, while the row has limits. Nothing moves
+// for a value that is not a number yet, nor while the row's own rest value
+// is outside its limits: the model's error then says so, as OK would meet
+// it.
+QJsonObject constraintFocusedPreview(const QJsonObject& def, const QString& input, const CommandState& row) {
+  static const QStringList kFields = {QStringLiteral("min"),       QStringLiteral("max"),
+                                      QStringLiteral("rest"),      QStringLiteral("min_angle"),
+                                      QStringLiteral("max_angle"), QStringLiteral("rest_angle")};
+  const int index = row.rowIndex();
+  QJsonArray rows = def.value(kRows).toArray();
+  if (!kFields.contains(input) || index < 0 || index >= rows.size() || !limited(row)) {
+    return def;
+  }
+  QJsonObject out = rows.at(index).toObject();
+  const bool angle = str(out, "type") == QStringLiteral("angle");
+  if (!out.contains(QStringLiteral("limits")) || angle != input.endsWith(QStringLiteral("_angle"))) {
+    return def;
+  }
+  const double value = row.value(input);
+  if (!std::isfinite(value)) {
+    return def;
+  }
+  if (row.checked(QStringLiteral("rest_on"))) {
+    const double rest = row.value(angle ? QStringLiteral("rest_angle") : QStringLiteral("rest"));
+    const double min = row.value(angle ? QStringLiteral("min_angle") : QStringLiteral("min"));
+    const double max = row.value(angle ? QStringLiteral("max_angle") : QStringLiteral("max"));
+    if (std::isfinite(rest) && ((std::isfinite(min) && rest < min) || (std::isfinite(max) && rest > max))) {
+      return def;
+    }
+  }
+  QJsonObject limits = out.value(QStringLiteral("limits")).toObject();
+  limits.insert(QStringLiteral("rest"), value);
+  out.insert(QStringLiteral("limits"), limits);
+  rows.replace(index, out);
+  QJsonObject shown = def;
+  shown.insert(kRows, rows);
+  return shown;
 }
 
 // "Constraint1: insert placed, moved O2; DOF 1", as the `joints` query has
@@ -2547,7 +3279,8 @@ CommandDef constraintCommand(const CommandContext& context) {
                  Choices choices;
                  const QString inferred = inferredType(row, context);
                  choices.append({kAuto, automaticTypeLabel(typeLabel(inferred))});
-                 choices += kConstraintTypes;
+                 // The types in the interface language (mitcad#3938).
+                 choices += shownChoices(kConstraintTypes);
                  return choices;
                }),
            apartFromGeometry1(selectionInput(QStringLiteral("b2"), QObject::tr("Second Face"), SelectKind::Face, 0, 1)
@@ -2583,12 +3316,16 @@ CommandDef constraintCommand(const CommandContext& context) {
                .withTooltip(QObject::tr("The offset or angle stays between a minimum and a maximum"))
                .withVisible(typeIn(context, {QStringLiteral("align"), QStringLiteral("angle")})),
            valueInput(QStringLiteral("min"), QObject::tr("Minimum"), ValueKind::Length, QStringLiteral("0 mm"))
+               .withTooltip(QObject::tr("The smallest offset the components may move to"))
                .withVisible(lengthLimits),
            valueInput(QStringLiteral("max"), QObject::tr("Maximum"), ValueKind::Length, QStringLiteral("10 mm"))
+               .withTooltip(QObject::tr("The largest offset the components may move to"))
                .withVisible(lengthLimits),
            valueInput(QStringLiteral("min_angle"), QObject::tr("Minimum"), ValueKind::Angle, QStringLiteral("0 deg"))
+               .withTooltip(QObject::tr("The smallest angle the components may turn to"))
                .withVisible(angleLimits),
            valueInput(QStringLiteral("max_angle"), QObject::tr("Maximum"), ValueKind::Angle, QStringLiteral("90 deg"))
+               .withTooltip(QObject::tr("The largest angle the components may turn to"))
                .withVisible(angleLimits),
            checkInput(QStringLiteral("rest_on"), QObject::tr("Rest"), false)
                .withTooltip(QObject::tr("The value it is held at unless dragged"))
@@ -2597,10 +3334,12 @@ CommandDef constraintCommand(const CommandContext& context) {
                         QStringList{QStringLiteral("align"), QStringLiteral("angle")}.contains(rowType(row, context));
                }),
            valueInput(QStringLiteral("rest"), QObject::tr("Rest Value"), ValueKind::Length, QStringLiteral("0 mm"))
+               .withTooltip(QObject::tr("The offset held unless dragged, between the minimum and the maximum"))
                .withVisible([resting, &context](const CommandState& row) {
                  return resting(row) && rowType(row, context) == QStringLiteral("align");
                }),
            valueInput(QStringLiteral("rest_angle"), QObject::tr("Rest Value"), ValueKind::Angle, QStringLiteral("0 deg"))
+               .withTooltip(QObject::tr("The angle held unless dragged, between the minimum and the maximum"))
                .withVisible([resting, &context](const CommandState& row) {
                  return resting(row) && rowType(row, context) == QStringLiteral("angle");
                }),
@@ -2660,6 +3399,9 @@ CommandDef constraintCommand(const CommandContext& context) {
 
   def.describe = [](const CommandState&, const CommandContext& context) { return addedConstraintLine(context); };
   withAnimate(def, constraintPanelMotion);
+  // A row's component at the Minimum, Maximum or Rest Value being edited,
+  // as in Joint (mitcad#5096).
+  def.previewFocused = constraintFocusedPreview;
   return def;
 }
 
@@ -2709,7 +3451,8 @@ CommandDef singleConstraintCommand(const CommandContext& context) {
             Choices choices;
             const QString inferred = inferredType(state, context);
             choices.append({kAuto, automaticTypeLabel(typeLabel(inferred))});
-            choices += kConstraintTypes;
+            // The types in the interface language (mitcad#3938).
+            choices += shownChoices(kConstraintTypes);
             return choices;
           }),
       apartFromGeometry2(originInput(QStringLiteral("a"), QObject::tr("Geometry 1"),
@@ -2885,6 +3628,156 @@ CommandDef contactSetCommand(const CommandContext& context) {
       names << str(value.toObject(), "name");
     }
     return QStringLiteral("Added contact set %1: %2").arg(str(set, "name"), names.join(QStringLiteral(", ")));
+  };
+  return def;
+}
+
+// ---------------------------------------------------------------------------
+// Capture Position and Show Position (mitcad#3395): named, saved states of
+// the assembly's joints and chosen parameters, which Project and Intersect
+// can see other components' geometry in (their Position chooser). Not
+// features: OK runs `capture_assembly_position` (or
+// `recapture_assembly_position` and `rename_assembly_position` for a
+// Position chosen) and `show_assembly_position`, one undo step each.
+
+namespace {
+
+// Capture Position's first choice: a new Position. Marked for the panel's
+// translation of choices.
+const char* const kNewPosition = QT_TRANSLATE_NOOP("Choice", "New Position");
+
+// The parameter names typed in, separated by commas.
+QJsonArray typedParameters(const CommandState& state) {
+  QJsonArray names;
+  for (const QString& part : state.text(QStringLiteral("parameters")).split(QLatin1Char(','))) {
+    const QString name = part.trimmed();
+    if (!name.isEmpty() && !names.contains(name)) {
+      names.append(name);
+    }
+  }
+  return names;
+}
+
+// The saved Position a choice's value (its id) names, by name for the log.
+QString positionName(const CommandContext& context, const QString& id) {
+  for (const auto& choice : savedPositionChoices(context)) {
+    if (choice.first == id) {
+      return choice.second;
+    }
+  }
+  return id;
+}
+
+} // namespace
+
+CommandDef capturePositionCommand(const CommandContext& context) {
+  CommandDef def;
+  def.id = QStringLiteral("assemble.capture_position");
+  def.name = QObject::tr("Capture Position");
+  def.icon = QStringLiteral("position");
+  def.tooltip = QObject::tr("Saves where the joints are as a Position that sketches can project geometry in");
+  def.keywords = {QStringLiteral("position"), QStringLiteral("design state"), QStringLiteral("snapshot"),
+                  QStringLiteral("save pose"), QStringLiteral("assembly state")};
+  def.modelCommand = true;
+  def.inputs = {
+      choiceInput(QStringLiteral("position"), QObject::tr("Position"), {}, QString())
+          .withTooltip(QObject::tr("A new Position, or a saved one to capture again where the joints are now"))
+          .withChoices([&context](const CommandState&) {
+            // New Position in the interface language (mitcad#3938), the
+            // saved positions under their names.
+            Choices positions{{QString(), QCoreApplication::translate("Choice", kNewPosition)}};
+            positions.append(savedPositionChoices(context));
+            return positions;
+          }),
+      textInput(QStringLiteral("name"), QObject::tr("Name"))
+          .withTooltip(QObject::tr("Its name; empty: Position1, Position2 and so on, or the name it has")),
+      textInput(QStringLiteral("parameters"), QObject::tr("Parameters"))
+          .withTooltip(QObject::tr("Parameters it keeps, separated by commas; empty: the configuration's options, "
+                                   "or those it kept")),
+  };
+  def.enabled = [&context] { return occurrenceCount(context) > 1; };
+  def.build = [](const CommandState& state, const CommandContext&) {
+    const QString chosen = state.choice(QStringLiteral("position"));
+    const QString name = state.text(QStringLiteral("name")).trimmed();
+    const QJsonArray parameters = typedParameters(state);
+    QJsonArray commands;
+    if (chosen.isEmpty()) {
+      QJsonObject command{{QStringLiteral("cmd"), QStringLiteral("capture_assembly_position")}};
+      if (!name.isEmpty()) {
+        command.insert(QStringLiteral("name"), name);
+      }
+      if (!parameters.isEmpty()) {
+        command.insert(QStringLiteral("parameters"), parameters);
+      }
+      commands.append(command);
+    } else {
+      QJsonObject command{{QStringLiteral("cmd"), QStringLiteral("recapture_assembly_position")},
+                          {QStringLiteral("position"), chosen}};
+      if (!parameters.isEmpty()) {
+        command.insert(QStringLiteral("parameters"), parameters);
+      }
+      commands.append(command);
+      if (!name.isEmpty()) {
+        commands.append(QJsonObject{{QStringLiteral("cmd"), QStringLiteral("rename_assembly_position")},
+                                    {QStringLiteral("position"), chosen},
+                                    {QStringLiteral("new_name"), name}});
+      }
+    }
+    Built built;
+    built.def = {{QStringLiteral("commands"), commands},
+                 {QStringLiteral("label"), chosen.isEmpty() ? QStringLiteral("Capture Position")
+                                                            : QStringLiteral("Capture Position Again")}};
+    return built;
+  };
+  def.describe = [&context](const CommandState& state, const CommandContext&) {
+    const QString chosen = state.choice(QStringLiteral("position"));
+    if (!chosen.isEmpty()) {
+      return QStringLiteral("Captured position %1 again").arg(positionName(context, chosen));
+    }
+    const Choices saved = savedPositionChoices(context);
+    return QStringLiteral("Captured position %1").arg(saved.isEmpty() ? QString() : saved.last().second);
+  };
+  return def;
+}
+
+CommandDef showPositionCommand(const CommandContext& context) {
+  CommandDef def;
+  def.id = QStringLiteral("assemble.show_position");
+  def.name = QObject::tr("Show Position");
+  def.icon = QStringLiteral("position");
+  def.tooltip = QObject::tr("Drives the joints to a saved Position; geometry projected in Positions stays");
+  def.keywords = {QStringLiteral("position"), QStringLiteral("design state"), QStringLiteral("restore pose")};
+  def.modelCommand = true;
+  def.inputs = {
+      choiceInput(QStringLiteral("position"), QObject::tr("Position"), {}, QString())
+          .withTooltip(QObject::tr("The saved Position to show"))
+          .withChoices([&context](const CommandState&) { return savedPositionChoices(context); }),
+  };
+  def.enabled = [&context] { return !savedPositionChoices(context).isEmpty(); };
+  // The first saved Position chosen when it opens (mitcad#3705), so that the
+  // panel does not open on an error.
+  def.init = [&context](CommandState& state, const CommandContext&) {
+    if (state.choice(QStringLiteral("position")).isEmpty()) {
+      const Choices saved = savedPositionChoices(context);
+      if (!saved.isEmpty()) {
+        state.setChoice(QStringLiteral("position"), saved.first().first);
+      }
+    }
+  };
+  def.build = [](const CommandState& state, const CommandContext&) {
+    const QString chosen = state.choice(QStringLiteral("position"));
+    if (chosen.isEmpty()) {
+      return Built::failure(QObject::tr("Choose a saved Position."), QStringLiteral("position"));
+    }
+    Built built;
+    built.def = {{QStringLiteral("commands"),
+                  QJsonArray{QJsonObject{{QStringLiteral("cmd"), QStringLiteral("show_assembly_position")},
+                                         {QStringLiteral("position"), chosen}}}},
+                 {QStringLiteral("label"), QStringLiteral("Show Position")}};
+    return built;
+  };
+  def.describe = [&context](const CommandState& state, const CommandContext&) {
+    return QStringLiteral("Showed position %1").arg(positionName(context, state.choice(QStringLiteral("position"))));
   };
   return def;
 }
@@ -3070,6 +3963,7 @@ CommandDef motionLinkCommand(const CommandContext& context) {
           .withVisible(couplingIs({QStringLiteral("ratio")})),
       profile,
       choiceInput(QStringLiteral("follower"), QObject::tr("Follower"), kFollowers, QStringLiteral("knife"))
+          .withTooltip(QObject::tr("What touches the cam: a knife's point, a roller or a flat face"))
           .withVisible(cam),
   };
   def.inputs += sizeInputs(QStringLiteral("roller"), QObject::tr("Roller Radius"), QStringLiteral("2 mm"),
@@ -3265,10 +4159,16 @@ void registerAssembleCommands(CommandRegistry& registry, const CommandContext& c
   // (CommandRegistry::editorOf takes the first that can edit it).
   registry.add(singleConstraintCommand(context));
   registry.add(constraintCommand(context));
+  registry.add(pocketInsertCommand(context));
   // How they move.
   registry.add(driveJointCommand(context));
   registry.add(motionLinkCommand(context)); // mitcad#466
   registry.add(contactSetCommand(context)); // mitcad#454
+  // Where they are shown for the session (mitcad#3494).
+  registry.add(poseCommand(context));
+  // Saved Positions of the assembly (mitcad#3395).
+  registry.add(capturePositionCommand(context));
+  registry.add(showPositionCommand(context));
 }
 
 } // namespace mitcad

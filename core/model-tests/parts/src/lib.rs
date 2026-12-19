@@ -36,3 +36,13 @@ mod router_edge_tests;
 // Components in Rectangular, Circular and Path Pattern and Mirror, and
 // fastener sets that follow a pattern of holes (mitcad#3111).
 mod component_pattern_3111_tests;
+// A component pattern with thousands of occurrences: lookups through the
+// assembly's indexes (mitcad#3721).
+mod component_pattern_many_3721_tests;
+// A Pattern at Points with thousands of points: its sync and evaluation
+// find the copies through the assembly's indexes (mitcad#3760).
+mod point_pattern_many_3760_tests;
+// Knurl (mitcad#4614).
+mod knurl_tests;
+// Wrap Body (mitcad#5024).
+mod wrap_body_tests;

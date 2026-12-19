@@ -19,6 +19,7 @@ class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
 class QFormLayout;
+class QHBoxLayout;
 class QLabel;
 class QLineEdit;
 class QListWidget;
@@ -90,7 +91,16 @@ private:
 
   void addNumber(QFormLayout* form, const char* key, const QString& label, double low, double high,
                  double step, const QString& tip);
-  void addColor(QFormLayout* form, const char* key, const QString& label);
+  // A colour field in a row of its own, or with `beside` at the end of
+  // that row after a label of its own (the tint beside the base color,
+  // mitcad#3712, which adds no height); returns the row.
+  QHBoxLayout* addColor(QFormLayout* form, const char* key, const QString& label, QHBoxLayout* beside = nullptr);
+  // The colour a colour field shows of `a`: its base colour, its
+  // emission colour or its texture's tint (mitcad#3712).
+  static QColor fieldColor(const Appearance& a, const char* key);
+  // A colour field's new colour sent to the model: the tint as a field
+  // of the texture, the others as the appearance's.
+  void changeColor(const char* key, const QColor& color);
   const Appearance* current() const;
   // Whether the model can change now; else says so.
   bool canChange();
@@ -100,14 +110,31 @@ private:
   void pickColor(const ColorField& field);
   void newAppearance();
   void deleteAppearance();
-  // The texture (mitcad#53): a new image file (typed or chosen), a change
-  // of the current one's fields, embedding it or not, removing it.
-  void setTexturePath(const QString& path);
-  void chooseTexture();
+  // One row of the Texture section per image of the set (mitcad#4093):
+  // the base color's or a map's ("base_color" or a name of
+  // textureMapNames()), its path, Choose… and Remove.
+  struct ImageRow {
+    QString map;
+    QLineEdit* path = nullptr;
+    QPushButton* choose = nullptr;
+    QPushButton* remove = nullptr;
+  };
+  // The texture (mitcad#53): a new image file of one row (typed or
+  // chosen; mitcad#4093, the others kept), a change of the current one's
+  // fields, embedding its images or not, removing one row's image (the
+  // texture goes with its last image).
+  void setTexturePath(const QString& map, const QString& path);
+  void chooseTexture(const QString& map);
+  void removeImage(const QString& map);
   void changeTexture(const QString& key, const QJsonValue& value);
+  void changeDisplacementAmount(double amount);
   void embedTexture(bool embed);
   void sendTexture(const QJsonValue& texture, const QString& what);
   void showTexture(const Appearance* a, bool editable);
+  // A library look's texture on the internet that the design does not
+  // have (mitcad#4092): the line saying so, with Fetch Texture, beside
+  // the dialog's buttons.
+  void showOnlineTexture(const Appearance* a);
   void logLayout();
   // Texture sources (mitcad#315).
   void loadSources();
@@ -136,16 +163,21 @@ private:
   QComboBox* m_class = nullptr; // what it is a look of (mitcad#1102)
   QVector<NumberField> m_numbers;
   QVector<ColorField> m_colors;
+  QLabel* m_tintLabel = nullptr; // the texture's tint (mitcad#3712), shown with a texture
   QLabel* m_info = nullptr;
-  QLineEdit* m_texturePath = nullptr;
-  QPushButton* m_textureChoose = nullptr;
-  QPushButton* m_textureRemove = nullptr;
+  // Base color, Normal, Roughness, Metalness, Ambient occlusion,
+  // Displacement (mitcad#4093).
+  std::vector<ImageRow> m_imageRows;
+  QDoubleSpinBox* m_displacementAmount = nullptr; // mm
   QDoubleSpinBox* m_textureWidth = nullptr;
   QDoubleSpinBox* m_textureHeight = nullptr;
   QDoubleSpinBox* m_textureRotation = nullptr; // degrees
   QComboBox* m_textureProjection = nullptr;
   QCheckBox* m_textureEmbed = nullptr;
   QLabel* m_textureInfo = nullptr;
+  QWidget* m_onlineRow = nullptr; // mitcad#4092
+  QLabel* m_onlineInfo = nullptr;
+  QPushButton* m_onlineFetch = nullptr;
   QLabel* m_message = nullptr;
   QPushButton* m_new = nullptr;
   QPushButton* m_delete = nullptr;

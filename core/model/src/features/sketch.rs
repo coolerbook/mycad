@@ -161,6 +161,11 @@ impl FeatureInfo for SketchDef {
             if let Some(body) = projection.body {
                 ctx.body(body)?;
             }
+            // An open edge of a surface (mitcad#4138): of one body, the
+            // faces of its opening made before the sketch.
+            if let Some(free) = projection.source.free_edge() {
+                crate::document::free_edge_projection::check(ctx, projection, free)?;
+            }
             if let Some(after) = projection.after {
                 ctx.feature(after)
                     .map_err(|e| format!("projection of {topo}: {e}", topo = projection.source))?;
@@ -393,6 +398,14 @@ pub(crate) fn topo_features(source: &ProjectionSource) -> BTreeSet<FeatureUid> {
         // A construction feature's datum (mitcad#3238); an origin datum
         // names none.
         ProjectionSource::Datum(datum) => datum.feature().into_iter().collect(),
+        // An open edge of a surface (mitcad#4138): the features of the
+        // faces its opening runs along.
+        ProjectionSource::FreeEdge(free) => free
+            .opening
+            .faces
+            .iter()
+            .flat_map(FaceName::features)
+            .collect(),
     }
 }
 
@@ -510,18 +523,35 @@ impl<K: Kernel> EvaluatePlaced<K> for SketchDef {
                 ctx.inform(info);
             }
         }
-        let offset_point_aliases = Arc::new(if development.is_none() {
+        let linked_joins = if development.is_none() {
             linked_offset_joins(followed.as_ref().unwrap_or(self), &follow, &frame, ctx)
         } else {
             OffsetPointAliases::new()
-        });
+        };
+        let linked = !linked_joins.is_empty();
+        // Curve ends an active Coincident holds while they keep a point
+        // each (a drawn line held at a linked projection's end) are one end
+        // for Offset too (mitcad#3832).
+        let offset_point_aliases = Arc::new(crate::sketch::offset_joins::with_coincident_joins(
+            followed.as_ref().unwrap_or(self),
+            linked_joins,
+        ));
+        // A sketch whose joins are all its own solves as it is, with them
+        // on its offsets; linked joins go with the followed definition.
+        let mut joined_def = None;
         if !offset_point_aliases.is_empty() && !self.offsets.is_empty() {
-            let current = followed.get_or_insert_with(|| self.clone());
+            if linked && followed.is_none() {
+                followed = Some(self.clone());
+            }
+            let current = match followed.as_mut() {
+                Some(current) => current,
+                None => joined_def.insert(self.clone()),
+            };
             for offset in &mut current.offsets {
                 offset.point_aliases = offset_point_aliases.clone();
             }
         }
-        let def = followed.as_ref().unwrap_or(self);
+        let def = followed.as_ref().or(joined_def.as_ref()).unwrap_or(self);
         // Every parameter's own name for the errors (mitcad#1314: a driven
         // dimension's reference and an offset's distance too, not only the
         // driving dimensions' values).
@@ -552,6 +582,22 @@ impl<K: Kernel> EvaluatePlaced<K> for SketchDef {
                 Some((retrimmed, solved)) => (Some(retrimmed), solved),
                 None => (None, solving?),
             };
+        // Rectangular patterns that Fit to Extent (mitcad#3957): their
+        // quantities and pitches from the originals where this solve put
+        // them, the definition made again for this evaluation when a
+        // parameter set elsewhere changed them.
+        let uid = ctx.uid;
+        let (retrimmed, solved) = match crate::sketch::pattern_fit::refit_for_evaluation(
+            retrimmed.as_ref().unwrap_or(def),
+            &solved,
+            params,
+            uid,
+            &mut |id| ctx.param(id),
+            &name,
+        )? {
+            Some((refitted, solved)) => (Some(refitted), solved),
+            None => (retrimmed, solved),
+        };
         // A line or round curve the constraints collapsed leaves no region
         // (mitcad#365).
         if let Some(warning) = solved.status.degenerate_warning() {
@@ -562,6 +608,19 @@ impl<K: Kernel> EvaluatePlaced<K> for SketchDef {
         if let Some(warning) = solved.status.not_parallel_warning() {
             ctx.warn(warning);
         }
+        // Linked Convert to Curve splines that could not be fitted again
+        // (mitcad#4153): kept as they were, warned as a stale projection is.
+        for (_, warning) in solved.status.out_of_date_warnings() {
+            ctx.warn(warning);
+        }
+        // Symmetries a Mirror wrote before mitcad#3491 that hold some
+        // points twice: Auto Fix holds each once.
+        if let Some(warning) = crate::sketch::mirror_holds::repeats_warning(def, &solved.status) {
+            ctx.warn(warning);
+        }
+        // A spline the geometry kernel cannot build is named where it is,
+        // not left out of the view silently (mitcad#4817).
+        warn_unbuilt_splines(&solved, &frame, ctx);
         // Constraints whose geometry an edit of a block removed
         // (mitcad#2110), where that geometry was.
         let lost: Vec<crate::notice::NoticePlace> = self
@@ -598,12 +657,15 @@ impl<K: Kernel> EvaluatePlaced<K> for SketchDef {
             }
         };
         let def = retrimmed.as_ref().unwrap_or(def);
-        // Texts that follow text parameters (mitcad#664) take their values.
+        // Texts that follow text parameters (mitcad#664) take their values,
+        // and numbers of texts that follow parameters theirs (mitcad#4328).
         let valued;
-        let def = if def.text_values.is_empty() {
+        let def = if def.text_values.is_empty() && def.text_numbers.is_empty() {
             def
         } else {
-            valued = def.with_parameter_texts(&mut |id| ctx.param_text(id))?;
+            let mut d = def.with_parameter_texts(&mut |id| ctx.param_text(id))?;
+            d.apply_text_numbers(&mut |id| ctx.param(id))?;
+            valued = d;
             &valued
         };
         let texts = def.text_outlines(&solved, ctx.kernel)?;
@@ -856,6 +918,84 @@ fn linked_offset_joins<K: Kernel>(
 /// corners in the sketch's coordinates): a box about it in the component's
 /// coordinates, a little larger than the outline so that it has a size
 /// across the sketch plane too.
+/// The sketch's splines (by control points, through fit points, conics:
+/// every curve the view gets as a spline) that the geometry kernel cannot
+/// build, each named in the sketch's warnings with why, in words, at the
+/// box of its control points (mitcad#4817): the view leaves out a curve it
+/// cannot build and no profile can use it, and before, nothing said so. A
+/// kernel that cannot tell says nothing.
+fn warn_unbuilt_splines<K: Kernel>(
+    solved: &Solved,
+    frame: &SketchFrame,
+    ctx: &mut super::EvalContext<'_, K>,
+) {
+    for curve in solved.curves.values() {
+        let crate::sketch::geometry::Curve2::Nurbs(nurbs) = curve else {
+            continue;
+        };
+        let spline = kernel_spline(nurbs, frame);
+        let Ok(Some(refusal)) = ctx.kernel.curve_refusal(&spline) else {
+            continue;
+        };
+        // The knots' fault in the sketch's own words, else the kernel's.
+        let reason = crate::sketch::kernel_splines::kernel_form_problem(
+            nurbs.degree,
+            nurbs.control.len(),
+            &nurbs.knots,
+        )
+        .map_or(refusal, str::to_owned);
+        let Curve3::BSpline { poles, .. } = &spline else {
+            continue;
+        };
+        let min = std::array::from_fn(|i| poles.iter().map(|p| p[i]).fold(f64::INFINITY, f64::min));
+        let max =
+            std::array::from_fn(|i| poles.iter().map(|p| p[i]).fold(f64::NEG_INFINITY, f64::max));
+        ctx.warn_at(
+            format!(
+                "a spline of the sketch cannot be built by the geometry kernel, so it is not \
+                 shown and bounds no profile: {reason}"
+            ),
+            vec![crate::notice::NoticePlace::Box { min, max }],
+        );
+    }
+}
+
+/// A sketch's spline as the view builds it (`ModelShapes.cpp`), placed by
+/// `frame`: knots within 1e-9 of the first of their run one, a knot vector
+/// of the wrong length the clamped uniform one, weights only when there is
+/// one per control point.
+fn kernel_spline(nurbs: &crate::sketch::geometry::Nurbs, frame: &SketchFrame) -> Curve3 {
+    let (p, n) = (nurbs.degree, nurbs.control.len());
+    let knots = if nurbs.knots.len() == n + p + 1 {
+        let mut knots = nurbs.knots.clone();
+        let mut first = f64::NAN;
+        for k in &mut knots {
+            if (*k - first).abs() < 1e-9 {
+                *k = first;
+            } else {
+                first = *k;
+            }
+        }
+        knots
+    } else {
+        let inner = n.saturating_sub(p + 1);
+        let mut knots = vec![0.0; p + 1];
+        knots.extend((1..=inner).map(|i| i as f64 / (inner + 1) as f64));
+        knots.extend(std::iter::repeat_n(1.0, p + 1));
+        knots
+    };
+    Curve3::BSpline {
+        degree: p as u32,
+        poles: nurbs.control.iter().map(|c| frame.point(*c)).collect(),
+        weights: if nurbs.weights.len() == n {
+            nurbs.weights.clone()
+        } else {
+            Vec::new()
+        },
+        knots,
+    }
+}
+
 fn letter_place(frame: &SketchFrame, low: [f64; 2], high: [f64; 2]) -> crate::notice::NoticePlace {
     let corners = [
         frame.point(low),
@@ -1031,19 +1171,35 @@ pub(crate) fn source_curves<K: Kernel>(
             )
             .unwrap_or_default());
         }
+        // An open edge of a surface (mitcad#4138): the free edge of its
+        // opening nearest its point, found again on the body as it is now.
+        ProjectionSource::FreeEdge(free) => {
+            return crate::document::free_edge_projection::source_curves(
+                projection, free, frame, ctx,
+            );
+        }
     };
     let what = if projection.section {
         "section of"
     } else {
         "projection of"
     };
+    // In a saved assembly Position (mitcad#3395), a Position that cannot be
+    // used, an occurrence or a body that is gone: the projection keeps its
+    // last geometry and says why, as one whose source is gone.
+    let in_position = projection
+        .link
+        .as_ref()
+        .is_some_and(|l| l.position.is_some());
     let (component, moved) = match &projection.link {
-        Some(link) => {
-            let (component, t) = ctx
-                .linked(link)
-                .map_err(|e| format!("{what} {source}: {e}"))?;
-            (component, Some(t))
-        }
+        Some(link) => match ctx.linked(link) {
+            Ok((component, t)) => (component, Some(t)),
+            Err(e) if in_position => {
+                ctx.warn(format!("{what} {source}: {e}"));
+                return Ok(Vec::new());
+            }
+            Err(e) => return Err(format!("{what} {source}: {e}")),
+        },
         None => (ctx.component(), None),
     };
     // The sketch's plane where the source is.
@@ -1072,7 +1228,14 @@ pub(crate) fn source_curves<K: Kernel>(
             Some(shape) => vec![(body, shape)],
             None => return Ok(Vec::new()),
         },
-        (Some(body), None) => vec![(body, ctx.body_in(component, body)?)],
+        (Some(body), None) => match ctx.body_in(component, body) {
+            Ok(shape) => vec![(body, shape)],
+            Err(e) if in_position => {
+                ctx.warn(format!("{what} {source}: {e}"));
+                return Ok(Vec::new());
+            }
+            Err(e) => return Err(e),
+        },
         (None, _) => ctx.bodies_in(component),
     };
     let curves_of = |kernel: &K, shape: &K::Shape, name: &TopoName| match &plane {

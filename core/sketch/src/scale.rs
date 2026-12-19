@@ -283,8 +283,20 @@ impl SketchEdit<'_> {
             values.push((format!("offset {}", o.id), o.distance));
         }
         for p in &self.def.patterns {
-            if let PatternKind::Rectangular { spacing, .. } = &p.kind {
-                for s in spacing {
+            if let PatternKind::Rectangular {
+                spacing,
+                size_increment,
+                gap,
+                ..
+            } = &p.kind
+            {
+                // A size increment's step is a length too (mitcad#3525).
+                // And the Minimum Gaps (mitcad#3957).
+                for s in spacing
+                    .iter()
+                    .chain(size_increment.iter().map(|s| &s.step))
+                    .chain(gap.iter().flatten())
+                {
                     values.push((format!("pattern {}", p.id), *s));
                 }
             }
@@ -437,8 +449,18 @@ impl SketchEdit<'_> {
             .iter()
             .filter(|p| patterns.contains(&p.id))
         {
-            if let PatternKind::Rectangular { spacing, .. } = &p.kind {
+            if let PatternKind::Rectangular {
+                spacing,
+                size_increment,
+                gap,
+                ..
+            } = &p.kind
+            {
                 values.extend(spacing.iter().map(|s| (p.id, *s)));
+                // A size increment's step (mitcad#3525).
+                values.extend(size_increment.iter().map(|s| (p.id, s.step)));
+                // The Minimum Gaps (mitcad#3957).
+                values.extend(gap.iter().flatten().map(|g| (p.id, *g)));
             }
         }
         if dimensions == ScaleDimensions::Scale {
@@ -504,7 +526,7 @@ impl SketchEdit<'_> {
                 .entity(r.uid())
                 .ok_or_else(|| format!("{r} does not exist"))?;
             if e.is_point() != r.is_point() {
-                return Err(format!("{r} is a {}", e.kind.type_name()));
+                return Err(r.wrong_kind());
             }
             if e.axis.is_some() || Some(e.id) == origin {
                 continue;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "framework/DockState.hpp"
 
+#include "framework/FloatingPanelWindow.hpp"
 #include "framework/WindowPlace.hpp"
 
 #include <QDockWidget>
@@ -11,18 +12,20 @@
 #include <QSettings>
 #include <QVariant>
 
+#include <algorithm>
 #include <utility>
 
 namespace mitcad {
 namespace {
 
 constexpr const char* kGroup = "dockState";
-constexpr const char* kFloatingPrefix = "dockState/floating/";
 
-QString key(const char* name) { return QStringLiteral("%1/%2").arg(QLatin1String(kGroup), QLatin1String(name)); }
+QString key(const QString& group, const char* name) { return QStringLiteral("%1/%2").arg(group, QLatin1String(name)); }
 
-QString floatingKey(const QString& dock, const char* name) {
-  return QStringLiteral("%1%2/%3").arg(QLatin1String(kFloatingPrefix), dock, QLatin1String(name));
+QString floatingPrefix(const QString& group) { return group + QStringLiteral("/floating/"); }
+
+QString floatingKey(const QString& group, const QString& dock, const char* name) {
+  return QStringLiteral("%1%2/%3").arg(floatingPrefix(group), dock, QLatin1String(name));
 }
 
 QList<QDockWidget*> docksOf(const QMainWindow& window) {
@@ -36,12 +39,23 @@ QString rectText(const QRect& rect) {
 } // namespace
 
 KeptDockState savedDockState(const QSettings& settings) {
+  return savedDockStateIn(settings, QLatin1String(kGroup));
+}
+
+void saveDockState(QSettings& settings, const KeptDockState& kept) {
+  forgetDockState(settings);
+  saveDockStateIn(settings, QLatin1String(kGroup), kept);
+}
+
+void forgetDockState(QSettings& settings) { settings.remove(QLatin1String(kGroup)); }
+
+KeptDockState savedDockStateIn(const QSettings& settings, const QString& group) {
   KeptDockState kept;
-  kept.version = settings.value(key("version"), 0).toInt();
-  kept.state = settings.value(key("state")).toByteArray();
-  kept.docks = settings.value(key("docks")).toStringList();
-  kept.shown = settings.value(key("shown")).toStringList();
-  const QString prefix = QLatin1String(kFloatingPrefix);
+  kept.version = settings.value(key(group, "version"), 0).toInt();
+  kept.state = settings.value(key(group, "state")).toByteArray();
+  kept.docks = settings.value(key(group, "docks")).toStringList();
+  kept.shown = settings.value(key(group, "shown")).toStringList();
+  const QString prefix = floatingPrefix(group);
   for (const QString& entry : settings.allKeys()) {
     if (!entry.startsWith(prefix)) {
       continue;
@@ -51,31 +65,34 @@ KeptDockState savedDockState(const QSettings& settings) {
       continue;
     }
     KeptDockState::Floating floating;
-    floating.frame = settings.value(floatingKey(dock, "frame")).toRect();
-    floating.geometry = settings.value(floatingKey(dock, "geometry")).toRect();
-    floating.screen = settings.value(floatingKey(dock, "screen")).toString();
+    floating.frame = settings.value(floatingKey(group, dock, "frame")).toRect();
+    floating.geometry = settings.value(floatingKey(group, dock, "geometry")).toRect();
+    floating.screen = settings.value(floatingKey(group, dock, "screen")).toString();
     kept.floating.insert(dock, floating);
   }
   return kept;
 }
 
-void saveDockState(QSettings& settings, const KeptDockState& kept) {
-  forgetDockState(settings);
+void saveDockStateIn(QSettings& settings, const QString& group, const KeptDockState& kept) {
+  // The group's whole state goes (its floating docks too), not the other
+  // keys a caller keeps beside it (a captured layout's name).
+  for (const char* name : {"version", "state", "docks", "shown"}) {
+    settings.remove(key(group, name));
+  }
+  settings.remove(group + QStringLiteral("/floating"));
   if (!kept.valid()) {
     return;
   }
-  settings.setValue(key("version"), kept.version);
-  settings.setValue(key("state"), kept.state);
-  settings.setValue(key("docks"), kept.docks);
-  settings.setValue(key("shown"), kept.shown);
+  settings.setValue(key(group, "version"), kept.version);
+  settings.setValue(key(group, "state"), kept.state);
+  settings.setValue(key(group, "docks"), kept.docks);
+  settings.setValue(key(group, "shown"), kept.shown);
   for (auto it = kept.floating.cbegin(); it != kept.floating.cend(); ++it) {
-    settings.setValue(floatingKey(it.key(), "frame"), it->frame);
-    settings.setValue(floatingKey(it.key(), "geometry"), it->geometry);
-    settings.setValue(floatingKey(it.key(), "screen"), it->screen);
+    settings.setValue(floatingKey(group, it.key(), "frame"), it->frame);
+    settings.setValue(floatingKey(group, it.key(), "geometry"), it->geometry);
+    settings.setValue(floatingKey(group, it.key(), "screen"), it->screen);
   }
 }
-
-void forgetDockState(QSettings& settings) { settings.remove(QLatin1String(kGroup)); }
 
 KeptDockState dockStateOf(QMainWindow& window, const QStringList& leftOut, const QStringList& shownOutside) {
   KeptDockState kept;
@@ -139,11 +156,48 @@ DockRestore restoreDockState(QMainWindow& window, const KeptDockState& kept,
       dock->setObjectName(QString());
     }
   }
+  // The floating panels that are windows of the system's own
+  // (FloatingPanelWindow, mitcad#3259) are shown once, as such, at their
+  // places (mitcad#4334, GitHub mitcad/Mitcad#1495). restoreState shows each
+  // floating dock as Qt's frameless tool window, and FloatingPanelWindow
+  // then hid it, made it the system's window and showed it again a moment
+  // later: the window manager got the same window to manage twice within a
+  // few milliseconds, as two kinds of window, and under GNOME on XWayland
+  // it went on hiding, framing and placing the Browser again and again.
+  // restoreState floats them out of sight (no native window is shown while
+  // WA_DontShowOnScreen is on); each is made the system's window and shown
+  // below, once.
+  QList<QPair<QDockWidget*, bool>> unshown;
+  for (auto it = kept.floating.cbegin(); it != kept.floating.cend(); ++it) {
+    auto* dock = window.findChild<QDockWidget*>(it.key(), Qt::FindDirectChildrenOnly);
+    if (dock == nullptr || leftOut.contains(it.key()) || !kept.docks.contains(it.key()) ||
+        !FloatingPanelWindow::installedOn(dock)) {
+      continue;
+    }
+    unshown.append({dock, !dock->isHidden()});
+    // Hidden first: the attribute on a shown window would hide its native
+    // window behind Qt's back.
+    dock->hide();
+    dock->setAttribute(Qt::WA_DontShowOnScreen, true);
+  }
   const bool restored = window.restoreState(kept.state, kDockStateVersion);
   for (const auto& [dock, name] : std::as_const(renamed)) {
     dock->setObjectName(name);
   }
+  // Shown by the arrangement: shown below, the native window then.
+  QList<QDockWidget*> toShow;
+  for (const auto& [dock, shownBefore] : std::as_const(unshown)) {
+    const bool shown = restored ? !dock->isHidden() : shownBefore;
+    dock->hide();
+    dock->setAttribute(Qt::WA_DontShowOnScreen, false);
+    if (shown) {
+      toShow << dock;
+    }
+  }
   if (!restored) {
+    for (QDockWidget* dock : std::as_const(toShow)) {
+      dock->show();
+    }
     result.ignored = QStringLiteral("it did not restore");
     return result;
   }
@@ -186,11 +240,29 @@ DockRestore restoreDockState(QMainWindow& window, const KeptDockState& kept,
     // system tiled or maximized it and counts its borders past the screen.
     if (!floatingPlaceStays(floating->frame, floating->geometry, floating->screen, screens)) {
       dock->setFloating(false);
-      result.docked << QStringLiteral("%1 docked: screen gone").arg(name);
+      // Its screen not connected, or connected and the kept frame not within
+      // its available area (half off it, its title bar above its top).
+      const bool connected =
+          floating->screen.isEmpty() || std::any_of(screens.cbegin(), screens.cend(), [&floating](const ScreenArea& area) {
+            return area.name == floating->screen;
+          });
+      result.docked << (connected ? QStringLiteral("%1 docked: off its screen at %2").arg(name, rectText(floating->frame))
+                                  : QStringLiteral("%1 docked: screen gone").arg(name));
       continue;
     }
     if (floating->geometry.isValid()) {
       dock->setGeometry(floating->geometry);
+    }
+  }
+  // The floating panels kept out of sight: the system's windows at their
+  // places, then shown, each once; those docked above shown in their docks.
+  for (const auto& entry : std::as_const(unshown)) {
+    QDockWidget* dock = entry.first;
+    if (dock->isFloating()) {
+      FloatingPanelWindow::prepare(dock);
+    }
+    if (toShow.contains(dock)) {
+      dock->show();
     }
   }
   // Hidden only by the Start page or the Render workspace when it was kept.

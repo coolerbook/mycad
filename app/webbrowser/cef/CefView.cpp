@@ -57,11 +57,30 @@
 #include "include/cef_request_context.h"
 #include "include/cef_resource_request_handler.h"
 #include "include/cef_stream.h"
+#include "include/cef_task.h"
 #include "include/wrapper/cef_stream_resource_handler.h"
 
 namespace mitcad {
 
 namespace cef {
+
+// A browser whose view went while it was being made, closed from a task of
+// its own (BrowserClient::OnAfterCreated, mitcad#5139).
+class CloseMadeBrowser : public CefTask {
+public:
+  explicit CloseMadeBrowser(CefRefPtr<CefBrowser> browser) : m_browser(browser) {}
+
+  void Execute() override {
+    if (CefRefPtr<CefBrowserHost> host = m_browser->GetHost()) {
+      host->CloseBrowser(true);
+    }
+    m_browser = nullptr;
+  }
+
+private:
+  CefRefPtr<CefBrowser> m_browser;
+  IMPLEMENT_REFCOUNTING(CloseMadeBrowser);
+};
 
 // The browser's handlers, held by CEF; they reach the view while it lives
 // (detach() when it goes).
@@ -363,18 +382,26 @@ public:
     if (m_view != nullptr) {
       m_view->browserCreated(browser);
     } else {
-      // The view went while the browser was being made.
-      browser->GetHost()->CloseBrowser(true);
+      // The view went while the browser was being made (another tutorial
+      // replaced it, or it was left or closed while its page was being
+      // made; mitcad#5139). Closed in a task of its own once CEF's creation
+      // has returned, never from within it; the shutdown waits for it.
+      qInfo().noquote() << QStringLiteral("Component browser: a browser made after its view went is closed");
+      if (!CefPostTask(TID_UI, new CloseMadeBrowser(browser))) {
+        browser->GetHost()->CloseBrowser(true);
+      }
     }
   }
   void OnBeforeClose(CefRefPtr<CefBrowser> browser) override {
+    const bool tutorial = m_router != nullptr;
     if (m_router) {
       m_router->OnBeforeClose(browser);
+      m_router = nullptr;
     }
     if (m_view != nullptr) {
       m_view->browserClosing();
     }
-    browserClosed(browser);
+    browserClosed(browser, tutorial);
   }
 
   // CefDownloadHandler
@@ -679,7 +706,7 @@ void CefView::createBrowser() {
   // A tutorial's page: the renderer makes the bridge in the frames of its
   // folder only (mitcad#2012).
   CefRefPtr<CefDictionaryValue> extra;
-  CefRefPtr<CefRequestContext> context = cef::requestContext();
+  CefRefPtr<CefRequestContext> context;
   CefBrowserSettings settings;
   if (m_router) {
     m_client->setRouter(m_router);
@@ -694,6 +721,8 @@ void CefView::createBrowser() {
     // No WebGL: a tutorial page needs none, and its software rasteriser
     // (allowed for the supplier sites, CefEngine.cpp) is no surface for it.
     settings.webgl = STATE_DISABLED;
+  } else {
+    context = cef::requestContext();
   }
   CefWindowInfo info;
   info.SetAsWindowless(kNullWindowHandle);
@@ -701,9 +730,12 @@ void CefView::createBrowser() {
   info.shared_texture_enabled = false;
   settings.windowless_frame_rate = 30;
   settings.background_color = CefColorSetARGB(255, 255, 255, 255);
+  // Counted until OnAfterCreated: CEF ends only after it (mitcad#5139).
+  cef::browserCreating(true);
   if (!CefBrowserHost::CreateBrowser(info, m_client, CefString("about:blank"), settings, extra, context)) {
     qWarning().noquote() << QStringLiteral("Component browser: CEF did not make the browser");
     m_creating = false;
+    cef::browserCreating(false);
   }
   cef::pumpSoon();
 }

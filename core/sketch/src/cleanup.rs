@@ -381,8 +381,20 @@ fn param(p0: P2, p1: P2, q: P2) -> f64 {
 }
 
 /// An angle dimension with a side (mitcad#296) measuring from the other
-/// ray of `line`: for a line that is to run the other way.
+/// ray of `line`: for a line that is to run the other way. A full circle's
+/// inside tangent distance to it keeps its cap where it is, now on the
+/// line's other side as the line runs (mitcad#3971).
 pub(super) fn reverse_angle_ray(kind: &mut DimensionKind, line: EntityUid) {
+    if let DimensionKind::TangentDistance {
+        line: l,
+        cap: Some(cap),
+        ..
+    } = kind
+        && *l == line
+    {
+        *cap = cap.other();
+        return;
+    }
     if kind.angle_side().is_none() {
         return;
     }
@@ -408,19 +420,28 @@ pub(super) fn remap_dimension(kind: &mut DimensionKind, map: &BTreeMap<EntityUid
             *u = *c;
         }
     };
+    // A midpoint is its curve's (mitcad#4587).
+    let mr = |r: &mut Ref| match r {
+        Ref::Point(u) | Ref::Curve(u) | Ref::Mid(u) => {
+            if let Some(c) = map.get(u) {
+                *u = *c;
+            }
+        }
+    };
     use DimensionKind as D;
     match kind {
         D::Distance { a, b }
         | D::HorizontalDistance { a, b, .. }
-        | D::VerticalDistance { a, b, .. }
-        | D::LineDistance { a, b }
-        | D::ConcentricDistance { a, b }
-        | D::Angle { a, b, .. } => {
+        | D::VerticalDistance { a, b, .. } => {
+            mr(a);
+            mr(b);
+        }
+        D::LineDistance { a, b } | D::ConcentricDistance { a, b } | D::Angle { a, b, .. } => {
             m(a);
             m(b);
         }
         D::PointLineDistance { point, line } => {
-            m(point);
+            mr(point);
             m(line);
         }
         D::TangentDistance { circle, line, .. } => {
@@ -445,6 +466,23 @@ pub(super) fn remap_dimension(kind: &mut DimensionKind, map: &BTreeMap<EntityUid
         D::TangentPointDistance { circle, point, .. } => {
             m(circle);
             m(point);
+        }
+        // Tangent handles: their spline's and fit point's (mitcad#3619).
+        D::HandleLength { handle } => {
+            *handle = handle.remapped(|u| map.get(&u).copied().unwrap_or(u));
+        }
+        D::HandleAngle { handle, to, .. } => {
+            *handle = handle.remapped(|u| map.get(&u).copied().unwrap_or(u));
+            *to = to.remapped(|u| map.get(&u).copied().unwrap_or(u));
+        }
+        // Control polygon segments: their spline's and points
+        // (mitcad#4706).
+        D::SegmentLength { segment } => {
+            *segment = segment.remapped(|u| map.get(&u).copied().unwrap_or(u));
+        }
+        D::SegmentAngle { segment, to, .. } => {
+            *segment = segment.remapped(|u| map.get(&u).copied().unwrap_or(u));
+            *to = to.remapped(|u| map.get(&u).copied().unwrap_or(u));
         }
     }
 }

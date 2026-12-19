@@ -24,7 +24,10 @@
 //!   apart); `F<b>:side:<line>`: the wall along the sketch line
 //!   (`sheet_side<k>(…:sheet_curve(<segment>))`).
 //! - Edges `<face>|<face>` (`~k` for several): the edges between faces of
-//!   the two names.
+//!   the two names; when none, between the faces in the named faces'
+//!   planes (a join of two features' faces in one plane keeps one name,
+//!   SolidCraft's the one feature's and MitCad's maybe the other's,
+//!   mitcad#3220).
 //! - A legacy mark (`?`), piece qualifiers (`#2`, `#[…]`) and pattern
 //!   copies (`@F6.2`) are left out of the lookup: the pick tells the pieces
 //!   and copies apart.
@@ -33,6 +36,10 @@ use mitcad_model::{BodyUid, ComponentUid, EdgeName, FaceName, FeatureUid, Kernel
 
 use super::Importer;
 use mitcad_import_base::geom::{distance, dot, sub};
+
+/// How far apart two parallel planar faces may lie and still be one plane
+/// (mm): the import's geometric tolerance (mitcad#224).
+const PLANE_TOLERANCE: f64 = 0.01;
 
 impl<K: Kernel> Importer<'_, '_, K> {
     /// The faces of the bodies (one by name, else the component's) that a
@@ -50,9 +57,20 @@ impl<K: Kernel> Importer<'_, '_, K> {
             Some(n) => vec![self.body(n).ok()?],
             None => self.component_bodies(component),
         };
+        self.named_faces_on(&bodies, name)
+    }
+
+    /// The faces of `bodies` that a SolidCraft face name may mean; None
+    /// when the name is not one the import translates.
+    pub(crate) fn named_faces_on(
+        &self,
+        bodies: &[BodyUid],
+        name: &str,
+    ) -> Option<Vec<(BodyUid, String)>> {
+        self.want(name)?;
         let kernel = self.doc.kernel();
         let mut out = Vec::new();
-        for b in bodies {
+        for &b in bodies {
             let Some(shape) = self.doc.body_shape(b) else {
                 continue;
             };
@@ -238,6 +256,11 @@ impl<K: Kernel> Importer<'_, '_, K> {
 
     /// The face a pick and a SolidCraft name mean: of the faces the name
     /// translates to, the one nearest the pick; else the face at the pick.
+    /// A pick that names no body and whose name no body of the feature's
+    /// own component has is looked for by the name on the other
+    /// components' bodies first (mitcad#5088): the name tells whose face
+    /// it is where a body of the own component has a face at the same
+    /// place.
     pub(crate) fn face_named(
         &self,
         component: ComponentUid,
@@ -245,22 +268,26 @@ impl<K: Kernel> Importer<'_, '_, K> {
         pick: [f64; 3],
         name: Option<&str>,
     ) -> Result<(BodyUid, String), String> {
-        if let Some(candidates) = name.and_then(|n| self.named_faces(component, body, n))
-            && !candidates.is_empty()
-        {
+        let own = name.and_then(|n| self.named_faces(component, body, n));
+        if let Some(candidates) = own.as_ref().filter(|c| !c.is_empty()) {
             let kernel = self.doc.kernel();
             let nearest = candidates
-                .into_iter()
+                .iter()
                 .filter_map(|(b, f)| {
-                    let shape = self.doc.body_shape(b)?;
+                    let shape = self.doc.body_shape(*b)?;
                     let parsed: FaceName = f.parse().ok()?;
                     let near = kernel.face_point_normal(shape, &parsed, pick).ok()?;
-                    Some((distance(near.point, pick), b, f))
+                    Some((distance(near.point, pick), *b, f))
                 })
                 .min_by(|a, b| a.0.total_cmp(&b.0));
             if let Some((_, b, f)) = nearest {
-                return Ok((b, f));
+                return Ok((b, f.clone()));
             }
+        } else if own.is_some()
+            && body.is_none_or(str::is_empty)
+            && let Some(found) = name.and_then(|n| self.named_face_elsewhere(component, pick, n))
+        {
+            return Ok(found);
         }
         self.face_at(component, body, pick)
     }
@@ -296,9 +323,70 @@ impl<K: Kernel> Importer<'_, '_, K> {
                 if let Some(found) = self.edge_between(&fa, &fb, pick) {
                     return Ok(found);
                 }
+                // A join of two features' faces in one plane keeps one
+                // name: SolidCraft's the one feature's, MitCad's maybe the
+                // other's (a post's side flush with a wider shank's,
+                // mitcad#3220). The faces of the named faces' planes are
+                // those faces, the pick telling the edge apart.
+                let (wa, wb) = (self.same_faces(&fa), self.same_faces(&fb));
+                if let Some(found) = self.edge_between(&wa, &wb, pick) {
+                    return Ok(found);
+                }
             }
         }
         self.edge_at(component, body, pick)
+    }
+
+    /// The faces `named` stands for on its bodies, with every name each
+    /// carries: the faces themselves, and of a planar one every face of
+    /// its body that lies in its plane facing the same way.
+    fn same_faces(&self, named: &[(BodyUid, String)]) -> Vec<(BodyUid, String)> {
+        let kernel = self.doc.kernel();
+        let mut bodies: Vec<BodyUid> = named.iter().map(|(b, _)| *b).collect();
+        bodies.sort();
+        bodies.dedup();
+        let mut out = Vec::new();
+        for b in bodies {
+            let Some(shape) = self.doc.body_shape(b) else {
+                continue;
+            };
+            let Ok(faces) = kernel.faces(shape) else {
+                continue;
+            };
+            let plane_of = |name: &str| {
+                name.parse::<FaceName>()
+                    .ok()
+                    .and_then(|f| kernel.face_plane(shape, &f).ok())
+            };
+            let planes: Vec<mitcad_model::Plane> = named
+                .iter()
+                .filter(|(nb, _)| *nb == b)
+                .filter_map(|(_, n)| plane_of(n))
+                .collect();
+            for face in faces {
+                let is_named = face
+                    .names
+                    .iter()
+                    .any(|n| named.iter().any(|(nb, nn)| *nb == b && nn == n));
+                let in_plane = !is_named
+                    && !planes.is_empty()
+                    && face
+                        .names
+                        .first()
+                        .and_then(|n| plane_of(n))
+                        .is_some_and(|p| {
+                            planes.iter().any(|q| {
+                                dot(p.normal, q.normal) > 1.0 - 1e-9
+                                    && dot(sub(p.origin, q.origin), q.normal).abs()
+                                        <= PLANE_TOLERANCE
+                            })
+                        });
+                if is_named || in_plane {
+                    out.extend(face.names.iter().map(|n| (b, n.clone())));
+                }
+            }
+        }
+        out
     }
 
     fn edge_between(

@@ -137,14 +137,14 @@ fn the_classic_haas_control_is_a_milling_controller_of_its_own() {
 fn the_example_mini_mill_is_listed_copied_and_edited_in_the_design() {
     let mut doc = Document::new(MockKernel::default());
     let listed = examples(&doc);
+    // The first example (the Tormach 1100M after it).
     assert_eq!(
-        listed,
-        [
-            json!({"library": "examples", "id": MINI_MILL, "name": "Haas Mini Mill (pre-NGC)",
-                "controller": "haas_pre_ngc", "version": 1, "tools": 0, "path": null,
-                "in_design": null})
-        ]
+        listed[0],
+        json!({"library": "examples", "id": MINI_MILL, "name": "Haas Mini Mill (pre-NGC)",
+            "controller": "haas_pre_ngc", "version": 1, "tools": 0, "path": null,
+            "in_design": null})
     );
+    assert_eq!(listed[1]["id"], json!("tormach-1100m"));
     // The whole machine, as a library's machine is given.
     let whole = query(
         &doc,
@@ -228,8 +228,10 @@ fn a_setup_on_the_mini_mill_posts_with_its_controller_unless_it_chooses_another(
     assert!(first_z > text.find("\nG43 H1\n").unwrap(), "{text}");
     // The example's spin-up as a dwell in seconds.
     assert!(text.contains("\nS5000 M3\nG4 P2.\n"), "{text}");
-    // Arcs, and the holes as the cycle, the second hole across in X and Y
-    // together by a G1 at the machine's fastest feed, the cycle again.
+    // Arcs, and the holes as the cycle: the way to the second, across in
+    // X and Y together, is clear at the retract height (B1), so G99, the
+    // tool across there by a G1 at the machine's fastest feed, the cycle
+    // again (G99), and up to the clearance height after G80.
     assert!(
         text.lines()
             .any(|l| l.starts_with("G2 ") || l.starts_with("G3 ")),
@@ -237,7 +239,7 @@ fn a_setup_on_the_mini_mill_posts_with_its_controller_unless_it_chooses_another(
     );
     let lines: Vec<&str> = text.lines().collect();
     let cycles: Vec<usize> = (0..lines.len())
-        .filter(|&i| lines[i].starts_with("G98 G81 "))
+        .filter(|&i| lines[i].starts_with("G99 G81 "))
         .collect();
     assert_eq!(cycles.len(), 2, "{text}");
     let across = lines[cycles[1] - 1];
@@ -246,6 +248,7 @@ fn a_setup_on_the_mini_mill_posts_with_its_controller_unless_it_chooses_another(
         "{text}"
     );
     assert_eq!(lines[cycles[1] + 1], "G80", "{text}");
+    assert!(lines[cycles[1] + 2].starts_with("G0 Z"), "{text}");
     for l in words(text) {
         for code in ["G93", "G94", "G95"] {
             assert!(!l.contains(&code), "{l:?}");

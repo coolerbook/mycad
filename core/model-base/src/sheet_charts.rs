@@ -752,6 +752,18 @@ pub struct OpenedBend {
     pub stationary: Option<PanelId>,
 }
 
+/// A curved panel laid flat by a sheet Unfold of its own, with no bends
+/// (mitcad#3393): its chart keeps its material coordinates and lies in the
+/// plane of the Flat Pattern; `folded` is the embedding the Refold of `by`
+/// gives it back, so material cut while it lay flat is wrapped onto the
+/// same circumferential and axial places.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OpenedPanel {
+    pub panel: PanelId,
+    pub by: FeatureUid,
+    pub folded: SheetEmbedding,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CurveLineage {
     pub boundary: BoundaryPieceRef,
@@ -786,6 +798,13 @@ pub struct BoundaryRef {
     pub piece: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub range: Option<ParamSpan>,
+    /// A point of the panel's chart on the picked piece (mitcad#3726): the
+    /// middle of the piece when it was picked. A trim leaves the stretches
+    /// of one boundary on both sides of a partial flange as fragments with
+    /// the same piece number and parameter range, so neither tells them
+    /// apart; the fragment that lies across from this point does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<[f64; 2]>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

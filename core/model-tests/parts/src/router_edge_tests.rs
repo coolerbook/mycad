@@ -4,7 +4,8 @@
 //! past the outside corners at its ends, no turn of the bit), along all
 //! the edges of a face (one run all round), and along a sketch path
 //! stopped at its end (a sweep run out at the start and the bit turned at
-//! the end); the body keeps its id; the refusals. The volumes are checked
+//! the end); the body keeps its id; the refusals; a join of the cut the
+//! kernel refuses, refused in words (mitcad#4949). The volumes are checked
 //! with OCCT in `cli.router_edge` (`tools/cli/tests/router_edge.json`).
 
 use serde_json::{Value, json};
@@ -165,6 +166,58 @@ fn a_stopped_groove_along_a_path_turns_the_bit_at_its_end() {
 }
 
 #[test]
+fn a_custom_profile_drawn_in_a_sketch_follows_the_sketch() {
+    let mut doc = board();
+    // A stepped half profile drawn top down left of the Y axis (F2).
+    add(
+        &mut doc,
+        json!({"type": "sketch", "plane": "xy", "entities": [
+            {"id": "p1", "type": "point", "at": [-4, 15], "fixed": true},
+            {"id": "p2", "type": "point", "at": [-4, 12], "fixed": true},
+            {"id": "p3", "type": "point", "at": [-6, 10], "fixed": true},
+            {"id": "p4", "type": "point", "at": [-6, 5], "fixed": true},
+            {"id": "c5", "type": "line", "start": "p1", "end": "p2", "fixed": true},
+            {"id": "c6", "type": "line", "start": "p2", "end": "p3", "fixed": true},
+            {"id": "c7", "type": "line", "start": "p3", "end": "p4", "fixed": true}]}),
+    )
+    .unwrap();
+    let uid = add(
+        &mut doc,
+        router(
+            json!({"edges": ["E{F1:side0|F1:top}"], "profile": "custom", "bearing": 0,
+                      "profile_sketch": {"sketch": "F2", "curves": ["c5", "c6", "c7"]}}),
+        ),
+    )
+    .unwrap();
+    assert_eq!(status(&doc, uid), FeatureStatus::Ok);
+    // One run along the edge, as for a named profile.
+    let specs = tool_specs(&doc, "F3");
+    assert_eq!(specs.len(), 1, "{specs:?}");
+    assert!(specs[0].starts_with("sweep F3 "), "{specs:?}");
+    // Its points belong to the sketch, not to the definition as well; and
+    // a named profile is not drawn.
+    let both = add(
+        &mut doc,
+        router(json!({"edges": ["E{F1:side2|F1:top}"], "profile": "custom",
+                      "points": [[6, 0], [6, 10]],
+                      "profile_sketch": {"sketch": "F2", "curves": ["c5"]}})),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(both.contains("not both"), "{both}");
+    let named = add(
+        &mut doc,
+        router(
+            json!({"edges": ["E{F1:side2|F1:top}"], "profile": "roundover", "radius": 6,
+                      "profile_sketch": {"sketch": "F2", "curves": ["c5"]}}),
+        ),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(named.contains("only a custom profile is drawn"), "{named}");
+}
+
+#[test]
 fn what_cannot_be_cut_is_refused_with_the_reason() {
     let mut doc = board();
     let refused = |doc: &mut Document<MockKernel>, more: Value| -> String {
@@ -227,4 +280,43 @@ fn what_cannot_be_cut_is_refused_with_the_reason() {
     assert_eq!(bearing, "the router bit's bearing is wider than its cutter");
     let no_depth = failed(&mut doc, json!({"profile": "straight", "diameter": 10}));
     assert_eq!(no_depth, "a straight or dovetail bit needs the cut's depth");
+}
+
+#[test]
+fn a_join_of_the_cut_the_kernel_refuses_fails_in_words_and_cuts_nothing() {
+    // mitcad#4949: the runs along the four edges are joined into one tool
+    // before the cut; where the kernel refuses a join, Router Edge fails
+    // saying what it could not join, and the board stays as it was.
+    let mut doc = board();
+    let before = history(&doc, "F1.b0");
+    doc.kernel().fail.borrow_mut().insert("join");
+    let uid = add(
+        &mut doc,
+        router(json!({"edges": ["E{F1:side0|F1:top}", "E{F1:side1|F1:top}",
+                                "E{F1:side2|F1:top}", "E{F1:side3|F1:top}"],
+                      "profile": "chamfer", "diameter": 30, "bearing": 10, "depth": 4})),
+    )
+    .unwrap();
+    let message = error(&doc, uid);
+    assert!(
+        message.starts_with(
+            "the geometry kernel could not join the cut along an edge to the rest of the \
+             router bit's cut"
+        ),
+        "{message}"
+    );
+    assert_eq!(history(&doc, "F1.b0"), before);
+    // The kernel joining again: the four runs, cut.
+    doc.kernel().fail.borrow_mut().remove("join");
+    doc.edit_feature(
+        uid,
+        &def(router(
+            json!({"edges": ["E{F1:side0|F1:top}", "E{F1:side1|F1:top}",
+                             "E{F1:side2|F1:top}", "E{F1:side3|F1:top}"],
+                   "profile": "chamfer", "diameter": 30, "bearing": 10, "depth": 5}),
+        )),
+    )
+    .unwrap();
+    assert_eq!(status(&doc, uid), FeatureStatus::Ok);
+    assert!(history(&doc, "F1.b0").starts_with("cut(box(F1"));
 }

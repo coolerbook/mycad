@@ -123,6 +123,20 @@ void CloudCommunity::publication(const QString& ref,
 
 void CloudCommunity::picture(const QString& ref, int ord, std::function<void(const QString&)> done) {
   const QString path = community::picturePath(service(), ref, ord);
+  keepPicture(community::pictureCommand(service(), ref, ord, path), path, std::move(done));
+}
+
+void CloudCommunity::cardPicture(const community::Card& card, std::function<void(const QString&)> done) {
+  if (!card.publicationRef.isEmpty() && card.thumbnailOrd >= 0) {
+    picture(card.publicationRef, card.thumbnailOrd, std::move(done));
+    return;
+  }
+  const QString path = community::projectPicturePath(service(), card);
+  keepPicture(community::projectPictureCommand(service(), card, path), path, std::move(done));
+}
+
+void CloudCommunity::keepPicture(const QJsonObject& command, const QString& path,
+                                 std::function<void(const QString&)> done) {
   if (path.isEmpty()) {
     done(QString());
     return;
@@ -146,8 +160,7 @@ void CloudCommunity::picture(const QString& ref, int ord, std::function<void(con
     }
   }
   PictureJob job;
-  job.ref = ref;
-  job.ord = ord;
+  job.command = command;
   job.path = path;
   job.done << std::move(done);
   m_pictures << job;
@@ -159,7 +172,7 @@ void CloudCommunity::nextPicture() {
     PictureJob job = m_pictures.takeFirst();
     const QString path = job.path;
     m_running << job;
-    send(community::pictureCommand(service(), job.ref, job.ord, path), [this, path](const QJsonObject& answer) {
+    send(job.command, [this, path](const QJsonObject& answer) {
       QList<std::function<void(const QString&)>> waiting;
       for (int i = 0; i < m_running.size(); ++i) {
         if (m_running.at(i).path == path) {
@@ -219,42 +232,41 @@ void CloudCommunity::copyToProjects(const community::Publication& publication, c
 
 void CloudCommunity::fetchPart(const community::Publication& publication, const QString& licence,
                                std::function<void(const community::Part&, const QString&)> done) {
-  fetch(publication, licence, false, std::move(done));
+  fetch(community::partCommand(service(), publication, licence, community::partsFolder()), publication.shortId, false,
+        std::move(done));
 }
 
-void CloudCommunity::openPart(const community::Publication& publication, const QString& licence,
+void CloudCommunity::openPart(const community::Publication& publication,
                               std::function<void(const community::Part&, const QString&)> done) {
-  fetch(publication, licence, true, std::move(done));
+  fetch(community::openPartCommand(service(), publication.shortId, community::partsFolder()), publication.shortId, true,
+        std::move(done));
 }
 
-void CloudCommunity::fetch(const community::Publication& publication, const QString& licence, bool opening,
+void CloudCommunity::fetch(const QJsonObject& cmd, const QString& ref, bool opening,
                            std::function<void(const community::Part&, const QString&)> done) {
-  const QString ref = publication.shortId;
-  const QString folder = community::partsFolder();
   if (enabled()) {
     qInfo().noquote() << QStringLiteral("Cloud community: fetching part %1").arg(ref);
   }
-  if (enabled() && folder.isEmpty()) {
+  if (enabled() && community::partsFolder().isEmpty()) {
     done(community::Part(), QCoreApplication::translate("StartCommunity", "MitCad Cloud could not answer this just now."));
     return;
   }
-  send(community::partCommand(service(), publication, licence, folder),
-       [ref, opening, done = std::move(done)](const QJsonObject& answer) {
-         const QString error = opening ? community::openErrorText(answer) : community::errorText(answer);
-         if (!error.isEmpty()) {
-           logFailure(answer);
-           done(community::Part(), error);
-           return;
-         }
-         const community::Part part = community::readPart(answer);
-         if (!part.read) {
-           done(part, QCoreApplication::translate("StartCommunity", "MitCad Cloud could not answer this just now."));
-           return;
-         }
-         qInfo().noquote() << QStringLiteral("Cloud community: part %1 %2")
-                                  .arg(ref, part.cached ? QStringLiteral("from the cache") : QStringLiteral("fetched"));
-         done(part, QString());
-       });
+  send(cmd, [ref, opening, done = std::move(done)](const QJsonObject& answer) {
+    const QString error = opening ? community::openErrorText(answer) : community::errorText(answer);
+    if (!error.isEmpty()) {
+      logFailure(answer);
+      done(community::Part(), error);
+      return;
+    }
+    const community::Part part = community::readPart(answer);
+    if (!part.read) {
+      done(part, QCoreApplication::translate("StartCommunity", "MitCad Cloud could not answer this just now."));
+      return;
+    }
+    qInfo().noquote() << QStringLiteral("Cloud community: part %1 %2")
+                             .arg(ref, part.cached ? QStringLiteral("from the cache") : QStringLiteral("fetched"));
+    done(part, QString());
+  });
 }
 
 } // namespace mitcad

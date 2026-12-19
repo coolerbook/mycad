@@ -20,6 +20,7 @@
 #include <QPolygonF>
 #include <QRectF>
 #include <QResizeEvent>
+#include <QSettings>
 #include <QSizeF>
 #include <QStringList>
 #include <QWidget>
@@ -29,7 +30,12 @@
 #include "../framework/NoticePlaces.hpp"
 #include "../framework/Theme.hpp"
 #include "../framework/UiSizes.hpp"
+#include "../view/PlaneAndConstructionColors.hpp"
+#include "../view/SelectionLook.hpp"
+#include "../framework/Cursors.hpp"
+#include "PointMarkers.hpp"
 #include "SketchController.hpp"
+#include "SnapMarkers.hpp"
 
 namespace mitcad::sketch {
 namespace {
@@ -350,7 +356,8 @@ public:
     }
     const QFontMetricsF metrics(font());
     constexpr double kGap = 8.0;
-    for (const DimensionLabel& label : dimensionLabels(model, m_c.unit(), m_c.millimetres(), m_c.lengthDecimals())) {
+    for (const DimensionLabel& label :
+         dimensionLabels(model, m_c.unit(), m_c.millimetres(), m_c.lengthStyle(), m_c.angleStyle())) {
       const QPointF at = onScreen(label.at);
       const QSizeF size = metrics.boundingRect(label.text).adjusted(-4.0, -2.0, 4.0, 2.0).size();
       const QRectF area = badgeArea(size);
@@ -470,6 +477,20 @@ protected:
     for (const QPolygonF& polygon : controlPolygons()) {
       painter.drawPolyline(polygon);
     }
+    // The segments picked and the one under the pointer (mitcad#4706):
+    // solid, in the selection's and the hover's color.
+    const Sketch3dModel& model = m_c.model();
+    const QStringList picked = m_c.pickedSegments();
+    QStringList shown = picked;
+    shown << m_c.hoverSegment();
+    for (const QString& id : shown) {
+      if (const auto s = model.segment(id)) {
+        painter.setPen(QPen(picked.contains(id) ? selectionColor() : hoverColor(), 2.0));
+        painter.drawLine(onScreen(s->from), onScreen(s->to));
+      }
+    }
+    // The curvature comb (mitcad#3636), also during a drag.
+    paintComb(painter, halo, dark);
     // End tangent handles: a line with a round grip.
     painter.setPen(QPen(ink, 1.5));
     for (const Handle& handle : handles()) {
@@ -524,6 +545,12 @@ protected:
     // A drawing tool's preview (mitcad#1525).
     if (m_c.toolActive()) {
       paintTool(painter, ink, halo);
+      // Sketch precision cross off (mitcad#4442): the tool's badges beside
+      // the view's arrow, as the cross carried them.
+      const OcctViewer& viewer = m_c.viewer();
+      if (viewer.sketchBadgesAtArrow() && m_c.pointerInView()) {
+        paintPointerBadges(painter, m_c.pointer(), viewer.sketchToolIcon(), viewer.sketchConstructionBadge());
+      }
       return;
     }
     // A drag's preview and a source pick (mitcad#1526).
@@ -534,6 +561,14 @@ protected:
     if (m_c.sourcePick() != Sketch3dController::SourcePick::None) {
       paintSource(painter, ink, halo);
       return;
+    }
+    // A point under the pointer whose marker the view does not draw (Show
+    // points off, mitcad#3625): its ball, as the 2D sketch's overlay draws
+    // it, so that the hover shows where it is.
+    if (m_c.viewer().sketchPointsHidden() && m_c.pointerInView()) {
+      if (const Sketch3dPoint* point = m_c.model().point(m_c.hoverPoint())) {
+        paintPointBall(painter, onScreen(point->at), hoverColor());
+      }
     }
     // What is under the pointer, beside it.
     if (!m_c.hoverText().isEmpty() && m_c.pointerInView()) {
@@ -546,6 +581,34 @@ protected:
   }
 
 private:
+  // The curvature comb (mitcad#3636) as the 2D sketch's overlay draws it
+  // (SketchOverlay::paintCurvatureComb): the teeth, the envelope and a ring
+  // at each inflection, in what an inspection points at.
+  void paintComb(QPainter& painter, const QColor& halo, bool dark) {
+    const CurvatureCombDrawing& comb = m_c.curvatureComb();
+    if (!m_c.showCurvatureComb() || comb.empty()) {
+      return;
+    }
+    const QColor color = viewColor(ColorRole::PreviewTarget, dark);
+    const auto at = [this](const CombPoint& p) { return onScreen(Xyz{p[0], p[1], p[2]}); };
+    painter.save();
+    painter.setBrush(Qt::NoBrush);
+    painter.setPen(QPen(color, 1.0));
+    for (const auto& [from, to] : comb.teethLines()) {
+      painter.drawLine(at(from), at(to));
+    }
+    painter.setPen(QPen(color, 1.6));
+    for (const auto& [from, to] : comb.envelopeLines()) {
+      painter.drawLine(at(from), at(to));
+    }
+    painter.setPen(QPen(color, 2.0));
+    painter.setBrush(halo);
+    for (const CombPoint& p : comb.inflections) {
+      painter.drawEllipse(at(p), 5.0, 5.0);
+    }
+    painter.restore();
+  }
+
   // A text box beside a place, as the tools' badge.
   void paintBadge(QPainter& painter, const QColor& ink, const QColor& halo, const QPointF& at, const QString& text,
                   const QColor& border) {
@@ -603,11 +666,10 @@ private:
       return;
     }
     // A snap, as the 2D sketch marks one.
+    // The 2D sketch's thin point square (mitcad#4442).
     const QColor snapColour = viewColor(ColorRole::Handle, halo.lightnessF() < 0.5);
     const QPointF at = onScreen(snap->at);
-    painter.setPen(QPen(snapColour, 2.0));
-    painter.setBrush(Qt::NoBrush);
-    painter.drawRect(QRectF(at - QPointF(5.0, 5.0), QSizeF(10.0, 10.0)));
+    paintSnapMarker(painter, SnapMarker::Point, at, snapColour);
     paintBadge(painter, ink, halo, at, snapBadge(*snap), QColor());
   }
 
@@ -619,7 +681,8 @@ private:
     const bool dark = halo.lightnessF() < 0.5;
     const QColor axisColours[] = {axisColor(0, dark), axisColor(1, dark), axisColor(2, dark)};
     const QColor drawColour = viewColor(ColorRole::SketchPreview, dark);
-    const QColor constructionColour = viewColor(ColorRole::SketchConstruction, dark);
+    // Construction curve color (Preferences › Sketch, mitcad#4680).
+    const QColor constructionColour = constructionCurveColor();
     const auto polygon = [this](const std::vector<Xyz>& points) {
       QPolygonF out;
       for (const Xyz& p : points) {
@@ -678,10 +741,11 @@ private:
     const QPointF at = onScreen(*preview.hover);
     const QColor mark =
         preview.conflict ? viewColor(ColorRole::ErrorBorder, dark) : viewColor(ColorRole::Handle, dark);
-    painter.setPen(QPen(mark, 2.0));
     if (preview.snapped) {
-      painter.drawRect(QRectF(at - QPointF(5.0, 5.0), QSizeF(10.0, 10.0)));
+      // The 2D sketch's thin point square (mitcad#4442).
+      paintSnapMarker(painter, SnapMarker::Point, at, mark);
     } else {
+      painter.setPen(QPen(mark, 2.0));
       painter.drawEllipse(at, 4.0, 4.0);
     }
     QString text = preview.badge;
@@ -706,6 +770,8 @@ Sketch3dController::Sketch3dController(SketchHost& host, OcctViewer& viewer, QOb
   m_overlay = new Sketch3dOverlay(*this, &viewer);
   m_overlay->hide();
   viewer.installEventFilter(this);
+  // A UI preference, as the 2D sketch's (mitcad#3636).
+  m_showComb = QSettings().value(QStringLiteral("sketch3d/curvatureComb"), false).toBool();
   // The overlay follows the camera; the places are logged once it rests.
   connect(&viewer, &OcctViewer::viewChanged, m_overlay, [this] {
     if (isActive()) {
@@ -742,6 +808,7 @@ void Sketch3dController::enter(const QString& uid) {
   m_loggedPlaces.clear();
   m_loggedHover.clear();
   m_hoverText.clear();
+  m_hoverPoint.clear();
   // The manipulator starts at the origin with XY, each time (mitcad#1525):
   // it is not part of the design.
   m_place = Placement(); // not rotated (mitcad#1661)
@@ -769,11 +836,15 @@ void Sketch3dController::enter(const QString& uid) {
   m_overlay->resize(m_viewer.size());
   m_overlay->show();
   m_overlay->raise();
+  // The idle pointer is the sketch pen while the sketch is edited
+  // (mitcad#3609), as in a 2D sketch.
+  m_viewer.setSketchEditing(true);
   refreshView();
 }
 
 void Sketch3dController::leave() {
   stopTool();
+  m_viewer.setSketchEditing(false); // the usual pointer again (mitcad#3609)
   m_pickingNormal = false; // never carried into the next sketch (mitcad#1835)
   cancelDrag();
   cancelSourcePick();
@@ -787,6 +858,7 @@ void Sketch3dController::leave() {
   m_uid.clear();
   m_model = Sketch3dModel();
   m_hoverText.clear();
+  m_hoverPoint.clear();
   m_pointerInView = false;
   emit changed();
 }
@@ -876,6 +948,8 @@ void Sketch3dController::reload() {
     }
     updateHover();
   }
+  // The curvature comb of the curves read again (mitcad#3636).
+  updateCurvatureComb();
   emit changed();
   refreshView();
 }
@@ -888,6 +962,15 @@ void Sketch3dController::setHover(const SelectionItem& item) {
     // In words; the ids and coordinates are the log's (mitcad#1652).
     text = describeEntity(m_model, item.name, m_hooks.names);
     detail = entityDetail(m_model, item.name, unit(), millimetres());
+  }
+  // Its ball while the view draws no markers (mitcad#3625).
+  const QString point = !text.isEmpty() && item.kind == SelectKind::SketchPoint ? item.name : QString();
+  if (point != m_hoverPoint) {
+    m_hoverPoint = point;
+    if (!point.isEmpty() && m_viewer.sketchPointsHidden()) {
+      qDebug().noquote() << QStringLiteral("3D sketch hover ball: %1").arg(point); // for UI tests
+    }
+    m_overlay->update();
   }
   if (text == m_hoverText) {
     return;
@@ -916,6 +999,11 @@ QStringList Sketch3dController::selectionTexts() const {
       texts << text;
     }
   }
+  // The control polygon segments picked (mitcad#4706).
+  for (const QString& id : pickedSegments()) {
+    texts << tr("Control polygon segment of %1")
+                 .arg(describeEntity(m_model, m_model.segment(id)->curve, m_hooks.names));
+  }
   return texts;
 }
 
@@ -932,6 +1020,10 @@ QStringList Sketch3dController::selectionDetails() const {
     if (!text.isEmpty()) {
       texts << text;
     }
+  }
+  // The control polygon segments picked (mitcad#4706), by their ids.
+  for (const QString& id : pickedSegments()) {
+    texts << QStringLiteral("%1: control polygon segment").arg(id);
   }
   return texts;
 }
@@ -995,7 +1087,13 @@ QString Sketch3dController::unit() const { return m_host.lengthUnit(); }
 
 double Sketch3dController::millimetres() const { return m_host.unitMillimetres(); }
 
-int Sketch3dController::lengthDecimals() const { return m_host.sketchLengthDecimals(); }
+NumberStyle Sketch3dController::lengthStyle() const {
+  return SketchNumberStyles::fromUnits(m_host.documentUnits()).length;
+}
+
+NumberStyle Sketch3dController::angleStyle() const {
+  return SketchNumberStyles::fromUnits(m_host.documentUnits()).angle;
+}
 
 gp_Pnt Sketch3dController::designPoint(const Xyz& local) const {
   const Sketch3dModel& m = m_model;
@@ -1025,7 +1123,9 @@ bool Sketch3dController::eventFilter(QObject* watched, QEvent* event) {
       // (mitcad#1525: a tool snaps nothing there).
       m_pointerInView = !m_viewer.isCovered(m_pointer);
       m_hasPointer = true;
-      if (isActive() && !m_hoverText.isEmpty()) {
+      // The hover's text, or a tool's badges beside the arrow (mitcad#4442),
+      // follow the pointer.
+      if (isActive() && (!m_hoverText.isEmpty() || (toolActive() && m_viewer.sketchBadgesAtArrow()))) {
         m_overlay->update();
       }
       break;
@@ -1044,6 +1144,10 @@ bool Sketch3dController::eventFilter(QObject* watched, QEvent* event) {
     // While a tool draws, the left button is its own (mitcad#1525); with
     // none, a press on a point, a curve or a tangent handle drags it, and
     // a source pick takes the click (mitcad#1526).
+    // A panel over the sketch (mitcad#4707) takes the view's picks.
+    if (m_paused) {
+      return QObject::eventFilter(watched, event);
+    }
     if (isActive() && toolActive() && toolMouse(event)) {
       return true;
     }
@@ -1090,6 +1194,18 @@ void Sketch3dController::logPlaces() {
   for (const Sketch3dOverlay::Handle& handle : m_overlay->handles()) {
     lines << QStringLiteral("3D sketch tangent handle %1/%2 at %3")
                  .arg(handle.spline, handle.point, windowPlace(handle.to, window));
+  }
+  // The middle of each control polygon segment of a control-point spline
+  // (mitcad#4836), where a click picks it (segmentPick): "3D sketch
+  // segment F2/c5:p2-p3 at x,y".
+  if (m_model.hasFrame) {
+    for (const Sketch3dCurve& curve : m_model.curves) {
+      for (const Sketch3dModel::Segment& s : m_model.segmentsOf(curve)) {
+        const Xyz middle{(s.from[0] + s.to[0]) / 2.0, (s.from[1] + s.to[1]) / 2.0, (s.from[2] + s.to[2]) / 2.0};
+        lines << QStringLiteral("3D sketch segment %1/%2 at %3")
+                     .arg(m_uid, s.id(), windowPlace(m_overlay->onScreen(middle), window));
+      }
+    }
   }
   // The saved dimensions' labels and an axis button's guide (mitcad#2662):
   // where they are, for checks that a label stays beside what it

@@ -72,3 +72,30 @@ mod annotation_scope_tests;
 // counting allocator; the one-off acceptance run on a large file, ignored
 // (mitcad#3434).
 mod survey_large_file_tests;
+// Curvature Comb of 3D sketch curves, the tightest bends, the radius limit,
+// Read Radius and the kept analysis (mitcad#3636).
+mod curvature_comb_3636_tests;
+// Measure's live readout: a pick's click placed where the pick is measured
+// (mitcad#3551).
+mod measure_click_3551_tests;
+// Measure's Smallest radius of curvature: a curve that stands still has
+// undefined curvature (mitcad#3702).
+mod curvature_comb_3702_tests;
+// Symmetry Check kept in the document and its query (mitcad#3867).
+mod symmetry_check_tests;
+// The sketch's section snaps: each body's section kept and a read the next
+// edit cancels continued by the next one (mitcad#4098).
+mod section_read_4098_tests;
+// Measured Parameter: a value Measure measures kept in a read-only
+// parameter later features use (mitcad#4708).
+mod measured_parameter_4708_tests;
+// Measured Parameter while a sub-component is active: picks' paths from
+// the feature's component (mitcad#4787).
+mod measured_parameter_4787_tests;
+// The sketch's section read gives way to an edit within a bound while a
+// body's section runs long, the section going on past the cancel
+// (mitcad#4163).
+mod section_read_4163_tests;
+// A sheet body's Flat Pattern boundary lengths in the measure query
+// (mitcad#5421).
+mod measure_flat_pattern_5421_tests;

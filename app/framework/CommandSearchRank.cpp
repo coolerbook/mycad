@@ -229,10 +229,14 @@ const std::vector<std::pair<QString, QStringList>>& otherNames() {
         row("assemble.derived_component", {"derive", "insert derive", "derived part", "derived body"}),
         row("assemble.drive_joint", {"drive joints", "joint drive"}),
         row("assemble.contact_set", {"contact sets", "enable contact", "enable contact sets"}),
+        row("assemble.pose", {"assembly pose", "temporary move", "stage component"}), // mitcad#3494
         row("insert.component", {"insert part", "place component"}),
         // Construct, inspect, insert
         row("construct.offset_plane", {"work plane", "datum plane", "reference plane"}),
-        row("construct.coordinate_system", {"ucs", "datum coordinate system"}),
+        // A plane through a point with an edge, a sketch line or an axis
+        // as its normal (mitcad#3955, GitHub mitcad/Mitcad#1357).
+        row("construct.coordinate_system", {"ucs", "datum coordinate system", "plane through point", "plane normal",
+                                            "point and normal", "plane normal to edge", "plane normal to axis"}),
         row("inspect.section", {"section analysis", "section view"}),
         row("inspect.interference", {"interference check", "clash detection"}),
         row("inspect.properties", {"mass properties", "physical properties"}),
@@ -308,6 +312,133 @@ QStringList placeTexts(const CommandLayout& layout, const QString& id, const Pla
 QString placeLine(const CommandLayout& layout, const QString& id, const PlaceCaptions& captions) {
   const QStringList texts = placeTexts(layout, id, captions);
   return texts.isEmpty() ? captions.nowhere : texts.join(QStringLiteral(", "));
+}
+
+} // namespace mitcad::search
+
+namespace mitcad::search {
+namespace {
+
+QLatin1String recentCommandListKey() {
+  return QLatin1String("recentCommands");
+}
+
+// The sketch's own list (mitcad#4127).
+QLatin1String recentSketchCommandListKey() {
+  return QLatin1String("recentSketchCommands");
+}
+
+// Not the dialogs themselves, which would head their own lists.
+bool recordedCommand(const QString& id) {
+  return !id.isEmpty() && id != QLatin1String("tools.search") && id != QLatin1String("tools.recent");
+}
+
+QStringList storedList(const QString& key) {
+  // As written by rememberIn; a list edited by hand is read with each
+  // command once and at most the limit.
+  QStringList used = QSettings().value(key).toStringList();
+  used.removeAll(QString());
+  used.removeDuplicates();
+  while (used.size() > kRecentCommandList) {
+    used.removeLast();
+  }
+  return used;
+}
+
+void rememberIn(const QString& key, const QString& id) {
+  const QStringList before = storedList(key);
+  const QStringList after = withRecentCommand(before, id, kRecentCommandList);
+  if (after != before) {
+    QSettings().setValue(key, after);
+  }
+}
+
+} // namespace
+
+bool recordsRecentStart(const QString& id, bool sketchEditing) {
+  return !sketchEditing && recordedCommand(id);
+}
+
+QStringList recentCommandList() {
+  return storedList(recentCommandListKey());
+}
+
+void rememberRecentListCommand(const QString& id) {
+  rememberIn(recentCommandListKey(), id);
+}
+
+bool recordsRecentSketchStart(const QString& id, bool sketchEditing) {
+  // Not Finish Sketch, which ends every sketch and would head the list of
+  // the next one.
+  return sketchEditing && recordedCommand(id) && id != QLatin1String("sketch.finish");
+}
+
+QStringList recentSketchCommandList() {
+  return storedList(recentSketchCommandListKey());
+}
+
+void rememberRecentSketchCommand(const QString& id) {
+  rememberIn(recentSketchCommandListKey(), id);
+}
+
+Listing listRecent(const std::vector<Candidate>& candidates, const QString& text, const QStringList& used,
+                   const QStringList& recent) {
+  // The recent commands that match, in their order of use.
+  std::vector<int> head;
+  std::vector<bool> inHead(candidates.size(), false);
+  for (const QString& id : used) {
+    if (id.isEmpty()) {
+      continue;
+    }
+    for (size_t i = 0; i < candidates.size(); ++i) {
+      if (candidates[i].id != id) {
+        continue;
+      }
+      if (!inHead[i] && score(candidates[i], text) >= 0) {
+        inHead[i] = true;
+        head.push_back(static_cast<int>(i));
+      }
+      break;
+    }
+  }
+  // None of them matches what was typed: the search's own list.
+  if (head.empty() && !text.isEmpty()) {
+    return list(candidates, text, recent);
+  }
+  Listing listing;
+  listing.rows = head;
+  // Under them the search's other matches, in its ranking.
+  if (!text.isEmpty()) {
+    std::vector<Candidate> others;
+    std::vector<int> from;
+    for (size_t i = 0; i < candidates.size(); ++i) {
+      if (!inHead[i]) {
+        others.push_back(candidates[i]);
+        from.push_back(static_cast<int>(i));
+      }
+    }
+    for (const int row : list(others, text, recent).rows) {
+      listing.rows.push_back(from[static_cast<size_t>(row)]);
+    }
+  }
+  if (listing.rows.empty()) {
+    return listing;
+  }
+  const Candidate& top = candidates[static_cast<size_t>(listing.rows.front())];
+  if (top.enabled) {
+    listing.current = 0;
+  } else if (!top.modeHint.isEmpty()) {
+    // Waits for the mode: said above it, and Enter starts nothing else.
+    listing.hint = top.modeHint;
+  } else {
+    for (size_t row = 0; row < listing.rows.size(); ++row) {
+      if (candidates[static_cast<size_t>(listing.rows[row])].enabled) {
+        listing.current = static_cast<int>(row);
+        break;
+      }
+    }
+  }
+  return listing;
 }
 
 } // namespace mitcad::search

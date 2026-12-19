@@ -51,6 +51,8 @@ const COMMANDS: &[(&str, ApiClass)] = &[
     ("export_flat_pattern_dxf", FileIo),
     ("export_bend_table", FileIo),
     ("mark_saved", FileIo),
+    // The release of the version history the saved state is (mitcad#3548).
+    ("set_version_release", FileIo),
     // An installed library's component is the model's own
     // (`command_class_with`, mitcad#2691).
     ("insert_component", FileIo),
@@ -90,6 +92,7 @@ const COMMANDS: &[(&str, ApiClass)] = &[
     ("clear_face_appearances", Model),
     ("set_feature_visible", Model),
     ("set_datum_display_size", Model),
+    ("set_datum_screen_size", Model),
     ("acknowledge_warnings", Model),
     ("add_named_view", Model),
     ("delete_named_view", Model),
@@ -641,6 +644,10 @@ const COMMANDS: &[(&str, ApiClass)] = &[
     ("cam_post_record", Model),
     ("cam_my_post_from_library", FileIo),
     ("cam_my_post_to_library", FileIo),
+    ("cam_holder_save", FileIo),
+    // The user's fixture library (FX2): design files of its folder.
+    ("cam_fixture_save", FileIo),
+    ("cam_fixture_insert", FileIo),
     // Trace Image: an image reference traced into a sketch's curves
     // (mitcad#2674).
     ("trace_image_reference", Model),
@@ -651,6 +658,18 @@ const COMMANDS: &[(&str, ApiClass)] = &[
     ("cam_library_tool_put", FileIo),
     ("cam_library_tool_delete", FileIo),
     ("cam_machines_put", Model),
+    // Standard tool libraries and tool cribs, by their folders' files; the
+    // design's tools updated from their cribs.
+    ("cam_tool_library_put", FileIo),
+    ("cam_cutting_data_put", FileIo),
+    ("cam_tool_library_delete", FileIo),
+    ("cam_tool_library_tool_put", FileIo),
+    ("cam_tool_library_tool_delete", FileIo),
+    ("cam_crib_add", FileIo),
+    ("cam_crib_update", FileIo),
+    ("cam_crib_back_to_library", FileIo),
+    ("cam_tool_library_from_cribs", FileIo),
+    ("cam_design_tool_update", FileIo),
     // Panel joints: BUILD panels cut and grown (mitcad#2604).
     ("build_panel_joint", Model),
     // A planar sketch pasted as a sketch of its own (mitcad#2904).
@@ -665,6 +684,8 @@ const COMMANDS: &[(&str, ApiClass)] = &[
     ("add_casework", Model),
     // A copy of a CAM operation right after it (mitcad#3019).
     ("cam_operation_duplicate", Model),
+    // A mill setup's operations sorted by tool (PT3).
+    ("cam_setup_sort_by_tool", Model),
     // A component's chosen color (`components.rs`, mitcad#3134).
     ("set_component_color", Model),
     // Section hatching per body on a drawing sheet (mitcad#3135,
@@ -697,6 +718,120 @@ const COMMANDS: &[(&str, ApiClass)] = &[
     // the assembly's file).
     ("sketch.freeze_projection", Model),
     ("update_assembly_projections", Model),
+    // Save as Single Body writes a design file (mitcad#3421).
+    ("save_as_single_body", FileIo),
+    // An assembly's datums and patterns of components (mitcad#3657).
+    ("release_pattern_copy", Model),
+    ("freeze_datum", Model),
+    // Default drawing sheet names numbered in the sheets' order (mitcad#3650).
+    ("renumber_drawing_sheets", Model),
+    // A drawing sheet duplicated, and sheet items pasted (mitcad#3651).
+    ("duplicate_drawing_sheet", Model),
+    ("paste_drawing_items", Model),
+    // A view of a linked design's drawing placed on a sheet (mitcad#3661):
+    // reads the linked design's file.
+    ("add_linked_drawing_view", FileIo),
+    // Assembly Pose (mitcad#3494, `assembly_poses.rs`): session state.
+    ("set_assembly_pose", Model),
+    ("pose_occurrence", Model),
+    ("reset_assembly_pose", Model),
+    ("pose_by_move", Model),
+    // Convert to Curve: a sketch path as one smooth spline (mitcad#3633).
+    ("sketch.convert_to_curve", Model),
+    // Re-attach's Use Proposed on a feature (mitcad#3643).
+    ("reattach_feature", Model),
+    // Parts nested on stock sheets, a setup per sheet and the job's PDF
+    // (mitcad#3362, `cut_sheets/nest.rs`).
+    ("nest_parts", Model),
+    ("delete_nest", Model),
+    ("export_nest_pdf", FileIo),
+    // Positions of an assembly (mitcad#3395, `assembly_positions.rs`).
+    ("capture_assembly_position", Model),
+    ("recapture_assembly_position", Model),
+    ("rename_assembly_position", Model),
+    ("delete_assembly_position", Model),
+    ("show_assembly_position", Model),
+    ("set_projection_position", Model),
+    // Shop drawings of the wooden parts: a sheet per part (mitcad#2604,
+    // `casework/shop.rs`).
+    ("add_shop_drawings", Model),
+    // Discard History (mitcad#3720).
+    ("discard_history", Model),
+    // Printable Circle of a sketch (mitcad#3791).
+    ("sketch.printable_circle", Model),
+    // Projection Link of projected geometry turned off and on (mitcad#3836).
+    ("sketch.set_projection_link", Model),
+    // A drawing template read from a file and saved to a library
+    // (mitcad#3855).
+    ("import_drawing_template", FileIo),
+    // Clone Body (mitcad#3834).
+    ("clone_body", Model),
+    // A texture set fetched for a library appearance, embedded in the
+    // design (mitcad#4092): its images come as data, no file is read.
+    ("embed_library_texture", Model),
+    // Copied bodies pasted (mitcad#4094).
+    ("paste_bodies", Model),
+    // Mount Component (mitcad#4345): the mount and its edit read the
+    // screws' library.
+    ("build_mount_setup", Model),
+    ("build_mount", Remote),
+    ("build_mount_edit", Remote),
+    ("build_mount_refresh", Model),
+    // A body's own grain direction (mitcad#4366).
+    ("set_body_grain", Model),
+    // The eye of a joint's row (mitcad#4351): display state.
+    ("set_joint_shown", Model),
+    // A mount dissolved into separate features (mitcad#4578).
+    ("build_mount_dissolve", Model),
+    // A mount removed, its component kept (mitcad#4578).
+    ("build_mount_remove", Model),
+    // Thread libraries of one's own (mitcad#4520): their list files read
+    // and written.
+    ("thread_library.new_list", FileIo),
+    ("thread_library.rename_list", FileIo),
+    ("thread_library.delete_list", FileIo),
+    ("thread_library.new_size", FileIo),
+    ("thread_library.edit_size", FileIo),
+    ("thread_library.delete_size", FileIo),
+    ("thread_library.duplicate_size", FileIo),
+    ("thread_library.copy_size", FileIo),
+    ("thread_library.save_size", FileIo),
+    ("thread_library.import_list", FileIo),
+    ("thread_library.export_list", FileIo),
+    ("thread_library.update", FileIo),
+    ("thread_library.keep", FileIo),
+    // Where a sketch of a component placed several times was made
+    // (mitcad#4478): display state.
+    ("set_sketch_place", Model),
+    // Project Sketch Again: a whole sketch's projection brought up to date
+    // (mitcad#4678).
+    ("sketch.project_sketch_again", Model),
+    // A shaft mounted into a hole (mitcad#4605).
+    ("build_mount_shaft", Model),
+    // Move to User Parameters of any model parameter (mitcad#4788).
+    ("move_to_user_parameters", Model),
+    // Property values with their digits grouped by three (mitcad#4791).
+    ("set_thousands_separator", Model),
+    // A 3D sketch's Mirror, Rectangular Pattern and Circular Pattern and
+    // their edit (mitcad#4707).
+    ("sketch3d.mirror", Model),
+    ("sketch3d.rectangular_pattern", Model),
+    ("sketch3d.circular_pattern", Model),
+    ("sketch3d.edit_pattern", Model),
+    // A project's design policy, given by the application from the
+    // project's settings (mitcad#4973): an external client cannot set it.
+    ("set_project_policy", Internal),
+    // Optimize Design: unused resources removed in one undo step
+    // (mitcad#5143).
+    ("remove_unused_resources", Model),
+    // Edit Convert to Curve of a linked conversion (mitcad#4153).
+    ("sketch.edit_convert_to_curve", Model),
+    // Hidden and tangent edges per body in a drawing's view (mitcad#5158,
+    // `drawing_body_edges.rs`).
+    ("edit_drawing_body_edges", Model),
+    // The window's movement level, given by the application from its Mode
+    // (mitcad#5279): an external client cannot set it.
+    ("set_movement_level", Internal),
 ];
 
 /// Every query (its `query`) with its class. A `cache` query with `disk`
@@ -947,9 +1082,12 @@ const QUERIES: &[(&str, ApiClass)] = &[
     ("cam_toolpaths", Model),
     ("cam_post", Model),
     ("cam_points_path", Model),
+    ("cam_holes", Model),
     ("cam_machines", Model),
     ("cam_dialects", Model),
     ("cam_library", FileIo),
+    ("cam_fixture_library", FileIo),
+    ("cam_table_from_file", FileIo),
     // The stock simulation (mitcad#1013, phase 3).
     ("cam_simulate", Model),
     // The design at values of a parameter, tried on a copy (mitcad#1730).
@@ -1022,6 +1160,13 @@ const QUERIES: &[(&str, ApiClass)] = &[
     // A lathe tool's insert and holder worked out without keeping the tool
     // (mitcad#2502).
     ("cam_tool_shape", Model),
+    // The holder library (TL6a): tables, nothing read or kept.
+    ("cam_holders", Model),
+    ("cam_holder_from_body", Model),
+    // Simulate's tool bodies (S4a): outlines, nothing computed.
+    ("cam_tool_bodies", Model),
+    ("cam_table", Model),
+    ("cam_fixtures", Model),
     // Minimum Radius (mitcad#2518).
     ("min_radius_analysis", Model),
     // Construction sets (mitcad#2514).
@@ -1055,6 +1200,7 @@ const QUERIES: &[(&str, ApiClass)] = &[
     // The work a CAM setup would have with the setup panel's fields
     // (mitcad#2762).
     ("cam_setup_work", Model),
+    ("cam_height_of", Model),
     // A CAM operation's Auto Bottom before it is kept (mitcad#2792).
     ("cam_auto_bottom", Model),
     // A linked circuit board's options (mitcad#2648).
@@ -1074,6 +1220,16 @@ const QUERIES: &[(&str, ApiClass)] = &[
     ("cam_library_machine", FileIo),
     ("cam_tools_read", FileIo),
     ("cam_tool_uses", Model),
+    ("cam_tool_libraries", FileIo),
+    ("cam_cutting_data", FileIo),
+    ("cam_crib_changes", FileIo),
+    ("cam_crib_groups", FileIo),
+    ("cam_design_tool_changes", FileIo),
+    ("cam_cutting_calculate", Model),
+    ("cam_timeline", Model),
+    ("cam_setup_sheet", Model),
+    ("cam_hole_plan", Model),
+    ("cam_playback", Model),
     ("cam_tools_place", Model),
     ("cam_tools_export", Model),
     // Purchased items of a design (mitcad#2913).
@@ -1121,6 +1277,52 @@ const QUERIES: &[(&str, ApiClass)] = &[
     // are followed to, and their sources in an assembly.
     ("assembly_projections", FileIo),
     ("assembly_projection_sources", Model),
+    // The Timeline features that insert, move or join picks (mitcad#3536).
+    ("placement_features", Model),
+    // What Save as Single Body would take and leave out (mitcad#3421).
+    ("save_as_single_body", Model),
+    // Drawing sheet items for the clipboard (mitcad#3651).
+    ("copy_drawing_items", Model),
+    // The linked designs' drawings and views to place (mitcad#3661), read
+    // from their files.
+    ("linked_drawing_views", FileIo),
+    // Re-attach's proposed face for a reference a link read again left
+    // broken (mitcad#3643).
+    ("reattach_proposal", Model),
+    // Update Link's preview reads the linked files (mitcad#3643).
+    ("link_update_preview", FileIo),
+    // The nests with their sheets' setups (mitcad#3362).
+    ("cam_nests", Model),
+    // The saved Positions of an assembly (mitcad#3395).
+    ("assembly_positions", Model),
+    // What Discard History would do (mitcad#3720).
+    ("discard_history", Model),
+    // Symmetry Check (mitcad#3867).
+    ("symmetry_check", Model),
+    // The rows offered for chosen parts of a design (mitcad#3958): reads
+    // the design file.
+    ("link_part_rows", FileIo),
+    // A body's own timeline (mitcad#3834).
+    ("body_timeline", Model),
+    // Bodies copied for a paste into any design (mitcad#4094).
+    ("copy_bodies", Model),
+    // Mount Component (mitcad#4345).
+    ("build_mount_preview", Model),
+    ("build_mount_holes", Model),
+    ("build_mounts", Model),
+    // Thread libraries of one's own (mitcad#4520): their list files read.
+    ("thread_library", FileIo),
+    ("thread_library_import", FileIo),
+    // A shaft mounted into a hole: its preview (mitcad#4605).
+    ("build_mount_shaft_preview", Model),
+    // A project's design policy in an open design (mitcad#4973).
+    ("project_policy", Model),
+    // A sheet's shaded views' paint order checked (mitcad#5141).
+    ("drawing_shading_check", Model),
+    // Optimize Design: the resources nothing uses (mitcad#5143).
+    ("unused_resources", Model),
+    // The window's movement level (mitcad#5279).
+    ("movement_level", Model),
 ];
 
 fn class_in(table: &[(&str, ApiClass)], name: &str) -> Option<ApiClass> {
@@ -1136,7 +1338,13 @@ pub fn command_class(name: &str) -> Option<ApiClass> {
 }
 
 /// The maps of an appearance texture besides its base colour image.
-const TEXTURE_MAPS: [&str; 4] = ["normal", "roughness", "metalness", "occlusion"];
+const TEXTURE_MAPS: [&str; 5] = [
+    "normal",
+    "roughness",
+    "metalness",
+    "occlusion",
+    "displacement",
+];
 
 /// The first file path a texture of a command would be read from: an
 /// image (the base colour's or a map's) that is neither embedded (`data`)
@@ -1154,7 +1362,9 @@ fn texture_path(texture: Option<&serde_json::Value>) -> Option<String> {
             .unwrap_or_default()
             .to_owned()
     };
-    if reads(texture) {
+    // A set without a base colour image (mitcad#4093) has no path of its
+    // own: its maps' are read.
+    if reads(texture) && !path_of(texture).is_empty() {
         return Some(path_of(texture));
     }
     TEXTURE_MAPS
@@ -1205,6 +1415,14 @@ pub fn file_path_read(request: &serde_json::Value) -> Option<String> {
 /// [`command_class`].
 pub fn command_class_with(request: &serde_json::Value) -> Option<ApiClass> {
     let name = request.get("cmd")?.as_str()?;
+    // A thread or a tapped hole that chooses a library size reads the
+    // thread libraries' list files (mitcad#4520).
+    if matches!(name, "add_feature" | "edit_feature")
+        && (request.pointer("/def/custom/library_size").is_some()
+            || request.pointer("/def/thread/custom/library_size").is_some())
+    {
+        return Some(FileIo);
+    }
     if matches!(
         name,
         "create_appearance"
@@ -1344,6 +1562,13 @@ pub fn query_class_with(request: &serde_json::Value) -> Option<ApiClass> {
     let name = request.get("query")?.as_str()?;
     if name == "mount_preview" && installed_library_form(request) {
         return Some(Model);
+    }
+    // `thread_sizes` with the libraries' sizes reads their list files
+    // (mitcad#4520).
+    if name == "thread_sizes"
+        && request.get("library").and_then(serde_json::Value::as_bool) == Some(true)
+    {
+        return Some(FileIo);
     }
     query_class(name)
 }
@@ -2082,5 +2307,15 @@ mod tests {
         // The name-based checks stay those of the class.
         assert!(!external_command_allowed("insert_component"));
         assert!(external_commands().contains(&"insert_component"));
+    }
+
+    /// The commands the memory guard does not stop (mitcad#4281) are
+    /// commands of the model's, so that a misspelt name in the list
+    /// cannot leave one of them guarded.
+    #[test]
+    fn unguarded_commands_are_commands() {
+        for name in mitcad_model::monitor::memory_guard::UNGUARDED_COMMANDS {
+            assert!(command_class(name).is_some(), "{name}");
+        }
     }
 }

@@ -31,10 +31,14 @@ pub mod ffi {
         value2: f64,
         start_vertex: String,
         mid: Vec<f64>,
+        /// A variable set's natural law (mitcad#3687).
+        natural: bool,
         reference_face: String,
         flip: bool,
         curvature: bool,
         weight: f64,
+        /// G2 cross-sections of two quartic spans (mitcad#3878).
+        two_span: bool,
         tangent_chain: bool,
         knots: Vec<f64>,
         radii: Vec<f64>,
@@ -67,6 +71,13 @@ pub mod ffi {
         tangent_chain: bool,
     }
 
+    /// A corner's setback (mitcad#3952): the vertex by name and the
+    /// distance from it, asked for or worked out.
+    struct CornerSetback {
+        vertex: String,
+        distance: f64,
+    }
+
     unsafe extern "C++" {
         include!("bridge/dressup.hpp");
         include!("bridge/trycatch.hpp");
@@ -74,18 +85,34 @@ pub mod ffi {
         #[namespace = "mitcad::geometry"]
         type Shape = crate::kernel::shape::ffi::Shape;
 
+        /// `setbacks`: the setbacks asked for at listed corners
+        /// (mitcad#3952); empty for the worked-out ones everywhere.
         fn fillet(
             feature: &str,
             body: &Shape,
             sets: &[FilletSet],
             rolling_ball_corners: bool,
+            setbacks: &[CornerSetback],
         ) -> Result<SharedPtr<Shape>>;
         fn chamfer(
             feature: &str,
             body: &Shape,
             sets: &[ChamferSet],
             corner: ChamferCornerKind,
+            setbacks: &[CornerSetback],
         ) -> Result<SharedPtr<Shape>>;
+        /// The corners the fillet or chamfer sets back, each with its
+        /// worked-out setback (mitcad#3952).
+        fn fillet_setback_corners(
+            body: &Shape,
+            sets: &[FilletSet],
+            rolling_ball_corners: bool,
+        ) -> Result<Vec<CornerSetback>>;
+        fn chamfer_setback_corners(
+            body: &Shape,
+            sets: &[ChamferSet],
+            corner: ChamferCornerKind,
+        ) -> Result<Vec<CornerSetback>>;
 
         /// What is wrong with a shape the operation kept (P9: a fillet's
         /// corner that folds back on itself), for the feature's warnings.

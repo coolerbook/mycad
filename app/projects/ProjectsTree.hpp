@@ -3,7 +3,7 @@
 
 // What the Projects panel lists (mitcad#145): the projects known on this
 // computer and those in the projects folder, each with its folders and
-// designs as the core's `project_tree` gives them (commands.md,
+// designs as the core's `project_tree` gives them (reference/documents.md,
 // "Projects"). A project is its repository's root: nothing groups the
 // projects (mitcad#173). The trees are read on a thread of their own
 // (readProjects); the panel turns the answer into rows (projectRows) on
@@ -36,6 +36,12 @@ struct ProjectDesignRow {
   // When the file last changed (`project_tree`'s `modified`; invalid: not
   // given), the Start page's cards (mitcad#1301).
   QDateTime modified;
+  // Its preset as its file says, read on the reading thread without opening
+  // the design (mitcad#3547: the row's icon, files/DesignPresetIcons.hpp):
+  // hybrid, assembly, part, or "" for a custom layout; `presetRead` false
+  // when the file could not be read (or is not there).
+  QString preset;
+  bool presetRead = false;
 };
 
 // Another file of a project (mitcad#2204): a picture, a PDF, a spreadsheet

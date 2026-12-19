@@ -179,7 +179,11 @@ pub fn piece_of_curve(curve: &Curve3) -> Option<Piece> {
                     sweep,
                 })
             } else {
-                let n = steps(minor.abs().min(major.abs()), sweep, TOLERANCE);
+                // Even steps of the angle: a step's chord strays most where
+                // the ellipse turns tightest, by as much as a circle's of
+                // the major radius would (its sagitta there is the step's
+                // squared over eight times the major radius).
+                let n = steps(minor.abs().max(major.abs()), sweep, TOLERANCE);
                 Some(Piece::Points(
                     (0..=n)
                         .map(|i| at(start + sweep * i as f64 / n as f64))
@@ -280,7 +284,7 @@ pub fn piece_of_segment(geometry: &SegmentGeometry, frame: &SketchFrame) -> Resu
             minor_radius,
             rotation,
         } => {
-            let n = steps(*minor_radius, TAU, TOLERANCE);
+            let n = steps(minor_radius.max(*major_radius), TAU, TOLERANCE);
             Piece::Points(
                 (0..=n)
                     .map(|i| {
@@ -305,7 +309,7 @@ pub fn piece_of_segment(geometry: &SegmentGeometry, frame: &SketchFrame) -> Resu
             end_angle,
         } => {
             let sweep = ccw_sweep(*start_angle, *end_angle);
-            let n = steps(*minor_radius, sweep, TOLERANCE);
+            let n = steps(minor_radius.max(*major_radius), sweep, TOLERANCE);
             Piece::Points(
                 (0..=n)
                     .map(|i| {
@@ -521,6 +525,10 @@ pub struct Chain {
     /// All ends within [`JOIN`] of that height: the outline is level with
     /// the work plane.
     pub level: bool,
+    /// The work Z at each vertex of `contour`, in order (a sloped chain's
+    /// heights for a 2D Chamfer along it, mitcad#4157); none when two of
+    /// its segments meet in plan at heights more than [`JOIN`] apart.
+    pub heights: Vec<f64>,
 }
 
 /// Takes the segment that starts (or, reversed, ends) at `at`: the one
@@ -594,15 +602,35 @@ pub fn chains(segs: Vec<Seg>) -> Vec<Chain> {
             .iter()
             .map(|s| Vertex::new(s.a[0], s.a[1], s.bulge))
             .collect();
+        let mut heights: Vec<f64> = chain.iter().map(|s| s.a[2]).collect();
         if !closed && let Some(last) = chain.back() {
             vertices.push(Vertex::line(last.b[0], last.b[1]));
+            heights.push(last.b[2]);
+        }
+        // Segments that meet in plan at different heights: no heights.
+        let steps = chain
+            .iter()
+            .zip(
+                chain
+                    .iter()
+                    .skip(1)
+                    .chain(closed.then(|| chain.front()).flatten()),
+            )
+            .any(|(s, next)| (s.b[2] - next.a[2]).abs() > JOIN);
+        if steps {
+            heights.clear();
         }
         let contour = if closed {
             Contour::closed(vertices)
         } else {
             Contour::open(vertices)
         };
-        out.push(Chain { contour, z, level });
+        out.push(Chain {
+            contour,
+            z,
+            level,
+            heights,
+        });
     }
     out
 }
@@ -923,5 +951,43 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_long_ellipse_s_lines_stay_within_the_tolerance_at_its_tight_ends() {
+        // 290 by 80: the ends turn on a radius of 80² / 290 = 22 mm. Lines
+        // by the minor radius strayed 0.018 mm there (bug 8).
+        let (major, minor) = (290.0, 80.0);
+        let curve = Curve3::Conic {
+            center: [0.0, 0.0, -17.0],
+            normal: [0.0, 0.0, 1.0],
+            x_axis: [1.0, 0.0, 0.0],
+            major,
+            minor,
+            start: 0.0,
+            end: TAU,
+            closed: true,
+        };
+        let Some(Piece::Points(points)) = piece_of_curve(&curve) else {
+            panic!("an ellipse is points");
+        };
+        let n = points.len() - 1;
+        let mut worst: f64 = 0.0;
+        for i in 0..n {
+            let (a, b) = (points[i], points[i + 1]);
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            let len = dx.hypot(dy);
+            for k in 1..16 {
+                let t = TAU * (i as f64 + k as f64 / 16.0) / n as f64;
+                let q = [major * t.cos(), minor * t.sin()];
+                let off = (dx * (q[1] - a[1]) - dy * (q[0] - a[0])).abs() / len;
+                worst = worst.max(off);
+            }
+        }
+        assert!(
+            worst <= TOLERANCE + 1e-9,
+            "lines {worst} mm off the ellipse"
+        );
+        assert!(worst > 0.5 * TOLERANCE, "{worst}: no finer than it needs");
     }
 }

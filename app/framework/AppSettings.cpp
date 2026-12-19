@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: MIT
 #include "AppSettings.hpp"
+#include "OutsideProgram.hpp"
 
 #include <algorithm>
 #include <optional>
 
 #include <QByteArray>
 #include <QDir>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonValue>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QtGlobal>
@@ -20,12 +25,36 @@ const QString kAutosaveMinutes = QStringLiteral("autosave/minutes");
 const QString kImportTolerance = QStringLiteral("import/geometricTolerance");
 const QString kNewDesignUnits = QStringLiteral("units/newDesigns");
 const QString kTemperatureUnit = QStringLiteral("units/temperature");
+// Followed by a unit's symbol (mitcad#3618).
+const QString kSketchLengthDecimals = QStringLiteral("units/sketchLengthDecimals/");
+const QString kTrimLengthZeros = QStringLiteral("sketch/trimLengthZeros");
+const QString kAngleDecimals = QStringLiteral("sketch/angleDecimals");
+const QString kTrimAngleZeros = QStringLiteral("sketch/trimAngleZeros");
+
+// Whether `name` is one of the own design presets saved (mitcad#4973,
+// files/NewDesignPreset.hpp: designPolicy/ownPresets, a JSON list of
+// {name, policy}).
+bool isOwnDesignPreset(const QSettings& settings, const QString& name) {
+  if (name.trimmed().isEmpty()) {
+    return false;
+  }
+  const QJsonArray list =
+      QJsonDocument::fromJson(settings.value(QStringLiteral("designPolicy/ownPresets")).toString().toUtf8()).array();
+  return std::any_of(list.begin(), list.end(), [&name](const QJsonValue& value) {
+    return value.toObject().value(QStringLiteral("name")).toString().compare(name, Qt::CaseInsensitive) == 0;
+  });
+}
 
 } // namespace
 
 QStringList GeneralSettings::newDesignUnitChoices() {
   return {QStringLiteral("mm"), QStringLiteral("cm"), QStringLiteral("m"), QStringLiteral("in"),
           QStringLiteral("ft")};
+}
+
+QStringList GeneralSettings::startActionIds() {
+  return {QStringLiteral("start_page"), QStringLiteral("new_design"), QStringLiteral("open_last_design"),
+          QStringLiteral("browse")};
 }
 
 GeneralSettings GeneralSettings::load() {
@@ -41,6 +70,15 @@ GeneralSettings GeneralSettings::load() {
   if (newDesignUnitChoices().contains(units)) {
     general.newDesignUnits = units;
   }
+  // Each unit's own places; a value that is no number of places (an
+  // edited settings file) is left out.
+  for (const QString& unit : newDesignUnitChoices()) {
+    bool number = false;
+    const int places = settings.value(kSketchLengthDecimals + unit).toInt(&number);
+    if (number && places >= 0 && places <= kMaxSketchDecimals) {
+      general.newDesignSketchLengthDecimals.insert(unit, places);
+    }
+  }
   const QString temperature = settings.value(kTemperatureUnit, general.temperatureUnit).toString();
   if (temperature == QStringLiteral("C") || temperature == QStringLiteral("F")) {
     general.temperatureUnit = temperature;
@@ -51,12 +89,30 @@ GeneralSettings GeneralSettings::load() {
     general.openDesignsIn = presentation;
   }
   general.quitOnLastClose = settings.value(QStringLiteral("documents/quitOnLastClose"), false).toBool();
+  general.lockDesigns = settings
+                            .value(QStringLiteral("documents/lockDesigns"),
+                                   qEnvironmentVariable("MITCAD_DESIGN_LOCKS").trimmed() != QLatin1String("0"))
+                            .toBool();
   // Another text (an edited settings file) is the question.
   const QString newDesignSave =
       settings.value(QStringLiteral("documents/newDesignSave"), general.newDesignSave).toString();
   if (newDesignSave == QStringLiteral("ask") || newDesignSave == QStringLiteral("computer") ||
       newDesignSave == QStringLiteral("project")) {
     general.newDesignSave = newDesignSave;
+  }
+  // Another text (an edited settings file) is the question too.
+  const QString newDesignPreset =
+      settings.value(QStringLiteral("documents/newDesignPreset"), general.newDesignPreset).toString();
+  // An own preset's name too (mitcad#4973).
+  if (newDesignPreset == QStringLiteral("ask") || newDesignPreset == QStringLiteral("hybrid") ||
+      newDesignPreset == QStringLiteral("assembly") || newDesignPreset == QStringLiteral("part") ||
+      isOwnDesignPreset(settings, newDesignPreset)) {
+    general.newDesignPreset = newDesignPreset;
+  }
+  // Another text (an edited settings file) is the Start page.
+  const QString startAction = settings.value(QStringLiteral("documents/startAction"), general.startAction).toString();
+  if (startActionIds().contains(startAction)) {
+    general.startAction = startAction;
   }
   return general;
 }
@@ -68,10 +124,56 @@ void GeneralSettings::save() const {
   settings.setValue(kImportTolerance, importTolerance);
   settings.setValue(kNewDesignUnits, newDesignUnits);
   settings.setValue(kTemperatureUnit, temperatureUnit);
+  for (const QString& unit : newDesignUnitChoices()) {
+    if (newDesignSketchLengthDecimals.contains(unit)) {
+      settings.setValue(kSketchLengthDecimals + unit, newDesignSketchLengthDecimals.value(unit));
+    } else {
+      settings.remove(kSketchLengthDecimals + unit);
+    }
+  }
   settings.setValue(QStringLiteral("documents/openInCurrentWindow"), openInCurrentWindow);
   settings.setValue(QStringLiteral("documents/openDesignsIn"), openDesignsIn);
   settings.setValue(QStringLiteral("documents/quitOnLastClose"), quitOnLastClose);
+  settings.setValue(QStringLiteral("documents/lockDesigns"), lockDesigns);
   settings.setValue(QStringLiteral("documents/newDesignSave"), newDesignSave);
+  settings.setValue(QStringLiteral("documents/newDesignPreset"), newDesignPreset);
+  settings.setValue(QStringLiteral("documents/startAction"), startAction);
+}
+
+SketchNumberSettings SketchNumberSettings::load() {
+  const QSettings settings;
+  SketchNumberSettings numbers;
+  numbers.lengthTrim = settings.value(kTrimLengthZeros, numbers.lengthTrim).toBool();
+  numbers.angleDecimals = std::clamp(settings.value(kAngleDecimals, numbers.angleDecimals).toInt(), 0,
+                                     GeneralSettings::kMaxSketchDecimals);
+  numbers.angleTrim = settings.value(kTrimAngleZeros, numbers.angleTrim).toBool();
+  return numbers;
+}
+
+void SketchNumberSettings::save() const {
+  QSettings settings;
+  settings.setValue(kTrimLengthZeros, lengthTrim);
+  settings.setValue(kAngleDecimals, angleDecimals);
+  settings.setValue(kTrimAngleZeros, angleTrim);
+}
+
+QJsonObject newDesignSketchDisplay() {
+  const GeneralSettings general = GeneralSettings::load();
+  const SketchNumberSettings numbers = SketchNumberSettings::load();
+  QJsonObject lengths;
+  for (const QString& unit : GeneralSettings::newDesignUnitChoices()) {
+    if (general.newDesignSketchLengthDecimals.contains(unit)) {
+      lengths.insert(unit, general.sketchLengthDecimals(unit));
+    }
+  }
+  return {{QStringLiteral("sketch_length_decimals"), lengths},
+          {QStringLiteral("sketch_length_trim"), numbers.lengthTrim},
+          {QStringLiteral("sketch_angle_decimals"), numbers.angleDecimals},
+          {QStringLiteral("sketch_angle_trim"), numbers.angleTrim}};
+}
+
+QString newDesignSketchDisplayText() {
+  return QString::fromUtf8(QJsonDocument(newDesignSketchDisplay()).toJson(QJsonDocument::Compact));
 }
 
 bool VersionSettings::complete() const {
@@ -126,12 +228,13 @@ void RemoteSettings::apply() const {
   // MITCAD_GIT as the environment had it before Mitcad set it.
   static const std::optional<QByteArray> original =
       qEnvironmentVariableIsSet("MITCAD_GIT") ? std::optional<QByteArray>(qgetenv("MITCAD_GIT")) : std::nullopt;
+  // Set as MitCad's own: an outside program gets the user's (mitcad#4099).
   if (!git.trimmed().isEmpty()) {
-    qputenv("MITCAD_GIT", QDir::toNativeSeparators(git.trimmed()).toUtf8());
+    setOwnVariable("MITCAD_GIT", QDir::toNativeSeparators(git.trimmed()).toUtf8());
   } else if (original) {
-    qputenv("MITCAD_GIT", *original);
+    setOwnVariable("MITCAD_GIT", *original);
   } else {
-    qunsetenv("MITCAD_GIT");
+    unsetOwnVariable("MITCAD_GIT");
   }
 }
 

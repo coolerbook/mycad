@@ -23,8 +23,8 @@
 #include <QPen>
 #include <QPoint>
 #include <QRectF>
+#include <QRect>
 #include <QSizeF>
-#include <QToolTip>
 #include <QtLogging>
 
 #include <AIS_InteractiveContext.hxx>
@@ -60,8 +60,10 @@
 
 #include "../OcctViewer.hpp"
 #include "../commands/PrintAnalysis.hpp"
+#include "../commands/SymmetryCheck.hpp"
 #include "../commands/ThicknessAnalysis.hpp"
 #include "../framework/LengthUnits.hpp"
+#include "ViewToolTip.hpp"
 
 namespace mitcad {
 namespace {
@@ -639,6 +641,10 @@ void OcctViewer::setPrintOverlay(const PrintOverlay& overlay) {
     m_thicknessPieces = overlay.shaded;
     m_thicknessWalls = overlay.thicknessValues;
   }
+  // A Symmetry Check's classes (mitcad#3867), for the hover's words
+  // (symmetryToolTip) and its colors on another background.
+  m_printSymmetry = overlay.symmetry;
+  m_symmetryClasses = overlay.symmetry ? overlay.draft : std::array<std::vector<float>, 3>{};
   if (!overlay.cloudPoints.empty()) {
     m_deviationPoints = new DeviationPoints(overlay.cloudPoints, overlay.cloudColors);
     m_context->Display(m_deviationPoints, 0, -1, false);
@@ -744,6 +750,11 @@ void PrintOverlayLabels::setOverlay(const PrintOverlay& overlay) {
   }
   m_thickLabel = overlay.thickestLabel;
   m_thickColor = overlay.thickColor;
+  // A Curvature Comb's markers (mitcad#3636).
+  m_markers.clear();
+  for (const PrintOverlay::Marker& marker : overlay.markers) {
+    m_markers.push_back({gp_Pnt(marker.point[0], marker.point[1], marker.point[2]), marker.label, marker.color});
+  }
   m_draftColors = overlay.draftColors;
   m_deviationColors = overlay.deviationColors;
   m_unmeasuredColor = overlay.unmeasuredColor;
@@ -794,9 +805,13 @@ void OcctViewer::recolorPrintOverlay() {
   const QColor thin = viewColor(ColorRole::PrintThin, m_backgroundDark);
   // A Minimum Distance's line in its own role (mitcad#2519).
   const QColor gap = viewColor(m_printGapRole, m_backgroundDark);
-  const std::array<QColor, 3> draft = {viewColor(ColorRole::DraftPositive, m_backgroundDark),
-                                       viewColor(ColorRole::DraftUnder, m_backgroundDark),
-                                       viewColor(ColorRole::DraftNegative, m_backgroundDark)};
+  // The three classes are Draft Analysis' (and Accessibility Analysis'),
+  // or a Symmetry Check's in its own roles (mitcad#3867).
+  const std::array<QColor, 3> draft =
+      m_printSymmetry ? symmetryColors(m_backgroundDark)
+                      : std::array<QColor, 3>{viewColor(ColorRole::DraftPositive, m_backgroundDark),
+                                              viewColor(ColorRole::DraftUnder, m_backgroundDark),
+                                              viewColor(ColorRole::DraftNegative, m_backgroundDark)};
   if (auto* triangles = dynamic_cast<PrintTriangles*>(m_printTriangles.get())) {
     triangles->setColors(overhang, thin, draft);
     m_context->Redisplay(m_printTriangles, false);
@@ -853,6 +868,19 @@ void PrintOverlayLabels::paintCards() {
                 palette, m_ratio);
   }
   showCard(m_context, m_thickMarker, thickShown, Graphic3d_ZLayerId_Topmost);
+  // A Curvature Comb's markers (mitcad#3636) likewise, each in its color.
+  while (m_markerCards.size() < m_markers.size()) {
+    m_markerCards.push_back(new PrintCard());
+  }
+  for (std::size_t i = 0; i < m_markerCards.size(); ++i) {
+    const bool shown = m_shown && i < m_markers.size();
+    if (shown) {
+      const Marker& comb = m_markers[i];
+      paintMarker(*static_cast<PrintCard*>(m_markerCards[i].get()), comb.point, comb.label, comb.color, font, palette,
+                  m_ratio);
+    }
+    showCard(m_context, m_markerCards[i], shown, Graphic3d_ZLayerId_Topmost);
+  }
 
   // The legend in the lower left corner, clear of the cards over the view
   // (placeLegend).
@@ -940,7 +968,12 @@ bool OcctViewer::deviationToolTip(const QPoint& at, const QPoint& global) {
   const QString tip = tr("Distance %1 (%2)").arg(distance, side);
   // For UI tests: what the hover says.
   qDebug().noquote() << QStringLiteral("Deviation hover: %1").arg(tip);
-  QToolTip::showText(global, tip, this);
+  // Closed once the pointer leaves the point's reach, never in the way of
+  // a click (mitcad#4105).
+  const float* v = m_deviationPlaces.data() + *found * 3;
+  const QPointF point = toWidgetF(gp_Pnt(v[0], v[1], v[2]));
+  showViewToolTip(global, tip, this,
+                  QRectF(point.x() - kReach, point.y() - kReach, 2.0 * kReach, 2.0 * kReach).toAlignedRect());
   return true;
 }
 
@@ -965,7 +998,34 @@ bool OcctViewer::thicknessToolTip(const QPoint& at, const QPoint& global) {
                                              QStringLiteral("%1 mm").arg(QString::number(*wall, 'f', 3))));
   // For UI tests: what the hover says.
   qDebug().noquote() << QStringLiteral("Thickness hover: %1").arg(tip);
-  QToolTip::showText(global, tip, this);
+  // The pointer's own place: a move closes it, the next rest asks for the
+  // face then under it; never in the way of a click (mitcad#4105).
+  showViewToolTip(global, tip, this, QRect());
+  return true;
+}
+
+bool OcctViewer::symmetryToolTip(const QPoint& at, const QPoint& global) {
+  // The colored face under the pointer, the nearest along its ray: its
+  // class in words (mitcad#3867).
+  if (!m_printSymmetry ||
+      (m_symmetryClasses[0].empty() && m_symmetryClasses[1].empty() && m_symmetryClasses[2].empty())) {
+    return false;
+  }
+  const std::optional<std::pair<gp_Pnt, gp_Dir>> ray = pointerRay(QPointF(at));
+  if (!ray) {
+    return false;
+  }
+  const std::array<double, 3> origin{ray->first.X(), ray->first.Y(), ray->first.Z()};
+  const std::array<double, 3> direction{ray->second.X(), ray->second.Y(), ray->second.Z()};
+  const std::optional<int> found = symmetryClassAt(m_symmetryClasses, origin, direction);
+  if (!found) {
+    return false;
+  }
+  const QString tip = symmetryHoverText(*found);
+  // For UI tests: what the hover says.
+  qDebug().noquote() << QStringLiteral("Symmetry hover: %1").arg(tip);
+  // The pointer's own place, as the thickness hover's (mitcad#4105).
+  showViewToolTip(global, tip, this, QRect());
   return true;
 }
 

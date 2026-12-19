@@ -211,6 +211,15 @@ record! {
         "sketches" => sketches: Vec<String>,
         "occurrence_count" => occurrence_count: i64,
         "feature_count" => feature_count: i64,
+        /// The light bulb of the component's Sketches folder
+        /// (mitcad#2966): off, it hides all the component's sketches
+        /// whatever their own light bulbs say. Absent where it is not
+        /// known (shown).
+        "isSketchFolderLightBulbOn" => is_sketch_folder_light_bulb_on: bool,
+        /// The same of its Bodies folder (its bodies) and of its
+        /// Construction folder (its construction planes, axes and points).
+        "isBodiesFolderLightBulbOn" => is_bodies_folder_light_bulb_on: bool,
+        "isConstructionFolderLightBulbOn" => is_construction_folder_light_bulb_on: bool,
         "_f3d" => f3d: ComponentF3d,
     }
 }
@@ -275,6 +284,12 @@ record! {
         /// these with the inner levels' placements taken off, which only
         /// the other document's file gives.
         "inside_placements" => inside_placements: Vec<InsidePlacements>,
+        /// Of an occurrence of a component of another document: the paths
+        /// through it to occurrences inside that component whose light
+        /// bulbs this design turns off (mitcad#2966), each the levels
+        /// inside from the outermost down as object ids in their
+        /// documents' files ([`InsidePlacements::inner`]).
+        "hidden_inside" => hidden_inside: Vec<Vec<u64>>,
     }
 }
 
@@ -479,6 +494,10 @@ record! {
         /// timeline's items, and stands for the sketch item the file does
         /// not have (`object_id` is the sketch's own object).
         "sketch_for" => sketch_for: i64,
+        /// The item's history operations as the names of faces and bodies
+        /// number them (`ops` of a recipe's entity), from its component's
+        /// operation table (mitcad#3998).
+        "ops" => ops: Vec<i64>,
     }
 }
 
@@ -803,6 +822,13 @@ record! {
     pub struct ConstraintF3d {
         /// Type bit mask (timeline format study, 10.3).
         "mask" => mask: u64,
+        /// The three bytes of a tangency relation (class `24DB790E`,
+        /// mitcad#4377), each 0 or 1, for its curves in `refs` order: the
+        /// first curve's end at the contact (1 its stored start, 0 its
+        /// end), the second curve's, and whether the two curves' own
+        /// directions point the same way there (1) or opposite ways (0).
+        /// Absent for a tangency kept in the shared relation class.
+        "tangency" => tangency: Vec<u8>,
     }
 }
 
@@ -838,6 +864,30 @@ record! {
         /// axis, not the radius (flag 4 or 8 of the last eight flag bytes,
         /// where the reference models' radius dimensions have 1 or 2).
         "axisLength" => axis_length: bool,
+        /// An angular dimension's stored measurement (mitcad#4377).
+        "angular" => angular: AngularMeasurement,
+    }
+}
+
+record! {
+    /// The measurement an angular dimension stores (mitcad#4377): the
+    /// angle, the sector it is shown in and the points it was measured on,
+    /// sketch space (cm, radians).
+    pub struct AngularMeasurement {
+        "angle" => angle: f64,
+        /// The sector, 0 to 3. With `points` `P0` to `P3`, the angle is
+        /// the one between `P0 - P1` and `P2 - P3` for 0 and 2 and its
+        /// supplement for 1 and 3; the sectors follow each other round the
+        /// corner: 0 between `P0 - P1` and `P2 - P3`, 1 with `P0 - P1`
+        /// reversed, 2 with both, 3 with `P2 - P3` reversed.
+        "quadrant" => quadrant: u32,
+        /// The second quadrant word, as stored (its meaning is open).
+        "quadrantWord" => quadrant_word: u32,
+        /// Two points of the first measured line, then two of the second.
+        "points" => points: Vec<Vec3>,
+        /// A point of the dimension's arc, in the sector it shows.
+        "arcPoint" => arc_point: Vec3,
+        "arcRadius" => arc_radius: f64,
     }
 }
 
@@ -1191,6 +1241,43 @@ record! {
         /// names (mitcad#1802): through it the import finds the stored body
         /// where neither the producer nor the names find it.
         "body_entity" => body_entity: u64,
+        /// A body the history state before the item does not hold that a
+        /// `.smb` blob of the document keeps under every name of the recipe
+        /// (mitcad#4069: a combine's tool whose making items the design no
+        /// longer has; the file keeps the tool the combine cut with): the
+        /// blob and the body's ASM record (`BREP.<guid>.smb#<record>`), as
+        /// the import names its stored bodies. A face no history state
+        /// holds (mitcad#4225: a selection older than the edits that took
+        /// the face away, which the file goes on using from its cache): the
+        /// `.smb` body that is that one face under its names, the same way.
+        "stored_copy" => stored_copy: String,
+        /// A face, edge or vertex of another document without history whose
+        /// names fit entities of several of its stored bodies (each body
+        /// numbers its entities from its own start), where the reference
+        /// says which occurrence it is in (`context`): the geometry each of
+        /// those bodies gives it (cm, in its own coordinates; mitcad#4212).
+        /// The import takes the one that lies on the bodies of that
+        /// occurrence's component. A relationship side's face whose names
+        /// fit several faces of its component's history equally
+        /// (mitcad#5238): the geometry of each of those faces (cm, in that
+        /// component's coordinates, `component`); the import takes the one
+        /// face of them that lies on the side's bodies and gives the row's
+        /// frame.
+        "candidates" => candidates: Vec<Fingerprint>,
+        /// A fillet's or chamfer's edge input whose recipe program does not
+        /// decode as the standard structured tail (mitcad#4386): the
+        /// program's words, which the fallback proofs of its topology read
+        /// (`mitcad_f3d_names::recipe_proofs`).
+        "program" => program: Vec<i64>,
+        /// A fillet's or chamfer's member whose recipe does not decode
+        /// (mitcad#4386): its lineage key, the asset and the context GUID
+        /// of its reference (lower case), which binds the item's history.
+        "lineage" => lineage: Vec<String>,
+        /// A fillet's or chamfer's member whose recipe does not decode, kept
+        /// in its set so that the set keeps its other members (mitcad#4386):
+        /// the decoder proves its edge or leaves the set without edges, as
+        /// before.
+        "undecoded" => undecoded: bool,
     }
 }
 
@@ -1218,6 +1305,9 @@ record! {
         /// A start definition's plane (`ProfilePlaneStartDefinition`): the
         /// profile's plane.
         "profilePlane" => profile_plane: Geometry,
+        /// A hole's extent up to an object (`OneSideToExtentDefinition`,
+        /// mitcad#3960): the plane, face, point or body it goes up to.
+        "toEntity" => to_entity: Reference,
     }
 }
 

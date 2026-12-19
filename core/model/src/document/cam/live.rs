@@ -76,7 +76,9 @@ impl<K: Kernel> Document<K> {
             stock_min: [-r, -r, tf.stock_back],
             stock_max: [r, r, tf.part.stock_face],
             bodies_top: tf.part.face_z(),
+            model_box: None,
             safe_z: tf.part.stock_face + safe,
+            nest: None,
         })
     }
 
@@ -165,6 +167,7 @@ impl<K: Kernel> Document<K> {
         op.depths.bottom = self.live_radius(&op.depths.bottom)?;
         op.heights.clearance = self.live_radius(&op.heights.clearance)?;
         op.heights.retract = self.live_radius(&op.heights.retract)?;
+        op.heights.feed = self.live_radius(&op.heights.feed)?;
         Ok(op)
     }
 
@@ -481,7 +484,9 @@ impl<K: Kernel> Document<K> {
             stock_min: lo,
             stock_max: hi,
             bodies_top: hi[2],
+            model_box: None,
             safe_z: hi[2] + safe,
+            nest: None,
         })
     }
 
@@ -750,7 +755,9 @@ impl<K: Kernel> Document<K> {
                     stock_min: [lo, tf.stock_back, floor.min(stock)],
                     stock_max: [hi.max(lo + 1e-3), tf.part.stock_face, stock],
                     bodies_top: stock,
+                    model_box: None,
                     safe_z: stock + safe,
+                    nest: None,
                 };
                 let milled =
                     self.cam_compute_with(setup, &sf, machine, &op, Some(outlines), &[])?;
@@ -765,11 +772,15 @@ impl<K: Kernel> Document<K> {
     }
 
     /// A live tool's toolpath for the view: its moves in the lathe setup's
-    /// work coordinates, arcs and the unrolled moves as short lines.
-    pub(super) fn live_view_path(live: &LiveOp) -> Toolpath {
+    /// work coordinates, arcs and the unrolled moves as short lines; with
+    /// each view move's source move, its index in `live.path.moves` (the
+    /// short lines of an arc or of an unrolled move all that move's:
+    /// Simulate's Next Move and move count, mitcad#3629).
+    pub(super) fn live_view_moves(live: &LiveOp) -> (Toolpath, Vec<usize>) {
         let mut moves = Vec::new();
+        let mut source = Vec::new();
         let mut at: Option<P3> = None;
-        for m in &live.path.moves {
+        for (index, m) in live.path.moves.iter().enumerate() {
             let pts = match at {
                 Some(from) => {
                     let mut pts = crate::cam::engine::toolpath::move_points(from, m, 0.005);
@@ -796,13 +807,18 @@ impl<K: Kernel> Document<K> {
                     Move::Rapid { .. } => Move::Rapid { to },
                     Move::Line { feed, .. } | Move::Arc { feed, .. } => Move::Line { to, feed },
                 });
+                source.push(index);
             }
             at = Some(m.to());
         }
-        Toolpath {
-            moves,
-            cycles: Vec::new(),
-        }
+        (
+            Toolpath {
+                dwells: Vec::new(),
+                moves,
+                cycles: Vec::new(),
+            },
+            source,
+        )
     }
 
     /// The live tools' cuts of a lathe setup's program for `cam_simulate`

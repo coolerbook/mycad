@@ -13,13 +13,14 @@ class QHBoxLayout;
 class QLabel;
 class QListWidget;
 class QPropertyAnimation;
-class QStackedWidget;
+class QStackedLayout;
 class QTimer;
 class QVBoxLayout;
 
 namespace mitcad {
 
 class PaneButton;
+class PreferencesPageScroll;
 
 // The macOS Settings window: a row of buttons with an icon and a name at the
 // top, one for each pane, and below it the chosen pane. The window is as
@@ -57,6 +58,10 @@ public:
   // note's text is empty while it is not shown.
   void noteSaved();
   static QString savedNoteText();
+  // The most height the window opens at (mitcad#4770): the panes added in
+  // a PreferencesPageScroll each scroll up and down beyond what that leaves
+  // them. Applied once the window is shown, in its final fonts.
+  void setMostHeight(int height) { m_mostHeight = height; }
 
 protected:
   void closeEvent(QCloseEvent* event) override;
@@ -64,12 +69,14 @@ protected:
 
 private:
   void fadeSavedNote();
+  // The panes' scroll areas limited to what setMostHeight leaves them.
+  void fitPanes();
 
   QWidget* m_header = nullptr;
   QListWidget* m_list = nullptr;
   QVBoxLayout* m_listColumn = nullptr;
   QWidget* m_search = nullptr;
-  QStackedWidget* m_pages = nullptr;
+  QStackedLayout* m_pages = nullptr;
   QLabel* m_savedNote = nullptr;
   QHBoxLayout* m_footer = nullptr;
   QGraphicsOpacityEffect* m_savedOpacity = nullptr;
@@ -77,6 +84,9 @@ private:
   QTimer* m_savedHold = nullptr;
   std::vector<PaneButton*> m_buttons;
   std::function<void()> m_closed;
+  int m_mostHeight = 0;
+  // Each pane's scroll area (PreferencesPageScroll), or nullptr, by index.
+  std::vector<PreferencesPageScroll*> m_paneScrolls;
 };
 
 } // namespace mitcad

@@ -39,6 +39,13 @@ whose fillet the other program built on it, its result stored in the file.
   the saved design: the radius is then read from the design's parameter
   in mm.)
 
+The `.f3d` import runs with its trace on (f3d-import.trace in the work
+folder); where the fillet falls back for another reason, the failure shows
+the replay's reason first (whether a definition gave way at its share or
+was cut short, how long each took, when the item fell back: the item's time
+or a definition's own error, mitcad#4880), then the trace's lines of the
+fillet (its definitions, what each built or why it failed).
+
 Skipped when the folder or a file is not there.
 
   python3 wavy-fillet-reported-test.py --cli <mitcad-cli> --work <folder>
@@ -101,11 +108,49 @@ def fail(message):
     sys.exit(f"FAIL: wavy fillet reported: {message}")
 
 
-def cli_run(cli, args, what):
-    done = subprocess.run([cli] + args, capture_output=True, text=True)
+def cli_run(cli, args, what, env=None):
+    done = subprocess.run([cli] + args, capture_output=True, text=True, env=env)
     if done.returncode != 0:
         fail(f"{what}: mitcad-cli {args[0]} failed ({done.returncode}):\n{done.stdout}{done.stderr}")
     return done
+
+
+def trace_of(trace, name, most=80):
+    """The import trace's lines about item `name` (its definitions, what each
+    built or why it failed), for a failure's message: a fallback is not an
+    error of the CLI, so its trace is shown nowhere else."""
+    if not os.path.exists(trace):
+        return ""
+    with open(trace, encoding="utf-8", errors="replace") as f:
+        lines = [line.rstrip()[:400] for line in f if f"{name}:" in line or ("item " in line and name in line)]
+    if len(lines) > most:
+        lines = lines[: most // 2] + [f"... ({len(lines) - most} more lines)"] + lines[-most // 2 :]
+    return f"\n  the import's trace of {name} ({trace}):\n    " + "\n    ".join(lines) if lines else ""
+
+
+# The trace's words for how an item's definitions ended in time
+# (core/import-replay): one gave way at its share, was cut short at the end
+# of a time, did not stop, or the item fell back after how long.
+REASON_WORDS = ("gives way", "cut short", "time was over", "did not stop", ": fallback in ",
+                "evaluated ahead in ")
+
+
+def replay_reason(trace, name):
+    """The replay's reason for item `name` in the trace (mitcad#4880): the
+    lines that say whether a definition gave way at its share or was cut
+    short, how long each took and when the item fell back, before the item's
+    note (the last error of a definition), so that a failure says whether
+    the item's time decided it (definitions longer than their share beside a
+    load) or a definition's own error."""
+    if not os.path.exists(trace):
+        return ""
+    with open(trace, encoding="utf-8", errors="replace") as f:
+        lines = [line.rstrip()[:240] for line in f
+                 if f"{name}:" in line and any(word in line for word in REASON_WORDS)]
+    timed = any("gives way" in line or "cut short" in line or "time was over" in line for line in lines)
+    head = ("a definition gave way at its share or was cut short (the item's time)" if timed
+            else "no definition was cut short (a definition's own error)")
+    return f"\n  the replay's reason: {head}:\n    " + "\n    ".join(lines[-12:]) if lines else ""
 
 
 def step_model(cli, work, step):
@@ -162,7 +207,12 @@ def radius_of(design_path):
 def other_program(cli, work, f3d):
     report = os.path.join(work, "f3d-report.json")
     saved = os.path.join(work, "f3d.mitcad")
-    cli_run(cli, ["import-f3d", f3d, "--report", report, "--save", saved], "the .f3d import")
+    # With the import's trace (its standard error), kept beside the report.
+    trace = os.path.join(work, "f3d-import.trace")
+    done = cli_run(cli, ["import-f3d", f3d, "--report", report, "--save", saved], "the .f3d import",
+                   env=dict(os.environ, MITCAD_IMPORT_TRACE="1"))
+    with open(trace, "w", encoding="utf-8") as f:
+        f.write(done.stderr)
     with open(report, encoding="utf-8") as f:
         designs = json.load(f).get("designs", [])
     if not designs:
@@ -174,6 +224,14 @@ def other_program(cli, work, f3d):
     fillets = [i for i in design.get("items", []) if i.get("type") == "FilletFeature"]
     if not fillets:
         fail("the .f3d design has no fillet item")
+    # How long each fillet took on the import's clock, which leaves the
+    # machine's load out (its item has 60 s of it): every run, the bundle
+    # checks' included, leaves it in the log (mitcad#4965).
+    for item in fillets:
+        seconds = item.get("seconds")
+        if isinstance(seconds, (int, float)):
+            print(f"time the .f3d's {item.get('name')}: {item.get('outcome')} in {seconds:.2f} s "
+                  f"on the import's clock")
     for item in fillets:
         if item.get("outcome") == "parametric":
             continue
@@ -181,7 +239,8 @@ def other_program(cli, work, f3d):
         note = item.get("note_message") or item.get("note") or ""
         deviation = item.get("deviation") or {}
         if item.get("outcome") != "fallback" or not note.startswith(NOT_IN_HISTORY) or not deviation:
-            fail(f"the .f3d's {name} (radius {radius}) came in as {item.get('outcome')}: {note}")
+            fail(f"the .f3d's {name} (radius {radius}) came in as {item.get('outcome')}: {note}"
+                 + replay_reason(trace, name) + trace_of(trace, name))
         # Built, not within the import's tolerance of the file's: held to
         # the difference named.
         stored = deviation.get("stored_body_volume") or 0.0

@@ -456,6 +456,72 @@ fn a_tapped_hole_gives_its_thread_and_a_round_face_its_diameter() {
 }
 
 #[test]
+fn a_tapped_hole_of_a_fine_pitch_of_optics_gives_its_designation() {
+    // mitcad#3869: the callout writes the thread table's designation with
+    // its fine pitch, M50x0.75 and M42x1, as it does every other size.
+    for (designation, class) in [("M50x0.75", "6H"), ("M42x1", "5H"), ("M30x1", "6H")] {
+        let (mut doc, _) = holed_drawing(json!({"extent": {"type": "distance", "depth": 12},
+            "thread": {"designation": designation, "class": class}}));
+        let id = add_callout(&mut doc);
+        let callout = annotation(&doc, id);
+        let line = format!("{designation} - {class} ↧ 12");
+        assert_eq!(callout["lines"], json!([line]), "{callout}");
+        assert_eq!(callout["label"], line, "{callout}");
+    }
+}
+
+#[test]
+fn a_tapped_m36x1_hole_gives_its_designation() {
+    // mitcad#3908: the callout writes M36x1 with its fine pitch, as it
+    // does every other size of the thread table.
+    for class in ["6H", "5H"] {
+        let (mut doc, _) = holed_drawing(json!({"extent": {"type": "distance", "depth": 12},
+            "thread": {"designation": "M36x1", "class": class}}));
+        let id = add_callout(&mut doc);
+        let callout = annotation(&doc, id);
+        let line = format!("M36x1 - {class} ↧ 12");
+        assert_eq!(callout["lines"], json!([line]), "{callout}");
+        assert_eq!(callout["label"], line, "{callout}");
+    }
+}
+
+#[test]
+fn a_tapped_custom_hole_gives_its_designation_and_class() {
+    // mitcad#4503: a custom thread's designation, then its class, LH and
+    // starts in the table's format; without a designation its numerical
+    // one, without either as before.
+    for (thread, line) in [
+        (
+            json!({"standard": "custom", "class": "6H", "right_handed": false,
+                   "custom": {"major": 10, "pitch": 0.5, "designation": "M10x0.5"}}),
+            "M10x0.5 - 6H LH ↧ 12",
+        ),
+        (
+            json!({"standard": "custom", "class": "6H",
+                   "custom": {"major": 10, "pitch": 0.5}}),
+            "10x0.5 - 6H ↧ 12",
+        ),
+        (
+            json!({"standard": "custom", "custom": {"major": 10, "pitch": 0.5}}),
+            "10x0.5 ↧ 12",
+        ),
+        (
+            json!({"standard": "custom", "class": "7H",
+                   "custom": {"major": 12, "pitch": 3, "basis": "trapezoidal",
+                              "designation": "Tr12x3"}}),
+            "Tr12x3 - 7H ↧ 12",
+        ),
+    ] {
+        let (mut doc, _) = holed_drawing(json!({"extent": {"type": "distance", "depth": 12},
+            "thread": thread}));
+        let id = add_callout(&mut doc);
+        let callout = annotation(&doc, id);
+        assert_eq!(callout["lines"], json!([line]), "{callout}");
+        assert_eq!(callout["label"], line, "{callout}");
+    }
+}
+
+#[test]
 fn a_hole_callout_without_a_hole_or_circle_is_refused_in_words() {
     let (mut doc, straight) = counterbored();
     let error = refused(

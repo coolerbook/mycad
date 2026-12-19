@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-//! The `export_drawing` command (mitcad#471, commands.md): a drawing on
+//! The `export_drawing` command (mitcad#471, reference/drawing-views.md): a drawing on
 //! sheets written as PDF, SVG, DXF or DWG. With `drawing` it writes a drawing
 //! kept in the design (mitcad#707); without, it lays out a temporary one
 //! from its options as File › Export Drawing's dialog gives them (the
@@ -58,6 +58,10 @@ pub(super) struct ExportDrawingCommand {
     /// drawing keeps its own. Each sheet's unit (or the design's) when
     /// left out.
     file_units: Option<String>,
+    /// `include_view_warnings` (Include View Warnings, mitcad#3649): a
+    /// review copy, each out-of-date view marked beside it; off, the
+    /// files never carry the marks.
+    include_view_warnings: bool,
     options: DrawingOptions,
 }
 
@@ -97,6 +101,15 @@ impl<'de> Deserialize<'de> for ExportDrawingCommand {
                 None
             }
         };
+        let include_view_warnings = match map.remove("include_view_warnings") {
+            None | Some(Value::Null) => false,
+            Some(Value::Bool(on)) => on,
+            Some(_) => {
+                return Err(D::Error::custom(
+                    "\"include_view_warnings\" must be true or false",
+                ));
+            }
+        };
         let file_units = match map.get("units") {
             None | Some(Value::Null) => None,
             Some(Value::String(units)) => Some(units.clone()),
@@ -132,6 +145,7 @@ impl<'de> Deserialize<'de> for ExportDrawingCommand {
             sheet,
             title,
             file_units,
+            include_view_warnings,
             options,
         })
     }
@@ -168,20 +182,44 @@ impl Format {
 
 /// A thread of the `threads` query, for its hole.
 pub(super) struct ThreadOf {
-    body: BodyUid,
-    face: String,
-    designation: String,
-    internal: bool,
-    modeled: bool,
-    major: f64,
-    minor: f64,
+    pub(super) body: BodyUid,
+    /// Its threaded face's name; a dimension picks the thread by it
+    /// (mitcad#4573).
+    pub(super) face: String,
+    pub(super) designation: String,
+    pub(super) internal: bool,
+    pub(super) modeled: bool,
+    pub(super) major: f64,
+    pub(super) minor: f64,
     /// A tapering taper pipe thread's taper on the diameter (mitcad#733).
-    taper: f64,
-    start: Vec3,
-    end: Vec3,
+    pub(super) taper: f64,
+    /// A tapering thread's major and minor diameters where it starts
+    /// (mitcad#4653): what the drawing's lines start from.
+    pub(super) start_diameters: Option<(f64, f64)>,
+    /// A tapering thread's gauge plane (mitcad#4653): how far from where it
+    /// starts, and its major diameter there, which a dimension of its
+    /// lines measures.
+    pub(super) gauge: Option<(f64, f64)>,
+    /// Its axis from where it starts to where it ends, in its body's
+    /// component's coordinates.
+    pub(super) start: Vec3,
+    pub(super) end: Vec3,
     /// A tapped hole's thread along part of its wall: its depth from the
     /// hole's start (mitcad#3310).
     depth: Option<f64>,
+}
+
+impl ThreadOf {
+    /// The major and minor diameters the drawing's lines start from: a
+    /// tapering thread's where it starts (mitcad#4653), else the size's.
+    pub(super) fn drawn_diameters(&self) -> (f64, f64) {
+        match self.start_diameters {
+            Some((major, minor)) if self.taper > 0.0 && major > minor && minor > 0.0 => {
+                (major, minor)
+            }
+            _ => (self.major, self.minor),
+        }
+    }
 }
 
 fn vec3(value: &Value) -> Option<Vec3> {
@@ -214,6 +252,14 @@ pub(super) fn threads_of(threads: &Value) -> Vec<ThreadOf> {
                     .and_then(Value::as_f64)
                     .unwrap_or(0.0),
                 taper: t.get("taper").and_then(Value::as_f64).unwrap_or(0.0),
+                start_diameters: t
+                    .get("start_major_diameter")
+                    .and_then(Value::as_f64)
+                    .zip(t.get("start_minor_diameter").and_then(Value::as_f64)),
+                gauge: t
+                    .get("gauge_length")
+                    .and_then(Value::as_f64)
+                    .zip(t.get("gauge_major_diameter").and_then(Value::as_f64)),
                 start: t.get("start").and_then(vec3)?,
                 end: t.get("end").and_then(vec3)?,
                 depth: t.get("depth").and_then(Value::as_f64),
@@ -238,26 +284,62 @@ pub(super) fn drawing_threads<K: Kernel>(doc: &Document<K>) -> Vec<ThreadOf> {
 /// The threads of the bodies a view shows, placed in the drawing's
 /// coordinates, to draw by ISO 6410 (`convention::with_threads`), each
 /// with its body's index among those projected (the edges' `source`: the
-/// view's bodies are projected in this order).
-pub(super) fn placed_threads(threads: &[ThreadOf], shown: &[Shown]) -> Vec<ThreadInput> {
+/// view's bodies are projected in this order), and the thread of the
+/// `threads` query it is (for its designation, mitcad#4628).
+pub(super) fn placed_threads<'t>(
+    threads: &'t [ThreadOf],
+    shown: &[Shown],
+) -> Vec<(ThreadInput, &'t ThreadOf)> {
     let mut out = Vec::new();
     for (index, s) in shown.iter().enumerate() {
         for t in threads.iter().filter(|t| t.body == s.body) {
             if !(t.major > t.minor && t.minor > 0.0) {
                 continue;
             }
-            out.push(ThreadInput {
-                start: s.transform.apply_point(t.start),
-                end: s.transform.apply_point(t.end),
-                major: t.major,
-                minor: t.minor,
-                internal: t.internal,
-                taper: t.taper,
-                source: Some(index),
-            });
+            // A tapering thread's lines start from its diameters where it
+            // starts (mitcad#4653).
+            let (major, minor) = t.drawn_diameters();
+            out.push((
+                ThreadInput {
+                    start: s.transform.apply_point(t.start),
+                    end: s.transform.apply_point(t.end),
+                    major,
+                    minor,
+                    internal: t.internal,
+                    taper: t.taper,
+                    source: Some(index),
+                },
+                t,
+            ));
         }
     }
     out
+}
+
+/// A view's warning for a cosmetic thread it does not draw because the
+/// face it is on does not fit it (mitcad#4628, `convention::ThreadMiss`):
+/// the thread's designation, the face's diameter as the view draws it and
+/// the one it would have to fit (an internal thread's minor diameter, an
+/// external one's major), in the sheet's units, written as its dimensions
+/// write them (more decimals where those would read the same).
+pub(super) fn thread_not_drawn(t: &ThreadOf, measured: f64, expected: f64, units: Units) -> String {
+    let (mut found, mut wanted) = (units.length(measured), units.length(expected));
+    if found == wanted {
+        let decimals = if units.mm < 5.0 { 3 } else { 4 };
+        found = units.number(measured / units.mm, decimals);
+        wanted = units.number(expected / units.mm, decimals);
+    }
+    if t.internal {
+        format!(
+            "thread {} not drawn: the hole's Ø{found} does not match the thread's minor diameter Ø{wanted}",
+            t.designation
+        )
+    } else {
+        format!(
+            "thread {} not drawn: the shaft's Ø{found} does not match the thread's major diameter Ø{wanted}",
+            t.designation
+        )
+    }
 }
 
 /// Whether a hole lies on a thread's axis (both in the design's
@@ -468,6 +550,7 @@ impl<K: Kernel> DrawingOps<K> for Document<K> {
             tangent_edges: options.tangent_edges,
             shaded: false,
             polygonal: !options.exact,
+            edges: true,
         };
         let sheet_bodies: Vec<Vec<BodyUid>> = if options.per_body {
             drawn.iter().map(|(b, _)| vec![*b]).collect()
@@ -500,6 +583,7 @@ impl<K: Kernel> DrawingOps<K> for Document<K> {
                 number: None,
                 author: None,
                 date: Some(options.date.clone().unwrap_or_else(today)),
+                properties: Default::default(),
             };
             // The views asked for, each projected to lay them out.
             let mut kinds: Vec<(Option<ViewName>, ViewKind)> = names
@@ -524,6 +608,9 @@ impl<K: Kernel> DrawingOps<K> for Document<K> {
                         letter: "A".to_owned(),
                         hatch: true,
                         bounded: false,
+                        path: None,
+                        section_type: Default::default(),
+                        placement: Default::default(),
                     },
                 ));
             }
@@ -537,16 +624,21 @@ impl<K: Kernel> DrawingOps<K> for Document<K> {
                     kind,
                     place: [0.0, 0.0],
                     scale: Some(1.0),
+                    scale_notation: None,
                     style: Some(ViewStyle {
-                        // A section shows no hidden edges.
-                        hidden_lines: style.hidden_lines && name.is_some(),
+                        // A section shows no hidden edges; an isometric
+                        // view starts without them (mitcad#4116).
+                        hidden_lines: style.hidden_lines
+                            && name.is_some_and(|n| n != ViewName::Iso),
                         ..style
                     }),
                     label: None,
                     label_offset: None,
                     letter_offsets: [[0.0; 2]; 2],
+                    arrow_offsets: [0.0; 2],
                     subject: Some(subject.clone()),
                     breaks: Vec::new(),
+                    local_sections: Vec::new(),
                     aligned: false,
                     center_marks: false,
                     retrieved_dimensions: false,
@@ -557,6 +649,15 @@ impl<K: Kernel> DrawingOps<K> for Document<K> {
                     lines: Vec::new(),
                     explode: None,
                     hidden: false,
+                    scope: None,
+                    frame: Default::default(),
+                    isometric_hidden_lines: false,
+                    inherit_breaks: false,
+                    // A laid-out export's views draw their threads by
+                    // convention, as before mitcad#4690: they have no
+                    // panel to turn them off.
+                    thread_symbols: true,
+                    body_edges: Vec::new(),
                 };
                 sheet.views.push(view.clone());
                 let mut spec = sheet.spec(view.id).map_err(ApiError)?;
@@ -620,7 +721,7 @@ impl<K: Kernel> DrawingOps<K> for Document<K> {
                 next_id += 1;
                 sheet.views.push(view);
             }
-            sheets.push(sheet);
+            sheets.push(sheet.into());
         }
         let drawing = Drawing {
             uid: DrawingUid(0),
@@ -800,14 +901,25 @@ impl<K: Kernel> DrawingOps<K> for Document<K> {
             let frame = output.frame;
             let normal = frame.normal();
             let solved = &output.solved;
-            let point = |id| solved.points.get(id).map(|p| frame.point(*p));
+            let point =
+                |id: &mitcad_model::EntityUid| solved.points.get(id).map(|p| frame.point(*p));
+            // A point, or the midpoint of a line or an arc (mitcad#4587).
+            let position = |r: &mitcad_model::sketch::Ref| match r {
+                mitcad_model::sketch::Ref::Point(id) => point(id),
+                mitcad_model::sketch::Ref::Mid(curve) => solved
+                    .curves
+                    .get(curve)
+                    .and_then(Curve2::middle)
+                    .map(|p| frame.point(p)),
+                mitcad_model::sketch::Ref::Curve(_) => None,
+            };
             let text = |d: &mitcad_model::sketch::Dimension<_>| d.text.map(|t| frame.point(t));
             // Not the inactive ones (mitcad#721): they hold nothing.
             for dim in def.dimensions.iter().filter(|d| def.dimension_applied(d)) {
                 let made = match &dim.kind {
                     DimensionKind::Distance { a, b } => {
-                        point(a)
-                            .zip(point(b))
+                        position(a)
+                            .zip(position(b))
                             .map(|(pa, pb)| SketchDimension::Linear {
                                 a: pa,
                                 b: pb,
@@ -825,8 +937,8 @@ impl<K: Kernel> DrawingOps<K> for Document<K> {
                         } else {
                             frame.y_axis
                         };
-                        point(a)
-                            .zip(point(b))
+                        position(a)
+                            .zip(position(b))
                             .map(|(pa, pb)| SketchDimension::Linear {
                                 a: pa,
                                 b: pb,
@@ -1014,6 +1126,21 @@ impl<K: Kernel> DrawingLocal<K> for Document<K> {
         for i in &indices {
             sheets.push(self.draw_sheet(&drawing, *i, title.as_deref())?);
         }
+        // A review copy (mitcad#3649): each out-of-date view marked beside
+        // it, outside the drawing's annotations; never without asking, so
+        // that a released print carries no marks.
+        let mut view_warnings = 0;
+        if command.include_view_warnings {
+            let reviews = super::drawing_review::drawing_reviews(self, &drawing);
+            for (s, i) in sheets.iter_mut().zip(&indices) {
+                view_warnings += super::drawing_review::draw_review_marks(
+                    &mut s.composed.sheet,
+                    &drawing.sheets[*i],
+                    &s.evaluated,
+                    &reviews,
+                );
+            }
+        }
         let composed: Vec<&Composed> = sheets.iter().map(|s| &s.composed).collect();
         for c in &composed {
             warnings.extend(c.warnings.iter().cloned());
@@ -1081,13 +1208,15 @@ impl<K: Kernel> DrawingLocal<K> for Document<K> {
                     let bytes = if format == Format::Svg {
                         svg::write(&c.sheet).into_bytes()
                     } else if format == Format::Dwg {
-                        mitcad_model_drawing::dwg::write(&c.sheet)
+                        // Line work without the shading: a shaded view's
+                        // strokes drawn without Edges kept (mitcad#4621).
+                        mitcad_model_drawing::dwg::write(&c.line_work_sheet())
                             .map_err(|e| ApiError(format!("cannot write {path}: {e}")))?
                     } else {
                         let options = mitcad_dxf::WriteOptions::default();
                         mitcad_dxf::write_string(
                             &mitcad_model::exchange::dxf_in_unit(
-                                mitcad_model_drawing::dxf::drawing(&c.sheet),
+                                mitcad_model_drawing::dxf::drawing(&c.line_work_sheet()),
                                 sheet_unit(i),
                             ),
                             &options,
@@ -1169,6 +1298,10 @@ impl<K: Kernel> DrawingLocal<K> for Document<K> {
         });
         if command.drawing.is_some() {
             result["drawing"] = json!(drawing.uid);
+        }
+        // The review marks drawn (mitcad#3649), when they were asked for.
+        if command.include_view_warnings {
+            result["view_warnings"] = json!(view_warnings);
         }
         if format == Format::Dxf {
             // The length unit of the (first) DXF file.

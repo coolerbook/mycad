@@ -331,10 +331,7 @@ impl SketchEdit<'_> {
             }
         } else {
             for i in 0..3 {
-                self.add_constraint(ConstraintKind::Perpendicular {
-                    a: lines[i],
-                    b: lines[i + 1],
-                });
+                self.add_constraint(ConstraintKind::perpendicular(lines[i], lines[i + 1]));
             }
         }
         if let RectangleMode::Center { center, .. } = mode {
@@ -871,13 +868,15 @@ impl SketchEdit<'_> {
         self.push_outline(curves[2], arc(c, inner_s, inner_e), construction);
         self.push_outline(curves[3], arc(es, inner_s, outer_s), construction);
         self.curve_entity(arc(c, es, ee), true);
+        // The four tangents alone make the end caps equal (mitcad#5076):
+        // the sides share the centre point, so each cap's centre lies
+        // midway between the side arcs and its radius is half their
+        // difference. An Equal between the caps would only repeat that
+        // (the solve reports it redundant), unlike a straight slot's,
+        // whose sides are not held parallel.
         for (side, cap) in [(0, 1), (0, 3), (2, 1), (2, 3)] {
             self.add_constraint(ConstraintKind::tangent(curves[side], curves[cap]));
         }
-        self.add_constraint(ConstraintKind::Equal {
-            a: curves[1],
-            b: curves[3],
-        });
         Ok(curves)
     }
 

@@ -985,9 +985,11 @@ fn a_seeded_offset_corner_of_a_line_and_an_arc_lies_on_both() {
         helpers: Vec::new(),
         derived: false,
         round: false,
+        sharp: false,
         shifts: Vec::new(),
         pair: None,
         symmetric: false,
+        keep_construction: false,
         point_aliases: Default::default(),
     }];
     let at = |entities: &[Entity], id: EntityUid| match entities
@@ -1070,9 +1072,11 @@ fn a_seeded_tangent_offset_corner_lies_where_the_line_touches_the_arc() {
         helpers: Vec::new(),
         derived: false,
         round: false,
+        sharp: false,
         shifts: Vec::new(),
         pair: None,
         symmetric: false,
+        keep_construction: false,
         point_aliases: Default::default(),
     }];
     let point = |entities: &[Entity], id: EntityUid| match entities
@@ -1168,9 +1172,11 @@ fn a_seeded_corner_of_two_arcs_of_one_circle_stays_on_the_circle() {
         helpers,
         derived: false,
         round: false,
+        sharp: false,
         shifts: Vec::new(),
         pair: None,
         symmetric: false,
+        keep_construction: false,
         point_aliases: Default::default(),
     }];
     let point = |entities: &[Entity], id: EntityUid| match entities
@@ -1250,9 +1256,11 @@ fn tangent_corners_of_offsets_are_those_whose_sources_touch_by_definition() {
         helpers: Vec::new(),
         derived: false,
         round: false,
+        sharp: false,
         shifts: Vec::new(),
         pair: None,
         symmetric: false,
+        keep_construction: false,
         point_aliases: Default::default(),
     };
     let held = |b: &[Binding]| -> Vec<(u32, u32, u32, u32)> {
@@ -1973,5 +1981,34 @@ mod text_on_a_path_flips {
             ],
         );
         assert!(both[0][0] < both[4][0], "{both:?}");
+    }
+
+    /// A text above a circle that runs clockwise from its left point, as
+    /// the `.f3d` import lays it out (mitcad#5104): on Mitcad's circle from
+    /// the same start, turned half round (both flips) and right aligned.
+    /// Its first character lies just clockwise of the start, the next one
+    /// further on, both outside the circle, upright from it, reading
+    /// clockwise.
+    #[test]
+    fn a_text_reading_clockwise_from_a_circles_start() {
+        let circle = Curve2::Circle {
+            center: [0.0, 0.0],
+            radius: 10.0,
+            start: PI,
+        };
+        let at = corners(
+            circle,
+            serde_json::json!({
+                "path": {"curve": "c1"}, "align": "right",
+                "flip_x": true, "flip_y": true
+            }),
+        );
+        check(
+            &at,
+            [
+                glyph(PI - 0.05, 10.0, 12.0, false, true),
+                glyph(PI - 0.15, 10.0, 12.0, false, true),
+            ],
+        );
     }
 }

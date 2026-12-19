@@ -434,6 +434,7 @@ pub(crate) fn pocket_in(op: &PocketOp, tool: &Tool, room: Room) -> Result<Toolpa
     let space = EntrySpace {
         helix_fits: &fits,
         min_ramp: tool.radius(),
+        max_helix_step: None,
     };
     let mut b = PathBuilder::new();
     let mut entered = false;
@@ -475,7 +476,7 @@ pub(crate) fn pocket_in(op: &PocketOp, tool: &Tool, room: Room) -> Result<Toolpa
                     op.heights.clearance
                 };
                 b.retract_to(start, hop);
-                b.rapid([start[0], start[1], op.heights.retract]);
+                b.rapid([start[0], start[1], op.heights.approach()]);
                 enter(&mut b, &op.entry, &Path::of(&c), top, z, plunge, &space);
                 entered = true;
             }
@@ -560,6 +561,7 @@ pub(crate) mod tests {
             heights: Heights {
                 clearance: 10.0,
                 retract: 2.0,
+                feed: None,
             },
             stock_to_leave: 0.0,
             cutting: Cutting {

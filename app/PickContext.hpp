@@ -2,6 +2,7 @@
 #pragma once
 
 #include <functional>
+#include <string>
 
 #include <AIS_InteractiveContext.hxx>
 #include <SelectMgr_EntityOwner.hxx>
@@ -27,8 +28,17 @@ constexpr int kVertexSensitivity = 12; // vertices and points: 16 in all, 8 pixe
 // whatever their depth, nearest the cursor first; the same for the
 // vertices of a nearest edge. An edge only counts when it lies on the
 // face's surface where the face was hit, so the edges a curved face hides
-// behind itself (a cylinder's far seam) do not. The highlight under the
-// cursor and a click take the same first item.
+// behind itself (a cylinder's far seam) do not. Before that, a surface
+// actually under the cursor comes before another body's surface found only
+// within its pick width beside the cursor (a cylinder's outline beside the
+// part of a cube's face that shows, mitcad#3583): the surfaces are tried
+// again a pixel around the cursor and the nearest there is first. First of
+// all, where an input takes a body's faces and the whole body (Unstitch,
+// Shell), the body's face under the cursor comes before the whole body
+// (mitcad#4102: a surface body's whole-body owner ties with its faces in
+// OCCT's order); the whole body is picked where the input refuses that
+// face, or by its Browser row. The highlight under the cursor and a click
+// take the same first item.
 occ::handle<AIS_InteractiveContext> makePickContext(const occ::handle<V3d_Viewer>& viewer);
 
 // Selection overlays share a pick source with their original body in the
@@ -47,6 +57,12 @@ void setPickSources(const occ::handle<AIS_InteractiveContext>& context, PickSour
 // own items still win where they lie in front.
 using PickCoverResolver = PickSourceResolver;
 void setPickCovers(const occ::handle<AIS_InteractiveContext>& context, PickCoverResolver resolve);
+
+// With MITCAD_LOG_PICK_RAY=1 in the environment (a diagnosis, mitcad#3583),
+// each click's or hover's surfaces that the narrow test above compares are
+// logged ("Pick ray: ..."), named by this function.
+using PickNamer = std::function<std::string(const occ::handle<SelectMgr_EntityOwner>&)>;
+void setPickNamer(const occ::handle<AIS_InteractiveContext>& context, PickNamer name);
 
 // The active component first (mitcad#420): with a preference set on a
 // context makePickContext made, a click's and the hover's items under the
@@ -99,9 +115,23 @@ bool pickMovedAhead(const occ::handle<AIS_InteractiveContext>& context);
 // a body's edge back in front, and before the active component's
 // preference. Where none of `first` is under the cursor, the others are
 // picked as before. Unset predicates move nothing. pickSketchFirst(): the
-// last such pick put a `first` owner before a nearer other one.
+// last such pick put a `first` owner before a nearer other one. The view
+// also puts a sketch's regions before another sketch's through it while
+// Extrude's Profiles take picks (mitcad#5378, OcctViewer::setProfilesOfFirst).
 void setPickSketchFirst(const occ::handle<AIS_InteractiveContext>& context, PickPreference first,
                         PickPreference passed);
 bool pickSketchFirst(const occ::handle<AIS_InteractiveContext>& context);
+
+// The surfaces that hide what lies behind them from a click and the hover
+// (mitcad#5209): the owners whose faces the view draws opaque (a body's
+// own object in a style that draws faces, not a see-through, ghosted or
+// faded one). A body's face, edge or vertex under the cursor that such a
+// face of another body found there hides (one on the line of sight
+// through its own picked point, nearer the eye) goes behind the first
+// surface under the cursor that is in sight; checked first, before the
+// orders above. A body's own faces do not hide its parts here. OCCT's depth tolerance alone let it come first: it is the
+// entity's pick width in model units, so zoomed out it reached past a thin
+// plate to the stiffener behind it. Unset: no owner hides anything.
+void setPickOccluders(const occ::handle<AIS_InteractiveContext>& context, PickPreference hides);
 
 } // namespace mitcad

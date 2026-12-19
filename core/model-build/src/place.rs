@@ -401,6 +401,57 @@ pub struct EditInput {
     /// longer side.
     #[serde(default, deserialize_with = "some")]
     pub grain: Option<Option<String>>,
+    /// A panel's edge banding (mitcad#2604, step 5): its banded edges and
+    /// the band's thickness; null or no edges: none.
+    #[serde(default, deserialize_with = "some")]
+    pub edge_banding: Option<Option<EdgeBandingInput>>,
+    /// A slot connector's slot on its side, counted from 1 by number
+    /// (mitcad#3654, `connect.rs`); its Flip is `flip`.
+    #[serde(default)]
+    pub slot: Option<u32>,
+}
+
+/// A panel's edge banding as `build_edit` takes it (mitcad#2604, step 5):
+/// the banded edges (`width_1`, `width_2`, `height_1`, `height_2`) and the
+/// band's thickness in mm, 1 mm when left out.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EdgeBandingInput {
+    #[serde(default)]
+    pub edges: Vec<String>,
+    #[serde(default)]
+    pub thickness: Option<f64>,
+}
+
+/// The thickest edge band `build_edit` takes (mm): a solid wood lipping.
+pub const MAX_EDGE_BAND: f64 = 10.0;
+
+/// The record of an edge banding given to `build_edit`: its edges each
+/// once in their order, its thickness (1 mm by default); None without
+/// edges. Refused in words: an edge a panel does not have, a thickness not
+/// above zero or above [`MAX_EDGE_BAND`].
+fn edge_banding_of(given: &EdgeBandingInput) -> Result<Option<crate::EdgeBanding>, ModelError> {
+    if given
+        .edges
+        .iter()
+        .any(|e| !crate::EDGE_BANDING_EDGES.contains(&e.trim()))
+    {
+        return Err(refuse(
+            "an edge band goes on the panel's edges along its width or its height",
+        ));
+    }
+    let thickness = given.thickness.unwrap_or(1.0);
+    if !thickness.is_finite() || thickness <= 0.0 || thickness > MAX_EDGE_BAND {
+        return Err(refuse(
+            "an edge band is more than 0 and at most 10 mm thick",
+        ));
+    }
+    let edges: Vec<String> = crate::EDGE_BANDING_EDGES
+        .iter()
+        .filter(|name| given.edges.iter().any(|e| e.trim() == **name))
+        .map(|name| (*name).to_owned())
+        .collect();
+    Ok((!edges.is_empty()).then_some(crate::EdgeBanding { edges, thickness }))
 }
 
 /// A hole at one of a part's ends.
@@ -772,29 +823,31 @@ pub(crate) fn slide_value_of(
     name: Option<&str>,
 ) -> Result<ValueInput, ModelError> {
     let middle = (near + far) / 2.0;
-    let length = |what: &str| {
-        name.ok_or_else(|| refuse(format!("the part has no length to measure {what}")))
+    // Whole messages for end B and the middle, no English words as a
+    // parameter (mitcad#4616).
+    let length = |middle: bool| {
+        name.ok_or_else(|| {
+            refuse(if middle {
+                "the part has no length to measure from the middle"
+            } else {
+                "the part has no length to measure from end B"
+            })
+        })
     };
     Ok(match (from, offset) {
         (SideFrom::A, value) => shifted(value, -near),
         (SideFrom::B, ValueInput::Number(n)) => {
-            ValueInput::Name(format!("{}{}", length("from end B")?, plus(-(n + far))))
+            ValueInput::Name(format!("{}{}", length(false)?, plus(-(n + far))))
         }
-        (SideFrom::B, ValueInput::Name(text)) => ValueInput::Name(format!(
-            "{} - ({text}){}",
-            length("from end B")?,
-            plus(-far)
-        )),
-        (SideFrom::Middle, ValueInput::Number(n)) => ValueInput::Name(format!(
-            "{} / 2{}",
-            length("from the middle")?,
-            plus(n - middle)
-        )),
-        (SideFrom::Middle, ValueInput::Name(text)) => ValueInput::Name(format!(
-            "{} / 2 + ({text}){}",
-            length("from the middle")?,
-            plus(-middle)
-        )),
+        (SideFrom::B, ValueInput::Name(text)) => {
+            ValueInput::Name(format!("{} - ({text}){}", length(false)?, plus(-far)))
+        }
+        (SideFrom::Middle, ValueInput::Number(n)) => {
+            ValueInput::Name(format!("{} / 2{}", length(true)?, plus(n - middle)))
+        }
+        (SideFrom::Middle, ValueInput::Name(text)) => {
+            ValueInput::Name(format!("{} / 2 + ({text}){}", length(true)?, plus(-middle)))
+        }
         // The free stretch's middle is the profiles' around it (`gap.rs`).
         (SideFrom::Gap, _) => {
             return Err(refuse(
@@ -1844,11 +1897,16 @@ impl<K: Kernel> PlaceCrateOps<K> for Document<K> {
             }
             // The new part's lean and the target's, in their coordinates.
             let to_new = |v: V3| inverse(&placement).apply_vector(v);
-            let angle = |what: &str| -> Result<(ValueInput, f64), ModelError> {
-                let value = mitre
-                    .angle
-                    .clone()
-                    .ok_or_else(|| refuse(format!("the {what} miter needs its angle")))?;
+            // Whole messages for the new and the existing part's miter
+            // (mitcad#4616).
+            let angle = |existing: bool| -> Result<(ValueInput, f64), ModelError> {
+                let value = mitre.angle.clone().ok_or_else(|| {
+                    refuse(if existing {
+                        "the existing miter needs its angle"
+                    } else {
+                        "the new miter needs its angle"
+                    })
+                })?;
                 let radians = value_in(self, &value, Unit::DEG)?;
                 Ok((value, radians))
             };
@@ -1859,7 +1917,7 @@ impl<K: Kernel> PlaceCrateOps<K> for Document<K> {
                             "on a side only the new part's end is mitered (cut \"new\")",
                         ));
                     }
-                    let (value, _) = angle("new")?;
+                    let (value, _) = angle(false)?;
                     let tilt = Tilt::towards(to_new(x_axis(&joint.frame_b)));
                     let cut = EndCut { angle: value, tilt };
                     if own_end_b {
@@ -1880,8 +1938,8 @@ impl<K: Kernel> PlaceCrateOps<K> for Document<K> {
                     let target_part = target.part()?;
                     let target_b = end_name == "end_b";
                     let (own_angle, target_angle) = match mitre.cut {
-                        MitreCut::New => (Some(angle("new")?.0), None),
-                        MitreCut::Existing => (None, Some(angle("existing")?.0)),
+                        MitreCut::New => (Some(angle(false)?.0), None),
+                        MitreCut::Existing => (None, Some(angle(true)?.0)),
                         MitreCut::None => (None, None),
                         MitreCut::Shared => {
                             let half = angle_between(u, v) / 2.0;
@@ -3801,6 +3859,15 @@ pub(crate) fn make_part(
         parallel: plan.place == "parallel",
         // A panel's own grain is set by build_edit (mitcad#2604).
         grain: None,
+        // A connector's Flip and Slot (mitcad#3654): no connector here.
+        connector_flip: false,
+        connector_slot: None,
+        // A panel's edge banding is set by build_edit (mitcad#2604).
+        edge_banding: None,
+        // A mounted component's mount (mitcad#4345): none here.
+        mount: None,
+        // A copy a mount made (mitcad#4578): none here.
+        copied: false,
     };
     state.assembly.component_mut(made).expect("made").build = Some(record);
     Ok(Placed {
@@ -3852,6 +3919,8 @@ pub(crate) fn attach_part(
                 frame_override: plan_joint.own_override,
             },
             b: plan_joint.b.clone(),
+            x_offset: None,
+            y_offset: None,
             offset: None,
             angle: (plan.rotate.abs() > 1e-12).then_some(ValueInput::Number(plan.rotate)),
             flip: plan_joint.flip,
@@ -4056,6 +4125,12 @@ impl<K: Kernel> EditOnceOps<K> for Document<K> {
         component: ComponentUid,
         input: &EditInput,
     ) -> Result<Vec<String>, ModelError> {
+        // A slot connector's Flip and Slot (mitcad#3654): placed anew at its
+        // junction.
+        if let Some(changed) = crate::connect::ConnectBuild::edit_connector(self, component, input)?
+        {
+            return Ok(changed);
+        }
         // A shared miter with the end it meets (mitcad#1940), on its own.
         if let Some(end) = input.shared_mitre {
             if input.ends.is_some()
@@ -4706,6 +4781,22 @@ impl<K: Kernel> EditOnceOps<K> for Document<K> {
                     .ok_or_else(|| refuse("only a panel has a grain to set"))?;
                 record.grain = grain.map(str::to_owned);
                 changed.push("grain".to_owned());
+            }
+            // A panel's edge banding (mitcad#2604, step 5); no edges or null
+            // take it off.
+            if let Some(banding) = &input.edge_banding {
+                let banding = match banding {
+                    Some(given) => edge_banding_of(given)?,
+                    None => None,
+                };
+                let record = state
+                    .assembly
+                    .component_mut(component)
+                    .and_then(|c| c.build.as_mut())
+                    .filter(|r| r.role == crate::BuildRole::Panel)
+                    .ok_or_else(|| refuse("only a panel has edge banding"))?;
+                record.edge_banding = banding;
+                changed.push("edge_banding".to_owned());
             }
             // A ground part's placement edited: its override in the plane's
             // or the face's own frame (mitcad#2286), an old design's

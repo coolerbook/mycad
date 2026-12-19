@@ -159,6 +159,18 @@ field_text() {
   ui_sync
 }
 
+# The same in a box of lines (a dimension's Replace Value, mitcad#3664):
+# Return there makes a line break, Tab leaves the box and sends its text.
+lines_text() {
+  settled "$1"
+  ui_click_logged "$1"
+  ui_sync
+  ui_key ctrl+a
+  xdotool type --delay 40 -- "$2"
+  ui_key Tab
+  ui_sync
+}
+
 ui_start_display
 ui_start_app --open "$FILE" --no-native-dialogs
 ui_expect_log "plate.mitcad" "the design opened"
@@ -236,7 +248,7 @@ no_refusal
 echo "--- A dimension's Replace Value (mitcad#1292)"
 ui_expect_log "Drawing panel Replace Value: empty, placeholder 60.0" "the field empty, the measured value its placeholder"
 ui_mark
-ui_step "its Replace Value: SEE NOTE"      field_text "Drawing panel drawingAnnotationReplace" "SEE NOTE"
+ui_step "its Replace Value: SEE NOTE"      lines_text "Drawing panel drawingAnnotationReplace" "SEE NOTE"
 ui_expect_new '"format":{"replace":"SEE NOTE"}' "the text sent as its format's replace"
 ui_expect_new "Drawing annotations drawn: 1 = SEE NOTE" "drawn with the text only"
 ui_expect_new "Drawing panel Replace Value: SEE NOTE, measured 60.0 beside it" "the measured value beside the field"
@@ -261,7 +273,7 @@ ui_mark
 settled "Drawing panel drawingAnnotationReplace"
 ui_step "clear Replace Value"              ui_click_logged "Drawing panel drawingAnnotationReplace"
 ui_sync
-ui_key ctrl+a BackSpace Return
+ui_key ctrl+a BackSpace Tab
 ui_sync
 ui_expect_new '"format":{"replace":null}' "an empty field sends null"
 ui_expect_new "Drawing annotations drawn: 1 = 60.0" "the measured value drawn again"
@@ -400,7 +412,7 @@ echo "ok   the dimension still measures the plate: $(annotations_drawn)"
 # (167, 143 turned a quarter about its middle).
 ui_mark
 ui_step "right-click the view"             sheet_click 167 157 3
-ui_expect_new "Context menu: Projected View | Section View | Detail View | Break | Rotate 90° Left | Rotate 90° Right" "the view's menu"
+ui_expect_new "Context menu: Projected View | Auxiliary View | Section View | Detail View | Break | Rotate 90° Left | Rotate 90° Right" "the view's menu"
 ui_step "choose Rotate 90° Right"          ui_menu_choose "Rotate 90° Right"
 ui_expect_new '"rotation":0' "turned back"
 no_refusal

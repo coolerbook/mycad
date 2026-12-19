@@ -51,7 +51,7 @@ use std::time::{Duration, Instant};
 use mitcad_cam::machine::{Bounds, MacroChanger, RackSlot, Spindle};
 use mitcad_cam::ops::{
     self, Adaptive, ContourOp, ContourRamp, Depths, Direction, DrillOp, Entry, FaceOp, Heights,
-    Lead, PocketOp, RestOp, Side, TabLayout, Tabs,
+    Lead, LeadKind, PocketOp, RestOp, Side, TabLayout, Tabs,
 };
 use mitcad_cam::toolpath::arc_sweep;
 use mitcad_cam::{
@@ -99,17 +99,20 @@ fn cutting(rpm: f64, feed: f64, plunge: f64) -> Cutting {
 
 fn op(name: &str, tool: &Tool, rpm: f64, coolant: Coolant, toolpath: Toolpath) -> ProgramOp {
     ProgramOp {
+        copy: None,
         name: name.into(),
         tool: tool.clone(),
         spindle_rpm: rpm,
         spindle: SpindleDirection::Cw,
         coolant,
         toolpath,
+        notes: String::new(),
     }
 }
 
 fn moves(moves: Vec<Move>) -> Toolpath {
     Toolpath {
+        dwells: Vec::new(),
         moves,
         cycles: vec![],
     }
@@ -186,6 +189,7 @@ fn plate() -> Program {
     let heights = Heights {
         clearance: 10.0,
         retract: 2.0,
+        feed: None,
     };
     let face = ops::face(
         &FaceOp {
@@ -201,6 +205,8 @@ fn plate() -> Program {
             cutting: cutting(18000.0, 1500.0, 300.0),
             direction: Direction::Climb,
             adaptive: None,
+            along_y: false,
+            one_way: false,
         },
         &t1,
     )
@@ -231,6 +237,8 @@ fn plate() -> Program {
             finishing_stepdowns: None,
             finish_at_final_depth: false,
             order_by_depth: false,
+            lead_out: None,
+            entry_points: Vec::new(),
         },
         &t1,
     )
@@ -260,6 +268,9 @@ fn plate() -> Program {
     .unwrap();
     let holes = ops::drill(
         &DrillOp {
+            dwell: 0.0,
+            min_peck: 0.0,
+            peck_reduction: 0.0,
             points: vec![[48.0, 10.0], [48.0, 30.0]],
             depths: Depths {
                 top: 0.0,
@@ -271,6 +282,7 @@ fn plate() -> Program {
             chip_break: false,
             canned_cycle: true,
             cutting: cutting(12000.0, 400.0, 150.0),
+            order: Default::default(),
         },
         &t3,
     )
@@ -300,6 +312,7 @@ fn plate_of_many_ways() -> Program {
     let heights = Heights {
         clearance: 10.0,
         retract: 2.0,
+        feed: None,
     };
     let face = ops::face(
         &FaceOp {
@@ -315,6 +328,8 @@ fn plate_of_many_ways() -> Program {
             cutting: cutting(18000.0, 1500.0, 300.0),
             direction: Direction::Climb,
             adaptive: Some(Adaptive::default()),
+            along_y: false,
+            one_way: false,
         },
         &t1,
     )
@@ -381,6 +396,9 @@ fn plate_of_many_ways() -> Program {
     let drill = |points: Vec<[f64; 2]>, peck: bool| {
         ops::drill(
             &DrillOp {
+                dwell: 0.0,
+                min_peck: 0.0,
+                peck_reduction: 0.0,
                 points,
                 depths: Depths {
                     top: 0.0,
@@ -392,6 +410,7 @@ fn plate_of_many_ways() -> Program {
                 chip_break: peck,
                 canned_cycle: true,
                 cutting: cutting(12000.0, 400.0, 150.0),
+                order: Default::default(),
             },
             &t3,
         )
@@ -422,6 +441,7 @@ fn plate_of_many_ways() -> Program {
             lead: Some(Lead {
                 radius: 4.0,
                 length: 2.0,
+                kind: LeadKind::Arc,
             }),
             extension: 0.0,
             finishing: None,
@@ -432,6 +452,8 @@ fn plate_of_many_ways() -> Program {
             finishing_stepdowns: None,
             finish_at_final_depth: false,
             order_by_depth: false,
+            lead_out: None,
+            entry_points: Vec::new(),
         },
         &t1,
     )
@@ -471,6 +493,7 @@ fn ramped_down_the_contour() -> Program {
                 heights: Heights {
                     clearance: 10.0,
                     retract: 2.0,
+                    feed: None,
                 },
                 stock_to_leave: 0.0,
                 cutting: cutting(18000.0, 1000.0, 300.0),
@@ -491,6 +514,8 @@ fn ramped_down_the_contour() -> Program {
                 finishing_stepdowns: None,
                 finish_at_final_depth: false,
                 order_by_depth: false,
+                lead_out: None,
+                entry_points: Vec::new(),
             },
             &t1,
         )
@@ -502,6 +527,7 @@ fn ramped_down_the_contour() -> Program {
         Some(Lead {
             radius: 2.0,
             length: 0.0,
+            kind: LeadKind::Arc,
         }),
     );
     let mut p = Program::new("Ramped down the contour", 15.0);
@@ -526,13 +552,17 @@ fn machine(changer: ToolChanger, park: Option<P3>) -> Machine {
             spin_up_seconds: 1.5,
             nose_diameter: 40.0,
             nose_length: 60.0,
+            power_kw: None,
         },
         max_feed: 5000.0,
         rapid_feed: 8000.0,
+        rigidity: None,
         zones: vec![],
         tool_changer: changer,
         park,
+        table: None,
         lathe: None,
+        tool_change_z: None,
     }
 }
 
@@ -574,6 +604,11 @@ struct Case {
     /// The final position in machine coordinates, when it is not the safe
     /// height above the last move.
     end: Option<P3>,
+    /// The dialect goes up in machine coordinates (`G53 G0 Z0`) at the
+    /// start, before a tool change and at the end instead of to the safe
+    /// height: with zero work offsets that is Z 0, and the program goes to
+    /// the safe height only where its moves do.
+    rises: bool,
 }
 
 fn case(name: &'static str, program: Program) -> Case {
@@ -584,6 +619,7 @@ fn case(name: &'static str, program: Program) -> Case {
         machine: None,
         extra: vec![],
         end: None,
+        rises: false,
     }
 }
 
@@ -655,8 +691,9 @@ fn arc_extremes(from: [f64; 2], to: [f64; 2], c: [f64; 2], ccw: bool) -> Vec<[f6
 }
 
 /// The extents and the end of a program's path in work coordinates: from
-/// the work zero up to the safe height, every move (arcs with their
-/// extremes), and the extra places.
+/// the work zero up to the safe height (Z 0 where the case rises in
+/// machine coordinates), every move (arcs with their extremes), and the
+/// extra places.
 struct Expected {
     min: P3,
     max: P3,
@@ -665,15 +702,17 @@ struct Expected {
 
 fn expected(c: &Case) -> Expected {
     let p = &c.program;
-    let mut min = [0.0, 0.0, 0.0f64.min(p.safe_z)];
-    let mut max = [0.0, 0.0, 0.0f64.max(p.safe_z)];
+    // Where it starts and ends: the safe height, or machine Z 0.
+    let top = if c.rises { 0.0 } else { p.safe_z };
+    let mut min = [0.0, 0.0, 0.0f64.min(top)];
+    let mut max = [0.0, 0.0, 0.0f64.max(top)];
     let mut grow = |q: P3| {
         for k in 0..3 {
             min[k] = min[k].min(q[k]);
             max[k] = max[k].max(q[k]);
         }
     };
-    let mut at: P3 = [0.0, 0.0, p.safe_z];
+    let mut at: P3 = [0.0, 0.0, top];
     for o in &p.operations {
         for m in &o.toolpath.moves {
             if let Move::Arc {
@@ -694,7 +733,7 @@ fn expected(c: &Case) -> Expected {
     Expected {
         min,
         max,
-        end: c.end.unwrap_or([at[0], at[1], p.safe_z]),
+        end: c.end.unwrap_or([at[0], at[1], top]),
     }
 }
 
@@ -1013,12 +1052,16 @@ pub(crate) mod grbl_sim {
             ("linuxcnc", &["%", "G43 H", "G64 P", "T M6"]),
         ];
         let mut failures = Vec::new();
-        for c in [
+        for mut c in [
             case("bracket", bracket()),
             case("plate", plate()),
             case("plate of many ways", plate_of_many_ways()),
         ] {
             for (id, words) in refused {
+                // Mach3, Mach4 and LinuxCNC go up in machine coordinates.
+                c.rises = dialect(id)
+                    .expect("a dialect")
+                    .rises_in_machine_coordinates();
                 let what = format!("{id}, {}", c.name);
                 let run = run(&sim, &what, &post_case(&c, id));
                 let got = run.refused_constructs();

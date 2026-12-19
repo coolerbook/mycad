@@ -798,7 +798,16 @@ QString printOverlayLog(const PrintOverlay& overlay) {
   }
   // Accessibility Analysis' faces (mitcad#2638), in the draft classes'
   // places.
-  if (overlay.accessibility) {
+  if (overlay.symmetry) {
+    // Symmetry Check's classes (mitcad#3867), in the draft classes' places.
+    marker += QStringLiteral(", symmetry %1 symmetric %2, %3 asymmetric %4, %5 unique %6")
+                  .arg(static_cast<qulonglong>(overlay.draft[0].size() / 9))
+                  .arg(overlay.draftColors[0].name())
+                  .arg(static_cast<qulonglong>(overlay.draft[1].size() / 9))
+                  .arg(overlay.draftColors[1].name())
+                  .arg(static_cast<qulonglong>(overlay.draft[2].size() / 9))
+                  .arg(overlay.draftColors[2].name());
+  } else if (overlay.accessibility) {
     marker += QStringLiteral(", accessibility %1 accessible %2, %3 partly %4, %5 not %6")
                   .arg(static_cast<qulonglong>(overlay.draft[0].size() / 9))
                   .arg(overlay.draftColors[0].name())
@@ -856,6 +865,20 @@ QString printOverlayLog(const PrintOverlay& overlay) {
                   .arg(static_cast<qulonglong>(overlay.mirror.size() / 9))
                   .arg(overlay.environment.width())
                   .arg(overlay.environment.height());
+  }
+  // A Curvature Comb's markers (mitcad#3636), the labelled ones named.
+  if (!overlay.markers.empty()) {
+    QStringList labelled;
+    for (const PrintOverlay::Marker& m : overlay.markers) {
+      if (!m.label.isEmpty()) {
+        labelled << QStringLiteral("%1 at (%2, %3, %4)")
+                        .arg(m.label, plain(m.point[0]), plain(m.point[1]), plain(m.point[2]));
+      }
+    }
+    marker += QStringLiteral(", %1 marker(s)").arg(static_cast<qulonglong>(overlay.markers.size()));
+    if (!labelled.isEmpty()) {
+      marker += QStringLiteral(": %1").arg(labelled.join(QStringLiteral(", ")));
+    }
   }
   QStringList legend;
   for (const auto& [color, words] : overlay.legend) {

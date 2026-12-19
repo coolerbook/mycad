@@ -8,7 +8,8 @@
 // Faces, edges and vertices are drawn as the selection preview draws them,
 // in the hover's colour and seen through what hides them; a point as a
 // ball; a segment (two points, mitcad#1979) as a line between them; a
-// sketch region as its profile; a joint as the pointer over its
+// sketch region as its profile; a whole sketch as its curves and points
+// (mitcad#4947, a sketch's Browser row); a joint as the pointer over its
 // Browser row draws it (mitcad#1753). Nothing is selected, picked or
 // framed; moving away clears them. While a job computes the model they are
 // kept and drawn once it has ended (mitcad#1600). A message shown in place
@@ -349,6 +350,21 @@ std::vector<HighlightDisplay> MainWindow::noticeHighlights() const {
       }
       continue;
     }
+    if (kind == QStringLiteral("sketch")) {
+      // A whole sketch, 2D or 3D, shown or hidden (mitcad#4947: the pointer
+      // over its Browser row): its curves and points, no profile filled,
+      // where the place's occurrence puts it, else where the view shows the
+      // sketch; read once per document state (browserSketchShape). A failed
+      // or rolled-back sketch and the one sketch mode edits draw nothing.
+      const QString sketch = place.value(QStringLiteral("sketch")).toString();
+      if (!sketch.isEmpty()) {
+        const QString at = place.value(QStringLiteral("occurrence")).toString();
+        const QString placing = at.isEmpty() ? placingOccurrence(sketch) : at;
+        add(SelectionItem{SelectKind::Sketch, sketch, QString(), QString(), placing},
+            browserSketchPlaced(sketch, placing));
+      }
+      continue;
+    }
     // The 3D Sketch Palette's row under the pointer (mitcad#1652): a point
     // or curve of a sketch (the edited one, or another sketch a reference
     // follows), or an Intersection Curve, where the view shows it, or where
@@ -371,6 +387,17 @@ std::vector<HighlightDisplay> MainWindow::noticeHighlights() const {
       if (!feature.isEmpty()) {
         const SelectionItem item{SelectKind::Feature, feature, QString(), QString(),
                                  occurrence.isEmpty() ? placingOccurrence(feature) : occurrence};
+        add(item, itemShape(item));
+      }
+      continue;
+    }
+    if (kind == QStringLiteral("datum")) {
+      // A construction point a 3D sketch's point follows (mitcad#3999),
+      // drawn as the view draws it, where its occurrence places it.
+      const QString datum = place.value(QStringLiteral("name")).toString();
+      if (!datum.isEmpty()) {
+        const SelectionItem item{SelectKind::Point, datum, QString(), QString(),
+                                 occurrence.isEmpty() ? placingOccurrence(datum) : occurrence};
         add(item, itemShape(item));
       }
       continue;

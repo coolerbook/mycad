@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-//! The commands and queries of Flex items (mitcad#1713; `commands.md`,
+//! The commands and queries of Flex items (mitcad#1713; `reference/assemblies.md`,
 //! "Flex"; the feature is `mitcad_model::features::flex`). An item is made
 //! with `add_feature` and a `flex` definition; the `flex.*` commands here
 //! change one thing of it each, as one undo step
@@ -100,7 +100,7 @@ named_enum! {
             flex: FeatureUid,
             /// The whole item, as in the definition.
             #[serde(default)]
-            item: Option<FlexType>,
+            item: Option<Box<FlexType>>,
             /// The id of a Flex type, copied into the item: a built-in one,
             /// or one of `library`.
             #[serde(default, rename = "type")]
@@ -290,7 +290,7 @@ pub(super) fn run_flex_command<K: Kernel>(
                         flex_library::find(Some(library), &id, project).map_err(ApiError)?;
                     Some(found.copy())
                 }
-                None => item,
+                None => item.map(|item| *item),
             };
             doc.edit_flex(flex, |def| {
                 if let Some(item) = item {

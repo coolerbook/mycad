@@ -4,12 +4,16 @@
 // The Sketch page of Preferences (mitcad#860): "Scale the sketch to its
 // first dimension", on by default. While it is on, a sketch action's
 // `sketch.add_dimension` asks the model for the first-dimension rule
-// (`scale_sketch`, commands.md "Scaling a sketch"): the first driving
+// (`scale_sketch`, reference/sketch-geometry.md "Scaling a sketch"): the first driving
 // dimension of a sketch drawn out of proportion scales the whole sketch to
 // it, in the same undo step.
 
 #include <QJsonObject>
 #include <QObject>
+
+#include "DrawingConstraints.hpp" // Add constraints while drawing (mitcad#4341)
+#include "KeepSelection.hpp"      // Keep the selection after a constraint (mitcad#4537)
+#include "UsedSketchHiding.hpp"
 
 namespace mitcad::sketch {
 
@@ -58,22 +62,33 @@ void saveShowProfilesOnOpen(bool on);
 // projection, in the same undo step. Unsaved, off while
 // MITCAD_SKETCH_PROJECT_FACE is 0 (the UI test libraries set it, so that
 // their sketches on faces start empty as their steps expect).
+// Project's panel shows it too (mitcad#4700, GitHub mitcad/Mitcad#1617):
+// a change saved there or here tells SketchPreferenceNotifier
+// (projectFaceChanged), so that the other follows.
 bool projectFaceOnCreate();
 void saveProjectFaceOnCreate(bool on);
 // No saved value (Restore Defaults): the default above applies again.
 void resetProjectFaceOnCreate();
 
-// "Hide a sketch when a feature uses it" (mitcad#2393, GitHub
-// mitcad/Mitcad#652, settings "sketch/hideUsedSketches"), on by default
-// (the model's rule of mitcad#7). Off: a shown planar sketch that a feature
-// starts to use keeps its light bulb on, set by the model in that feature's
-// undo step; sketches already hidden stay hidden. The model reads it for
-// the whole process (set_hide_used_sketches in the bridge), which
-// applyHideUsedSketches tells it: at start, and whenever the setting is
-// saved, reset or imported.
-bool hideUsedSketches();
-void saveHideUsedSketches(bool on);
-void applyHideUsedSketches();
+// Project's Geometry Type (mitcad#4700, GitHub mitcad/Mitcad#1618,
+// settings "sketch/projectGeometryType": "normal" or "construction"),
+// Normal by default and for an unknown value: the type Project's panel
+// starts with (Construction also while the sketch's Construction (X) mode
+// is on as Project opens), saved when the panel's Geometry Type changes,
+// and the type of the face's outline a new sketch on a planar face gets
+// while projectFaceOnCreate is on (`sketch.create`'s
+// `project_face_construction`). Construction (X) pressed while Project
+// runs changes Project's type for that run only.
+bool projectAsConstruction();
+void saveProjectAsConstruction(bool on);
+
+// "Hide a sketch when a feature uses it" (mitcad#2393, mitcad#3414): the
+// choice and its setting in UsedSketchHiding.hpp. The model reads it for
+// the whole process (set_used_sketch_hiding in the bridge), which
+// applyUsedSketchHiding tells it: at start, and whenever the setting is
+// saved (saveUsedSketchHiding), reset or imported.
+void saveUsedSketchHiding(UsedSketchHiding choice);
+void applyUsedSketchHiding();
 
 // "Apply Fit on sketch edit" (mitcad#3214, GitHub mitcad/Mitcad#793,
 // settings "sketch/fitOnEdit"), off by default: while it is on, Edit Sketch
@@ -91,6 +106,19 @@ constexpr int kDefaultFitZoom = 100;
 // Within kMinFitZoom..kMaxFitZoom; a saved value out of range is clamped.
 int fitZoom();
 void saveFitZoom(int percent);
+
+// "Look at the sketch plane when a sketch opens" (mitcad#5163, GitHub
+// mitcad/Mitcad#1687, settings "sketch/lookAtOnOpen"), on by default:
+// Create Sketch and Edit Sketch of a 2D sketch turn the view to the
+// sketch's plane (OcctViewer::beginSketchView). Off, they keep the view the
+// user had, unless the plane is seen nearly edge-on; Finish Sketch and
+// Cancel Sketch put back the view the sketch was opened from either way,
+// Apply Fit on sketch edit still fits along the kept view, and the Sketch
+// Palette's Look At still turns. 3D sketches never turn.
+bool lookAtOnOpen();
+void saveLookAtOnOpen(bool on);
+// No saved value (Restore Defaults): the default above applies again.
+void resetLookAtOnOpen();
 
 // "Circle and arc dimensions" (mitcad#3213, GitHub mitcad/Mitcad#792,
 // settings "sketch/circleDimension": "auto", "radius" or "diameter"), Auto
@@ -155,6 +183,28 @@ signals:
   // saveHidePlanesWhileSketching or resetHidePlanesWhileSketching changed
   // it (mitcad#3315): the main window draws the datums again.
   void hidePlanesChanged(bool on);
+  // saveShowSketchPoints changed it, or an import set it
+  // (followShowSketchPoints, mitcad#3625): every window's view and Sketch
+  // Palette take it as their Show points.
+  void sketchPointsChanged(bool on);
+  // saveShowAutoselectAfterSketching changed it, or an import set it
+  // (mitcad#3797): every window shows or hides its idle Autoselect.
+  void autoselectChanged(bool on);
+  // saveKeepSelectionAfterConstraint changed it (mitcad#4537): every
+  // Sketch Palette's Keep selection and an open Settings window's box show
+  // it.
+  void keepSelectionChanged(bool on);
+  // saveProjectFaceOnCreate or resetProjectFaceOnCreate changed it, or an
+  // import set it (mitcad#4700): an open Project panel's Project the
+  // Face's Edges into a Sketch on a Face and an open Preferences window's
+  // box show it.
+  void projectFaceChanged(bool on);
+  // saveShowCenterPoints changed it, or an import or Restore Defaults set
+  // it (mitcad#4705): every window's view draws the centres as it says.
+  void centerPointsChanged(bool on);
+  // saveDarkValueFields changed it, or an import or Restore Defaults set
+  // it (mitcad#5162): every open sketch restyles its value fields.
+  void darkValueFieldsChanged(bool on);
 };
 
 // "Hide planes while sketching" (mitcad#3315, GitHub mitcad/Mitcad#1118,
@@ -170,5 +220,140 @@ bool hidePlanesWhileSketching();
 void saveHidePlanesWhileSketching(bool on);
 // No saved value (Restore Defaults): the default above applies again.
 void resetHidePlanesWhileSketching();
+
+// "Show sketch points" (mitcad#3625, settings "sketch/showSketchPoints"),
+// off by default: whether the end, center and lone points of sketches get
+// markers, the edited 2D sketch's, the finished 2D sketches' shown in the
+// 3D view and 3D sketches'. Hidden markers still pick, hover, drag and snap
+// (OcctViewer::setSketchPointsHidden). The Sketch Palette's Show points
+// starts from it and changes it for the rest of the session only
+// (sessionShowPoints); this is what is saved. It replaces the palette's
+// saved "sketch/showPoints" of before, which is no longer read: its false
+// meant what the default now is, and its true does not turn this on.
+bool showSketchPoints();
+// Saves it; a change resets the session's Show points to it and tells
+// every window (SketchPreferenceNotifier::sketchPointsChanged).
+void saveShowSketchPoints(bool on);
+// The session's Show points to the saved preference, and every window told
+// (an import of preferences, which writes the setting itself).
+void followShowSketchPoints();
+// Show points for this session: as the palette last set it, in any window,
+// else the preference.
+bool sessionShowPoints();
+void setSessionShowPoints(bool on);
+
+// "Show center points" (mitcad#4705, GitHub mitcad/Mitcad#1568, settings
+// "sketch/showCenterPoints"), on by default: while Show points is off,
+// whether a circle's, arc's or ellipse's centre keeps its marker. Off, it is
+// drawn without one as the other points on curves (it still picks, hovers,
+// drags and snaps; OcctViewer::setSketchCentresShown), and the overlay
+// paints none over a highlighted curve. Show points on draws every point
+// whatever this says. No Sketch Palette box: only Preferences changes it.
+bool showCenterPoints();
+// Saves it; a change tells every window
+// (SketchPreferenceNotifier::centerPointsChanged).
+void saveShowCenterPoints(bool on);
+
+// "Show Autoselect after sketching" (mitcad#3797, settings
+// "sketch/showAutoselectAfterSketching"), on by default: whether the idle
+// selection card of the Floating layout and the Docked Command panel (and
+// the native macOS inspector) shows Autoselect's profile groups of the last
+// unused sketch. Off, the card leaves them out; profiles picked in the view
+// and every command's own start (Extrude's Manual Profile Selection
+// included) are as they were. Read each time the window sets its idle page
+// (MainWindow::updateAutoselect); a change saved here reaches every window
+// at once through SketchPreferenceNotifier::autoselectChanged.
+bool showAutoselectAfterSketching();
+// Saves it; a change tells every window.
+void saveShowAutoselectAfterSketching(bool on);
+
+// "Link projected geometry by default" (mitcad#3836, GitHub
+// mitcad/Mitcad#1337, settings "sketch/linkProjectedGeometry"), on by
+// default: whether Project's picks follow their sources (Projection Link);
+// off, they keep their place with their sources remembered, so that the
+// geometry's Projection Link can link them later. Project with Options…'s
+// Projection Link starts from it and changes it for that time only.
+bool linkProjectionsByDefault();
+void saveLinkProjectionsByDefault(bool on);
+
+// The Sketch Palette's Show axes (mitcad#4352, GitHub mitcad/Mitcad#1503;
+// saved since mitcad#4630, GitHub mitcad/Mitcad#1610, settings
+// "sketch/showAxes"), on when nothing is saved: as the palette last set it,
+// in any window and at the next start. Only the palette changes it
+// (SketchController::setShowAxes, which tells the other windows).
+bool showSketchAxes();
+void saveShowSketchAxes(bool on);
+
+// The Sketch Palette's Show dimensions and Show constraints (mitcad#5365,
+// GitHub mitcad/Mitcad#1718, settings "sketch/showDimensions" and
+// "sketch/showConstraints"), both on when nothing is saved: as they were
+// last set, in any window and at the next start. Every path that changes
+// them saves them (SketchController::setShowDimensions and
+// setShowConstraints, which tell the other windows): the palette's boxes,
+// Hide/Show Constraints and Dimensions (A) and a double-click on a shown
+// dimension outside sketch mode. Not in Preferences, not in Export
+// Settings, as Show axes.
+bool showSketchDimensions();
+void saveShowSketchDimensions(bool on);
+bool showSketchConstraints();
+void saveShowSketchConstraints(bool on);
+
+// "Keep the selection after a constraint" (mitcad#4537, the setting and
+// what it does in KeepSelection.hpp): saves it; a change tells every
+// Sketch Palette and Preferences (SketchPreferenceNotifier::
+// keepSelectionChanged).
+void saveKeepSelectionAfterConstraint(bool on);
+
+// "Pause alignment hints with" (mitcad#4771, GitHub mitcad/Mitcad#1539,
+// settings "sketch/alignmentHintsPauseKey": "alt-or-shift", "alt" or
+// "shift"), Alt or Shift by default: the key that, held while a 2D sketch
+// tool runs, pauses the alignment hints (Line extensions and Point
+// alignment: no line or point is acquired, the cursor snaps to neither;
+// SketchController). With one key chosen, the other no longer pauses them,
+// and a Pointer move gesture without the chosen key navigates while the
+// tool runs (OcctViewer::pointerMoveAllowed). Dragging a point (Shift or
+// Alt: placed freely), the drawing sheet, 3D sketch tools and image
+// calibration keep both keys. Read each time it is needed, so a change in
+// Preferences applies at once.
+enum class HintPauseKey { AltOrShift, Alt, Shift };
+HintPauseKey hintPauseKey();
+void saveHintPauseKey(HintPauseKey choice);
+// "alt-or-shift", "alt", "shift": the setting's value, and the choice of
+// one (an unknown text is Alt or Shift).
+QString hintPauseKeyId(HintPauseKey choice);
+HintPauseKey hintPauseKeyOf(const QString& id);
+// The keys of `choice`: Alt, Shift, or both.
+Qt::KeyboardModifiers hintPauseKeys(HintPauseKey choice);
+// Whether `modifiers` hold a key that pauses the alignment hints now.
+bool pausesAlignmentHints(Qt::KeyboardModifiers modifiers);
+
+// "Dark value fields on a dark view" (mitcad#5162, GitHub
+// mitcad/Mitcad#1695, settings "sketch/darkValueFields"), off by default:
+// while it is on and the view's background is dark, the value fields a
+// sketch shows over the view (a drawing tool's fields and their name
+// labels, the dimension value editor, its R/Ø switch) take the colour
+// roles' dark values (SketchFieldStyle.hpp); on a light background, and
+// while it is off, they are light as before. Saving it tells every open
+// sketch (SketchPreferenceNotifier::darkValueFieldsChanged).
+bool darkValueFields();
+void saveDarkValueFields(bool on);
+
+} // namespace mitcad::sketch
+
+// "Value field width" (mitcad#5161, GitHub mitcad/Mitcad#1694, settings
+// "sketch/valueFieldCharacters"): the characters a drawing tool's numeric
+// value field makes room for when it starts (SketchController::setFields,
+// valueFieldWidth() in SketchFieldStyle.hpp); a longer value or expression
+// still widens it and it shrinks back (mitcad#1724). Not saved by default:
+// the fields are as wide as they always were. Read when a tool starts, so a
+// change applies to the next tool.
+namespace mitcad::sketch {
+
+// The saved count, kMinValueFieldCharacters or more; 0 when none is saved.
+int valueFieldCharacters();
+// Saves `characters`; at `defaultCharacters` or more (what the default
+// width holds, valueFieldDefaultCharacters()) it takes the setting away.
+void saveValueFieldCharacters(int characters, int defaultCharacters);
+void resetValueFieldCharacters();
 
 } // namespace mitcad::sketch

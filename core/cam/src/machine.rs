@@ -48,6 +48,10 @@ pub struct Spindle {
     pub nose_diameter: f64,
     /// How far that cylinder reaches up from the gauge line (mm).
     pub nose_length: f64,
+    /// The spindle motor's power (kW), for the speeds and feeds
+    /// calculator's power check; none: not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power_kw: Option<f64>,
 }
 
 /// A tool's place in a rack, in machine coordinates: where the gauge line
@@ -102,7 +106,7 @@ pub struct Machine {
     pub name: String,
     /// The post-processor's id (`grbl`, `grblhal`, `reprapfirmware`,
     /// `millenniumos`, `mach3`, `mach4`, `linuxcnc`, `carvera`,
-    /// `carvera_air`, `estlcam`, `haas_pre_ngc`).
+    /// `carvera_air`, `estlcam`, `haas_pre_ngc`, `masso`).
     pub controller: String,
     /// Where the gauge line can go.
     pub travel: Bounds,
@@ -111,6 +115,10 @@ pub struct Machine {
     pub max_feed: f64,
     /// The rapid rate (mm/min), for time estimates.
     pub rapid_feed: f64,
+    /// How stiff the machine is: how deep and wide the speeds and feeds
+    /// calculator's cuts go; none: not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rigidity: Option<crate::cutting_data::Rigidity>,
     #[serde(default)]
     pub zones: Vec<Zone>,
     #[serde(default)]
@@ -124,6 +132,16 @@ pub struct Machine {
     /// (`turning::lathe`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lathe: Option<crate::turning::Lathe>,
+    /// A milling machine's or a router's table, drawn under the stock in
+    /// Simulate; none: not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table: Option<crate::table::Table>,
+    /// The machine Z (G53) the spindle goes straight up to before each
+    /// tool change and at the program's end, where the controller's post
+    /// writes such a move (LinuxCNC, Mach3, Mach4); none: machine zero.
+    /// A little under it (-2) keeps the spindle off the Z home switch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_change_z: Option<f64>,
 }
 
 /// Where the work offset is on the machine: the machine position of the
@@ -163,6 +181,44 @@ pub fn check_with_optional_placement(
     program: &Program,
     placement: Option<&Placement>,
 ) -> Vec<Finding> {
+    check_with_moves(machine, program, placement)
+        .into_iter()
+        .map(|placed| placed.finding)
+        .collect()
+}
+
+/// What a finding of the machine check is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FindingKind {
+    /// The spindle speed is outside the spindle's.
+    Spindle,
+    /// A cutting feed is over the machine's fastest.
+    Feed,
+    /// The gauge line leaves the travel.
+    Travel,
+    /// The tool or the spindle runs into a keep-out zone.
+    Zone,
+}
+
+/// A finding of the machine check with what it is about and the move of
+/// its operation's toolpath where it is found (simulation S5: its place on
+/// the timeline): the first move too fast, the sample out of travel or in
+/// a zone; none for the spindle speed (the operation as a whole).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlacedFinding {
+    pub finding: Finding,
+    pub kind: FindingKind,
+    pub move_index: Option<usize>,
+}
+
+/// [`check_with_optional_placement`]'s findings, each placed
+/// ([`PlacedFinding`]).
+pub fn check_with_moves(
+    machine: &Machine,
+    program: &Program,
+    placement: Option<&Placement>,
+) -> Vec<PlacedFinding> {
     let mut out = Vec::new();
     let mut tool_number = None;
     let mut at = None;
@@ -177,24 +233,32 @@ pub fn check_with_optional_placement(
             && (op.spindle_rpm < machine.spindle.min_rpm
                 || op.spindle_rpm > machine.spindle.max_rpm)
         {
-            out.push(Finding {
-                message: format!(
-                    "{}: the spindle speed is outside what the spindle can do.",
-                    op.name
-                ),
-                operation: i,
-                at: None,
+            out.push(PlacedFinding {
+                finding: Finding {
+                    message: format!(
+                        "{}: the spindle speed is outside what the spindle can do.",
+                        op.name
+                    ),
+                    operation: i,
+                    at: None,
+                },
+                kind: FindingKind::Spindle,
+                move_index: None,
             });
         }
-        let too_fast = op.toolpath.moves.iter().any(|m| match *m {
+        let too_fast = op.toolpath.moves.iter().position(|m| match *m {
             Move::Line { feed, .. } | Move::Arc { feed, .. } => feed > machine.max_feed,
             Move::Rapid { .. } => false,
         });
-        if too_fast {
-            out.push(Finding {
-                message: format!("{}: a feed is faster than the machine can cut.", op.name),
-                operation: i,
-                at: None,
+        if let Some(first) = too_fast {
+            out.push(PlacedFinding {
+                finding: Finding {
+                    message: format!("{}: a feed is faster than the machine can cut.", op.name),
+                    operation: i,
+                    at: None,
+                },
+                kind: FindingKind::Feed,
+                move_index: Some(first),
             });
         }
         if let Some(placement) = placement {
@@ -223,7 +287,7 @@ fn check_moves(
     moves: &[Move],
     placement: &Placement,
     mut at: Option<P3>,
-) -> Vec<Finding> {
+) -> Vec<PlacedFinding> {
     let mut out = Vec::new();
     let step = (tool.radius() / 4.0).clamp(0.05, 1.0);
     let mut outside = false;
@@ -275,10 +339,14 @@ fn check_moves(
             let gauge = [tip[0], tip[1], tip[2] + tool.length];
             if !outside && !machine.travel.contains(gauge) {
                 outside = true;
-                out.push(Finding {
-                    message: format!("{}: the tool goes beyond the machine's travel.", name),
-                    operation: i,
-                    at: Some(p),
+                out.push(PlacedFinding {
+                    finding: Finding {
+                        message: format!("{}: the tool goes beyond the machine's travel.", name),
+                        operation: i,
+                        at: Some(p),
+                    },
+                    kind: FindingKind::Travel,
+                    move_index: Some(move_index),
                 });
             }
             for (z, zone) in machine.zones.iter().enumerate() {
@@ -295,10 +363,14 @@ fn check_moves(
                 if tool_hits || nose_hits {
                     hit[z] = true;
                     let what = if tool_hits { "the tool" } else { "the spindle" };
-                    out.push(Finding {
-                        message: format!("{}: {} runs into {}.", name, what, zone.name),
-                        operation: i,
-                        at: Some(p),
+                    out.push(PlacedFinding {
+                        finding: Finding {
+                            message: format!("{}: {} runs into {}.", name, what, zone.name),
+                            operation: i,
+                            at: Some(p),
+                        },
+                        kind: FindingKind::Zone,
+                        move_index: Some(move_index),
                     });
                 }
             }
@@ -340,9 +412,11 @@ mod tests {
                 spin_up_seconds: 3.0,
                 nose_diameter: 40.0,
                 nose_length: 60.0,
+                power_kw: None,
             },
             max_feed: 5000.0,
             rapid_feed: 8000.0,
+            rigidity: None,
             zones: vec![Zone {
                 name: "the front clamp".into(),
                 bounds: Bounds {
@@ -352,13 +426,16 @@ mod tests {
             }],
             tool_changer: ToolChanger::Manual,
             park: Some([0.0, 780.0, 0.0]),
+            table: None,
             lathe: None,
+            tool_change_z: None,
         }
     }
 
     fn program(moves: Vec<Move>, rpm: f64) -> Program {
         let mut p = Program::new("test", 10.0);
         p.operations.push(ProgramOp {
+            copy: None,
             name: "Contour 1".into(),
             tool: Tool::flat_end_mill(1, 6.0),
             spindle_rpm: rpm,
@@ -368,6 +445,7 @@ mod tests {
                 moves,
                 ..Toolpath::default()
             },
+            notes: String::new(),
         });
         p
     }
@@ -487,6 +565,57 @@ mod tests {
         assert_eq!(check_with_optional_placement(&router(), &p, None), f[..2]);
     }
 
+    #[test]
+    fn each_finding_has_the_move_it_is_found_at() {
+        // The spindle speed is the operation's; the feed too fast first at
+        // move 2; the travel left at move 3; the clamp hit at move 5.
+        let p = program(
+            vec![
+                Move::Rapid {
+                    to: [10.0, -30.0, 5.0],
+                },
+                Move::Line {
+                    to: [10.0, -30.0, -20.0],
+                    feed: 300.0,
+                },
+                Move::Line {
+                    to: [10.0, -20.0, -20.0],
+                    feed: 6000.0,
+                },
+                Move::Line {
+                    to: [750.0, -20.0, -20.0],
+                    feed: 1000.0,
+                },
+                Move::Line {
+                    to: [10.0, -20.0, -20.0],
+                    feed: 1000.0,
+                },
+                Move::Line {
+                    to: [10.0, -80.0, -20.0],
+                    feed: 1000.0,
+                },
+            ],
+            30000.0,
+        );
+        let found = check_with_moves(&router(), &p, Some(&AT));
+        let places: Vec<(FindingKind, Option<usize>)> =
+            found.iter().map(|f| (f.kind, f.move_index)).collect();
+        use FindingKind::*;
+        assert_eq!(
+            places,
+            vec![
+                (Spindle, None),
+                (Feed, Some(2)),
+                (Travel, Some(3)),
+                (Zone, Some(5))
+            ],
+            "{found:?}"
+        );
+        // The same findings as the check without the moves.
+        let plain: Vec<Finding> = found.into_iter().map(|f| f.finding).collect();
+        assert_eq!(plain, check(&router(), &p, &AT));
+    }
+
     const DRILL_PLACEMENT: Placement = Placement {
         work_origin: [100.0, 100.0, -70.0],
     };
@@ -512,6 +641,9 @@ mod tests {
         let mut tool = Tool::flat_end_mill(1, 3.0);
         tool.shape = ToolShape::Drill { point_angle: 118.0 };
         let drill_op = DrillOp {
+            dwell: 0.0,
+            min_peck: 0.0,
+            peck_reduction: 0.0,
             points,
             depths: Depths {
                 top: 0.0,
@@ -521,6 +653,7 @@ mod tests {
             heights: Heights {
                 clearance: 15.0,
                 retract: 2.0,
+                feed: None,
             },
             peck: false,
             chip_break: false,
@@ -530,14 +663,17 @@ mod tests {
                 feed: 150.0,
                 plunge_feed: 150.0,
             },
+            order: Default::default(),
         };
         ProgramOp {
+            copy: None,
             name: name.into(),
             toolpath: drill(&drill_op, &tool).unwrap(),
             tool,
             spindle_rpm: drill_op.cutting.spindle_rpm,
             spindle: SpindleDirection::Cw,
             coolant: Coolant::Off,
+            notes: String::new(),
         }
     }
 

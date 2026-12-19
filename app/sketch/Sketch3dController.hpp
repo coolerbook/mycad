@@ -61,6 +61,7 @@
 #include <gp_Vec.hxx>
 #include <gp_Trsf.hxx>
 
+#include "../commands/CurvatureComb.hpp"
 #include "../framework/Selection.hpp"
 #include "Sketch3dDraw.hpp"
 #include "Sketch3dEdit.hpp"
@@ -109,6 +110,11 @@ enum class Sketch3dTool {
 // A plane-bound tool (mitcad#1550): its shape lies in the active plane
 // through its first point.
 bool isShapeTool(Sketch3dTool tool);
+
+// The tool's new geometry follows Construction (mitcad#3652): every
+// drawing tool but Point, Text and Fillet, as the 3D Sketch Palette shows
+// the box; its precision cursor then shows the construction badge.
+bool followsConstruction(Sketch3dTool tool);
 
 // What a tool shows over the view, in local coordinates.
 struct Sketch3dPreview {
@@ -185,6 +191,15 @@ public:
   // <the agents' text with ids> | shown: <the words>".
   void setHover(const SelectionItem& item);
   const QString& hoverText() const { return m_hoverText; }
+  // The sketch's own point under the pointer (empty: none), which the
+  // overlay draws as the hover's ball while the view draws no point
+  // markers (Show points off, mitcad#3625).
+  const QString& hoverPoint() const { return m_hoverPoint; }
+  // The control polygon segments picked in the view and the one under the
+  // pointer (mitcad#4706), which the overlay draws solid in the selection's
+  // and the hover's color; editSelection() takes the picked ones.
+  QStringList pickedSegments() const;
+  const QString& hoverSegment() const { return m_hoverSegment; }
   // The selected entities of the sketch, described in words (one line
   // each), and the same for agents and the log, with the ids.
   QStringList selectionTexts() const;
@@ -212,8 +227,11 @@ public:
   // The document's length unit and its size in mm.
   QString unit() const;
   double millimetres() const;
-  // The decimal places of lengths in that unit (mitcad#3401).
-  int lengthDecimals() const;
+  // How lengths in that unit are shown (their decimal places, mitcad#3401,
+  // fixed or without trailing zeros, mitcad#3618) and how angles are
+  // (the design's angle places, mitcad#3618).
+  NumberStyle lengthStyle() const;
+  NumberStyle angleStyle() const;
   // A local point of the sketch in the design: the frame, then where the
   // view shows its component (once).
   gp_Pnt designPoint(const Xyz& local) const;
@@ -473,6 +491,26 @@ public:
   bool cutSelection();
   bool paste();
 
+  // --- Curvature comb (Sketch3dComb.cpp, mitcad#3636)
+
+  // As the 2D sketch's (SketchController::showCurvatureComb): the combs of
+  // the selected curves of this sketch, else of its splines and ellipses,
+  // drawn over the sketch in its own frame with their inflection points,
+  // read again as the sketch changes and at each step of a drag from the
+  // drag's live geometry (at the scale the drag started with). A UI
+  // preference (QSettings sketch3d/curvatureComb, off by default), not in
+  // the design; drawn with the Density and Scale Inspect › Curvature Comb
+  // and the palettes share. Logged "3D sketch curvature comb[ (dragging)]:
+  // c3 c5: <curvatureCombLog>" when it changes.
+  bool showCurvatureComb() const { return m_showComb; }
+  void setShowCurvatureComb(bool on);
+  // The combs read again (the selection or the palette's Density or Scale
+  // changed), at their own scale, and drawn.
+  void refreshCurvatureComb();
+  // The combs as last read, in the sketch's local coordinates; empty while
+  // the option is off.
+  const CurvatureCombDrawing& curvatureComb() const { return m_comb; }
+
 signals:
   // The sketch was read again, or the hover or the selection changed: the
   // palette follows.
@@ -525,6 +563,9 @@ private:
   QString shapeHint() const;
   QStringList shapeFields() const;
   int sides() const;
+  // Control Point Spline's degree (mitcad#4358): the one typed in its
+  // Degree field, 3 until one is typed; it stays for the next spline.
+  int splineDegree() const;
   void afterCommit(const QString& endPoint);
   PlacedPoint fromPoint() const;
   bool usesOffsets() const;
@@ -598,6 +639,16 @@ private:
   void setEditNotice(const QString& notice);
   // A press on a tangent handle, a point or a curve of the sketch.
   bool grabAt(const QPointF& position);
+  // The control polygon segment a press at `position` picks
+  // (mitcad#4706), empty for none: one within a curve's pick distance,
+  // not where a handle's tip or a point is, and nearer than any curve; one
+  // lying on its own spline (Degree 1, a straight stretch) where that
+  // spline is selected already, so that a second click there takes the
+  // segment. pressSegment() picks it: alone, or added or taken away with
+  // Ctrl or Shift; a plain click on a picked segment lying on its spline
+  // selects the spline again.
+  QString segmentPick(const QPointF& position, bool* onSpline = nullptr) const;
+  bool pressSegment(const QPointF& position, Qt::KeyboardModifiers modifiers);
   void dragTo(const QPointF& position);
   void applyDragPreview();
   void commitDrag();
@@ -618,6 +669,13 @@ private:
   gp_Trsf m_placement;
   Sketch3dOverlay* m_overlay = nullptr;
   QString m_hoverText;
+  QString m_hoverPoint; // mitcad#3625
+  // The control polygon segments picked in the view and the one under the
+  // pointer (mitcad#4706); a press that picked one, whose release is its
+  // own too.
+  QStringList m_segments;
+  QString m_hoverSegment;
+  bool m_segmentPressed = false;
   QString m_paletteHover;        // the palette's row under the pointer
   QJsonArray m_paletteHoverPlaces; // what the view paints for it
   std::optional<Relation3> m_axisGuide; // an axis button under the pointer (mitcad#2662)
@@ -643,6 +701,11 @@ private:
   TypedValue m_size;
   TypedValue m_size2;
   TypedValue m_sidesField;
+  // Control Point Spline's Degree (mitcad#4358), kept as the sides are,
+  // and what the last spline's degree was lowered to for fewer points
+  // (said in the hint until the next point is placed).
+  TypedValue m_degreeField;
+  QString m_splineDegreeNote;
   TypedValue m_textField;
   TypedValue m_textHeight;
   std::optional<Xyz> m_textFrame; // a text's frame corner, dragged
@@ -733,6 +796,25 @@ private:
   bool m_sourceSnapped = false;
   QString m_editNotice;
   QString m_loggedDrag;
+  // Curvature comb (mitcad#3636): the option, the combs, the scale a drag
+  // keeps and the line last logged; the model's answer to a query
+  // (Sketch3dEditing.cpp), so that Sketch3dComb.cpp needs no view.
+  void updateCurvatureComb();
+  QJsonObject queryModel(const QJsonObject& query) const;
+  bool m_showComb = false;
+  CurvatureCombDrawing m_comb;
+  double m_combScale = 0.0;
+  QString m_combLogged;
+
+public:
+  // A panel over the sketch (mitcad#4707: Mirror and the patterns): while
+  // paused, a press in the view drags nothing and no tool runs; the view's
+  // picks go to the panel's inputs.
+  void setPaused(bool paused) { m_paused = paused; }
+  bool paused() const { return m_paused; }
+
+private:
+  bool m_paused = false;
 };
 
 } // namespace sketch

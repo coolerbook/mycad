@@ -8,7 +8,7 @@
 // components through their occurrence; the axes through the anchor on the
 // active plane as guidance; and, lowest, the face in front under the
 // pointer (On Face, mitcad#1549). Sketch3dDraw.hpp's chooseSnap() picks the
-// winner; the sources are written as commands.md's "Linked references".
+// winner; the sources are written as reference/sketch-3d.md's "Linked references".
 
 #include "Sketch3dController.hpp"
 
@@ -180,7 +180,7 @@ const std::vector<gp_Pnt>& Sketch3dController::polylineOf(const SelectionItem& i
 
 QJsonObject Sketch3dController::withOccurrence(QJsonObject source, const SelectionItem& item) const {
   // Geometry of another component is linked through where it was picked
-  // and where the sketch's own component is seen (commands.md "Geometry of
+  // and where the sketch's own component is seen (reference/sketch-projections.md "Geometry of
   // other components").
   const QString own = m_host.sketchOccurrence(m_uid);
   if (item.occurrence != own) {
@@ -195,7 +195,7 @@ QJsonObject Sketch3dController::withOccurrence(QJsonObject source, const Selecti
 QString Sketch3dController::sourceOwnerText(const SelectionItem& item) const {
   QString owner = item.owner;
   if (item.kind == SelectKind::SketchPoint || item.kind == SelectKind::SketchCurve ||
-      item.kind == SelectKind::Feature) {
+      item.kind == SelectKind::Feature || item.kind == SelectKind::Point) {
     const QString name = m_hooks.featureName ? m_hooks.featureName(item.owner) : QString();
     if (!name.isEmpty() && name != item.owner) {
       owner = QStringLiteral("%1 (%2)").arg(name, item.owner);
@@ -402,6 +402,17 @@ void Sketch3dController::addPickedCandidates(const SelectionItem& item, const QP
     offer(SnapKind::LinkedPoint, local.front(), pixels(local.front()),
         withOccurrence({{QStringLiteral("sketch"), item.owner}, {QStringLiteral("point"), item.name}}, item),
         QStringLiteral("point %1 of %2").arg(item.name, owner));
+    break;
+  case SelectKind::Point:
+    // A construction point (mitcad#3953): a linked point that follows it,
+    // so that a route (a Pipe's path) runs through it. The origin is the
+    // sketch's own Origin snap.
+    if (item.owner == QStringLiteral("origin") || !m_viewer.inSight(design.front())) {
+      return;
+    }
+    offer(SnapKind::LinkedPoint, local.front(), pixels(local.front()),
+        withOccurrence({{QStringLiteral("datum"), item.owner}}, item),
+        QStringLiteral("construction point %1").arg(owner));
     break;
   case SelectKind::SketchCurve: {
     // Its ends are its points, which snap as points of that sketch.

@@ -2,6 +2,7 @@
 #include "SettingsWindow.hpp"
 
 #include <algorithm>
+#include <vector>
 
 #include <QCloseEvent>
 #include <QDebug>
@@ -16,17 +17,46 @@
 #include <QShortcut>
 #include <QShowEvent>
 #include <QSignalBlocker>
-#include <QStackedWidget>
+#include <QStackedLayout>
 #include <QStyle>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QVariant>
 
+#include "PreferencesPageLayout.hpp"
 #include "Theme.hpp"
 #include "UiSizes.hpp"
 
 namespace mitcad {
+
+// QStackedLayout can use a hidden page's wrapped text when the visible
+// page asks for its height at a particular width. Size Settings for the
+// visible pane so showing an update notice does not resize it to another pane.
+class SettingsPages : public QStackedLayout {
+public:
+  using QStackedLayout::QStackedLayout;
+
+  QSize sizeHint() const override {
+    const auto* page = itemAt(currentIndex());
+    return page ? page->sizeHint() : QSize(0, 0);
+  }
+
+  QSize minimumSize() const override {
+    const auto* page = itemAt(currentIndex());
+    return page ? page->minimumSize() : QSize(0, 0);
+  }
+
+  bool hasHeightForWidth() const override {
+    const auto* page = itemAt(currentIndex());
+    return page && page->hasHeightForWidth();
+  }
+
+  int heightForWidth(int width) const override {
+    const auto* page = itemAt(currentIndex());
+    return page ? page->heightForWidth(width) : -1;
+  }
+};
 
 // A button of the row: the icon above the name, a rounded tint behind it when
 // the pane is the chosen one (the accent colour) or the pointer is over it.
@@ -98,7 +128,8 @@ private:
 
 SettingsWindow::SettingsWindow(QWidget* parent, Selector selector) : QWidget(parent, Qt::Window) {
   setAttribute(Qt::WA_DeleteOnClose);
-  m_pages = new QStackedWidget;
+  auto* pages = new QWidget;
+  m_pages = new SettingsPages(pages);
   auto* layout = new QVBoxLayout(this);
   // The window takes the size of the chosen pane, and cannot be resized.
   layout->setSizeConstraint(QLayout::SetFixedSize);
@@ -114,7 +145,7 @@ SettingsWindow::SettingsWindow(QWidget* parent, Selector selector) : QWidget(par
     m_listColumn->addWidget(m_list);
     m_listColumn->addStretch(1);
     row->addLayout(m_listColumn);
-    row->addWidget(m_pages, 1);
+    row->addWidget(pages, 1);
     layout->addLayout(row);
     connect(m_list, &QListWidget::currentRowChanged, this, [this](int row) {
       if (row >= 0) showPane(row);
@@ -134,7 +165,7 @@ SettingsWindow::SettingsWindow(QWidget* parent, Selector selector) : QWidget(par
     line->setFrameShape(QFrame::HLine);
     line->setFrameShadow(QFrame::Sunken);
     layout->addWidget(line);
-    layout->addWidget(m_pages);
+    layout->addWidget(pages);
   }
 
   // The footer under the pane (mitcad#1479): a quiet note that a change was
@@ -175,6 +206,9 @@ SettingsWindow::SettingsWindow(QWidget* parent, Selector selector) : QWidget(par
 
 void SettingsWindow::addPane(const QString& title, const QIcon& icon, QWidget* page) {
   page->setProperty("nativePaneTitle", title);
+  // A pane in a scroll area of its own, limited by setMostHeight (fitPanes);
+  // by its pane's index. dynamic_cast: the class has no Q_OBJECT.
+  m_paneScrolls.push_back(dynamic_cast<PreferencesPageScroll*>(page));
   if (m_list != nullptr) {
     m_list->addItem(title);
     // As wide as its entries with a search's count ("Display (12)",
@@ -214,11 +248,9 @@ void SettingsWindow::showPane(int index) {
   }
   for (int i = 0; i < m_pages->count(); ++i) {
     if (std::size_t(i) < m_buttons.size()) m_buttons[std::size_t(i)]->setChecked(i == index);
-    // Ignored pages do not count for the stack's size.
-    m_pages->widget(i)->setSizePolicy(i == index ? QSizePolicy::Preferred : QSizePolicy::Ignored,
-                                      i == index ? QSizePolicy::Preferred : QSizePolicy::Ignored);
   }
   m_pages->setCurrentIndex(index);
+  m_pages->invalidate();
   layout()->invalidate();
   layout()->activate();
 }
@@ -246,6 +278,44 @@ void SettingsWindow::showEvent(QShowEvent* event) {
   // platform's font) were not the final ones.
   layout()->invalidate();
   layout()->activate();
+  fitPanes();
+}
+
+void SettingsWindow::fitPanes() {
+  if (m_mostHeight <= 0) {
+    return;
+  }
+  // The panes in a scroll area of their own (PreferencesPageScroll), at
+  // their own heights first; the tallest shown to measure what the window
+  // needs besides its pane (the margins, the footer, a page list taller
+  // than a short pane).
+  std::vector<PreferencesPageScroll*> scrolls;
+  int tallest = -1;
+  int tallestHeight = -1;
+  for (int i = 0; i < int(m_paneScrolls.size()); ++i) {
+    PreferencesPageScroll* scroll = m_paneScrolls[std::size_t(i)];
+    if (scroll == nullptr) {
+      continue;
+    }
+    scroll->setMostHeight(QWIDGETSIZE_MAX);
+    scrolls.push_back(scroll);
+    const int height = scroll->sizeHint().height();
+    if (height > tallestHeight) {
+      tallestHeight = height;
+      tallest = i;
+    }
+  }
+  if (scrolls.empty()) {
+    return;
+  }
+  const int shown = currentPane();
+  showPane(tallest);
+  const PreferencesPageScroll* measured = m_paneScrolls[std::size_t(tallest)];
+  const int around = std::max(0, sizeHint().height() - measured->sizeHint().height());
+  for (PreferencesPageScroll* scroll : scrolls) {
+    scroll->setMostHeight(m_mostHeight - around);
+  }
+  showPane(shown);
 }
 
 QString SettingsWindow::savedNoteText() {

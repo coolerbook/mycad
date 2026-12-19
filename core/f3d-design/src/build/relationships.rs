@@ -339,9 +339,14 @@ impl Builder<'_> {
                 .and_then(|&h| super::placements::history(seg, h))
         {
             let path: Vec<u64> = if h.path.is_empty() {
+                // A pattern's copy is no occurrence its record names
+                // (mitcad#3674).
+                let stored = super::placements::Stored::new();
                 h.steps
                     .first()
-                    .and_then(|(item, _)| super::item_occurrence(seg, *item))
+                    .and_then(|(item, m)| {
+                        super::placements::path_less_occurrence(seg, *item, m, &stored)
+                    })
                     .into_iter()
                     .collect()
             } else {
@@ -356,6 +361,20 @@ impl Builder<'_> {
                 v["component"] = json!(name);
             }
             v["_f3d"]["path"] = json!(path);
+        }
+        // The component of this design the path ends in (mitcad#5238): the
+        // inputs' pass looks the side's faces and edges up in its history
+        // too (`inputs::side_component`).
+        let last = v
+            .pointer("/_f3d/path")
+            .and_then(Value::as_array)
+            .and_then(|p| p.last())
+            .and_then(Value::as_u64);
+        if let Some(info) = last
+            .and_then(|o| super::occurrence_info(seg, o))
+            .filter(|i| i.context.is_none())
+        {
+            v["_f3d"]["component_object"] = json!(info.component);
         }
         Some(v)
     }

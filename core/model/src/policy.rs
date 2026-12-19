@@ -12,7 +12,15 @@
 //!   captured positions, patterns of occurrences, BUILD's bound lengths
 //!   measured between them) and Component from
 //!   Bodies (whose component counts under `components`) are not
-//!   modelling features.
+//!   modelling features. Nor are patterns and mirrors of components
+//!   (Rectangular, Circular and Path Pattern and Mirror of occurrences,
+//!   mitcad#3657: the one way to repeat identical copies, in any owner)
+//!   and construction planes, axes and points (an assembly's datums,
+//!   mitcad#3657). The base feature that holds a linked design's bodies
+//!   (a linked component's, or a component of a design linked with its
+//!   components) is the link's, not a modelling feature of the owner: a
+//!   linked design whose root or sub-assembly has the Assembly policy
+//!   keeps that policy here.
 //! - Sketch attachment: a sketch whose plane is another owner's face or
 //!   plane (its `plane_link`) needs both its own owner's
 //!   `attach_to_others` and the other owner's `attachments_from_others`.
@@ -23,11 +31,21 @@
 //!   a side allows that side.
 //! - References: every other link to another owner's geometry (linked
 //!   projections, extrude objects, combine and split tools, sweep bodies,
-//!   construction planes on faces) needs the consumer owner's
+//!   construction planes on faces, sketch profiles of another owner's
+//!   sketch, mitcad#3553) needs the consumer owner's
 //!   `reference_others` and the source owner's `references_from_others`.
 //!   An unlinked projection keeps no link and is not a reference. Joints
 //!   and assembly constraints connect occurrences and are not governed by
 //!   the reference settings.
+//!
+//! - Movement (mitcad#5279, [`Movement`]): how the components placed
+//!   directly in the owner may be moved and kept moved: `free` (the
+//!   default), `joints` (only along their joints, assembly constraints and
+//!   rigid groups) or `play` (no kept moves: they are only posed for the
+//!   session). A field of its own with three values, outside the nine
+//!   bools ([`Setting::ALL`]). The model commands that move components
+//!   refuse what it does not allow (`document/movement.rs`); a Move or
+//!   Captured Position the owner holds already is listed, never removed.
 //!
 //! A policy governs new actions only. Content that breaks it is a
 //! violation, listed and counted, never removed or detached; the model
@@ -40,7 +58,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use crate::assembly::Assembly;
-use crate::features::{FeatureDef, FeatureEntry};
+use crate::features::{FeatureDef, FeatureEntry, PatternObjects};
 use crate::ids::{ComponentUid, FeatureUid, OccurrenceUid};
 use crate::links::{OccurrenceLink, OccurrenceLinkExt};
 
@@ -62,9 +80,85 @@ impl DesignPreset {
             _ => None,
         }
     }
+
+    /// Its id, as [`DesignPreset::from_id`] reads it (`part` for
+    /// Component).
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Hybrid => "hybrid",
+            Self::Assembly => "assembly",
+            Self::Component => "part",
+        }
+    }
+
+    /// The preset a design is, read from its root's policy and its
+    /// structure (mitcad#3547: the design lists' and the Browser Root's
+    /// icons), or None for a custom layout:
+    ///
+    /// - the root an Assembly: Assembly;
+    /// - the root a Component with no occurrence placed in it: Component
+    ///   (the Component preset's start since mitcad#3547);
+    /// - the root Hybrid with one component definition, a Component placed
+    ///   once directly in the root, and no feature of the root's own:
+    ///   Component (the layout new Component designs had before);
+    /// - else the root Hybrid: Hybrid.
+    ///
+    /// `components` are the definitions with their policies, `occurrences`
+    /// each occurrence's component and parent, `root_features` whether the
+    /// root owns a sketch or feature.
+    pub fn of_layout(
+        root: &Policy,
+        components: &[(ComponentUid, Policy)],
+        occurrences: &[(ComponentUid, ComponentUid)],
+        root_features: bool,
+    ) -> Option<Self> {
+        match root.preset_name()? {
+            "assembly" => Some(Self::Assembly),
+            "part" => occurrences
+                .iter()
+                .all(|(_, parent)| !parent.is_root())
+                .then_some(Self::Component),
+            _ => {
+                let legacy = !root_features
+                    && matches!((components, occurrences),
+                        ([(uid, policy)], [(component, parent)])
+                            if component == uid && parent.is_root() && *policy == Policy::PART);
+                Some(if legacy {
+                    Self::Component
+                } else {
+                    Self::Hybrid
+                })
+            }
+        }
+    }
+
+    /// [`DesignPreset::of_layout`] of a design's assembly and timeline.
+    pub fn of_design<'a>(
+        assembly: &Assembly,
+        features: impl IntoIterator<Item = &'a FeatureEntry>,
+    ) -> Option<Self> {
+        let components: Vec<(ComponentUid, Policy)> = assembly
+            .components
+            .iter()
+            .map(|c| (c.uid, c.policy))
+            .collect();
+        let occurrences: Vec<(ComponentUid, ComponentUid)> = assembly
+            .occurrences
+            .iter()
+            .map(|o| (o.component, o.parent))
+            .collect();
+        let root_features = features.into_iter().any(|f| f.component.is_root());
+        Self::of_layout(
+            &assembly.root_policy,
+            &components,
+            &occurrences,
+            root_features,
+        )
+    }
 }
 
-/// The nine settings of one owner.
+/// The nine settings of one owner, and how its components move
+/// (`movement`, mitcad#5279).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Policy {
@@ -92,6 +186,74 @@ pub struct Policy {
     pub reference_others: bool,
     /// Other owners may reference its geometry.
     pub references_from_others: bool,
+    /// How the components placed directly in it may be moved and kept
+    /// moved (mitcad#5279). Left out of the JSON while `free`, so that a
+    /// design, an own preset or a project's marker without it reads in
+    /// older versions.
+    #[serde(default, skip_serializing_if = "Movement::is_free")]
+    pub movement: Movement,
+}
+
+/// How an owner's components may be moved and kept moved (mitcad#5279),
+/// from the loosest to the strictest: `free`, `joints`, `play`.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Movement {
+    /// Kept moves of any kind (Move/Copy, a placement set, a drag along
+    /// joints).
+    #[default]
+    Free,
+    /// Kept moves only along joints, assembly constraints and rigid
+    /// groups: a joint drag, Drive Joint.
+    Joints,
+    /// No kept moves: components are posed for the session only.
+    Play,
+}
+
+impl Movement {
+    /// The three, from the loosest to the strictest.
+    pub const ALL: [Self; 3] = [Self::Free, Self::Joints, Self::Play];
+
+    pub fn is_free(&self) -> bool {
+        *self == Self::Free
+    }
+
+    /// Its name in files, commands and answers.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Free => "free",
+            Self::Joints => "joints",
+            Self::Play => "play",
+        }
+    }
+
+    /// The movement named `key` (`full` is the window's name of `free`).
+    pub fn from_key(key: &str) -> Option<Self> {
+        match key {
+            "free" | "full" => Some(Self::Free),
+            "joints" => Some(Self::Joints),
+            "play" => Some(Self::Play),
+            _ => None,
+        }
+    }
+
+    /// Whether it allows more than `other`.
+    pub fn looser_than(self, other: Self) -> bool {
+        self < other
+    }
+
+    /// The stricter of the two.
+    pub fn stricter(self, other: Self) -> Self {
+        self.max(other)
+    }
+
+    /// Whether it allows a kept move that needs `needed` (`Free` a free
+    /// move, `Joints` one along joints).
+    pub fn allows(self, needed: Self) -> bool {
+        self <= needed
+    }
 }
 
 impl Policy {
@@ -108,6 +270,7 @@ impl Policy {
         first_sketch_attachments_from_others: true,
         reference_others: true,
         references_from_others: true,
+        movement: Movement::Free,
     };
     /// Holds sketches and features, with incoming references and first-sketch
     /// attachments allowed. Cross-component references out are opt-in.
@@ -121,6 +284,7 @@ impl Policy {
         first_sketch_attachments_from_others: true,
         reference_others: false,
         references_from_others: true,
+        movement: Movement::Free,
     };
     /// Holds components, no sketches or modelling features of its own;
     /// takes other components' first sketches.
@@ -166,8 +330,19 @@ impl Policy {
     /// The preset this policy is, if any. Without sketches,
     /// `first_sketch_attaches` governs nothing and is not compared: an
     /// Assembly stored before the setting existed reads it as on and is
-    /// still one (mitcad#293).
+    /// still one (mitcad#293). `movement` is not compared either
+    /// (mitcad#5279): an Assembly root whose components move only along
+    /// their joints is still an Assembly, with its icons and layout.
     pub fn preset_name(&self) -> Option<&'static str> {
+        let this = &Self {
+            movement: Movement::Free,
+            ..*self
+        };
+        this.preset_name_of_settings()
+    }
+
+    /// [`Policy::preset_name`] of a policy whose movement is free.
+    fn preset_name_of_settings(&self) -> Option<&'static str> {
         [
             ("assembly", Self::ASSEMBLY),
             ("part", Self::PART),
@@ -287,8 +462,54 @@ pub fn containment<P>(def: &FeatureDef<P>) -> Option<Setting> {
         | FeatureDef::ConstraintSet(_)
         | FeatureDef::PatternAtPoints(_)
         | FeatureDef::BoundLength(_)
-        | FeatureDef::EdgeFrame(_) => None,
+        | FeatureDef::EdgeFrame(_)
+        // A Measured Parameter measures, also in an assembly (mitcad#4708).
+        | FeatureDef::MeasuredParameter(_) => None,
+        // An assembly's datums and its patterns of components (mitcad#3657),
+        // the base feature of a design linked with its components.
+        def if is_datum(def) || repeats_occurrences(def) => None,
+        FeatureDef::Base(base) if base.linked_tree => None,
         _ => Some(Setting::Features),
+    }
+}
+
+/// Whether a feature is a construction plane, axis or point: an assembly
+/// may hold them (mitcad#3657).
+pub(crate) fn is_datum<P>(def: &FeatureDef<P>) -> bool {
+    matches!(
+        def,
+        FeatureDef::ConstructionPlane(_)
+            | FeatureDef::ConstructionAxis(_)
+            | FeatureDef::ConstructionPoint(_)
+    )
+}
+
+/// Whether a feature is a Rectangular, Circular or Path Pattern or a
+/// Mirror of occurrences (mitcad#3111): it arranges components, as
+/// Pattern at Points does (mitcad#3657).
+fn repeats_occurrences<P>(def: &FeatureDef<P>) -> bool {
+    let objects = match def {
+        FeatureDef::RectangularPattern(d) => &d.objects,
+        FeatureDef::CircularPattern(d) => &d.objects,
+        FeatureDef::PathPattern(d) => &d.objects,
+        FeatureDef::Mirror(d) => &d.objects,
+        _ => return false,
+    };
+    matches!(objects, PatternObjects::Components { .. })
+}
+
+/// Whether a feature holds the bodies of a linked design in its owner: a
+/// linked component's base feature (its link's `feature`) or a base
+/// feature of a design linked with its components (mitcad#3657). It comes
+/// with the link, so the owner's containment does not govern it.
+fn holds_linked_bodies(assembly: &Assembly, entry: &FeatureEntry) -> bool {
+    match &entry.def {
+        FeatureDef::Base(base) if base.linked_tree => true,
+        FeatureDef::Base(_) => assembly
+            .component(entry.component)
+            .and_then(|c| c.link.as_ref())
+            .is_some_and(|link| link.feature == entry.uid),
+        _ => false,
     }
 }
 
@@ -303,6 +524,12 @@ enum LinkKind {
 /// workers leave it to the recompute, mitcad#842).
 pub(crate) fn links_other_components(def: &FeatureDef) -> bool {
     !links(def).is_empty()
+}
+
+/// Every link of a feature to other components' geometry, attachments and
+/// references alike (mitcad#3288: the Browser's geometry link markers).
+pub(crate) fn feature_links(def: &FeatureDef) -> Vec<&OccurrenceLink> {
+    links(def).into_iter().map(|(_, link)| link).collect()
 }
 
 /// The links of a feature to other components' geometry.
@@ -346,12 +573,27 @@ fn links(def: &FeatureDef) -> Vec<(LinkKind, &OccurrenceLink)> {
         FeatureDef::IsoparametricCurve(i) => i.links.values().collect(),
         // A Blend Curve from another component's edge (mitcad#3118).
         FeatureDef::BlendCurve(b) => b.links.values().collect(),
+        // A Curve on Face on another component's face, and its ends at what
+        // other components hold (mitcad#3532, mitcad#4183).
+        FeatureDef::CurveOnFace(c) => c.links.values().chain(c.datum_links.values()).collect(),
         // A Shaft Spline mating another component's spline (mitcad#2708).
         FeatureDef::ShaftSpline(s) => s.mate_link.iter().collect(),
-        _ => Vec::new(),
+        // A primitive on another component's face (mitcad#4306).
+        def => def
+            .primitive_links()
+            .map(|links| links.values().collect())
+            .unwrap_or_default(),
     };
     let mut out: Vec<(LinkKind, &OccurrenceLink)> = references
         .into_iter()
+        // Sketch profiles of other components (mitcad#3553).
+        .chain(def.profile_links().into_iter().map(|(_, link)| link))
+        // Curves of other components a path runs along (mitcad#5438).
+        .chain(
+            def.path_links()
+                .into_iter()
+                .flat_map(|links| links.values()),
+        )
         .map(|link| (LinkKind::Reference, link))
         .collect();
     if let FeatureDef::Sketch(s) = def
@@ -365,10 +607,13 @@ fn links(def: &FeatureDef) -> Vec<(LinkKind, &OccurrenceLink)> {
 /// Whether a feature counts for an owner's first sketch: a sketch or a
 /// modelling feature before it makes a sketch not its first (mitcad#293).
 pub(crate) fn starts_owner<P>(def: &FeatureDef<P>) -> bool {
-    matches!(
-        containment(def),
-        Some(Setting::Sketches | Setting::Features)
-    )
+    // Construction geometry counts as before mitcad#3657, which only lets
+    // an assembly hold it.
+    is_datum(def)
+        || matches!(
+            containment(def),
+            Some(Setting::Sketches | Setting::Features)
+        )
 }
 
 /// The setting of `policy` that refuses one side of a link governed by
@@ -412,6 +657,7 @@ pub(crate) fn violations(
         }
         if let Some(setting) = containment(&f.def)
             && !own.allows(setting)
+            && !holds_linked_bodies(assembly, f)
         {
             out.push(Violation {
                 owner,
@@ -461,6 +707,39 @@ pub(crate) fn violations(
         }
     }
     out
+}
+
+/// The occurrences a Move of components or a Captured Position moves
+/// (mitcad#5279); none for another feature.
+pub(crate) fn moved_occurrences<P>(def: &FeatureDef<P>) -> Vec<OccurrenceUid> {
+    match def {
+        FeatureDef::MoveOccurrence(m) => m.occurrences.clone(),
+        FeatureDef::CapturePosition(c) => c.positions.iter().map(|p| p.occurrence).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The Moves of components and Captured Positions that move a component
+/// placed directly in `owner`, while `movement` (the owner's) is not free
+/// (mitcad#5279): listed and counted as violations are, never removed.
+pub(crate) fn movement_violations(
+    assembly: &Assembly,
+    features: &[std::sync::Arc<FeatureEntry>],
+    owner: ComponentUid,
+    movement: Movement,
+) -> Vec<FeatureUid> {
+    if movement.is_free() {
+        return Vec::new();
+    }
+    features
+        .iter()
+        .filter(|f| {
+            moved_occurrences(&f.def)
+                .iter()
+                .any(|o| assembly.occurrence(*o).is_some_and(|o| o.parent == owner))
+        })
+        .map(|f| f.uid)
+        .collect()
 }
 
 /// Each offending object once per owner and setting, in order.

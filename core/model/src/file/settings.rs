@@ -8,7 +8,13 @@
 //!   prefix). A marker without them means locks on with the defaults and no
 //!   live updates. The web viewer (mitcad#423): whether File > Project > Web
 //!   Viewer turned it on, and whether a Save that records a version updates
-//!   its pages; a marker without it means it is off.
+//!   its pages; a marker without it means it is off. Part numbering
+//!   (mitcad#3538, [`PartNumbering`]): the prefix, suffix and digits of
+//!   the project's automatic part numbers and the sequence's next number;
+//!   a marker without it means parts are not numbered automatically. The
+//!   design policy (mitcad#4973, [`ProjectPolicy`]): the default preset of
+//!   new designs, soft or enforced with the allowed presets, and the own
+//!   presets it uses by value; a marker without it means none.
 //! - **This computer** ([`LocalSettings`]): live updates for this project
 //!   (the project's broker, off, or another broker: `mqtt.json`) and sync
 //!   (send each version at once, how often to check the remote:
@@ -30,7 +36,9 @@ use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
+pub use super::part_numbering::PartNumbering;
 use super::project::{LOCAL_DIR, PROJECT_MARKER, write_atomically};
+pub use crate::project_policy::ProjectPolicy;
 
 /// The file of the live-updates setting of this computer, relative to the
 /// project's folder.
@@ -290,14 +298,24 @@ pub struct SharedSettings {
     pub live_updates: Option<LiveUpdates>,
     /// None: the web viewer is not turned on.
     pub web_viewer: Option<WebViewer>,
+    /// The project's part numbering (mitcad#3538); None: parts are not
+    /// numbered automatically.
+    pub part_numbering: Option<PartNumbering>,
+    /// The project's design policy (mitcad#4973); None: designs start
+    /// with the user's own choice and keep any policy.
+    pub design_policy: Option<ProjectPolicy>,
 }
 
 impl SharedSettings {
     /// `{"edit_locks": {"enabled", "idle_minutes", "poll_seconds"},
     /// "live_updates": {"broker", "prefix"} | null,
-    /// "web_viewer": {"update_on_save"} | null}`.
+    /// "web_viewer": {"update_on_save"} | null,
+    /// "part_numbering": {"prefix", "suffix", "digits", "next"} | null,
+    /// "design_policy": {"default", "enforced", "allowed", "presets"} |
+    /// null}`.
     pub fn to_json(&self) -> Value {
         json!({
+            "design_policy": self.design_policy.as_ref().map(ProjectPolicy::to_json),
             "edit_locks": {
                 "enabled": self.edit_locks.enabled,
                 "idle_minutes": self.edit_locks.idle_minutes,
@@ -305,6 +323,7 @@ impl SharedSettings {
             },
             "live_updates": self.live_updates.as_ref().map(LiveUpdates::to_json),
             "web_viewer": self.web_viewer.map(WebViewer::to_json),
+            "part_numbering": self.part_numbering.as_ref().map(PartNumbering::to_json),
         })
     }
 
@@ -372,6 +391,24 @@ impl SharedSettings {
                 Ok(viewer) => settings.web_viewer = Some(viewer),
                 Err(problem) if strict => return Err(problem),
                 Err(problem) => problems.push(format!("the web viewer is off: {problem}")),
+            },
+        }
+        // Part numbering (mitcad#3538).
+        match value.get("part_numbering") {
+            None | Some(Value::Null) => {}
+            Some(numbering) => match PartNumbering::from_json(numbering) {
+                Ok(numbering) => settings.part_numbering = Some(numbering),
+                Err(problem) if strict => return Err(problem),
+                Err(problem) => problems.push(format!("part numbering is off: {problem}")),
+            },
+        }
+        // The design policy (mitcad#4973).
+        match value.get("design_policy") {
+            None | Some(Value::Null) => {}
+            Some(policy) => match ProjectPolicy::from_json(policy) {
+                Ok(policy) => settings.design_policy = Some(policy),
+                Err(problem) if strict => return Err(problem),
+                Err(problem) => problems.push(format!("the design policy is off: {problem}")),
             },
         }
         Ok((settings, problems))
@@ -658,6 +695,22 @@ pub fn write_shared(root: &Path, settings: &SharedSettings) -> io::Result<bool> 
             marker.remove("web_viewer");
         }
     }
+    match &settings.part_numbering {
+        Some(_) => {
+            marker.insert("part_numbering".to_owned(), value["part_numbering"].clone());
+        }
+        None => {
+            marker.remove("part_numbering");
+        }
+    }
+    match &settings.design_policy {
+        Some(_) => {
+            marker.insert("design_policy".to_owned(), value["design_policy"].clone());
+        }
+        None => {
+            marker.remove("design_policy");
+        }
+    }
     let mut text = serde_json::to_string_pretty(&Value::Object(marker)).expect("serializable");
     text.push('\n');
     if text.as_bytes() == old.as_slice() {
@@ -920,6 +973,13 @@ mod tests {
             web_viewer: Some(WebViewer {
                 update_on_save: false,
             }),
+            part_numbering: Some(PartNumbering {
+                prefix: "ACME-".to_owned(),
+                suffix: "-A".to_owned(),
+                digits: 3,
+                next: 12,
+            }),
+            design_policy: None,
         };
         assert!(write_shared(root, &shared).unwrap());
         assert!(!write_shared(root, &shared).unwrap(), "unchanged");
@@ -929,6 +989,8 @@ mod tests {
         assert_eq!(marker["version"], 1);
         assert_eq!(marker["edit_locks"]["idle_minutes"], 15);
         assert_eq!(marker["web_viewer"]["update_on_save"], false);
+        assert_eq!(marker["part_numbering"]["prefix"], "ACME-");
+        assert_eq!(marker["part_numbering"]["next"], 12);
 
         let local = LocalSettings {
             live: LiveHere::Off,
@@ -958,6 +1020,7 @@ mod tests {
             serde_json::from_slice(&fs::read(root.join(PROJECT_MARKER)).unwrap()).unwrap();
         assert!(marker.get("live_updates").is_none());
         assert!(marker.get("web_viewer").is_none());
+        assert!(marker.get("part_numbering").is_none());
 
         fs::write(root.join(PROJECT_MARKER), vec![b' '; 70 * 1024]).unwrap();
         let (settings, problems) = ProjectSettings::read(root);

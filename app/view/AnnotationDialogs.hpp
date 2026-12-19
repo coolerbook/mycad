@@ -49,21 +49,28 @@ std::optional<QJsonValue> askAnnotationDecimals(QWidget* parent, const QJsonValu
 // any other typed).
 std::optional<QJsonValue> askAnnotationTextHeight(QWidget* parent, const QJsonObject& current);
 // A tolerance as the model takes it, null for none; `angle`: in degrees
-// and without fit codes.
+// and without fit codes. `lengthUnit` (mitcad#3420, a drawing sheet's
+// length unit, "in"): the unit a length's Value, Upper deviation and Lower
+// deviation are shown and typed in (view/ToleranceUnit.hpp); the
+// tolerance stays in mm, a field left as it was keeps its stored value.
+// Empty: mm.
 std::optional<QJsonValue> askAnnotationTolerance(QWidget* parent, const QJsonValue& current, bool angle,
-                                                 const QString& what);
+                                                 const QString& what, const QString& lengthUnit = QString());
 // A note's text (several lines), `current` to start with (a note's own
 // when it is changed); none when cancelled or empty. With `parameters`
 // (the model's `parameters` query; a drawing's Text and Note, mitcad#2483)
 // the text's menu has Insert Parameter… and a reference to a parameter the
-// design lacks is named under it (drawings/ParameterInsert.hpp).
+// design lacks is named under it (drawings/ParameterInsert.hpp). Its
+// Insert Property… lists drawings::notePropertyEntries with the sheet's
+// template's own properties `templateProperties` gives (mitcad#5145).
 std::optional<QString> askNoteText(QWidget* parent, const QString& what, const QString& current = QString(),
-                                   const std::function<QJsonArray()>& parameters = {});
+                                   const std::function<QJsonArray()>& parameters = {},
+                                   const std::function<QStringList()>& templateProperties = {});
 // A new datum label's letter, `suggested` (the model's next_datum_letter)
 // to start with; none when cancelled.
 std::optional<QString> askDatumLetter(QWidget* parent, const QString& suggested, const QString& what);
 // A feature control frame's tolerance as the model's `frame` takes it
-// (commands.md, "Datums and feature control frames"): a characteristic of
+// (reference/drawing-annotations.md, "Datums and feature control frames"): a characteristic of
 // `characteristics` (the geometric_characteristics query, with its rules),
 // the zone's width in mm, Ø, Ⓜ or Ⓛ and up to three datums of `datums` (the
 // design's datum letters; another can be typed); `current` to start from

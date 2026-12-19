@@ -17,6 +17,7 @@
 #include <QPointer>
 #include <QString>
 #include <QTimer>
+#include <QVector>
 
 #include "DisplayMeshes.hpp"
 #include "MacroRecorder.hpp"
@@ -87,6 +88,10 @@ public:
     // (mitcad#1897): what the MCP passes on, split into its short cause,
     // its detail and its places (core/mcp, split_error).
     QString lastModelError;
+    // What that refusal is about (mitcad#3715, MessageLog::commandSubject):
+    // the same command's success on the same target puts it right; empty
+    // for a refusal that has a subject of its own (a parameter's) or none.
+    QString lastErrorSubject;
     bool lastCancelled = false;
     QPointer<CommandSession> activeCommand;
     bool commandInSketch = false;
@@ -95,6 +100,9 @@ public:
     // sketch panel of the SKETCH tab, which the sketch's context menu
     // offers as Repeat; kept apart from lastCommand, the model's.
     QString lastSketchCommand;
+    // The drawing tool started last (mitcad#4632): a command of the DRAWING
+    // or CUT SHEET tab, which Repeat starts while a drawing is open.
+    QString lastDrawingCommand;
     // By command id: the panel's settings of its last new feature's OK,
     // which Repeat starts from (mitcad#1686).
     QHash<QString, PanelSettings> repeatSettings;
@@ -152,6 +160,12 @@ public:
   const State& state() const { return m_state; }
   Snapshot snapshot() const;
   bool busy() const { return m_job != nullptr; }
+  // The job running is queriesAsync's, which gives way to any use of the
+  // document (the selection card's reads, mitcad#4944).
+  bool readsGiveWay() const;
+  // A job holds the model that does not give way at once: busy, except
+  // while only readsGiveWay's job runs (a window's modelBusy).
+  bool holdsModel() const { return busy() && !readsGiveWay(); }
   bool asynchronousJob() const { return m_async != nullptr; }
   ModelWorker& worker() const { return *m_worker; }
   ModelJob* activeJob() const { return m_job; }
@@ -168,6 +182,10 @@ public:
   static void refreshMemoryCacheBudgets();
 
   void setWaitHandler(WaitHandler handler) { m_waitHandler = std::move(handler); }
+  // Whether the UI thread may run its event loop now while a job that
+  // gives way stops (yieldBackgroundJob, mitcad#3826): not inside a frame
+  // of the view, where it waits without one. Unset: always.
+  void setEventsWhileYielding(std::function<bool()> allowed) { m_eventsWhileYielding = std::move(allowed); }
   // Called on the session's thread before every job starts, while the
   // document is still the caller's: what reads the bodies on another
   // thread stops there (Section Analysis' rounds, mitcad#438), as a job
@@ -218,12 +236,31 @@ public:
   using QueryRead = std::function<void(const QJsonValue& answer)>;
   bool queryAsync(const QString& label, const QJsonObject& request, QueryRead read, QObject* context,
                   Completion completion);
+  // Several reads as one such job (the selection card's measurements,
+  // mitcad#4944): `read` gets each request's answer on the worker with its
+  // index, in order, or the model's refusal of it as `error` (the job goes
+  // on with the next). The job gives way as queryAsync's does: a cancelled
+  // result then, after the reads `read` was given. As queryAsync otherwise,
+  // except that it gives way to anything (readsGiveWay): a window's
+  // modelBusy does not count it, and every use of the document stops it
+  // first (idleDocument, runJob, startAsync, runtimeCommandAsync,
+  // clearPreview, markSaved), so a pick's measurements never hold up what
+  // comes after the pick.
+  using QueriesRead = std::function<void(int index, const QJsonValue& answer, const QString& error)>;
+  bool queriesAsync(const QString& label, const QVector<QJsonObject>& requests, QueriesRead read, QObject* context,
+                    Completion completion);
   // Such a job gives way to what the UI thread must do at once while it
   // runs (a window beside Send to Slicer's panel that changes or reads the
   // design, mitcad#1121): cancelled and waited for, its end handled now
   // ("Computing <label> cancelled after …"), its completion queued after
   // the caller's work (cancelled; the caller plans again). Any other job
   // stays. True when no job runs afterwards. runJob gives way so too.
+  // The wait (mitcad#3826) blocks the UI thread only for runJob's first
+  // 50 ms; a worker that takes longer to stop is waited for as runJob's
+  // job is (the wait handler: no user input, then the progress dialog), so
+  // the window keeps drawing and answering. Meanwhile the job is not ended
+  // by its own completion, and a second caller (a timer, a queued call)
+  // meets a busy model (false) instead of waiting inside the first one.
   bool yieldBackgroundJob();
   // Meshes `bodies` (refinableShapes of a preview's stand-ins) in the
   // view's final tier in a job of their own, which computes nothing in the
@@ -292,6 +329,10 @@ private:
   // driver lets it go, also through a cancel: another job a command panel's
   // next preview waits for (mitcad#2118).
   std::shared_ptr<std::atomic<bool>> m_testHoldDisplay = std::make_shared<std::atomic<bool>>(false);
+  // Hold a read off the UI thread (queryAsync, the sketch's body geometry)
+  // until the driver lets it go, also through a cancel: a read that gives
+  // way slowly (mitcad#3826).
+  std::shared_ptr<std::atomic<bool>> m_testHoldQuery = std::make_shared<std::atomic<bool>>(false);
   struct IdleCall {
     QPointer<QObject> context;
     std::function<void()> call;
@@ -328,6 +369,7 @@ private:
   // bodies hold them weakly, the view takes them from here.
   DisplayShapes m_standIns;
   WaitHandler m_waitHandler;
+  std::function<bool()> m_eventsWhileYielding;
   std::function<void()> m_beforeJob;
   std::deque<IdleCall> m_idleCalls;
   bool m_idleCallsPosted = false;

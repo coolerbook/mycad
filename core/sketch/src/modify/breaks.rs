@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 //! Break and Split at Point (mitcad#2108): a curve split into pieces that
-//! all stay, at the curves crossing it around a pick (Break, as Trim finds
-//! them) or at one point of it (Split at Point). The pieces share their end
+//! all stay, at the cuts around a pick (Break, as Trim finds them: the
+//! curves crossing it and the sketch points lying on it, mitcad#3681) or at
+//! one point of it (Split at Point). The pieces share their end
 //! points, a line's pieces are held `collinear`, an arc's or an elliptical
 //! arc's stay on one curve by their shared centre and ends, and the
 //! constraints and dimensions of the old curve go to the piece they belong
@@ -17,8 +18,9 @@ use crate::{ConstraintKind, ConstraintUid, DimensionKind, EntityKind, Ref};
 /// Where a curve is split.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BreakMode {
-    /// At the crossings that bound the piece around the pick, on one or
-    /// both sides (Break).
+    /// At the cuts that bound the piece around the pick, on one or both
+    /// sides (Break): crossing curves and sketch points lying on the curve
+    /// (mitcad#3681).
     Crossings,
     /// At the curve point nearest the pick, or at an existing point
     /// (Split at Point).
@@ -85,6 +87,8 @@ impl SketchEdit<'_> {
         // (mitcad#1755), a pattern's from its pattern (mitcad#2007); a
         // projected curve is refused.
         self.free_offsets_of(&[id])?;
+        // A linked Convert to Curve record unlinked (mitcad#4153).
+        self.free_curve_fits_of(&[id], true)?;
         self.free_patterns_of(&[id]);
         self.shape_editable(id)?;
         let solved = self.solved()?;
@@ -117,17 +121,17 @@ impl SketchEdit<'_> {
                 let chosen: Vec<&Cut> = if closed {
                     if cuts.len() < 2 {
                         return Err(crate::said(
-                            "a closed curve breaks between two curves crossing it, and fewer \
-                             cross this one",
-                            format!("fewer than two curves cross c{}", id.0),
+                            "a closed curve breaks between two places where curves cross it or \
+                             points lie on it, and this one has fewer",
+                            format!("fewer than two curves cross c{} or points lie on it", id.0),
                         ));
                     }
                     let after = cuts.iter().position(|c| c.t > t_at).unwrap_or(0);
                     let before = (after + cuts.len() - 1) % cuts.len();
                     if (cuts[after].t - cuts[before].t).abs() <= 1e-9 * (hi - lo) {
                         return Err(crate::said(
-                            "the curves crossing this closed curve meet it at one place only",
-                            format!("the crossings of c{} are all at one place", id.0),
+                            "the curves and points that cut this closed curve are all at one place",
+                            format!("the cuts of c{} are all at one place", id.0),
                         ));
                     }
                     vec![&cuts[before], &cuts[after]]
@@ -136,8 +140,9 @@ impl SketchEdit<'_> {
                     let above = cuts.iter().find(|c| c.t > t_at);
                     if below.is_none() && above.is_none() {
                         return Err(crate::said(
-                            "no other curve crosses this curve, so there is nowhere to break it",
-                            format!("no curve crosses c{}", id.0),
+                            "no other curve crosses this curve and no point lies on it, so there \
+                             is nowhere to break it",
+                            format!("no curve crosses c{} and no point lies on it", id.0),
                         ));
                     }
                     below.into_iter().chain(above).collect()
@@ -538,6 +543,36 @@ impl SketchEdit<'_> {
                 ),
             ));
         }
+        // Dimensions from its midpoint (mitcad#4587) go the same way.
+        let midpoint_dimensions: BTreeSet<ConstraintUid> = self
+            .def
+            .dimensions
+            .iter()
+            .filter(|d| d.kind.holds_middle_of(id))
+            .map(|d| d.id)
+            .collect();
+        if !midpoint_dimensions.is_empty() {
+            self.drop_constraints(&midpoint_dimensions);
+            let said = if midpoint_dimensions.len() == 1 {
+                "a dimension from the split curve's midpoint was removed: no piece has the old \
+                 middle"
+                    .to_owned()
+            } else {
+                format!(
+                    "{} dimensions from the split curve's midpoint were removed: no piece has the \
+                     old middle",
+                    midpoint_dimensions.len()
+                )
+            };
+            self.report.notes.push(crate::said(
+                said,
+                format!(
+                    "{} removed: midpoint of c{}, which no piece has",
+                    names(&midpoint_dimensions),
+                    id.0
+                ),
+            ));
+        }
         if !whole.is_empty() {
             let gone: BTreeSet<ConstraintUid> = whole.iter().copied().collect();
             self.drop_constraints(&gone);
@@ -557,7 +592,10 @@ impl SketchEdit<'_> {
         if let (false, Some((start, end))) = (lengths.is_empty(), old_ends) {
             for length in &lengths {
                 if let Some(d) = self.def.dimensions.iter_mut().find(|d| d.id == *length) {
-                    d.kind = DimensionKind::Distance { a: start, b: end };
+                    d.kind = DimensionKind::Distance {
+                        a: Ref::Point(start),
+                        b: Ref::Point(end),
+                    };
                 }
                 self.set_driven(*length, true)?;
             }

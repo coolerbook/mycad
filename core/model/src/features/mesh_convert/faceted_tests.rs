@@ -973,3 +973,707 @@ fn builder_notes_are_said_in_words() {
         .is_empty()
     );
 }
+
+/// Four corners near one line make a sliver either way round (mitcad#3476):
+/// the sliver is not split, since that would make another, and the two
+/// triangles stay as they are. Splitting them back and forth once
+/// took the whole budget on one such pair of a printed part's mesh (three
+/// times its triangle count), so that no other sliver of it left.
+#[test]
+fn four_corners_near_one_line_are_not_split_back_and_forth() {
+    // a, b and c (0.004 mm off a-b), x beyond b (0.004 mm off the other
+    // side): a-b-c a sliver at 0.01 mm, split it becomes c-a-x and b-c-x,
+    // both slivers too (b only 0.0007 mm off c-x), and b-c-x split again is
+    // a-b-c again.
+    let points = [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.3, 0.004, 0.0],
+        [1.5, -0.004, 0.0],
+    ];
+    let mut triangles = [[0, 1, 2], [1, 0, 3]];
+    let removed = super::faceted::remove_slivers(&points, &mut triangles, 0.01);
+    assert_eq!(removed, 0);
+    assert_eq!(triangles, [[0, 1, 2], [1, 0, 3]]);
+}
+
+/// A straight edge along a run of mesh edges that would cross another edge
+/// of its face is found (mitcad#3476, where it made faces' boundaries cross
+/// themselves at a weld of 0.1 mm): a face of z = 0 whose front runs from
+/// (0, 0) through (5, -0.08) to (10, 0), its middle within 0.1 mm of the
+/// straight line between its ends, and a slot from the back reaching down
+/// to y = -0.01 between x = 4.9 and 5.1, beyond that line. Straight, the
+/// front crosses both sides of the slot; as its two mesh edges it crosses
+/// nothing.
+#[test]
+fn a_straight_edge_that_would_cross_its_face_is_found() {
+    use super::faceted::{crossing_pieces, half_key};
+    let points = [
+        [0.0, 0.0, 0.0],
+        [5.0, -0.08, 0.0],
+        [10.0, 0.0, 0.0],
+        [10.0, 10.0, 0.0],
+        [5.1, 10.0, 0.0],
+        [5.1, -0.01, 0.0],
+        [4.9, -0.01, 0.0],
+        [4.9, 10.0, 0.0],
+        [0.0, 10.0, 0.0],
+    ];
+    // The face's loop of mesh edges, counter-clockwise.
+    let loop_edges: Vec<(u32, u32)> = (0..9).map(|k| (k, (k + 1) % 9)).collect();
+    // The front one run of two mesh edges, every other edge a run of its own.
+    let mut runs: Vec<(Vec<u32>, bool)> = vec![(vec![0, 1, 2], false)];
+    runs.extend((2..9).map(|k| (vec![k, (k + 1) % 9], false)));
+    let mut along = std::collections::HashMap::new();
+    for (r, (run, _)) in runs.iter().enumerate() {
+        for k in 0..run.len() - 1 {
+            along.insert(half_key(run[k], run[k + 1]), (r, k));
+            along.insert(half_key(run[k + 1], run[k]), (r, k));
+        }
+    }
+    let face_loops = vec![vec![(0..9).collect::<Vec<usize>>()]];
+    let planes = [[[0.0, 0.0, 1.0], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]];
+    let mut pieces: Vec<Vec<(usize, usize)>> = vec![vec![(0, 1)]; runs.len()];
+    pieces[0] = vec![(0, 2)];
+    let crossing = crossing_pieces(&points, &runs, &pieces, &along, &face_loops, &planes, |h| {
+        loop_edges[h]
+    });
+    assert_eq!(crossing.into_iter().collect::<Vec<_>>(), [(0, 0)]);
+    pieces[0] = vec![(0, 1), (1, 2)];
+    let crossing = crossing_pieces(&points, &runs, &pieces, &along, &face_loops, &planes, |h| {
+        loop_edges[h]
+    });
+    assert!(crossing.is_empty(), "{crossing:?}");
+}
+
+/// A sliver's two sides made straight edges on one line (mitcad#3476, where
+/// the kernel found such a face's boundary crossing itself and its solid
+/// invalid): a face of one triangle a-c-b, c 0.00001 mm off a-b, whose
+/// sides a-c and c-b are one run (to another face) and b-a another. Made
+/// one straight edge, the run would leave a loop of two edges between the
+/// same two corners; it is found and goes back to its two mesh edges.
+#[test]
+fn a_loop_left_with_two_edges_is_found() {
+    use super::faceted::{crossing_pieces, half_key};
+    let points = [[0.0, 0.0, 0.0], [1.0, 0.00001, 0.0], [2.0, 0.0, 0.0]];
+    // The face's loop: a (0) to c (1) to b (2), and back to a.
+    let loop_edges: Vec<(u32, u32)> = vec![(0, 1), (1, 2), (2, 0)];
+    let runs: Vec<(Vec<u32>, bool)> = vec![(vec![0, 1, 2], false), (vec![2, 0], false)];
+    let mut along = std::collections::HashMap::new();
+    for (r, (run, _)) in runs.iter().enumerate() {
+        for k in 0..run.len() - 1 {
+            along.insert(half_key(run[k], run[k + 1]), (r, k));
+            along.insert(half_key(run[k + 1], run[k]), (r, k));
+        }
+    }
+    let face_loops = vec![vec![vec![0, 1, 2]]];
+    let planes = [[[0.0, 0.0, -1.0], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]];
+    let straight = vec![vec![(0, 2)], vec![(0, 1)]];
+    let found = crossing_pieces(
+        &points,
+        &runs,
+        &straight,
+        &along,
+        &face_loops,
+        &planes,
+        |h| loop_edges[h],
+    );
+    assert_eq!(found.into_iter().collect::<Vec<_>>(), [(0, 0)]);
+    let apart = vec![vec![(0, 1), (1, 2)], vec![(0, 1)]];
+    let found = crossing_pieces(&points, &runs, &apart, &along, &face_loops, &planes, |h| {
+        loop_edges[h]
+    });
+    assert!(found.is_empty(), "{found:?}");
+}
+
+/// A face's plane lies midway between its corners (mitcad#3476): a 40 by
+/// 10 mm block whose top steps up 0.008 mm over a 1 mm ramp (0.46 degrees)
+/// is one top face at a weld of 0.01 mm. The triangles' mean normal through
+/// the largest triangle's corner left both ends of the top 0.006 mm off its
+/// plane; the plane midway leaves every corner within 0.004 mm of it.
+#[test]
+fn a_face_s_plane_lies_midway_between_its_corners() {
+    let mesh = TriangleMesh {
+        vertices: vec![
+            // The bottom.
+            [0.0, 0.0, 0.0],
+            [40.0, 0.0, 0.0],
+            [40.0, 10.0, 0.0],
+            [0.0, 10.0, 0.0],
+            // The top's front (y = 0), low up to x = 9, high from x = 10.
+            [0.0, 0.0, 1.0],
+            [9.0, 0.0, 1.0],
+            [10.0, 0.0, 1.008],
+            [40.0, 0.0, 1.008],
+            // Its back (y = 10).
+            [0.0, 10.0, 1.0],
+            [9.0, 10.0, 1.0],
+            [10.0, 10.0, 1.008],
+            [40.0, 10.0, 1.008],
+        ],
+        triangles: vec![
+            // The bottom.
+            [0, 2, 1],
+            [0, 3, 2],
+            // The top: the low strip, the ramp, the high strip.
+            [4, 5, 9],
+            [4, 9, 8],
+            [5, 6, 10],
+            [5, 10, 9],
+            [6, 7, 11],
+            [6, 11, 10],
+            // The front and the back, fans of their bottom corners.
+            [0, 1, 7],
+            [0, 7, 6],
+            [0, 6, 5],
+            [0, 5, 4],
+            [3, 8, 9],
+            [3, 9, 10],
+            [3, 10, 11],
+            [3, 11, 2],
+            // The ends.
+            [0, 4, 8],
+            [0, 8, 3],
+            [1, 2, 11],
+            [1, 11, 7],
+        ],
+    };
+    let faceted = faceted_solid(&mesh, 0.01, DEFAULT_ANGLE).unwrap();
+    let b = &faceted.boundary;
+    b.check().unwrap();
+    assert_eq!(b.faces.len(), 6);
+    let mut tops = 0;
+    for face in &b.faces {
+        let crate::boundary::BoundarySurface::Plane { origin, normal, .. } =
+            &b.surfaces[face.surface]
+        else {
+            panic!("a face that is not planar");
+        };
+        if normal[2] < 0.99 {
+            continue;
+        }
+        tops += 1;
+        for &(e, _) in face.loops.iter().flatten() {
+            for v in b.edges[e].vertices {
+                let p = b.vertices[v];
+                let off: f64 = (0..3).map(|i| (p[i] - origin[i]) * normal[i]).sum();
+                assert!(off.abs() <= 0.0045, "a corner {off} mm off the top's plane");
+            }
+        }
+    }
+    assert_eq!(tops, 1, "the top is one face");
+}
+
+/// Every face of a boundary as the geometry kernel's checker takes it
+/// (mitcad#3845): in the face's plane no two of its edges cross or touch
+/// other than at a corner they share, its first loop goes round
+/// counter-clockwise seen from outside and every other loop clockwise.
+fn assert_faces_unfolded(b: &crate::boundary::BoundaryBody) {
+    use super::faceted::segments_cross;
+    for (f, face) in b.faces.iter().enumerate() {
+        let crate::boundary::BoundarySurface::Plane {
+            origin,
+            normal: n,
+            u_dir: u,
+        } = &b.surfaces[face.surface]
+        else {
+            panic!("face {f} is not planar");
+        };
+        let v = [
+            n[1] * u[2] - n[2] * u[1],
+            n[2] * u[0] - n[0] * u[2],
+            n[0] * u[1] - n[1] * u[0],
+        ];
+        let flat = |corner: usize| -> [f64; 2] {
+            let p = b.vertices[corner];
+            let d = [p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]];
+            [
+                d[0] * u[0] + d[1] * u[1] + d[2] * u[2],
+                d[0] * v[0] + d[1] * v[1] + d[2] * v[2],
+            ]
+        };
+        let mut segments: Vec<[usize; 2]> = Vec::new();
+        for (l, coedges) in face.loops.iter().enumerate() {
+            let mut twice = 0.0;
+            for &(e, forward) in coedges {
+                let [s, t] = b.edges[e].vertices;
+                let (s, t) = if forward { (s, t) } else { (t, s) };
+                let (p, q) = (flat(s), flat(t));
+                twice += p[0] * q[1] - q[0] * p[1];
+                segments.push([s, t]);
+            }
+            if l == 0 {
+                assert!(twice > 0.0, "face {f}: its outer loop goes round clockwise");
+            } else {
+                assert!(
+                    twice < 0.0,
+                    "face {f}: its loop {l} goes round counter-clockwise"
+                );
+            }
+        }
+        for (i, s) in segments.iter().enumerate() {
+            for t in &segments[i + 1..] {
+                if s.iter().any(|c| t.contains(c)) {
+                    continue;
+                }
+                assert!(
+                    !segments_cross([flat(s[0]), flat(s[1])], [flat(t[0]), flat(t[1])]),
+                    "face {f}: edges {s:?} and {t:?} cross"
+                );
+            }
+        }
+    }
+}
+
+/// The cube from 0 to 10 whose top is triangulated around a triangle a-b-c
+/// in its middle (vertices 8 to 10): a at (2, 5) and b at (8, 5), c at x
+/// = 5 `off` mm below the line between them. Above it (`off` negative),
+/// every triangle of the top faces up; below it, the triangle a-b-c faces
+/// down, turned over against its three neighbours, which cover it in the
+/// top's plane: as rounded coordinates (a 3MF file's six decimals, an STL
+/// file's single precision) or a weld turn a sliver over.
+fn cube_with_turned_triangle(off: f64) -> TriangleMesh {
+    cube_with_cluster(
+        &[[2.0, 5.0], [8.0, 5.0], [5.0, 5.0 - off]],
+        &[
+            [4, 5, 9],
+            [4, 9, 8],
+            [8, 9, 10],
+            [4, 8, 6],
+            [8, 10, 6],
+            [10, 7, 6],
+            [10, 9, 7],
+            [9, 5, 7],
+        ],
+    )
+}
+
+/// A sliver turned over by a rounding of its corner (mitcad#3845: c
+/// 0.000001 mm beyond a-b, as a mesh's coordinates rounded to six decimals
+/// leave one) is left out at 0.01 mm like any other sliver: its neighbour
+/// across a-b is split at c, and the top is one face again.
+#[test]
+fn a_sliver_turned_over_by_rounding_leaves() {
+    let faceted = faceted_solid(&cube_with_turned_triangle(0.000001), 0.01, DEFAULT_ANGLE).unwrap();
+    assert_eq!(faceted.slivers, 1);
+    assert_eq!(faceted.unfolded, 0);
+    assert!((faceted.volume - 1000.0).abs() < 1e-9, "{}", faceted.volume);
+    let b = &faceted.boundary;
+    b.check().unwrap();
+    assert_eq!(b.faces.len(), 6);
+    assert_eq!(b.edges.len(), 12);
+    assert_eq!(b.vertices.len(), 8);
+    assert_faces_unfolded(b);
+}
+
+/// A triangle turned over against the top around it that the sliver step
+/// leaves (mitcad#3845; here 0.002 mm across at a weld of 0.001 mm): it is
+/// a face of its own, and the top, whose triangles around it covered it
+/// twice in the top's plane, went round it with a second loop
+/// counter-clockwise like its outer one, which the geometry kernel finds
+/// invalid. The three triangles on that loop become faces of their own,
+/// and the rest of the top one face per part joined across edges (three):
+/// a boundary of 12 faces, each of whose loops is as the kernel takes
+/// them, with the cube's volume. Not turned over, the same triangle is in
+/// the top, one face.
+#[test]
+fn a_face_folded_over_a_turned_triangle_is_unfolded() {
+    let faceted = faceted_solid(&cube_with_turned_triangle(0.002), 0.001, DEFAULT_ANGLE).unwrap();
+    assert_eq!(faceted.slivers, 0);
+    assert_eq!(faceted.welded, 0);
+    assert_eq!(faceted.unfolded, 3);
+    assert!((faceted.volume - 1000.0).abs() < 1e-9, "{}", faceted.volume);
+    let b = &faceted.boundary;
+    b.check().unwrap();
+    assert_eq!(b.faces.len(), 12);
+    assert_eq!(b.shells.len(), 1);
+    assert_faces_unfolded(b);
+
+    let flat = faceted_solid(&cube_with_turned_triangle(-0.002), 0.001, DEFAULT_ANGLE).unwrap();
+    assert_eq!(flat.unfolded, 0);
+    assert!((flat.volume - 1000.0).abs() < 1e-9, "{}", flat.volume);
+    flat.boundary.check().unwrap();
+    assert_eq!(flat.boundary.faces.len(), 6);
+    assert_faces_unfolded(&flat.boundary);
+}
+
+/// The folded face's triangles are found from its loops (mitcad#3845): the
+/// top of the turned triangle's cube as one face of the seven triangles
+/// around the turned one, its outer loop and the loop round the turned
+/// triangle, both counter-clockwise: the three triangles on the inner loop.
+/// The top of the flat cube, one loop, has none.
+#[test]
+fn a_folded_face_s_triangles_are_found_from_its_loops() {
+    use super::faceted::folded_triangles;
+    let cube = cube_with_turned_triangle(0.002);
+    // The top's triangles are 10 to 17 (a-b-c is 12); every edge's twin.
+    let points = &cube.vertices;
+    let triangles = &cube.triangles;
+    let mut half = std::collections::HashMap::new();
+    for (t, tri) in triangles.iter().enumerate() {
+        for k in 0..3 {
+            half.insert((tri[k], tri[(k + 1) % 3]), t * 3 + k);
+        }
+    }
+    let across = |h: usize| {
+        let tri = triangles[h / 3];
+        half[&(tri[(h % 3 + 1) % 3], tri[h % 3])]
+    };
+    let top: Vec<usize> = (10..18).filter(|&t| t != 12).collect();
+    // Its boundary half-edges in loops.
+    let in_top = |h: usize| top.contains(&(h / 3));
+    let mut rings: Vec<Vec<usize>> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for &t in &top {
+        for k in 0..3 {
+            let h = t * 3 + k;
+            if in_top(across(h)) || !seen.insert(h) {
+                continue;
+            }
+            let mut ring = vec![h];
+            let mut c = h;
+            loop {
+                // Around the end of c to the next half-edge on the boundary.
+                let mut next = (c / 3) * 3 + (c % 3 + 1) % 3;
+                while in_top(across(next)) {
+                    let twin = across(next);
+                    next = (twin / 3) * 3 + (twin % 3 + 1) % 3;
+                }
+                if next == h {
+                    break;
+                }
+                seen.insert(next);
+                ring.push(next);
+                c = next;
+            }
+            rings.push(ring);
+        }
+    }
+    assert_eq!(rings.len(), 2);
+    let plane = [[0.0, 0.0, 1.0], [0.0, 0.0, 10.0], [1.0, 0.0, 0.0]];
+    let found = folded_triangles(points, triangles, &rings, plane);
+    // The triangles across a-b, a-c and c-b.
+    assert_eq!(found, [11, 14, 16]);
+
+    let flat = cube_with_turned_triangle(-0.002);
+    let outer: Vec<usize> = rings
+        .iter()
+        .find(|r| r.len() == 4)
+        .expect("the top's outer loop")
+        .clone();
+    assert!(folded_triangles(&flat.vertices, &flat.triangles, &[outer], plane).is_empty());
+}
+
+/// A straight edge that would turn its loop the other way round is found
+/// (mitcad#3845, a narrow face): a face of z = 0 whose loop runs from a (0,
+/// 0) through (1, -0.004) to b (2, 0), then to c (1, -0.002) and back to a,
+/// counter-clockwise, all within 0.01 mm of the lines between a, b and c.
+/// With a to b one straight edge the loop a-b-c goes round clockwise; as
+/// its mesh edges it does not.
+#[test]
+fn a_straight_edge_that_would_turn_its_loop_round_is_found() {
+    use super::faceted::{crossing_pieces, half_key};
+    let points = [
+        [0.0, 0.0, 0.0],
+        [1.0, -0.004, 0.0],
+        [2.0, 0.0, 0.0],
+        [1.0, -0.002, 0.0],
+    ];
+    let loop_edges: Vec<(u32, u32)> = vec![(0, 1), (1, 2), (2, 3), (3, 0)];
+    let runs: Vec<(Vec<u32>, bool)> = vec![
+        (vec![0, 1, 2], false),
+        (vec![2, 3], false),
+        (vec![3, 0], false),
+    ];
+    let mut along = std::collections::HashMap::new();
+    for (r, (run, _)) in runs.iter().enumerate() {
+        for k in 0..run.len() - 1 {
+            along.insert(half_key(run[k], run[k + 1]), (r, k));
+            along.insert(half_key(run[k + 1], run[k]), (r, k));
+        }
+    }
+    let face_loops = vec![vec![vec![0, 1, 2, 3]]];
+    let planes = [[[0.0, 0.0, 1.0], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]];
+    let straight = vec![vec![(0, 2)], vec![(0, 1)], vec![(0, 1)]];
+    let found = crossing_pieces(
+        &points,
+        &runs,
+        &straight,
+        &along,
+        &face_loops,
+        &planes,
+        |h| loop_edges[h],
+    );
+    assert_eq!(found.into_iter().collect::<Vec<_>>(), [(0, 0)]);
+    let apart = vec![vec![(0, 1), (1, 2)], vec![(0, 1)], vec![(0, 1)]];
+    let found = crossing_pieces(&points, &runs, &apart, &along, &face_loops, &planes, |h| {
+        loop_edges[h]
+    });
+    assert!(found.is_empty(), "{found:?}");
+
+    // The same with the runs the other way round, as they are on one of
+    // their two faces: the loop's turn follows the loop, not the runs.
+    let runs: Vec<(Vec<u32>, bool)> = vec![
+        (vec![2, 1, 0], false),
+        (vec![3, 2], false),
+        (vec![0, 3], false),
+    ];
+    let mut along = std::collections::HashMap::new();
+    for (r, (run, _)) in runs.iter().enumerate() {
+        for k in 0..run.len() - 1 {
+            along.insert(half_key(run[k], run[k + 1]), (r, k));
+            along.insert(half_key(run[k + 1], run[k]), (r, k));
+        }
+    }
+    let found = crossing_pieces(
+        &points,
+        &runs,
+        &straight,
+        &along,
+        &face_loops,
+        &planes,
+        |h| loop_edges[h],
+    );
+    assert_eq!(found.into_iter().collect::<Vec<_>>(), [(0, 0)]);
+    let found = crossing_pieces(&points, &runs, &apart, &along, &face_loops, &planes, |h| {
+        loop_edges[h]
+    });
+    assert!(found.is_empty(), "{found:?}");
+}
+
+/// Straight edges of an ordinary face keep its loop's turn whichever way
+/// their runs go: a square whose two sides are runs of two mesh edges each,
+/// one along the loop and one against it, keeps both straight.
+#[test]
+fn straight_edges_against_their_run_keep_the_loop_s_turn() {
+    use super::faceted::{crossing_pieces, half_key};
+    let points = [
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [2.0, 0.0, 0.0],
+        [2.0, 2.0, 0.0],
+        [1.0, 2.0, 0.0],
+        [0.0, 2.0, 0.0],
+    ];
+    let loop_edges: Vec<(u32, u32)> = vec![(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 0)];
+    let runs: Vec<(Vec<u32>, bool)> = vec![
+        (vec![0, 1, 2], false),
+        (vec![2, 3], false),
+        (vec![5, 4, 3], false),
+        (vec![5, 0], false),
+    ];
+    let mut along = std::collections::HashMap::new();
+    for (r, (run, _)) in runs.iter().enumerate() {
+        for k in 0..run.len() - 1 {
+            along.insert(half_key(run[k], run[k + 1]), (r, k));
+            along.insert(half_key(run[k + 1], run[k]), (r, k));
+        }
+    }
+    let face_loops = vec![vec![(0..6).collect::<Vec<usize>>()]];
+    let planes = [[[0.0, 0.0, 1.0], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]];
+    let pieces = vec![vec![(0, 2)], vec![(0, 1)], vec![(0, 2)], vec![(0, 1)]];
+    let found = crossing_pieces(&points, &runs, &pieces, &along, &face_loops, &planes, |h| {
+        loop_edges[h]
+    });
+    assert!(found.is_empty(), "{found:?}");
+}
+
+// Repair Mesh, then Convert Mesh (mitcad#4291).
+
+/// Repair Mesh's options of the tests below: a fine weld, every hole filled.
+const REPAIR: crate::mesh_tools::repair::RepairOptions = crate::mesh_tools::repair::RepairOptions {
+    tolerance: 0.001,
+    max_hole: Some(1000.0),
+};
+
+/// Edges of one triangle and of more than two once vertices at one point
+/// are one (as Faceted solid and a second Repair Mesh weld them).
+fn open_and_crowded_when_welded(mesh: &TriangleMesh) -> (usize, usize) {
+    let stats = crate::mesh_tools::mesh_stats(&crate::mesh_tools::joined(mesh));
+    (stats.open_edges, stats.non_manifold_edges)
+}
+
+/// Two cubes that touch along an edge: Repair Mesh keeps the first cube's
+/// two triangles on the edge, separates the corners at its ends and fills
+/// the hole the second cube's two left. The fill makes no triangle on the
+/// edge, not even between the separated copies of its corners, so that
+/// the repaired mesh converts to a solid of both cubes, and so does the
+/// mesh repaired a second time (before, the fill lay on the edge: Faceted
+/// solid found it on four triangles and refused the mesh as not manifold,
+/// and a second Repair Mesh had to take two of them out again).
+#[test]
+fn cubes_touching_along_an_edge_repaired_once_or_twice_convert() {
+    use crate::mesh_tools::repair::repair;
+    let mut second = cuboid([10.0, 10.0, 0.0], [20.0, 20.0, 10.0]);
+    // Its first triangle at a corner away from the first cube (the shells'
+    // nesting test starts from a shell's first corner).
+    second.triangles.rotate_left(10);
+    let touching = joined(&[cuboid([0.0; 3], [10.0; 3]), second]);
+
+    let (once, report) = repair(&touching, &REPAIR).unwrap();
+    assert_eq!(report.non_manifold, 2, "{report:?}");
+    assert_eq!(report.split, 2, "{report:?}");
+    assert_eq!(report.holes_filled, 1, "{report:?}");
+    assert_eq!(report.holes_left, 0, "{report:?}");
+    assert_eq!(report.unorientable, 0, "{report:?}");
+    assert_eq!(report.one_sided, 0, "{report:?}");
+    assert_eq!(open_and_crowded_when_welded(&once), (0, 0));
+    let faceted = faceted_solid(&once, 0.01, DEFAULT_ANGLE).unwrap();
+    assert_eq!(faceted.shells, 2);
+    assert_eq!(faceted.cavities, 0);
+    // The first cube and the second less what its filled corner took.
+    assert!(
+        faceted.volume > 1800.0 && faceted.volume < 2000.0,
+        "{}",
+        faceted.volume
+    );
+
+    let (twice, again) = repair(&once, &REPAIR).unwrap();
+    assert_eq!(again.non_manifold, 0, "{again:?}");
+    assert_eq!(again.unorientable, 0, "{again:?}");
+    assert_eq!(again.one_sided, 0, "{again:?}");
+    assert_eq!(again.holes_filled, 0, "{again:?}");
+    assert_eq!(open_and_crowded_when_welded(&twice), (0, 0));
+    let converted = faceted_solid(&twice, 0.01, DEFAULT_ANGLE).unwrap();
+    assert_eq!(converted.shells, 2);
+    assert!(
+        (converted.volume - faceted.volume).abs() < 1e-6,
+        "{} {}",
+        converted.volume,
+        faceted.volume
+    );
+}
+
+/// A closed tube of square section round a ring of 12 segments whose last
+/// segment joins the first section mirrored (a Klein bottle): every edge is
+/// on two triangles, but the surface has one side only.
+fn one_sided_tube() -> TriangleMesh {
+    let (sections, ring, half) = (12usize, 30.0, 5.0);
+    let square = [[-half, -half], [half, -half], [half, half], [-half, half]];
+    let mut vertices = Vec::new();
+    for i in 0..sections {
+        let angle = 2.0 * std::f64::consts::PI * i as f64 / sections as f64;
+        for [radial, z] in square {
+            vertices.push([
+                (ring + radial) * angle.cos(),
+                (ring + radial) * angle.sin(),
+                z,
+            ]);
+        }
+    }
+    // Corner k of section i; past the last, the first section mirrored.
+    let corner = |i: usize, k: usize| -> u32 {
+        let k = k % 4;
+        if i < sections {
+            (4 * i + k) as u32
+        } else {
+            (3 - k) as u32
+        }
+    };
+    let mut triangles = Vec::new();
+    for i in 0..sections {
+        for k in 0..4 {
+            let (a, b) = (corner(i, k), corner(i, k + 1));
+            let (c, d) = (corner(i + 1, k + 1), corner(i + 1, k));
+            triangles.push([a, b, c]);
+            triangles.push([a, c, d]);
+        }
+    }
+    TriangleMesh {
+        vertices,
+        triangles,
+    }
+}
+
+/// A one-sided surface: Convert Mesh refuses it saying across how many
+/// edges it turns over and that Repair Mesh mends it; Repair Mesh takes out
+/// the triangles along that line, orients the rest and fills the holes, so
+/// that the mesh is closed, every edge on two triangles agreeing on a side
+/// and every closed shell facing out, with no warning left.
+#[test]
+fn a_one_sided_surface_is_refused_in_words_and_repair_mesh_gives_it_two_sides() {
+    use crate::mesh_tools::repair::{orient, repair};
+    let tube = one_sided_tube();
+    assert_eq!(open_and_crowded_when_welded(&tube), (0, 0));
+    let error = faceted_solid(&tube, 0.01, DEFAULT_ANGLE).unwrap_err();
+    assert!(
+        error.starts_with("the mesh cannot be oriented: across "),
+        "{error}"
+    );
+    assert!(error.contains("(a surface with one side only)"), "{error}");
+    assert!(
+        error.contains("Repair Mesh removes the triangles"),
+        "{error}"
+    );
+
+    let (fixed, report) = repair(&tube, &REPAIR).unwrap();
+    assert!(report.one_sided > 0, "{report:?}");
+    assert!(report.one_sided < tube.triangles.len() / 2, "{report:?}");
+    assert_eq!(report.unorientable, 0, "{report:?}");
+    assert!(report.holes_filled > 0, "{report:?}");
+    assert_eq!(report.holes_left, 0, "{report:?}");
+    let stats = crate::mesh_tools::mesh_stats(&fixed);
+    assert_eq!((stats.open_edges, stats.non_manifold_edges), (0, 0));
+    let (flips, unorientable, seam) = orient(&fixed);
+    assert!(flips.iter().all(|f| !f));
+    assert_eq!(unorientable, 0);
+    assert!(seam.is_empty());
+    let line = report
+        .describe()
+        .into_iter()
+        .find(|l| l.contains("turned over onto its other side"))
+        .unwrap();
+    assert!(line.starts_with("Removed "), "{line}");
+}
+
+/// The feature on the mock kernel: Repair Mesh of a one-sided mesh body
+/// says in its information how many triangles it took out and has no
+/// warning; Convert Mesh of the mesh body as it is fails saying why.
+#[test]
+fn repair_mesh_mends_a_one_sided_mesh_body_and_convert_mesh_says_why_it_cannot() {
+    let (mut doc, mesh) = block_and_mesh();
+    let history = doc.body_shape(mesh).unwrap().history.clone();
+    doc.kernel()
+        .shape_meshes
+        .borrow_mut()
+        .insert(history, one_sided_tube());
+    let repaired = doc
+        .add_feature(
+            &def(
+                json!({"type": "mesh_repair", "body": "F3.b0", "tolerance": 0.001,
+                        "max_hole": 1000}),
+            ),
+            None,
+        )
+        .unwrap()
+        .uid;
+    assert!(
+        matches!(doc.status(repaired), Some(FeatureStatus::Ok)),
+        "{:?}",
+        doc.status(repaired)
+    );
+    assert!(
+        doc.warnings(repaired).is_empty(),
+        "{:?}",
+        doc.warnings(repaired)
+    );
+    assert!(
+        doc.infos(repaired).iter().any(|l| l.starts_with("Removed ")
+            && l.ends_with("where the surface turned over onto its other side")),
+        "{:?}",
+        doc.infos(repaired)
+    );
+
+    let error = doc
+        .add_feature(
+            &def(
+                json!({"type": "mesh_convert", "body": "F3.b0", "tolerance": 0.01,
+                        "mode": "faceted"}),
+            ),
+            None,
+        )
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("the mesh cannot be oriented"), "{error}");
+    assert!(error.contains("Repair Mesh"), "{error}");
+}

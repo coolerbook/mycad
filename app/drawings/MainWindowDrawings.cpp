@@ -30,6 +30,7 @@
 #include <QLabel>
 #include <QMenu>
 #include <QSettings>
+#include <QSignalBlocker>
 #include <QtLogging>
 
 #include <gp_Dir.hxx>
@@ -42,6 +43,7 @@
 #include "../framework/Dialogs.hpp"
 #include "../framework/FloatingLayout.hpp"
 #include "../framework/GlassCard.hpp"
+#include "../framework/Json.hpp"
 #include "../framework/Ribbon.hpp"
 #include "DrawingTemplates.hpp"
 #include "DrawingTools.hpp"
@@ -239,9 +241,20 @@ drawings::DrawingWorkspace* MainWindow::drawingWorkspace() {
           }
           return false;
         });
+    // The sheet's wheel follows Reverse the zoom direction as the 3D view
+    // does, read at each wheel event (mitcad#5407).
+    m_drawingWorkspace->setReverseZoomReader([this] { return m_viewer->navigation().reverseZoom; });
+    // A drawing command's time to the sheet's paint (mitcad#4659).
+    connect(m_documentSession, &DocumentSession::jobStarted, m_drawingWorkspace,
+            [this](const QString& label, const QString& /*stage*/) { m_drawingWorkspace->modelJobStarted(label); });
     // The Drawings card marks the sheet shown (mitcad#1990), and the view
     // or the annotation selected on it (mitcad#2620).
     connect(m_drawingWorkspace, &drawings::DrawingWorkspace::sheetShown, this, [this] { refreshDrawingsCard(); });
+    // Edit in Source Drawing of a linked drawing view (mitcad#3661).
+    connect(m_drawingWorkspace, &drawings::DrawingWorkspace::linkedSourceOpened, this,
+            [this](const QString& source, const QString& drawing, int sheet, int view) {
+              openLinkedDrawingView(source, drawing, sheet, view);
+            });
     connect(m_drawingWorkspace, &drawings::DrawingWorkspace::selectionShown, this, [this](int view, int annotation) {
       if (m_drawingsPanel != nullptr) {
         m_drawingsPanel->showSelection(view, annotation);
@@ -263,6 +276,9 @@ drawings::DrawingWorkspace* MainWindow::drawingWorkspace() {
           action->setChecked(tool.id == active);
         }
       }
+      // Repeat waits while a drawing tool is on and starts the last one
+      // once it is off (mitcad#4632).
+      updateRepeatEnabled();
 #ifdef MITCAD_MACOS_NATIVE_UI
       // The AppKit ribbon's buttons and menus too (mitcad#1073).
       if (m_nativeWindow) {
@@ -270,16 +286,27 @@ drawings::DrawingWorkspace* MainWindow::drawingWorkspace() {
       }
 #endif
     });
+    // The open drawing's Snap to Grid shows checked on the ribbon
+    // (mitcad#4137).
+    connect(m_drawingWorkspace, &drawings::DrawingWorkspace::snapGridChanged, this, [this](bool on) {
+      if (QAction* action = m_registry->action(QStringLiteral("drawing.snap_grid"))) {
+        action->setCheckable(true);
+        action->setChecked(on);
+      }
+    });
     if (m_cutLabelsAction != nullptr) {
       m_drawingWorkspace->setCutLabels(m_cutLabelsAction->isChecked());
     }
-    // Edit Parameters one click away while a drawing is open (mitcad#1582;
-    // the navigation bar, which has it in the 3D view, is hidden here).
+    // The drawing keeps Edit Parameters and Fit at hand while the 3D
+    // navigation bar is hidden (mitcad#1582, mitcad#4945).
     m_drawingWorkspace->addBarAction(m_registry->action(QStringLiteral("solid.parameters")));
+    m_drawingWorkspace->addBarAction(m_registry->action(QStringLiteral("view.fit")));
     // The tools are the ribbon's (mitcad#1008), the AppKit frontend's too
     // (mitcad#1073): its ribbon shows the retained ribbon's DRAWING tab
     // (MainWindow::refreshNativeActions).
-    if (m_ribbon != nullptr) {
+    // MITCAD_TEST_DRAWING_BAR=1 (UI tests, mitcad#4276): the drawing keeps
+    // its own bar's tools and buttons, as in a window without the ribbon.
+    if (m_ribbon != nullptr && !qEnvironmentVariableIsSet("MITCAD_TEST_DRAWING_BAR")) {
       m_drawingWorkspace->setRibbonTools([this](const QString& name) { return m_ribbon->placeOf(name); });
       connect(m_ribbon, &Ribbon::placesLogged, m_drawingWorkspace, &drawings::DrawingWorkspace::logPlaces);
     }
@@ -300,7 +327,9 @@ bool MainWindow::leavesDrawing(const CommandDef& def) {
   // Edit Parameters opens its table over the drawing (mitcad#1582): the
   // drawing follows the design's changes. Design Properties… is a dialog
   // of the File menu that also shows on the Manage tab (mitcad#1975).
-  if (def.id == QStringLiteral("solid.parameters") || def.id == QStringLiteral("file.design_properties")) {
+  // Fit acts on the drawing's sheet while it is open (mitcad#4945).
+  if (def.id == QStringLiteral("solid.parameters") || def.id == QStringLiteral("file.design_properties") ||
+      def.id == QStringLiteral("view.fit")) {
     return false;
   }
   return !defaultHome(def.id).isEmpty() && !isDrawingCommand(def);
@@ -344,6 +373,7 @@ void MainWindow::updateDrawingChrome() {
   // card stays (mitcad#1008), the design's drawings and their sheets in
   // place of the whole model's Browser, from which another drawing or sheet
   // is opened (mitcad#1990); the Browser's card comes back with the 3D view.
+  // The Chat card stays as Chat has it (mitcad#3645, drawingCards).
   if (m_floating != nullptr) {
     if (m_drawingsCard != nullptr) {
       m_drawingsCard->setVisible(open);
@@ -394,6 +424,8 @@ QString MainWindow::drawingTitle() const {
 
 bool MainWindow::drawingOpen() const { return m_drawingWorkspace != nullptr && m_drawingWorkspace->isOpen(); }
 
+bool MainWindow::drawingToolOn() const { return drawingOpen() && !m_drawingWorkspace->toolId().isEmpty(); }
+
 void MainWindow::moveBySpaceMouse(const SpaceMouseRates& rates) {
   // Only the view shown moves (mitcad#3132): the sheet while a drawing is
   // open, the 3D view otherwise; the other one gets zero rates, which stop
@@ -419,7 +451,8 @@ bool MainWindow::spaceMouseCommandInDrawing(const QString& id) {
   }
   switch (spaceMouseSheetCommand(id)) {
   case SpaceMouseSheetCommand::FitSheet:
-    m_drawingWorkspace->fitSheet();
+    fitView();
+    qDebug().noquote() << QStringLiteral("Drawing sheet fitted by the 3D mouse");
     return true;
   case SpaceMouseSheetCommand::Nothing:
     qDebug().noquote() << QStringLiteral("3D mouse: %1 does nothing in a drawing").arg(id);
@@ -511,6 +544,30 @@ void MainWindow::registerDrawingCommands() {
           }
         });
   }
+  // Include View Warnings (mitcad#3649): the out-of-date views' markers in
+  // the exported PDF, SVG and DXF files, for review copies; checked while
+  // on, off by default.
+  add(QStringLiteral("drawing.include_view_warnings"), tr("Include View Warnings"), QStringLiteral("export"),
+      tr("Writes the out-of-date views' warning markers into the exported files"), QStringLiteral("drawing"), [this] {
+        if (!drawingOpen()) {
+          return;
+        }
+        const bool on = !m_drawingWorkspace->includeViewWarnings();
+        m_drawingWorkspace->setIncludeViewWarnings(on);
+        if (QAction* action = m_registry->action(QStringLiteral("drawing.include_view_warnings"))) {
+          action->setCheckable(true);
+          action->setChecked(on);
+        }
+      });
+  // Snap to Grid (mitcad#4137), the open drawing's setting, on the DRAWING
+  // tab's Sheet group: checked while on.
+  add(QStringLiteral("drawing.snap_grid"), tr("Snap to Grid"), QStringLiteral("snap-grid"),
+      tr("Views snap to the sheet's grid, annotations to their view's grid; Alt places freely"),
+      QStringLiteral("drawing"), [this] {
+        if (drawingOpen()) {
+          m_drawingWorkspace->setSnapGrid(!m_drawingWorkspace->snapGrid());
+        }
+      });
   // A cut sheet's Add Parts… (mitcad#853), on its CUT SHEET tab.
   add(QStringLiteral("drawing.add_parts"), tr("Add Components…"), QStringLiteral("add"),
       tr("Adds bodies as flat components, each seen along its largest planar face"), QStringLiteral("cut"), [this] {
@@ -534,6 +591,11 @@ void MainWindow::registerDrawingCommands() {
           m_drawingWorkspace->addRevision();
         }
       });
+  // A view of a linked design's drawing placed on the sheet (mitcad#3661),
+  // in the DRAWING tab's Create group.
+  add(QStringLiteral("drawing.insert_view"), tr("Insert Drawing View…"), QStringLiteral("drawing-base-view"),
+      tr("Places a live view of a linked design's drawing on the sheet"), QStringLiteral("drawing"),
+      [this] { insertDrawingView(); });
   // A cut sheet's nesting, cutting paths and plasma program (mitcad#2553),
   // on its CUT SHEET tab.
   add(QStringLiteral("cut_sheet.nest"), tr("Nest Components…"), QStringLiteral("cell-grid"),
@@ -775,7 +837,12 @@ void MainWindow::followDrawing() {
 }
 
 QStringList MainWindow::drawingCards() const {
-  return {m_drawingsCard != nullptr ? QStringLiteral("drawingsDock") : QStringLiteral("browserDock")};
+  // The Chat card stays shown or hidden as Chat has it (mitcad#3645, GitHub
+  // mitcad/Mitcad#1239): Chat's button shows and hides it over the drawing
+  // as over the model, the drawing's column standing left of it (the
+  // view's overlay insets, DrawingWorkspace::place).
+  return {m_drawingsCard != nullptr ? QStringLiteral("drawingsDock") : QStringLiteral("browserDock"),
+          QStringLiteral("chatCard")};
 }
 
 void MainWindow::addDrawingsCard() {
@@ -988,6 +1055,190 @@ void MainWindow::requestWorkspace(const QString& workspace) {
   const QWidget* selector = m_ribbon != nullptr ? m_ribbon->findChild<QWidget*>(QStringLiteral("ribbonWorkspace")) : nullptr;
   const QPoint at = selector != nullptr ? selector->mapToGlobal(QPoint(0, selector->height() + 4)) : QCursor::pos();
   execMenu(&menu, at);
+}
+
+
+namespace {
+
+// Insert Drawing View…'s question (mitcad#3661): a linked design (each
+// once, with a drawing), one of its drawings and a view of it, and the
+// scale here (its own drawing's by default); none when cancelled or when
+// no linked design has a view. `sources`: the linked_drawing_views query's.
+std::optional<QJsonObject> askLinkedView(QWidget* parent, const QJsonArray& sources) {
+  QJsonArray offered;
+  for (const QJsonValue& value : sources) {
+    const QJsonObject source = value.toObject();
+    bool views = false;
+    for (const QJsonValue& drawing : source.value(QStringLiteral("drawings")).toArray()) {
+      views = views || !drawing.toObject().value(QStringLiteral("views")).toArray().isEmpty();
+    }
+    if (views && !source.contains(QStringLiteral("problem"))) {
+      offered.append(source);
+    }
+  }
+  if (offered.isEmpty()) {
+    return std::nullopt;
+  }
+  QDialog dialog(parent);
+  dialog.setWindowTitle(QObject::tr("Insert Drawing View"));
+  auto* form = new QFormLayout(&dialog);
+  auto* design = new QComboBox;
+  design->setObjectName(QStringLiteral("insertViewDesign"));
+  auto* drawing = new QComboBox;
+  drawing->setObjectName(QStringLiteral("insertViewDrawing"));
+  auto* view = new QComboBox;
+  view->setObjectName(QStringLiteral("insertViewView"));
+  auto* scale = new QComboBox;
+  scale->setObjectName(QStringLiteral("insertViewScale"));
+  for (const QJsonValue& value : std::as_const(offered)) {
+    design->addItem(value.toObject().value(QStringLiteral("design")).toString());
+  }
+  const auto kindName = [](const QString& kind) {
+    return kind == QStringLiteral("base")        ? QObject::tr("Base View")
+           : kind == QStringLiteral("projected") ? QObject::tr("Projected View")
+           : kind == QStringLiteral("section")   ? QObject::tr("Section View")
+           : kind == QStringLiteral("auxiliary") ? QObject::tr("Auxiliary View")
+                                                 : QObject::tr("Detail View");
+  };
+  // The chosen design's drawings with a view, and the chosen one's views.
+  const auto drawingsOf = [&offered, design] {
+    return offered.at(std::max(0, design->currentIndex())).toObject().value(QStringLiteral("drawings")).toArray();
+  };
+  const auto fillViews = [view, drawing, drawingsOf, kindName] {
+    view->clear();
+    const QString uid = drawing->currentData().toString();
+    for (const QJsonValue& value : drawingsOf()) {
+      const QJsonObject chosen = value.toObject();
+      if (chosen.value(QStringLiteral("drawing")).toString() != uid) {
+        continue;
+      }
+      for (const QJsonValue& entry : chosen.value(QStringLiteral("views")).toArray()) {
+        const QJsonObject v = entry.toObject();
+        const int id = v.value(QStringLiteral("view")).toInt();
+        QString text = QObject::tr("%1 %2").arg(kindName(v.value(QStringLiteral("type")).toString())).arg(id);
+        if (const QString label = v.value(QStringLiteral("label")).toString(); !label.isEmpty()) {
+          text = QObject::tr("%1 (%2)").arg(text, label);
+        }
+        if (chosen.value(QStringLiteral("sheets")).toInt() > 1) {
+          text = QObject::tr("%1, %2").arg(text, v.value(QStringLiteral("sheet_name")).toString());
+        }
+        view->addItem(text, id);
+      }
+    }
+  };
+  const auto fillDrawings = [drawing, drawingsOf, fillViews] {
+    {
+      const QSignalBlocker quiet(drawing);
+      drawing->clear();
+      for (const QJsonValue& value : drawingsOf()) {
+        const QJsonObject d = value.toObject();
+        if (!d.value(QStringLiteral("views")).toArray().isEmpty()) {
+          drawing->addItem(d.value(QStringLiteral("name")).toString(),
+                           d.value(QStringLiteral("drawing")).toString());
+        }
+      }
+    }
+    fillViews();
+  };
+  QObject::connect(design, &QComboBox::currentIndexChanged, &dialog, fillDrawings);
+  QObject::connect(drawing, &QComboBox::currentIndexChanged, &dialog, fillViews);
+  fillDrawings();
+  for (const auto& [value, label] : drawings::scaleChoices(false)) {
+    scale->addItem(value == QStringLiteral("auto") ? QObject::tr("Its Own Drawing's") : label, value);
+  }
+  form->addRow(QObject::tr("Design"), design);
+  form->addRow(QObject::tr("Drawing"), drawing);
+  form->addRow(QObject::tr("View"), view);
+  form->addRow(QObject::tr("Scale"), scale);
+  auto* note = new QLabel(QObject::tr("The view stays linked: its geometry, dimensions and annotations are edited in "
+                                      "its own drawing, and saved edits show here."));
+  note->setWordWrap(true);
+  form->addRow(note);
+  auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+  QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+  QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+  form->addRow(buttons);
+  if (execDialog(&dialog) != QDialog::Accepted || view->currentIndex() < 0) {
+    return std::nullopt;
+  }
+  QJsonObject out{
+      {QStringLiteral("source"),
+       offered.at(design->currentIndex()).toObject().value(QStringLiteral("source")).toString()},
+      {QStringLiteral("source_drawing"), drawing->currentData().toString()},
+      {QStringLiteral("source_view"), view->currentData().toInt()}};
+  if (const QString chosen = scale->currentData().toString(); chosen != QStringLiteral("auto")) {
+    out.insert(QStringLiteral("scale"), chosen);
+  }
+  qDebug().noquote() << QStringLiteral("Insert Drawing View dialog: %1, %2, view %3, scale %4")
+                            .arg(design->currentText(), drawing->currentText())
+                            .arg(view->currentData().toInt())
+                            .arg(scale->currentData().toString());
+  return out;
+}
+
+} // namespace
+
+void MainWindow::insertDrawingView() {
+  if (!drawingOpen() || m_drawingWorkspace->isCutSheet()) {
+    return;
+  }
+  QJsonObject query{{QStringLiteral("query"), QStringLiteral("linked_drawing_views")}};
+  const QString base = m_filePath.isEmpty() ? QString() : QFileInfo(m_filePath).absolutePath();
+  if (!base.isEmpty()) {
+    query.insert(QStringLiteral("base"), base);
+  }
+  QJsonArray sources;
+  try {
+    sources = queryObject(query).value(QStringLiteral("sources")).toArray();
+  } catch (const std::exception& e) {
+    showStatus(errorText(e), NoticeLevel::Error);
+    return;
+  }
+  const std::optional<QJsonObject> chosen = askLinkedView(this, sources);
+  if (!chosen) {
+    if (sources.isEmpty()) {
+      showStatus(tr("Insert Drawing View: the design links no design. Insert a linked component first."),
+                 NoticeLevel::Warning);
+    }
+    return;
+  }
+  QJsonObject choice = *chosen;
+  if (!base.isEmpty()) {
+    choice.insert(QStringLiteral("base"), base);
+  }
+  m_drawingWorkspace->placeLinkedView(choice);
+}
+
+void MainWindow::openLinkedDrawingView(const QString& path, const QString& drawing, int sheet, int view) {
+  MainWindow* source = openLinkedWindow(path);
+  if (source == nullptr) {
+    return;
+  }
+  // Its drawing opened on the view's sheet with the view selected, once
+  // the design is read (mitcad#3661); saving it refreshes the sheets that
+  // show the view (refreshLinkedDrawing).
+  source->whenIdle(source, [source, drawing, sheet, view] {
+    source->openDrawing(drawing);
+    if (!source->drawingOpen()) {
+      return;
+    }
+    source->drawingWorkspace()->selectItem(sheet, view, 0);
+    qInfo().noquote() << QStringLiteral("Open Linked Design: drawing %1, sheet %2, view %3 selected")
+                             .arg(drawing)
+                             .arg(sheet)
+                             .arg(view);
+  });
+}
+
+void MainWindow::refreshLinkedDrawing() {
+  // The open drawing may show views of the linked designs' drawings
+  // (mitcad#3661): drawn again from their files as they are now.
+  whenIdle(this, [this] {
+    if (m_drawingWorkspace != nullptr && m_drawingWorkspace->isOpen()) {
+      qDebug().noquote() << QStringLiteral("Drawing refreshed: a linked design changed");
+      m_drawingWorkspace->refresh();
+    }
+  });
 }
 
 } // namespace mitcad

@@ -60,7 +60,10 @@
 #include "tutorials/TutorialGuide.hpp"
 #include "framework/ChromeStyle.hpp"
 #include "framework/CommandRegistry.hpp"
+#include "framework/MessageBand.hpp"
+#include "framework/MessageLog.hpp"
 #include "framework/ResultCache.hpp"
+#include "framework/Ribbon.hpp"
 #include "mcp/AgentFolders.hpp"
 #include "mcp/EndpointLimits.hpp"
 #include "mcp/LiveErrors.hpp"
@@ -470,6 +473,8 @@ QJsonObject MainWindow::mcpUiState() {
       {QStringLiteral("path"), snapshot.filePath.isEmpty() ? QJsonValue() : QJsonValue(snapshot.filePath)},
       {QStringLiteral("modified"), snapshot.modified},
       {QStringLiteral("read_only"), windowReadOnly()},
+      // The window's movement level (mitcad#5279): play, joints or full.
+      {QStringLiteral("movement_level"), movementLevelId(movementLevel())},
       {QStringLiteral("mode"), modeName(m_mode)},
       {QStringLiteral("busy"), snapshot.busy},
       {QStringLiteral("undo"), document.value(QStringLiteral("undo"))},
@@ -483,6 +488,9 @@ QJsonObject MainWindow::mcpUiState() {
       {QStringLiteral("hint_is_error"), m_mode != Mode::PickPlane && m_statusLevel == NoticeLevel::Error},
       {QStringLiteral("hint_level"),
        m_mode == Mode::PickPlane ? QStringLiteral("hint") : noticeLevelName(m_statusLevel)},
+      // What the message band shows (mitcad#4286): an error stays there
+      // while a later message replaces the status line above.
+      {QStringLiteral("message_band"), mcpMessageBand()},
       {QStringLiteral("agents"), m_mcpAgents},
       {QStringLiteral("agent_clients"), QJsonArray::fromStringList(m_mcpAgentNames)},
       {QStringLiteral("editable"), mcpBlockedReason(true).isEmpty()},
@@ -583,6 +591,56 @@ QJsonObject MainWindow::mcpUiState() {
   return state;
 }
 
+QJsonObject MainWindow::mcpUiContext() const {
+  // The sketch as ui_state reports it: a 2D one first, else a 3D one; open
+  // for editing also while a command panel is open in it.
+  const bool flat = m_sketch != nullptr && m_sketch->isActive();
+  const bool spatial = !flat && m_sketch3d != nullptr && m_sketch3d->isActive();
+  const QString tab = m_ribbon != nullptr ? m_ribbon->currentTab() : QString();
+  const QString workspace = m_ribbon != nullptr ? m_ribbon->workspace() : QString();
+  const auto named = [](const QString& name) { return name.isEmpty() ? QJsonValue() : QJsonValue(name); };
+  return {{QStringLiteral("document"), m_mcpDocumentId},
+          {QStringLiteral("workspace"), named(workspace)},
+          {QStringLiteral("tab"), named(tab)},
+          {QStringLiteral("sketch_editing"), flat || spatial},
+          {QStringLiteral("sketch_kind"), flat      ? QJsonValue(QStringLiteral("2d"))
+                                          : spatial ? QJsonValue(QStringLiteral("3d"))
+                                                    : QJsonValue()}};
+}
+
+QJsonValue MainWindow::mcpMessageBand() const {
+  if (m_messages == nullptr) {
+    return QJsonValue();
+  }
+  const MessageLog& log = m_messages->log();
+  const MessageLog::Shown shown = log.shown();
+  const MessageEntry* entry = shown == MessageLog::Shown::Full ? log.full() : log.stub();
+  if (entry == nullptr) {
+    return QJsonValue();
+  }
+  QJsonObject band{
+      {QStringLiteral("shown"), shown == MessageLog::Shown::Full ? QStringLiteral("full") : QStringLiteral("stub")},
+      {QStringLiteral("text"), entry->text},
+      {QStringLiteral("level"), noticeLevelName(entry->level)},
+      // As ui_log's lines' time: milliseconds since 1970.
+      {QStringLiteral("time"), entry->time.toMSecsSinceEpoch()}};
+  if (entry->level == NoticeLevel::Error && !entry->subject.isEmpty()) {
+    band.insert(QStringLiteral("subject"), entry->subject);
+  }
+  return band;
+}
+
+QJsonObject MainWindow::mcpCloseMessage() {
+  const MessageEntry* full = m_messages != nullptr ? m_messages->log().full() : nullptr;
+  const bool closing = full != nullptr;
+  if (closing) {
+    qInfo().noquote() << QStringLiteral("Message band closed by an agent: %1 %2")
+                             .arg(noticeLevelName(full->level), full->text);
+    m_messages->close(); // as the band's close button: the stub, or nothing
+  }
+  return {{QStringLiteral("closed"), closing}, {QStringLiteral("message_band"), mcpMessageBand()}};
+}
+
 QJsonObject MainWindow::mcpLog(const QJsonObject& arguments) const {
   const qint64 since = std::max<qint64>(0, arguments.value(QStringLiteral("since")).toInteger(0));
   const int limit = std::clamp(arguments.value(QStringLiteral("limit")).toInt(200), 1, 2000);
@@ -598,6 +656,46 @@ QJsonObject MainWindow::mcpLog(const QJsonObject& arguments) const {
   return {{QStringLiteral("lines"), lines},
           {QStringLiteral("next"), static_cast<qint64>(next)},
           {QStringLiteral("dropped"), dropped}};
+}
+
+QImage MainWindow::viewPicture(bool watermark) {
+  // The view's frame with the widgets over it (the sketch overlay, the
+  // orientation cube's buttons, the rendered view's picture), as the user
+  // sees it.
+  QImage frame = m_viewer->grabFramebuffer();
+  if (frame.isNull()) {
+    return frame;
+  }
+  QPainter painter(&frame);
+  for (QWidget* overlay : m_viewer->findChildren<QWidget*>(Qt::FindDirectChildrenOnly)) {
+    if (overlay->isVisibleTo(m_viewer) && (watermark || qobject_cast<VersionWatermark*>(overlay) == nullptr)) {
+      overlay->render(&painter, overlay->pos(), QRegion(), QWidget::DrawChildren);
+    }
+  }
+  return frame;
+}
+
+QPixmap MainWindow::windowPictureWithView(bool watermark) {
+  QPixmap shot = grab();
+  const QImage frame = viewPicture(watermark);
+  if (frame.isNull()) {
+    return shot;
+  }
+  QPainter painter(&shot);
+  painter.drawImage(QRect(m_viewer->mapTo(this, QPoint(0, 0)), m_viewer->size()), frame);
+  if (QWidget* parent = m_viewer->parentWidget()) {
+    // Floating chrome: the cards over the view are its siblings.
+    bool above = false;
+    for (QObject* child : parent->children()) {
+      auto* widget = qobject_cast<QWidget*>(child);
+      if (widget == m_viewer) {
+        above = true;
+      } else if (above && widget != nullptr && widget->isVisibleTo(parent) && !widget->isWindow()) {
+        widget->render(&painter, widget->mapTo(this, QPoint(0, 0)), QRegion(), QWidget::DrawChildren);
+      }
+    }
+  }
+  return shot;
 }
 
 QJsonObject MainWindow::mcpScreenshot(const QJsonObject& arguments) {
@@ -634,22 +732,8 @@ QJsonObject MainWindow::mcpScreenshot(const QJsonObject& arguments) {
   if (offscreen && whole) {
     refuse(QStringLiteral("width, height and aspect render the 3D view, not the whole window."));
   }
-  // The view's frame with the widgets over it (the sketch overlay, the
-  // orientation cube's buttons), as the user sees it; the version watermark
-  // (mitcad#1209) only in a picture of the window, never in one of the view.
-  const auto viewImage = [this](bool watermark) {
-    QImage frame = m_viewer->grabFramebuffer();
-    if (frame.isNull()) {
-      return frame;
-    }
-    QPainter painter(&frame);
-    for (QWidget* overlay : m_viewer->findChildren<QWidget*>(Qt::FindDirectChildrenOnly)) {
-      if (overlay->isVisibleTo(m_viewer) && (watermark || qobject_cast<VersionWatermark*>(overlay) == nullptr)) {
-        overlay->render(&painter, overlay->pos(), QRegion(), QWidget::DrawChildren);
-      }
-    }
-    return frame;
-  };
+  // The version watermark (mitcad#1209) only in a picture of the window,
+  // never in one of the view.
   QImage image;
   QString what = QStringLiteral("view");
   QJsonArray windows; // a picture of the window: where each window lies in it
@@ -662,7 +746,7 @@ QJsonObject MainWindow::mcpScreenshot(const QJsonObject& arguments) {
     }
     image = m_viewer->snapshot(*offscreen, false, true);
   } else if (!whole) {
-    image = viewImage(false);
+    image = viewPicture(false);
   } else if (m_nativeUi) {
     // AppKit draws the window: as the window server composes it.
     const QTemporaryDir directory;
@@ -674,24 +758,7 @@ QJsonObject MainWindow::mcpScreenshot(const QJsonObject& arguments) {
   } else {
     // The window's grab lacks what the view draws with OpenGL: the view's
     // frame goes in, and the widgets over it again.
-    QPixmap shot = grab();
-    const QImage frame = viewImage(true);
-    if (!frame.isNull()) {
-      QPainter painter(&shot);
-      painter.drawImage(QRect(m_viewer->mapTo(this, QPoint(0, 0)), m_viewer->size()), frame);
-      if (QWidget* parent = m_viewer->parentWidget()) {
-        // Floating chrome: the cards over the view are its siblings.
-        bool above = false;
-        for (QObject* child : parent->children()) {
-          auto* widget = qobject_cast<QWidget*>(child);
-          if (widget == m_viewer) {
-            above = true;
-          } else if (above && widget != nullptr && widget->isVisibleTo(parent) && !widget->isWindow()) {
-            widget->render(&painter, widget->mapTo(this, QPoint(0, 0)), QRegion(), QWidget::DrawChildren);
-          }
-        }
-      }
-    }
+    QPixmap shot = windowPictureWithView(true);
     // The application's other top-level windows (popups, open lists,
     // tooltips, dialogs) at their places on the screen over the window, as
     // the window server composes them on macOS (mitcad#1734); the picture
@@ -1195,9 +1262,9 @@ QJsonObject MainWindow::mcpCamera(const QJsonObject& arguments) {
     if (frame != QStringLiteral("none")) {
       refuse(QStringLiteral("Give either box or frame, not both."));
     }
-    const QJsonObject given = arguments.value(QStringLiteral("box")).toObject();
-    box.Add(gp_Pnt(pointOf(QStringLiteral("box.min"), given.value(QStringLiteral("min")))));
-    box.Add(gp_Pnt(pointOf(QStringLiteral("box.max"), given.value(QStringLiteral("max")))));
+    const QJsonObject givenBox = arguments.value(QStringLiteral("box")).toObject();
+    box.Add(gp_Pnt(pointOf(QStringLiteral("box.min"), givenBox.value(QStringLiteral("min")))));
+    box.Add(gp_Pnt(pointOf(QStringLiteral("box.max"), givenBox.value(QStringLiteral("max")))));
     framed = QStringLiteral("box");
   } else if (frame == QStringLiteral("shown")) {
     box = m_viewer->bodiesBox();
@@ -1290,7 +1357,7 @@ QJsonObject MainWindow::mcpUiCommand(const QJsonObject& arguments) {
   // also while the model computes.
   const auto listing = [this](const QString& search, const QString& note) {
     QJsonObject listed = mcp::commandListing(*m_registry, search, [this](const CommandDef& def) {
-      return isAvailable(def) && (!windowReadOnly() || readOnlyCommand(def));
+      return isAvailable(def) && (!keepsNoChange() || readOnlyCommand(def));
     });
     listed.insert(QStringLiteral("document"), m_mcpDocumentId);
     listed.insert(QStringLiteral("mode"), modeName(m_mode));
@@ -1375,6 +1442,14 @@ QJsonObject MainWindow::mcpUiCommand(const QJsonObject& arguments) {
       session->cancel();
       waitUntil(ended, 60000);
     }
+    if (!ended() && session && m_guide != nullptr && m_guide->holdsCommit()) {
+      // A guide step with holdCommit holds OK (mitcad#3862): ui_guide's
+      // release lets the next one through.
+      refuseWith(QStringLiteral("OK of %1 is held by the guide step shown to the user until it is released "
+                                "(ui_guide with action release)")
+                     .arg(session->def().name),
+                 {{QStringLiteral("panel"), session->scriptState()}, {QStringLiteral("open"), true}});
+    }
     if (!ended() && session) {
       // OK was refused: the panel stays open with what it says.
       refuseWith(QStringLiteral("OK of %1 was refused: %2")
@@ -1428,8 +1503,8 @@ QJsonObject MainWindow::mcpUiCommand(const QJsonObject& arguments) {
     if (m_mode != Mode::Idle) {
       refuse(QStringLiteral("Finish the sketch or command first."));
     }
-    if (windowReadOnly()) {
-      refuse(readOnlyReason());
+    if (keepsNoChange()) {
+      refuse(keepsNoChangeReason());
     }
     if (!sketchExists(edit)) {
       refuse(QStringLiteral("No feature %1 in the design.").arg(mcp::echoed(edit)));
@@ -1464,8 +1539,8 @@ QJsonObject MainWindow::mcpUiCommand(const QJsonObject& arguments) {
                  .arg(def->name, viewable ? QStringLiteral("ui_dialog with open shows it for viewing.")
                                           : QStringLiteral("run it in the application.")));
     }
-    if (windowReadOnly() && !readOnlyCommand(*def)) {
-      refuse(readOnlyReason());
+    if (keepsNoChange() && !readOnlyCommand(*def)) {
+      refuse(keepsNoChangeReason());
     }
     if (!isAvailable(*def)) {
       refuse(QStringLiteral("%1 is not available now (mode %2).").arg(def->name, modeName(m_mode)));

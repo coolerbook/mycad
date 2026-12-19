@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Plates… (mitcad#1050, app/COMMANDS.md "Plates…"): the design's print
-// plates (the model's `print_plates` query and commands, commands.md
+// plates (the model's `print_plates` query and commands, reference/printing.md
 // "Print plates") in a panel of the Make tab's 3D Print group:
 //
 //   - Plate: the plates, the chosen one drawn beside the design as a bed
@@ -30,6 +30,7 @@
 #include <memory>
 #include <utility>
 
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QStringList>
@@ -331,10 +332,13 @@ CommandDef MainWindow::platesCommand() {
               options.append({text(plate, "id"), text(plate, "name")});
             }
             if (options.isEmpty()) {
-              options.append({QString(), QStringLiteral("No plates yet")});
+              // In the interface language: the panel shows this list as
+              // it is (mitcad#3938); the plates under their names.
+              options.append({QString(), QCoreApplication::translate("Choice", "No plates yet")});
             }
             return options;
           })
+          .withTooltip(tr("The plate drawn beside the design: the bodies picked go on it"))
           .withOnChange([follow](CommandState& state, const CommandContext&) { follow(state); }),
       // Add Plate and Delete Plate, under the plates.
       noteInput(
@@ -413,6 +417,7 @@ CommandDef MainWindow::platesCommand() {
             }
             return options;
           })
+          .withTooltip(tr("A body or component on the plate: the Count below is its own"))
           .withVisible(hasItems)
           .withOnChange([follow](CommandState& state, const CommandContext&) { follow(state); }),
       choiceInput(QStringLiteral("count"), tr("Count"), {}, QStringLiteral("1"))
@@ -427,6 +432,7 @@ CommandDef MainWindow::platesCommand() {
             }
             return options;
           })
+          .withTooltip(tr("How many of the item the plate prints"))
           .withVisible(hasItems)
           .withOnChange([panel, run, follow](CommandState& state, const CommandContext&) {
             const QString plate = state.choice(QStringLiteral("plate"));

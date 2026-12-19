@@ -8,7 +8,7 @@ expressions, sketches, work planes and features, as the import's dump IR
 the ASM history of the B-rep record, as the `.f3d` import does, or builds
 the stored bodies as base features (`core/ffi/src/ipt_import.rs`,
 `core/ffi/src/ipt_history.rs`, the `import_ipt` command in
-[commands.md](../model-api/src/commands.md#ipt-import), `mitcad-cli
+[reference/import-export.md](../model-api/src/reference/import-export.md#ipt-import), `mitcad-cli
 import-ipt`, File › Open). It also reads `.iam` assemblies: the files they
 refer to and the occurrences that place them ([Assemblies](#assemblies)),
 which the `.iam` import makes MitCad's components and occurrences.
@@ -51,7 +51,7 @@ but not understood further.
 | `draft` | Face drafts (mitcad#2789): the drafted faces and the face their fixed edges lie on, found by their names in the history state before the draft, the pull direction and the angle, as the dump's draft (*Features* below). |
 | `rib`, `boundary_patch` | Ribs and boundary patches (mitcad#2790): a rib's curves, thickness, extent and the side it grows to as MitCad's rib; a boundary patch's sketch regions, or the region its boundary of sketch curves closes, as MitCad's patch (*Features* below). |
 | `testdata`, `testdesign` | Small parts made by these writers: two bodies of MitCad's own ASM writer (a cube and a cylinder), part number, material, inches; the cube with the records of a parameter, a sketch and an extrusion that make it; a part of a mesh feature's tetrahedron; an empty part; the cube and the cylinder with a result list that keeps the cylinder hidden; a cube of keyed faces with styles, face colours and a `Protein` package (mitcad#1367). |
-| `testassembly` | Small assemblies made by these writers and a test project of them (a top assembly as saved on another machine, a sub-assembly, parts found relative to it and by name, a missing one; hidden, grounded and suppressed occurrences; placements that mirror or scale; an assembly converted from a building model with its translation report (the page and its OLE package written here) and parts without bodies, mitcad#1913). |
+| `testassembly` | Small assemblies made by these writers and a test project of them (a top assembly as saved on another machine, a sub-assembly, parts found relative to it and by name, a missing one; hidden, grounded and suppressed occurrences; placements that mirror or scale; an assembly converted from a building model with its translation report (the page and its OLE package written here) and parts without bodies, mitcad#1913; a chain of 41 assemblies nested deeper than the import follows, each placing the next and a part, mitcad#4325). |
 | `translation` | The translation report a converted file keeps as an embedded OLE package: its source, translator and the documents made with their messages (*Converted files and their translation reports* below, mitcad#1913). |
 | `bin/mitcad-ipt-inspect` | `list`, `properties`, `segments`, `records`, `record [--raw]`, `data`, `dump`, `labels`, `stream [--raw]`, `asm`, `bodies [-v|-f]`, `result`, `history`, `parameters`, `typed`, `show`, `constraints`, `prefix`, `flags`, `design [--json]`, `profile [-v]`, `slots` (a sheet-metal group's parts too), `tree`, `find`, `assembly`, `write-test`; for the names (mitcad#242) `words` (a segment's records as u32 words), `nodes`, `names` (each feature's items with their names), `entry`, `brepnames <state>` (the faces and edges of a history state with their naming attributes), `study` (every item resolved in the state before its feature, checked against the file's own `matched` marks); `texts` (the sketch texts, their fonts and glyph contours, mitcad#414); `appearances [--json]` (the styles, defaults, assets and face colours, or the dump's appearance data, mitcad#1367); `translation` (a converted file's translation report, mitcad#1913). |
 
@@ -231,6 +231,47 @@ what was done (`tidied`, `messages`):
   each wire then starting at its longest edge, and taken when that is
   valid *(verified: three bodies of another format's stored parts, now
   valid with their stored face counts, mitcad#2929)*.
+- **Faces round a closed surface split by their seam**: a face on a
+  cylinder, cone, sphere or torus whose loops run round it and that has no
+  seam edge gets its seam from ShapeFix, through a vertex of those loops
+  (two at one angle where there are, else the one of least angle), and is
+  cut along that whole line of constant angle: where a loop crossed it
+  again (a rim's notch whose side ran along it), a sliver of the face
+  became a face of its own. When healing gives more faces than were built,
+  the faces it split are built again with their loops cut at a clear angle
+  (one whose line, and its neighbours a degree either side, cross each
+  loop running round once and the others not at all; the middle of the
+  widest range of them), the new vertices put first by turning a copy of
+  the surface about its axis, and that is taken when it keeps the faces
+  built and is valid *(verified: five bodies of another format's stored
+  parts, now valid with their stored face counts, mitcad#2929)*. A band
+  between two such loops on a cylinder or a cone gets its seam from the
+  builder instead: a segment of the surface's straight line at the angle,
+  from the cut on one loop to the cut on the other, used both ways in one
+  wire (its curves on the face at the angle 0 and at the period), so that
+  healing has none to add. Only that segment need be clear: two crossings
+  of the line next to each other along the axis, one on each loop, the
+  face between them, at the angle and a degree either side. Healing's
+  seam runs along the whole line, and a shank between two threads (each a
+  helix winding twelve times round) was cut into a piece per turn; where
+  two old vertices sat at one angle, healing preferred them to the cut
+  vertices, a rounding apart in angle. The loops are sampled by how far
+  they turn round the axis, so that a helix's angles unwrap *(verified:
+  three bodies of another format's stored parts, now valid with their
+  stored face counts, mitcad#2929)*.
+- **Caps on B-spline surfaces**: a face that ends at a single point (a
+  loop of one vertex) gets a degenerated edge there where a side of its
+  B-spline surface's parameters is that one point (a dome's or a spindle's
+  tip), along that whole side, as at a cone's apex or a sphere's pole; it
+  was left without one before ("not at a cone apex or a pole"). When
+  healing then splits such a cap (its surface periodic the other way, the
+  seam put along a line two of its edges ran along: a sliver of no width
+  became a face), it is built again with its seam from the builder: the
+  surface's own line at a clear value of the closed parameter (crossing
+  the loop once, and so do the values a degree either side), from a cut on
+  the loop to the tip, the tip's edge and the line back, one wire
+  *(verified: four such faces of another format's stored part, now valid
+  with its stored face count, mitcad#2929)*.
 
 ## The result segment
 
@@ -381,6 +422,17 @@ of several lumps, which the import with the history brings in as one
 body per lump (sources `<record>/<body record>#k`), takes its record's
 appearance and material on every lump, and each face look on the lumps
 that have the face.
+
+Each face look finds its faces through points, passing over the faces
+whose boxes lie farther than the tolerance (`Kernel::face_boxes`). A
+shell's inner faces made as offsets from their definition (mitcad#5236)
+had unbounded boxes, so every point was measured against every such face
+with an extremum search on the offset: a part of 13 such surfaces,
+placed in the two largest assemblies, spent 262–268 s of its 286–292 s
+applying its appearances, and `iam.corpus` went from 150–270 s to
+445–627 s. Faces of offsets now get boxes of their own
+(`geometry/src/query.cpp`, `offset_box`: the basis's box over the face's
+parameters grown by the distance; mitcad#5402).
 
 Not read: textures are named in the notes only, as for `.f3d` files.
 
@@ -828,7 +880,7 @@ plane the import makes, hidden as it is made (`carrier_planes`,
   model lays the text out from these outlines instead of Droid Sans, so
   the text keeps the file's shapes and stays an editable text: a new
   frame, height or alignment re-lays the stored outlines, a new string or
-  font drops them (commands.md, sketch `texts`). Left out with their reason: a text
+  font drops them (reference/sketch-geometry.md, sketch `texts`). Left out with their reason: a text
   in several fonts (`f5e9d2d7`: lines of 1.5 and 3 mm in one text, and no
   glyph contours), a font with a width factor (`11f1b478`: 0.77; MitCad's
   texts keep the font's widths), a text without a frame (not seen); the
@@ -887,10 +939,10 @@ value), booleans (`284d8790…`: the value is the last byte), directions
 | Revolution | 0 operation, 1 profiles, 2 axis (a work axis `896cf08e…`: a point and a direction before its last byte), 3 extent (1 an angle, 3 a full turn *(verified)*: its angle parameter keeps a value it does not use, 0 or the angle it was made with), 4 angle, 5 direction (an enumeration `c26aa0c7…`, not decoded) | the axis as a sketch line on it or an origin axis, else the work axis fixed where it is |
 | Thread | 0 its faces (named by the file's topological naming, not decoded), 1 full length (a boolean), 3 length and 4 offset of one that is not, 6 modelled (a boolean), 10 its ends (`9984474c…`: after the prefix two points, cm, on its cylinder's surface or axis, where it starts and ends); its size in a record of its own (`1f7e08a4…`, its header's context the thread: after the header a reference, then texts: the nominal size, the designation `M3x0.5`, the thread type, an empty text, a u32, four empty texts, the class `6g`, then its diameters' limits and pitch as texts in the saving machine's number format) *(seen)* | all; the face as the cylinder through both ends, which the import looks for |
 | Coil | 0 operation, 1 profiles, 2 axis (a work axis), 3 against the axis (a boolean: the coil runs against the work axis' stored direction), 5 its type (`b80cb14f…`: the prefix, u16 kind, u16 value: 0 pitch and turns, 1 turns and height, 2 pitch and height; 3, a spiral, not seen), 6 pitch, 7 height, 8 turns, 9 taper, 10 to 15 its ends (a boolean: flat, else natural; the transition angle; the flat angle; for the start, then the end: the one coil of the older parts with a flat end gives its history state so), 19 its bodies (`ae70680e…`, as an extrusion's) *(seen)*; the parameters its type does not use keep values, as do a natural end's angles | all but its hand (the import tries both, the direction slot 3 gives first), as MitCad's helix; the axis a line of its sketch on the work axis, an origin axis, else the work axis fixed where it is (a cylinder's axis: 46 of the 85 coils of the older parts, all of which fell back before); a taper as the growth `pitch * tan(taper)` outwards (the one tapered coil of the older parts gives its state so; inwards is tried next), flat ends as the helix's ends, beyond the turns at the full pitch (mitcad#235) |
-| Hole | 0 form (`117ccd43…`: 0 drilled, 1 countersink, 2 and 3 counterbore), 1 diameter, 2 depth, 3 counterbore or countersink diameter, 4 counterbore depth, 5 countersink angle, 6 drill point angle (0: flat), 7 its sketch points (`b1226593…`), 8 placement (a transform), 9 extent (1, 5, 7), 14 the face it ends at (a face item `ccb59f50…`, as a face draft's), 16 direction (the outward normal of the face it starts from: every hole of the test files whose face the history shows, mitcad#2830) | position: the sketch points in the sketch (label child) the feature is on, else the placement's origin; the face it starts from: the planar face through all its points facing its direction, else the first planar face through its position (a hole on a side wall at the height of a top face took the top face and went down); up to a face: the face its item names in the history state before it, as the replay's face on that surface (plane or cylinder), else that plane fixed where it is, marked `_ipt_end_on_face`: a flat hole up to a planar face ends on it (MitCad's `follow`, mitcad#2834); a name not found: through all |
+| Hole | 0 form (`117ccd43…`: 0 drilled, 1 countersink, 2 and 3 counterbore), 1 diameter, 2 depth, 3 counterbore or countersink diameter, 4 counterbore depth, 5 countersink angle, 6 drill point angle (0: flat), 7 its sketch points (`b1226593…`), 8 placement (a transform), 9 extent (1, 5, 7), 14 the face it ends at (a face item `ccb59f50…`, as a face draft's), 16 direction (the outward normal of the face it starts from: every hole of the test files whose face the history shows, mitcad#2830) | position: the sketch points in the sketch (label child) the feature is on, else the placement's origin; the face it starts from: the planar face through all its points facing its direction, else the first planar face through its position (a hole on a side wall at the height of a top face took the top face and went down); up to a face: the face its item names in the history state before it, as the replay's face on that surface (plane or cylinder), else that plane fixed where it is, marked `_ipt_end_on_face`: a flat hole up to a planar face ends on it (MitCad's `follow`, mitcad#2834); a hole with a drill point up to a planar face not square to its decoded direction ends on it first too, then where its axis meets it (mitcad#3108: up to another hole's flat bottom tilted 2 degrees, the axis end left a wedge); a name not found: through all |
 | Fillet | 0 edge sets (`dae9481b…` of `1641d6aa…`: edges, radius, selection, a boolean), 11 form (`2788f278…`, 0 edge fillet) | radii; the edges are named by the file's topological naming, not decoded: the import finds them from the history state. The boolean (not a boolean record in the parts of `ipt.corpus`) is false in every fillet of the older parts below, while their history states show whole tangent chains rounded from an edge inside them, so it is not the tangent chain option: the sets follow tangent chains |
 | Chamfer | 0 edges, 2 distance, 3 second distance, 4 form (`3200aa7d…`: 0 equal, 1 distance and angle, 2 two distances), 10 angle | sizes; edges as for fillets; the face a distance and angle (or the first of two distances) lies on is not read: each definition is tried with the other face next to it, and the history state chooses (mitcad#235) |
-| Rectangular pattern, circular pattern, mirror | after the feature's list: u32, the list of the copied features, then properties as references at no fixed offsets: counts (integer parameters), spacings and directions (`7b4544a2…`: a flip, a start point, a vector and an end point; or a direction `40df52ce…`, or a path `aa7b97a5…` *(seen)*), the angle and the axis, the mirror plane (a work plane) | all; the copied features in the timeline's order; directions `40df52ce…` and paths below (mitcad#288); other directions are found with the history. The compute option of a rectangular pattern is not decoded (a record `5a4a6899…` among its properties holds zeros in both patterns of the one test file with two): the copies are tried as the original's tool moved to each place, the authoring application's default, then rebuilt in their places (mitcad#2830: rebuilt, the copies of a hole up to a face that only the original's axis meets left slivers the file has not) |
+| Rectangular pattern, circular pattern, mirror | after the feature's list: u32, the list of the copied features, then properties as references at no fixed offsets: counts (integer parameters), spacings and directions (`7b4544a2…`: a flip, a start point, a vector and an end point; or a direction `40df52ce…`, or a path `aa7b97a5…` *(seen)*), the angle and the axis, the mirror plane (a work plane) | all; the copied features in the timeline's order; directions `40df52ce…` and paths below (mitcad#288); other directions are found with the history. The compute option of a rectangular pattern is not decoded (a record `5a4a6899…` among its properties holds zeros in both patterns of the one test file with two): the copies are tried as the original's tool moved to each place, the authoring application's default, then rebuilt in their places (mitcad#2830: rebuilt, the copies of a hole up to a face that only the original's axis meets left slivers the file has not); a mirror of features that holds a fillet or a chamfer is tried first with its images rounding only the edges they have by their names (`_ipt_edges_by_name`, MitCad's `edges_by_name`, mitcad#3108: a boss rounded where it meets one side wall has, mirrored onto the opposite wall, no rounding there in the file) |
 | Loft (`e0ef542f…` label class) | 0 its sections (a list `509e2f31…` of sections `e850314b…`: after the prefix an entity link as a profile selection's, its wire body the section's boundary), 1 operation *(seen: every loft of the test files)*; the label shows the sections' sketches, or records `7ca882b3…` of the sections | the sections as the profiles of the sketches whose planes hold them (the label's, else the latest before it); a section in none of them as the planar face of the history state before the loft that it runs round (its plane, and every end of the face's edges on the boundary, within 0.01 mm; mitcad#2790, *seen*: a section on the end face of a cylinder); rails and conditions not decoded |
 | Work plane (`42df52ce…`) | its last nine f64: origin, x axis, y axis. Definitions (each the header, an i32, the plane, then references): offset `c0d8280d…` (the plane it is offset from, the offset parameter), mid plane `560a6ccb…` (the two planes), at an angle `8af4e674…` (the work axis it turns about, the plane it is at an angle to, the angle parameter, then data not decoded), through three work points `8a924209…` (the points), through two work axes `5abeff8a…` (the axes), of a work point and a work axis `62b73858…` (through both, or through the point normal to the axis: the plane's geometry tells), parallel to a plane through a work point `63b73858…` (the point, then the plane; the plane's origin is the point) and through a point of the model's geometry `eea9eab3…` (the plane, then an edge `4a068a52…` not decoded, and two f64) *(seen)*; a work point `3edf52ce…`: after the prefix 12 bytes (up to major 18; 16 from 24), its position (three f64, cm) and two empty lists *(seen)*; not decoded: `315417a7…` (a work point and an edge: normal to the edge at the point, by the plane's geometry). Planes the file keeps fixed: those no definition names (their flags after the prefix have `0x100000`; 33 of the 49 fixed planes of the older parts, among them planes of parts made from other formats), those of a definition `118e11a6…` with no references after the plane (7); `61b8480c…` defines a plane off the timeline as another one (its first reference, then the plane it copies) | offset, mid and angle planes (a plane off the timeline by its geometry: the import looks for the face in it; an offset runs along the work plane's own normal, so where it lies opposite its base's normal in MitCad the offset negated, the parameter still driving it: a plane 40 mm under the XY plane with an offset of +40 and its normal down, and the planes offset from it, mitcad#2878); planes through three points, two lines, a line and a point, or normal to a line through a point, the work points and axes as the origin's or fixed where they are (work points and axes are not imported); parallel ones as offsets from their plane to where the point puts them (the point fixed where it is); the others fixed where they are |
 | Combine (`336723c0…`) | 0 the target (a list of bodies `83aadad5…`, one body), 1 the tools (a list of bodies `ae70680e…`), 2 operation (2 cut, 3 join, 4 intersection), 3 keep the tools *(verified: every combine of the test files)* | all |
@@ -1174,7 +1226,26 @@ MitCad's native sheet features.
   between the two bends' ends. Its gap, thickness and bend radius are all
   1.5 mm, so which of them each dimension follows is not known; variant
   files are needed (the private reference-data ticket). The import refuses
-  a flange on several edges with settings of its own, with that note.
+  a flange on several edges with settings of its own and that shape, with
+  that note. Settings of its own with relief shape 102 (or 103) and a gap of
+  its own (mitcad#3520: a tray of 2.5 mm sheet, a flange on the four edges
+  of its face, gap 0.2 mm, and a lip flange on the walls' top edges): each
+  wall ends square where its inner surface is half the gap off the corner's
+  bisecting plane (the walls' inner corners the gap apart), and each bend
+  ends on the straight line, in the flat, from the inner corner of the two
+  bends' tangent lines to the wall's end (in the file a B-spline surface
+  normal to the sheet whose position along the edge is linear in the bend
+  angle). The import makes such a flange one `sheet_flange` on all its
+  edges with `corner_shape` `diagonal` and the gap *(verified: the tray's
+  first flange gives its history state)*. The lip flange on the walls' top
+  edges (mitcad#3560): the lips lie in one plane and are cut on the
+  bisecting plane half the gap off it, and each lip bend ends, at each
+  angle, where its whole cross-section is half the gap off that plane (in
+  the file's history state each pole of the bend's end surface lies, along
+  the edge, at the matching pole of the bend's surface facing the corner
+  less `gap / sqrt 2` across), short of the straight developed line
+  *(not yet verified against the history state in a run;
+  `cli.sheet_ipt_brackets_reported` checks it)*.
   Needed (mitcad#288; the reference application of that ticket cannot open
   `.ipt` files, so they must be `.ipt` parts saved by the authoring
   application): a flange on two or three meeting edges with corner
@@ -1205,6 +1276,16 @@ MitCad's native sheet features.
   import makes them `sheet_corner_round` or `sheet_corner_chamfer` of
   those corners; on a body that is no longer a valid sheet they fall back,
   the note naming the item that took the sheet meaning away.
+  A set's names are read together (mitcad#3520): where several names
+  each fit the same edges, as many as there are such names (the two
+  corners of a round notch cut into a panel's end, whose two pieces of the
+  end keep one name), they name those edges. A round where the panel's
+  straight side meets the notch's arc is the model's round between a
+  straight side and an arc; a corner whose edge lies between two panels'
+  walls (the far corner of a channel's second flange, its side named after
+  the base's side in the same plane) is found by where the edge runs
+  *(verified: the reported channel's corner chamfer and notch rounds give
+  their states)*.
 - **Bends** (`BendFeature`, mitcad#242): a feature record of the layout
   of a flange's bend part: slots 0 the list of its two edges (items), 1
   the bend radius, 2 the thickness, 3 the bend record, 4 the relief, 7 the
@@ -1399,7 +1480,7 @@ body whose thread's faces carry 1e-4 to 4e-4 mm tolerances, the section
 edges of neighbouring thread faces end a few tenths of a micrometre
 apart and OCCT left the tool's pieces inside the body; an imported
 design's cuts are now retried within the join tolerance where the exact
-cut fails so (`Kernel::cut_within`, model `commands.md`, *Cuts within the
+cut fails so (`Kernel::cut_within`, model `reference/solid-features.md`, *Cuts within the
 join tolerance of imported designs*). Items before → after: `9452d970`
 Extrusion6 (a counterbore through threaded holes) 31 → 32 parametric of
 40, its result the file's state (4258.506 mm³, 2800.945 mm²);
@@ -1447,7 +1528,7 @@ thread whose base is as long as the pitch into a 38.25 mm bore 10 mm
 deep, from 2.1 mm below the part to 2.6 mm past the bore's bottom, and
 Extrusion5 joins a ring over the thread's end. MitCad's helix moves such
 a base 0.1 µm off the bore's cylinder into the bore's void so that its
-turns do not touch (the helix section of the model's `commands.md`);
+turns do not touch (the helix section of the model's `reference/sweeps-surfaces.md`);
 past the bottom that sliver lay in the material inside the cylinder and
 the coil cut a slot 0.1 µm thick there (0.024 mm³, two faces of 186 mm²),
 which the ring left as a gap (+372 mm² against the file's state). The
@@ -1497,7 +1578,7 @@ cylinder of its bodies as long as the pitch is now built as the stored
 bodies keep threads, one face per profile edge running all the turns, its
 turns meeting in one edge on that cylinder (a core beyond that side in the
 void, cut away beyond the bodies' faces; the helix section of the model's
-`commands.md`). `d9aec91e` Fillet1, the 0.2 mm rounding of Coil1's crest,
+`reference/README.md`). `d9aec91e` Fillet1, the 0.2 mm rounding of Coil1's crest,
 is parametric and verified (41 → 42 of 46): the crest is an edge between
 the flanks. `d9aec91e` Fillet4 (on Coil2's thread, also built so now)
 still falls back, on the item's time where the kernel's walk failed
@@ -1768,12 +1849,21 @@ of their history state:
 `assembly` reads `.iam` assembly files: the documents an assembly refers
 to and the occurrences that place them; the `.iam` import
 (`core/ffi/src/iam_import.rs`, the `import_iam` command in
-[commands.md](../model-api/src/commands.md#iam-import), `mitcad-cli
+[reference/import-export.md](../model-api/src/reference/import-export.md#iam-import), `mitcad-cli
 import-iam`, File › Open) makes them MitCad's components and occurrences
 and imports each part with the `.ipt` import. Claims are marked as above;
 the test corpus here is 166 assemblies of a private project tree (saved by
 releases from 2016 to 2023, 1 to 459 occurrences each, sub-assemblies
 nested up to seven deep, with the tree's 902 part files).
+
+The import follows sub-assemblies 32 levels below the top; a deeper one
+is an empty component with a warning. Its walk is a recursion of large
+frames with a part's import on top, so it runs on a thread with a 64 MiB
+stack of its own, whatever thread calls it (`core/ffi/src/assembly_stack.rs`,
+mitcad#4325: a part ten sub-assemblies deep in a converted assembly
+overflowed the 1 MiB main-thread stack of the import process on Windows).
+`cli.import_iam_nested` imports a chain of 41 assemblies
+(`testassembly::write_nested_assemblies`) on a 1 MiB main-thread stack.
 
 An assembly is a compound file with the segment database, as a part. The
 root storage's class id is `{e60f81e1-49b3-11d0-93c3-7e0706000000}`
@@ -1893,6 +1983,17 @@ stand for; the assembly's own report gives every one of them the status
 no geometry, and the files hold none. The import says so: the part line
 and the report's `translation` give what the report says, and a warning
 names how many parts it says it of.
+
+Such a part imported alone (mitcad#5113) has nothing to replay either:
+its definitions segment holds only the origin's three planes, three axes
+and centre point and the empty folders of solid and surface bodies (no
+feature, sketch or parameter), so the design is not taken and the part
+comes in without bodies, the report's `geometry` `none`, with the warning
+that its B-rep record holds none, it lists none and it has no mesh
+features. `cli.ipt_converted_empty_part`
+([tools/cli/ipt-converted-empty-part-test.cmake](../../tools/cli/ipt-converted-empty-part-test.cmake))
+checks it on one of the owner's parts, found by its content id under
+`MITCAD_IPT_CORPUS` or `MITCAD_IAM_CORPUS`.
 
 A part whose result list names bodies that neither its B-rep records nor
 its mesh features hold would be geometry kept where the reader does not

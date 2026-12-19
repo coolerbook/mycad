@@ -94,6 +94,30 @@ pub struct MirrorDef<P = ParamId> {
     /// As a pattern's `context` (mitcad#3111).
     #[serde(default = "none", skip_serializing_if = "Option::is_none")]
     pub context: Option<OccurrencePath>,
+    /// As a pattern's `released` (mitcad#3657): its copy, released, step
+    /// `[1, 0, 0]`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub released: Vec<super::component_pattern::ReleasedCopy>,
+    /// The images of the fillets and chamfers among the features round
+    /// only the edges the images have by their names (mitcad#3108): an
+    /// edge between a mirrored feature and a face of another feature that
+    /// the image does not touch (at the mirrored place the image stands on
+    /// another face) is left out, where by default the edge at its mirrored
+    /// place is rounded instead (`dressup_copies.rs`). The `.ipt` import's
+    /// mirrors: the file's image of a boss rounded where it meets one side
+    /// wall has no rounding where it meets the opposite wall.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub edges_by_name: bool,
+    /// A mirror of components turns each copy about the plane through the
+    /// centre of its component's contents (mitcad#5135), so that the copy
+    /// fills the box the mirror image fills. A version flag besides: a
+    /// mirror of components saved without it (a design written before)
+    /// turns its copies about the component's origin plane, as it did,
+    /// until it is edited; one added or edited without it gets `true`
+    /// ([`MirrorDef::settle_about_centre`], `Document::resolve`). An
+    /// explicit `false` stays. Not used by mirrors of other objects.
+    #[serde(default = "none", skip_serializing_if = "Option::is_none")]
+    pub about_centre: Option<bool>,
     #[serde(skip)]
     pub marker: PhantomData<P>,
 }
@@ -124,6 +148,25 @@ impl<P> MirrorDef<P> {
         }
     }
 
+    /// Gives a mirror of components added or edited by a command without
+    /// `about_centre` the current rule, `true` (mitcad#5135): its copies
+    /// turn about the centre of their contents. Design files are read
+    /// without it, so that their copies stay where they were; a mirror of
+    /// other objects keeps none.
+    pub(crate) fn settle_about_centre(&mut self) {
+        if matches!(self.objects, PatternObjects::Components { .. }) {
+            self.about_centre.get_or_insert(true);
+        } else {
+            self.about_centre = None;
+        }
+    }
+
+    /// Whether its copies of components turn about the centre of their
+    /// contents (mitcad#5135): `about_centre` stored `true`.
+    pub fn turns_about_centre(&self) -> bool {
+        self.about_centre == Some(true)
+    }
+
     map_params! {
         MirrorDef {
             objects: clone,
@@ -140,6 +183,9 @@ impl<P> MirrorDef<P> {
             skipped_copies: clone,
             plane_occurrence: clone,
             context: clone,
+            released: clone,
+            edges_by_name: copy,
+            about_centre: copy,
             marker: phantom,
         }
     }
@@ -224,7 +270,11 @@ impl<K: Kernel> Evaluate<K> for MirrorDef {
                 occurrences,
                 self.context.as_ref(),
                 &[([1, 0, 0], reflection)],
-                Some(normal),
+                Some(super::component_pattern::MirrorPlane {
+                    normal,
+                    about_centre: self.turns_about_centre(),
+                }),
+                &self.released,
             );
         }
         let frame = ctx.plane(&self.plane)?;

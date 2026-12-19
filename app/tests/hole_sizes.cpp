@@ -59,6 +59,13 @@ using mitcad::cmd::markDepthTyped;
 using mitcad::cmd::markTyped;
 using mitcad::cmd::resetToSize;
 using mitcad::cmd::sizeMark;
+using mitcad::cmd::insertSizeChoices;
+using mitcad::cmd::kInsert;
+using mitcad::cmd::markApplied;
+using mitcad::cmd::startInsert;
+using mitcad::cmd::kRivetNut;
+using mitcad::cmd::rivetNutSizeChoices;
+using mitcad::cmd::startRivetNut;
 
 constexpr double kDegree = 3.14159265358979323846 / 180.0;
 
@@ -96,6 +103,25 @@ QJsonObject inchScrew(const char* size, double d, QJsonArray clearance, double b
   return entry;
 }
 
+// A size of the heat-set insert series (mitcad#3865): its hole of each
+// fit, 0.1 mm tighter and looser than the published one, and its depth.
+QJsonObject withInsert(QJsonObject entry, double hole, double depth) {
+  entry.insert(QStringLiteral("insert"),
+               QJsonObject{{QStringLiteral("diameter"), hole},
+                           {QStringLiteral("depth"), depth},
+                           {QStringLiteral("length"), depth - 1.0},
+                           {QStringLiteral("fits"), QJsonObject{{QStringLiteral("fine"), hole - 0.1},
+                                                                {QStringLiteral("normal"), hole},
+                                                                {QStringLiteral("coarse"), hole + 0.1}}}});
+  return entry;
+}
+
+// A size with a blind rivet nut (mitcad#4346): its mounting hole.
+QJsonObject withRivetNut(QJsonObject entry, double hole) {
+  entry.insert(QStringLiteral("rivet_nut"), QJsonObject{{QStringLiteral("hole"), hole}, {QStringLiteral("body"), hole}});
+  return entry;
+}
+
 QJsonArray fits(const char* fine, const char* coarse) {
   return {QJsonObject{{QStringLiteral("fit"), QStringLiteral("fine")}, {QStringLiteral("title"), QString::fromLatin1(fine)}},
           QJsonObject{{QStringLiteral("fit"), QStringLiteral("normal")}, {QStringLiteral("title"), QStringLiteral("Normal")}},
@@ -111,9 +137,13 @@ public:
     if (request.value(QStringLiteral("query")).toString() != QStringLiteral("hole_sizes")) {
       throw std::runtime_error("not answered by the test's model");
     }
-    const QJsonArray metric{screw("M6", 6, {6.4, 6.6, 7.0}, 11, 6.4, 13.44),
-                            screw("M8", 8, {8.4, 9.0, 10.0}, 15, 8.6, 17.92),
-                            screw("M10", 10, {10.5, 11.0, 12.0}, 18, 10.6, 22.4),
+    // M3, M6, M8 and M10 with their heat-set inserts (mitcad#3865).
+    // M6, M8 and M10 with their blind rivet nuts (mitcad#4346).
+    const QJsonArray metric{withInsert(screw("M3", 3, {3.2, 3.4, 3.6}, 6.5, 3.4, 6.72), 4.0, 6.7),
+                            withRivetNut(withInsert(screw("M6", 6, {6.4, 6.6, 7.0}, 11, 6.4, 13.44), 8.0, 13.7), 9.0),
+                            withRivetNut(withInsert(screw("M8", 8, {8.4, 9.0, 10.0}, 15, 8.6, 17.92), 9.6, 13.7), 11.0),
+                            withRivetNut(withInsert(screw("M10", 10, {10.5, 11.0, 12.0}, 18, 10.6, 22.4), 12.0, 13.7),
+                                         13.0),
                             screw("M20", 20, {21.0, 22.0, 24.0}, 33, 20.6, 40.32),
                             screw("M24", 24, {25.0, 26.0, 28.0}, 40, 24.8, 0.0)};
     QJsonArray sizes = metric;
@@ -126,7 +156,9 @@ public:
     oneEighth.remove(QStringLiteral("counterbore"));
     oneEighth.remove(QStringLiteral("counterdrill"));
     const QJsonArray inch{inchScrew("#10", 4.826, {5.2324, 5.6134, 6.0452}, 9.525, 4.826, 10.4394),
-                          inchScrew("1/4", 6.35, {6.7564, 7.1374, 7.5438}, 11.1125, 6.35, 13.4874), oneEighth};
+                          withInsert(inchScrew("1/4", 6.35, {6.7564, 7.1374, 7.5438}, 11.1125, 6.35, 13.4874), 8.0,
+                                     13.7),
+                          oneEighth};
     // One size as written (mitcad#3078): the model reads `1/4-20` as the
     // 1/4 screw (a size is the screw's whatever its pitch) and refuses a
     // size it lacks. (A tapped hole's query names M6 beside its thread.)
@@ -502,6 +534,173 @@ void pitchWrittenTests(const SizeModel& model) {
   CHECK(savedScrewSize(large) == QStringLiteral("1 1/8-7"));
 }
 
+QStringList offeredSizes(const CommandState& state, const SizeModel& model) {
+  QStringList offered;
+  for (const auto& option : insertSizeChoices(state, model)) {
+    offered << option.first;
+  }
+  return offered;
+}
+
+void insertTests(const SizeModel& model) {
+  // mitcad#3865: Hole Tap Type Heat-Set Insert on a counterbore hole of
+  // M20 (no insert): a simple hole, the standard's M6, its insert's 8 mm
+  // hole 13.7 deep; only the sizes with an insert offered.
+  CommandState state = newHole(kInsert, QStringLiteral("counterbore"));
+  state.setChoice(kScrewFamily, kMetric);
+  state.setChoice(kScrewSize, QStringLiteral("M20"));
+  CHECK(offeredSizes(state, model) ==
+        QStringList({QStringLiteral("M3"), QStringLiteral("M6"), QStringLiteral("M8"), QStringLiteral("M10")}));
+  startInsert(state, model);
+  followSizeAgain(state, model);
+  CHECK(state.choice(QStringLiteral("type")) == QStringLiteral("simple"));
+  CHECK(state.choice(kScrewSize) == QStringLiteral("M6"));
+  CHECK(logged.contains(QStringLiteral("Hole insert size M6")));
+  CHECK(state.text(QStringLiteral("diameter")) == QStringLiteral("8 mm"));
+  CHECK(state.text(QStringLiteral("depth")) == QStringLiteral("13.7 mm"));
+  CHECK(same(state.value(QStringLiteral("depth")), 13.7));
+  CHECK(logged.contains(QStringLiteral("Hole sizes for insert M6 normal: diameter 8 mm, depth 13.7 mm")));
+  // The M3 baseline: 4 mm, 6.7 deep; Fine and Coarse 0.1 mm tighter and
+  // looser.
+  state.setChoice(kScrewSize, QStringLiteral("M3"));
+  fillSized(state, model);
+  CHECK(state.text(QStringLiteral("diameter")) == QStringLiteral("4 mm"));
+  CHECK(state.text(QStringLiteral("depth")) == QStringLiteral("6.7 mm"));
+  state.setChoice(kFit, QStringLiteral("fine"));
+  fillSized(state, model);
+  CHECK(state.text(QStringLiteral("diameter")) == QStringLiteral("3.9 mm"));
+  state.setChoice(kFit, QStringLiteral("coarse"));
+  fillSized(state, model);
+  CHECK(state.text(QStringLiteral("diameter")) == QStringLiteral("4.1 mm"));
+  // M10, the largest metric size: 12 mm Normal.
+  state.setChoice(kFit, QStringLiteral("normal"));
+  state.setChoice(kScrewSize, QStringLiteral("M10"));
+  fillSized(state, model);
+  CHECK(state.text(QStringLiteral("diameter")) == QStringLiteral("12 mm"));
+  CHECK(sizeMark(state, QStringLiteral("depth")).isEmpty());
+  // A typed Depth is kept at M8 and marked; Reset to size takes M8's.
+  type(state, "depth", "20 mm", 20.0, model);
+  state.setChoice(kScrewSize, QStringLiteral("M8"));
+  fillSized(state, model);
+  CHECK(state.text(QStringLiteral("depth")) == QStringLiteral("20 mm"));
+  CHECK(state.text(QStringLiteral("diameter")) == QStringLiteral("9.6 mm"));
+  CHECK(sizeMark(state, QStringLiteral("depth")).action == QStringLiteral("Reset to size"));
+  resetToSize(QStringLiteral("depth"), state, model);
+  CHECK(state.text(QStringLiteral("depth")) == QStringLiteral("13.7 mm"));
+  // Inch: 1/4 only, its insert's 8 mm hole.
+  state.setChoice(kScrewFamily, QStringLiteral("inch"));
+  CHECK(offeredSizes(state, model) == QStringList({QStringLiteral("1/4")}));
+  startScrewFamily(state, model);
+  CHECK(state.choice(kScrewSize) == QStringLiteral("1/4"));
+  CHECK(state.text(QStringLiteral("diameter")) == QStringLiteral("8 mm"));
+  // In a design in inches: 9.6 mm shows as 0.378 in, 13.7 mm as 0.5394 in.
+  const InchModel inches;
+  CommandState inch = newHole(kInsert, QStringLiteral("simple"));
+  inch.setChoice(kScrewFamily, kMetric);
+  inch.setChoice(kScrewSize, QStringLiteral("M8"));
+  followSizeAgain(inch, inches);
+  CHECK(inch.text(QStringLiteral("diameter")) == QStringLiteral("0.378 in"));
+  CHECK(inch.text(QStringLiteral("depth")) == QStringLiteral("0.5394 in"));
+  CHECK(same(inch.value(QStringLiteral("diameter")), 9.6));
+
+  // A hole saved before the fits (M6, no fit: Normal) opens with its own
+  // values, none counted as typed; one whose Diameter differs keeps it.
+  CommandState saved = newHole(kInsert, QStringLiteral("simple"));
+  loadScrewSize(QStringLiteral("M6"), saved, model);
+  const QJsonObject older{{QStringLiteral("diameter"), 8.0},
+                          {QStringLiteral("extent"), QJsonObject{{QStringLiteral("type"), QStringLiteral("distance")},
+                                                                 {QStringLiteral("depth"), 13.7}}},
+                          {QStringLiteral("insert"), QJsonObject{{QStringLiteral("size"), QStringLiteral("M6")}}}};
+  markLoaded(older, saved, model);
+  CHECK(sizeMark(saved, QStringLiteral("diameter")).isEmpty());
+  CHECK(sizeMark(saved, QStringLiteral("depth")).isEmpty());
+  QJsonObject own = older;
+  own.insert(QStringLiteral("diameter"), 7.9);
+  markLoaded(own, saved, model);
+  CHECK(!sizeMark(saved, QStringLiteral("diameter")).isEmpty());
+  CHECK(sizeMark(saved, QStringLiteral("depth")).isEmpty());
+
+  // A preset applied (HolePresets.hpp): its Diameter 4.1 mm for M3 Normal
+  // is its own (kept and marked), its Depth M3's (follows the size).
+  CommandState applied = newHole(kInsert, QStringLiteral("simple"));
+  applied.setChoice(kScrewFamily, kMetric);
+  applied.setChoice(kScrewSize, QStringLiteral("M3"));
+  applied.setText(QStringLiteral("diameter"), QStringLiteral("4.1 mm"));
+  applied.setValue(QStringLiteral("diameter"), 4.1);
+  applied.setText(QStringLiteral("depth"), QStringLiteral("6.7 mm"));
+  applied.setValue(QStringLiteral("depth"), 6.7);
+  markApplied(applied, model);
+  CHECK(!sizeMark(applied, QStringLiteral("diameter")).isEmpty());
+  CHECK(sizeMark(applied, QStringLiteral("depth")).isEmpty());
+  CHECK(logged.contains(QStringLiteral("Hole preset values kept from the size: diameter")));
+  applied.setChoice(kScrewSize, QStringLiteral("M8"));
+  fillSized(applied, model);
+  CHECK(applied.text(QStringLiteral("diameter")) == QStringLiteral("4.1 mm"));
+  CHECK(applied.text(QStringLiteral("depth")) == QStringLiteral("13.7 mm"));
+
+  // Back to Clearance: the Depth no longer follows a size, unmarked.
+  state.setChoice(QStringLiteral("tap"), kClearance);
+  followSizeAgain(state, model);
+  CHECK(sizeMark(state, QStringLiteral("depth")).isEmpty());
+}
+
+void rivetNutTests(const SizeModel& model) {
+  // mitcad#4346: Hole Tap Type Rivet Nut on a counterbore hole of an inch
+  // size: a simple metric hole, M6 (the metric standard's first size), its
+  // rivet nut's 9 mm mounting hole; only the sizes with a rivet nut
+  // offered, and the Depth not filled.
+  CommandState state = newHole(kRivetNut, QStringLiteral("counterbore"));
+  state.setChoice(kScrewFamily, QStringLiteral("inch"));
+  state.setChoice(kScrewSize, QStringLiteral("1/4"));
+  QStringList offered;
+  for (const auto& option : rivetNutSizeChoices(model)) {
+    offered << option.first;
+  }
+  CHECK(offered == QStringList({QStringLiteral("M6"), QStringLiteral("M8"), QStringLiteral("M10")}));
+  startRivetNut(state, model);
+  followSizeAgain(state, model);
+  CHECK(state.choice(QStringLiteral("type")) == QStringLiteral("simple"));
+  CHECK(state.choice(kScrewFamily) == kMetric);
+  CHECK(state.choice(kScrewSize) == QStringLiteral("M6"));
+  CHECK(logged.contains(QStringLiteral("Hole rivet nut size M6")));
+  CHECK(state.text(QStringLiteral("diameter")) == QStringLiteral("9 mm"));
+  CHECK(same(state.value(QStringLiteral("diameter")), 9.0));
+  CHECK(state.text(QStringLiteral("depth")) == QStringLiteral("10 mm"));
+  CHECK(logged.contains(QStringLiteral("Hole sizes for rivet nut M6: diameter 9 mm")));
+  // M10: 13 mm; a typed Diameter is kept at M8 and marked, Reset to size
+  // takes M8's 11 mm.
+  state.setChoice(kScrewSize, QStringLiteral("M10"));
+  fillSized(state, model);
+  CHECK(state.text(QStringLiteral("diameter")) == QStringLiteral("13 mm"));
+  type(state, "diameter", "13.1 mm", 13.1, model);
+  state.setChoice(kScrewSize, QStringLiteral("M8"));
+  fillSized(state, model);
+  CHECK(state.text(QStringLiteral("diameter")) == QStringLiteral("13.1 mm"));
+  CHECK(sizeMark(state, QStringLiteral("diameter")).action == QStringLiteral("Reset to size"));
+  resetToSize(QStringLiteral("diameter"), state, model);
+  CHECK(state.text(QStringLiteral("diameter")) == QStringLiteral("11 mm"));
+  // A size already with a rivet nut stays when Rivet Nut is chosen again.
+  startRivetNut(state, model);
+  CHECK(state.choice(kScrewSize) == QStringLiteral("M8"));
+  // A size without one (a hole saved with M3): no standard value, marked.
+  state.setChoice(kScrewSize, QStringLiteral("M3"));
+  fillSized(state, model);
+  CHECK(state.text(QStringLiteral("diameter")).isEmpty());
+  CHECK(!sizeMark(state, QStringLiteral("diameter")).isEmpty());
+  // A saved rivet nut hole of M8 at 11 mm opens with its own value, not
+  // counted as typed; one at 11.1 mm keeps it.
+  CommandState saved = newHole(kRivetNut, QStringLiteral("simple"));
+  loadScrewSize(QStringLiteral("M8"), saved, model);
+  QJsonObject feature{{QStringLiteral("diameter"), 11.0},
+                      {QStringLiteral("rivet_nut"), QJsonObject{{QStringLiteral("size"), QStringLiteral("M8")}}}};
+  markLoaded(feature, saved, model);
+  CHECK(sizeMark(saved, QStringLiteral("diameter")).isEmpty());
+  feature.insert(QStringLiteral("diameter"), 11.1);
+  markLoaded(feature, saved, model);
+  CHECK(!sizeMark(saved, QStringLiteral("diameter")).isEmpty());
+  CHECK(savedScrewSize(saved) == QStringLiteral("M8"));
+}
+
 } // namespace
 
 int holeSizesTests() {
@@ -515,6 +714,8 @@ int holeSizesTests() {
   plainDefaultTests();
   inchTests(model);
   pitchWrittenTests(model);
+  insertTests(model);
+  rivetNutTests(model);
   qInstallMessageHandler(previous);
   if (failures == 0) {
     std::printf("hole sizes tests passed\n");

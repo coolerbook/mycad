@@ -8,7 +8,7 @@
 //! angle's arc, the arrows, and where its text stands and which way it
 //! runs. Hidden ones are measured only when asked for, and picks are
 //! measured again only when their bodies or datums changed (mitcad#716,
-//! `Document::measure_picks`). See `commands.md`, "Annotations".
+//! `Document::measure_picks`). See `reference/drawing-annotations.md`, "Annotations".
 //!
 //! Everything is in the design's coordinates and millimetres, the texts'
 //! height too (mitcad#894: the design's, else one of the ISO 3098 series by
@@ -34,9 +34,9 @@ use mitcad_model::internal::document::normalized_color;
 use mitcad_model::kernel::Kernel;
 use mitcad_model::transform::Transform;
 use mitcad_model::{
-    Annotation, AnnotationFormat, AnnotationPlane, Characteristic, DatumNeed, Document,
-    GeometricTolerance, MeasureKind, MeasurePick, ShownBodies, TEXT_HEIGHTS, Tolerance,
-    automatic_text_height,
+    Annotation, AnnotationFormat, AnnotationPlane, Characteristic, DatumNeed, DimensionDisplay,
+    Document, GeometricTolerance, LengthDisplay, MeasureKind, MeasurePick, ShownBodies,
+    TEXT_HEIGHTS, Tolerance, automatic_text_height, fractional_length_text,
 };
 
 const X: Vec3 = [1.0, 0.0, 0.0];
@@ -220,10 +220,27 @@ pub(super) struct FormatEdit {
     after: Option<String>,
     #[serde(default, deserialize_with = "present")]
     replace: Option<Option<String>>,
+    /// Its own Length Display, Fraction Precision and alternate units
+    /// (mitcad#5022); `null`: its sheet's, its drawing's, none.
+    #[serde(default, deserialize_with = "present")]
+    length_display: Option<Option<DimensionDisplay>>,
+    #[serde(default, deserialize_with = "present")]
+    fraction_precision: Option<Option<u8>>,
+    #[serde(default, deserialize_with = "present")]
+    alternate_units: Option<Option<DimensionDisplay>>,
 }
 
 impl FormatEdit {
     pub(super) fn apply(&self, format: &mut AnnotationFormat) {
+        if let Some(display) = self.length_display {
+            format.length_display = display;
+        }
+        if let Some(precision) = self.fraction_precision {
+            format.fraction_precision = precision;
+        }
+        if let Some(alternate) = self.alternate_units {
+            format.alternate_units = alternate;
+        }
         if let Some(decimals) = self.decimals {
             format.decimals = decimals;
         }
@@ -526,6 +543,15 @@ pub(super) struct Units {
     /// the unit after them and without a leading zero. The model's own
     /// annotations keep ISO 129-1.
     standard: mitcad_model_drawing::Standard,
+    /// A drawing's decimal separator (mitcad#4118): its values written
+    /// with a point or a comma. The model's own annotations keep a point.
+    separator: mitcad_model_drawing::DecimalSeparator,
+    /// A drawing's Length Display on an inch or foot sheet (mitcad#5022):
+    /// its lengths as decimals of the unit, fractional inches or feet and
+    /// fractional inches, at its Fraction Precision (the denominator). The
+    /// model's own annotations write decimals.
+    display: LengthDisplay,
+    fraction: u8,
 }
 
 impl Units {
@@ -534,6 +560,9 @@ impl Units {
         symbol: "mm",
         millimetres: 1.0,
         standard: mitcad_model_drawing::Standard::Iso,
+        separator: mitcad_model_drawing::DecimalSeparator::Point,
+        display: LengthDisplay::Decimal,
+        fraction: mitcad_model::DEFAULT_FRACTION_PRECISION,
     };
 
     /// A unit by its symbol and its millimetres (a drawing sheet's).
@@ -542,16 +571,52 @@ impl Units {
             symbol,
             millimetres,
             standard: mitcad_model_drawing::Standard::Iso,
+            separator: mitcad_model_drawing::DecimalSeparator::Point,
+            display: LengthDisplay::Decimal,
+            fraction: mitcad_model::DEFAULT_FRACTION_PRECISION,
         }
     }
 
-    /// A drawing sheet's unit with its drawing's standard (mitcad#2047).
+    /// A drawing sheet's unit with its drawing's standard (mitcad#2047),
+    /// decimal separator (mitcad#4118), Length Display and Fraction
+    /// Precision (mitcad#5022).
     pub(super) fn of_sheet(units: mitcad_model_drawing::Units) -> Self {
         Self {
             symbol: units.symbol,
             millimetres: units.mm,
             standard: units.standard,
+            separator: units.separator,
+            display: units.display,
+            fraction: units.fraction,
         }
+    }
+
+    /// The units a dimension writes its length in (mitcad#5022): its own
+    /// Length Display over these (a unit's decimals, or a display in this
+    /// unit), at its own Fraction Precision over these.
+    fn own(self, format: &AnnotationFormat) -> Self {
+        let fraction = format.fraction_precision.unwrap_or(self.fraction);
+        match format.length_display {
+            None => Self { fraction, ..self },
+            Some(DimensionDisplay::Display(display)) => Self {
+                display,
+                fraction,
+                ..self
+            },
+            Some(DimensionDisplay::Unit(unit)) => Self {
+                symbol: unit.symbol(),
+                millimetres: unit.millimetres(),
+                display: LengthDisplay::Decimal,
+                fraction,
+                ..self
+            },
+        }
+    }
+
+    /// A length (mm) as fractions, when these units write them
+    /// (mitcad#5022): `122 1/2"`, `10' 2 1/2"`.
+    fn fractional(self, millimetres: f64) -> Option<String> {
+        fractional_length_text(millimetres, self.display, self.fraction)
     }
 
     /// Whether lengths are written ASME's inch way: no unit after the
@@ -571,6 +636,9 @@ impl Units {
                 1.0
             },
             standard: self.standard,
+            separator: self.separator,
+            display: self.display,
+            fraction: self.fraction,
         }
     }
 }
@@ -586,21 +654,45 @@ pub(super) fn value_text(
     value: f64,
     units: Units,
 ) -> (mitcad_model_drawing::annotate::ValueText, Option<String>) {
+    value_text_as(kind, format, tolerance, value, units, None)
+}
+
+/// [`value_text`], its value written as `thread` when given (mitcad#4573:
+/// a thread's designation, `M40x3`, in place of its major diameter's
+/// number), with no prefix of its own (no Ø) while the format chooses
+/// none.
+pub(super) fn value_text_as(
+    kind: MeasureKind,
+    format: &AnnotationFormat,
+    tolerance: Option<&Tolerance>,
+    value: f64,
+    units: Units,
+    thread: Option<&str>,
+) -> (mitcad_model_drawing::annotate::ValueText, Option<String>) {
     let mut annotation = Annotation::new("", kind, "#000000", MeasurePick::default());
     annotation.format = format.clone();
     annotation.tolerance = tolerance.cloned();
-    let label = dimension_label(&annotation, value, units);
-    (
-        mitcad_model_drawing::annotate::ValueText {
-            text: label.text,
-            main: label.main,
-            upper: label.upper,
-            lower: label.lower,
-            brackets: label.brackets,
-            after: label.after,
-        },
-        label.warning,
-    )
+    // A drawing's dimension keeps its own texts' line breaks (mitcad#3664):
+    // the sheet writes it on several lines.
+    let label = dimension_label_as(&annotation, value, units, true, thread);
+    let mut words = mitcad_model_drawing::annotate::ValueText {
+        text: label.text,
+        main: label.main,
+        upper: label.upper,
+        lower: label.lower,
+        brackets: label.brackets,
+        after: label.after,
+    };
+    if words.main.contains('\n') || words.after.contains('\n') {
+        // Its words line by line, as the sheet writes them.
+        words.text = words
+            .lines()
+            .iter()
+            .map(|l| l.text.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+    }
+    (words, label.warning)
 }
 
 /// A feature control frame's cells (the symbol's text first) and all of
@@ -1026,11 +1118,7 @@ impl<K: Kernel> AnnotationsOps<K> for Document<K> {
 
     fn annotations_json(&self, measure_hidden: bool) -> Value {
         let unit = self.parameters().context().default_length_unit;
-        let units = Units {
-            symbol: unit.symbol(),
-            millimetres: unit.millimetres(),
-            standard: mitcad_model_drawing::Standard::Iso,
-        };
+        let units = Units::new(unit.symbol(), unit.millimetres());
         // Each uses at most two keys, its picks' and its plane's pick's
         // (mitcad#758); all of them stay measured.
         self.side_cache::<MeasureCache>()
@@ -1315,11 +1403,7 @@ impl<K: Kernel> AnnotationsLocal<K> for Document<K> {
         };
         // Outside the lines already there (mitcad#894).
         let unit_of = self.parameters().context().default_length_unit;
-        let units = Units {
-            symbol: unit_of.symbol(),
-            millimetres: unit_of.millimetres(),
-            standard: mitcad_model_drawing::Standard::Iso,
-        };
+        let units = Units::new(unit_of.symbol(), unit_of.millimetres());
         let taken = match shape {
             Shape::Ends(_) => self.laid_out(units, false, None).1,
             _ => Vec::new(),
@@ -2988,11 +3072,71 @@ fn joined(before: &str, rest: &str) -> String {
     }
 }
 
+/// `before` and `rest` as [`joined`], on lines of their own when `before`
+/// ends with a line break (mitcad#3664).
+fn joined_keeping_break(before: &str, rest: &str) -> String {
+    let spaces = |c: char| c.is_whitespace() && c != '\n' && c != '\r';
+    if !before.trim_end_matches(spaces).ends_with(['\n', '\r']) {
+        return joined(before, rest);
+    }
+    match (before.trim(), rest) {
+        ("", rest) => rest.to_owned(),
+        (before, "") => before.to_owned(),
+        (before, rest) => format!("{before}\n{rest}"),
+    }
+}
+
+/// A text after a value trimmed, a line break at its start kept
+/// (mitcad#3664): its lines then stand below the value's.
+fn after_keeping_break(after: &str) -> String {
+    let spaces = |c: char| c.is_whitespace() && c != '\n' && c != '\r';
+    let trimmed = after.trim();
+    if !trimmed.is_empty() && after.trim_start_matches(spaces).starts_with(['\n', '\r']) {
+        format!("\n{trimmed}")
+    } else {
+        trimmed.to_owned()
+    }
+}
+
 /// A dimension's value (mm or radians) in words, in the document's length
 /// unit (none written for millimetres) or degrees.
 fn dimension_label(annotation: &Annotation, value: f64, units: Units) -> Label {
+    dimension_label_with(annotation, value, units, false)
+}
+
+/// [`dimension_label`], with `breaks` the line break at the end of its
+/// text before and at the start of its text after kept (a drawing's
+/// dimension's, mitcad#3664: its texts on lines of their own above and
+/// below the value); without, they are trimmed, as the 3D view's
+/// annotations have them. Breaks inside its texts are kept either way.
+fn dimension_label_with(annotation: &Annotation, value: f64, units: Units, breaks: bool) -> Label {
+    dimension_label_as(annotation, value, units, breaks, None)
+}
+
+/// [`dimension_label_with`], its value written as `thread` when given (a
+/// thread's designation, mitcad#4573), after no prefix unless the format
+/// has one of its own.
+fn dimension_label_as(
+    annotation: &Annotation,
+    value: f64,
+    units: Units,
+    breaks: bool,
+    thread: Option<&str>,
+) -> Label {
     let format = &annotation.format;
     let angle = annotation.kind.is_angle();
+    // A length in its own Length Display, unit and Fraction Precision over
+    // its sheet's (mitcad#5022); an angle in degrees as before.
+    let units = if angle { units } else { units.own(format) };
+    // Fractions carry their inch and foot marks (`1 5/8"`): no unit after
+    // them. Tolerances stay decimals of the unit.
+    let fractional = !angle && !units.display.is_decimal();
+    // Display alternate units (mitcad#5022): the length again after its
+    // own, `12 mm / 1/2"`; not after a thread's designation.
+    let alternate = format
+        .alternate_units
+        .filter(|_| !angle && thread.is_none())
+        .map(|alternate| alternate_text(value, alternate, units));
     let millimetres = if units.millimetres > 0.0 {
         units.millimetres
     } else {
@@ -3009,15 +3153,23 @@ fn dimension_label(annotation: &Annotation, value: f64, units: Units) -> Label {
     // A drawing to ASME in inches (mitcad#2047): no unit after the values
     // (the title block names it) and no zero before their decimal point.
     let asme = !angle && units.asme_inches();
+    // Every number written with the drawing's decimal separator
+    // (mitcad#4118); the texts typed around it as typed.
     let lead = |text: String| {
-        if asme {
+        let text = if asme {
             mitcad_model_drawing::without_leading_zero(&text)
         } else {
             text
-        }
+        };
+        units.separator.write(&text)
     };
     let unit_text = if angle {
         "°".to_owned()
+    } else if fractional {
+        String::new()
+    } else if alternate.is_some() {
+        // Both values name their unit (`12 mm / .47 in`).
+        format!(" {}", units.symbol)
     } else if units.symbol == "mm" || asme {
         String::new()
     } else {
@@ -3025,6 +3177,14 @@ fn dimension_label(annotation: &Annotation, value: f64, units: Units) -> Label {
     };
     let deviation_unit = if angle { "°" } else { "" };
     let number = |v: f64| lead(fixed(v, format.decimals, 3));
+    // A length (mm) as fractions when its display writes them.
+    let fraction_of = |mm: f64| {
+        if fractional {
+            units.fractional(mm)
+        } else {
+            None
+        }
+    };
     // Two deviations with the decimals they need, the same for both (ISO
     // 129), not the value's.
     let pair = |upper: f64, lower: f64, most: usize| {
@@ -3035,11 +3195,24 @@ fn dimension_label(annotation: &Annotation, value: f64, units: Units) -> Label {
             format!("{}{deviation_unit}", lead(signed(lower, Some(decimals)))),
         )
     };
-    let prefix = format
-        .prefix
-        .clone()
-        .unwrap_or_else(|| annotation.kind.default_prefix().to_owned());
-    let nominal = format!("{prefix}{}{unit_text}", number(shown));
+    // A thread's designation names its size itself: no Ø before it.
+    let prefix = format.prefix.clone().unwrap_or_else(|| {
+        if thread.is_some() {
+            String::new()
+        } else {
+            annotation.kind.default_prefix().to_owned()
+        }
+    });
+    let nominal = match thread {
+        Some(designation) => format!("{prefix}{designation}"),
+        None => {
+            let own = fraction_of(value).unwrap_or_else(|| number(shown));
+            match &alternate {
+                Some(alternate) => format!("{prefix}{own}{unit_text} / {alternate}"),
+                None => format!("{prefix}{own}{unit_text}"),
+            }
+        }
+    };
     let mut label = Label::default();
     match (&format.replace, &annotation.tolerance) {
         (Some(replace), _) => replace.clone_into(&mut label.main),
@@ -3073,14 +3246,17 @@ fn dimension_label(annotation: &Annotation, value: f64, units: Units) -> Label {
                 .max(needed(upper * tolerance_scale, DEVIATION_DECIMALS))
                 .max(needed(lower * tolerance_scale, DEVIATION_DECIMALS));
             label.main = prefix;
-            label.upper = Some(format!(
-                "{}{unit_text}",
-                lead(fixed(largest, Some(decimals), DEVIATION_DECIMALS))
-            ));
-            label.lower = Some(format!(
-                "{}{unit_text}",
-                lead(fixed(smallest, Some(decimals), DEVIATION_DECIMALS))
-            ));
+            // As fractions too when its display writes them (mitcad#5022).
+            let size = |mm: f64, shown: f64| {
+                fraction_of(mm).unwrap_or_else(|| {
+                    format!(
+                        "{}{unit_text}",
+                        lead(fixed(shown, Some(decimals), DEVIATION_DECIMALS))
+                    )
+                })
+            };
+            label.upper = Some(size(value + upper, largest));
+            label.lower = Some(size(value + lower, smallest));
             label.deviations = Some((*upper, *lower));
         }
         (
@@ -3128,8 +3304,13 @@ fn dimension_label(annotation: &Annotation, value: f64, units: Units) -> Label {
             }
         }
     }
-    label.main = joined(&format.before, &label.main);
-    format.after.trim().clone_into(&mut label.after);
+    if breaks {
+        label.main = joined_keeping_break(&format.before, &label.main);
+        label.after = after_keeping_break(&format.after);
+    } else {
+        label.main = joined(&format.before, &label.main);
+        format.after.trim().clone_into(&mut label.after);
+    }
     let stack = match (&label.upper, &label.lower) {
         (Some(upper), Some(lower)) => {
             let pair = format!("{upper}/{lower}");
@@ -3150,6 +3331,40 @@ fn dimension_label(annotation: &Annotation, value: f64, units: Units) -> Label {
     };
     label.text = joined(&joined(&label.main, &stack), &label.after);
     label
+}
+
+/// The decimals of an alternate unit's value (mitcad#5022): as many as it
+/// needs up to two, `.47 in` for 12 mm.
+const ALTERNATE_DECIMALS: usize = 2;
+
+/// A length (mm) in a dimension's alternate units (mitcad#5022), as it is
+/// written after its own value: fractions with their marks (`1/2"`, at
+/// the dimension's Fraction Precision), else up to two decimals and the
+/// unit (`.47 in` under ASME, `0.47 in` under ISO), with the drawing's
+/// decimal separator.
+fn alternate_text(value: f64, alternate: DimensionDisplay, units: Units) -> String {
+    let (symbol, millimetres) = match alternate {
+        DimensionDisplay::Display(display) => {
+            if let Some(text) = fractional_length_text(value, display, units.fraction) {
+                return text;
+            }
+            // The decimal display has no unit of its own: its sheet's.
+            (units.symbol, units.millimetres)
+        }
+        DimensionDisplay::Unit(unit) => (unit.symbol(), unit.millimetres()),
+    };
+    let text = fixed(value / millimetres, None, ALTERNATE_DECIMALS);
+    let written = Units {
+        symbol,
+        millimetres,
+        ..units
+    };
+    let text = if written.asme_inches() {
+        mitcad_model_drawing::without_leading_zero(&text)
+    } else {
+        text
+    };
+    format!("{} {symbol}", units.separator.write(&text))
 }
 
 /// The decimals a number needs, up to `most`: none for a whole one.
@@ -3187,10 +3402,13 @@ fn frame_label(frame: &GeometricTolerance, units: Units, datums: &[&str]) -> Lab
     } else {
         1.0
     };
+    // With a drawing's decimal separator (mitcad#4118).
     let mut tolerance = format!(
         "{}{}",
         if frame.diameter { "Ø" } else { "" },
-        fixed(frame.value / per, None, DEVIATION_DECIMALS)
+        units
+            .separator
+            .write(&fixed(frame.value / per, None, DEVIATION_DECIMALS))
     );
     if let Some(modifier) = frame.modifier {
         tolerance.push(' ');
@@ -3320,11 +3538,7 @@ mod tests {
         let r = dimension(MeasureKind::Radius);
         assert_eq!(text_of(&r, 5.0), "R5");
         // Another length unit is written after the value.
-        let cm = Units {
-            symbol: "cm",
-            millimetres: 10.0,
-            standard: mitcad_model_drawing::Standard::Iso,
-        };
+        let cm = Units::new("cm", 10.0);
         assert_eq!(dimension_label(&r, 25.0, cm).text, "R2.5 cm");
         // Angles in degrees.
         let mut a = dimension(MeasureKind::Angle);
@@ -3411,11 +3625,7 @@ mod tests {
             code: "H7".to_owned(),
             deviations: false,
         });
-        let inches = Units {
-            symbol: "in",
-            millimetres: 25.4,
-            standard: mitcad_model_drawing::Standard::Iso,
-        };
+        let inches = Units::new("in", 25.4);
         let label = dimension_label(&inch_hole, 10.0, inches);
         assert_eq!(label.text, "Ø0.394 in H7");
         let (upper, _) = label.deviations.unwrap();
@@ -3457,24 +3667,81 @@ mod tests {
             modifier: Some(mitcad_model::MaterialCondition::M),
             datums: vec!["A".to_owned(), "C".to_owned()],
         };
-        let inches = Units {
-            symbol: "in",
-            millimetres: 25.4,
-            standard: mitcad_model_drawing::Standard::Iso,
-        };
+        let inches = Units::new("in", 25.4);
         let label = frame_label(&frame, inches, &["A"]);
         assert_eq!(label.text, "⌖ | Ø0.01 Ⓜ | A | C");
         assert_eq!(label.tolerance, "Ø0.01 Ⓜ");
         assert_eq!(label.warning.as_deref(), Some("no datum label C"));
-        let millimetres = Units {
-            symbol: "mm",
-            millimetres: 1.0,
-            standard: mitcad_model_drawing::Standard::Iso,
-        };
+        let millimetres = Units::new("mm", 1.0);
         assert_eq!(
             frame_label(&frame, millimetres, &["A", "C"]).tolerance,
             "Ø0.254 Ⓜ"
         );
+    }
+
+    /// A drawing's Decimal Separator, Comma (mitcad#4118): every number of
+    /// a dimension (its value, a symmetric tolerance, deviations, limits,
+    /// an angle, a frame's zone) with a comma; its own texts as typed.
+    #[test]
+    fn a_drawing_with_a_decimal_comma_writes_its_numbers_with_it() {
+        let comma = Units {
+            separator: mitcad_model_drawing::DecimalSeparator::Comma,
+            ..Units::MM
+        };
+        let mut d = dimension(MeasureKind::Distance);
+        d.tolerance = Some(Tolerance::Symmetric { value: 0.05 });
+        let label = dimension_label(&d, 12.5, comma);
+        assert_eq!(label.text, "12,5 ±0,05");
+        assert_eq!(label.tolerance, "±0,05");
+        // A point drawing as before.
+        assert_eq!(dimension_label(&d, 12.5, Units::MM).text, "12.5 ±0.05");
+        d.tolerance = Some(Tolerance::Deviations {
+            upper: 0.1,
+            lower: -0.05,
+        });
+        let label = dimension_label(&d, 12.5, comma);
+        assert_eq!(label.upper.as_deref(), Some("+0,10"));
+        assert_eq!(label.lower.as_deref(), Some("-0,05"));
+        assert_eq!(label.text, "12,5 +0,10/-0,05");
+        d.tolerance = Some(Tolerance::Limits {
+            upper: 0.1,
+            lower: -0.1,
+        });
+        assert_eq!(dimension_label(&d, 10.0, comma).text, "10,1/9,9");
+        // Its own texts before and after, typed with points, stay.
+        d.tolerance = None;
+        d.format.before = "2 x 1.5".to_owned();
+        d.format.after = "REF. 0.5".to_owned();
+        d.format.decimals = Some(2);
+        assert_eq!(
+            dimension_label(&d, 12.5, comma).text,
+            "2 x 1.5 12,50 REF. 0.5"
+        );
+        // An angle in degrees.
+        let mut a = dimension(MeasureKind::Angle);
+        a.tolerance = Some(Tolerance::Symmetric { value: 0.5 });
+        assert_eq!(
+            dimension_label(&a, 22.5_f64.to_radians(), comma).text,
+            "22,5° ±0,5°"
+        );
+        // A feature control frame's zone.
+        let frame = GeometricTolerance {
+            characteristic: mitcad_model::Characteristic::Position,
+            value: 0.05,
+            diameter: true,
+            modifier: None,
+            datums: vec!["A".to_owned()],
+        };
+        assert_eq!(frame_label(&frame, comma, &["A"]).tolerance, "Ø0,05");
+        // The value text a drawing's view writes, one engine with these.
+        let (words, _) = value_text(
+            MeasureKind::Distance,
+            &AnnotationFormat::default(),
+            Some(&Tolerance::Symmetric { value: 0.05 }),
+            12.5,
+            comma,
+        );
+        assert_eq!(words.text, "12,5 ±0,05");
     }
 
     #[test]
@@ -3997,4 +4264,71 @@ mod tests {
         };
         assert_eq!(words(asme, 1.5 * 25.4, Some(symmetric)).text, "1.5 ±.002");
     }
+
+    /// A drawing's dimension keeps its own texts' line breaks (mitcad#3664,
+    /// GitHub #1249): `2x` before the value, a line break and `THRU ALL`
+    /// after it put `THRU ALL` on a line of its own; a line break at the end
+    /// of the text before puts that text above; Replace Value keeps its
+    /// own. The 3D view's annotations write them on one line as before.
+    #[test]
+    fn a_drawing_dimension_keeps_the_line_breaks_of_its_own_texts() {
+        use mitcad_model_drawing::{Standard, Units as Sheet};
+        let asme = Units::of_sheet(Sheet::by_symbol("in").unwrap().under(Standard::Asme));
+        let edited = |edit: Value| {
+            let edit: FormatEdit = serde_json::from_value(edit).unwrap();
+            let mut format = AnnotationFormat::default();
+            edit.apply(&mut format);
+            format
+        };
+        // The reporter's case: a hole of .5 in.
+        let format = edited(json!({"before": "2x", "after": "\nTHRU ALL"}));
+        let (words, _) = value_text(MeasureKind::Diameter, &format, None, 12.7, asme);
+        assert_eq!(words.main, "2x Ø.5");
+        assert_eq!(words.after, "\nTHRU ALL");
+        assert_eq!(words.text, "2x Ø.5\nTHRU ALL");
+        // Its value follows the hole while Replace Value is clear.
+        let (words, _) = value_text(MeasureKind::Diameter, &format, None, 25.4, asme);
+        assert_eq!(words.text, "2x Ø1\nTHRU ALL");
+        // A break at the end of the text before, a tolerance on the
+        // value's line.
+        let format = edited(json!({"before": " TYP \n", "after": " \n THRU ALL "}));
+        let symmetric = Tolerance::Symmetric { value: 0.1 };
+        let (words, _) = value_text(
+            MeasureKind::Diameter,
+            &format,
+            Some(&symmetric),
+            20.0,
+            Units::MM,
+        );
+        assert_eq!(words.main, "TYP\nØ20 ±0.1");
+        assert_eq!(words.text, "TYP\nØ20 ±0.1\nTHRU ALL");
+        let deviations = Tolerance::Deviations {
+            upper: 0.1,
+            lower: -0.05,
+        };
+        let (words, _) = value_text(
+            MeasureKind::Diameter,
+            &format,
+            Some(&deviations),
+            20.0,
+            Units::MM,
+        );
+        assert_eq!(words.text, "TYP\nØ20 +0.10/-0.05\nTHRU ALL");
+        // Replace Value with a break of its own.
+        let format = edited(json!({"before": "2x", "replace": " SEE NOTE\n4 PLACES "}));
+        let (words, _) = value_text(MeasureKind::Diameter, &format, None, 20.0, Units::MM);
+        assert_eq!(words.text, "2x SEE NOTE\n4 PLACES");
+        // One line as before.
+        let format = edited(json!({"before": "2x", "after": "THRU ALL"}));
+        let (words, _) = value_text(MeasureKind::Diameter, &format, None, 20.0, Units::MM);
+        assert_eq!(words.text, "2x Ø20 THRU ALL");
+        // The 3D view's annotation: on one line.
+        let mut d = dimension(MeasureKind::Diameter);
+        d.format = edited(json!({"before": "TYP\n", "after": "\nTHRU ALL"}));
+        assert_eq!(text_of(&d, 20.0), "TYP Ø20 THRU ALL");
+    }
 }
+
+#[cfg(test)]
+#[path = "annotations_fractional_5022_tests.rs"]
+mod fractional_tests;

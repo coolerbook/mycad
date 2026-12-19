@@ -120,7 +120,8 @@ enum class ColorRole {
   SketchDriven,
   SketchDimension,
   SketchAxis,   // the sketch's axes and origin in the overlay
-  SketchPicked, // a reference or trim pick while a tool runs
+  SketchPicked, // a reference or trim pick while a tool runs (not a geometric
+                // constraint's, which takes the Selection color, mitcad#3648)
   SketchPreview,
   SketchGuide,
   SketchTrim, // what a trim removes (a remove preview)
@@ -156,6 +157,22 @@ enum class ColorRole {
   CamLeftThin,
   CamLeftThick,
   CamGouge,
+  // Simulate's stock compared with the part (S6): left, within the
+  // tolerance, more removed than the leftover, cut into the part, not
+  // judged; with the legend (mitcad#4262).
+  CamCompareLeft,
+  CamCompareOver,
+  CamCompareGouge,
+  CamCompareNotJudged,
+  // Simulate's stock in its Stock Material's colour (S6-4): aluminium (also
+  // when none is set), steel, stainless, plastic, wood, brass, copper.
+  CamStockAluminium,
+  CamStockSteel,
+  CamStockStainless,
+  CamStockPlastic,
+  CamStockWood,
+  CamStockBrass,
+  CamStockCopper,
   // Draft Analysis' classes (mitcad#2166): draft towards the pull, too
   // little draft either way, draft against the pull; with the legend.
   DraftPositive,
@@ -238,6 +255,53 @@ enum class ColorRole {
   // background preset; the dark value only where the line lies on the
   // background's paper (Wireframe with Hidden Edges on a dark background).
   HiddenEdgeSolid,
+  // The designs' tag colors (mitcad#3634, GitHub mitcad/Mitcad#1232,
+  // framework/DesignTags.hpp): each open design's own, on its document tab
+  // and its floating panels beside its name; none of the status hues nor
+  // the accent's blue, at least 3:1 on the chrome's surfaces.
+  DesignTag0,
+  DesignTag1,
+  DesignTag2,
+  DesignTag3,
+  DesignTag4,
+  DesignTag5,
+  DesignTag6,
+  DesignTag7,
+  // Symmetry Check's classes (mitcad#3867): a face whose mirror image lies
+  // on the body everywhere (teal), in part (violet), nowhere (raspberry);
+  // with the legend, lighter on a dark view background.
+  SymmetrySymmetric,
+  SymmetryAsymmetric,
+  SymmetryUnique,
+  // Simulate's tool as solids (simulation S4a, view/CamToolSolidOverlay.cpp):
+  // the flutes are the handles' orange; the shank a light steel, the holder
+  // a darker steel, the spindle nose darker still (each apart from the next
+  // so the stick-out and the gauge line read), a lathe insert carbide gold.
+  CamToolShank,
+  CamToolHolder,
+  CamToolSpindle,
+  CamToolInsert,
+  // A hidden Browser row's name in the Docked layout (mitcad#4676, GitHub
+  // mitcad/Mitcad#1612): darker (on a dark theme) or lighter (on a light
+  // one) than TextHidden, whose value the Floating row card pins, so that
+  // a hidden row reads apart from a shown one across its whole name; at
+  // least 4.5:1 on every solid Docked surface and the Rows background's
+  // hover tint.
+  TextHiddenDocked,
+  // The machine's table in Simulate (FX1, view/CamTableOverlay.cpp) and its
+  // holes' rings.
+  CamTable,
+  CamTableHole,
+  // The fixtures in Simulate (FX2, OcctViewer::setCamFixtures).
+  CamFixture,
+  // The edges behind the faces of the body Shaded with Hidden Edges on
+  // Hover reveals under the pointer (mitcad#5425, GitHub
+  // mitcad/Mitcad#1712): a deep indigo apart from the body's edges and the
+  // Hover color's tint, at least 3:1 on the body's faces and on the hovered
+  // face's tint (the default Hover color's and a light one's). One value:
+  // the lines always lie on the body's light faces, whatever the
+  // background.
+  HoverHiddenEdge,
   // Not a role: the number of roles, which the color roles test compares
   // with the table, so that a role added to the enum without its row is
   // found whichever branch adds it. New roles go before it.
@@ -294,19 +358,28 @@ QColor componentPaletteColor(int index, bool dark = false);
 // success's green) or an olive (docs/ui-conventions.md, "Colors"), and the
 // eight told apart under the deficiency it is made for (the unit test
 // component_palettes checks it). Custom's colors are the same on both.
-enum class ComponentPalette { Default, Deuteranopia, Protanopia, Tritanopia, Monochrome, Custom };
+// None (mitcad#4122, GitHub mitcad/Mitcad#1387): no component colors in
+// the chrome (componentColorsShown below); where a component's color is
+// still drawn (View › Component Colors, the section caps, the Browser's
+// Color ▸ menu, the active component's row tint), Default's.
+enum class ComponentPalette { Default, Deuteranopia, Protanopia, Tritanopia, Monochrome, Custom, None };
 inline constexpr int kComponentPaletteSize = 8;
 // The palette's settings value ("default", "deuteranopia", "protanopia",
-// "tritanopia", "monochrome", "custom") and back; an unknown value is
-// Default.
+// "tritanopia", "monochrome", "custom", "none") and back; an unknown value
+// is Default.
 QString componentPaletteId(ComponentPalette palette);
 ComponentPalette componentPaletteFromId(const QString& id);
 // Every palette, in the order Preferences lists them.
 const std::vector<ComponentPalette>& allComponentPalettes();
 // A palette's color of `index` (cycling) on a light or a dark surface,
 // whichever palette is in effect; Custom's are the colors in effect
-// (customComponentColors), Default's where it has none.
+// (customComponentColors), Default's where it has none; None's are
+// Default's.
 QColor componentPaletteColor(ComponentPalette palette, int index, bool dark);
+// Whether the chrome shows the components' colors (mitcad#4122): the
+// Browser's bars, the timeline's bands, the History list's bars and the
+// timeline search's swatches; false while None is in effect.
+bool componentColorsShown();
 // The palette in effect and Custom's eight colors (Default's until set;
 // opaque, a missing or invalid one Default's). The application sets them
 // from the settings at its start and on every change

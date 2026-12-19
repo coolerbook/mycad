@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: MIT
 # Ordinary macOS merge/release checks through the profiling test runner.
 # Usage: tools/test-macos.sh --build build/macos-release [-R REGEX ...]
+# The runner leaves out the ctests labelled extra-slow unless given
+# --extra-slow or --only-extra-slow (mitcad#5264).
 set -euo pipefail
 build=""
 mode=--schedule
@@ -24,6 +26,13 @@ runner=$build/core/mitcad-testrun
 # Measure mode defaults to one test at a time and records only.
 # macOS rusage records CPU and the largest process's RSS, without a hard
 # per-test memory limit. Profiles live outside the disposable build tree.
-exec "$runner" "$mode" "${defaults[@]}" --cpu-gate 0.9 \
-  --sensitive 'app.ui-*' --sensitive-max 1 --sensitive-load 0.7 \
-  --limit-factor 0 "${args[@]}"
+# Desktop-launched supervisors can pass their macOS privacy identity to
+# subprocesses. Run the same tests as an Aqua login job when requested.
+command=("$runner" "$mode" "${defaults[@]}" --cpu-gate 0.9
+  --sensitive 'app.ui-*' --sensitive-max 1 --sensitive-load 0.7
+  --limit-factor 0 "${args[@]}")
+if [ "${MITCAD_TEST_MACOS_AQUA:-0}" = 1 ]; then
+  tools=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+  exec python3 -I "$tools/dev-env/macos-aqua-test-job.py" "${command[@]}"
+fi
+exec "${command[@]}"

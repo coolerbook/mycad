@@ -21,6 +21,12 @@
 //!   also where the arc is stored the other way round: arcs run
 //!   counter-clockwise, so a clockwise arc is stored from its `end` to its
 //!   `start`.
+//! - A centre-mode arc's `end` is a direction, a position only: its
+//!   `inputs.end` is the end point the arc made on that side, the end as
+//!   written (mitcad#3713).
+//! - An open spline's `start` and `end` (mitcad#4247) are the points at its
+//!   own two ends, recorded with [`DrawnInputs::made`] beside its `points`
+//!   (fit and control-point splines alike); a closed spline has none.
 
 use std::cell::RefCell;
 
@@ -148,6 +154,20 @@ impl DrawnInputs {
         Ok(input)
     }
 
+    /// A point the tool made for the input `field` where that input is
+    /// not a point (mitcad#3713): a centre-mode arc's end, made on the
+    /// side of its `end` direction, an open spline's two ends
+    /// (mitcad#4247). It is `field`'s point in
+    /// [`InputPoints`]; call it after the tool has run.
+    pub fn made(&self, field: &str, point: EntityUid) {
+        self.read.borrow_mut().push(Drawn {
+            field: field.to_owned(),
+            index: None,
+            input: PointInput::Existing(point),
+            expressions: [None, None],
+        });
+    }
+
     /// After the command's tool has run: the point each input became, and
     /// the coordinates written as expressions held by signed dimensions
     /// from the sketch's origin point. Refused (the whole edit with it)
@@ -199,8 +219,8 @@ impl DrawnInputs {
                     (
                         "x",
                         DimensionKind::HorizontalDistance {
-                            a: origin,
-                            b: point,
+                            a: Ref::Point(origin),
+                            b: Ref::Point(point),
                             signed: true,
                         },
                     )
@@ -208,8 +228,8 @@ impl DrawnInputs {
                     (
                         "y",
                         DimensionKind::VerticalDistance {
-                            a: origin,
-                            b: point,
+                            a: Ref::Point(origin),
+                            b: Ref::Point(point),
                             signed: true,
                         },
                     )

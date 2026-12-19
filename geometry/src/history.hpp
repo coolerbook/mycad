@@ -13,6 +13,7 @@
 
 #include <BRepBuilderAPI_MakeShape.hxx>
 #include <BRepTools_History.hxx>
+#include <TopoDS_Face.hxx>
 #include <TopoDS_Shape.hxx>
 #include <TopoDS_TShape.hxx>
 
@@ -57,8 +58,11 @@ private:
 };
 
 // A copy of the shape (InputCopy) with the same face names, and so the same
-// face, edge and vertex numbers.
-ShapePtr working_copy(const Shape& shape);
+// face, edge and vertex numbers. With `own_curves`, its edges get curves on
+// surfaces of their own (own_pcurves) before the copy is a Shape: given so
+// after the Shape was read, the input check counts that as a change of it
+// outside operations (mitcad#5043).
+ShapePtr working_copy(const Shape& shape, bool own_curves = false);
 
 // Gives the edges of a copy (InputCopy) curves on surfaces of their own.
 // The copy shares its source's p-curves, and shape healing moves p-curves
@@ -94,7 +98,9 @@ public:
              const std::function<TopoDS_Shape(const TopoDS_Shape&)>& stand_in, int source = -1);
   // The same with the history of an algorithm that is not a MakeShape
   // (BRepTools_History has a constructor for any algorithm with Modified,
-  // Generated and IsDeleted). Faces listed in `except` are not carried.
+  // Generated and IsDeleted). Faces listed in `except` are not carried. A
+  // face the history marks removed but still gives a modified image in the
+  // result (a merged history's) passes its names to that image.
   void carry(const BRepTools_History& history, const Shape& input,
              const std::vector<int>& except = {});
   void generated(const BRepTools_History& history, const TopoDS_Shape& source,
@@ -122,6 +128,9 @@ public:
   // whose history misses some (shape healing of a dressup's result,
   // mitcad#1118); call after the other naming, before finish().
   void carry_by_containment(const Shape& input, double tolerance);
+  // Lets `edit` change each face's names (the face and its names). Call
+  // after the other naming, before finish().
+  void edit_names(const std::function<void(const TopoDS_Face&, NameList&)>& edit);
   // True when a face of the result has the name.
   bool holds(const std::string& name) const;
   // True when the face of the result has a name.

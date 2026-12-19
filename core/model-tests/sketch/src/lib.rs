@@ -32,3 +32,12 @@ mod sketch_slot_construction_3321_tests;
 // A sketch's origin chosen on its plane: a face's centre, a vertex, an
 // edge's centre or a construction point (mitcad#3204).
 mod sketch_origin_3204_tests;
+// A sketch's own warnings acknowledged from the Sketch Palette: the sketch
+// query's feature_warnings and warnings_acknowledged (mitcad#3956).
+mod sketch_acknowledged_warnings_3956_tests;
+// A drawing inserted into a new sketch keeps its curves after Finish Sketch,
+// its splines in the form the geometry kernel builds (mitcad#4682).
+mod sketch_dxf_finish_4682_tests;
+// A dense drawing inserted: its profiles counted in the insert's answer,
+// its regions in the sketch query (mitcad#4966).
+mod sketch_dense_dxf_4966_tests;

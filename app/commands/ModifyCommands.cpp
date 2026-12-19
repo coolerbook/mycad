@@ -46,6 +46,7 @@ void registerModifyCommands(CommandRegistry& registry, const CommandContext& con
   registry.add(meshPlaneCutCommand(context));
   // Moving bodies and components.
   registry.add(moveCommand(context));
+  registry.add(cloneBodyCommand(context)); // mitcad#3834
   registry.add(alignCommand(context));
   // Kerf Cuts, above Joinery (mitcad/Mitcad#964).
   registry.add(kerfCutsCommand(context));
@@ -55,6 +56,10 @@ void registerModifyCommands(CommandRegistry& registry, const CommandContext& con
   // Router Edge (mitcad#2604, step 6), placed beside Fillet and Chamfer by
   // the layout.
   registry.add(routerEdgeCommand(context));
+  // Knurl (mitcad#4614), placed after Shell by the layout.
+  registry.add(knurlCommand(context));
+  // Wrap Body (mitcad#5024), placed after Scale by the layout.
+  registry.add(wrapBodyCommand(context));
   // The look: the Material tool (mitcad#1059), Appearance, then the main
   // window's Edit Appearances; its Edit Parameters and Configurations are
   // the last section, "parameters".

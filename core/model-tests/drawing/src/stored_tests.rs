@@ -186,10 +186,12 @@ fn sample() -> Drawing {
         },
         place: [100.0, 120.0],
         scale: Some(0.5),
+        scale_notation: None,
         style: None,
         label: None,
         label_offset: None,
         letter_offsets: [[0.0; 2]; 2],
+        arrow_offsets: [0.0; 2],
         subject: Some(Subject::Bodies {
             bodies: vec![mitcad_model_drawing::def::SubjectBody {
                 body: "F2.b0".parse().unwrap(),
@@ -202,6 +204,7 @@ fn sample() -> Drawing {
             to: 30.0,
             gap: 6.0,
         }],
+        local_sections: Vec::new(),
         aligned: true,
         center_marks: false,
         retrieved_dimensions: false,
@@ -212,6 +215,12 @@ fn sample() -> Drawing {
         lines: Vec::new(),
         explode: None,
         hidden: false,
+        scope: None,
+        frame: Default::default(),
+        isometric_hidden_lines: false,
+        inherit_breaks: false,
+        thread_symbols: true,
+        body_edges: Vec::new(),
     };
     let projected = DrawingView {
         id: 2,
@@ -221,12 +230,15 @@ fn sample() -> Drawing {
         },
         place: [100.0, 180.0],
         scale: None,
+        scale_notation: None,
         style: None,
         label: None,
         label_offset: None,
         letter_offsets: [[0.0; 2]; 2],
+        arrow_offsets: [0.0; 2],
         subject: None,
         breaks: Vec::new(),
+        local_sections: Vec::new(),
         aligned: true,
         center_marks: false,
         retrieved_dimensions: false,
@@ -237,6 +249,12 @@ fn sample() -> Drawing {
         lines: Vec::new(),
         explode: None,
         hidden: false,
+        scope: None,
+        frame: Default::default(),
+        isometric_hidden_lines: false,
+        inherit_breaks: false,
+        thread_symbols: true,
+        body_edges: Vec::new(),
     };
     let section = DrawingView {
         id: 3,
@@ -248,15 +266,21 @@ fn sample() -> Drawing {
             letter: "A".to_owned(),
             hatch: true,
             bounded: false,
+            path: None,
+            section_type: Default::default(),
+            placement: Default::default(),
         },
         place: [40.0, 120.0],
         scale: None,
+        scale_notation: None,
         style: None,
         label: None,
         label_offset: None,
         letter_offsets: [[0.0; 2]; 2],
+        arrow_offsets: [0.0; 2],
         subject: None,
         breaks: Vec::new(),
+        local_sections: Vec::new(),
         aligned: true,
         center_marks: false,
         retrieved_dimensions: false,
@@ -267,6 +291,12 @@ fn sample() -> Drawing {
         lines: Vec::new(),
         explode: None,
         hidden: false,
+        scope: None,
+        frame: Default::default(),
+        isometric_hidden_lines: false,
+        inherit_breaks: false,
+        thread_symbols: true,
+        body_edges: Vec::new(),
     };
     let detail = DrawingView {
         id: 4,
@@ -278,12 +308,15 @@ fn sample() -> Drawing {
         },
         place: [200.0, 60.0],
         scale: None,
+        scale_notation: None,
         style: None,
         label: None,
         label_offset: None,
         letter_offsets: [[0.0; 2]; 2],
+        arrow_offsets: [0.0; 2],
         subject: None,
         breaks: Vec::new(),
+        local_sections: Vec::new(),
         aligned: true,
         center_marks: false,
         retrieved_dimensions: false,
@@ -294,6 +327,12 @@ fn sample() -> Drawing {
         lines: Vec::new(),
         explode: None,
         hidden: false,
+        scope: None,
+        frame: Default::default(),
+        isometric_hidden_lines: false,
+        inherit_breaks: false,
+        thread_symbols: true,
+        body_edges: Vec::new(),
     };
     let mut sheet = DrawingSheet::new("Sheet1");
     sheet.views = vec![base, projected, section, detail];
@@ -301,7 +340,7 @@ fn sample() -> Drawing {
         uid: DrawingUid(1),
         name: "Drawing1".to_owned(),
         component: ComponentUid::ROOT,
-        sheets: vec![sheet],
+        sheets: vec![sheet.into()],
         revisions: Vec::new(),
         exported: 0,
         defaults: Default::default(),
@@ -2248,29 +2287,36 @@ fn isometric_views_and_sections_say_why_they_show_no_hidden_edges() {
         json!({"cmd": "edit_drawing_view", "drawing": "D1", "view": 1,
                "style": {"hidden_lines": true}}),
     );
-    // The front and the right view: their style decides.
-    for id in [1, 2] {
+    // The front and the right view, and since mitcad#4116 the isometric
+    // ones: their style decides.
+    for id in [1, 2, corner, iso] {
         assert!(
             view(&doc, "D1", id)["no_hidden_lines"].is_null(),
             "view {id}"
         );
     }
-    assert_eq!(view(&doc, "D1", corner)["no_hidden_lines"], "isometric");
-    assert_eq!(view(&doc, "D1", iso)["no_hidden_lines"], "isometric");
     assert_eq!(view(&doc, "D1", section)["no_hidden_lines"], "section");
     assert_eq!(view(&doc, "D1", detail)["no_hidden_lines"], "section");
-    // Turned on the sheet, the isometric view is still one (mitcad#729).
+    // Turned on the sheet, the isometric view still draws them
+    // (mitcad#729).
     command(
         &mut doc,
         json!({"cmd": "edit_drawing_view", "drawing": "D1", "view": iso, "rotation": 30}),
     );
-    assert_eq!(view(&doc, "D1", iso)["no_hidden_lines"], "isometric");
+    assert!(view(&doc, "D1", iso)["no_hidden_lines"].is_null());
     // What the query says is what the views draw.
     let d = doc.find_drawing("D1").unwrap();
     let sheet = &d.sheets[0];
     assert!(sheet.spec(1).unwrap().hidden);
-    for id in [corner, iso, section, detail] {
+    for id in [corner, iso] {
         let id = id as u32;
+        assert!(sheet.isometric(id), "view {id}");
+        assert!(sheet.style(id).hidden_lines, "view {id}");
+        assert!(sheet.spec(id).unwrap().hidden, "view {id}");
+    }
+    for id in [section, detail] {
+        let id = id as u32;
+        assert!(!sheet.isometric(id), "view {id}");
         assert!(sheet.no_hidden_lines(id).is_some(), "view {id}");
         assert!(sheet.style(id).hidden_lines, "view {id}");
         assert!(!sheet.spec(id).unwrap().hidden, "view {id}");

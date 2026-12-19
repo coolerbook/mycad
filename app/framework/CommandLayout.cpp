@@ -663,6 +663,15 @@ LayoutUserLayer LayoutUserLayer::fromJson(const QJsonObject& json, QString* erro
       layer.submenuButtons.insert(renamedTabPlace(it.key()), SubmenuButton::Menu);
     }
   }
+  // The groups' button orders (mitcad#3396); an empty one is left out.
+  const QJsonObject orders = json.value(QStringLiteral("buttonOrder")).toObject();
+  for (auto it = orders.begin(); it != orders.end(); ++it) {
+    QStringList keys = stringList(it.value());
+    keys.removeDuplicates();
+    if (!keys.isEmpty()) {
+      layer.buttonOrders.insert(renamedTabPlace(it.key()), keys);
+    }
+  }
   const QJsonValue pins = json.value(QStringLiteral("pins"));
   if (!pins.isUndefined() && !pins.isObject()) {
     return fail(QStringLiteral("the pins are no object"));
@@ -744,6 +753,13 @@ QJsonObject LayoutUserLayer::toJson() const {
       }
     }
     json.insert(QStringLiteral("submenuButtons"), submenus);
+  }
+  if (!buttonOrders.isEmpty()) {
+    QJsonObject orders;
+    for (auto it = buttonOrders.cbegin(); it != buttonOrders.cend(); ++it) {
+      orders.insert(it.key(), QJsonArray::fromStringList(it.value()));
+    }
+    json.insert(QStringLiteral("buttonOrder"), orders);
   }
   return json;
 }
@@ -850,6 +866,9 @@ void LayoutUserLayer::resetTab(const QString& tab) {
   for (auto it = submenuButtons.begin(); it != submenuButtons.end();) {
     it = it.key().startsWith(prefix) ? submenuButtons.erase(it) : std::next(it);
   }
+  for (auto it = buttonOrders.begin(); it != buttonOrders.end();) {
+    it = it.key().startsWith(prefix) ? buttonOrders.erase(it) : std::next(it);
+  }
 }
 
 namespace {
@@ -873,12 +892,14 @@ void LayoutUserLayer::resetGroup(const QString& tab, const QString& group) {
   for (auto it = submenuButtons.begin(); it != submenuButtons.end();) {
     it = inGroupPlace(it.key(), place) ? submenuButtons.erase(it) : std::next(it);
   }
+  buttonOrders.remove(place);
 }
 
 bool LayoutUserLayer::groupChanged(const QString& tab, const QString& group) const {
   const QString place = tab + QLatin1Char('/') + group;
   const auto keys = submenuButtons.keys();
-  return std::any_of(changes.begin(), changes.end(),
+  return buttonOrders.contains(place) ||
+         std::any_of(changes.begin(), changes.end(),
                      [&place](const LayoutChange& change) {
                        return change.op != LayoutChange::Op::Group && inGroupPlace(change.place, place);
                      }) ||
@@ -890,6 +911,79 @@ void LayoutUserLayer::setSubmenuButton(const QString& place, SubmenuButton choic
     submenuButtons.remove(place);
   } else {
     submenuButtons.insert(place, choice);
+  }
+}
+
+void LayoutUserLayer::setButtonOrder(const QString& group, const QStringList& keys) {
+  QStringList kept = keys;
+  kept.removeAll(QString());
+  kept.removeDuplicates();
+  if (kept.isEmpty()) {
+    buttonOrders.remove(group);
+  } else {
+    buttonOrders.insert(group, kept);
+  }
+}
+
+QStringList LayoutUserLayer::orderedButtons(const QStringList& row, const QStringList& saved) {
+  QStringList ordered;
+  for (const QString& key : saved) {
+    if (row.contains(key) && !ordered.contains(key)) {
+      ordered << key;
+    }
+  }
+  for (const QString& key : row) {
+    if (!ordered.contains(key)) {
+      ordered << key;
+    }
+  }
+  return ordered;
+}
+
+QStringList LayoutUserLayer::movedButton(const QStringList& order, const QStringList& shown, const QString& key,
+                                         int step) {
+  const qsizetype at = shown.indexOf(key);
+  const qsizetype next = at + step;
+  if (at < 0 || (step != -1 && step != 1) || next < 0 || next >= shown.size() || !order.contains(key)) {
+    return {};
+  }
+  const QString& neighbour = shown.at(next);
+  QStringList moved = order;
+  moved.removeAll(key);
+  const qsizetype to = moved.indexOf(neighbour);
+  if (to < 0) {
+    return {};
+  }
+  // Just before the neighbour on the left, just after the one on the right
+  // (past a folded button between them, which is not in sight).
+  moved.insert(step < 0 ? to : to + 1, key);
+  return moved;
+}
+
+void LayoutUserLayer::placeButtonLast(const QString& group, const QString& key, const QStringList& row,
+                                      bool pinsAfter) {
+  QStringList order = buttonOrder(group);
+  if (order.isEmpty()) {
+    if (!pinsAfter || row.isEmpty()) {
+      return; // its menu entry is the group's last, and so is its button
+    }
+    order = row;
+  }
+  order.removeAll(key);
+  order << key;
+  setButtonOrder(group, order);
+}
+
+void LayoutUserLayer::reorderPins(const QString& group, const QStringList& pinned) {
+  QStringList order = buttonOrder(group);
+  qsizetype next = 0;
+  for (QString& key : order) {
+    if (pinned.contains(key) && next < pinned.size()) {
+      key = pinned.at(next++);
+    }
+  }
+  if (!order.isEmpty()) {
+    setButtonOrder(group, order);
   }
 }
 
@@ -1070,6 +1164,221 @@ bool LayoutUserLayer::moveGroupToTab(const CommandLayout& defaults, const QStrin
   order.removeAll(group);
   setGroupOrder(from, order, defaultOrder);
   return true;
+}
+
+bool LayoutUserLayer::renameGroup(const CommandLayout& defaults, const QString& tab, const QString& from,
+                                  const QString& to) {
+  if (defaults.group(tab, to) == nullptr || defaults.group(tab, from) != nullptr) {
+    return false;
+  }
+  const QString oldPlace = tab + QLatin1Char('/') + from;
+  const QString newPlace = tab + QLatin1Char('/') + to;
+  // The place renamed when it is the group's or one of its submenus'.
+  const auto renamed = [&oldPlace, &newPlace](const QString& place) -> QString {
+    if (place == oldPlace || place.startsWith(oldPlace + QLatin1Char('/'))) {
+      return newPlace + place.mid(oldPlace.size());
+    }
+    return QString();
+  };
+  bool changed = false;
+  for (LayoutChange& change : changes) {
+    if (change.op == LayoutChange::Op::Group) {
+      if (change.place != tab) {
+        continue;
+      }
+      if (change.id == from) {
+        change.id = to;
+        changed = true;
+      }
+      if (change.after == from) {
+        change.after = to;
+        changed = true;
+      }
+      continue;
+    }
+    const QString place = renamed(change.place);
+    if (!place.isEmpty()) {
+      change.place = place;
+      changed = true;
+    }
+  }
+  for (QString& hidden : hiddenGroups) {
+    const QString place = renamed(hidden);
+    if (!place.isEmpty()) {
+      hidden = place;
+      changed = true;
+    }
+  }
+  hiddenGroups.removeDuplicates();
+  // The maps' keys renamed; a key the new name already has keeps its value.
+  const auto renameKeys = [&renamed, &changed](auto& map) {
+    const QStringList keys = map.keys();
+    for (const QString& key : keys) {
+      const QString place = renamed(key);
+      if (place.isEmpty()) {
+        continue;
+      }
+      const auto value = map.take(key);
+      if (!map.contains(place)) {
+        map.insert(place, value);
+      }
+      changed = true;
+    }
+  };
+  renameKeys(submenuButtons);
+  renameKeys(buttonOrders);
+  return changed;
+}
+
+bool LayoutUserLayer::moveCommandChanges(const CommandLayout& defaults, const QString& id, const QString& from,
+                                         const QString& to) {
+  if (defaults.commandPlace(to, id) != to || !defaults.commandPlace(from, id).isEmpty()) {
+    return false;
+  }
+  const auto added = [this, &id](const QString& place) {
+    return std::any_of(changes.begin(), changes.end(), [&id, &place](const LayoutChange& change) {
+      return change.op == LayoutChange::Op::Add && change.place == place && change.id == id;
+    });
+  };
+  // The user's own additions stay theirs: a command the user added back to
+  // `from` keeps its changes there, and the user's own move of the command
+  // into `to` (a hide at `from` and an add at `to`) stays as it is: its
+  // hide is moot once the default has the command at `to` too.
+  if (added(from)) {
+    return false;
+  }
+  const bool addedThere = added(to);
+  bool changed = false;
+  for (LayoutChange& change : changes) {
+    if (change.place != from || change.id != id) {
+      continue;
+    }
+    if (change.op == LayoutChange::Op::Button || (change.op == LayoutChange::Op::Hide && !addedThere)) {
+      change.place = to;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+bool LayoutUserLayer::migrateMeshTab(const CommandLayout& defaults) {
+  const QString meshTab = QStringLiteral("MESH");
+  const QString modify = QStringLiteral("SOLID/MODIFY");
+  const QString menu = QStringLiteral("SOLID/MODIFY/Mesh");
+  const QString convert = QStringLiteral("solid.convert_mesh");
+  const LayoutTab* mesh = defaults.tab(meshTab);
+  const std::vector<LayoutEntry>* menuEntries = defaults.entries(menu);
+  const std::vector<LayoutEntry>* modifyEntries = defaults.entries(modify);
+  if (mesh == nullptr || menuEntries == nullptr || modifyEntries == nullptr ||
+      commandIndex(*menuEntries, convert) < 0 || commandIndex(*modifyEntries, convert) >= 0) {
+    return false;
+  }
+  bool changed = false;
+  // Convert Mesh into Solid's Mesh menu: its changes follow it; an addition
+  // after it goes after the command before the menu (Wrap Body), where
+  // Convert Mesh stood.
+  QString beforeMenu;
+  for (const LayoutEntry& entry : *modifyEntries) {
+    if (entry.kind == LayoutEntry::Kind::Submenu && entry.id == QStringLiteral("Mesh")) {
+      break;
+    }
+    beforeMenu = entry.kind == LayoutEntry::Kind::Command ? entry.id : QString();
+  }
+  for (LayoutChange& change : changes) {
+    if (change.place != modify) {
+      continue;
+    }
+    if ((change.op == LayoutChange::Op::Hide || change.op == LayoutChange::Op::Button) && change.id == convert) {
+      change.place = menu;
+      changed = true;
+    } else if (change.op == LayoutChange::Op::Add && change.after == convert && !beforeMenu.isEmpty()) {
+      change.after = beforeMenu;
+      changed = true;
+    }
+  }
+  // The MESH group's place that holds a command; empty when none does.
+  const auto placeOnMesh = [&defaults, mesh, &meshTab](const QString& id) {
+    for (const LayoutGroup& group : mesh->groups) {
+      const QString place = defaults.commandPlace(meshTab + QLatin1Char('/') + group.key, id);
+      if (!place.isEmpty()) {
+        return place;
+      }
+    }
+    return QString();
+  };
+  const auto same = [](const LayoutChange& a, const LayoutChange& b) {
+    return a.op == b.op && a.place == b.place && a.id == b.id && a.after == b.after && a.on == b.on && a.ids == b.ids;
+  };
+  std::vector<LayoutChange> copies;
+  const auto copy = [this, &copies, &same](LayoutChange change) {
+    const auto equal = [&same, &change](const LayoutChange& other) { return same(other, change); };
+    if (std::none_of(changes.begin(), changes.end(), equal) && std::none_of(copies.begin(), copies.end(), equal)) {
+      copies.push_back(std::move(change));
+    }
+  };
+  for (const LayoutChange& change : changes) {
+    if (change.place != menu) {
+      continue;
+    }
+    switch (change.op) {
+    case LayoutChange::Op::Hide:
+    case LayoutChange::Op::Button: {
+      const QString place = placeOnMesh(change.id);
+      if (!place.isEmpty()) {
+        LayoutChange copied = change;
+        copied.place = place;
+        copy(std::move(copied));
+      }
+      break;
+    }
+    case LayoutChange::Op::Order:
+      // Of each group the commands it holds, in the menu's order.
+      for (const LayoutGroup& group : mesh->groups) {
+        QStringList ids;
+        for (const QString& id : change.ids) {
+          if (commandIndex(group.entries, id) >= 0) {
+            ids.append(id);
+          }
+        }
+        if (ids.size() > 1) {
+          LayoutChange copied = change;
+          copied.place = meshTab + QLatin1Char('/') + group.key;
+          copied.ids = ids;
+          copy(std::move(copied));
+        }
+      }
+      break;
+    case LayoutChange::Op::Add: {
+      LayoutChange copied = change;
+      copied.place = change.after.isEmpty() ? QString() : placeOnMesh(change.after);
+      if (copied.place.isEmpty()) {
+        copied.place = meshTab + QStringLiteral("/MODIFY");
+        copied.after.clear();
+      }
+      copy(std::move(copied));
+      break;
+    }
+    case LayoutChange::Op::Group:
+      break;
+    }
+  }
+  changed = changed || !copies.empty();
+  changes.insert(changes.end(), copies.begin(), copies.end());
+  // A mesh command pinned to the Solid tab stays in Solid › Modify, which
+  // still holds it in its Mesh menu.
+  const QString solid = QStringLiteral("SOLID");
+  if (pins.contains(solid)) {
+    QStringList kept = pins.value(solid);
+    for (QString& pin : kept) {
+      if (!pin.contains(QLatin1Char('@')) && defaults.home(pin).tab == meshTab &&
+          !defaults.commandPlace(modify, pin).isEmpty()) {
+        pin += QStringLiteral("@MODIFY");
+        changed = true;
+      }
+    }
+    pins.insert(solid, kept);
+  }
+  return changed;
 }
 
 CommandLayout LayoutUserLayer::applied(const CommandLayout& base) const {
@@ -1369,12 +1678,16 @@ void CommandLayoutStore::load() {
     } else if (m_user.version < LayoutUserLayer::kVersion) {
       readVersion = m_user.version;
       // A layer of an earlier File menu (mitcad#2628), once; a layer of 2
-      // may have it already, and stays as it is then.
-      const int moved = m_user.migrateFileMenu(m_defaults);
-      qInfo().noquote() << QStringLiteral("Layout: the user's layer moved to the File menu of version %1 (%2 changes "
-                                          "dropped or moved)")
-                               .arg(LayoutUserLayer::kVersion)
-                               .arg(moved);
+      // may have it already, and stays as it is then. A layer of 3 has it
+      // (its own additions of a command of the old File menu stay).
+      if (readVersion < 3) {
+        const int moved = m_user.migrateFileMenu(m_defaults);
+        qInfo().noquote() << QStringLiteral("Layout: the user's layer moved to the File menu of version %1 (%2 "
+                                            "changes dropped or moved)")
+                                 .arg(3)
+                                 .arg(moved);
+      }
+      m_user.version = LayoutUserLayer::kVersion;
       save();
     }
   }
@@ -1391,7 +1704,25 @@ void CommandLayoutStore::load() {
   if (groupMoved) {
     qInfo().noquote() << QStringLiteral("Layout: the user's changes of SOLID/ASSEMBLE also applied to ASSEMBLY/ASSEMBLE");
   }
-  if (pinsMoved || groupMoved) {
+  // The Build tab's PROFILE group renamed PLACE, with Mount Component moved
+  // into it from CONNECT (mitcad#4609): a layer saved before keeps its
+  // changes of both, once (neither does anything again: the default has
+  // no PROFILE group and no Mount Component in CONNECT).
+  const bool groupRenamed = m_user.renameGroup(m_defaults, QStringLiteral("BUILD"), QStringLiteral("PROFILE"),
+                                               QStringLiteral("PLACE"));
+  const bool mountMoved = m_user.moveCommandChanges(m_defaults, QStringLiteral("build.mount"),
+                                                    QStringLiteral("BUILD/CONNECT"), QStringLiteral("BUILD/PLACE"));
+  if (groupRenamed || mountMoved) {
+    qInfo().noquote() << QStringLiteral("Layout: the user's changes of BUILD/PROFILE applied to BUILD/PLACE");
+  }
+  // The Mesh tab (mitcad#5250): a layer of an earlier version keeps its
+  // changes of the Solid tab's Mesh menu and of Convert Mesh, and gives
+  // them to the Mesh tab, once.
+  const bool meshMoved = readVersion < 4 && m_user.migrateMeshTab(m_defaults);
+  if (meshMoved) {
+    qInfo().noquote() << QStringLiteral("Layout: the user's changes of SOLID/MODIFY/Mesh also applied to the MESH tab");
+  }
+  if (pinsMoved || groupMoved || groupRenamed || mountMoved || meshMoved) {
     save();
   }
   apply();

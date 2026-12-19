@@ -7,7 +7,7 @@
 # Browser's rows and every command opened and closed again, in English
 # without the log of untranslated texts. It fails on a command that crashes
 # MitCad, leaves something open or cannot be closed. The shared script is
-# also run by tools/ui-command-walk-test.sh on Linux. Every translation
+# also run by tools/ui-command-walk.sh on Linux. Every translation
 # lookup MitCad makes is recorded (mitcad#2755, MITCAD_RECORD_LOOKUPS) and
 # written, sorted, to lookups.tsv beside the walk's log; the list the lookup
 # check reads, app/translations/lookups.tsv, is the Linux walk's
@@ -20,6 +20,7 @@ if [ "$#" -ne 2 ]; then
 fi
 . "$here/ui-macos-lib.sh"
 ui_init "$1" "$2"
+ui_fixture_documents
 
 export MITCAD_TEST_STEP_MS=100
 UI_TIMEOUT=1800

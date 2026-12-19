@@ -341,3 +341,109 @@ fn portions_are_checked() {
     let back: CurvePortion = serde_json::from_value(json).unwrap();
     assert_eq!(back.curve, EntityUid(3));
 }
+
+/// The reported case of `an_arc_ending_inside_a_longer_line_keeps_the_line_to_the_join`
+/// at the origin and 200 km from it (mitcad#3581): the line is cut at the
+/// arc's end there too. A share of the largest coordinate (200 mm there)
+/// took all the curves' ends for one point: no free end, nothing cut.
+#[test]
+fn curves_far_from_the_origin_are_cut_by_their_size() {
+    for x0 in [0.0, -200_000_000.0] {
+        let pieces = vec![
+            piece(0, line("c1", [x0, 0.0, 0.0], [x0 + 30.0, 0.0, 0.0])),
+            piece(1, arc("c4", [x0 + 10.0, 0.0, 0.0], 10.0, 0.0, PI)),
+        ];
+        assert!(tolerance_of(&pieces) <= 0.01, "at {x0}");
+        let cut = cut_at_joins(pieces, &[Vec::new(), Vec::new()], &names())
+            .unwrap()
+            .unwrap_or_else(|| panic!("the line is cut at {x0}"));
+        assert_eq!(cut.len(), 2, "at {x0}: {cut:?}");
+        let kept = cut.iter().find(|p| p.entry == 0).expect("the line");
+        let (a, b) = ends(kept);
+        assert!(
+            near(a, [x0, 0.0, 0.0]) && near(b, [x0 + 20.0, 0.0, 0.0]),
+            "at {x0}: {kept:?}"
+        );
+    }
+}
+
+/// How far a profile's points may lie off its plane (mitcad#3581): within
+/// 10 m of the origin at least the 1e-5 of the largest coordinate it was;
+/// 200 km away by the curves' size, a tenth of a millimetre for a 10 mm
+/// square, where that share let a curve 2 m off the plane pass.
+#[test]
+fn the_plane_tolerance_is_by_the_curves_size() {
+    let square = |x0: f64| {
+        vec![vec![
+            [x0, 0.0, 0.0],
+            [x0 + 10.0, 0.0, 0.0],
+            [x0 + 10.0, 10.0, 0.0],
+            [x0, 10.0, 0.0],
+        ]]
+    };
+    for x0 in [0.0, 500.0, 9000.0] {
+        let largest = (x0 + 10.0_f64).max(1.0);
+        let old = 1e-5 * largest * (1.0 - 1e-12);
+        assert!(plane_tolerance(&square(x0)) >= old, "at {x0}");
+    }
+    let far = plane_tolerance(&square(-200_000_000.0));
+    assert!(far <= 0.1 + 1e-9, "{far}");
+}
+
+/// A 3D sketch's loop rising out of its sketch plane (mitcad#4223): the
+/// side of a pyramid on XY lies in a plane whose normal is the one nearer
+/// +Z, with the sketch's x axis put into it as its x axis and the
+/// origin's foot on it as its origin.
+#[test]
+fn a_loop_out_of_the_sketch_plane_has_the_frame_of_its_own_plane() {
+    let apex = 225.974_025_974_026;
+    let top = 145.0;
+    let x = 60.0 * (1.0 - top / apex);
+    let corners = [
+        [60.0, -60.0, 0.0],
+        [60.0, 60.0, 0.0],
+        [x, x, top],
+        [x, -x, top],
+    ];
+    let samples: Vec<Vec<[f64; 3]>> = (0..4)
+        .map(|k| vec![corners[k], corners[(k + 1) % 4]])
+        .collect();
+    // Walked either way round, the frame is the same.
+    for loops in [
+        vec![vec![(0, true), (1, true), (2, true), (3, true)]],
+        vec![vec![(3, false), (2, false), (1, false), (0, false)]],
+    ] {
+        let frame = loops_frame(&SketchFrame::XY, &samples, &loops).expect("a plane");
+        let length = (apex * apex + 60.0 * 60.0).sqrt();
+        let normal = frame.normal();
+        assert!(
+            near(normal, [apex / length, 0.0, 60.0 / length]),
+            "{normal:?}"
+        );
+        assert!(
+            near(frame.x_axis, [60.0 / length, 0.0, -apex / length]),
+            "{frame:?}"
+        );
+        // Every corner lies in it.
+        for c in corners {
+            assert!(dot(sub(c, frame.origin), normal).abs() < 1e-9, "{c:?}");
+        }
+        // The origin's foot: along the normal from the sketch's origin.
+        let back = sub(frame.origin, [0.0; 3]);
+        assert!(
+            mitcad_vec3::norm(mitcad_vec3::cross(back, normal)) < 1e-9,
+            "{frame:?}"
+        );
+    }
+}
+
+/// Points on one line span no plane.
+#[test]
+fn points_on_one_line_have_no_plane() {
+    let samples = vec![
+        vec![[0.0, 0.0, 0.0], [0.0, 0.0, 10.0]],
+        vec![[0.0, 0.0, 10.0], [0.0, 0.0, 0.0]],
+    ];
+    let loops = vec![vec![(0, true), (1, true)]];
+    assert!(loops_frame(&SketchFrame::XY, &samples, &loops).is_none());
+}

@@ -29,13 +29,17 @@ fn mini_mill() -> Machine {
             spin_up_seconds: 2.0,
             nose_diameter: 100.0,
             nose_length: 100.0,
+            power_kw: None,
         },
         max_feed: 12700.0,
         rapid_feed: 15240.0,
+        rigidity: None,
         zones: vec![],
         tool_changer: ToolChanger::Controller,
         park: Some([-200.0, 0.0, 0.0]),
+        table: None,
         lathe: None,
+        tool_change_z: None,
     }
 }
 
@@ -45,6 +49,7 @@ fn mini_mill() -> Machine {
 fn bracket() -> Program {
     let mut p = Program::new("Bracket", 15.0);
     p.operations.push(ProgramOp {
+        copy: None,
         name: "Contour 1".into(),
         tool: Tool::flat_end_mill(1, 10.0),
         spindle_rpm: 5000.0,
@@ -81,8 +86,10 @@ fn bracket() -> Program {
             ],
             ..Toolpath::default()
         },
+        notes: String::new(),
     });
     p.operations.push(ProgramOp {
+        copy: None,
         name: "Drill".into(),
         tool: Tool::flat_end_mill(2, 6.0),
         spindle_rpm: 4000.0,
@@ -106,6 +113,7 @@ fn bracket() -> Program {
             ],
             ..Toolpath::default()
         },
+        notes: String::new(),
     });
     p
 }
@@ -128,6 +136,9 @@ fn drill_tool() -> Tool {
 /// cut with the same tool at another feed than the cycle's.
 fn holes() -> Program {
     let op = crate::ops::DrillOp {
+        dwell: 0.0,
+        min_peck: 0.0,
+        peck_reduction: 0.0,
         points: vec![[10.0, 10.0], [30.0, 25.0], [30.0, 40.0]],
         depths: crate::ops::Depths {
             top: 0.0,
@@ -137,6 +148,7 @@ fn holes() -> Program {
         heights: crate::ops::Heights {
             clearance: 10.0,
             retract: 2.0,
+            feed: None,
         },
         peck: false,
         chip_break: false,
@@ -146,17 +158,21 @@ fn holes() -> Program {
             feed: 200.0,
             plunge_feed: 150.0,
         },
+        order: Default::default(),
     };
     let mut p = Program::new("Holes", 15.0);
     p.operations.push(ProgramOp {
+        copy: None,
         name: "Drill".into(),
         tool: drill_tool(),
         spindle_rpm: 2000.0,
         spindle: SpindleDirection::Cw,
         coolant: Coolant::Flood,
         toolpath: crate::ops::drill(&op, &drill_tool()).unwrap(),
+        notes: String::new(),
     });
     p.operations.push(ProgramOp {
+        copy: None,
         name: "Spot".into(),
         tool: drill_tool(),
         spindle_rpm: 2000.0,
@@ -177,6 +193,7 @@ fn holes() -> Program {
             ],
             ..Toolpath::default()
         },
+        notes: String::new(),
     });
     p
 }

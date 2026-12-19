@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "../framework/LengthUnits.hpp"
+
 namespace mitcad {
 
 const MeasureHistory::Row* MeasureHistory::row(int number) const {
@@ -17,10 +19,13 @@ bool MeasureHistory::record(Row row) {
     return false;
   }
   // The same picks again (a change of the model, the row shown again):
-  // the row keeps its place and number.
+  // the row keeps its place and number. Shown in other coordinates
+  // (mitcad#3702: Measure's Coordinates), it takes them, so that showing it
+  // again shows it so.
   for (Row& existing : m_rows) {
     if (existing.key == row.key) {
-      if (existing.values == row.values && existing.picked == row.picked && !existing.gone) {
+      if (existing.values == row.values && existing.picked == row.picked && existing.choices == row.choices &&
+          !existing.gone) {
         return false;
       }
       row.number = existing.number;
@@ -59,7 +64,11 @@ void MeasureHistory::clear() {
 
 QString MeasureHistory::tabSeparated(const Row& row) {
   QStringList cells{QString::number(row.number), row.picked};
-  cells << row.values;
+  // The design's unit only (mitcad#4288): "Distance 25.4 mm (1.000 in)"
+  // is shown, "Distance 25.4 mm" copied.
+  for (const QString& value : row.values) {
+    cells << withoutOtherUnit(value);
+  }
   return cells.join(QLatin1Char('\t'));
 }
 

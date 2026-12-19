@@ -3,6 +3,8 @@
 
 #include <optional>
 
+#include <QHash>
+#include <QJsonObject>
 #include <QString>
 #include <QStringList>
 
@@ -77,6 +79,12 @@ struct GeneralSettings {
   // last design quit MitCad. Off by default: the window stays on the Start
   // page with no design open (WindowManager::closeDesign).
   bool quitOnLastClose = false;
+  // Lock designs outside projects while editing (mitcad#5170; the setting
+  // documents/lockDesigns, on by default): a hidden owner file beside the
+  // design tells another MitCad who edits it (app/files/DesignOwner.hpp).
+  // With no saved value, MITCAD_DESIGN_LOCKS=0 turns it off: the UI test
+  // libraries set it, as their tests count files and kill MitCad.
+  bool lockDesigns = true;
   // Save of a design that has no file yet (mitcad#2183; the setting
   // documents/newDesignSave): "ask" (the default: the question On this
   // computer or To a project when a remote project is known, else Save As
@@ -84,6 +92,33 @@ struct GeneralSettings {
   // Project's picker); Remember my choice in the question sets it
   // (app/files/NewDesignSave.hpp).
   QString newDesignSave = QStringLiteral("ask");
+  // The preset of a new design (mitcad#3547; the setting
+  // documents/newDesignPreset): "ask" (the default: Quick New, the
+  // quick-access group, the Start page, the project indicator and the
+  // Projects panel's New Design ask with Hybrid selected), or the preset
+  // Remember my choice kept, "hybrid", "assembly" or "part"
+  // (app/files/NewDesignPreset.hpp). File › New Design… always asks.
+  QString newDesignPreset = QStringLiteral("ask");
+  // What an ordinary launch does (mitcad#3546; Start action, the setting
+  // documents/startAction): "start_page" (the default: the Start page),
+  // "new_design", "open_last_design" or "browse" (files/StartAction.hpp).
+  // A new setting: the retired start/showAtLaunch is not read, so an older
+  // installation starts on the Start page whatever it kept there.
+  QString startAction = QStringLiteral("start_page");
+  // The ids startAction takes, the default first.
+  static QStringList startActionIds();
+  // The decimal places sketch lengths start with in a new design, by the
+  // unit's symbol (mitcad#3618; Default sketch length decimal places, the
+  // settings units/sketchLengthDecimals/<unit>): 0 to 12, a unit left out
+  // starts with kDefaultSketchDecimals. Opened designs keep their own, and a
+  // change changes no open design.
+  static constexpr int kDefaultSketchDecimals = 4;
+  static constexpr int kMaxSketchDecimals = 12;
+  QHash<QString, int> newDesignSketchLengthDecimals;
+  // The places of `unit`: its own choice, else kDefaultSketchDecimals.
+  int sketchLengthDecimals(const QString& unit) const {
+    return newDesignSketchLengthDecimals.value(unit, kDefaultSketchDecimals);
+  }
   // The units to choose from, millimetres first: mm, cm, m, in, ft (the
   // choices of Change Active Units).
   static QStringList newDesignUnitChoices();
@@ -91,6 +126,34 @@ struct GeneralSettings {
   static GeneralSettings load();
   void save() const;
 };
+
+// How new designs' sketch readouts show numbers beside the lengths' places
+// (mitcad#3618; Preferences, Sketch; the settings sketch/trimLengthZeros,
+// sketch/angleDecimals, sketch/trimAngleZeros): decimal lengths without
+// trailing zeros, the places of angles (0 to 12, four by default) and
+// angles without trailing zeros. Opened designs keep their own (the Units
+// dialog changes a design's).
+struct SketchNumberSettings {
+  bool lengthTrim = false;
+  int angleDecimals = GeneralSettings::kDefaultSketchDecimals;
+  bool angleTrim = false;
+
+  bool operator==(const SketchNumberSettings& other) const {
+    return lengthTrim == other.lengthTrim && angleDecimals == other.angleDecimals && angleTrim == other.angleTrim;
+  }
+  bool operator!=(const SketchNumberSettings& other) const { return !(*this == other); }
+
+  static SketchNumberSettings load();
+  void save() const;
+};
+
+// The sketch display a new design starts with (mitcad#3618), from the
+// preferences above as an object of the design file's fields: the model's
+// `new_design_document_with` and the projects' `new_design` with
+// `sketch_display` read it. newDesignSketchDisplayText() is the same as a
+// compact JSON text.
+QJsonObject newDesignSketchDisplay();
+QString newDesignSketchDisplayText();
 
 // The default author of versions (Preferences, Cloud; the settings
 // versions/name, versions/email): a project's versions are recorded by the

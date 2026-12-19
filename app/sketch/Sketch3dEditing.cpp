@@ -114,6 +114,8 @@ EditSelection Sketch3dController::editSelection() const {
       out.curves << item.name;
     }
   }
+  // The control polygon segments picked in the view (mitcad#4706).
+  out.segments = pickedSegments();
   return out;
 }
 
@@ -671,6 +673,121 @@ bool Sketch3dController::grabAt(const QPointF& position) {
   return true;
 }
 
+QString Sketch3dController::segmentPick(const QPointF& position, bool* onSpline) const {
+  if (onSpline != nullptr) {
+    *onSpline = false;
+  }
+  if (!m_model.hasFrame || !m_model.solved || !m_pointerInView) {
+    return QString();
+  }
+  // The nearest segment within a curve's pick distance.
+  QString segment;
+  QString spline;
+  double along = kCurvePixels;
+  for (const Sketch3dCurve& curve : m_model.curves) {
+    for (const Sketch3dModel::Segment& s : m_model.segmentsOf(curve)) {
+      const auto [at, pixels] = nearestPlace({s.from, s.to}, position, [this](const Xyz& p) { return onScreen(p); });
+      (void)at;
+      if (pixels <= along) {
+        along = pixels;
+        segment = s.id();
+        spline = s.curve;
+      }
+    }
+  }
+  if (segment.isEmpty()) {
+    return segment;
+  }
+  // A handle's tip and a point stay the press's (grabAt).
+  for (const TangentHandle& handle : tangentHandles(m_model)) {
+    if (QLineF(onScreen(handle.tip), position).length() <= kGrabPixels) {
+      return QString();
+    }
+  }
+  for (const Sketch3dPoint& point : m_model.points) {
+    if (QLineF(onScreen(point.at), position).length() <= kGrabPixels) {
+      return QString();
+    }
+  }
+  // A curve nearer than the segment is the press's; the segment's own
+  // spline lying on it (within a pixel) takes the first click.
+  const auto pointAt = [this](const QString& id) -> std::optional<Xyz> {
+    const Sketch3dPoint* p = m_model.point(id);
+    return p != nullptr ? std::optional<Xyz>(p->at) : std::nullopt;
+  };
+  double own = 1e300;
+  for (const Sketch3dCurve& curve : m_model.curves) {
+    const std::vector<Xyz> samples =
+        curveSamples(curve, curve.json.value(QStringLiteral("geometry")).toObject(), pointAt);
+    const double pixels =
+        nearestPlace(samples, position, [this](const Xyz& p) { return onScreen(p); }).second;
+    if (curve.id == spline) {
+      own = pixels;
+    } else if (pixels + 0.5 < along) {
+      return QString();
+    }
+  }
+  if (own + 0.5 < along) {
+    return QString();
+  }
+  if (std::abs(own - along) <= 1.0) {
+    if (onSpline != nullptr) {
+      *onSpline = true;
+    }
+    const auto selection = m_host.selection();
+    const bool splineSelected =
+        std::any_of(selection.begin(), selection.end(), [this, &spline](const SelectionItem& i) {
+          return i.owner == m_uid && i.kind == SelectKind::SketchCurve && i.name == spline;
+        });
+    if (!splineSelected && !m_segments.contains(segment)) {
+      return QString();
+    }
+  }
+  return segment;
+}
+
+bool Sketch3dController::pressSegment(const QPointF& position, Qt::KeyboardModifiers modifiers) {
+  bool onSpline = false;
+  const QString segment = segmentPick(position, &onSpline);
+  if (segment.isEmpty()) {
+    return false;
+  }
+  const bool adding = (modifiers & (Qt::ControlModifier | Qt::ShiftModifier)) != 0;
+  if (!adding && onSpline && m_segments.contains(segment)) {
+    // A second click on the picked segment where it lies on its spline:
+    // the spline again.
+    const QString spline = m_model.segment(segment)->curve;
+    m_segments.clear();
+    m_host.setSelection({SelectionItem{SelectKind::SketchCurve, m_uid, spline, QString()}});
+    toolLog(QStringLiteral("3D sketch segment picked: none, %1 selected instead").arg(spline));
+  } else if (adding) {
+    if (m_segments.contains(segment)) {
+      m_segments.removeAll(segment);
+    } else {
+      m_segments << segment;
+    }
+    toolLog(QStringLiteral("3D sketch segment picked: %1").arg(m_segments.join(QStringLiteral(", "))));
+  } else {
+    m_segments = QStringList{segment};
+    m_host.setSelection({});
+    toolLog(QStringLiteral("3D sketch segment picked: %1").arg(segment));
+  }
+  m_segmentPressed = true;
+  updateOverlay();
+  emit changed();
+  return true;
+}
+
+QStringList Sketch3dController::pickedSegments() const {
+  QStringList out;
+  for (const QString& id : m_segments) {
+    if (m_model.segment(id)) {
+      out << id;
+    }
+  }
+  return out;
+}
+
 void Sketch3dController::dragTo(const QPointF& position) {
   const auto ray = rayAt(position);
   const std::optional<Xyz> at = ray ? placePoint(*ray, m_drag.grabbed, m_dragPlace) : std::nullopt;
@@ -739,6 +856,8 @@ void Sketch3dController::applyDragPreview() {
     toolLog(QStringLiteral("3D sketch drag preview: %1").arg(state));
   }
   setEditNotice(dragText());
+  // The comb follows the drag's live geometry (mitcad#3636).
+  updateCurvatureComb();
   updateOverlay();
 }
 
@@ -809,7 +928,7 @@ QString Sketch3dController::dragText() const {
   if (preview.shortOf && preview.reached && preview.target) {
     return tr("%1: it stops %2 %3 short of the pointer, as far as the relations let it")
         .arg(head,
-             formatLength(sketch::distance(*preview.reached, *preview.target), millimetres(), lengthDecimals()),
+             formatLength(sketch::distance(*preview.reached, *preview.target), millimetres(), lengthStyle()),
              unit());
   }
   return head;
@@ -820,6 +939,8 @@ void Sketch3dController::commitDrag() {
   m_drag = Drag();
   m_loggedDrag.clear();
   setEditNotice(QString());
+  // The comb of the curves as the model has them (mitcad#3636).
+  refreshCurvatureComb();
   updateOverlay();
   if (!drag.target || drag.refused) {
     toolLog(QStringLiteral("3D sketch drag: nothing taken, nothing changed"));
@@ -861,6 +982,7 @@ bool Sketch3dController::cancelDrag() {
     toolLog(QStringLiteral("3D sketch drag: cancelled, nothing changed"));
   }
   setEditNotice(QString());
+  refreshCurvatureComb(); // mitcad#3636
   updateOverlay();
   emit changed();
   return active;
@@ -894,7 +1016,20 @@ bool Sketch3dController::editMouse(QEvent* event) {
       return (e->buttons() & Qt::LeftButton) != 0;
     }
     if (!m_drag.pressed) {
-      return false;
+      // The control polygon segment a press would pick (mitcad#4706),
+      // drawn in the hover's color; the view hovers as before.
+      if (e->buttons() == Qt::NoButton) {
+        m_pointer = e->position();
+        const QString segment = segmentPick(e->position());
+        if (segment != m_hoverSegment) {
+          m_hoverSegment = segment;
+          if (!segment.isEmpty()) {
+            toolLog(QStringLiteral("3D sketch segment hover: %1").arg(segment));
+          }
+          updateOverlay();
+        }
+      }
+      return m_segmentPressed;
     }
     if (!m_drag.active && QLineF(e->position(), m_drag.pressAt).length() > kDragClickPixels) {
       m_drag.active = true;
@@ -919,8 +1054,21 @@ bool Sketch3dController::editMouse(QEvent* event) {
       updateSourcePick();
       return true; // taken on release
     }
+    // A control polygon segment (mitcad#4706): picked, also added to the
+    // picked ones with Ctrl or Shift. A plain press on anything else ends
+    // the segments' pick, as the view's own selection is made again.
+    m_pointer = e->position();
+    if (pressSegment(e->position(), e->modifiers())) {
+      return true;
+    }
     if ((e->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) != 0) {
       return false; // adds to the selection, as the view does
+    }
+    if (!m_segments.isEmpty()) {
+      m_segments.clear();
+      toolLog(QStringLiteral("3D sketch segment picked: none"));
+      updateOverlay();
+      emit changed();
     }
     if (grabAt(e->position())) {
       m_drag.modifiers = e->modifiers();
@@ -932,6 +1080,10 @@ bool Sketch3dController::editMouse(QEvent* event) {
     auto* e = static_cast<QMouseEvent*>(event);
     if (e->button() != Qt::LeftButton) {
       return false;
+    }
+    if (m_segmentPressed) {
+      m_segmentPressed = false; // the segment's press (mitcad#4706)
+      return true;
     }
     if (m_sourcePick != SourcePick::None) {
       m_pointer = e->position();
@@ -960,5 +1112,7 @@ bool Sketch3dController::editMouse(QEvent* event) {
   }
   return false;
 }
+
+QJsonObject Sketch3dController::queryModel(const QJsonObject& query) const { return m_host.queryObject(query); }
 
 } // namespace mitcad::sketch

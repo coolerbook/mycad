@@ -167,8 +167,11 @@ public:
   // Assembly tab (mitcad#2859, moveGroupToTab), not both. 3 (the merge of
   // the two, mitcad#2988): both. A layer below 3 is moved to the File menu
   // (again for a 2 that has it: nothing changes then); only a layer of 1
-  // has its Assemble changes copied (a 2's are the Solid group's own).
-  static constexpr int kVersion = 3;
+  // has its Assemble changes copied (a 2's are the Solid group's own). 4
+  // (the Mesh tab, mitcad#5250): a layer below 4 has its changes of the
+  // Solid tab's Mesh menu and Convert Mesh given to the Mesh tab once
+  // (migrateMeshTab).
+  static constexpr int kVersion = 4;
   int version = kVersion;
   std::vector<LayoutChange> changes;
   // The commands pinned to the toolbar (mitcad#1001, mitcad#1084), per tab
@@ -193,10 +196,19 @@ public:
   // "hidden"|"menu"}.
   enum class SubmenuButton { Default, Hidden, Menu };
   QMap<QString, SubmenuButton> submenuButtons;
+  // The order of a toolbar group's buttons as the user set it with Move
+  // Button Left and Move Button Right (mitcad#3396, GitHub #1005), by the
+  // group's place ("SKETCH/CREATE"): the row's buttons by their keys
+  // (submenuButtonKey), its own buttons and its pins alike. The group's menu keeps
+  // the layout's order. A group not listed shows its own buttons in the
+  // menu's order and its pins after them (the default); a button the list
+  // does not name (shown, moved or pinned there later) goes after the
+  // listed ones (orderedButtons). Saved as "buttonOrder", {"place": [keys]}.
+  QMap<QString, QStringList> buttonOrders;
 
   bool isEmpty() const {
     return changes.empty() && pins.isEmpty() && hiddenTabs.isEmpty() && hiddenGroups.isEmpty() &&
-           submenuButtons.isEmpty();
+           submenuButtons.isEmpty() && buttonOrders.isEmpty();
   }
   // An empty layer and `error` in words for a malformed document.
   static LayoutUserLayer fromJson(const QJsonObject& json, QString* error);
@@ -220,16 +232,50 @@ public:
   SubmenuButton submenuButton(const QString& place) const {
     return submenuButtons.value(place, SubmenuButton::Default);
   }
+  // A group's button order (buttonOrders, mitcad#3396); an empty list
+  // drops it (the default's order again).
+  void setButtonOrder(const QString& group, const QStringList& keys);
+  QStringList buttonOrder(const QString& group) const { return buttonOrders.value(group); }
+  // A button's key in a group's order: a command's button (its own or a
+  // pin) is the command's id, a submenu's split or menu button
+  // "submenu:" and the submenu's key ("submenu:Lines", whichever of its
+  // commands the split button shows).
+  static QString submenuButtonKey(const QString& submenu) { return QStringLiteral("submenu:") + submenu; }
+  // `row` (a group's button keys in the default's order: its own buttons
+  // in the menu's order, then its pins) in the order `saved` gives: the
+  // buttons `saved` lists first, in its order, then the others in `row`'s
+  // order. An empty `saved` gives `row`.
+  static QStringList orderedButtons(const QStringList& row, const QStringList& saved);
+  // `order` (a group's button keys as shown) with `key` taken past its
+  // neighbour among `shown` (the buttons in sight, in order; a folded pin
+  // is not): `step` -1 to just before the neighbour on its left, +1 to
+  // just after the one on its right. Empty when there is no neighbour that
+  // way: the first button has no Move Button Left, the last no Move Button
+  // Right.
+  static QStringList movedButton(const QStringList& order, const QStringList& shown, const QString& key, int step);
+  // A button moved or copied into a group (Move to Group…, Also Show in
+  // Group…) goes to the group's end: `key` taken out of the group's order
+  // and, when the group has one, put last. `row`, the group's buttons as
+  // shown, is recorded as the order first when the group has none but
+  // `pinsAfter` (pins, which follow the group's own buttons by default),
+  // so that the new button goes after them.
+  void placeButtonLast(const QString& group, const QString& key, const QStringList& row, bool pinsAfter);
+  // A group's pins dragged into a new order (`pins`, the group's pins in
+  // their new order): where the group's button order lists pins, the
+  // places they hold take the pins in that order.
+  void reorderPins(const QString& group, const QStringList& pinned);
   // Reset Toolbar of one tab (mitcad#1975): every change of a place on the
   // tab ("SOLID/CREATE", its submenus, group order and visibility, the
-  // submenus' button choices) and the tab's pins dropped. Other tabs and
+  // submenus' button choices, the groups' button orders) and the tab's
+  // pins dropped. Other tabs and
   // menus keep their settings.
   void resetTab(const QString& tab);
   // Reset This Group of one toolbar group (mitcad#3291, GitHub #1006):
   // every change of the group's place and its submenus ("SKETCH/CREATE",
   // "SKETCH/CREATE/Lines": commands hidden, added and ordered, buttons
-  // switched) and its submenus' button choices dropped, so that the group
-  // has the default's entries and buttons again. The group keeps its place
+  // switched), its submenus' button choices and its button order dropped,
+  // so that the group has the default's entries and buttons, in the
+  // default's order, again. The group keeps its place
   // among the tab's groups and its visibility, and every other place keeps
   // its changes, also the other end of a move or copy between groups: a
   // command moved out of the group is back in it and stays in the group it
@@ -282,6 +328,44 @@ public:
   // and hidden tabs stay as they are. True when the layer changed.
   bool moveGroupToTab(const CommandLayout& defaults, const QString& from, const QString& to, const QString& group,
                       const QString& oldAfter);
+
+  // A layer saved before a version renamed a group of a tab (mitcad#4609:
+  // the Build tab's PROFILE is PLACE), upgraded: its changes of the group's
+  // place and its submenus ("BUILD/PROFILE", "BUILD/PROFILE/...") go to the
+  // new name's, the tab's group moves name the group by its new key, and
+  // the hidden groups, the submenus' button choices and the button orders
+  // follow. Done only while `defaults` has `to` on the tab and no `from`,
+  // so a layer already upgraded stays as it is. True when the layer
+  // changed.
+  bool renameGroup(const CommandLayout& defaults, const QString& tab, const QString& from, const QString& to);
+  // A layer saved before a version moved a command to another group
+  // (mitcad#4609: Mount Component from the Build tab's CONNECT to PLACE),
+  // upgraded: the user's hide and button change of the command at `from`
+  // go to `to` (a hide stays where the user also added the command at
+  // `to`: the user's own move there). Done only while `defaults` has the
+  // command at `to` (no submenu of it) and not at `from`, and the user
+  // did not add it to `from` again. True when the layer changed.
+  bool moveCommandChanges(const CommandLayout& defaults, const QString& id, const QString& from, const QString& to);
+  // A layer saved before the Mesh tab (mitcad#5250, GitHub #1711: every
+  // mesh tool on the MESH tab, at home there; the Solid tab's Modify › Mesh
+  // menu kept as second places, Convert Mesh moved into it from Modify),
+  // upgraded once (the caller does it for a layer below version 4):
+  // - Convert Mesh's hide and button change in SOLID/MODIFY follow it into
+  //   SOLID/MODIFY/Mesh (a button there makes it the menu's split button,
+  //   as the button the user gave it in Modify), and a command the user
+  //   added after it in Modify goes after Wrap Body, the place it had;
+  // - every change of SOLID/MODIFY/Mesh stays there and is copied to the
+  //   MESH group that holds its command (a hide, a button change, the
+  //   menu's order: of each group the commands it holds; a command the
+  //   user added goes after the same command in its group, else at the end
+  //   of MESH/MODIFY), once each;
+  // - a mesh command pinned to the Solid tab without a group stays in
+  //   Solid › Modify (pinned "id@MODIFY"; ToolbarPins would otherwise move
+  //   it to its new home on MESH).
+  // Done only while `defaults` has the MESH tab and Convert Mesh in Solid's
+  // Mesh menu; the other changes, hidden groups, hidden tabs and the
+  // submenus' button choices stay as they are. True when the layer changed.
+  bool migrateMeshTab(const CommandLayout& defaults);
 
   // `base` with the changes applied, in order; a change of a place the
   // layout does not have is skipped with a log line.

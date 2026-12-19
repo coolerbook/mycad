@@ -444,8 +444,10 @@ impl<K: Kernel> Document<K> {
         for body in &seen {
             // A job that reads it in the background stops at a cancel
             // between bodies (mitcad#1656: the application's read gives way
-            // to what the user does meanwhile).
-            if self.monitor().is_some_and(|m| m.is_cancelled()) {
+            // to what the user does meanwhile), and inside a body between
+            // its edges and vertices (mitcad#3826: one body of thousands
+            // of them held the user's next action for seconds).
+            if self.body_read_cancelled() {
                 return Err(ModelError::Cancelled);
             }
             let mut found = Vec::new();
@@ -463,8 +465,19 @@ impl<K: Kernel> Document<K> {
                 }
             }
         }
+        // A cancel during the last body: what it left out is no answer.
+        if self.body_read_cancelled() {
+            return Err(ModelError::Cancelled);
+        }
         items.extend(others);
         Ok(items)
+    }
+
+    /// Whether the job that reads the bodies' edges and vertices was
+    /// cancelled (mitcad#3826): checked between bodies and between the
+    /// edges and vertices of one, where a body stops being read.
+    fn body_read_cancelled(&self) -> bool {
+        self.monitor().is_some_and(|m| m.is_cancelled())
     }
 
     /// A key of what [`Document::sketch_body_geometry`] answers for
@@ -493,6 +506,21 @@ impl<K: Kernel> Document<K> {
             match face.surface {
                 DevelopedSurface::Cylinder { radius } => key.str("cylinder").f64(radius),
                 DevelopedSurface::Cone { half_angle } => key.str("cone").f64(half_angle),
+                // A general cone or cylinder (mitcad#4290): its size and its
+                // frame, which follow the face.
+                DevelopedSurface::Ruled(ref ruled) => {
+                    let frame = face.frame;
+                    let key = key.str("ruled").f64(ruled.size);
+                    for x in frame
+                        .origin
+                        .iter()
+                        .chain(&frame.x_axis)
+                        .chain(&frame.y_axis)
+                    {
+                        key.f64(*x);
+                    }
+                    key
+                }
             };
             for x in face.origin.iter().chain(&face.axis) {
                 key.f64(*x);
@@ -702,6 +730,9 @@ impl<K: Kernel> Document<K> {
         };
         // Edges whose every point is in the plane (and the others).
         for (source, curve) in named_edge_curves(kernel, seen.shape) {
+            if self.body_read_cancelled() {
+                return; // the caller answers Cancelled
+            }
             let curve = moved(curve);
             if distance_from_plane(&curve, frame.origin, normal) > tolerance {
                 // Out of the plane (mitcad#866): projected along the normal,
@@ -729,6 +760,9 @@ impl<K: Kernel> Document<K> {
         }
         // Vertices in the plane (and the others).
         for index in 0.. {
+            if self.body_read_cancelled() {
+                return;
+            }
             let Ok(Some(element)) = kernel.indexed_element(seen.shape, ElementKind::Vertex, index)
             else {
                 break;
@@ -805,6 +839,9 @@ impl<K: Kernel> Document<K> {
         };
         // Edges on the face (and the others).
         for (source, curve) in named_edge_curves(kernel, seen.shape) {
+            if self.body_read_cancelled() {
+                return; // the caller answers Cancelled
+            }
             let curve = moved(curve);
             let on = on_face(face, &curve, tolerance);
             if !on && !out_of_plane {
@@ -825,6 +862,9 @@ impl<K: Kernel> Document<K> {
         }
         // Vertices on the face (and the others).
         for index in 0.. {
+            if self.body_read_cancelled() {
+                return;
+            }
             let Ok(Some(element)) = kernel.indexed_element(seen.shape, ElementKind::Vertex, index)
             else {
                 break;
