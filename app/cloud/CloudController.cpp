@@ -74,6 +74,26 @@ QHash<QString, MovedNotice>& movedNotices() {
   return notices;
 }
 
+// The chat conversations saved in design files of the working copy's folder
+// that a save or an upload kept in copies outside the project before the
+// files were written without them (mitcad#3620): the answer's `kept`
+// entries ({path, copy}) in words; "" for none.
+QString keptConversationsText(const QJsonArray& kept) {
+  QStringList notices;
+  for (const QJsonValue& value : kept) {
+    const QJsonObject entry = value.toObject();
+    const QString path = entry.value(QStringLiteral("path")).toString();
+    const QString copy = entry.value(QStringLiteral("copy")).toString();
+    qInfo().noquote() << QStringLiteral("Cloud: the conversation saved in %1 kept as %2")
+                             .arg(path, QDir::toNativeSeparators(copy));
+    notices << QCoreApplication::translate("CloudController",
+                                           "The chat conversation saved in %1 is kept in a copy of the design "
+                                           "outside the project, %2; MitCad Cloud gets the design without it.")
+                   .arg(QFileInfo(path).fileName(), QDir::toNativeSeparators(copy));
+  }
+  return notices.join(QLatin1Char(' '));
+}
+
 } // namespace
 
 // The band under the toolbar: a line of text and its buttons, as the edit
@@ -210,7 +230,7 @@ void CloudController::startUp() {
     qInfo().noquote() << QStringLiteral("Cloud: %1 (not the default)").arg(m_service);
   }
   if (!m_enabled) {
-    qInfo().noquote() << QStringLiteral("Cloud: off; MitCad does not contact MitCad Cloud");
+    qInfo().noquote() << QStringLiteral("Cloud: off; no session to resume");
     migrate();
     return;
   }
@@ -402,11 +422,13 @@ CloudActivity* CloudController::activity() {
 
 RemoteTask* CloudController::run(const QJsonObject& command, std::function<void(const QJsonObject& answer)> done,
                                  bool connecting) {
-  // Off (mitcad#2322): the command never reaches the core's client; its
-  // answer says so, for callers that wait on the task. Only the step that
-  // connects (the app's own identity registered) is sent while off.
+  // While off, allow connecting and reading the public feedback limit
+  // (mitcad#5194). The public request carries no identity.
+  const bool publicFeedbackPolicy =
+      command.value(QStringLiteral("cmd")).toString() == QLatin1String("feedback_policy") &&
+      command.value(QStringLiteral("without_account")).toBool();
   RemoteTask* task = nullptr;
-  if (m_enabled || connecting) {
+  if (m_enabled || connecting || publicFeedbackPolicy) {
     task = cloudTask(command, this);
   } else {
     qInfo().noquote() << QStringLiteral("Cloud: %1 not sent: MitCad Cloud is off")
@@ -426,12 +448,13 @@ RemoteTask* CloudController::run(const QJsonObject& command, std::function<void(
       updateIndicator();
     }
   });
-  connect(task, &RemoteTask::finished, this, [this, task, done = std::move(done)] {
+  connect(task, &RemoteTask::finished, this, [this, task, done = std::move(done), publicFeedbackPolicy] {
     const QJsonObject answer = task->answer();
     m_tasks.removeAll(task);
     task->deleteLater();
-    // A task that ends after the cloud was turned off keeps nothing.
-    if (!m_enabled) {
+    // A public policy cannot change the session, even if an older
+    // service asks for sign-in. A task ending after turn-off also keeps nothing.
+    if (!m_enabled || publicFeedbackPolicy) {
       done(answer);
       return;
     }
@@ -1158,6 +1181,12 @@ void CloudController::designSaved(const QString& path, const QImage& picture) {
                            .arg(answer.value(QStringLiteral("status")).toObject().value(QStringLiteral("waiting_files")).toInt());
   setStatus(answer.value(QStringLiteral("status")).toObject());
   m_quotaDismissed.clear();
+  // A chat conversation the design file held, kept outside the project
+  // (mitcad#3620).
+  const QString kept = keptConversationsText(answer.value(QStringLiteral("kept")).toArray());
+  if (!kept.isEmpty()) {
+    m_host.status(kept, false);
+  }
   // The project's picture (mitcad#2357): the upload follows it.
   if (!picture.isNull()) {
     savePreview(m_root, picture);
@@ -1252,10 +1281,16 @@ void CloudController::afterUpload(const QJsonObject& answer) {
                            .arg(stopped.isEmpty() ? (cloudErrorClass(answer).isEmpty() ? QStringLiteral("done")
                                                                                        : cloudErrorClass(answer))
                                                   : stopped);
+  // A chat conversation a design file held, kept outside the project before
+  // the file was uploaded without it (mitcad#3620).
+  const QString kept = keptConversationsText(uploaded.value(QStringLiteral("kept")).toArray());
   if (!cloudErrorClass(answer).isEmpty() && cloudErrorClass(answer) != QLatin1String("sign_in_ended")) {
     m_host.status(cloudErrorText(answer), true);
   } else if (!sent.isEmpty() && stopped.isEmpty()) {
-    m_host.status(tr("Saved to MitCad Cloud."), false);
+    m_host.status(kept.isEmpty() ? tr("Saved to MitCad Cloud.") : tr("Saved to MitCad Cloud.") + QLatin1Char(' ') + kept,
+                  false);
+  } else if (!kept.isEmpty()) {
+    m_host.status(kept, false);
   }
   if (m_uploadAgain) {
     m_uploadAgain = false;

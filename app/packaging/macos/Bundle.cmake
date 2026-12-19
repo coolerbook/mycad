@@ -58,11 +58,12 @@ if(MITCAD_3DXWARE_PREVIEW)
     "${CMAKE_CURRENT_BINARY_DIR}/Info.plist" COMMAND_ERROR_IS_FATAL ANY)
 endif()
 
-# --- Application icon: mitcad.svg -> Mitcad.icns, at build time ---------------
+# --- Application icon: shared branding -> Mitcad.icns, at build time ---------
 # mitcad-iconset (Qt Gui and Svg) renders the SVG to the PNG sizes of an
 # .iconset directory and Apple's iconutil makes the .icns of it.
 find_program(MITCAD_ICONUTIL iconutil REQUIRED)
-set(MITCAD_ICON_SVG "${CMAKE_CURRENT_SOURCE_DIR}/packaging/icon/mitcad.svg")
+set(MITCAD_ICON_SVG "${CMAKE_CURRENT_SOURCE_DIR}/branding/mitcad.svg")
+set(MITCAD_SMALL_ICON_SVG "${CMAKE_CURRENT_SOURCE_DIR}/branding/mitcad-small.svg")
 set(MITCAD_ICONSET_DIR "${CMAKE_CURRENT_BINARY_DIR}/${MITCAD_BUNDLE_ICON_FILE}.iconset")
 set(MITCAD_ICNS "${CMAKE_CURRENT_BINARY_DIR}/${MITCAD_BUNDLE_ICON_FILE}.icns")
 
@@ -72,9 +73,9 @@ target_link_libraries(mitcad-iconset PRIVATE Qt6::Gui Qt6::Svg mitcad_warnings)
 add_custom_command(
   OUTPUT "${MITCAD_ICNS}"
   COMMAND "${CMAKE_COMMAND}" -E rm -rf "${MITCAD_ICONSET_DIR}"
-  COMMAND mitcad-iconset "${MITCAD_ICON_SVG}" "${MITCAD_ICONSET_DIR}"
+  COMMAND mitcad-iconset "${MITCAD_ICON_SVG}" "${MITCAD_SMALL_ICON_SVG}" "${MITCAD_ICONSET_DIR}"
   COMMAND "${MITCAD_ICONUTIL}" -c icns "${MITCAD_ICONSET_DIR}" -o "${MITCAD_ICNS}"
-  DEPENDS mitcad-iconset "${MITCAD_ICON_SVG}"
+  DEPENDS mitcad-iconset "${MITCAD_ICON_SVG}" "${MITCAD_SMALL_ICON_SVG}"
   COMMENT "Rendering the application icon"
   VERBATIM)
 set_source_files_properties("${MITCAD_ICNS}" PROPERTIES
@@ -294,6 +295,11 @@ Qt ${Qt6_VERSION}: GNU LGPL-3.0, linked dynamically (the QtCore, QtGui, ... fram
   in Contents/Frameworks). The licence text is https://www.gnu.org/licenses/lgpl-3.0.txt and the source code is available from
   https://download.qt.io/ and https://www.qt.io/ (Qt-* files here, if the Qt
   installation had them).
+Qt PDF and Qt's WebP image plugin (QtPdf.framework, PlugIns/imageformats/libqwebp.dylib):
+  GNU LGPL-3.0 as Qt, linked dynamically; they read the PDF and WebP files attached in
+  the chat. Qt PDF contains PDFium (BSD-3-Clause, Copyright The PDFium Authors) and the
+  libraries PDFium builds on, under their own permissive licences listed in Qt PDF's
+  documentation; the WebP plugin contains libwebp (BSD-3-Clause, Copyright Google Inc.).
 Qt's translations (Contents/Resources/translations/qtbase_*.qm): BSD-3-Clause
   (Qt's translations module, qttranslations), shipped unchanged as Qt builds
   them; the texts of Qt's standard dialogs and buttons in MitCad's interface

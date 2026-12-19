@@ -3,6 +3,7 @@
 //! heights and a tool (docs/cam.md, "Operations"). All values are in the
 //! work coordinates (mm), Z up, the stock's top usually at Z 0.
 
+pub mod chamfer;
 pub mod contour;
 pub mod drill;
 pub mod face;
@@ -15,8 +16,11 @@ use crate::CamError;
 use crate::geom::POS_EPS;
 use crate::tool::{Cutting, Tool, ToolShape};
 
+pub use chamfer::{
+    ChamferEdge, ChamferOp, chamfer, chamfer_check_heights, unused_chamfer_entry_positions,
+};
 pub use contour::{ContourOp, Side, contour};
-pub use drill::{DrillOp, drill};
+pub use drill::{DrillOp, HopCheck, drill, drill_with};
 pub use face::{FaceOp, face};
 pub use pocket::{PocketOp, pocket, pockets_by_depth};
 
@@ -29,7 +33,7 @@ pub mod rest;
 
 pub use adaptive::{Adaptive, adaptive_face, adaptive_pocket, engagement};
 pub use contour::ContourRamp;
-pub use contour::{Lead, TabLayout, Tabs};
+pub use contour::{Lead, LeadKind, TabLayout, Tabs, unused_entry_positions};
 // The leads and the extension checked against the part (mitcad#3079).
 pub use contour::{PART_TOLERANCE, PartLevel, contour_with_part};
 pub use entry::{Entry, EntryUsed};
@@ -47,6 +51,12 @@ pub use raster::{RasterOp, raster};
 pub use roughing::{Roughing3dOp, roughing};
 pub use surface::{Contact, Surface, SurfaceCutter};
 pub use waterline::{WaterlineOp, waterline};
+
+// Router Edge milling: a router bit along the centre lines of the model's
+// Router Edge cut (mitcad#2604, step 7).
+pub mod router;
+
+pub use router::{RouterOp, router_edge};
 
 /// The depths an operation cuts between: from `top` down to `bottom` in
 /// passes of at most `step_down`.
@@ -99,8 +109,14 @@ pub struct Heights {
     /// stock and the clamps.
     pub clearance: f64,
     /// Rapids end here above the material before a plunge at the plunge
-    /// feed; between `top` and `clearance`.
+    /// feed; between `top` and `clearance`. The tool lifts here between
+    /// passes.
     pub retract: f64,
+    /// Feed Height (LK4a): where the rapid down before a plunge or an
+    /// entry ends, the feed starting there; between `top` and `retract`.
+    /// None: at `retract`, as before (files without it unchanged).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feed: Option<f64>,
 }
 
 impl Heights {
@@ -118,7 +134,26 @@ impl Heights {
                 "The clearance height must not be below the retract height.",
             ));
         }
+        if let Some(feed) = self.feed {
+            if !feed.is_finite() {
+                return Err(CamError::new("The heights must be numbers."));
+            }
+            if feed < top - 1e-9 {
+                return Err(CamError::new("The feed height must not be below the top."));
+            }
+            if feed > self.retract + 1e-9 {
+                return Err(CamError::new(
+                    "The feed height must not be above the retract height.",
+                ));
+            }
+        }
         Ok(())
+    }
+
+    /// Where the rapid down before a plunge or an entry ends (LK4a): the
+    /// Feed Height, else the retract height.
+    pub fn approach(&self) -> f64 {
+        self.feed.unwrap_or(self.retract)
     }
 }
 
@@ -170,6 +205,8 @@ pub(crate) fn check_cutter(
     Ok(())
 }
 
+#[cfg(test)]
+mod feed_height_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -351,7 +388,8 @@ mod tests {
         assert!(
             Heights {
                 clearance: 10.0,
-                retract: 2.0
+                retract: 2.0,
+                feed: None,
             }
             .validate(0.0)
             .is_ok()
@@ -359,7 +397,8 @@ mod tests {
         assert!(
             Heights {
                 clearance: 1.0,
-                retract: 2.0
+                retract: 2.0,
+                feed: None,
             }
             .validate(0.0)
             .is_err()
@@ -367,7 +406,8 @@ mod tests {
         assert!(
             Heights {
                 clearance: 10.0,
-                retract: -1.0
+                retract: -1.0,
+                feed: None,
             }
             .validate(0.0)
             .is_err()

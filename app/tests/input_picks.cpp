@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: MIT
 // A selection input's picks listed by name on demand (mitcad#2064, GitHub
 // mitcad/Mitcad#473): the picks' words with each owner asked once, the
-// chip's tooltip (the first ten, then "and N more", above the hint), the
-// lists' one open state in the settings and its notice to the panels, and
-// the row of a list under the pointer. On Qt's offscreen platform.
+// chip's tooltip (the first ten, then "and N more", above the hint), each
+// panel's own open state of its lists, closed at first and not stored
+// (mitcad#4783), and the row of a list under the pointer; an operation's
+// target bodies' own open state and their scope in words (mitcad#3545);
+// the pointer over a
+// selection field's button and the whole chain a chain's field draws
+// (mitcad#4636). On Qt's offscreen platform.
 #include "UnitTests.hpp"
 #include "framework/InputPicks.hpp"
 
@@ -12,6 +16,7 @@
 #include <QListWidget>
 #include <QMouseEvent>
 #include <QPointingDevice>
+#include <QPushButton>
 #include <QSettings>
 #include <QTemporaryDir>
 
@@ -29,6 +34,16 @@ void moveOver(QListWidget& list, const QPoint& local) {
                     QPointF(global), Qt::NoButton, Qt::NoButton, Qt::NoModifier,
                     QPointingDevice::primaryPointingDevice());
   QCoreApplication::sendEvent(viewport, &event);
+}
+
+// A move of the pointer to `local` in a widget (a field's button,
+// mitcad#4636).
+void moveOnto(QWidget& widget, const QPoint& local) {
+  const QPoint global = widget.mapToGlobal(local);
+  QMouseEvent event(QEvent::MouseMove, QPointF(local), QPointF(widget.window()->mapFromGlobal(global)),
+                    QPointF(global), Qt::NoButton, Qt::NoButton, Qt::NoModifier,
+                    QPointingDevice::primaryPointingDevice());
+  QCoreApplication::sendEvent(&widget, &event);
 }
 
 } // namespace
@@ -99,7 +114,11 @@ int inputPicksTests() {
     check(!inputPicksTooltip(many, hint).contains(QStringLiteral("more")), "ten picks: none more");
   }
 
-  // One open state, in the settings of the test's own, told to the panels.
+  // Each panel's own open state (mitcad#4783), in the settings of the
+  // test's own: a new panel starts closed whatever an earlier one did,
+  // opening one panel's lists leaves another's as they were, the target
+  // lists (mitcad#3545) have a state apart from the other lists, and
+  // nothing is stored in the settings.
   {
     QTemporaryDir directory;
     check(directory.isValid(), "a settings folder");
@@ -115,24 +134,73 @@ int inputPicksTests() {
       settings.clear();
       settings.sync();
     }
-    std::vector<bool> told;
-    const QMetaObject::Connection connection =
-        QObject::connect(&InputPicksState::instance(), &InputPicksState::shownChanged,
-                         [&told](bool shown) { told.push_back(shown); });
-    check(!inputPicksShown(), "closed by default");
-    setInputPicksShown(true);
-    check(inputPicksShown(), "opened");
-    check(told == std::vector<bool>{true}, "the panels told once");
-    check(QSettings().value(QStringLiteral("commandPanel/picksShown")).toBool(), "remembered in the settings");
-    setInputPicksShown(true);
-    check(told.size() == 1, "opened again: nothing told");
-    setInputPicksShown(false);
-    check(!inputPicksShown() && told == std::vector<bool>({true, false}), "closed and told");
-    check(!QSettings().value(QStringLiteral("commandPanel/picksShown"), true).toBool(), "closed in the settings");
-    QObject::disconnect(connection);
+    PanelPicksState first;
+    check(!first.shown(false) && !first.shown(true), "a panel starts with both kinds of list closed");
+    check(first.toggle(false) && first.shown(false), "its ▸ opens its lists");
+    check(!first.shown(true), "the target lists stay closed");
+    check(first.toggle(true) && first.shown(true) && first.shown(false), "the target lists opened apart");
+
+    // A panel made after the first one's lists were opened (the next
+    // command, the feature edited again): closed.
+    PanelPicksState second;
+    check(!second.shown(false) && !second.shown(true), "a new panel starts closed after another one opened");
+    check(second.toggle(false) && second.shown(false), "the new panel's lists opened");
+    check(!second.toggle(false) && !second.shown(false), "and closed again");
+    check(first.shown(false) && first.shown(true), "the other panel's lists as they were");
+    check(!first.toggle(false) && !first.shown(false) && first.shown(true), "the first panel's lists closed");
+    check(!second.shown(true), "the new panel's target lists still closed");
+
+    // Nothing remembered: no key in the settings, and a panel made after
+    // all this (as after a restart) is closed.
+    {
+      QSettings settings;
+      settings.sync();
+      check(settings.allKeys().isEmpty(), "nothing stored in the settings");
+      check(!settings.contains(QStringLiteral("commandPanel/picksShown")) &&
+                !settings.contains(QStringLiteral("commandPanel/targetPicksShown")),
+            "no picks key written");
+    }
+    PanelPicksState third;
+    check(!third.shown(false) && !third.shown(true), "a later panel starts closed");
     QCoreApplication::setOrganizationName(organization);
     QCoreApplication::setApplicationName(application);
     QSettings::setDefaultFormat(format);
+  }
+
+  // An operation's target bodies in words (mitcad#3545): the automatic
+  // scope while none is picked, then the count and the picks by name.
+  {
+    check(targetScopeText(0) == QStringLiteral("All eligible bodies"), "no pick: all eligible bodies");
+    check(targetScopeText(1) == QStringLiteral("1 selected"), "one pick: 1 selected");
+    check(targetScopeText(3) == QStringLiteral("3 selected"), "three picks: 3 selected");
+    check(targetPickRows({}) == QStringList{QStringLiteral("All eligible bodies")}, "no pick: the scope's row alone");
+    check(targetPickRows({QStringLiteral("Body1"), QStringLiteral("Body2")}) ==
+              QStringList({QStringLiteral("1. Body1"), QStringLiteral("2. Body2")}),
+          "the picks by name, numbered, without the scope's row");
+  }
+
+  // The rows' words (mitcad#3823, GitHub mitcad/Mitcad#1323): a body's
+  // name as the Browser spells it, never with a capital put on it; the
+  // kind with its capital only for a pick the session has not named yet.
+  {
+    const Selection bodies = {
+        {SelectKind::Body, QStringLiteral("F1.b0"), QString(), QString(), QStringLiteral("O1")},
+        {SelectKind::Body, QStringLiteral("F2.b0"), QString(), QString(), QStringLiteral("O1")},
+        {SelectKind::Edge, QStringLiteral("F2.b0"), QStringLiteral("E{F2:top|F2:side0}"), QString()},
+    };
+    check(pickRowWords(bodies, {QStringLiteral("master"), QStringLiteral("lid"), QStringLiteral("Edge of lid")}) ==
+              QStringList({QStringLiteral("master"), QStringLiteral("lid"), QStringLiteral("Edge of lid")}),
+          "names keep their case");
+    check(targetPickRows(pickRowWords(bodies.mid(0, 1), {QStringLiteral("master")})) ==
+              QStringList{QStringLiteral("1. master")},
+          "the reported target row: 1. master");
+    check(pickRowWords(bodies, {QStringLiteral("master")}) ==
+              QStringList({QStringLiteral("master"), QStringLiteral("Body"), QStringLiteral("Edge")}),
+          "a pick not named yet: its kind with a capital");
+    check(pickRowWords(bodies, {QStringLiteral("master"), QString(), QStringLiteral("Edge of lid")}) ==
+              QStringList({QStringLiteral("master"), QStringLiteral("Body"), QStringLiteral("Edge of lid")}),
+          "an empty word: the kind");
+    check(pickRowWords({}, {QStringLiteral("stale")}).isEmpty(), "words without picks: no rows");
   }
 
   // The row under the pointer.
@@ -166,6 +234,63 @@ int inputPicksTests() {
     moveOver(list, second);
     list.hide();
     check(hovered.back() == -1 && watch->row() == -1, "the list hidden: none");
+  }
+
+  // The pointer over a selection field's button (mitcad#4636): coming in
+  // by an enter or a move, leaving, hiding; each change told once.
+  {
+    QWidget panel;
+    panel.resize(200, 60);
+    auto* button = new QPushButton(QStringLiteral("1 selected"), &panel);
+    button->setGeometry(10, 10, 120, 30);
+    panel.show();
+    QCoreApplication::processEvents();
+    std::vector<bool> hovered;
+    auto* watch = new FieldHoverWatch(button, [&hovered](bool on) { hovered.push_back(on); });
+    check(button->hasMouseTracking(), "the button tracks the pointer's moves");
+    check(!watch->hovered() && hovered.empty(), "not hovered at first");
+    const QPoint middle = button->rect().center();
+    QEnterEvent enter(QPointF(middle), QPointF(button->mapTo(&panel, middle)), QPointF(button->mapToGlobal(middle)));
+    QCoreApplication::sendEvent(button, &enter);
+    check(hovered == std::vector<bool>{true} && watch->hovered(), "the pointer came over the button");
+    moveOnto(*button, middle + QPoint(2, 0));
+    check(hovered.size() == 1, "a move over it tells nothing more");
+    QEvent leave(QEvent::Leave);
+    QCoreApplication::sendEvent(button, &leave);
+    check(hovered == std::vector<bool>({true, false}) && !watch->hovered(), "leaving the button");
+    moveOnto(*button, middle);
+    check(hovered == std::vector<bool>({true, false, true}), "a posted move over it: hovered");
+    moveOnto(*button, QPoint(button->width() + 5, middle.y()));
+    check(hovered == std::vector<bool>({true, false, true, false}), "a move off it: not hovered");
+    moveOnto(*button, middle);
+    watch->reset();
+    check(hovered.size() == 6 && !hovered.back() && !watch->hovered(), "reset: not hovered");
+    watch->reset();
+    check(hovered.size() == 6, "reset again: nothing told");
+    moveOnto(*button, middle);
+    panel.hide();
+    check(hovered.back() == false && !watch->hovered(), "the panel hidden: not hovered");
+  }
+
+  // A chain's field (Boundary Surface's Own Continuity, mitcad#4636): its
+  // pick, then the other picks of its body, each once.
+  {
+    const SelectionItem pick{SelectKind::Face, QStringLiteral("F2.b0"), QStringLiteral("F2:side(c3)"), QString()};
+    const SelectionItem lowTop{SelectKind::Edge, QStringLiteral("F2.b0"), QStringLiteral("E{F2:side(c3)|top}"),
+                               QString()};
+    const SelectionItem lowSide{SelectKind::Edge, QStringLiteral("F2.b0"), QStringLiteral("E{F2:side(c3)|side}"),
+                                QString()};
+    const SelectionItem highBottom{SelectKind::Edge, QStringLiteral("F5.b0"),
+                                   QStringLiteral("E{F5:side(c3)|bottom}"), QString()};
+    const SelectionItem lowElsewhere{SelectKind::Edge, QStringLiteral("F2.b0"), QStringLiteral("E{F2:side(c3)|top}"),
+                                     QString(), QStringLiteral("O1")};
+    const Selection chains{highBottom, lowTop, lowElsewhere, lowSide};
+    check(chainPicks({pick}, chains) == Selection({pick, lowTop, lowSide}),
+          "a face of the low wall: it, then the low wall's edges, not those of another body or occurrence");
+    check(chainPicks({lowTop}, chains) == Selection({lowTop, lowSide}), "its own pick drawn once");
+    check(chainPicks({}, chains).isEmpty(), "no pick: nothing");
+    const SelectionItem unowned{SelectKind::Edge, QString(), QStringLiteral("E1"), QString()};
+    check(chainPicks({unowned}, chains) == Selection({unowned}), "a pick without a body: itself only");
   }
   return failures;
 }

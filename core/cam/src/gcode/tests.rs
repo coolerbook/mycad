@@ -270,6 +270,7 @@ fn round_trip_program() -> Program {
         feed,
     };
     p.operations.push(ProgramOp {
+        copy: None,
         name: "Pocket 1".into(),
         tool: Tool::flat_end_mill(1, 6.0),
         spindle_rpm: 18000.0,
@@ -297,8 +298,10 @@ fn round_trip_program() -> Program {
             ],
             ..Toolpath::default()
         },
+        notes: String::new(),
     });
     p.operations.push(ProgramOp {
+        copy: None,
         name: "Drill 1".into(),
         tool: Tool::flat_end_mill(2, 3.0),
         spindle_rpm: 10000.0,
@@ -322,6 +325,7 @@ fn round_trip_program() -> Program {
             ],
             ..Toolpath::default()
         },
+        notes: String::new(),
     });
     p
 }
@@ -340,13 +344,17 @@ fn machine(changer: ToolChanger) -> Machine {
             spin_up_seconds: 2.5,
             nose_diameter: 40.0,
             nose_length: 60.0,
+            power_kw: None,
         },
         max_feed: 5000.0,
         rapid_feed: 8000.0,
+        rigidity: None,
         zones: vec![],
         tool_changer: changer,
         park: Some([5.0, 790.0, -2.0]),
+        table: None,
         lathe: None,
+        tool_change_z: None,
     }
 }
 

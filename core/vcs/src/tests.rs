@@ -12,6 +12,9 @@ use mitcad_model::features::Brep;
 use mitcad_model::testing::MockKernel;
 use mitcad_model::{Document, FileFormat};
 use mitcad_model_api::DocumentApi;
+// The api and the model for the mock kernel come compiled from the support
+// crate instead of being compiled again here (mitcad#3741).
+use mitcad_model_tests_support as _;
 
 use super::*;
 
@@ -58,6 +61,15 @@ mod library_parts;
 // No chat conversation saved with a design enters or leaves the version
 // history (mitcad#3289).
 mod conversation_3289;
+// A project's part numbers and its numbering's reservations (mitcad#3538).
+mod part_numbers_3538;
+// Releases of designs (mitcad#3548).
+mod releases_3548;
+// A project's design policy and its own presets (mitcad#4973).
+mod design_policy_4973;
+// A part cut to length whose design has no length option offers its
+// length all the same (mitcad#4462).
+mod cut_length_4462;
 
 /// A fresh folder in the temporary directory, removed afterwards.
 struct Scratch(PathBuf);

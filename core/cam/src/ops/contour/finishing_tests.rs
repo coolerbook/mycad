@@ -20,6 +20,7 @@ fn op(side: Side) -> ContourOp {
         heights: Heights {
             clearance: 10.0,
             retract: 2.0,
+            feed: None,
         },
         stock_to_leave: 0.0,
         cutting: Cutting {
@@ -40,6 +41,8 @@ fn op(side: Side) -> ContourOp {
         finishing_stepdowns: None,
         finish_at_final_depth: false,
         order_by_depth: false,
+        lead_out: None,
+        entry_points: Vec::new(),
     }
 }
 

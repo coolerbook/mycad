@@ -3,6 +3,8 @@
 
 #include <functional>
 #include <limits>
+#include <optional>
+#include <utility>
 
 #include <QHash>
 #include <QJsonObject>
@@ -45,6 +47,35 @@ extern const QString kFit;
 extern const QString kScrewFamily;
 extern const QString kMetric;
 
+extern const QString kNutPocket;
+extern const QString kPocketNut;
+extern const QString kPocketWidth;
+extern const QString kPocketDepth;
+extern const QString kPocketClearance;
+extern const QString kPocketSeat;
+
+bool nutPocket(const CommandState& state);
+
+// Hole Tap Type Heat-Set Insert (mitcad#3865): a simple hole sized from
+// the model's insert series (`hole_sizes`' `insert`) for its Screw
+// Standard, Screw Size and Fit: the Fit's hole as its Diameter, the
+// series' depth as its Depth, both editable and following the size until
+// typed, as a clearance hole's fields; the definition names the size and
+// fit (`insert`).
+extern const QString kInsert;
+
+bool insertHole(const CommandState& state);
+
+// Hole Tap Type Rivet Nut (mitcad#4346): a simple hole for a blind rivet
+// nut, sized from the model's rivet nuts (`hole_sizes`' `rivet_nut`, M4 to
+// M10) for its Screw Size: the rivet nut's mounting hole as its Diameter,
+// editable and following the size until typed, as a clearance hole's; no
+// Screw Standard (metric only) and no Fit. The definition names the size
+// (`rivet_nut`).
+extern const QString kRivetNut;
+
+bool rivetNutHole(const CommandState& state);
+
 // A custom thread (mitcad#893): Thread Type Custom, and its Major Diameter
 // input.
 extern const QString kCustom;
@@ -65,6 +96,18 @@ struct HoleSize {
   double cdAngle = std::numeric_limits<double>::quiet_NaN();
   double csDiameter = std::numeric_limits<double>::quiet_NaN();
   double csAngle = std::numeric_limits<double>::quiet_NaN();
+  std::optional<std::pair<double, double>> nut;
+  std::optional<std::pair<double, double>> thinNut;
+  // The heat-set insert's hole (mitcad#3865): each fit's diameter and the
+  // hole's depth, mm; none for a size the series lacks.
+  struct Insert {
+    QHash<QString, double> fits;
+    double depth = std::numeric_limits<double>::quiet_NaN();
+  };
+  std::optional<Insert> insert;
+  // The blind rivet nut's mounting hole (mitcad#4346), mm; NaN for a size
+  // without a rivet nut.
+  double rivetNut = std::numeric_limits<double>::quiet_NaN();
 };
 
 // A screw standard of the table (mitcad#3034): its name, its fits (an
@@ -115,6 +158,20 @@ QVector<QPair<QString, QString>> screwSizeChoices(const CommandState& state, con
 // one's first size (1/4 for Inch, M6 for Metric), and the fields follow
 // it (but those typed).
 void startScrewFamily(CommandState& state, const CommandContext& model);
+// Heat-Set Insert's Screw Size choices (mitcad#3865): the sizes of the
+// Screw Standard that the insert series has.
+QVector<QPair<QString, QString>> insertSizeChoices(const CommandState& state, const CommandContext& context);
+// Hole Tap Type Heat-Set Insert chosen: a simple hole, and a size the
+// series lacks gives way to the standard's first size, else its first
+// insert size (the fields are filled by the tap's followSizeAgain).
+void startInsert(CommandState& state, const CommandContext& model);
+// Rivet Nut's Screw Size choices (mitcad#4346): the metric sizes that have
+// a rivet nut.
+QVector<QPair<QString, QString>> rivetNutSizeChoices(const CommandContext& context);
+// Hole Tap Type Rivet Nut chosen: a simple hole of a metric size, and a
+// size without a rivet nut gives way to M6, else the first rivet nut size
+// (the fields are filled by the tap's followSizeAgain).
+void startRivetNut(CommandState& state, const CommandContext& model);
 
 // What the size gives the fields in a state: the values (mm and degrees)
 // of a clearance hole's Diameter and each recess's (all of them, the
@@ -148,6 +205,10 @@ QStringList typedState();
 // A hole loaded for editing: the fields whose stored values its size does
 // not give (or expressions) count as typed, and so does its Depth.
 void markLoaded(const QJsonObject& feature, CommandState& state, const CommandContext& context);
+// A user preset applied (mitcad#3865, HolePresets.hpp): the fields whose
+// values the size does not give count as typed (kept when the size
+// changes), the others follow it; the Depth counts as typed.
+void markApplied(CommandState& state, const CommandContext& context);
 
 // A field's mark in a state: typed, or no standard value; none while it
 // follows the size or the size does not fill it.

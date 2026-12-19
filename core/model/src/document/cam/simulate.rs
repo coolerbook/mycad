@@ -25,7 +25,7 @@ use crate::cam::Stock;
 use crate::cam::engine::TriMesh;
 use crate::cam::engine::machine::Bounds;
 use crate::cam::engine::stock::{
-    self as sim, Grid, HeightMap, MAX_NODES, Place, Remaining, finest_step,
+    self as sim, Grid, HeightMap, MAX_NODES, Place, RapidCut, Remaining, finest_step,
 };
 use crate::cam::simulate::{
     MAX_FRAMES, REMAINING_TOLERANCE, SimulateOptions, SimulatePlace, SimulateResult,
@@ -36,9 +36,14 @@ use crate::ids::BodyUid;
 use crate::kernel::Kernel;
 use crate::transform::Transform;
 
+/// The most nodes of the grid the run-alone check (LK0) cuts on: coarse
+/// enough to cost little on every Generate and Simulate, fine enough for a
+/// rapid into the stock (deeper than the tolerance at any node).
+pub(super) const ALONE_NODES: usize = 250_000;
+
 /// How closely a body is meshed for a grid: a quarter of its step, from
 /// a micrometre to 0.05 mm.
-fn mesh_deviation(grid: &Grid) -> f64 {
+pub(super) fn mesh_deviation(grid: &Grid) -> f64 {
     (grid.step[0].min(grid.step[1]) / 4.0).clamp(0.001, 0.05)
 }
 
@@ -79,6 +84,20 @@ impl<K: Kernel> Document<K> {
         Ok(out)
     }
 
+    /// The rapids that cut the uncut stock when each operation of
+    /// `program` runs on its own (LK0, `stock::rapid_cuts_alone`): from
+    /// the setup's stock on the tools' grid, with at most [`ALONE_NODES`]
+    /// nodes.
+    pub(super) fn cam_rapid_cuts_alone(
+        &self,
+        setup: &CamSetup,
+        sf: &SetupFrame,
+        program: &crate::cam::engine::Program,
+    ) -> Result<Vec<RapidCut>, String> {
+        let raw = self.cam_stock_map_placed(setup, sf, finest_step(program), ALONE_NODES)?;
+        Ok(sim::rapid_cuts_alone(program, &raw))
+    }
+
     /// A setup's stock before the cut as a height map: its box, or the
     /// stock body's mesh seen from above, on a grid `finest` apart when it
     /// can be with at most `max_nodes` nodes (the simulation's, and a rest
@@ -91,7 +110,16 @@ impl<K: Kernel> Document<K> {
         max_nodes: usize,
     ) -> Result<HeightMap, String> {
         Ok(match &setup.stock {
-            Stock::AroundBodies { .. } => HeightMap::of_box(
+            // A nest's sheet is the box of its stock (mitcad#3362).
+            _ if sf.nest.is_some() => HeightMap::of_box(
+                &Bounds {
+                    min: sf.stock_min,
+                    max: sf.stock_max,
+                },
+                finest,
+                max_nodes,
+            ),
+            Stock::AroundBodies { .. } | Stock::Fixed { .. } => HeightMap::of_box(
                 &Bounds {
                     min: sf.stock_min,
                     max: sf.stock_max,
@@ -117,7 +145,8 @@ impl<K: Kernel> Document<K> {
     }
 
     /// The `cam_simulate` query (the module's documentation): `{setup,
-    /// work, grid, until, rapid_cuts, removed, lowest}` with `initial`,
+    /// work, grid, until, rapid_cuts, removed, lowest}` (with
+    /// `rapid_cuts_alone` for `alone`, LK0) with `initial`,
     /// `heights`, `frames` and `part` (runs) for `result: heights`, and
     /// `remaining` when the setup has bodies. Refused while an operation
     /// fails.
@@ -133,24 +162,31 @@ impl<K: Kernel> Document<K> {
         }
         let setup = &self.state.cam.setups[index];
         let run = self.compute_cam_setup(index, None);
-        let program = Self::cam_program(setup, &run).map_err(invalid)?;
+        let (program, places) = self.cam_program_placed(setup, &run).map_err(invalid)?;
         let sf = run.frame.as_ref().map_err(|e| invalid(e.clone()))?;
-        // The program's operations are the computed ones, in order.
-        let ids: Vec<u32> = run
-            .operations
-            .iter()
-            .filter(|c| matches!(c.result, Some(Ok(_))))
-            .map(|c| c.id)
-            .collect();
         let place = |p: &SimulatePlace| -> Result<Place, ModelError> {
-            let operation = ids.iter().position(|id| *id == p.operation).ok_or_else(|| {
-                invalid("That operation is not in the setup's program: it is suppressed or in another setup.")
-            })?;
+            let operation = places
+                .iter()
+                .position(|q| q.id == p.operation && (p.copy.is_none() || q.copy == p.copy))
+                .ok_or_else(|| {
+                    invalid(if p.copy.is_some() {
+                        "That copy of the operation is not in the setup's program: its pattern skips it or is suppressed."
+                    } else {
+                        "That operation is not in the setup's program: it is suppressed or in another setup."
+                    })
+                })?;
             let moves = program.operations[operation].toolpath.moves.len();
             Ok(Place {
                 operation,
                 move_index: p.move_index.min(moves.saturating_sub(1)),
             })
+        };
+        // A pattern's copy says which (PT1); without patterns as before.
+        let copy_of = |index: usize, mut value: Value| {
+            if let Some(copy) = places[index].copy {
+                value["copy"] = json!(copy);
+            }
+            value
         };
         let until = options.until.as_ref().map(place).transpose()?;
         if options.frames.len() > MAX_FRAMES {
@@ -169,7 +205,7 @@ impl<K: Kernel> Document<K> {
 
         // The stock before the cut.
         let initial = self
-            .cam_stock_map(setup, sf, finest, max_nodes)
+            .cam_stock_map_placed(setup, sf, finest, max_nodes)
             .map_err(invalid)?;
         let grid = initial.grid;
 
@@ -181,7 +217,13 @@ impl<K: Kernel> Document<K> {
             let mesh = self
                 .cam_work_mesh(&bodies, sf, mesh_deviation(&grid))
                 .map_err(invalid)?;
-            Some(HeightMap::top_of_mesh(grid, initial.bottom, &mesh))
+            // The part at every copy of the stock (PT1).
+            let shifts = self.cam_stock_shifts(setup, sf).map_err(invalid)?;
+            Some(HeightMap::top_of_mesh(
+                grid,
+                initial.bottom,
+                &super::patterns::shifted_mesh(&mesh, &shifts),
+            ))
         };
 
         // The cut, with its snapshots.
@@ -192,28 +234,39 @@ impl<K: Kernel> Document<K> {
         let simulated = sim::simulate(&program, initial.clone(), until, |at, map| {
             while heights && next < frames.len() && frames[next] <= at {
                 let f = frames[next];
-                snapshots.push(json!({
-                    "operation": ids[f.operation],
-                    "move": f.move_index,
-                    "runs": map.runs_since(&last),
-                }));
+                snapshots.push(copy_of(
+                    f.operation,
+                    json!({
+                        "operation": places[f.operation].id,
+                        "move": f.move_index,
+                        "runs": map.runs_since(&last),
+                    }),
+                ));
                 last.z.copy_from_slice(&map.z);
                 next += 1;
             }
         });
-        let place_json = |p: Place| json!({"operation": ids[p.operation], "move": p.move_index});
+        let place_json = |p: Place| {
+            copy_of(
+                p.operation,
+                json!({"operation": places[p.operation].id, "move": p.move_index}),
+            )
+        };
         let rapid_cuts: Vec<Value> = simulated
             .rapid_cuts
             .iter()
             .map(|c| {
-                json!({
-                    "message": c.message,
-                    "operation": ids[c.operation],
-                    "move": c.move_index,
-                    "leg": c.leg,
-                    "depth": c.depth,
-                    "at": c.at,
-                })
+                copy_of(
+                    c.operation,
+                    json!({
+                        "message": c.message,
+                        "operation": places[c.operation].id,
+                        "move": c.move_index,
+                        "leg": c.leg,
+                        "depth": c.depth,
+                        "at": c.at,
+                    }),
+                )
             })
             .collect();
         let mut out = json!({
@@ -232,6 +285,25 @@ impl<K: Kernel> Document<K> {
             "removed": simulated.removed,
             "lowest": simulated.stock.lowest(),
         });
+        if options.alone {
+            out["rapid_cuts_alone"] = sim::rapid_cuts_alone(&program, &initial)
+                .iter()
+                .map(|c| {
+                    copy_of(
+                        c.operation,
+                        json!({
+                            "message": c.message,
+                            "operation": places[c.operation].id,
+                            "move": c.move_index,
+                            "leg": c.leg,
+                            "depth": c.depth,
+                            "at": c.at,
+                        }),
+                    )
+                })
+                .collect::<Vec<Value>>()
+                .into();
+        }
         if heights {
             out["initial"] = json!(initial.runs());
             out["heights"] = json!(simulated.stock.runs());
@@ -259,7 +331,7 @@ impl<K: Kernel> Document<K> {
 
     /// The material left as JSON, each place in work coordinates (`at`)
     /// and in the model (`model`).
-    fn cam_remaining_json(left: &Remaining, sf: &SetupFrame) -> Value {
+    pub(super) fn cam_remaining_json(left: &Remaining, sf: &SetupFrame) -> Value {
         let places = |found: &[sim::Thickness]| -> Vec<Value> {
             found
                 .iter()

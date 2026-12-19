@@ -12,6 +12,8 @@
 // faces go into one local boolean where that can be done. The faces whose
 // reaches meet are threaded after them one by one, each read from the body
 // the one before left, as all faces were before. The result is the same.
+// Of such faces alike up to a rigid move only the first builds its tools,
+// the others take moved copies of them (mitcad#3682).
 
 #include <cstddef>
 
@@ -35,6 +37,28 @@ struct ThreadOptions {
   // start. The faces and names are the same, the volume within the sweeps'
   // accuracy; tests make the batches small.
   int batch_turns = 128;
+  // Planned faces alike up to a rigid move (the same cylinder, part, ends
+  // and spec on another axis: a hole feature's holes of one size and
+  // depth) take moved copies of the first such face's built tools and
+  // screw surfaces instead of building their own (mitcad#3682), the later
+  // batches of grooves of many turns too (mitcad#3750: each batch built
+  // once and cut, moved, out of every alike face before the next); the bands
+  // read from each face's own pieces are each face's own. The faces and
+  // names are the same, the volume within the sweeps' accuracy. False:
+  // every face builds its own (MITCAD_THREAD_SHARE=0).
+  bool shared = true;
+  // With ThreadSpec::whole_faces, a rounded profile's arcs (pieces of
+  // rational B-spline surfaces) joined into whole faces too, as the flanks
+  // are; by default they stay a face a turn (mitcad#4833). For the
+  // comparison that finds what the arcs' join costs the threads and the
+  // operations after them (MITCAD_THREAD_JOIN_ARCS=1, mitcad#4964).
+  bool join_arcs = false;
+  // A thread whose spec asks for whole faces (ThreadSpec::whole_faces,
+  // mitcad#4833) joins its pieces into one face per flank, root and crest.
+  // False: its pieces stay a face a turn, as without the spec's option
+  // (MITCAD_THREAD_WHOLE=0), so that one build measures the operations
+  // after a thread on both bodies (mitcad#4987). The geometry is the same.
+  bool whole = true;
 };
 
 // This thread's options: those of the innermost ThreadOptionsScope, else
@@ -69,6 +93,13 @@ struct ThreadCounts {
   // Those of them whose cut took only the body's faces near the batch
   // (mitcad#3081).
   std::size_t local_batched_cuts = 0;
+  // Planned faces that took moved copies of an alike face's tools rather
+  // than building their own, and the tools copied (mitcad#3682).
+  std::size_t copied_faces = 0;
+  std::size_t copied_tools = 0;
+  // Of the later batches (batched_cuts), those cut from a moved copy of an
+  // alike face's batch rather than built (mitcad#3750).
+  std::size_t copied_batches = 0;
 };
 ThreadCounts thread_counts();
 

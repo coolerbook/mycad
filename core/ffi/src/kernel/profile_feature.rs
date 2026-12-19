@@ -38,6 +38,13 @@ pub mod ffi {
         wall_location: u8,
         wall_thickness: f64,
         wall_thickness2: f64,
+        /// Walls leaned one by one (Taper Edges, mitcad#3910;
+        /// `ExtrudeSide::walls`): with `walls_selected` only the faces
+        /// `wall_faces` lean, each by the angle of the same place in
+        /// `wall_tapers`.
+        walls_selected: bool,
+        wall_faces: Vec<String>,
+        wall_tapers: Vec<f64>,
     }
 
     #[derive(Clone, Debug)]
@@ -108,6 +115,10 @@ pub mod ffi {
         pocket_angle: f64,
         pocket_offset: f64,
         pocket_slot: f64,
+        /// Angle, roof reach and floor reach per hole, empty for an
+        /// unreferenced pocket or numeric slot (mitcad#3668).
+        pocket_slot_ends: Vec<f64>,
+        pocket_only: bool,
         /// Print bridging (mitcad#1516; `HoleBridging`): 0 none, 1 a
         /// sacrificial layer, 2 stepped bridges; each layer `bridge_layer`
         /// thick; per position 1 where its recess is bridged.
@@ -172,6 +183,15 @@ pub mod ffi {
         undercut_radius: f64,
         undercut_angle: f64,
         undercut_ends: Vec<u8>,
+        /// The grooves meet the undercut as before mitcad#5242
+        /// (`ThreadSpec` in thread.hpp).
+        undercut_flat_ends: bool,
+        /// Rounded crests and roots (mitcad#4160; `ThreadSpec` in
+        /// thread.hpp): the arcs' radius, mm; 0: flat ones.
+        rounding: f64,
+        /// A modelled thread's faces whole (mitcad#4833; `ThreadSpec` in
+        /// thread.hpp).
+        whole_faces: bool,
     }
 
     struct PlaneOutput {
@@ -225,6 +245,17 @@ pub mod ffi {
             body: &Shape,
             input: &ThreadInput,
         ) -> Result<SharedPtr<Shape>>;
+        /// The shell of a threaded body whose wall follows the thread
+        /// (mitcad#3733; `geometry::threaded_shell` in thread.hpp).
+        fn threaded_shell(
+            shell: &str,
+            thread: &str,
+            threaded: &Shape,
+            plain: &Shape,
+            hollow_plain: &Shape,
+            input: &ThreadInput,
+            wall: f64,
+        ) -> Result<SharedPtr<Shape>>;
         fn face_plane(shape: &Shape, face: &str) -> Result<PlaneOutput>;
         fn face_cylinder(shape: &Shape, face: &str) -> Result<CylinderOutput>;
     }
@@ -241,25 +272,28 @@ use mitcad_model::kernel::{BridgeMode, HolePressFit};
 use super::shape::ffi::{ShapeList, new_shape_list};
 use super::{Shape, occt};
 
-/// Shapes the targets refer to, by index.
-pub struct Bodies(UniquePtr<ShapeList>);
-
-impl Default for Bodies {
-    fn default() -> Self {
-        Self(new_shape_list())
-    }
-}
+/// Shapes the targets refer to, by index. Kept as shapes, not as a list of
+/// the bridge, so that a call may take them to a thread of its own (a
+/// tapered extrusion's, `abandonable`, mitcad#4673): a list of the bridge
+/// does not go between threads, and is made where the call runs.
+#[derive(Default)]
+pub struct Bodies(Vec<SharedPtr<Shape>>);
 
 impl Bodies {
     fn add(&mut self, shape: &SharedPtr<Shape>) -> Result<usize, KernelError> {
         occt(shape)?;
-        let index = self.0.size();
-        self.0.pin_mut().push(shape.clone());
+        let index = self.0.len();
+        self.0.push(shape.clone());
         Ok(index)
     }
 
-    pub fn list(&self) -> &ShapeList {
-        &self.0
+    /// The bridge's list of the shapes, for the call made on this thread.
+    pub fn list(&self) -> UniquePtr<ShapeList> {
+        let mut list = new_shape_list();
+        for shape in &self.0 {
+            list.pin_mut().push(shape.clone());
+        }
+        list
     }
 }
 
@@ -334,6 +368,7 @@ fn side(
             wall.thickness,
         ),
     };
+    let (walls_selected, wall_faces, wall_tapers) = wall_tapers(side.walls.as_deref());
     Ok(ffi::ExtrudeSideInput {
         target,
         distance,
@@ -342,7 +377,25 @@ fn side(
         wall_location,
         wall_thickness,
         wall_thickness2: side.thin.map_or(0.0, |w| w.thickness2),
+        walls_selected,
+        wall_faces,
+        wall_tapers,
     })
+}
+
+/// A side's walls leaned one by one (Taper Edges, mitcad#3910) as the
+/// bridge takes them: whether they are, the faces and their angles.
+pub fn wall_tapers(
+    walls: Option<&[mitcad_model::kernel::WallTaper]>,
+) -> (bool, Vec<String>, Vec<f64>) {
+    match walls {
+        None => (false, Vec::new(), Vec::new()),
+        Some(walls) => (
+            true,
+            walls.iter().map(|w| w.face.clone()).collect(),
+            walls.iter().map(|w| w.taper).collect(),
+        ),
+    }
 }
 
 pub fn extrude_input(
@@ -427,6 +480,12 @@ pub fn hole_input(
         pocket_angle: 0.0,
         pocket_offset: 0.0,
         pocket_slot: 0.0,
+        pocket_slot_ends: spec
+            .slot_ends
+            .iter()
+            .flat_map(|end| [end.angle, end.roof, end.floor])
+            .collect(),
+        pocket_only: spec.pocket_only,
         bridging: 0,
         bridge_layer: 0.0,
         bridged: Vec::new(),
@@ -580,6 +639,9 @@ pub fn thread_input(spec: &ThreadSpec<'_>) -> ffi::ThreadInput {
                 .map(|&(low, high)| u8::from(low) | (u8::from(high) << 1))
                 .collect()
         }),
+        undercut_flat_ends: spec.undercut.as_ref().is_some_and(|u| u.flat_ends),
+        rounding: spec.rounding,
+        whole_faces: spec.whole_faces,
     }
 }
 

@@ -20,6 +20,17 @@
 //! regions do: a loop inside another is a hole of it. Their segments are
 //! named as a sketch's are, a curve of another sketch than the first
 //! entry's `s<sketch>.c<curve>` ([`CurveId::SketchCurve`]).
+//!
+//! A 3D sketch's curves (the first entry's sketch a 3D sketch,
+//! mitcad#4223) may lie in one plane other than its sketch plane: a closed
+//! loop of its lines rising out of the plane, such as a side of a pyramid.
+//! Their areas then lie in that plane ([`loops_frame`]): its normal is the
+//! one nearer the sketch's normal (where it is square to the sketch's
+//! normal, the one nearer its x axis, then its y axis), its x axis the
+//! sketch's x axis put into the plane (its y axis where the x axis is
+//! square to the plane), its origin the sketch origin's foot on the plane.
+//! An extrusion goes along that normal. The segments keep their curves'
+//! names, so the areas keep theirs when the sketch is edited.
 
 use std::sync::Arc;
 
@@ -33,7 +44,9 @@ use crate::kernel::{Curve3, Kernel};
 use crate::profile::{ProfileLoop, ProfileRegion, ProfileSegment, SegmentGeometry, SketchFrame};
 use crate::sweeps::PathCurve;
 use crate::topo::{CurveId, RegionKey, SegmentKey};
-use mitcad_model_base::curves::{bspline_point, conic_point, curve_ends, helix_point, reversed};
+use mitcad_model_base::curves::{
+    bspline_point, conic_point, curve_ends, helix_point, join_tolerance_of, reversed,
+};
 
 const TAU: f64 = std::f64::consts::TAU;
 
@@ -467,15 +480,27 @@ pub(crate) struct Piece {
     pub curve: PathCurve,
 }
 
-/// Ends closer than this join (as [`path::chain`]'s).
+/// Ends closer than this join, and an end this near a curve lies on it:
+/// `curves::join_tolerance` of the pieces' ends, as [`path::chain`]'s (by
+/// the pieces' size wherever they lie, mitcad#3581). A share of the
+/// largest coordinate was 200 mm 200 km from the origin, where the ends of
+/// 10 mm curves became one point and the loop "branched".
 fn tolerance_of(pieces: &[Piece]) -> f64 {
-    let mut size: f64 = 1.0;
-    for piece in pieces {
-        if let Some((a, b)) = curve_ends(&piece.curve.curve) {
-            size = a.iter().chain(&b).fold(size, |m, v| m.max(v.abs()));
-        }
-    }
-    1e-6 * size
+    join_tolerance_of(
+        pieces
+            .iter()
+            .filter_map(|p| curve_ends(&p.curve.curve))
+            .flat_map(|(a, b)| [a, b]),
+    )
+}
+
+/// How far a point of a profile's curves may lie off the first sketch's
+/// plane: ten times [`join_tolerance_of`] the points, by their size
+/// wherever they lie (mitcad#3581), and within 10 m of the origin never
+/// less than the 1e-5 of the largest coordinate it was (that share alone
+/// let a curve 2 m off the plane pass 200 km from the origin).
+fn plane_tolerance(points: &[Vec<[f64; 3]>]) -> f64 {
+    10.0 * join_tolerance_of(points.iter().flatten().copied())
 }
 
 /// The ends of pieces grouped into the points where they meet.
@@ -724,6 +749,9 @@ pub(crate) fn cut_at_joins(
 pub(crate) struct Assembled {
     pub sketch: FeatureUid,
     pub output: Arc<SketchOutput>,
+    /// Whether the first entry's sketch is a 3D sketch, whose curves may
+    /// lie in a plane of their own (mitcad#4223).
+    spatial: bool,
     pieces: Vec<Piece>,
     sketches: Vec<FeatureUid>,
     names: Vec<String>,
@@ -748,6 +776,10 @@ pub(crate) fn assemble<K: Kernel>(
             ctx.feature_name(first.sketch)
         ));
     }
+    let spatial = matches!(
+        ctx.env.feature(first.sketch).map(|f| &f.def),
+        Some(super::FeatureDef::SpatialSketch(_))
+    );
     let mut pieces = Vec::new();
     let mut names = Vec::new();
     for (i, entry) in entries.iter().enumerate() {
@@ -759,13 +791,34 @@ pub(crate) fn assemble<K: Kernel>(
     if let Some(cut) = cut_at_joins(pieces.clone(), &portions, &names)? {
         pieces = cut;
     }
-    let tolerance = tolerance_of(&pieces);
+    let (loops, open) = link_pieces(&pieces)?;
+    Ok(Assembled {
+        sketch: first.sketch,
+        output,
+        spatial,
+        sketches: entries.iter().map(|e| e.sketch).collect(),
+        pieces,
+        names,
+        loops,
+        open,
+    })
+}
+
+/// The loops and the open chains of [`link_pieces`], each piece's index
+/// and whether it runs its own way along it.
+type Linked = (Vec<Vec<(usize, bool)>>, Vec<Vec<(usize, bool)>>);
+
+/// The pieces joined end to end into closed loops and open chains (a
+/// closed piece a loop by itself; open chains walked from their free
+/// ends). A point where more than two of them meet is refused in words.
+fn link_pieces(pieces: &[Piece]) -> Result<Linked, String> {
+    let tolerance = tolerance_of(pieces);
     let alive = vec![true; pieces.len()];
     let Nodes {
         links,
         degree,
         points,
-    } = nodes(&pieces, &alive, tolerance);
+    } = nodes(pieces, &alive, tolerance);
     if let Some(n) = degree.iter().position(|d| *d > 2) {
         return Err(crate::notice::said(
             "the profile's curves do not make loops: more than two of them meet at one point",
@@ -813,15 +866,90 @@ pub(crate) fn assemble<K: Kernel>(
         let (a, _) = links[i].expect("open");
         loops.push(walk(a, &mut used));
     }
-    Ok(Assembled {
-        sketch: first.sketch,
-        output,
-        sketches: entries.iter().map(|e| e.sketch).collect(),
-        pieces,
-        names,
-        loops,
-        open,
-    })
+    Ok((loops, open))
+}
+
+/// The area a planar face's boundary bounds (mitcad#3535: Thin Extrude of
+/// a body face), as profile regions in `frame`, the face's plane: the
+/// boundary curves (model space) joined into loops, the outer loop
+/// bounding the region and the loops inside it its holes, as a sketch
+/// region's. The segments are named `c1`, `c2`, … in the order the curves
+/// come. Refused in words where the boundary does not close.
+pub(crate) fn boundary_regions(
+    frame: &SketchFrame,
+    boundary: Vec<Curve3>,
+) -> Result<Vec<ProfileRegion>, String> {
+    if boundary.is_empty() {
+        return Err("the face has no boundary edges to follow".to_owned());
+    }
+    let pieces: Vec<Piece> = boundary
+        .into_iter()
+        .enumerate()
+        .map(|(i, curve)| Piece {
+            entry: 0,
+            curve: PathCurve {
+                name: boundary_curve(i).curve_name(),
+                curve,
+            },
+        })
+        .collect();
+    let (loops, open) = link_pieces(&pieces)
+        .map_err(|_| "the face's boundary edges do not make loops".to_owned())?;
+    if !open.is_empty() {
+        return Err("the face's boundary edges do not close".to_owned());
+    }
+    let ids: Vec<CurveId> = (0..pieces.len())
+        .map(|i| CurveId::Curve(boundary_curve(i)))
+        .collect();
+    let samples: Vec<Vec<[f64; 3]>> = pieces
+        .iter()
+        .map(|p| path::samples(&p.curve.curve))
+        .collect();
+    loop_regions(frame, &pieces, &ids, &samples, &loops)
+}
+
+/// The areas closed loops of body edges bound (mitcad#5020: a profile of
+/// body edges for Extrude and Revolve), as profile regions in `frame`, the
+/// edges' plane: the curves (model space, named `c1`, `c2`, … as
+/// [`boundary_curve`] names them) joined end to end into loops, each loop
+/// inside an even number of others bounding a region and those directly
+/// inside it its holes, as a sketch region's. None when they make an open
+/// chain (a surface's only); refused in words where more than two of them
+/// meet at one point.
+pub(crate) fn edge_regions(
+    frame: &SketchFrame,
+    curves: &[PathCurve],
+) -> Result<Option<Vec<ProfileRegion>>, String> {
+    if curves.is_empty() {
+        return Err("no edges selected".to_owned());
+    }
+    let pieces: Vec<Piece> = curves
+        .iter()
+        .map(|curve| Piece {
+            entry: 0,
+            curve: curve.clone(),
+        })
+        .collect();
+    let (loops, open) = link_pieces(&pieces).map_err(|_| {
+        "the selected edges do not make loops: more than two of them meet at one point".to_owned()
+    })?;
+    if !open.is_empty() {
+        return Ok(None);
+    }
+    let ids: Vec<CurveId> = (0..pieces.len())
+        .map(|i| CurveId::Curve(boundary_curve(i)))
+        .collect();
+    let samples: Vec<Vec<[f64; 3]>> = pieces
+        .iter()
+        .map(|p| path::samples(&p.curve.curve))
+        .collect();
+    loop_regions(frame, &pieces, &ids, &samples, &loops).map(Some)
+}
+
+/// The id [`boundary_regions`] names the `i`-th boundary curve by: `c1`
+/// for the first.
+pub(crate) fn boundary_curve(i: usize) -> EntityUid {
+    EntityUid(u32::try_from(i + 1).unwrap_or(u32::MAX))
 }
 
 impl Assembled {
@@ -885,25 +1013,39 @@ impl Assembled {
         ))
     }
 
-    /// The areas the loops bound, as profile regions in the frame of the
-    /// first entry's sketch: each loop that lies inside an even number of
-    /// others bounds a region, those directly inside it its holes. Refused
-    /// in words where a loop is open or a curve leaves the plane.
-    pub fn regions(&self) -> Result<Vec<ProfileRegion>, String> {
+    /// The areas the loops bound, as profile regions, with the frame of the
+    /// plane they lie in: the first entry's sketch's, or for a 3D sketch's
+    /// curves that leave its sketch plane, the plane they all lie in
+    /// ([`loops_frame`], mitcad#4223). Each loop that lies inside an even
+    /// number of others bounds a region, those directly inside it its
+    /// holes. Refused in words where a loop is open or a curve leaves the
+    /// plane.
+    pub fn regions_in_plane(&self) -> Result<(SketchFrame, Vec<ProfileRegion>), String> {
         self.closed()?;
-        let frame = self.output.frame;
-        let normal = frame.normal();
-        // In the plane: each piece's sampled points.
-        let mut size: f64 = 1.0;
+        // Each piece's sampled points.
         let samples: Vec<Vec<[f64; 3]>> = self
             .pieces
             .iter()
             .map(|p| path::samples(&p.curve.curve))
             .collect();
-        for p in samples.iter().flatten() {
-            size = p.iter().fold(size, |m, v| m.max(v.abs()));
-        }
-        let tolerance = 1e-5 * size;
+        let tolerance = plane_tolerance(&samples);
+        let sketch_frame = self.output.frame;
+        let off = |frame: &SketchFrame| {
+            let normal = frame.normal();
+            samples.iter().any(|points| {
+                points
+                    .iter()
+                    .any(|p| dot(sub(*p, frame.origin), normal).abs() > tolerance)
+            })
+        };
+        let frame = if self.spatial && off(&sketch_frame) {
+            loops_frame(&sketch_frame, &samples, &self.loops)
+                .filter(|frame| !off(frame))
+                .unwrap_or(sketch_frame)
+        } else {
+            sketch_frame
+        };
+        let normal = frame.normal();
         for (piece, points) in self.pieces.iter().zip(&samples) {
             if points
                 .iter()
@@ -918,86 +1060,170 @@ impl Assembled {
                 ));
             }
         }
-        let uv = |p: [f64; 3]| {
-            let d = sub(p, frame.origin);
-            [dot(d, frame.x_axis), dot(d, frame.y_axis)]
-        };
-        // Each loop: its segments in order and its outline.
-        let mut built: Vec<(Vec<ProfileSegment>, Vec<[f64; 2]>)> = Vec::new();
-        for chain in &self.loops {
-            let mut segments = Vec::new();
-            let mut outline = Vec::new();
-            let m = chain.len();
-            for (k, (i, forward)) in chain.iter().enumerate() {
-                let piece = &self.pieces[*i];
-                let (geometry, turned) = segment_geometry(&piece.curve.curve, &frame)?;
-                let own = self.curve_id(piece)?;
-                let key = if m == 1 {
-                    SegmentKey::closed(own)
-                } else {
-                    let before = self.curve_id(&self.pieces[chain[(k + m - 1) % m].0])?;
-                    let after = self.curve_id(&self.pieces[chain[(k + 1) % m].0])?;
-                    // In the segment's own direction.
-                    if *forward != turned {
-                        SegmentKey::with_ends(own, vec![before], vec![after])
-                    } else {
-                        SegmentKey::with_ends(own, vec![after], vec![before])
-                    }
-                };
-                segments.push(ProfileSegment { key, geometry });
-                let mut points: Vec<[f64; 2]> = samples[*i].iter().map(|p| uv(*p)).collect();
-                if !forward {
-                    points.reverse();
-                }
-                outline.extend(points);
-            }
-            built.push((segments, outline));
-        }
-        // Pieces of one curve between the same curves are numbered.
-        let mut seen: Vec<SegmentKey> = Vec::new();
-        for (segments, _) in &mut built {
-            for segment in segments {
-                let count = seen.iter().filter(|k| **k == segment.key).count();
-                seen.push(segment.key.clone());
-                if count > 0 {
-                    segment.key.occurrence = Some(count as u32);
-                }
-            }
-        }
-        let areas: Vec<f64> = built.iter().map(|(_, o)| signed_area(o)).collect();
-        // How many loops each lies inside (a loop meets no other).
-        let inside = |i: usize, j: usize| {
-            i != j
-                && areas[j].abs() > areas[i].abs()
-                && built[i]
-                    .1
-                    .first()
-                    .is_some_and(|p| contains(&built[j].1, *p))
-        };
-        let depth: Vec<usize> = (0..built.len())
-            .map(|i| (0..built.len()).filter(|j| inside(i, *j)).count())
-            .collect();
-        let mut regions = Vec::new();
-        for outer in (0..built.len()).filter(|i| depth[*i].is_multiple_of(2)) {
-            let as_loop = |i: usize, counter_clockwise: bool| {
-                let mut segments = built[i].0.clone();
-                if (areas[i] > 0.0) != counter_clockwise {
-                    segments.reverse();
-                }
-                ProfileLoop { segments }
-            };
-            let mut loops = vec![as_loop(outer, true)];
-            for hole in
-                (0..built.len()).filter(|h| depth[*h] == depth[outer] + 1 && inside(*h, outer))
-            {
-                loops.push(as_loop(hole, false));
-            }
-            let key = RegionKey::new(loops[0].segments.iter().map(|s| s.key.clone()))
-                .ok_or("a loop of the profile has no curves")?;
-            regions.push(ProfileRegion { key, loops });
-        }
-        Ok(regions)
+        let ids = self
+            .pieces
+            .iter()
+            .map(|p| self.curve_id(p))
+            .collect::<Result<Vec<_>, _>>()?;
+        let regions = loop_regions(&frame, &self.pieces, &ids, &samples, &self.loops)?;
+        Ok((frame, regions))
     }
+}
+
+/// The frame of the plane closed `loops` of pieces (each piece's sampled
+/// points in `samples`) lie in, made from the sketch's `frame`
+/// (mitcad#4223, see the module documentation): None where the loops span
+/// no plane (their points on one line). Whether they all lie in it is the
+/// caller's to check.
+fn loops_frame(
+    frame: &SketchFrame,
+    samples: &[Vec<[f64; 3]>],
+    loops: &[Vec<(usize, bool)>],
+) -> Option<SketchFrame> {
+    // Each loop's outline in order; Newell's normal of each, added up, is
+    // the normal of the plane closed polygons in one plane span.
+    let mut sum = [0.0; 3];
+    let mut points: Vec<[f64; 3]> = Vec::new();
+    for chain in loops {
+        let mut outline: Vec<[f64; 3]> = Vec::new();
+        for (i, forward) in chain {
+            let mut piece = samples[*i].clone();
+            if !forward {
+                piece.reverse();
+            }
+            outline.extend(piece);
+        }
+        for (k, p) in outline.iter().enumerate() {
+            let q = outline[(k + 1) % outline.len()];
+            sum[0] += (p[1] - q[1]) * (p[2] + q[2]);
+            sum[1] += (p[2] - q[2]) * (p[0] + q[0]);
+            sum[2] += (p[0] - q[0]) * (p[1] + q[1]);
+        }
+        points.extend(outline);
+    }
+    let mut normal = mitcad_vec3::unit(sum)?;
+    // The sense nearer the sketch's normal, then its x and y axes.
+    let toward = [frame.normal(), frame.x_axis, frame.y_axis]
+        .into_iter()
+        .map(|axis| dot(normal, axis))
+        .find(|d| d.abs() > 1e-9)
+        .unwrap_or(1.0);
+    if toward < 0.0 {
+        normal = mitcad_vec3::scale(normal, -1.0);
+    }
+    let along = |axis: [f64; 3]| {
+        mitcad_vec3::unit_above(
+            mitcad_vec3::add_scaled(axis, normal, -dot(axis, normal)),
+            1e-6,
+        )
+    };
+    let x_axis = along(frame.x_axis).or_else(|| along(frame.y_axis))?;
+    let y_axis = mitcad_vec3::cross(normal, x_axis);
+    // A point of the plane: the points' centre.
+    let n = points.len().max(1) as f64;
+    let centre: [f64; 3] = std::array::from_fn(|k| points.iter().map(|p| p[k]).sum::<f64>() / n);
+    let origin = mitcad_vec3::add_scaled(
+        frame.origin,
+        normal,
+        -dot(sub(frame.origin, centre), normal),
+    );
+    Some(SketchFrame {
+        origin,
+        x_axis,
+        y_axis,
+    })
+}
+
+/// The areas closed `loops` of `pieces` bound, as profile regions in the
+/// plane of `frame`: each loop that lies inside an even number of others
+/// bounds a region, those directly inside it its holes. `ids` names each
+/// piece's curve in the segments' keys; `samples` are each piece's points
+/// (model space).
+fn loop_regions(
+    frame: &SketchFrame,
+    pieces: &[Piece],
+    ids: &[CurveId],
+    samples: &[Vec<[f64; 3]>],
+    loops: &[Vec<(usize, bool)>],
+) -> Result<Vec<ProfileRegion>, String> {
+    let uv = |p: [f64; 3]| {
+        let d = sub(p, frame.origin);
+        [dot(d, frame.x_axis), dot(d, frame.y_axis)]
+    };
+    // Each loop: its segments in order and its outline.
+    let mut built: Vec<(Vec<ProfileSegment>, Vec<[f64; 2]>)> = Vec::new();
+    for chain in loops {
+        let mut segments = Vec::new();
+        let mut outline = Vec::new();
+        let m = chain.len();
+        for (k, (i, forward)) in chain.iter().enumerate() {
+            let piece = &pieces[*i];
+            let (geometry, turned) = segment_geometry(&piece.curve.curve, frame)?;
+            let own = ids[*i].clone();
+            let key = if m == 1 {
+                SegmentKey::closed(own)
+            } else {
+                let before = ids[chain[(k + m - 1) % m].0].clone();
+                let after = ids[chain[(k + 1) % m].0].clone();
+                // In the segment's own direction.
+                if *forward != turned {
+                    SegmentKey::with_ends(own, vec![before], vec![after])
+                } else {
+                    SegmentKey::with_ends(own, vec![after], vec![before])
+                }
+            };
+            segments.push(ProfileSegment { key, geometry });
+            let mut points: Vec<[f64; 2]> = samples[*i].iter().map(|p| uv(*p)).collect();
+            if !forward {
+                points.reverse();
+            }
+            outline.extend(points);
+        }
+        built.push((segments, outline));
+    }
+    // Pieces of one curve between the same curves are numbered.
+    let mut seen: Vec<SegmentKey> = Vec::new();
+    for (segments, _) in &mut built {
+        for segment in segments {
+            let count = seen.iter().filter(|k| **k == segment.key).count();
+            seen.push(segment.key.clone());
+            if count > 0 {
+                segment.key.occurrence = Some(count as u32);
+            }
+        }
+    }
+    let areas: Vec<f64> = built.iter().map(|(_, o)| signed_area(o)).collect();
+    // How many loops each lies inside (a loop meets no other).
+    let inside = |i: usize, j: usize| {
+        i != j
+            && areas[j].abs() > areas[i].abs()
+            && built[i]
+                .1
+                .first()
+                .is_some_and(|p| contains(&built[j].1, *p))
+    };
+    let depth: Vec<usize> = (0..built.len())
+        .map(|i| (0..built.len()).filter(|j| inside(i, *j)).count())
+        .collect();
+    let mut regions = Vec::new();
+    for outer in (0..built.len()).filter(|i| depth[*i].is_multiple_of(2)) {
+        let as_loop = |i: usize, counter_clockwise: bool| {
+            let mut segments = built[i].0.clone();
+            if (areas[i] > 0.0) != counter_clockwise {
+                segments.reverse();
+            }
+            ProfileLoop { segments }
+        };
+        let mut loops = vec![as_loop(outer, true)];
+        for hole in (0..built.len()).filter(|h| depth[*h] == depth[outer] + 1 && inside(*h, outer))
+        {
+            loops.push(as_loop(hole, false));
+        }
+        let key = RegionKey::new(loops[0].segments.iter().map(|s| s.key.clone()))
+            .ok_or("a loop of the profile has no curves")?;
+        regions.push(ProfileRegion { key, loops });
+    }
+    Ok(regions)
 }
 
 /// The area of an outline, positive counter-clockwise.
@@ -1146,8 +1372,19 @@ pub(crate) fn profile_regions<K: Kernel>(
     entries: &[ProfileCurves],
 ) -> Result<(Arc<SketchOutput>, Vec<ProfileRegion>), String> {
     let assembled = assemble(ctx, entries)?;
-    let regions = assembled.regions()?;
-    Ok((assembled.output.clone(), regions))
+    let (frame, regions) = assembled.regions_in_plane()?;
+    if frame == assembled.output.frame {
+        return Ok((assembled.output.clone(), regions));
+    }
+    // A 3D sketch's loops in a plane of their own (mitcad#4223): the
+    // sketch in that plane, so that what takes them goes along its normal.
+    let output = SketchOutput {
+        frame,
+        plane: frame,
+        base: frame,
+        ..(*assembled.output).clone()
+    };
+    Ok((Arc::new(output), regions))
 }
 
 #[cfg(test)]

@@ -44,21 +44,159 @@ enum class NavigationAction { None, Orbit, Pan, Zoom };
 // together and dragged. MiddleRightTap: the middle button dragged after a
 // tap of the right one while it was held (view/MiddleRightChord.hpp). Both
 // without keys only.
+// ThreeFingerScroll (mitcad#3398, GitHub mitcad/Mitcad#1084): three fingers
+// slid on a trackpad, as the platform hands the view a continuous swipe of
+// three fingers (threeFingerScrollDelivered), or as MitCad reads them from
+// raw macOS contacts (mitcad#3622) or a Windows precision touchpad
+// (mitcad#3624); without keys only, and no scheme binds it: a Custom table may.
+// LeftRightButtons (mitcad#3864): the left and the right button held
+// together and dragged (view/LeftRightChord.hpp); without keys only, and
+// no scheme binds it: a Custom table may. Its number comes after every
+// earlier input's, so that saved tables keep theirs; the table lists it
+// before the three-finger row.
 enum class NavigationInput {
   LeftButton, MiddleButton, RightButton, TrackpadScroll, PointerMove, MiddleRightButtons, MiddleRightTap,
+  ThreeFingerScroll, LeftRightButtons,
 };
 
-// Whether a row is one of the middle and right button's together
-// (mitcad#3138).
+// Whether a row is one of two buttons held together: the middle and the
+// right button's (mitcad#3138), the left and the right button's
+// (mitcad#3864).
 inline bool navigationInputIsChord(NavigationInput input) {
-  return input == NavigationInput::MiddleRightButtons || input == NavigationInput::MiddleRightTap;
+  return input == NavigationInput::MiddleRightButtons || input == NavigationInput::MiddleRightTap ||
+         input == NavigationInput::LeftRightButtons;
+}
+
+// Whether the platform's windowing hands the view a three-finger slide as a
+// gesture of its own (mitcad#3398), so that Preferences offers its row:
+// - Linux, xcb (X input 2.4 gestures) and Wayland (the pointer gestures
+//   protocol): Qt gives a swipe of three or more fingers as pan gestures
+//   with their finger count (QNativeGestureEvent::fingerCount), a
+//   two-finger slide stays a scroll. A desktop that keeps three-finger
+//   swipes for itself (its workspace switch or overview) gets them, and the
+//   view nothing.
+// - macOS: Qt gives no continuous gesture of three fingers, but Cocoa
+//   forwards the touchpad contacts to the view (OcctViewer::macTrackpadTouch).
+// - Windows: a precision touchpad's three-finger gestures go to the system,
+//   and set to do nothing there, they reach no application as gestures;
+//   MitCad reads the touchpad's own reports instead (mitcad#3624,
+//   threeFingerScrollOffer).
+// Other platforms (the tests' offscreen one included) do not offer it.
+inline bool threeFingerScrollDelivered(const QString& platform) {
+  return platform == QLatin1String("xcb") || platform.startsWith(QLatin1String("wayland"));
+}
+
+// How Preferences offers the Three-finger scroll row (mitcad#3624):
+// Hidden, Offered (the row's action is what three fingers do), or
+// SystemKeepsIt (shown, its action disabled: the system uses three-finger
+// swipes itself, so they never reach MitCad).
+enum class ThreeFingerOffer { Hidden, Offered, SystemKeepsIt };
+
+// The offer on `platform`: where Qt delivers the slide as a gesture
+// (threeFingerScrollDelivered) or where it delivers raw Cocoa touchpad
+// contacts, Offered; on Windows ("windows"), where
+// MitCad reads a precision touchpad's contacts itself
+// (platform/PrecisionTouchpad.hpp), Hidden without such a touchpad,
+// SystemKeepsIt while Windows' own three-finger swipes are not set to
+// Nothing (`systemSwipesOff`), else Offered; elsewhere Hidden.
+inline ThreeFingerOffer threeFingerScrollOffer(const QString& platform, bool precisionTouchpad,
+                                               bool systemSwipesOff) {
+  if (threeFingerScrollDelivered(platform) || platform == QLatin1String("cocoa")) {
+    return ThreeFingerOffer::Offered;
+  }
+  if (platform == QLatin1String("windows") && precisionTouchpad) {
+    return systemSwipesOff ? ThreeFingerOffer::Offered : ThreeFingerOffer::SystemKeepsIt;
+  }
+  return ThreeFingerOffer::Hidden;
 }
 
 // Whether a two-finger trackpad scroll follows the scheme's table (pans,
-// orbits or zooms as its rows say); in the other schemes every scroll zooms.
+// orbits or zooms as its rows say); in the other schemes every scroll zooms
+// (but see navigationPansRecognizedTouchpad).
 inline bool navigationScrollFollowsTable(NavigationScheme scheme) {
   return scheme == NavigationScheme::Trackpad || scheme == NavigationScheme::TrackpadShift ||
          scheme == NavigationScheme::PointerMove || scheme == NavigationScheme::Custom;
+}
+
+// The default mapping's two-finger pan (mitcad#3794, GitHub
+// mitcad/Mitcad#1312): on Windows and Linux, whose default is Middle pan,
+// a two-finger scroll without keys that the view recognizes as a
+// touchpad's (recognizedTouchpadScroll) pans, as in the Trackpad schemes;
+// a scroll with keys, a mouse wheel's, and one that cannot be told from a
+// wheel's zoom as the wheel does. Its table's Two-finger scroll row without
+// keys says Pan. On macOS, whose default is Trackpad, Middle pan is a
+// choice the user made, and every scroll zooms in it as before.
+inline bool navigationPansRecognizedTouchpad(NavigationScheme scheme) {
+#ifdef Q_OS_MACOS
+  (void)scheme;
+  return false;
+#else
+  return scheme == NavigationScheme::MiddlePan;
+#endif
+}
+
+// What tells a touchpad's two-finger scroll from a mouse wheel's
+// (mitcad#3794) where a scheme pans only a recognized one: a scroll phase
+// (Wayland gives one to a finger scroll, never to a wheel), the event's
+// device being a touchpad (xcb's XInput 2 names it, GitHub
+// mitcad/Mitcad#381), or two fingers on a Windows precision touchpad as
+// the wheel message comes (TwoFingerScrollWatch,
+// platform/PrecisionTouchpadReports.hpp). Pixel deltas alone are not
+// enough: a smooth-scrolling wheel sends them too.
+struct TouchpadScrollEvidence {
+  bool phase = false;
+  bool touchpadDevice = false;
+  bool twoFingers = false;
+};
+
+inline bool recognizedTouchpadScroll(const TouchpadScrollEvidence& evidence) {
+  return evidence.phase || evidence.touchpadDevice || evidence.twoFingers;
+}
+
+// The evidence as the log names it: "scroll phase", "touchpad device" or
+// "two fingers on the precision touchpad" (the first that holds).
+inline const char* touchpadScrollEvidenceName(const TouchpadScrollEvidence& evidence) {
+  return evidence.phase            ? "scroll phase"
+         : evidence.touchpadDevice ? "touchpad device"
+         : evidence.twoFingers     ? "two fingers on the precision touchpad"
+                                   : "none";
+}
+
+// Where the view sends a scroll (mitcad#4327, OcctViewer::wheelEvent):
+// - Table: a trackpad's two-finger scroll in a scheme whose scroll follows
+//   the table (navigationScrollFollowsTable) pans, orbits or zooms as the
+//   Two-finger scroll row of its keys says;
+// - DefaultPan: the default mapping's recognized two-finger scroll without
+//   keys pans (navigationPansRecognizedTouchpad, mitcad#3794);
+// - WheelZoom: everything else zooms as a mouse wheel does.
+// A trackpad's scroll is one with a phase or pixel deltas, or from a
+// touchpad on xcb (`trackpadScroll`, OcctViewer's isTrackpadScroll), or
+// one the view recognizes (recognizedTouchpadScroll): on Windows a
+// precision touchpad's two-finger scroll comes as wheel messages without a
+// phase or pixel deltas, and only two fingers on the pad tell it from a
+// mouse wheel's, with any keys held.
+enum class ScrollRoute { Table, DefaultPan, WheelZoom };
+
+// Whether the route needs the scroll's evidence (touchpadScrollEvidence),
+// asked at most once per scroll event as the precision touchpad's watch
+// counts the answers: in a table scheme for a scroll that is not plainly a
+// trackpad's, in the default mapping for one without keys.
+inline bool navigationScrollNeedsEvidence(NavigationScheme scheme, bool trackpadScroll, bool anyKey) {
+  if (navigationScrollFollowsTable(scheme)) {
+    return !trackpadScroll;
+  }
+  return navigationPansRecognizedTouchpad(scheme) && !anyKey;
+}
+
+inline ScrollRoute navigationScrollRoute(NavigationScheme scheme, bool trackpadScroll, bool anyKey,
+                                         const TouchpadScrollEvidence& evidence) {
+  if (navigationScrollFollowsTable(scheme)) {
+    return trackpadScroll || recognizedTouchpadScroll(evidence) ? ScrollRoute::Table : ScrollRoute::WheelZoom;
+  }
+  if (navigationPansRecognizedTouchpad(scheme) && !anyKey && recognizedTouchpadScroll(evidence)) {
+    return ScrollRoute::DefaultPan;
+  }
+  return ScrollRoute::WheelZoom;
 }
 
 // What a mouse orbit turns about (mitcad#1791, `view/orbitCenter`): the
@@ -119,6 +257,8 @@ inline OrbitCenter orbitCenterFromId(const QString& id) {
 //   with the middle held, a click of the right one and a drag up zooms in,
 //   down out; a middle click centers the view there and sets the center of
 //   rotation. The guide says the wheel does not zoom; here it still does.
+//   A middle double-click begun on empty space fits everything, one begun
+//   on the model shows the home view (a user's request, mitcad#3397).
 enum class NavigationPreset { None, Sw, I, F, Fc, Bl, Ca };
 
 // What a still click of the middle button alone does in a preset
@@ -136,16 +276,22 @@ struct NavigationPresetSpec {
   // A middle double-click fits everything instead of showing the home
   // view (mitcad#2663).
   bool middleDoubleClickFits;
+  // A middle double-click whose first click was on empty space fits
+  // everything; on the model it still shows the home view (mitcad#3397).
+  // Whether the first click hit the model is taken as it is released, by
+  // the preset's middle click action (OcctViewer::middleClicked), so a
+  // preset with this has a MiddleClickAction other than None.
+  bool middleDoubleClickFitsOnEmpty;
 };
 
 inline constexpr NavigationPresetSpec kNavigationPresets[] = {
-    {NavigationPreset::Sw, "sw", "SW", NavigationScheme::MiddleOrbit, MiddleClickAction::OrbitCenter, false},
-    {NavigationPreset::I, "i", "I", NavigationScheme::MiddlePanF4, MiddleClickAction::None, false},
-    {NavigationPreset::F, "f", "F", NavigationScheme::MiddlePanCtrlShiftZoom, MiddleClickAction::None, true},
-    {NavigationPreset::Fc, "fc", "FC", NavigationScheme::MiddleRightOrbit, MiddleClickAction::Center, false},
-    {NavigationPreset::Bl, "bl", "BL", NavigationScheme::MiddleOrbitShiftPan, MiddleClickAction::None, false},
+    {NavigationPreset::Sw, "sw", "SW", NavigationScheme::MiddleOrbit, MiddleClickAction::OrbitCenter, false, false},
+    {NavigationPreset::I, "i", "I", NavigationScheme::MiddlePanF4, MiddleClickAction::None, false, false},
+    {NavigationPreset::F, "f", "F", NavigationScheme::MiddlePanCtrlShiftZoom, MiddleClickAction::None, true, false},
+    {NavigationPreset::Fc, "fc", "FC", NavigationScheme::MiddleRightOrbit, MiddleClickAction::Center, false, false},
+    {NavigationPreset::Bl, "bl", "BL", NavigationScheme::MiddleOrbitShiftPan, MiddleClickAction::None, false, false},
     {NavigationPreset::Ca, "ca", "CA", NavigationScheme::MiddleRightTapZoom,
-     MiddleClickAction::CenterAndOrbitCenter, false},
+     MiddleClickAction::CenterAndOrbitCenter, false, true},
 };
 
 // A preset's entry; null for None.
@@ -235,6 +381,17 @@ struct NavigationSettings {
   // Mouse gestures (mitcad#3225, MouseGestures.hpp, `mouseGestures/…`):
   // off, no direction assigned, by default.
   MouseGestureSettings gestures;
+  // Middle click accepts (mitcad#4136, GitHub mitcad/Mitcad#1374;
+  // `view/middleClickAccepts`), off by default: a still middle click in
+  // the 3D view is a command panel's OK and Enter in a 2D or 3D sketch
+  // tool (OcctViewer::setMiddleClickAccepts); outside them the mapping's
+  // own middle click (navigationMiddleClick) as before.
+  bool middleClickAccepts = false;
+  // Roll near the edge (mitcad#5006, GitHub mitcad/Mitcad#1650;
+  // `view/orbitEdgeRoll`), off by default: a mouse orbit drag pressed in the
+  // band along the 3D view's edges (view/OrbitRoll.hpp) rolls the view about
+  // its centre instead; nothing with Constrained orbit on.
+  bool orbitEdgeRoll = false;
 };
 
 // The preset in effect: the settings' one while its scheme is chosen, and
@@ -259,6 +416,13 @@ inline MiddleClickAction navigationMiddleClick(const NavigationSettings& setting
 inline bool navigationMiddleDoubleClickFits(const NavigationSettings& settings) {
   const NavigationPresetSpec* spec = navigationPresetSpec(navigationPresetInEffect(settings));
   return spec != nullptr && spec->middleDoubleClickFits;
+}
+
+// Whether a middle double-click begun on empty space fits everything
+// (mitcad#3397, the CA preset); begun on the model it shows the home view.
+inline bool navigationMiddleDoubleClickFitsOnEmpty(const NavigationSettings& settings) {
+  const NavigationPresetSpec* spec = navigationPresetSpec(navigationPresetInEffect(settings));
+  return spec != nullptr && spec->middleDoubleClickFitsOnEmpty;
 }
 
 // How far a two-finger scroll moves the view's pan or orbit drag, from the
@@ -328,12 +492,14 @@ inline double sanitizeNavigationSpeed(double speed) {
 inline bool navigationBindingAllowed(const NavigationBinding& binding) {
   const auto keys = Qt::ShiftModifier | Qt::ControlModifier | Qt::AltModifier;
   if ((binding.modifiers & ~keys) != Qt::NoModifier ||
-      int(binding.input) < 0 || int(binding.input) > int(NavigationInput::MiddleRightTap) ||
+      int(binding.input) < 0 || int(binding.input) > int(NavigationInput::LeftRightButtons) ||
       int(binding.action) < 0 || int(binding.action) > int(NavigationAction::Zoom)) {
     return false;
   }
-  // The middle and the right button together (mitcad#3138): without keys.
-  if (navigationInputIsChord(binding.input)) {
+  // The middle and the right button together (mitcad#3138), the left and
+  // the right one (mitcad#3864) and the three-finger slide (mitcad#3398):
+  // without keys.
+  if (navigationInputIsChord(binding.input) || binding.input == NavigationInput::ThreeFingerScroll) {
     return !binding.f4 && binding.modifiers == Qt::NoModifier;
   }
   if (binding.f4) {
@@ -365,6 +531,13 @@ inline QVector<NavigationBinding> navigationBindings(NavigationScheme scheme) {
   // The middle and the right button together, without keys (mitcad#3138).
   bindings.push_back({Input::MiddleRightButtons, Qt::NoModifier, false, Action::None});
   bindings.push_back({Input::MiddleRightTap, Qt::NoModifier, false, Action::None});
+  // The left and the right button together, without keys (mitcad#3864):
+  // unassigned in every scheme, so that the schemes and the presets stay as
+  // they were.
+  bindings.push_back({Input::LeftRightButtons, Qt::NoModifier, false, Action::None});
+  // Three fingers slid, without keys (mitcad#3398): unassigned in every
+  // scheme, so that the presets stay as they were.
+  bindings.push_back({Input::ThreeFingerScroll, Qt::NoModifier, false, Action::None});
   const auto bind = [&](Input input, Qt::KeyboardModifiers keys, Action action, bool f4 = false) {
     for (auto& binding : bindings) {
       if (binding.input == input && binding.modifiers == keys && binding.f4 == f4) {
@@ -383,6 +556,10 @@ inline QVector<NavigationBinding> navigationBindings(NavigationScheme scheme) {
       binding.action = !trackpad || (binding.modifiers & (zoomKey | Qt::ControlModifier)) ? Action::Zoom
                        : binding.modifiers.testFlag(orbitKey) ? Action::Orbit : Action::Pan;
     }
+  }
+  // The default mapping's recognized two-finger scroll pans (mitcad#3794).
+  if (navigationPansRecognizedTouchpad(scheme)) {
+    bind(Input::TrackpadScroll, Qt::NoModifier, Action::Pan);
   }
   switch (scheme) {
   case NavigationScheme::MiddlePan:
@@ -530,6 +707,10 @@ inline void loadNavigationDetails(const QSettings& store, NavigationSettings& se
   settings.reverseScrollOrbit = store.value(prefix + QStringLiteral("reverseScrollOrbit"), false).toBool();
   // Face turns keep the zoom (mitcad#2684), off unless saved on.
   settings.keepZoomOnFaces = store.value(prefix + QStringLiteral("keepZoomOnFaces"), false).toBool();
+  // Middle click accepts (mitcad#4136), off unless saved on.
+  settings.middleClickAccepts = store.value(prefix + QStringLiteral("middleClickAccepts"), false).toBool();
+  // Roll near the edge (mitcad#5006), off unless saved on.
+  settings.orbitEdgeRoll = store.value(prefix + QStringLiteral("orbitEdgeRoll"), false).toBool();
   // View › Turntable's speed (mitcad#3249), 30 degrees a second unless saved.
   bool turntableOk = false;
   const double turntable =
@@ -588,6 +769,8 @@ inline void saveNavigationDetails(QSettings& store, const NavigationSettings& se
   store.setValue(prefix + QStringLiteral("reversePanVertical"), settings.reversePanVertical);
   store.setValue(prefix + QStringLiteral("reverseScrollOrbit"), settings.reverseScrollOrbit);
   store.setValue(prefix + QStringLiteral("keepZoomOnFaces"), settings.keepZoomOnFaces);
+  store.setValue(prefix + QStringLiteral("middleClickAccepts"), settings.middleClickAccepts); // mitcad#4136
+  store.setValue(prefix + QStringLiteral("orbitEdgeRoll"), settings.orbitEdgeRoll);           // mitcad#5006
   store.setValue(prefix + QStringLiteral("turntableSpeed"), sanitizeTurntableSpeed(settings.turntableSpeed));
   if (const NavigationPresetSpec* preset = navigationPresetSpec(navigationPresetInEffect(settings))) {
     store.setValue(prefix + QStringLiteral("navigationPreset"), QLatin1String(preset->id)); // mitcad#3138

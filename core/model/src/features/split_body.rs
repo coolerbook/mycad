@@ -2,13 +2,18 @@
 //! Split body: cuts bodies into pieces with a tool.
 //! The tool is a plane (moved by `offset`), a face (of any body, extended
 //! along its surface with `extend`, the default), a body or sketch curves
-//! swept along `direction` (the sketch normal by default). Every body must
-//! be divided.
+//! swept along `direction` (the sketch normal by default); with `extend`,
+//! open sketch curves that do not reach across the bodies are lengthened
+//! at their free ends first (mitcad#4509, `tool_curves.rs`). Every body
+//! must be divided.
 //!
 //! The pieces come in order along a planar tool's normal (else in geometric
 //! order): the first keeps the body (its id and name), the others become new
 //! bodies of the split (`<split>.b0`, ...), named `Body<n>` like new bodies;
-//! later evaluations keep the pieces' ids (`pieces.rs`, mitcad#408).
+//! later evaluations keep the pieces' ids (`pieces.rs`, mitcad#408). With a
+//! single plane tool a piece alone on its side of the plane continues the
+//! piece remembered on that side, however much its size changed
+//! (mitcad#3846).
 //! The cut faces are `<split>:split`, after a face tool
 //! `<split>:split(<tool face>)`; split faces of the body get `#k`.
 //!
@@ -225,16 +230,31 @@ impl FeatureInfo for SplitBodyDef {
 
 impl<K: Kernel> Evaluate<K> for SplitBodyDef {
     fn evaluate(&self, ctx: &mut EvalContext<'_, K>) -> Result<FeatureOutput<K::Shape>, String> {
+        let mut shapes = Vec::with_capacity(self.bodies.len());
+        for body in &self.bodies {
+            shapes.push(ctx.surface_body(*body)?);
+        }
+        let around: Vec<&K::Shape> = shapes.iter().collect();
         let tool = split_tool(
             ctx,
             &self.tool_links,
             &self.tool,
             self.offset,
             self.direction,
+            &around,
+            self.extend,
         )?;
         let mut more = Vec::with_capacity(self.more_tools.len());
         for t in &self.more_tools {
-            more.push(split_tool(ctx, &self.tool_links, t, None, None)?);
+            more.push(split_tool(
+                ctx,
+                &self.tool_links,
+                t,
+                None,
+                None,
+                &around,
+                self.extend,
+            )?);
         }
         // A single plane tool's plane, for the sides of `keep` (mitcad#2504).
         let plane = match &tool {
@@ -249,8 +269,7 @@ impl<K: Kernel> Evaluate<K> for SplitBodyDef {
             );
         }
         let mut split = Vec::with_capacity(self.bodies.len());
-        for body in &self.bodies {
-            let shape = ctx.surface_body(*body)?;
+        for (body, shape) in self.bodies.iter().zip(&shapes) {
             let label = |message: String| {
                 if self.bodies.len() > 1 {
                     format!("body {body}: {message}")
@@ -260,7 +279,7 @@ impl<K: Kernel> Evaluate<K> for SplitBodyDef {
             };
             let pieces = ctx
                 .kernel
-                .split_body(ctx.uid, &shape, &tool.input(), self.extend)
+                .split_body(ctx.uid, shape, &tool.input(), self.extend)
                 .map_err(|e| label(kernel_error(e)))?;
             // Each further tool divides the pieces it reaches; one that
             // reaches none divides nothing.
@@ -310,9 +329,12 @@ impl<K: Kernel> Evaluate<K> for SplitBodyDef {
                 output.changes.push(BodyChange::Remove(body));
                 continue;
             }
-            // The pieces' ids (mitcad#408); none left for the body removes
-            // it.
-            let named = ctx.piece_ids(body, pieces);
+            // The pieces' ids (mitcad#408), by their sides of a single
+            // plane tool (mitcad#3846); none left for the body removes it.
+            let named = match plane {
+                Some(plane) => ctx.piece_ids_by_sides(body, pieces, plane),
+                None => ctx.piece_ids(body, pieces),
+            };
             if !named.iter().any(|(id, _)| *id == body) {
                 output.changes.push(BodyChange::Remove(body));
             }
@@ -330,6 +352,11 @@ impl<K: Kernel> Evaluate<K> for SplitBodyDef {
         if !self.extend {
             return None;
         }
+        let mut targets = Vec::with_capacity(self.bodies.len());
+        for body in &self.bodies {
+            targets.push(ctx.surface_body(*body).ok()?);
+        }
+        let targets: Vec<&K::Shape> = targets.iter().collect();
         let mut tools = vec![
             split_tool(
                 ctx,
@@ -337,17 +364,16 @@ impl<K: Kernel> Evaluate<K> for SplitBodyDef {
                 &self.tool,
                 self.offset,
                 self.direction,
+                &targets,
+                self.extend,
             )
             .ok()?,
         ];
         for t in &self.more_tools {
-            tools.push(split_tool(ctx, &self.tool_links, t, None, None).ok()?);
+            tools.push(
+                split_tool(ctx, &self.tool_links, t, None, None, &targets, self.extend).ok()?,
+            );
         }
-        let mut targets = Vec::with_capacity(self.bodies.len());
-        for body in &self.bodies {
-            targets.push(ctx.surface_body(*body).ok()?);
-        }
-        let targets: Vec<&K::Shape> = targets.iter().collect();
         let tools: Vec<&Resolved<K::Shape>> = tools.iter().collect();
         extended_tools(ctx.kernel, &targets, &tools, self.extend)
     }
@@ -554,22 +580,26 @@ pub(super) fn inside_point<K: Kernel>(
 }
 
 /// A tool evaluated: one on a body of another component is read there and
-/// moved into the split's coordinates, the rest as [`resolve_tool`].
+/// moved into the split's coordinates, the rest as [`resolve_tool`] (open
+/// sketch curves swept through the bodies `around`, lengthened with
+/// `extend`, mitcad#4509).
 fn split_tool<K: Kernel>(
     ctx: &mut EvalContext<'_, K>,
     links: &BTreeMap<BodyUid, OccurrenceLink>,
     tool: &GeomRef,
     offset: Option<ParamId>,
     direction: Option<Vec3>,
+    around: &[&K::Shape],
+    extend: bool,
 ) -> Result<Resolved<K::Shape>, String> {
     let Some(body) = tool_body(tool) else {
-        return resolve_tool(ctx, tool, offset, direction);
+        return resolve_tool(ctx, tool, offset, direction, around, extend);
     };
     let Some(link) = links.get(&body) else {
         // A tool of another component without its link (mitcad#2299): said
         // in words, not as a body id and an activation that cannot help
         // (the split is in the component of the bodies it splits).
-        return resolve_tool(ctx, tool, offset, direction)
+        return resolve_tool(ctx, tool, offset, direction, around, extend)
             .map_err(|e| unlinked_tool(ctx, body).unwrap_or(e));
     };
     let (component, transform) = ctx.linked(link).map_err(|e| format!("tool {body}: {e}"))?;

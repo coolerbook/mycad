@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
-// Gear (mitcad#472; commands.md, "Gears"): spur, helical, herringbone,
+// Gear (mitcad#472; reference/holes-machine-elements.md, "Gears"): spur, helical, herringbone,
 // ring, rack and straight bevel gears with involute teeth, and gears, rings
 // and racks with cycloidal teeth (mitcad#2607: the Type list's Cycloid
 // entries, a model kind with `tooth_form: cycloid`), worms and worm wheels
 // (mitcad#2607: Starts, Length, Lead Angle; a worm's Make the Pair makes
-// its wheel, Mesh With places either beside the other at Mesh Angle),
+// its wheel, Mesh With places either beside the other at Mesh Angle;
+// Throated makes the wheel wrap round its worm, a throated wheel's Starts
+// its worm's),
 // crown gears (mitcad#2607: Mate Teeth are its pinion's, Rim Thickness
 // below its teeth; Make the Pair makes the pinion at Pinion Width; a spur
 // gear meshing with a crown gear, or a crown gear with a spur gear, lies
@@ -12,7 +14,11 @@
 // drive's disc of Lobes, Eccentricity and Pin Diameter with Output Holes;
 // Make the Pair makes its pin ring of its own, Rim Thickness outside the
 // pins; a disc meshing with a lantern gear, or a lantern gear with a disc,
-// lies the eccentricity from it at Mesh Angle), placed by a
+// lies the eccentricity from it at Mesh Angle), spiral bevel gears
+// (mitcad#2607: Spiral Angle and Left-Handed, the mate of the pair the other
+// hand; a new bevel gear's teeth on the spherical involute, an edited one
+// saved without a tooth form keeps the involute form on its back cone),
+// placed by a
 // pick (mitcad#656, PlaceInputs.hpp): on a shaft, whose diameter and the
 // bore clearance give the bore, on an axis, at a point, or on a face at
 // distances from two of its edges; turned by Angle (its phase). Mesh With
@@ -59,7 +65,8 @@ const Choices kKinds = {{QStringLiteral("spur"), QStringLiteral("Spur")},
                         {QStringLiteral("crown"), QStringLiteral("Crown")},
                         {QStringLiteral("lantern"), QStringLiteral("Lantern")},
                         {QStringLiteral("lantern_driver"), QStringLiteral("Lantern Driver")},
-                        {QStringLiteral("hypocycloid_disc"), QStringLiteral("Hypocycloid Disc")}};
+                        {QStringLiteral("hypocycloid_disc"), QStringLiteral("Hypocycloid Disc")},
+                        {QStringLiteral("spiral_bevel"), QStringLiteral("Spiral Bevel")}};
 
 // The Cycloid labels for the catalogues (Gear's Type and Gear Pair's,
 // mitcad#2607).
@@ -77,6 +84,8 @@ const Choices kKinds = {{QStringLiteral("spur"), QStringLiteral("Spur")},
                                                           QT_TRANSLATE_NOOP("Choice", "Lantern Driver")};
 // The hypocycloid disc's label (Gear's Type, mitcad#2607).
 [[maybe_unused]] constexpr const char* kDiscLabels[] = {QT_TRANSLATE_NOOP("Choice", "Hypocycloid Disc")};
+// The spiral bevel gear's label (Gear's Type, mitcad#2607).
+[[maybe_unused]] constexpr const char* kSpiralLabels[] = {QT_TRANSLATE_NOOP("Choice", "Spiral Bevel")};
 
 const Choices kPressureAngles = {{QStringLiteral("20"), QStringLiteral("20") + QChar(0x00B0)},
                                  {QStringLiteral("14.5"), QStringLiteral("14.5") + QChar(0x00B0)},
@@ -118,6 +127,10 @@ QString modelKind(const CommandState& state) {
   if (kind == QStringLiteral("lantern_driver")) {
     return QStringLiteral("spur");
   }
+  // A spiral bevel gear is a bevel gear with a spiral angle (mitcad#2607).
+  if (kind == QStringLiteral("spiral_bevel")) {
+    return QStringLiteral("bevel");
+  }
   return kind;
 }
 
@@ -131,6 +144,10 @@ bool wormKind(const CommandState& state) { return isOneOf(state, {"worm", "worm_
 bool wormPair(const CommandState& state) {
   return kindOf(state) == QStringLiteral("worm") && state.checked(QStringLiteral("pair"));
 }
+// A throated worm wheel (mitcad#2607): Starts are its worm's.
+bool throatedWheel(const CommandState& state) {
+  return kindOf(state) == QStringLiteral("worm_wheel") && state.checked(QStringLiteral("throated"));
+}
 // A crown gear (mitcad#2607); one that makes its pinion.
 bool crownKind(const CommandState& state) { return kindOf(state) == QStringLiteral("crown"); }
 bool crownPair(const CommandState& state) { return crownKind(state) && state.checked(QStringLiteral("pair")); }
@@ -139,12 +156,15 @@ bool discKind(const CommandState& state) { return kindOf(state) == QStringLitera
 bool discPair(const CommandState& state) { return discKind(state) && state.checked(QStringLiteral("pair")); }
 // A disc with output holes: their circle and pins.
 bool discHoles(const CommandState& state) { return discKind(state) && nonZero(state, QStringLiteral("output_holes")); }
+// A bevel gear, straight or spiral (mitcad#2607); a spiral one.
+bool bevelKind(const CommandState& state) { return isOneOf(state, {"bevel", "spiral_bevel"}); }
+bool spiralKind(const CommandState& state) { return kindOf(state) == QStringLiteral("spiral_bevel"); }
 
 // The gear picked to mesh with: not for a bevel gear (its pair is its mate)
 // nor a worm, a crown gear or a hypocycloid disc making its mate.
 bool meshes(const CommandState& state) {
-  return !state.items(QStringLiteral("mesh_with")).isEmpty() && kindOf(state) != QStringLiteral("bevel") &&
-         !wormPair(state) && !crownPair(state) && !discPair(state);
+  return !state.items(QStringLiteral("mesh_with")).isEmpty() && !bevelKind(state) && !wormPair(state) &&
+         !crownPair(state) && !discPair(state);
 }
 
 // The kind of the gear picked to mesh with (kept beside the inputs).
@@ -180,16 +200,15 @@ bool towardKept(const CommandState& state) {
 
 bool takesBore(const CommandState& state) {
   return isOneOf(state, {"spur", "helical", "herringbone", "bevel", "cycloid", "worm", "worm_wheel", "crown", "lantern",
-                         "lantern_driver", "hypocycloid_disc"});
+                         "lantern_driver", "hypocycloid_disc", "spiral_bevel"});
 }
 
 // A rack, a bevel pair, a worm making its wheel, a crown gear making its
 // pinion and a hypocycloid disc making its pin ring keep their plane and
 // centre (the model takes no `at` for them).
 bool keepsPlane(const CommandState& state) {
-  return modelKind(state) == QStringLiteral("rack") ||
-         (kindOf(state) == QStringLiteral("bevel") && state.checked(QStringLiteral("pair"))) || wormPair(state) ||
-         crownPair(state) || discPair(state);
+  return modelKind(state) == QStringLiteral("rack") || (bevelKind(state) && state.checked(QStringLiteral("pair"))) ||
+         wormPair(state) || crownPair(state) || discPair(state);
 }
 
 // Placed by a pick (mitcad#656); not with a rack to mesh with (the rack
@@ -303,7 +322,8 @@ CommandDef gearCommand(const CommandContext& context, DocumentHost& host) {
                   QStringLiteral("cog"),         QStringLiteral("cycloid"), QStringLiteral("cycloidal"),
                   QStringLiteral("worm"),        QStringLiteral("worm wheel"), QStringLiteral("crown"),
                   QStringLiteral("face gear"),   QStringLiteral("lantern"), QStringLiteral("pin gear"),
-                  QStringLiteral("hypocycloid"), QStringLiteral("cycloidal drive"), QStringLiteral("cycloidal disc")};
+                  QStringLiteral("hypocycloid"), QStringLiteral("cycloidal drive"), QStringLiteral("cycloidal disc"),
+                  QStringLiteral("spiral bevel"), QStringLiteral("spherical involute")};
   def.featureType = QStringLiteral("gear");
   const auto shared = std::make_shared<GearShared>();
   const PlacePanel place = placePanel();
@@ -325,40 +345,62 @@ CommandDef gearCommand(const CommandContext& context, DocumentHost& host) {
                             {QStringLiteral("crown"), QStringLiteral("gear-bevel")},
                             {QStringLiteral("lantern"), QStringLiteral("gear-spur")},
                             {QStringLiteral("lantern_driver"), QStringLiteral("gear-spur")},
-                            {QStringLiteral("hypocycloid_disc"), QStringLiteral("gear-spur")}}),
+                            {QStringLiteral("hypocycloid_disc"), QStringLiteral("gear-spur")},
+                            {QStringLiteral("spiral_bevel"), QStringLiteral("gear-bevel")}})
+          .withTooltip(QObject::tr("The gear: involute or cycloidal, ring, rack, bevel, worm, crown, lantern or disc")),
       valueInput(QStringLiteral("module"), QObject::tr("Module"), ValueKind::Length, QStringLiteral("2 mm")).withStepMinimum(0.0, true)
-          .withExactDefault(),
+          .withExactDefault()
+          .withTooltip(
+              QObject::tr("The tooth size: the pitch is pi times it; a helical gear's normal, a worm's axial module")),
       valueInput(QStringLiteral("teeth"), QObject::tr("Teeth"), ValueKind::Unitless, QStringLiteral("20"))
+          .withTooltip(QObject::tr("The number of teeth; a rack's give its length when Length is empty"))
           .withVisible([](const CommandState& s) {
             return kindOf(s) != QStringLiteral("worm") && !lanternKind(s) && !discKind(s);
           }),
       // A lantern gear's pins, the pins its driver drives (mitcad#2607);
       // their diameter, Auto half the pitch.
       valueInput(QStringLiteral("pins"), QObject::tr("Pins"), ValueKind::Unitless, QStringLiteral("10"))
+          .withTooltip(
+              QObject::tr("The lantern gear's pins, at least 5; for a driver, those of the lantern gear it drives"))
           .withVisible(lanternForm),
       // A hypocycloid disc's lobes (mitcad#2607): its pins one more.
       valueInput(QStringLiteral("lobes"), QObject::tr("Lobes"), ValueKind::Unitless, QStringLiteral("11"))
+          .withTooltip(QObject::tr("The disc's lobes, at least 5; its ring has one pin more"))
           .withVisible(discKind),
       valueInput(QStringLiteral("pin_diameter"), QObject::tr("Pin Diameter"), ValueKind::Length, QString())
           .withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("The diameter of the pins; empty: half the pitch"))
           .withVisible([](const CommandState& s) { return lanternForm(s) || discKind(s); }),
       // A hypocycloid disc's eccentricity (mitcad#2607): Auto, 0.35 modules.
       valueInput(QStringLiteral("eccentricity"), QObject::tr("Eccentricity"), ValueKind::Length, QString())
           .withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("The disc's center from the pin ring's, below half the module; empty: 0.35 modules"))
           .withVisible(discKind),
       // A worm (mitcad#2607): its starts, its length along its axis, its
       // lead angle (a worm wheel's too).
+      // A throated wheel's Starts are its worm's (mitcad#2607).
       valueInput(QStringLiteral("starts"), QObject::tr("Starts"), ValueKind::Unitless, QStringLiteral("1"))
-          .withVisible([](const CommandState& s) { return kindOf(s) == QStringLiteral("worm"); }),
+          .withTooltip(QObject::tr("The worm's threads, 1 to 8; for a throated wheel, those of its worm"))
+          .withVisible([](const CommandState& s) { return kindOf(s) == QStringLiteral("worm") || throatedWheel(s); }),
       valueInput(QStringLiteral("lead_angle"), QObject::tr("Lead Angle"), ValueKind::Angle, QStringLiteral("5.71") + QChar(0x00B0))
           .withStepMinimum(0.0, true)
+          .withTooltip(
+              QObject::tr("How steeply the threads climb at the worm's pitch diameter; larger: a thicker worm"))
           .withVisible(wormKind),
+      // A throated worm wheel, or a worm making one (mitcad#2607).
+      checkInput(QStringLiteral("throated"), QObject::tr("Throated"), false)
+          .withTooltip(QObject::tr("The wheel's face hollow round the worm, so more of each tooth touches it"))
+          .withVisible([](const CommandState& s) { return kindOf(s) == QStringLiteral("worm_wheel") || wormPair(s); }),
       choiceInput(QStringLiteral("pressure_angle"), QObject::tr("Pressure Angle"), kPressureAngles, QStringLiteral("20"))
+          .withTooltip(QObject::tr("The angle of the tooth flanks; gears that mesh share it"))
           .withVisible([](const CommandState& s) { return !cycloidal(s) && !lanternForm(s) && !discKind(s); }),
       valueInput(QStringLiteral("face_width"), QObject::tr("Face Width"), ValueKind::Length, QStringLiteral("10 mm")).withStepMinimum(0.0, true)
+          .withTooltip(
+              QObject::tr("The teeth's width: along the axis, a bevel gear's along its cone, a crown's radially"))
           .withVisible([](const CommandState& s) { return kindOf(s) != QStringLiteral("worm"); }),
       valueInput(QStringLiteral("worm_length"), QObject::tr("Length"), ValueKind::Length, QStringLiteral("40 mm"))
           .withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("The worm's length along its axis"))
           .withVisible([](const CommandState& s) { return kindOf(s) == QStringLiteral("worm"); }),
       selectionInput(QStringLiteral("mesh_with"), QObject::tr("Mesh With"), SelectKind::Feature | SelectKind::Face, 0, 1)
           .withAccepts([](const SelectionItem& item) { return !item.creatingFeature().isEmpty(); })
@@ -372,10 +414,11 @@ CommandDef gearCommand(const CommandContext& context, DocumentHost& host) {
             const QString feature = item.creatingFeature();
             setMate(state, feature.isEmpty() ? item.owner : feature, model);
           })
-          .withVisible([](const CommandState& s) {
-            return kindOf(s) != QStringLiteral("bevel") && !wormPair(s) && !crownPair(s) && !discPair(s);
-          }),
+          .withTooltip(QObject::tr("A gear, one of its faces or its feature: turns this gear so the teeth engage"))
+          .withVisible(
+              [](const CommandState& s) { return !bevelKind(s) && !wormPair(s) && !crownPair(s) && !discPair(s); }),
       valueInput(QStringLiteral("mesh_angle"), QObject::tr("Mesh Angle"), ValueKind::Angle, QStringLiteral("0") + QChar(0x00B0))
+          .withTooltip(QObject::tr("The direction from the other gear's center in which this gear lies beside it"))
           .withVisible(wormMesh),
       selectionInput(QStringLiteral("toward"), QObject::tr("Toward"), SelectKind::Point | SelectKind::Vertex |
                                                                           SelectKind::SketchPoint | SelectKind::Axis |
@@ -383,51 +426,78 @@ CommandDef gearCommand(const CommandContext& context, DocumentHost& host) {
                                                                           SelectKind::Face,
                      0, 1)
           .withAccepts(towardKind)
+          .withTooltip(QObject::tr("The point or axis toward which the gear lies beside its mate, as kept from before"))
           .withVisible([](const CommandState& s) { return meshes(s) && !rackMate(s) && !placed(s) && towardKept(s); }),
       valueInput(QStringLiteral("position"), QObject::tr("Position"), ValueKind::Length, QStringLiteral("0 mm"))
+          .withTooltip(QObject::tr("Where along the rack the gear lies, from the middle of the rack's teeth"))
           .withVisible(rackMate),
       checkInput(QStringLiteral("helical"), QObject::tr("Helical Teeth"), false)
+          .withTooltip(QObject::tr("Teeth along a helix of the Helix Angle instead of straight teeth"))
           .withVisible([](const CommandState& s) { return isOneOf(s, {"ring", "rack", "cycloid", "cycloid_ring", "cycloid_rack"}); }),
       valueInput(QStringLiteral("helix_angle"), QObject::tr("Helix Angle"), ValueKind::Angle, QStringLiteral("20") + QChar(0x00B0)).withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("The angle of the teeth to the axis, up to 45 degrees"))
           .withVisible(helixShown),
+      // A spiral bevel gear's spiral angle (mitcad#2607); its hand below.
+      valueInput(QStringLiteral("spiral_angle"), QObject::tr("Spiral Angle"), ValueKind::Angle,
+                 QStringLiteral("35") + QChar(0x00B0))
+          .withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("The angle of the curved teeth to the lines from the apex, below 60 degrees"))
+          .withVisible(spiralKind),
       checkInput(QStringLiteral("left_handed"), QObject::tr("Left-Handed"), false)
-          .withVisible([](const CommandState& s) { return helixShown(s) || wormKind(s); }),
+          .withTooltip(QObject::tr("The hand of the helix, the worm's threads or the spiral; right-handed when off"))
+          .withVisible([](const CommandState& s) { return helixShown(s) || wormKind(s) || spiralKind(s); }),
       valueInput(QStringLiteral("gap"), QObject::tr("Gap"), ValueKind::Length, QStringLiteral("0 mm")).withStepMinimum(0.0)
+          .withTooltip(QObject::tr("A gap between the two halves, cut a quarter module below the roots; 0: none"))
           .withVisible([](const CommandState& s) { return kindOf(s) == QStringLiteral("herringbone"); }),
       // A ring gear's rim, a crown gear's below its teeth, a hypocycloid
       // disc's pin ring's outside its pins (mitcad#2607).
       valueInput(QStringLiteral("rim"), QObject::tr("Rim Thickness"), ValueKind::Length, QStringLiteral("5 mm")).withStepMinimum(0.0, true)
+          .withTooltip(
+              QObject::tr("A ring's rim outside its roots, a crown gear's disc below its teeth, a pin ring's wall"))
           .withVisible([](const CommandState& s) {
             return modelKind(s) == QStringLiteral("ring") || crownKind(s) || discPair(s);
           }),
       // A lantern gear's discs (mitcad#2607): Auto, a pin's diameter.
       valueInput(QStringLiteral("disc_thickness"), QObject::tr("Disc Thickness"), ValueKind::Length, QString())
           .withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("The thickness of each of the two discs; empty: a pin's diameter"))
           .withVisible(lanternKind),
       valueInput(QStringLiteral("height"), QObject::tr("Height"), ValueKind::Length, QStringLiteral("20 mm"))
+          .withTooltip(QObject::tr("The rack's height from its back to its tooth tips"))
           .withVisible([](const CommandState& s) { return modelKind(s) == QStringLiteral("rack"); }),
       valueInput(QStringLiteral("length"), QObject::tr("Length"), ValueKind::Length, QString())
+          .withTooltip(QObject::tr("The rack's length, at least its teeth's; empty: the teeth times the pitch"))
           .withVisible([](const CommandState& s) { return modelKind(s) == QStringLiteral("rack"); }),
       valueInput(QStringLiteral("shaft_angle"), QObject::tr("Shaft Angle"), ValueKind::Angle, QStringLiteral("90") + QChar(0x00B0))
-          .withVisible([](const CommandState& s) { return kindOf(s) == QStringLiteral("bevel"); }),
+          .withTooltip(QObject::tr("The angle between the axes of the bevel gear and its mate"))
+          .withVisible(bevelKind),
       valueInput(QStringLiteral("mate_teeth"), QObject::tr("Mate Teeth"), ValueKind::Unitless, QStringLiteral("20"))
-          .withVisible([](const CommandState& s) { return kindOf(s) == QStringLiteral("bevel") || wormPair(s) || crownKind(s); }),
+          .withTooltip(QObject::tr("The teeth of the mate: a bevel gear's mate, a worm's wheel, a crown gear's pinion"))
+          .withVisible([](const CommandState& s) { return bevelKind(s) || wormPair(s) || crownKind(s); }),
       checkInput(QStringLiteral("pair"), QObject::tr("Make the Pair"), true)
-          .withVisible([](const CommandState& s) { return isOneOf(s, {"bevel", "worm", "crown", "hypocycloid_disc"}); }),
+          .withTooltip(QObject::tr("Also makes the mate, placed to mesh: the bevel gear, wheel, pinion or pin ring"))
+          .withVisible([](const CommandState& s) {
+            return isOneOf(s, {"bevel", "spiral_bevel", "worm", "crown", "hypocycloid_disc"});
+          }),
       // A worm's wheel's face width (mitcad#2607): Auto, the model's.
       valueInput(QStringLiteral("mate_face_width"), QObject::tr("Wheel Width"), ValueKind::Length, QString())
           .withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("The face width of the worm's wheel; empty: half the worm's outside diameter"))
           .withVisible(wormPair),
       // A crown gear's pinion's face width (mitcad#2607): Auto, the model's.
       valueInput(QStringLiteral("pinion_width"), QObject::tr("Pinion Width"), ValueKind::Length, QString())
           .withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("The face width of the pinion; empty: the crown gear's face width plus two modules"))
           .withVisible(crownPair),
       // A lantern gear's play is its driver's backlash (mitcad#2607).
       valueInput(QStringLiteral("backlash"), QObject::tr("Backlash"), ValueKind::Length, QStringLiteral("0 mm"))
           .withPrintedFit(QStringLiteral("gear"))
+          .withTooltip(
+              QObject::tr("Each tooth is thinner by half of it, so gears with the same value mesh with that play"))
           .withHeading(QObject::tr("Profile"))
           .withVisible([](const CommandState& s) { return !lanternKind(s); }),
       valueInput(QStringLiteral("profile_shift"), QObject::tr("Profile Shift"), ValueKind::Unitless, QStringLiteral("0"))
+          .withTooltip(QObject::tr("Moves the teeth away from the axis, in modules: -1 to 0.8"))
           .withVisible([](const CommandState& s) {
             return !cycloidal(s) && !wormKind(s) && !crownKind(s) && !lanternForm(s) && !discKind(s);
           }),
@@ -436,37 +506,52 @@ CommandDef gearCommand(const CommandContext& context, DocumentHost& host) {
       // and twice the eccentricity across.
       valueInput(QStringLiteral("output_holes"), QObject::tr("Output Holes"), ValueKind::Unitless, QStringLiteral("0"))
           .withStepMinimum(0.0)
+          .withTooltip(QObject::tr("The number of holes for the output pins, at least 2; 0: no holes"))
           .withVisible(discKind),
       valueInput(QStringLiteral("output_circle"), QObject::tr("Hole Circle"), ValueKind::Length, QString())
           .withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("The diameter of the circle through the holes' centers; empty: worked out"))
           .withVisible(discHoles),
       valueInput(QStringLiteral("output_pin_diameter"), QObject::tr("Output Pin Diameter"), ValueKind::Length, QString())
           .withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("The output pins' diameter; each hole is a pin and twice the eccentricity across"))
           .withVisible(discHoles),
       // Cycloidal teeth's rolling circles (mitcad#2607): Auto, 7.5 modules.
       valueInput(QStringLiteral("addendum_rolling_diameter"), QObject::tr("Addendum Rolling Circle"), ValueKind::Length,
                  QString())
           .withStepMinimum(0.0, true)
+          .withTooltip(
+              QObject::tr("The diameter of the circle that draws the flanks toward the tips; empty: 7.5 modules"))
           .withVisible(cycloidal),
       valueInput(QStringLiteral("dedendum_rolling_diameter"), QObject::tr("Dedendum Rolling Circle"), ValueKind::Length,
                  QString())
           .withStepMinimum(0.0, true)
+          .withTooltip(
+              QObject::tr("The diameter of the circle that draws the flanks toward the roots; empty: 7.5 modules"))
           .withVisible(cycloidal),
       choiceInput(QStringLiteral("bore"), QObject::tr("Bore"), kBores, QStringLiteral("none"))
+          .withTooltip(QObject::tr("None; Plain: a round hole, on a shaft the shaft's; Thread: a thread's tap drill"))
           .withHeading(QObject::tr("Bore and hub"))
           .withVisible(takesBore),
       valueInput(QStringLiteral("bore_diameter"), QObject::tr("Bore Diameter"), ValueKind::Length, QStringLiteral("8 mm")).withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("The diameter of the plain bore through the gear and its hub"))
           .withVisible(ownPlainBore),
       textInput(QStringLiteral("thread"), QObject::tr("Thread Size"), QStringLiteral("M8x1.25"))
+          .withTooltip(QObject::tr("The bore's thread, such as M8x1.25: the bore is its tap drill"))
           .withVisible([](const CommandState& s) { return takesBore(s) && s.choice(QStringLiteral("bore")) == QStringLiteral("thread"); }),
       checkInput(QStringLiteral("keyway"), QObject::tr("Keyway"), false)
+          .withTooltip(QObject::tr("A DIN 6885 keyway in the bore, sized for its diameter"))
           .withVisible([](const CommandState& s) {
             return (takesBore(s) && s.choice(QStringLiteral("bore")) == QStringLiteral("plain")) || shaftBore(s);
           }),
-      checkInput(QStringLiteral("hub"), QObject::tr("Hub"), false).withVisible(takesBore),
+      checkInput(QStringLiteral("hub"), QObject::tr("Hub"), false)
+          .withTooltip(QObject::tr("A hub on the gear's end face; on a bevel or crown gear, on its back"))
+          .withVisible(takesBore),
       valueInput(QStringLiteral("hub_diameter"), QObject::tr("Hub Diameter"), ValueKind::Length, QString()).withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("The hub's outside diameter; empty: the bore with a 2 mm wall all round"))
           .withVisible([](const CommandState& s) { return takesBore(s) && s.checked(QStringLiteral("hub")); }),
       valueInput(QStringLiteral("hub_length"), QObject::tr("Hub Length"), ValueKind::Length, QStringLiteral("8 mm")).withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("How far the hub stands out from the gear"))
           .withVisible([](const CommandState& s) { return takesBore(s) && s.checked(QStringLiteral("hub")); }),
   };
   def.inputs += operationInputs();
@@ -474,6 +559,8 @@ CommandDef gearCommand(const CommandContext& context, DocumentHost& host) {
   def.init = [shared, place](CommandState& state, const CommandContext& model) {
     shared->editing.clear();
     state.setObject(QStringLiteral("toward_kept"), QJsonObject());
+    // A new bevel gear's teeth are on the spherical involute (mitcad#2607).
+    state.setObject(QStringLiteral("bevel_form"), QJsonObject());
     // A face selected before the command meshes with its gear; another
     // feature's face is no gear to mesh with.
     Selection& mesh = state.items(QStringLiteral("mesh_with"));
@@ -512,6 +599,13 @@ CommandDef gearCommand(const CommandContext& context, DocumentHost& host) {
         gear.insert(QStringLiteral("mate_teeth"), state.expression(QStringLiteral("mate_teeth")));
         if (std::isfinite(state.value(QStringLiteral("mate_face_width")))) {
           gear.insert(QStringLiteral("mate_face_width"), state.expression(QStringLiteral("mate_face_width")));
+        }
+      }
+      // A throated wheel, made for its worm's starts (mitcad#2607).
+      if ((wormPair(state) || kind == QStringLiteral("worm_wheel")) && state.checked(QStringLiteral("throated"))) {
+        gear.insert(QStringLiteral("throated"), true);
+        if (kind == QStringLiteral("worm_wheel")) {
+          gear.insert(QStringLiteral("mate_teeth"), state.expression(QStringLiteral("starts")));
         }
       }
     }
@@ -687,6 +781,17 @@ CommandDef gearCommand(const CommandContext& context, DocumentHost& host) {
       if (state.checked(QStringLiteral("pair"))) {
         gear.insert(QStringLiteral("pair"), true);
       }
+      // A spiral bevel gear's spiral and hand, its teeth on the spherical
+      // involute; a straight one's teeth on it too unless it was saved with
+      // the involute form on its back cone (mitcad#2607).
+      if (spiralKind(state)) {
+        gear.insert(QStringLiteral("spiral_angle"), state.expression(QStringLiteral("spiral_angle")));
+        if (state.checked(QStringLiteral("left_handed"))) {
+          gear.insert(QStringLiteral("left_handed"), true);
+        }
+      } else if (!state.object(QStringLiteral("bevel_form")).value(QStringLiteral("back_cone")).toBool()) {
+        gear.insert(QStringLiteral("tooth_form"), QStringLiteral("spherical_involute"));
+      }
     }
     if (std::isfinite(state.value(QStringLiteral("backlash"))) && !lanternKind(state)) {
       gear.insert(QStringLiteral("backlash"), state.expression(QStringLiteral("backlash")));
@@ -796,6 +901,8 @@ CommandDef gearCommand(const CommandContext& context, DocumentHost& host) {
     // A hypocycloid disc's pins' circle (mitcad#2607).
     add("pin_circle_diameter", QObject::tr("pin circle %1"));
     add("outside_diameter", QObject::tr("outside %1"));
+    // A throated worm wheel's throat in its middle plane (mitcad#2607).
+    add("throat_diameter", QObject::tr("throat %1"));
     add("inside_diameter", QObject::tr("inside %1"));
     add("root_diameter", QObject::tr("root %1"));
     add("pitch_line_length", QObject::tr("pitch line %1"));
@@ -843,7 +950,20 @@ CommandDef gearCommand(const CommandContext& context, DocumentHost& host) {
     const bool cycloid = feature.value(QStringLiteral("tooth_form")).toString() == QStringLiteral("cycloid");
     // A lantern gear's driver: the Type list's Lantern Driver (mitcad#2607).
     const bool driver = feature.value(QStringLiteral("tooth_form")).toString() == QStringLiteral("lantern");
+    // A spiral bevel gear: the Type list's Spiral Bevel; a bevel gear saved
+    // without a tooth form keeps the involute form on its back cone
+    // (mitcad#2607).
+    const QJsonValue spiral = feature.value(QStringLiteral("spiral_angle"));
+    const bool spiralBevel = kind == QStringLiteral("bevel") && !spiral.isUndefined() && !spiral.isNull();
+    state.setObject(QStringLiteral("bevel_form"),
+                    kind == QStringLiteral("bevel") && !spiralBevel && !feature.contains(QStringLiteral("tooth_form"))
+                        ? QJsonObject{{QStringLiteral("back_cone"), true}}
+                        : QJsonObject());
+    if (spiralBevel) {
+      loadValue(state, QStringLiteral("spiral_angle"), spiral, feature, context);
+    }
     state.setChoice(QStringLiteral("kind"), driver                           ? QStringLiteral("lantern_driver")
+                                            : spiralBevel                    ? QStringLiteral("spiral_bevel")
                                             : !cycloid                       ? kind
                                             : kind == QStringLiteral("ring") ? QStringLiteral("cycloid_ring")
                                             : kind == QStringLiteral("rack") ? QStringLiteral("cycloid_rack")
@@ -893,6 +1013,11 @@ CommandDef gearCommand(const CommandContext& context, DocumentHost& host) {
       loadValue(state, QStringLiteral("lead_angle"), feature.value(QStringLiteral("lead_angle")), feature, context);
       loadValue(state, QStringLiteral("mate_face_width"), feature.value(QStringLiteral("mate_face_width")), feature,
                 context);
+      // A throated wheel and its worm's starts (mitcad#2607).
+      state.setChecked(QStringLiteral("throated"), feature.value(QStringLiteral("throated")).toBool());
+      if (kind == QStringLiteral("worm_wheel") && feature.value(QStringLiteral("throated")).toBool()) {
+        loadCount(state, QStringLiteral("starts"), feature.value(QStringLiteral("mate_teeth")), feature, context);
+      }
     }
     // A crown gear's pair's pinion's width (mitcad#2607); a crown gear or
     // its pinion beside its mate.
@@ -1009,6 +1134,11 @@ CommandDef gearCommand(const CommandContext& context, DocumentHost& host) {
     // Lantern teeth: the Type list has a spur gear's (mitcad#2607).
     if (feature.value(QStringLiteral("tooth_form")).toString() == QStringLiteral("lantern") &&
         kind != QStringLiteral("spur")) {
+      return false;
+    }
+    // Spherical involute teeth: a bevel gear's (mitcad#2607).
+    if (feature.value(QStringLiteral("tooth_form")).toString() == QStringLiteral("spherical_involute") &&
+        kind != QStringLiteral("bevel")) {
       return false;
     }
     const QJsonObject mesh = feature.value(QStringLiteral("mesh_with")).toObject();

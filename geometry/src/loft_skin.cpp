@@ -384,8 +384,12 @@ std::string not_followed(const std::vector<Rail>& rails, std::size_t r, double a
                       {point_place(point)});
 }
 
+// The sections are named as the panel lists them: a solid's Profiles, a
+// surface's Sections (`noun`, mitcad#3822: "rail 2 misses the first
+// section by 0.5 mm" names the Surface Loft's Rail 2 row and its first
+// section).
 std::vector<Rail> meet_rails(const std::vector<Path>& paths, const std::vector<SkinSection>& sections,
-                             double tolerance) {
+                             double tolerance, const std::string& noun = "profile") {
   std::vector<Rail> rails;
   for (std::size_t r = 0; r < paths.size(); ++r) {
     const std::string which = "rail " + std::to_string(r + 1);
@@ -393,7 +397,7 @@ std::vector<Rail> meet_rails(const std::vector<Path>& paths, const std::vector<S
     for (std::size_t i = 0; i < sections.size(); ++i) {
       BRepExtrema_DistShapeShape distance(rail.spine.wire(), sections[i].shape);
       if (!distance.IsDone() || distance.NbSolution() == 0) {
-        throw std::invalid_argument(placed_error(which + " does not reach " + profile_words(i, sections.size()),
+        throw std::invalid_argument(placed_error(which + " does not reach " + place_words(i, sections.size(), noun),
                                                  which + " does not reach section " + std::to_string(i + 1)));
       }
       if (distance.Value() > tolerance) {
@@ -402,7 +406,7 @@ std::vector<Rail> meet_rails(const std::vector<Path>& paths, const std::vector<S
         const gp_Pnt on_rail = distance.PointOnShape1(1);
         const gp_Pnt on_section = distance.PointOnShape2(1);
         throw std::invalid_argument(placed_error(
-            which + " misses " + profile_words(i, sections.size()) + " by " + distance_words(distance.Value()) +
+            which + " misses " + place_words(i, sections.size(), noun) + " by " + distance_words(distance.Value()) +
                 " mm",
             which + " misses section " + std::to_string(i + 1) + " by " + distance_words(distance.Value()) +
                 " mm (the most allowed is " + distance_words(tolerance) + " mm): nearest points " +
@@ -966,6 +970,64 @@ private:
   std::vector<Piece> m_pieces;
 };
 
+// Tangent to Face at a chain of curves (mitcad#4438): for each of the
+// section's curves the face to continue across the boundary edges of it
+// that the curve runs along, as a face section's neighbour across its edge
+// (so `across` points out of the face). Every one of nine points along each
+// curve must lie on such an edge within kOnEdge (the import's geometric
+// tolerance, mitcad#224); else the section is refused in words. Seams and
+// degenerate edges are no boundary.
+std::vector<std::shared_ptr<const Neighbour>> boundary_neighbours(const TopoDS_Face& face,
+                                                                  const std::vector<Curve>& curves,
+                                                                  const char* which) {
+  constexpr double kOnEdge = 0.01;
+  constexpr int kSamples = 9;
+  std::vector<TopoDS_Edge> edges;
+  for (TopExp_Explorer e(face, TopAbs_EDGE); e.More(); e.Next()) {
+    const TopoDS_Edge& edge = TopoDS::Edge(e.Current());
+    if (BRep_Tool::Degenerated(edge) || BRep_Tool::IsClosed(edge, face)) {
+      continue;
+    }
+    edges.push_back(edge);
+  }
+  const std::string off = std::string("the ") + which +
+                          " section does not run along the edges of the face it is to continue tangentially: pick "
+                          "a face beside the section's edges";
+  std::vector<std::shared_ptr<const Neighbour>> neighbours;
+  for (const Curve& curve : curves) {
+    std::vector<bool> on(edges.size(), false);
+    for (int k = 0; k < kSamples; ++k) {
+      const double u =
+          curve->FirstParameter() + (curve->LastParameter() - curve->FirstParameter()) * (k + 0.5) / kSamples;
+      const TopoDS_Vertex point = BRepBuilderAPI_MakeVertex(curve->Value(u)).Vertex();
+      bool found = false;
+      for (std::size_t e = 0; e < edges.size(); ++e) {
+        BRepExtrema_DistShapeShape distance(point, edges[e]);
+        if (distance.IsDone() && distance.NbSolution() > 0 && distance.Value() <= kOnEdge) {
+          on[e] = true;
+          found = true;
+        }
+      }
+      if (!found) {
+        throw std::invalid_argument(off);
+      }
+    }
+    std::shared_ptr<Neighbour> neighbour;
+    for (std::size_t e = 0; e < edges.size(); ++e) {
+      if (!on[e]) {
+        continue;
+      }
+      if (neighbour) {
+        neighbour->add(face, edges[e]);
+      } else {
+        neighbour = std::make_shared<Neighbour>(face, edges[e]);
+      }
+    }
+    neighbours.push_back(neighbour);
+  }
+  return neighbours;
+}
+
 // The vector two edges meeting at a vertex both leave it with: the line
 // where the planes of the edges' takeoffs (each with its edge's tangent)
 // meet, its component along `axis` the mean of theirs; in one plane the
@@ -1476,9 +1538,15 @@ EndRows end_rows(const LoftEnd& condition, const SkinSection& section, const std
   // section's own; without either, to the section's plane as Direction at
   // angle 0.
   const TopoDS_Face reference = condition.kind != LoftEnd::Kind::Perpendicular ? TopoDS_Face()
-                                : !section.perpendicular.IsNull()               ? section.perpendicular
+                                : !section.end_face.IsNull()                    ? section.end_face
                                                                                 : section.face;
   const bool on_plane = condition.kind == LoftEnd::Kind::Perpendicular && reference.IsNull();
+  // Tangent to Face at a chain of curves (mitcad#4438): a section that is
+  // no face of a body but is given the end's face, continued across its
+  // edges. Without that face (a sketch region) Tangent is refused below as
+  // before: it needs a face of a body as the section.
+  const bool tangent_to_face = condition.kind == LoftEnd::Kind::Tangent && section.face.IsNull() &&
+                               !section.point && !section.end_face.IsNull();
   // A Perpendicular takeoff's length along face j's curve: `constant`, or
   // with rails (mitcad#2377) the speeds at the curve's point.
   const auto length_along = [&speeds](std::size_t j, const Curve& curve,
@@ -1556,6 +1624,22 @@ EndRows end_rows(const LoftEnd& condition, const SkinSection& section, const std
         const gp_Vec outward = tangent(curve, u).Crossed(n) * out;
         return (n * c + outward * s) * reach(u);
       });
+    }
+  } else if (tangent_to_face) {
+    // (mitcad#4438) In the face's tangent plane at right angles to its
+    // edge, out of the face, as a face section's takeoff continues the face
+    // next to it; as long as the sections' corresponding vertices are
+    // apart. Held to these takeoffs all along the section below.
+    const std::vector<std::shared_ptr<const Neighbour>> beside = boundary_neighbours(section.end_face, curves, which);
+    axis = gp_Vec(here.centre, next.centre);
+    if (axis.Magnitude() > 0.0) {
+      axis.Normalize();
+    }
+    weight *= vertex_reach(strips, index, adjacent) / length;
+    for (std::size_t j = 0; j < curves.size(); ++j) {
+      const Curve curve = curves[j];
+      const std::shared_ptr<const Neighbour> neighbour = beside[j];
+      takeoff.push_back([=](double u) { return neighbour->at(curve->Value(u)).across * weight; });
     }
   } else {
     if (section.face.IsNull() || !section.body) {
@@ -1635,8 +1719,9 @@ EndRows end_rows(const LoftEnd& condition, const SkinSection& section, const std
   }
   // A face's normals are no image of the section's curve, nor are fields by
   // quarters: skin_surfaces holds the fitted rows to them (mitcad#2345,
-  // mitcad#2794).
-  if ((condition.kind == LoftEnd::Kind::Perpendicular && !reference.IsNull()) || rows.circle) {
+  // mitcad#2794). So the directions across a face's edges at a chain
+  // (mitcad#4438).
+  if ((condition.kind == LoftEnd::Kind::Perpendicular && !reference.IsNull()) || rows.circle || tangent_to_face) {
     for (const Field& field : first) {
       rows.wanted.push_back([field, into](double u) { return field(u) * into; });
     }
@@ -2893,7 +2978,8 @@ std::vector<Surface> skin_surfaces(const std::vector<Matched>& matched, const st
 
 ShapePtr skinned_loft(const std::vector<SkinSection>& sections, const LoftEnd& start, const LoftEnd& end,
                       const std::vector<Path>& rail_paths, const NamedWire& named, const NameList& first,
-                      const NameList& last, bool closed, bool solid, bool seams_only, bool matched_already) {
+                      const NameList& last, bool closed, bool solid, bool seams_only, bool matched_already,
+                      bool reverse_pairing) {
   const std::size_t count = sections.size();
   if (seams_only &&
       (count != 2 || closed || !rail_paths.empty() || sections.front().point || sections.back().point ||
@@ -2911,16 +2997,19 @@ ShapePtr skinned_loft(const std::vector<SkinSection>& sections, const LoftEnd& s
   // Open chains of curves (mitcad#2345), a surface's sections all open: no
   // corners at their ends, never turned round, matched as open wires;
   // rails share a closed section's length between them. A solid's
-  // sections are closed, as before, whatever their wires say.
+  // sections are closed, as before, whatever their wires say. Rails along
+  // open sections (mitcad#3822, GitHub #1321: two lugs' facing edges with
+  // a blend curve from end to end on either side) run through vertices of
+  // the chains, their ends too: each section is turned so that every rail
+  // meets it at the same vertex as the first section, and the surface is
+  // stretched between the neighbouring rails as a closed one's (beyond the
+  // outermost rails by the two nearest ones' stretch carried on).
   const auto is_open = [](const SkinSection& section) {
     return section.point ||
            (section.shape.ShapeType() == TopAbs_WIRE && !BRep_Tool::IsClosed(section.shape));
   };
   const bool open = !solid && std::all_of(sections.begin(), sections.end(), is_open) &&
                     std::any_of(sections.begin(), sections.end(), [](const SkinSection& s) { return !s.point; });
-  if (open && !rail_paths.empty()) {
-    throw std::invalid_argument("unsupported: loft rails with open sections");
-  }
   if (open && closed) {
     throw std::invalid_argument("a closed loft through open sections is not supported");
   }
@@ -2932,7 +3021,7 @@ ShapePtr skinned_loft(const std::vector<SkinSection>& sections, const LoftEnd& s
   const double tolerance = std::max(1.0e-4, 1.0e-6 * size);
 
   // Rails, and the sections split where the rails meet them.
-  std::vector<Rail> rails = meet_rails(rail_paths, sections, tolerance);
+  std::vector<Rail> rails = meet_rails(rail_paths, sections, tolerance, solid ? "profile" : "section");
   std::vector<std::vector<std::pair<TopoDS_Edge, TopoDS_Edge>>> origins(count);
   NCollection_Sequence<TopoDS_Shape> wires;
   for (std::size_t i = 0; i < count; ++i) {
@@ -3022,16 +3111,91 @@ ShapePtr skinned_loft(const std::vector<SkinSection>& sections, const LoftEnd& s
 
     align_to_previous(matched);
 
+    // The vertex of a section at a rail's hit: where one of its curves
+    // starts, or on an open section the end of its last curve
+    // (edge_count, mitcad#3822); -1 when none is there.
+    const auto vertex_of = [&](const Matched& m, const gp_Pnt& hit) {
+      int vertex = -1;
+      for (std::size_t j = 0; j < edge_count; ++j) {
+        const Curve& curve = m.curves[j];
+        if (curve->Value(curve->FirstParameter()).Distance(hit) <= 2 * tolerance) {
+          vertex = static_cast<int>(j);
+        }
+      }
+      if (vertex < 0 && open && !m.curves.empty()) {
+        const Curve& curve = m.curves.back();
+        if (curve->Value(curve->LastParameter()).Distance(hit) <= 2 * tolerance) {
+          vertex = static_cast<int>(edge_count);
+        }
+      }
+      return vertex;
+    };
+    // Open sections (mitcad#3822) are turned by OCCT's matching to start
+    // at the nearer ends, which may cross the rails (the lugs of GitHub
+    // #1321: the two ways round differed by 0.03 mm in all, and the nearer
+    // one twisted the surface across its rails): a section whose rails
+    // meet it at the first section's vertices only when it runs the other
+    // way is turned round.
+    // A section run the other way: its edges and curves in reverse order,
+    // each reversed (copies; the section's own are left as they are).
+    const auto turned_round = [](const Matched& m) {
+      Matched turned = m;
+      std::reverse(turned.edges.begin(), turned.edges.end());
+      for (TopoDS_Edge& edge : turned.edges) {
+        edge = TopoDS::Edge(edge.Reversed());
+      }
+      std::reverse(turned.origins.begin(), turned.origins.end());
+      std::reverse(turned.curves.begin(), turned.curves.end());
+      for (Curve& curve : turned.curves) {
+        curve = Handle(Geom_BSplineCurve)::DownCast(curve->Copy());
+        curve->Reverse();
+      }
+      return turned;
+    };
+    if (open && !rails.empty()) {
+      const auto agrees = [&](const Matched& m, std::size_t i) {
+        for (const Rail& rail : rails) {
+          const int here = vertex_of(m, rail.hits[i]);
+          if (here < 0 || here != vertex_of(matched.front(), rail.hits.front())) {
+            return false;
+          }
+        }
+        return true;
+      };
+      for (std::size_t i = 1; i < count; ++i) {
+        if (agrees(matched[i], i)) {
+          continue;
+        }
+        Matched turned = turned_round(matched[i]);
+        if (agrees(turned, i)) {
+          matched[i] = std::move(turned);
+        }
+      }
+    }
+    // Reverse Edge Pairing (mitcad#4438, GitHub mitcad/Mitcad#1517): open
+    // sections without rails, matched as OCCT matches open wires (for
+    // straight ones the pairing whose ends are nearer in all, which two
+    // lugs' facing edges a quarter turn apart can get the wrong way round
+    // by a few hundredths of a millimetre), have every section after the
+    // first that is not a point turned round: the first two meet at their
+    // other ends, the later ones keep their pairing with the one before.
+    if (reverse_pairing && open && rails.empty()) {
+      bool before = false;
+      for (Matched& m : matched) {
+        if (m.point) {
+          continue;
+        }
+        if (before) {
+          m = turned_round(m);
+        }
+        before = true;
+      }
+    }
+
     // The rails run through corresponding vertices.
     for (std::size_t r = 0; r < rails.size(); ++r) {
       for (std::size_t i = 0; i < count; ++i) {
-        int vertex = -1;
-        for (std::size_t j = 0; j < edge_count; ++j) {
-          const Curve& curve = matched[i].curves[j];
-          if (curve->Value(curve->FirstParameter()).Distance(rails[r].hits[i]) <= 2 * tolerance) {
-            vertex = static_cast<int>(j);
-          }
-        }
+        const int vertex = vertex_of(matched[i], rails[r].hits[i]);
         if (vertex < 0 || (i > 0 && vertex != rails[r].vertex)) {
           return false;
         }
@@ -3047,6 +3211,12 @@ ShapePtr skinned_loft(const std::vector<SkinSection>& sections, const LoftEnd& s
     return true;
   };
   if (!compatible_matching()) {
+    // Matching along the rails goes round closed sections (mitcad#1944);
+    // open ones are matched edge for edge or not at all (mitcad#3822).
+    if (open) {
+      throw std::runtime_error("the open sections could not be matched along their rails: each rail must meet "
+                               "every section at the same corner or end of it");
+    }
     matched = match_along_rails(sections, wires, origins, rails, tolerance, section_wires);
     edge_count = matched.front().curves.size();
   }
@@ -3125,13 +3295,40 @@ ShapePtr skinned_loft(const std::vector<SkinSection>& sections, const LoftEnd& s
       at.push_back(at.back() + GCPnts_AbscissaPoint::Length(GeomAdaptor_Curve(curve)));
     }
     length = at.back();
-    at.pop_back();
+    // An open section's far end is a vertex of its own (mitcad#3822).
+    if (!open) {
+      at.pop_back();
+    }
   }
   // The rails before and after each face along the section (around its
   // middle; the faces are split at the rails, so the whole face lies
   // between them); one rail: that rail twice.
   std::vector<std::pair<std::size_t, std::size_t>> pairs;
-  if (!rails.empty()) {
+  if (!rails.empty() && open) {
+    // Along an open section (mitcad#3822) nothing goes round: the
+    // neighbouring rails on either side of the face's middle, and beyond
+    // the outermost rails the two nearest ones, whose stretch (an affine
+    // map along the line between their points) carries on there.
+    std::vector<std::size_t> order(rails.size());
+    for (std::size_t r = 0; r < rails.size(); ++r) {
+      order[r] = r;
+    }
+    const auto place = [&](std::size_t r) { return at[static_cast<std::size_t>(rails[r].vertex)]; };
+    std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return place(a) < place(b); });
+    for (std::size_t j = 0; j < edge_count; ++j) {
+      const double middle = (at[j] + at[j + 1]) / 2;
+      if (order.size() == 1) {
+        pairs.emplace_back(order.front(), order.front());
+        continue;
+      }
+      std::size_t before = 0; // the rails before the middle
+      while (before < order.size() && place(order[before]) <= middle) {
+        ++before;
+      }
+      const std::size_t lower = std::min(std::max<std::size_t>(before, 1), order.size() - 1) - 1;
+      pairs.emplace_back(order[lower], order[lower + 1]);
+    }
+  } else if (!rails.empty()) {
     const auto ahead = [&](double from, double to) { return std::fmod(to - from + 2 * length, length); };
     for (std::size_t j = 0; j < edge_count; ++j) {
       const double xa = at[j];
@@ -3174,12 +3371,19 @@ ShapePtr skinned_loft(const std::vector<SkinSection>& sections, const LoftEnd& s
     for (const Monotone& along : lengths) {
       speed.push_back(std::abs(at_start ? along.start_slope() : along.end_slope()));
     }
-    // The rails' points on the section.
+    // The rails' points on the section (at an open section's far end, its
+    // last curve's end, mitcad#3822).
     const Matched& section = at_start ? matched.front() : matched.back();
     std::vector<gp_Pnt> points;
     for (const Rail& rail : rails) {
-      const Curve& curve = section.curves[static_cast<std::size_t>(rail.vertex)];
-      points.push_back(curve->Value(curve->FirstParameter()));
+      const std::size_t vertex = static_cast<std::size_t>(rail.vertex);
+      if (vertex < section.curves.size()) {
+        const Curve& curve = section.curves[vertex];
+        points.push_back(curve->Value(curve->FirstParameter()));
+      } else {
+        const Curve& curve = section.curves.back();
+        points.push_back(curve->Value(curve->LastParameter()));
+      }
     }
     return [pairs, speed, points](std::size_t j, const gp_Pnt& p) {
       const auto [a, b] = pairs.at(j);
@@ -3200,6 +3404,19 @@ ShapePtr skinned_loft(const std::vector<SkinSection>& sections, const LoftEnd& s
       const Monotone& along = lengths[r];
       return gp_Vec(rails[r].spine.tangent(along(x))) * (at_start ? along.start_slope() : along.end_slope());
     };
+    // Rail r's vertex line at x: the start of the face from its vertex,
+    // or at an open section's far end (mitcad#3822) the end of the last
+    // face.
+    const auto vertex_d1 = [&](std::size_t r, double x, gp_Pnt& p, gp_Vec& su, gp_Vec& sv) {
+      const std::size_t vertex = static_cast<std::size_t>(rails[r].vertex);
+      if (vertex < edge_count) {
+        const Surface& surface = surfaces[vertex];
+        surface->D1(surface->UKnot(1), x, p, su, sv);
+      } else {
+        const Surface& surface = surfaces[edge_count - 1];
+        surface->D1(surface->UKnot(surface->NbUKnots()), x, p, su, sv);
+      }
+    };
     // A Perpendicular end's rails must leave the section at right angles
     // to the face, along the loft's takeoff at their points (mitcad#2377);
     // otherwise the loft could not leave the face at right angles there.
@@ -3209,11 +3426,10 @@ ShapePtr skinned_loft(const std::vector<SkinSection>& sections, const LoftEnd& s
       }
       const double x = at_start ? v.front() : v.back();
       for (std::size_t r = 0; r < rails.size(); ++r) {
-        const Surface& surface = surfaces[static_cast<std::size_t>(rails[r].vertex)];
         gp_Pnt p;
         gp_Vec su;
         gp_Vec sv;
-        surface->D1(surface->UKnot(1), x, p, su, sv);
+        vertex_d1(r, x, p, su, sv);
         const gp_Vec rail = velocity(r, at_start);
         if (sv.Magnitude() <= 1.0e-12 || rail.Magnitude() <= 1.0e-12) {
           continue;
@@ -3232,8 +3448,13 @@ ShapePtr skinned_loft(const std::vector<SkinSection>& sections, const LoftEnd& s
     }
     // Rail r's vertex line at x, and its bend there.
     const auto vertex_point = [&](std::size_t r, double x) {
-      const Surface& surface = surfaces[static_cast<std::size_t>(rails[r].vertex)];
-      return surface->Value(surface->UKnot(1), x);
+      const std::size_t vertex = static_cast<std::size_t>(rails[r].vertex);
+      if (vertex < edge_count) {
+        const Surface& surface = surfaces[vertex];
+        return surface->Value(surface->UKnot(1), x);
+      }
+      const Surface& surface = surfaces[edge_count - 1];
+      return surface->Value(surface->UKnot(surface->NbUKnots()), x);
     };
     // A Tangent end along rails (mitcad#2884): each rail eased into the
     // takeoff near that section, as the `.f3d` files' lofts store it. Over
@@ -3263,11 +3484,10 @@ ShapePtr skinned_loft(const std::vector<SkinSection>& sections, const LoftEnd& s
       ease.at = at_start ? v.front() : v.back();
       ease.span = at_start ? v[1] - v[0] : v[v.size() - 1] - v[v.size() - 2];
       for (std::size_t r = 0; r < rails.size(); ++r) {
-        const Surface& surface = surfaces[static_cast<std::size_t>(rails[r].vertex)];
         gp_Pnt p;
         gp_Vec su;
         gp_Vec sv;
-        surface->D1(surface->UKnot(1), ease.at, p, su, sv);
+        vertex_d1(r, ease.at, p, su, sv);
         const gp_Vec rail = velocity(r, at_start);
         if (sv.Magnitude() <= 1.0e-12 || rail.Magnitude() <= 1.0e-12) {
           ease.delta.emplace_back(0, 0, 0);
@@ -3345,8 +3565,11 @@ ShapePtr skinned_loft(const std::vector<SkinSection>& sections, const LoftEnd& s
     };
     const auto stretch_targets = [&] {
       rail_targets();
-      std::vector<std::size_t> vertex(edge_count);
-      for (std::size_t j = 0; j < edge_count; ++j) {
+      // An open section's far end is a vertex line of its own, the last
+      // face's last row (mitcad#3822); a closed one's is the first.
+      const std::size_t lines = open ? edge_count + 1 : edge_count;
+      std::vector<std::size_t> vertex(lines);
+      for (std::size_t j = 0; j < lines; ++j) {
         std::optional<std::size_t> rail;
         for (std::size_t r = 0; r < rails.size(); ++r) {
           if (static_cast<std::size_t>(rails[r].vertex) == j) {
@@ -3355,9 +3578,13 @@ ShapePtr skinned_loft(const std::vector<SkinSection>& sections, const LoftEnd& s
         }
         if (rail) {
           vertex[j] = *rail;
-        } else {
+        } else if (j < edge_count) {
           vertex[j] = targets.size();
           targets.push_back({pairs[j].first, true, j, row_curve(j, 1)});
+        } else {
+          const std::size_t last = edge_count - 1;
+          vertex[j] = targets.size();
+          targets.push_back({pairs[last].first, true, last, row_curve(last, surfaces[last]->NbUPoles())});
         }
       }
       for (std::size_t j = 0; j < edge_count; ++j) {
@@ -3369,7 +3596,7 @@ ShapePtr skinned_loft(const std::vector<SkinSection>& sections, const LoftEnd& s
           face.push_back(targets.size());
           targets.push_back({pairs[j].first, true, j, row_curve(j, k)});
         }
-        face.push_back(vertex[(j + 1) % edge_count]);
+        face.push_back(vertex[open ? j + 1 : (j + 1) % edge_count]);
         rows.push_back(face);
       }
     };
@@ -3467,11 +3694,10 @@ ShapePtr skinned_loft(const std::vector<SkinSection>& sections, const LoftEnd& s
     // nothing there, the stretch's own change along the loft adds nothing).
     const auto rail_held = [&](std::size_t r, bool at_start) {
       const double x = at_start ? v.front() : v.back();
-      const Surface& surface = surfaces[static_cast<std::size_t>(rails[r].vertex)];
       gp_Pnt p;
       gp_Vec su;
       gp_Vec sv;
-      surface->D1(surface->UKnot(1), x, p, su, sv);
+      vertex_d1(r, x, p, su, sv);
       return velocity(r, at_start) + eased_slope(r, at_start) - sv;
     };
     const auto held = [&](std::size_t t, bool at_start) {

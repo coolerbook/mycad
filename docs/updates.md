@@ -24,6 +24,35 @@ the toolbar. The bar does not block your work. It has the buttons
 skip a version, MitCad does not announce that version again
 automatically.
 
+**Release Notes since the installed version (mitcad#4362):** when the
+offered version is more than one release above the installed one,
+*Release Notes* shows the notes of every release above the installed
+version up to and including the offered one, newest first, in a window
+of MitCad titled *Release Notes Since <installed version>*
+(`app/update/ReleaseNotesWindow.cpp`): each release under its version,
+with its date and a link to its release page, and its notes as written
+on the release (Markdown; HTML in them is shown as text, and no image or
+other resource they name is loaded). The window is read-only; a link
+opens in the browser. It shows at most 100 releases, then a link to
+`https://github.com/mitcad/Mitcad/releases` for the older ones. With only
+the next release offered, *Release Notes* opens its release page as
+before. The list is read when the button is clicked, never at a check
+(`UpdateClient::readReleaseNotes`): GitHub's list of releases
+(`releasesUrl`, below) with `per_page=30` and then the next page from
+each reply's `Link` header, under the same rules as the check's requests
+(HTTPS only, the redirects, at most 2 MiB a reply), until the installed
+version's release (or one below it) is listed, more than 100 releases
+are found, or 5 pages are read. A page of 30 keeps a reply, which holds
+every release's assets and notes, within that size. Drafts are left out,
+pre-releases (marked so or with a pre-release version) except on the
+pre-release channel of the last check, and tags that are not versions
+(`core/update/src/notes.rs`, `NotesRange`). If the list cannot be read
+(offline, GitHub's rate limit, a reply that is not GitHub's list), the
+release page opens instead and the log says why ("Update: the release
+notes since <version> could not be read (...)"). The same button on the
+Updates page of Preferences does the same. The tests' fake offer
+(mitcad#1890) makes no request: its page opens.
+
 **One update for the application (mitcad#1890):** the update's state
 (an offer, a check or a download under way with its progress, verified
 and waiting to install, a message) belongs to MitCad, not to a window
@@ -127,14 +156,24 @@ read-only, without a Finder window. The helper checks the identifier,
 the version and the code signature of the new app. Then it copies
 `Mitcad.app` beside the current installation, into a staging folder.
 
-The helper exchanges the installed bundle and the staged bundle in one
-atomic step on the same filesystem. The old bundle stays in the staging
-folder until the helper detaches the disk image and macOS Launch
-Services accepts the relaunch. If a step fails, the helper reverses the
-exchange and starts the old version again. If the rollback itself fails,
-the log gives the path of the old bundle that the helper kept. If the
-filesystem does not support an atomic exchange, the update fails and the
-installed bundle does not move.
+If you reopen MitCad during the installation, it shows that the update is
+in progress and closes that start. Before exchanging the bundles, the
+helper asks desktop MCP bridges from the installed bundle to quit. The
+bridges tell their clients to reconnect after the update. The helper also
+stops the bundle's thumbnail extension, which Quick Look can launch again.
+Other programs in the bundle have up to five minutes to quit on their own.
+The helper logs their names, and if the wait expires, leaves the installed
+bundle in place. The error shown at the next start names the programs that
+were still running.
+
+The helper detaches the disk image before exchanging the bundles in one
+atomic step on the same filesystem. It keeps the old bundle until macOS
+Launch Services accepts the relaunch. If the relaunch fails, the helper
+reverses the exchange and starts the old version again. If the rollback
+fails, the log gives the path of the old bundle that the helper kept. If
+the filesystem does not support an atomic exchange, the installed bundle
+does not move. An interrupted or failed update is reported on the next
+start, where *Try Again* checks for the update again.
 
 **Announce only:** some installations get the notice without *Install*:
 
@@ -252,6 +291,27 @@ MitCad stores the settings under these keys:
 With the setting off, MitCad makes no request at start-up. *Check for
 Updates* still asks when you select it.
 
+The page also has the button *Check for Updates…* (mitcad#3838). It
+makes the same manual check as *Help › Check for Updates…*
+(`UpdateController::checkNow`, with the administrator's switch), on the
+channel the page shows: in the dialog a channel changed and not yet
+accepted is used for that check alone, and nothing is saved by it
+(Cancel keeps the saved settings; only `updates/lastCheck` is written,
+as by any check). In the macOS Settings window the channel is saved as
+it changes anyway. A check or a download under way is shown instead of a
+new check. Preferences stays open, and the page has a notice of its own
+that shows the application's update row as the windows' bars do
+(`UpdateRow::attachNotice`): the progress, up to date, an offer with
+*Install* where the installation can install, a failure. The notice logs
+`Update notice in Preferences (<state>): …`; the button logs
+`Preferences: Check for Updates on the channel <stable|prerelease>`, and
+a check on another channel than the saved one `Update check: on the
+channel <channel>, not the saved one`. A verified update waits while a
+modal dialog is open (Install clicked in the Preferences dialog): the
+row says `MitCad <version> installs once the open dialog is closed.`
+(logged `Update: MitCad <version> installs once the open dialog is
+closed`), and the windows close to install once it has been closed.
+
 An administrator can set update checks to off for every user, for
 example for offline or managed installations. Then MitCad makes no
 request at all. *Check for Updates* makes none either. Preferences
@@ -276,7 +336,9 @@ the manifest. When the newest release has nothing to install for this
 platform, the check also reads GitHub's list (on the stable channel) and
 the manifests of the earlier releases, up to the first with a download
 for this platform and at most 10 (mitcad#3460). An installation adds the
-download. The requests carry the
+download. *Release Notes* of an offer more than one release ahead reads
+GitHub's list of releases, one to five pages, when it is clicked
+(mitcad#4362, [Behaviour](#behaviour)); a check never does. The requests carry the
 User-Agent `MitCad/<version> (<platform>; <channel>)`, for example
 `MitCad/0.2.0 (windows-x64; stable)`. The requests carry nothing that
 identifies you or the machine:
@@ -641,7 +703,13 @@ repository. Its public half is built into MitCad.
 
    Never give the key on the command line.
 4. **Publish** the installers and `update-manifest.json` as the assets
-   of the GitHub release.
+   of the GitHub release. The release's text is its notes, which
+   *Release Notes* shows as written (mitcad#4362): they name the place of
+   each new or changed setting by its menu path, a preference, an option
+   of a preference or a check box of a command panel alike, for example
+   *Tools › Preferences › Sketch › …* or *the Fillet command panel's …
+   check box*, so that a user who reads the notes of several releases at
+   once finds each setting.
 5. **Renew** the latest release's manifest before it expires
    (`mitcad-release renew`, [Manifest expiry](#manifest-expiry)) and
    replace its asset. The tests of the release tool and of the expiry
@@ -711,6 +779,14 @@ MitCad at their own server only in a test build
   covers the wrong key, no release key, older and equal versions and
   pre-releases on the stable channel. It also covers skipped versions,
   invalid manifests, GitHub's list of releases and the release tool.
+  `core/update/src/notes_tests.rs` covers the release notes since the
+  installed version (mitcad#4362): the range up to the offered version,
+  drafts, pre-releases per channel, tags that are not versions, the stop
+  at the installed version across pages, the cap of 100 and of 5 pages,
+  a code fence left open, and the `Link` header's next page;
+  `app/tests/update_release_notes.cpp` (`app.unit`) the window: its
+  title, the order, dates and links, Markdown without HTML, nothing
+  loaded, and which links open.
   `core/update/src/selection_tests.rs` covers the choice among releases
   (mitcad#3460): a macOS download added to N+1 after N+2 (out for other
   platforms only) or before it is offered, and N+2 once it has its own;
@@ -727,8 +803,10 @@ MitCad at their own server only in a test build
   the rejection of a changed download and of a broken code signature,
   and the rollback on a Launch Services refusal. Then it checks the
   offer, the download, the verification and the installation on quit
-  and relaunch, with the real version of the build. Only the version of
-  the initial process is overridden, to simulate an earlier
+  and relaunch, with the real version of the build. It checks that a
+  desktop MCP bridge quits with a reconnect message and that a program the
+  updater leaves running is named in the error at the next start. Only the
+  version of the initial process is overridden, to simulate an earlier
   installation. The path fixture checks the translocation policy. It
   does not claim that the OS translocated the fixture. Real OS
   translocation, and a production signed release manifest offered to an
@@ -744,7 +822,11 @@ MitCad at their own server only in a test build
   release than the newest (mitcad#3460: offered at start-up and by
   *Check for Updates*, then the newest once it has its download) and the
   pre-release channel, also with a higher pre-release that has no Linux
-  download. It checks a per-user
+  download. It checks *Release Notes* (mitcad#4362, step 4b): 0.82.0
+  offered 0.86.0 reads the list on the click and shows the notes of
+  0.86.0 to 0.83.0 in the window, from the bar and from the Updates page
+  of Preferences; an unreadable list opens the release page; 0.85.0
+  offered 0.86.0 opens its page. It checks a per-user
   AppImage (a script stands for one) that refuses a tampered download
   and then updates itself after it saves the changed design. It checks a
   read-only AppImage that only announces.
@@ -852,7 +934,12 @@ the updates offer MitCad 999.0.0 without a request, installable whatever
 the installation, "downloaded" in steps over that time and then neither
 verified nor installed (*MitCad 999.0.0 is downloaded. A test's fake
 update is not installed.*). It answers *Check for Updates* also with
-`MITCAD_NO_UPDATE_CHECK` set, which the tests keep. No environment
+`MITCAD_NO_UPDATE_CHECK` set, which the tests keep. The tests of
+*Check for Updates…* on the Updates page of Preferences
+(`tools/ui-preferences-check-updates-test.sh` and its Windows and macOS
+wrappers, mitcad#3838) unset it, because the switch disables the page's
+Channel choice, and set `updates/automatic=false` in their own settings
+instead: no start-up check, and the fake offer answers the button. No environment
 variable turns it on: only a script the driver runs (`MITCAD_TEST_INPUT`)
 does, and a driver can already do anything a user can; nothing it offers
 is installed.

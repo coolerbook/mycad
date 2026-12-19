@@ -189,7 +189,7 @@ corpus setup: [docs/development.md](docs/development.md#the-check-script).
 
 | Directory | Contents |
 |---|---|
-| `core/model` | Rust model: document, timeline, features, sketches, naming, recompute, design file, JSON API ([commands.md](core/model-api/src/commands.md)) |
+| `core/model` | Rust model: document, timeline, features, sketches, naming, recompute, design file, JSON API ([reference/README.md](core/model-api/src/reference/README.md)) |
 | `core/solver` | 2D sketch constraint solver |
 | `core/vec3` | The `[f64; 3]` helpers shared by the model, the solver and the readers |
 | `core/f3d`, `core/f3d-design`, `core/f3d-decode`, `core/f3d-file`, `core/f3d-names`, `core/asm`, `core/dump`, `core/freecad`, `core/import`, `core/zip` | `.f3d` and FreeCAD readers (the ASM B-rep reader in `core/asm`, the dump IR in `core/dump`) and the history import |
@@ -219,7 +219,8 @@ develop this further, but to keep the current pace, every change has to
 go through that pipeline for now. A pull request is therefore closed,
 and its change may be taken over internally. Issues are welcome and are
 the way to propose a change; a fix can be included in the issue as a
-diff.
+diff. Questions and discussion are welcome on the
+[MitCad Discord](https://mitcad.org/discord).
 
 ## AI agent policy
 

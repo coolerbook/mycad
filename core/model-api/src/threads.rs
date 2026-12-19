@@ -17,7 +17,7 @@ use mitcad_model::features::hole::hole_face;
 use mitcad_model::features::pattern::repeated;
 use mitcad_model::features::thread::{CustomSize, DEFAULT_CHAMFER_ANGLE, default_chamfer_diameter};
 use mitcad_model::features::thread::{UndercutForm, undercut};
-use mitcad_model::features::thread_table;
+use mitcad_model::features::thread_table::{self, ThreadBasis};
 use mitcad_model::features::{
     FeatureDef, FeatureEntry, PatternObjects, ThreadData, ThreadEnd, ThreadSize, ThreadStandard,
 };
@@ -125,7 +125,7 @@ impl<K: Kernel> ThreadsOps<K> for Document<K> {
             let data = match custom {
                 Some(c) => value(Some(c.major))
                     .zip(value(Some(c.pitch)))
-                    .and_then(|(major, pitch)| ThreadData::custom(major, pitch).ok()),
+                    .and_then(|(major, pitch)| c.data(major, pitch).ok()),
                 None => size.data().ok(),
             };
             let starts = value(starts)
@@ -262,7 +262,15 @@ impl<K: Kernel> ThreadsOps<K> for Document<K> {
                         tapers: thread.tapers(),
                         undercut,
                     };
-                    let walls: Vec<FaceName> = (0..def.count())
+                    // A hole on every point of its sketch (mitcad#4777):
+                    // one wall per point.
+                    let count = def.count_with(|sketch| {
+                        match self.feature(sketch).map(|entry| &entry.def) {
+                            Some(FeatureDef::Sketch(def)) => Some(def),
+                            _ => None,
+                        }
+                    });
+                    let walls: Vec<FaceName> = (0..count)
                         .map(|i| hole_face(entry.uid, i, "wall"))
                         .collect();
                     for body in self.bodies() {
@@ -505,6 +513,12 @@ impl<K: Kernel> ThreadsLocal<K> for Document<K> {
             "minor_diameter": data.minor,
             "pitch": data.pitch,
         });
+        // A custom thread's basis (mitcad#4503); its designation and class
+        // are the ones above; its basic pitch diameter.
+        if size.standard == ThreadStandard::Custom {
+            thread["basis"] = json!(data.family);
+            thread["pitch_diameter"] = json!(data.pitch_diameter);
+        }
         // A taper pipe thread's taper on the diameter (mitcad#733).
         if let Some(taper) = data.taper.filter(|_| of.tapers) {
             thread["taper"] = json!(taper.per_length);
@@ -593,6 +607,25 @@ impl<K: Kernel> ThreadsLocal<K> for Document<K> {
             };
             thread["internal"] = json!(cylinder.internal);
             thread["radius"] = json!(cylinder.radius);
+            // A tapering thread's diameters where it starts and its gauge
+            // plane (mitcad#4653): a drawing's lines start from those, and
+            // a dimension of them measures the major diameter there.
+            if let Some(taper) = data.taper.filter(|_| of.tapers) {
+                let (start_major, start_minor) = of
+                    .profile
+                    .0
+                    .or_else(|| {
+                        data.taper_start(cylinder.internal)
+                            .map(|(major, minor, _)| (major, minor))
+                    })
+                    .unwrap_or((data.major, data.minor));
+                let (gauge_length, gauge_major) =
+                    gauge_plane(&taper, cylinder.internal, start_major);
+                thread["start_major_diameter"] = json!(start_major);
+                thread["start_minor_diameter"] = json!(start_minor);
+                thread["gauge_length"] = json!(gauge_length);
+                thread["gauge_major_diameter"] = json!(gauge_major);
+            }
             thread["start"] = json!(at(from));
             thread["end"] = json!(at(to));
         }
@@ -662,6 +695,22 @@ fn profile_diameters(of: &ThreadOf<'_>, data: &ThreadData, internal: bool) -> (f
     } else {
         (major - 2.0 * radial, minor - 2.0 * radial)
     }
+}
+
+/// A tapering thread's gauge plane (mitcad#4653): how far from where it
+/// starts it lies and the thread's major diameter there, for a thread whose
+/// major diameter is `start_major` where it starts. It is where the pitch
+/// diameter is the internal thread's at its opening: ISO 7-1's gauge plane
+/// (its major diameter there the size's gauge diameter), NPT's hand-tight
+/// plane (E1). So at an internal thread's opening, where it starts, and
+/// along an external one, which grows from its small end, ISO 7-1's gauge
+/// length or NPT's L1 from there.
+fn gauge_plane(taper: &thread_table::Taper, internal: bool, start_major: f64) -> (f64, f64) {
+    if internal || taper.per_length <= 0.0 {
+        return (0.0, start_major);
+    }
+    let length = ((taper.internal_start - taper.external_start) / taper.per_length).max(0.0);
+    (length, start_major + taper.per_length * length)
 }
 
 /// Whether a modelled thread's crest lies off the face's cylinder (by more
@@ -829,9 +878,24 @@ pub(super) fn thread_sizes_json(standard: Option<ThreadStandard>) -> Value {
         })
         .collect();
     // A custom thread (mitcad#893) last: no sizes and no classes, its major
-    // diameter and pitch given.
+    // diameter and pitch given; the standards it may be based on, each
+    // with its title and its classes, the first the default (mitcad#4503).
     if standard.is_none_or(|wanted| wanted == ThreadStandard::Custom) {
         let custom = ThreadStandard::Custom;
+        let bases: Vec<Value> = ThreadBasis::ALL
+            .into_iter()
+            .map(|basis| {
+                let s = basis.standard();
+                let (external, internal) = thread_table::classes(s);
+                json!({
+                    "basis": basis,
+                    "title": s.title(),
+                    "classes_external": external,
+                    "classes_internal": internal,
+                    "designation_prefix": basis.designation_prefix(),
+                })
+            })
+            .collect();
         standards.push(json!({
             "standard": custom,
             "title": custom.title(),
@@ -842,6 +906,7 @@ pub(super) fn thread_sizes_json(standard: Option<ThreadStandard>) -> Value {
             "classes_internal": [],
             "default_class_external": custom.default_class(false),
             "default_class_internal": custom.default_class(true),
+            "bases": bases,
         }));
     }
     json!({"standards": standards})
@@ -858,6 +923,9 @@ pub(crate) struct ThreadChamferQuery {
     designation: String,
     #[serde(default)]
     internal: bool,
+    /// A custom thread's basis (mitcad#4503; ISO metric without).
+    #[serde(default)]
+    basis: ThreadBasis,
     /// A custom thread's major diameter and pitch (mitcad#893).
     #[serde(default)]
     major: Option<f64>,
@@ -872,7 +940,7 @@ pub(super) fn thread_chamfer_json(query: &ThreadChamferQuery) -> Result<Value, A
                 "a custom thread's chamfer needs its `major` diameter and `pitch`".to_owned(),
             ));
         };
-        ThreadData::custom(major, pitch).map_err(ApiError)?
+        ThreadData::custom_on(query.basis, major, pitch, "").map_err(ApiError)?
     } else {
         thread_table::lookup(query.standard, &query.designation).map_err(ApiError)?
     };
@@ -896,6 +964,9 @@ pub(crate) struct ThreadUndercutQuery {
     internal: bool,
     #[serde(default)]
     form: UndercutForm,
+    /// A custom thread's basis (mitcad#4503; ISO metric without).
+    #[serde(default)]
+    basis: ThreadBasis,
     /// A custom thread's major diameter and pitch (mitcad#893).
     #[serde(default)]
     major: Option<f64>,
@@ -913,7 +984,7 @@ pub(super) fn thread_undercut_json(query: &ThreadUndercutQuery) -> Result<Value,
                 "a custom thread's undercut needs its `major` diameter and `pitch`".to_owned(),
             ));
         };
-        ThreadData::custom(major, pitch).map_err(ApiError)?
+        ThreadData::custom_on(query.basis, major, pitch, "").map_err(ApiError)?
     } else {
         thread_table::lookup(query.standard, &query.designation).map_err(ApiError)?
     };
@@ -947,12 +1018,15 @@ pub(super) fn thread_undercut_json(query: &ThreadUndercutQuery) -> Result<Value,
 /// X2 over `length` (its standard length when left out), the depth left out
 /// at `pitch` (the standard's when left out) for a tool of `tool_angle`
 /// (the form's when left out) and, a partial-profile insert, `tip_radius`.
+/// Without `designation` (mitcad#3641), a thread typed without a standard:
+/// only the depths at `pitch`, as the generation takes them.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct CamThreadStandardQuery {
     #[serde(default)]
     standard: ThreadStandard,
-    designation: String,
+    #[serde(default)]
+    designation: Option<String>,
     #[serde(default)]
     inside: bool,
     #[serde(default)]
@@ -968,19 +1042,41 @@ pub(crate) struct CamThreadStandardQuery {
 /// The `cam_thread_standard` query: refused in words for a size the table
 /// does not have, a multi-start thread or a thread of a size of its own;
 /// a depth the generation would refuse (a partial-profile insert it has no
-/// correction for) is left out, with `depth_problem` saying why.
+/// correction for, a tip radius below zero) is left out, with
+/// `depth_problem` saying why, so that the size and the taper still answer.
 pub(super) fn cam_thread_standard_json(query: &CamThreadStandardQuery) -> Result<Value, ApiError> {
     use mitcad_model::cam::threading::{ThreadCut, auto_depth};
     if query.length.is_some_and(|l| !(l.is_finite() && l > 0.0)) {
         return Err(ApiError("A thread's length must be above zero.".to_owned()));
     }
-    let cut = ThreadCut::lookup(
-        query.standard,
-        &query.designation,
-        query.inside,
-        query.length,
-    )
-    .map_err(ApiError)?;
+    // The depth left out, as the generation works it out, or why it is not
+    // known.
+    let depth = |form, pitch, angle| {
+        if query
+            .tip_radius
+            .is_some_and(|r| !(r.is_finite() && r >= 0.0))
+        {
+            return Err("The Insert Tip Radius must be zero or more.".to_owned());
+        }
+        auto_depth(form, pitch, query.inside, angle, query.tip_radius)
+    };
+    let Some(designation) = &query.designation else {
+        // No standard (mitcad#3641): the pitch's depths for the insert.
+        let pitch = query
+            .pitch
+            .filter(|p| p.is_finite() && *p > 0.0)
+            .ok_or_else(|| ApiError("Give the thread's pitch.".to_owned()))?;
+        let mut value = json!({
+            "full_depth": auto_depth(None, pitch, query.inside, 60.0, None).map_err(ApiError)?,
+        });
+        match depth(None, pitch, query.tool_angle.unwrap_or(60.0)) {
+            Ok(d) => value["depth"] = json!(d),
+            Err(problem) => value["depth_problem"] = json!(problem),
+        }
+        return Ok(value);
+    };
+    let cut = ThreadCut::lookup(query.standard, designation, query.inside, query.length)
+        .map_err(ApiError)?;
     let pitch = query
         .pitch
         .filter(|p| p.is_finite() && *p > 0.0)
@@ -996,14 +1092,12 @@ pub(super) fn cam_thread_standard_json(query: &CamThreadStandardQuery) -> Result
         "taper": cut.taper,
         "full_depth": cut.form.depth(pitch, query.inside),
     });
-    match auto_depth(
+    match depth(
         Some(cut.form),
         pitch,
-        query.inside,
         query.tool_angle.unwrap_or(cut.form.angle()),
-        query.tip_radius,
     ) {
-        Ok(depth) => value["depth"] = json!(depth),
+        Ok(d) => value["depth"] = json!(d),
         Err(problem) => value["depth_problem"] = json!(problem),
     }
     Ok(value)

@@ -14,12 +14,14 @@
 //! The search and Explore over projects (`GET /projects`, the service's
 //! v0.7: every public project of a personal space from its first save, a
 //! draft or published, flat) take tags, every one of which must match, at
-//! most five (mitcad#2386). The test script's control `/fake/community`:
-//! the publications and the forks made.
+//! most five (mitcad#2386). A publication opened without a fork is
+//! `community_open.rs`'s. The test script's control `/fake/community`: the
+//! publications, the forks made and how many were opened.
 
 use mitcad_model::file::utc_text;
 use serde_json::{Value, json};
 
+use super::community_open::OpenWorld;
 use super::{World, now};
 use crate::fake::http::{Request, Response};
 use crate::types::Role;
@@ -64,6 +66,8 @@ pub struct CommunityWorld {
     pub categories: Vec<String>,
     pub publications: Vec<PublicationRow>,
     pub forks: Vec<ForkRow>,
+    /// Publications opened without a fork (mitcad#2983).
+    pub opens: OpenWorld,
     /// A listing reaches at most this many results.
     pub max_page_depth: usize,
 }
@@ -74,6 +78,7 @@ impl Default for CommunityWorld {
             categories: Vec::new(),
             publications: Vec::new(),
             forks: Vec::new(),
+            opens: OpenWorld::default(),
             max_page_depth: 96,
         }
     }
@@ -402,7 +407,7 @@ impl World {
         short_id
     }
 
-    fn publication_index(&self, reference: &str) -> Option<usize> {
+    pub(super) fn publication_index(&self, reference: &str) -> Option<usize> {
         self.community
             .publications
             .iter()
@@ -410,7 +415,7 @@ impl World {
     }
 
     /// A publication's design files (its project's files but the marker).
-    fn publication_files(&self, project: &str) -> Vec<String> {
+    pub(super) fn publication_files(&self, project: &str) -> Vec<String> {
         self.resources
             .values()
             .filter(|r| r.kind == "file" && r.parent.as_deref() == Some(project))
@@ -421,6 +426,16 @@ impl World {
     fn file_url(&self, short_id: &str, ord: u32) -> String {
         format!(
             "{}/api/v1/publications/{short_id}/files/{ord}",
+            self.public_url
+        )
+    }
+
+    /// A draft's thumbnail (mitcad#3997): the project's preview picture,
+    /// which MitCad writes with each save, by the newest save's version.
+    fn preview_url(&self, project: &str, version: &str) -> String {
+        let v: String = version.chars().take(8).collect();
+        format!(
+            "{}/api/v1/projects/{project}/preview?v={v}&size=thumb",
             self.public_url
         )
     }
@@ -567,6 +582,19 @@ impl World {
                 let me = self.caller(request);
                 self.public_project(me.as_deref(), project)
             }
+            // A project's preview picture (mitcad#3997): every saved
+            // project of a personal space has one here.
+            ("GET", ["projects", project, "preview"]) => {
+                let public = self
+                    .resources
+                    .get(*project)
+                    .is_some_and(|r| r.kind == "project" && !self.private.contains(&r.id));
+                if public && !self.design_files(project).is_empty() {
+                    Response::bytes(picture(96, 72, 9))
+                } else {
+                    not_found()
+                }
+            }
             ("GET", ["publications", reference, "files", ord]) => {
                 let ord: Option<u32> = ord.parse().ok();
                 match (self.publication_index(reference), ord) {
@@ -585,6 +613,11 @@ impl World {
                     _ => not_found(),
                 }
             }
+            // Open without an account or a fork (mitcad#2983).
+            ("POST", ["publications", reference, "downloads"]) => {
+                self.request_open(request, reference)
+            }
+            ("GET", ["downloads", token]) => self.open_download(token),
             _ => return None,
         };
         Some(response)
@@ -649,10 +682,15 @@ impl World {
                 continue;
             }
             // From its first save.
-            let Some(saved) = self
+            let Some((saved, newest)) = self
                 .design_files(&res.id)
                 .iter()
-                .filter_map(|f| self.versions.get(f)?.last().map(|v| v.created))
+                .filter_map(|f| {
+                    self.versions
+                        .get(f)?
+                        .last()
+                        .map(|v| (v.created, v.id.clone()))
+                })
                 .max()
             else {
                 continue;
@@ -697,7 +735,9 @@ impl World {
                        "publication_short_id": current.map(|p| p.short_id.clone()),
                        "owner": {"handle": handle,
                                  "name": maker.map_or_else(String::new, |a| a.name.clone())},
-                       "thumbnail_url": current.map(|p| self.file_url(&p.short_id, 0)),
+                       "thumbnail_url": current.map_or_else(
+                           || self.preview_url(&res.id, &newest),
+                           |p| self.file_url(&p.short_id, 0)),
                        "summary": summary, "likes": 0,
                        "remixes": current.map_or(0, |p| p.remixes),
                        "downloads": current.map_or(0, |p| p.downloads)}),
@@ -1061,7 +1101,7 @@ impl World {
         )
     }
 
-    fn publication_not_found() -> Response {
+    pub(super) fn publication_not_found() -> Response {
         Response::error(
             404,
             "not_found",
@@ -1229,7 +1269,11 @@ impl World {
                                "files": self.publication_files(&f.project).len()})
                     })
                     .collect();
-                Response::json(200, &json!({"publications": publications, "forks": forks}))
+                Response::json(
+                    200,
+                    &json!({"publications": publications, "forks": forks,
+                            "opens": self.community.opens.issued.len()}),
+                )
             }
             _ => Response::error(404, "not_found", "no such control", None),
         }

@@ -380,6 +380,9 @@ fn split_profile(contour: &engine::Contour) -> Result<(Vec<turn::PV>, Vec<turn::
     Ok((outside, inside))
 }
 
+/// A fixed-size box (idea I6a) is a mill's stock.
+const FIXED_ON_LATHE: &str = "A lathe's stock is a bar: give its diameter and length, or a stock body, not a fixed-size box.";
+
 impl<K: Kernel> Document<K> {
     /// Whether a setup turns on a lathe.
     pub(super) fn cam_on_lathe(&self, setup: &CamSetup) -> bool {
@@ -564,7 +567,7 @@ impl<K: Kernel> Document<K> {
     /// contour of the last finish on the main spindle following a points
     /// profile on each side, else of the last such roughing, else the
     /// bar's own.
-    fn turn_target_part(&self, setup: &CamSetup, tf: &TurnFrame) -> TurnPart {
+    pub(super) fn turn_target_part(&self, setup: &CamSetup, tf: &TurnFrame) -> TurnPart {
         let mut part = tf.part.clone();
         if !tf.bar_only {
             return part;
@@ -742,6 +745,7 @@ impl<K: Kernel> Document<K> {
                 axes.to_work(self.turn_zero_point(at, occurrence, z)?)[2]
             }
             WcsOrigin::Stock { .. }
+            | WcsOrigin::Model { .. }
             | WcsOrigin::PartFront
             | WcsOrigin::StockFront
             | WcsOrigin::PartBack => hi[2],
@@ -773,6 +777,7 @@ impl<K: Kernel> Document<K> {
             // margin in front of the part's face) towards the chuck in
             // place of the bottom margin; each margin where its size is
             // left out. A stock body keeps its own size.
+            Stock::Fixed { .. } => return Err(FIXED_ON_LATHE.to_owned()),
             Stock::AroundBodies { side, top, bottom } => {
                 let stock_face = face + length(top)?;
                 let mm = |v: f64| (v * 1000.0).round() / 1000.0;
@@ -834,7 +839,7 @@ impl<K: Kernel> Document<K> {
             WcsOrigin::PartFront => face,
             WcsOrigin::StockFront => stock_face,
             WcsOrigin::PartBack => back,
-            WcsOrigin::Stock { .. } | WcsOrigin::Point { .. } => 0.0,
+            WcsOrigin::Stock { .. } | WcsOrigin::Model { .. } | WcsOrigin::Point { .. } => 0.0,
         };
         let origin_z = match &lathe.origin_z {
             Some(v) => length(v)?,
@@ -913,6 +918,7 @@ impl<K: Kernel> Document<K> {
             // stock's front and the part's back move it along the axis
             // once the bar is known (below, mitcad#2761).
             WcsOrigin::Stock { .. }
+            | WcsOrigin::Model { .. }
             | WcsOrigin::PartFront
             | WcsOrigin::StockFront
             | WcsOrigin::PartBack => None,
@@ -929,6 +935,7 @@ impl<K: Kernel> Document<K> {
             ..axes
         };
         let (stock_radius, stock_face, stock_back) = match &setup.stock {
+            Stock::Fixed { .. } => return Err(FIXED_ON_LATHE.to_owned()),
             Stock::AroundBodies { top, .. } => {
                 let (Some(diameter), Some(bar)) = (&lathe.stock_diameter, &lathe.stock_length)
                 else {
@@ -994,6 +1001,7 @@ impl<K: Kernel> Document<K> {
                 (WcsOrigin::PartBack, _) => {
                     "With the work zero at the back of the part, a setup without bodies has no part to turn: put the work zero at the front of the part or of the stock."
                 }
+                (_, Stock::Fixed { .. }) => FIXED_ON_LATHE,
                 (_, Stock::AroundBodies { .. }) => {
                     "The bar must be longer than the stock in front of its face: make Bar Length longer than Top Margin."
                 }
@@ -1439,8 +1447,10 @@ impl<K: Kernel> Document<K> {
                 z_end,
                 depth: thread_depth,
                 thread,
+                tip_radius: op_tip,
+                tip_corrected,
             } => {
-                use crate::cam::threading::{ThreadCut, auto_depth};
+                use crate::cam::threading::{ThreadCut, auto_depth, effective_tip};
                 let pitch = pitch.evaluate(self.parameters(), Length)?;
                 let inside = *side == TurnSide::Inside;
                 // The standard thread the values were filled from
@@ -1487,9 +1497,21 @@ impl<K: Kernel> Document<K> {
                         .filter(|c| c.taper > 0.0)
                         .map(|c| c.end_diameter(2.0 * crest, start - end, inside) / 2.0),
                 };
+                // The insert's tip radius typed on the operation (Insert Tip
+                // Radius, mitcad#3641), in place of the tool's; refused below
+                // zero even when the depth is given.
+                let op_tip = match self.cam_value(op_tip, Length)? {
+                    Some(r) if !(r.is_finite() && r >= 0.0) => {
+                        return Err("The Insert Tip Radius must be zero or more.".to_owned());
+                    }
+                    r => r,
+                };
                 // The depth: given, else the standard thread's form at this
                 // pitch with a partial-profile insert's tip correction;
-                // without a standard, from the pitch as before.
+                // without a standard, from the pitch, corrected for a
+                // partial-profile insert's tip on an operation that takes it
+                // up (`effective_tip`; `cam_thread_standard` works it out the
+                // same way for the panel).
                 let height = match self.cam_value(thread_depth, Length)? {
                     Some(h) => h,
                     None => {
@@ -1504,7 +1526,12 @@ impl<K: Kernel> Document<K> {
                             pitch,
                             inside,
                             angle,
-                            tip_radius,
+                            effective_tip(
+                                op_tip,
+                                tip_radius,
+                                cut.is_some(),
+                                *tip_corrected == Some(true),
+                            ),
                         )?
                     }
                 };
@@ -1843,9 +1870,17 @@ impl<K: Kernel> Document<K> {
     /// the section's plane (X radial, Y zero, Z along the axis), arcs as
     /// short lines; feeds per revolution.
     fn turn_view_path(path: &TurnPath) -> Toolpath {
+        Self::turn_view_moves(path).0
+    }
+
+    /// [`Self::turn_view_path`] with each view move's source move: its
+    /// index in `path.moves`, an arc's short lines all the arc's
+    /// (Simulate's Next Move and move count, mitcad#3629).
+    fn turn_view_moves(path: &TurnPath) -> (Toolpath, Vec<usize>) {
         let mut moves = Vec::new();
+        let mut source = Vec::new();
         let mut at: Option<[f64; 2]> = None;
-        for m in &path.moves {
+        for (index, m) in path.moves.iter().enumerate() {
             let pts = match at {
                 Some(from) => turn::move_points(from, m, 0.005),
                 None => vec![m.to()],
@@ -1859,12 +1894,44 @@ impl<K: Kernel> Document<K> {
                     }
                     TurnMove::Thread { lead, .. } => Move::Line { to, feed: lead },
                 });
+                source.push(index);
             }
             at = Some(m.to());
         }
-        Toolpath {
-            moves,
-            cycles: Vec::new(),
+        (
+            Toolpath {
+                dwells: Vec::new(),
+                moves,
+                cycles: Vec::new(),
+            },
+            source,
+        )
+    }
+
+    /// What Simulate reads beside a lathe operation's view moves
+    /// (mitcad#3629): `source_moves` (each view move's source move),
+    /// `work_offset` (1 to 6 for G54 to G59: the hand-over's on the
+    /// sub-spindle (`sub`), else the setup's) and, where the view's moves
+    /// were turned round onto the part where it was, the moves as the
+    /// program has them in the sub-spindle's work coordinates (`work`, the
+    /// view's before that: `work_toolpath`).
+    fn turn_readout_json(
+        value: &mut Value,
+        setup: &CamSetup,
+        run: &TurnRun<'_>,
+        sub: bool,
+        work: Option<Toolpath>,
+        source: Vec<usize>,
+    ) {
+        let hand_over = run.hand_over.as_ref().and_then(|h| h.as_ref().ok());
+        let work_offset = match (hand_over, sub) {
+            (Some(h), true) => h.work_offset,
+            _ => setup.work_offset,
+        };
+        value["work_offset"] = json!(work_offset);
+        value["source_moves"] = json!(source);
+        if let Some(work) = work {
+            value["work_toolpath"] = json!(work);
         }
     }
 
@@ -1989,10 +2056,12 @@ impl<K: Kernel> Document<K> {
                     // (mitcad#2067).
                     Some(Ok(op)) if op.live.is_some() => {
                         let live = op.live.as_ref().expect("a live operation");
-                        let mut view = Self::live_view_path(live);
+                        let (mut view, source) = Self::live_view_moves(live);
+                        let mut work = None;
                         // On the sub-spindle (mitcad#2375): on the part
                         // where it was, turned round at its back.
                         if let (true, Ok(tf)) = (op.sub, &run.frame) {
+                            work = Some(view.clone());
                             let back = tf.part.back_z();
                             for m in &mut view.moves {
                                 if let Move::Rapid { to } | Move::Line { to, .. } = m {
@@ -2009,13 +2078,16 @@ impl<K: Kernel> Document<K> {
                         value["spindle"] = json!(op.spindle);
                         value["cut_length"] = json!(live.path.cut_length());
                         value["duration"] = json!(live.path.duration(rapid));
+                        Self::turn_readout_json(&mut value, setup, &run, op.sub, work, source);
                     }
                     Some(Ok(op)) => {
-                        let mut view = Self::turn_view_path(&op.path);
+                        let (mut view, source) = Self::turn_view_moves(&op.path);
+                        let mut work = None;
                         // The sub-spindle's moves on the part where it
                         // was (mitcad#2319): its Z turned round at the
                         // part's back.
                         if let (true, Ok(tf)) = (op.sub, &run.frame) {
+                            work = Some(view.clone());
                             let back = tf.part.back_z();
                             for m in &mut view.moves {
                                 if let Move::Rapid { to } | Move::Line { to, .. } = m {
@@ -2033,6 +2105,9 @@ impl<K: Kernel> Document<K> {
                         value["cut_length"] = json!(op.path.cut_length());
                         value["duration"] =
                             json!(op.path.duration(rapid, |x| op.spindle.rpm_at(x)));
+                        // Feeds per revolution (a thread's lead).
+                        value["feed_per_revolution"] = json!(true);
+                        Self::turn_readout_json(&mut value, setup, &run, op.sub, work, source);
                     }
                     Some(Err(e)) => value["error"] = json!(e),
                 }
@@ -2093,7 +2168,7 @@ impl<K: Kernel> Document<K> {
         if let Some(selection) = selection {
             program.name = selection.name.clone();
         }
-        let mut settings = setup.post.clone();
+        let mut settings = setup.post.settings.clone();
         if let Some(units) = units {
             settings.units = units;
         }
@@ -2183,6 +2258,36 @@ impl<K: Kernel> Document<K> {
         Ok(value)
     }
 
+    /// The fixed zones, the zones moving with the sub-spindle and the
+    /// turret's body as Simulate draws them per operation (its id,
+    /// mitcad#2412): `(zones, turret)`; the fixed zones only with the work
+    /// zero's machine place.
+    pub(super) fn turn_drawn_json(
+        setup: &CamSetup,
+        machine: &engine::Machine,
+        program: &TurningProgram,
+        ids: &[u32],
+    ) -> (Vec<Value>, Vec<Value>) {
+        let work_z = setup.placement.map(|p| p[2]);
+        let zones: Vec<Value> = ids
+            .iter()
+            .enumerate()
+            .map(|(i, id)| {
+                json!({"id": id, "zones": turn::zones_shown(machine, program, i, work_z)})
+            })
+            .collect();
+        let turret: Vec<Value> = machine.lathe.as_ref().map_or_else(Vec::new, |lathe| {
+            ids.iter()
+                .enumerate()
+                .filter_map(|(i, id)| {
+                    let shown = turn::turret_shown(lathe, program, i)?;
+                    Some(json!({"id": id, "x": shown.x, "z": shown.z, "x_axis": shown.x_axis}))
+                })
+                .collect()
+        });
+        (zones, turret)
+    }
+
     /// `cam_simulate` of a lathe setup: the turned stock's section (radii
     /// per Z, `step` apart), the material left over the part and the
     /// rapids that cut.
@@ -2264,23 +2369,7 @@ impl<K: Kernel> Document<K> {
         // (mitcad#2412); the fixed zones and those hits only with the work
         // zero's machine place.
         let machine = &run.machine.machine;
-        let work_z = setup.placement.map(|p| p[2]);
-        let zones: Vec<Value> = ids
-            .iter()
-            .enumerate()
-            .map(|(i, id)| {
-                json!({"id": id, "zones": turn::zones_shown(machine, &program, i, work_z)})
-            })
-            .collect();
-        let turret: Vec<Value> = machine.lathe.as_ref().map_or_else(Vec::new, |lathe| {
-            ids.iter()
-                .enumerate()
-                .filter_map(|(i, id)| {
-                    let shown = turn::turret_shown(lathe, &program, i)?;
-                    Some(json!({"id": id, "x": shown.x, "z": shown.z, "x_axis": shown.x_axis}))
-                })
-                .collect()
-        });
+        let (zones, turret) = Self::turn_drawn_json(setup, machine, &program, &ids);
         let turret_hits = self
             .turn_placement(setup, &run)
             .map_or_else(Vec::new, |placement| {

@@ -26,6 +26,7 @@ fn op(extension: f64, lead: Option<Lead>) -> ContourOp {
         heights: Heights {
             clearance: 10.0,
             retract: 2.0,
+            feed: None,
         },
         stock_to_leave: 0.0,
         cutting: Cutting {
@@ -46,6 +47,8 @@ fn op(extension: f64, lead: Option<Lead>) -> ContourOp {
         finishing_stepdowns: None,
         finish_at_final_depth: false,
         order_by_depth: false,
+        lead_out: None,
+        entry_points: Vec::new(),
     }
 }
 
@@ -74,6 +77,7 @@ fn lead(radius: f64) -> Option<Lead> {
     Some(Lead {
         radius,
         length: 0.0,
+        kind: LeadKind::Arc,
     })
 }
 

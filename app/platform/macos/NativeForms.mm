@@ -26,9 +26,11 @@
 #include "../../browser/LibraryPicker.hpp"
 #include "../../framework/CutTargetsPanel.hpp"
 #include "../../framework/Icons.hpp"
+#include "../../framework/InputPicks.hpp"
 #include "../../framework/NoticeLevel.hpp"
 #include "../../framework/ResultRows.hpp"
 #include "../../framework/Theme.hpp"
+#include "../../framework/UiSizes.hpp"
 #include "NativeColors.hpp"
 #include "../../framework/TestSync.hpp"
 
@@ -46,6 +48,9 @@ class AppKitCommandForm;
 - (void)copyResult:(id)sender;
 // The pointer came over the panel's message or left it (mitcad#1333).
 - (void)messageHovered:(BOOL)on;
+// The pointer came over a selection field's button or left it
+// (mitcad#4636): the input's key.
+- (void)field:(NSString*)key hovered:(BOOL)on;
 // The wheel over a value field (mitcad#1350): YES when it stepped the value.
 - (BOOL)valueField:(NSTextField*)field wheel:(NSEvent*)event;
 @end
@@ -66,6 +71,17 @@ class AppKitCommandForm;
 @interface MitcadCommandMessageField : NSTextField {
 @public
   MitcadCommandFormTarget* __weak target;
+}
+@end
+
+// A selection field's button (mitcad#4636, GitHub mitcad/Mitcad#1520): the
+// pointer over it draws the field's picks in its colour in the view until
+// it leaves, as the shared panel's FieldHoverWatch does, through the same
+// presenter action (CommandPresenter::Actions::fieldHovered).
+@interface MitcadCommandSelectButton : NSButton {
+@public
+  MitcadCommandFormTarget* __weak formTarget;
+  NSString* fieldKey;
 }
 @end
 
@@ -294,12 +310,28 @@ NSGridRow* spanningRow(NSGridView* grid, NSView* view, CGFloat top, CGFloat bott
 }
 
 QString displaySelection(const InputDef& input, int count) {
+  if (input.targetScope) {
+    // An operation's target bodies, as the shared form's (mitcad#3545).
+    return targetScopeText(count);
+  }
   if (count == 0) {
     // Match the shared form: an optional single pick is none, while an
     // empty optional list can stand for all of its candidates.
     return input.min > 0 ? QObject::tr("Select") : input.max == 1 ? QObject::tr("None") : QObject::tr("None (all)");
   }
   return QObject::tr("%1 selected").arg(count);
+}
+
+// The title of a selection button: the input taking the picks says
+// Selecting…, with its count while it has picks; the others their own
+// title (the Qt panel's showSelectCaption, mitcad#3541).
+QString selectionTitle(const InputDef& input, int count, bool active) {
+  if (!active) {
+    return displaySelection(input, count);
+  }
+  // An empty target scope keeps its words (every eligible body).
+  return count == 0 && !input.targetScope ? QObject::tr("Selecting…")
+                                          : QObject::tr("Selecting… (%1)").arg(displaySelection(input, count));
 }
 
 QColor selectionColor(int index) {
@@ -553,13 +585,14 @@ public:
         break;
       case InputDef::Type::Selection: {
         const Selection& items = scope.items(input.id);
-        row.select.title = nativeString(displaySelection(input, static_cast<int>(items.size())));
-        row.select.state = row.key == m_active ? NSControlStateValueOn : NSControlStateValueOff;
-        row.select.accessibilityValue = nativeString(row.key == m_active ? QObject::tr("Active selection input")
-                                                                        : QObject::tr("Inactive selection input"));
+        row.selectCount = static_cast<int>(items.size());
+        showSelectState(row);
         row.clear.enabled = !items.isEmpty();
         if (row.order != nil) {
           refreshOrder(row, items);
+        }
+        if (row.targetList != nil) {
+          refreshTargetList(row, scope);
         }
         break;
       }
@@ -583,7 +616,51 @@ public:
     }
     for (const Section& section : m_auxiliary) section.view->refresh();
     refreshControlAvailability();
+    // The row of a value arrow the pointer is on, as the rows show now
+    // (made again, shown or hidden; mitcad#3833).
+    if (!m_highlightedInput.isEmpty()) {
+      if (Row* row = findRow(m_highlightedInput)) {
+        paintRowHover(*row, shown(*row));
+      }
+    }
     requestLayout();
+  }
+
+  // The row of the input whose arrow the pointer is on in the 3D view
+  // (mitcad#3833), as the shared panel's band: HoverFill of the control
+  // radius behind its caption and its controls while the row shows;
+  // nothing unfolds, scrolls or changes size. Logged as the shared panel
+  // logs it.
+  void setInputHighlighted(const QString& key) override {
+    if (key == m_highlightedInput) {
+      return;
+    }
+    if (Row* old = m_highlightedInput.isEmpty() ? nullptr : findRow(m_highlightedInput)) {
+      paintRowHover(*old, false);
+    }
+    m_highlightedInput = key;
+    Row* row = key.isEmpty() ? nullptr : findRow(key);
+    const bool on = row != nullptr && shown(*row);
+    if (on) {
+      paintRowHover(*row, true);
+    }
+    qDebug().noquote() << (key.isEmpty() ? QStringLiteral("Panel %1 input highlight none").arg(m_def.name)
+                           : on          ? QStringLiteral("Panel %1 input %2 highlighted").arg(m_def.name, key)
+                                         : QStringLiteral("Panel %1 input %2 highlighted, its row not shown")
+                                               .arg(m_def.name, key));
+  }
+
+  void paintRowHover(Row& row, bool on) {
+    NSColor* fill = mac::roleColor(ColorRole::HoverFill);
+    NSView* __strong views[] = {row.caption, row.box};
+    for (NSView* view : views) {
+      if (view == nil) {
+        continue;
+      }
+      view.wantsLayer = YES;
+      view.layer.cornerRadius = on ? kControlRadius : 0;
+      view.layer.backgroundColor = on ? fill.CGColor : nil;
+    }
   }
 
   void setPreviewReport(const QJsonObject& report) override {
@@ -614,7 +691,7 @@ public:
     m_active = key;
     for (Row& row : m_rows) {
       if (row.select != nil) {
-        row.select.state = row.key == key ? NSControlStateValueOn : NSControlStateValueOff;
+        showSelectState(row);
       }
     }
   }
@@ -956,6 +1033,17 @@ public:
     } else if (kind == QStringLiteral("clear")) {
       auto call = actions().selectionCleared;
       if (call) { call(key); }
+    } else if (kind == QStringLiteral("targetPicks")) {
+      // The list of an operation's target bodies opened or closed
+      // (mitcad#3545); the other inputs' lists stay as they are.
+      const bool shown = m_picksState.toggle(true);
+      qDebug().noquote() << QStringLiteral("Panel %1 picks %2 list %3")
+                                .arg(m_def.name, key, shown ? QStringLiteral("opened") : QStringLiteral("closed"));
+      for (Row& row : m_rows) {
+        if (row.targetList != nil) {
+          refreshTargetList(row, row.list.isEmpty() ? m_state : m_state.row(row.list, row.index));
+        }
+      }
     } else if (kind == QStringLiteral("iconChoice")) {
       const QString value = parts.value(2);
       auto call = actions().choiceChanged;
@@ -1011,6 +1099,24 @@ public:
     m_messageHovered = on;
     auto call = actions().messageHovered;
     if (call) { call(on); }
+  }
+
+  // The pointer came over a selection field's button or left it
+  // (mitcad#4636): the session draws the field's picks in its colour while
+  // it stays, logged as the shared panel logs it.
+  void fieldHovered(const QString& key, bool on) {
+    if (on ? key == m_hoveredField : key != m_hoveredField) { return; }
+    if (on && !m_hoveredField.isEmpty()) { fieldHovered(m_hoveredField, false); }
+    m_hoveredField = on ? key : QString();
+    if (on) {
+      const Row* row = findRow(key);
+      const QString text = row != nullptr && row->select != nil ? qtString(row->select.title) : QString();
+      qDebug().noquote() << QStringLiteral("Panel %1 pick %2 hovered: field %3").arg(m_def.name, key, text);
+    } else {
+      qDebug().noquote() << QStringLiteral("Panel %1 pick %2 left").arg(m_def.name, key);
+    }
+    auto call = actions().fieldHovered;
+    if (call) { call(key, on); }
   }
 
   // A result row's Copy (mitcad#1354): its value, number and unit, on the
@@ -1164,9 +1270,16 @@ private:
     NSMutableArray<NSButton*>* __strong choiceButtons = nil;
     NSButton* __strong check = nil;
     NSButton* __strong select = nil;
+    int selectCount = 0; // its picks, for its title in setActiveSelection
     NSButton* __strong clear = nil;
     NSStackView* __strong order = nil;
     QStringList orderDescriptions;
+    // An operation's target bodies (InputDef::targetScope, mitcad#3545): the
+    // ▸ beside the chip and the list it opens under the row, with the rows
+    // it shows (the automatic scope, or the picks by name).
+    NSButton* __strong picksToggle = nil;
+    NSStackView* __strong targetList = nil;
+    QStringList targetRows;
     std::shared_ptr<CutTargetsPanel> targets;
     // A note row (InputDef::Type::Note, mitcad#655): what it shows, made
     // again when its text or buttons change.
@@ -1199,6 +1312,22 @@ private:
     control.identifier = nativeString(action);
     control.accessibilityIdentifier = nativeString(QStringLiteral("native.action.") + action);
     control.bezelStyle = NSBezelStyleRounded;
+    return control;
+  }
+
+  // A selection field's button, as `button` makes one, that tells the
+  // pointer's coming and going (MitcadCommandSelectButton, mitcad#4636).
+  NSButton* selectButton(const QString& key) {
+    const QString action = QStringLiteral("select|") + key;
+    MitcadCommandSelectButton* control = [[MitcadCommandSelectButton alloc] initWithFrame:NSZeroRect];
+    control.title = @"";
+    control.target = m_target;
+    control.action = @selector(performAction:);
+    control.identifier = nativeString(action);
+    control.accessibilityIdentifier = nativeString(QStringLiteral("native.action.") + action);
+    control.bezelStyle = NSBezelStyleRounded;
+    control->formTarget = m_target;
+    control->fieldKey = nativeString(key);
     return control;
   }
 
@@ -1297,6 +1426,11 @@ private:
     if (!focused.isEmpty()) {
       [m_root.window makeFirstResponder:nil];
     }
+    // The hovered field's button goes without telling that the pointer
+    // left it (mitcad#4636).
+    if (!m_hoveredField.isEmpty()) {
+      fieldHovered(m_hoveredField, false);
+    }
     m_rows.clear();
     m_counts.clear();
     if (m_grid != nil) {
@@ -1387,7 +1521,7 @@ private:
     // down to the input's minimum, as CommandPanel::createRow sets them.
     options.steps = input.type == InputDef::Type::Value;
     options.stepLimit.minimum = input.stepMinimum;
-    options.stepLimit.above = input.stepAboveMinimum;
+    options.stepLimit.above = input.stepAboveIn(scope); // (mitcad#3850)
     return options;
   }
 
@@ -1633,7 +1767,7 @@ private:
       NSStackView* selection = line();
       selection.spacing = 2;
       selection.distribution = NSStackViewDistributionFill;
-      row.select = button(QString(), QStringLiteral("select|") + key);
+      row.select = selectButton(key);
       [row.select setButtonType:NSButtonTypePushOnPushOff];
       row.select.image = swatchImage(colorOf(key));
       row.select.imagePosition = NSImageLeading;
@@ -1649,8 +1783,30 @@ private:
       row.clear = iconButton(symbolImage(@"xmark", QObject::tr("Clear")), QObject::tr("Clear the selection"),
                              QStringLiteral("clear|") + key);
       row.clear.accessibilityLabel = nativeString(QObject::tr("Clear %1").arg(input.label));
+      if (input.targetScope && !input.ordered) {
+        // An operation's target bodies (mitcad#3545), as the shared form's:
+        // a ▸ between the chip and its clear control opens this row's own
+        // list under it, the automatic scope or the picks by name, each
+        // pick with its remove control.
+        row.picksToggle = button(m_picksState.shown(true) ? QStringLiteral("▾") : QStringLiteral("▸"),
+                                 QStringLiteral("targetPicks|") + key);
+        row.picksToggle.bordered = NO;
+        row.picksToggle.toolTip = nativeString(QObject::tr("List the target bodies"));
+        row.picksToggle.accessibilityLabel = nativeString(QObject::tr("List the target bodies"));
+        [selection addArrangedSubview:row.picksToggle];
+      }
       [selection addArrangedSubview:row.clear];
       field = selection;
+      if (row.picksToggle != nil) {
+        NSStackView* scoped = column();
+        scoped.spacing = 4;
+        addFullWidth(scoped, selection);
+        row.targetList = column();
+        row.targetList.spacing = 2;
+        row.targetList.hidden = !m_picksState.shown(true);
+        addFullWidth(scoped, row.targetList);
+        field = scoped;
+      }
       if (input.ordered) {
         NSStackView* ordered = column();
         ordered.spacing = 4;
@@ -1904,6 +2060,18 @@ private:
                                    tile.detail.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(tile.detail));
   }
 
+  // A selection button's state, title and accessibility value from the
+  // input taking the picks (m_active): switching inputs, by click, key or
+  // the session moving on after a pick, changes the titles as the checked
+  // state (mitcad#3541).
+  void showSelectState(Row& row) {
+    const bool active = !m_active.isEmpty() && row.key == m_active;
+    row.select.state = active ? NSControlStateValueOn : NSControlStateValueOff;
+    row.select.title = nativeString(selectionTitle(*row.input, row.selectCount, active));
+    row.select.accessibilityValue =
+        nativeString(active ? QObject::tr("Active selection input") : QObject::tr("Inactive selection input"));
+  }
+
   void refreshOrder(Row& row, const Selection& items) {
     QStringList descriptions;
     for (const SelectionItem& item : items) {
@@ -1934,6 +2102,54 @@ private:
       [item addArrangedSubview:remove];
       addFullWidth(row.order, item);
     }
+  }
+
+  // An operation's target bodies (InputDef::targetScope, mitcad#3545), as
+  // the shared form's list: the automatic scope in secondary text while
+  // none is picked, else each pick by name with its remove control; shown
+  // while this form's target lists are open (m_picksState, mitcad#4783).
+  void refreshTargetList(Row& row, const CommandState& scope) {
+    const Selection& items = scope.items(row.input->id);
+    // As the shared form (mitcad#3823): each body by its Browser name, its
+    // kind until the session has named it.
+    const QStringList words = pickRowWords(items, scope.itemWords(row.input->id));
+    const QStringList rows = targetPickRows(words);
+    const bool open = m_picksState.shown(true);
+    row.picksToggle.title = nativeString(open ? QStringLiteral("▾") : QStringLiteral("▸"));
+    row.picksToggle.accessibilityValue = nativeString(open ? QObject::tr("Expanded") : QObject::tr("Collapsed"));
+    const bool wasHidden = row.targetList.hidden;
+    row.targetList.hidden = !open;
+    if (rows == row.targetRows) {
+      if (wasHidden != row.targetList.hidden) {
+        requestLayout();
+      }
+      return;
+    }
+    row.targetRows = rows;
+    for (NSView* child in [row.targetList.arrangedSubviews copy]) {
+      [row.targetList removeArrangedSubview:child];
+      [child removeFromSuperview];
+    }
+    if (items.isEmpty()) {
+      NSTextField* text = label(rows.value(0), true);
+      text.toolTip = nativeString(QObject::tr("The operation acts on every eligible body while none is picked"));
+      addFullWidth(row.targetList, text);
+    } else {
+      for (int index = 0; index < rows.size(); ++index) {
+        NSStackView* item = line();
+        [item addArrangedSubview:label(rows[index])];
+        NSButton* remove = button(QStringLiteral("−"), QStringLiteral("removeItem|%1|%2").arg(row.key).arg(index));
+        remove.accessibilityLabel = nativeString(QObject::tr("Remove %1").arg(words.value(index)));
+        [item addArrangedSubview:remove];
+        addFullWidth(row.targetList, item);
+      }
+    }
+    if (open) {
+      // As the shared form logs it.
+      qDebug().noquote() << QStringLiteral("Panel %1 picks %2 shown: %3")
+                                .arg(m_def.name, row.key, rows.join(QStringLiteral("; ")));
+    }
+    requestLayout();
   }
 
   // A value field's mark (InputDef::markFor, mitcad#980): its icon, the
@@ -2268,6 +2484,9 @@ private:
   QPointer<CommandSession> m_session;
   const CommandDef m_def;
   CommandState m_state;
+  // Whether this form's lists of target bodies are open (mitcad#4783):
+  // closed when the form is made, not remembered, not shared.
+  PanelPicksState m_picksState;
   QPointer<QWidget> m_expressionHost; // the fx tools' window (nativeExpressionHost)
   QPointer<LibraryPicker> m_picker;
   MitcadCommandFormTarget* __strong m_target;
@@ -2295,9 +2514,13 @@ private:
   NoticeLevel m_messageLevel = NoticeLevel::Hint;
   // The pointer is over the message (mitcad#1333).
   bool m_messageHovered = false;
+  // The selection field whose button the pointer is over (mitcad#4636);
+  // empty: none.
+  QString m_hoveredField;
   NSStackView* __strong m_footer;
   NSButton* __strong m_ok;
   std::vector<Row> m_rows;
+  QString m_highlightedInput; // setInputHighlighted (mitcad#3833)
   std::vector<HeaderAction> m_headerActions;
   // Declaration order keeps the presenter alive until its native adapter
   // has disconnected all callbacks, including queued model refreshes.
@@ -2336,6 +2559,11 @@ std::unique_ptr<NativeCommandForm> createNativeCommandForm(CommandSession& sessi
 - (void)messageHovered:(BOOL)on {
   if (form != nullptr) {
     form->messageHovered(on);
+  }
+}
+- (void)field:(NSString*)key hovered:(BOOL)on {
+  if (form != nullptr && key != nil) {
+    form->fieldHovered(mitcad::qtString(key), on);
   }
 }
 - (BOOL)valueField:(NSTextField*)field wheel:(NSEvent*)event {
@@ -2414,6 +2642,32 @@ std::unique_ptr<NativeCommandForm> createNativeCommandForm(CommandSession& sessi
 }
 // A message cleared ends the hover (AppKitCommandForm::setMessage); the
 // command's end takes its places away (MainWindow::updateIdleView).
+@end
+
+@implementation MitcadCommandSelectButton {
+  NSTrackingArea* hoverTracking;
+}
+// The pointer's coming and going over the field's button (mitcad#4636).
+- (void)updateTrackingAreas {
+  [super updateTrackingAreas];
+  if (hoverTracking == nil) {
+    hoverTracking = [[NSTrackingArea alloc]
+        initWithRect:NSZeroRect
+             options:NSTrackingMouseEnteredAndExited | NSTrackingActiveInActiveApp | NSTrackingInVisibleRect
+               owner:self
+            userInfo:nil];
+    [self addTrackingArea:hoverTracking];
+  }
+}
+- (void)mouseEntered:(NSEvent*)event {
+  (void)event;
+  [formTarget field:fieldKey hovered:YES];
+}
+- (void)mouseExited:(NSEvent*)event {
+  (void)event;
+  [formTarget field:fieldKey hovered:NO];
+}
+// Rebuilt rows end the hover (AppKitCommandForm::rebuildFields).
 @end
 
 @implementation MitcadCommandValueField

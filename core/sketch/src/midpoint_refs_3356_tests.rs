@@ -198,6 +198,7 @@ fn a_line_s_midpoint_lies_on_a_curve_and_at_another_midpoint() {
         b: Ref::Mid(free),
         axis: Ref::Curve(sym),
         radii: true,
+        centres: true,
     });
     edit.def.check_definition().unwrap();
     let (at, mid) = (solved_at(&edit, p), middle(&edit, free));
@@ -227,10 +228,10 @@ fn a_midpoint_is_of_a_line_or_an_arc_and_not_on_its_own_curve() {
         assert!(error.contains(words), "{error}");
     };
     let circle_mid = ConstraintKind::coincident(p, Ref::Mid(circle));
-    refused(circle_mid.clone(), "is a circle, expected line or arc");
+    refused(circle_mid.clone(), "is not a line or an arc");
     // Refused in words before the solve too.
     let early = with(circle_mid).check_new_constraint(ConstraintUid(90));
-    assert!(early.unwrap_err().contains("expected line or arc"));
+    assert!(early.unwrap_err().contains("is not a line or an arc"));
     refused(
         ConstraintKind::Coincident {
             point: Ref::Mid(l),

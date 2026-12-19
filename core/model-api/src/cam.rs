@@ -3,7 +3,7 @@
 //! `document/cam.rs`): setups, their operations, the machines with their
 //! tool libraries kept with the design, the machine library's files, the
 //! toolpaths computed through the crate `mitcad-cam` and the G-code of a
-//! setup. See `commands.md`, "CAM: setups, operations and machines".
+//! setup. See `reference/manufacturing.md`, "CAM: setups, operations and machines".
 
 use std::path::Path;
 
@@ -15,7 +15,9 @@ use super::dispatch::named_enum;
 use mitcad_model::Document;
 use mitcad_model::cam::engine::{self, Units};
 use mitcad_model::cam::library::{CamLibrary, EXAMPLES};
+use mitcad_model::cam::simulate::PostGate;
 use mitcad_model::cam::tool_files::ToolRenumber;
+use mitcad_model::cam::tool_library::{CribToolRef, LibraryToolRef};
 use mitcad_model::cam::{
     CamInput, CamMachine, CamOperationInput, CamSetupInput, CamTool, CamToolInput, SetupRef,
 };
@@ -67,6 +69,17 @@ named_enum! {
         // A copy of an operation right after it (mitcad#3019).
         "cam_operation_duplicate" => OperationDuplicate {
             operation: u32,
+            /// Into another setup (idea C2: Paste); its own when left out.
+            #[serde(default)]
+            setup: Option<SetupRef>,
+            /// Its place there (past the end: last); right after the
+            /// operation when left out.
+            #[serde(default)]
+            index: Option<usize>,
+        },
+        // A mill setup's operations sorted by tool (PT3).
+        "cam_setup_sort_by_tool" => SetupSortByTool {
+            setup: SetupRef,
         },
         "cam_machine_put" => MachinePut {
             machine: Box<CamMachine>,
@@ -86,6 +99,11 @@ named_enum! {
             /// Every setup when left out.
             #[serde(default)]
             setup: Option<SetupRef>,
+            /// Only these operations of the setup (idea C3): with every
+            /// earlier operation of it, which they may follow; the later ones
+            /// are not computed. The whole setup when left out.
+            #[serde(default)]
+            operations: Option<Vec<u32>>,
         },
         "cam_machine_from_library" => FromLibrary {
             /// `user` or `project`, or `examples`: one of MitCad's example
@@ -126,6 +144,37 @@ named_enum! {
             id: String,
             #[serde(default)]
             project: Option<String>,
+        },
+        // A body saved as a holder of the user's own into the user's
+        // library (TL6b); the design is unchanged.
+        "cam_holder_save" => HolderSave {
+            body: mitcad_model::ids::BodyUid,
+            name: String,
+            #[serde(default)]
+            deviation: Option<f64>,
+            #[serde(default)]
+            replace: bool,
+        },
+        // Bodies saved as a fixture of the user's library (FX2); the design
+        // is unchanged.
+        "cam_fixture_save" => FixtureSave {
+            /// The bodies, as a setup names them.
+            #[serde(default)]
+            bodies: Vec<mitcad_model::cam::CamBody>,
+            /// With every visible body of components placed: their paths
+            /// from the root (uids `O1/O4` or names `Vise:1`).
+            #[serde(default)]
+            occurrences: Vec<String>,
+            name: String,
+            #[serde(default)]
+            replace: bool,
+        },
+        // A fixture of the user's library copied into the design and added
+        // to a setup's fixtures (FX2).
+        "cam_fixture_insert" => FixtureInsert {
+            name: String,
+            #[serde(default)]
+            setup: Option<SetupRef>,
         },
         "cam_my_post_to_library" => MyPostToLibrary {
             id: String,
@@ -173,6 +222,129 @@ named_enum! {
             machine: String,
             number: u32,
         },
+        // Standard tool libraries and tool cribs: their files written, the
+        // design not changed (no undo step); a save may name the version
+        // it read (`expected_version`), refused when the file changed since
+        // (a folder the shop shares).
+        "cam_tool_library_put" => ToolLibraryPut {
+            /// `user` or `project`.
+            library: String,
+            #[serde(default)]
+            project: Option<String>,
+            /// The library file's id.
+            id: String,
+            name: String,
+            /// A new, empty library (refused when the id is taken); else a
+            /// rename.
+            #[serde(default)]
+            new: bool,
+            #[serde(default)]
+            expected_version: Option<u32>,
+        },
+        // The shop's cutting data (calculator C1): the user library's
+        // file written, the design not changed; refused when another save
+        // came in since `expected_version` was read.
+        "cam_cutting_data_put" => CuttingDataPut {
+            data: Box<mitcad_model::cam::cutting_data_file::CuttingData>,
+            #[serde(default)]
+            expected_version: Option<u32>,
+        },
+        "cam_tool_library_delete" => ToolLibraryDelete {
+            library: String,
+            #[serde(default)]
+            project: Option<String>,
+            id: String,
+        },
+        "cam_tool_library_tool_put" => ToolLibraryToolPut {
+            library: String,
+            #[serde(default)]
+            project: Option<String>,
+            /// The library file's id.
+            file: String,
+            /// The tool replaced; a new tool when left out.
+            #[serde(default)]
+            tool_id: Option<String>,
+            /// As `cam_tool_put` takes it; its number is not kept.
+            tool: Box<CamToolInput>,
+            #[serde(default)]
+            expected_version: Option<u32>,
+        },
+        "cam_tool_library_tool_delete" => ToolLibraryToolDelete {
+            library: String,
+            #[serde(default)]
+            project: Option<String>,
+            file: String,
+            tool_id: String,
+            #[serde(default)]
+            expected_version: Option<u32>,
+        },
+        "cam_crib_add" => CribAdd {
+            /// The crib's library: `user` or `project`.
+            library: String,
+            #[serde(default)]
+            project: Option<String>,
+            /// The library machine's id.
+            machine: String,
+            /// The standard library's tool.
+            from: LibraryToolRef,
+            /// The next free number when left out.
+            #[serde(default)]
+            number: Option<u32>,
+            #[serde(default)]
+            expected_version: Option<u32>,
+        },
+        "cam_crib_update" => CribUpdate {
+            library: String,
+            #[serde(default)]
+            project: Option<String>,
+            machine: String,
+            /// Every tool whose library changed when left out.
+            #[serde(default)]
+            numbers: Option<Vec<u32>>,
+            #[serde(default)]
+            expected_version: Option<u32>,
+        },
+        "cam_crib_back_to_library" => CribBackToLibrary {
+            library: String,
+            #[serde(default)]
+            project: Option<String>,
+            machine: String,
+            number: u32,
+            /// A tool field (`length`, `holder`, `cutting`...).
+            field: String,
+            #[serde(default)]
+            expected_version: Option<u32>,
+        },
+        // A standard library built from the cribs' tools, each entry
+        // linked to its library tool without a value changed.
+        "cam_tool_library_from_cribs" => ToolLibraryFromCribs {
+            /// The cribs' and the standard library's library: `user` or
+            /// `project`.
+            library: String,
+            #[serde(default)]
+            project: Option<String>,
+            /// The standard library's file id.
+            file: String,
+            /// A new library's name (`new`).
+            #[serde(default)]
+            name: Option<String>,
+            /// Makes the file (refused when it is there); else the tools
+            /// are added to it.
+            #[serde(default)]
+            new: bool,
+            /// Each group: the same tool in several cribs (`cam_crib_groups`).
+            groups: Vec<Vec<CribToolRef>>,
+            #[serde(default)]
+            expected_version: Option<u32>,
+        },
+        // The design's tools updated from their crib (one undo step).
+        "cam_design_tool_update" => DesignToolUpdate {
+            /// The design's machine.
+            machine: String,
+            numbers: Vec<u32>,
+            #[serde(default)]
+            project: Option<String>,
+        },
         "cam_machines_put" => MachinesPut {
             machines: Vec<CamMachine>,
             /// Tools given another number: the operations follow them.
@@ -196,6 +368,25 @@ pub(super) struct SetupWorkQuery {
     /// Its fields as `cam_setup_add` or `cam_setup_edit` takes them.
     #[serde(default)]
     changes: Box<CamSetupInput>,
+}
+
+/// The `cam_height_of` query: the work Z of a point, a level edge or a
+/// flat level face picked for an operation's height.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct HeightOfQuery {
+    setup: SetupRef,
+    at: mitcad_model::features::geom_ref::GeomRef,
+    #[serde(default)]
+    occurrence: mitcad_model::features::OccurrencePath,
+}
+
+/// The `cam_height_of` query.
+pub(super) fn height_of<K: Kernel>(
+    doc: &Document<K>,
+    query: HeightOfQuery,
+) -> Result<Value, ApiError> {
+    Ok(doc.cam_height_of_json(&query.setup, &query.at, &query.occurrence)?)
 }
 
 /// The `cam_operation_auto` query (mitcad#2813).
@@ -250,6 +441,22 @@ pub(super) struct ToolpathsQuery {
     operations: Option<Vec<u32>>,
 }
 
+/// The `cam_holes` query (H1a).
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct HolesQuery {
+    setup: SetupRef,
+    /// A drilling whose holes to tell (H1b): the operation edited, with
+    /// `changes` (its panel's fields); a new one's `changes` alone.
+    #[serde(default)]
+    operation: Option<u32>,
+    #[serde(default)]
+    changes: Option<Box<mitcad_model::cam::CamOperationInput>>,
+    /// The drill for the holes (HR1): `tool` in the answer.
+    #[serde(default)]
+    tool_search: Option<mitcad_model::cam::hole_tools::ToolSearch>,
+}
+
 /// The `cam_points_path` query.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -274,6 +481,80 @@ pub(super) struct PostQuery {
     /// setup when left out.
     #[serde(default)]
     operations: Option<Vec<u32>>,
+    /// Only these copies of the setup's toolpath patterns, by number as
+    /// Skipped Copies counts them (idea B3: cut one part again after a
+    /// broken tool); every copy when left out.
+    #[serde(default)]
+    copies: Option<Vec<u32>>,
+    /// Checked first as Simulate checks it (the post gate, H8): with
+    /// problems, not written (`blocked`, `checks`). Post Process asks.
+    #[serde(default)]
+    check: bool,
+    /// Written although Simulate finds problems in it (checked too): they
+    /// are listed at the program's start. Never the default.
+    #[serde(default)]
+    write_anyway: bool,
+    /// The grid it is checked on (mm), as `cam_playback`'s.
+    #[serde(default)]
+    resolution: Option<f64>,
+    /// The most nodes of that grid, as `cam_playback`'s.
+    #[serde(default)]
+    max_nodes: Option<usize>,
+}
+
+/// The `cam_hole_plan` query (Make Hole Operations…, HR2).
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct HolePlanQuery {
+    setup: SetupRef,
+    #[serde(flatten)]
+    ask: mitcad_model::cam::hole_tools::HolePlanAsk,
+}
+
+/// The `cam_hole_plan` query.
+pub(super) fn hole_plan<K: Kernel>(
+    doc: &Document<K>,
+    query: &HolePlanQuery,
+) -> Result<Value, ApiError> {
+    Ok(doc.cam_hole_plan_json(&query.setup, &query.ask)?)
+}
+
+/// The `cam_setup_sheet` query (idea A9): a setup's sheet for the
+/// operator as an HTML page.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct SetupSheetQuery {
+    setup: SetupRef,
+    /// The design's name, to head the page.
+    #[serde(default)]
+    design: Option<String>,
+}
+
+/// The `cam_setup_sheet` query.
+pub(super) fn setup_sheet<K: Kernel>(
+    doc: &Document<K>,
+    query: &SetupSheetQuery,
+) -> Result<Value, ApiError> {
+    Ok(doc.cam_setup_sheet_json(&query.setup, query.design.as_deref())?)
+}
+
+/// The `cam_timeline` query: a milling setup's moves with their times.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct TimelineQuery {
+    setup: SetupRef,
+    /// Only these operations of the setup (ids), as Post Process writes
+    /// them; the whole setup when left out.
+    #[serde(default)]
+    operations: Option<Vec<u32>>,
+}
+
+/// The `cam_timeline` query.
+pub(super) fn timeline<K: Kernel>(
+    doc: &Document<K>,
+    query: &TimelineQuery,
+) -> Result<Value, ApiError> {
+    Ok(doc.cam_timeline_json(&query.setup, query.operations.as_deref())?)
 }
 
 /// The `cam_auto_bottom` query (mitcad#2792): the Bottom an operation's
@@ -352,9 +633,14 @@ pub(super) fn run_cam_command<K: Kernel>(
             doc.move_cam_operation(operation, setup.as_ref(), index)?;
             json!({})
         }
-        CamCommand::OperationDuplicate { operation } => {
-            json!({"operation": doc.duplicate_cam_operation(operation)?})
+        CamCommand::OperationDuplicate {
+            operation,
+            setup,
+            index,
+        } => {
+            json!({"operation": doc.duplicate_cam_operation_to(operation, setup.as_ref(), index)?})
         }
+        CamCommand::SetupSortByTool { setup } => doc.sort_cam_setup_by_tool(&setup)?,
         CamCommand::MachinePut { machine } => {
             let id = machine.id.clone();
             doc.put_cam_machine(*machine)?;
@@ -371,7 +657,9 @@ pub(super) fn run_cam_command<K: Kernel>(
             doc.delete_cam_tool(&machine, number)?;
             json!({})
         }
-        CamCommand::Generate { setup } => doc.generate_cam(setup.as_ref())?,
+        CamCommand::Generate { setup, operations } => {
+            doc.generate_cam_operations(setup.as_ref(), operations.as_deref())?
+        }
         CamCommand::FromLibrary {
             library: from,
             id,
@@ -423,6 +711,31 @@ pub(super) fn run_cam_command<K: Kernel>(
                 project.as_deref().map(Path::new),
             )?;
             json!({"controller": controller})
+        }
+        CamCommand::HolderSave {
+            body,
+            name,
+            deviation,
+            replace,
+        } => doc.save_cam_holder(body, &name, deviation, replace)?,
+        CamCommand::FixtureSave {
+            bodies,
+            occurrences,
+            name,
+            replace,
+        } => {
+            let components = occurrences
+                .iter()
+                .map(|o| {
+                    doc.assembly()
+                        .find_path(o.trim())
+                        .ok_or_else(|| ApiError(format!("no occurrence path {o}")))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            doc.save_cam_fixture(&bodies, &components, &name, replace)?
+        }
+        CamCommand::FixtureInsert { name, setup } => {
+            doc.insert_cam_fixture(&name, setup.as_ref())?
         }
         CamCommand::MyPostToLibrary {
             id,
@@ -494,6 +807,148 @@ pub(super) fn run_cam_command<K: Kernel>(
             )?;
             json!({"version": version})
         }
+        CamCommand::ToolLibraryPut {
+            library: to,
+            project,
+            id,
+            name,
+            new,
+            expected_version,
+        } => {
+            let (path, version) = doc.put_cam_tool_library(
+                library(&to)?,
+                project.as_deref().map(Path::new),
+                &id,
+                &name,
+                new,
+                expected_version,
+            )?;
+            json!({"path": path.display().to_string(), "version": version})
+        }
+        CamCommand::CuttingDataPut {
+            data,
+            expected_version,
+        } => doc.put_cam_cutting_data(&data, expected_version)?,
+        CamCommand::ToolLibraryDelete {
+            library: from,
+            project,
+            id,
+        } => {
+            doc.delete_cam_tool_library(library(&from)?, project.as_deref().map(Path::new), &id)?;
+            json!({})
+        }
+        CamCommand::ToolLibraryToolPut {
+            library: to,
+            project,
+            file,
+            tool_id,
+            tool,
+            expected_version,
+        } => {
+            let (tool, version) = doc.put_cam_tool_library_tool(
+                library(&to)?,
+                project.as_deref().map(Path::new),
+                &file,
+                tool_id.as_deref(),
+                &tool,
+                expected_version,
+            )?;
+            json!({"tool": tool, "version": version})
+        }
+        CamCommand::ToolLibraryToolDelete {
+            library: from,
+            project,
+            file,
+            tool_id,
+            expected_version,
+        } => {
+            let version = doc.delete_cam_tool_library_tool(
+                library(&from)?,
+                project.as_deref().map(Path::new),
+                &file,
+                &tool_id,
+                expected_version,
+            )?;
+            json!({"version": version})
+        }
+        CamCommand::CribAdd {
+            library: to,
+            project,
+            machine,
+            from,
+            number,
+            expected_version,
+        } => {
+            let (number, version) = doc.add_cam_crib_tool(
+                library(&to)?,
+                project.as_deref().map(Path::new),
+                &machine,
+                &from,
+                number,
+                expected_version,
+            )?;
+            json!({"number": number, "version": version})
+        }
+        CamCommand::CribUpdate {
+            library: of,
+            project,
+            machine,
+            numbers,
+            expected_version,
+        } => {
+            let (updated, version) = doc.update_cam_crib(
+                library(&of)?,
+                project.as_deref().map(Path::new),
+                &machine,
+                numbers.as_deref(),
+                expected_version,
+            )?;
+            json!({"updated": updated, "version": version})
+        }
+        CamCommand::CribBackToLibrary {
+            library: of,
+            project,
+            machine,
+            number,
+            field,
+            expected_version,
+        } => {
+            let version = doc.cam_crib_back_to_library(
+                library(&of)?,
+                project.as_deref().map(Path::new),
+                &machine,
+                number,
+                &field,
+                expected_version,
+            )?;
+            json!({"version": version})
+        }
+        CamCommand::ToolLibraryFromCribs {
+            library: of,
+            project,
+            file,
+            name,
+            new,
+            groups,
+            expected_version,
+        } => doc.build_cam_tool_library_from_cribs(
+            library(&of)?,
+            project.as_deref().map(Path::new),
+            &file,
+            name.as_deref(),
+            new,
+            &groups,
+            expected_version,
+        )?,
+        CamCommand::DesignToolUpdate {
+            machine,
+            numbers,
+            project,
+        } => {
+            let updated =
+                doc.update_cam_design_tools(&machine, &numbers, project.as_deref().map(Path::new))?;
+            json!({"updated": updated})
+        }
         CamCommand::MachinesPut {
             machines,
             renumbered,
@@ -530,6 +985,98 @@ pub(super) fn library_machine<K: Kernel>(
         &query.id,
         query.project.as_deref().map(Path::new),
     )?)
+}
+
+/// The `cam_cutting_data` query: the shop's cutting data (calculator C1).
+pub(super) fn cutting_data<K: Kernel>(doc: &Document<K>) -> Result<Value, ApiError> {
+    Ok(doc.cam_cutting_data_json()?)
+}
+
+/// The `cam_tool_libraries` query.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ToolLibrariesQuery {
+    #[serde(default)]
+    project: Option<String>,
+}
+
+/// The `cam_tool_libraries` query: the standard libraries.
+pub(super) fn tool_libraries<K: Kernel>(doc: &Document<K>, query: &ToolLibrariesQuery) -> Value {
+    doc.cam_tool_libraries_json(query.project.as_deref().map(Path::new))
+}
+
+/// The `cam_crib_groups` query.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct CribGroupsQuery {
+    /// The cribs' library: `user` or `project`.
+    library: String,
+    #[serde(default)]
+    project: Option<String>,
+}
+
+/// The `cam_crib_groups` query: the cribs' tools not from a library,
+/// grouped by the same tool.
+pub(super) fn crib_groups<K: Kernel>(
+    doc: &Document<K>,
+    query: &CribGroupsQuery,
+) -> Result<Value, ApiError> {
+    Ok(doc.cam_crib_groups_json(
+        library(&query.library)?,
+        query.project.as_deref().map(Path::new),
+    )?)
+}
+
+/// The `cam_crib_changes` query.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct CribChangesQuery {
+    /// The crib's library: `user` or `project`.
+    library: String,
+    machine: String,
+    #[serde(default)]
+    project: Option<String>,
+}
+
+/// The `cam_crib_changes` query: each crib entry against its library tool.
+pub(super) fn crib_changes<K: Kernel>(
+    doc: &Document<K>,
+    query: &CribChangesQuery,
+) -> Result<Value, ApiError> {
+    Ok(doc.cam_crib_changes_json(
+        library(&query.library)?,
+        query.project.as_deref().map(Path::new),
+        &query.machine,
+    )?)
+}
+
+/// The `cam_cutting_calculate` query: the speeds and feeds calculator's
+/// starting values for a tool's row or an operation (the model's
+/// `cutting_calc.rs`).
+pub(super) fn cutting_calculate<K: Kernel>(
+    doc: &Document<K>,
+    query: &mitcad_model::cam::cutting_query::CuttingCalculate,
+) -> Result<Value, ApiError> {
+    Ok(doc.cam_cutting_calculate_json(query)?)
+}
+
+/// The `cam_design_tool_changes` query.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct DesignToolChangesQuery {
+    /// The design's machine.
+    machine: String,
+    #[serde(default)]
+    project: Option<String>,
+}
+
+/// The `cam_design_tool_changes` query: the design's tools against their
+/// crib.
+pub(super) fn design_tool_changes<K: Kernel>(
+    doc: &Document<K>,
+    query: &DesignToolChangesQuery,
+) -> Result<Value, ApiError> {
+    Ok(doc.cam_design_tool_changes_json(&query.machine, query.project.as_deref().map(Path::new))?)
 }
 
 /// The `cam_tool_uses` query (mitcad#2839).
@@ -653,6 +1200,17 @@ pub(super) fn toolpaths<K: Kernel>(
     Ok(doc.cam_toolpaths_json(&query.setup, query.operations.as_deref())?)
 }
 
+/// The `cam_holes` query (H1a): the holes and bosses of a mill setup's
+/// bodies along its Z.
+pub(super) fn holes<K: Kernel>(doc: &Document<K>, query: &HolesQuery) -> Result<Value, ApiError> {
+    Ok(doc.cam_holes_json(
+        &query.setup,
+        query.operation,
+        query.changes.as_deref().cloned(),
+        query.tool_search.as_ref(),
+    )?)
+}
+
 /// The `cam_points_path` query.
 pub(super) fn points_path<K: Kernel>(
     doc: &Document<K>,
@@ -690,6 +1248,13 @@ pub(super) fn post<K: Kernel>(doc: &Document<K>, query: &PostQuery) -> Result<Va
         query.dialect.as_deref(),
         query.units,
         query.operations.as_deref(),
+        query.copies.as_deref(),
+        &PostGate {
+            check: query.check,
+            write_anyway: query.write_anyway,
+            resolution: query.resolution,
+            max_nodes: query.max_nodes,
+        },
     )?)
 }
 
@@ -766,6 +1331,9 @@ pub(super) struct SimulateQuery {
     /// `heights` (the default) or `remaining`.
     #[serde(default)]
     result: mitcad_model::cam::simulate::SimulateResult,
+    /// Also each operation run on its own from the uncut stock (LK0).
+    #[serde(default)]
+    alone: bool,
 }
 
 /// The `cam_simulate` query.
@@ -780,6 +1348,7 @@ pub(super) fn simulate<K: Kernel>(
         max_nodes: query.max_nodes,
         tolerance: query.tolerance,
         result: query.result,
+        alone: query.alone,
     };
     Ok(doc.cam_simulate_json(&query.setup, &options)?)
 }
@@ -804,7 +1373,18 @@ pub(super) fn tool_shape<K: Kernel>(
     let (nose_radius, inside) = match tool.shape {
         ToolKind::Turning { nose_radius } => (nose_radius, false),
         ToolKind::Boring { nose_radius } => (nose_radius, true),
-        _ => return Ok(json!({"tool": tool})),
+        // A milling tool's revolved outline, from the tip up, and its
+        // holder of the holder library above it (TL6a): its picture.
+        _ => {
+            // A holder of the user's own first (TL6b).
+            let (holder, note) = doc.cam_tool_holder(&tool, false);
+            return Ok(json!({
+                "tool": tool,
+                "profile": tool.profile(),
+                "tool_holder": holder,
+                "holder_note": note,
+            }));
+        }
     };
     let Some(geometry) = &tool.insert else {
         return Ok(json!({"tool": tool}));
@@ -827,6 +1407,123 @@ pub(super) fn tool_shape<K: Kernel>(
         "nose_radius_from_code": geometry.typed.nose_radius.is_none() && !geometry.insert.is_empty(),
         "outline": geometry.outline(nose_radius, inside, tool.diameter),
     }))
+}
+
+/// The `cam_tool_bodies` query (simulation S4a): a setup's operations
+/// with what the player draws for their tools.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ToolBodiesQuery {
+    pub(super) setup: SetupRef,
+}
+
+/// The `cam_table` query (FX1): the table of a setup's machine where
+/// Simulate draws it.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct TableQuery {
+    pub(super) setup: SetupRef,
+}
+
+/// The `cam_table_from_file` query (FX2): the machine's table a part file
+/// makes.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct TableFromFileQuery {
+    pub(super) path: String,
+    /// The way that is up in the file: `z`, `y` or `x`.
+    #[serde(default)]
+    pub(super) up: engine::table::PartUp,
+}
+
+/// The `cam_fixtures` query (FX2): a setup's fixtures as Simulate draws
+/// them.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct FixturesQuery {
+    pub(super) setup: SetupRef,
+}
+
+/// The `cam_fixture_library` query (FX2): the user's fixtures, and with
+/// `name` that one's size and bodies.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct FixtureLibraryQuery {
+    #[serde(default)]
+    pub(super) name: Option<String>,
+}
+
+/// The `cam_holders` query (TL6a): the holder library's common holders,
+/// its tapers and nose systems, and the holders of the user's own (`own`,
+/// TL6b); with `name`, the holder it names (one of the user's own first).
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct HoldersQuery {
+    #[serde(default)]
+    name: Option<String>,
+}
+
+/// The `cam_holders` query.
+pub(super) fn holders<K: Kernel>(
+    doc: &Document<K>,
+    query: &HoldersQuery,
+) -> Result<Value, ApiError> {
+    use engine::holder;
+    if let Some(name) = &query.name {
+        if let Some(own) = doc.cam_own_holder(name) {
+            return Ok(json!({"holder": {"name": own.name, "profile": own.outline,
+                                        "gauge_length": own.gauge_length, "own": true}}));
+        }
+        return match holder::library_holder(name) {
+            Some(made) => Ok(json!({"holder": made.map_err(ApiError)?})),
+            None => Err(ApiError(format!(
+                "{} is not a holder of the holder library: name it as taper, system and gauge length, such as BT40-ER32-70.",
+                name.trim()
+            ))),
+        };
+    }
+    let tapers: Vec<Value> = holder::TAPERS
+        .iter()
+        .map(|t| {
+            let systems: Vec<Value> = t
+                .systems
+                .iter()
+                .filter_map(|name| holder::SYSTEMS.iter().find(|s| s.name == *name))
+                .map(
+                    |s| json!({"name": s.name, "min_gauge_length": holder::min_gauge_length(t, s)}),
+                )
+                .collect();
+            json!({"name": t.name, "flange_diameter": t.flange_diameter,
+                   "flange_height": t.flange_height, "systems": systems})
+        })
+        .collect();
+    // The folder the user's own holders are saved in (Edit Tool's Open
+    // Holders Folder); null without a user library.
+    let own_folder = mitcad_model::cam::library::library_folder(CamLibrary::User, None)
+        .ok()
+        .map(|f| {
+            f.join(mitcad_model::cam::library::HOLDERS_DIR)
+                .display()
+                .to_string()
+        });
+    Ok(json!({
+        "own": doc.cam_own_holders_json(),
+        "own_folder": own_folder,
+        "holders": holder::standard_holders(),
+        "tapers": tapers,
+        "systems": holder::SYSTEMS,
+        "max_gauge_length": holder::MAX_GAUGE_LENGTH,
+    }))
+}
+
+/// The `cam_holder_from_body` query (TL6b): the holder a body makes, as
+/// Save as Holder… shows it.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct HolderFromBodyQuery {
+    pub(super) body: mitcad_model::ids::BodyUid,
+    #[serde(default)]
+    pub(super) deviation: Option<f64>,
 }
 
 /// The `cam_edge_chain` query (mitcad#3013, Select Chain): the loop of

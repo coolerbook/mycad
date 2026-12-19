@@ -2,10 +2,13 @@
 // Test steps for the Docked layout's docks (mitcad#1455): the window's menu
 // of its panels opened from a dock's title row (dock-title-context) and its
 // entries (expect-popup-entries), a dock's close button (dock-close), and a
-// dock shown or hidden with its View menu entry (expect-dock); a dock
+// dock shown or hidden with its View menu entry, or hidden by a page while
+// its entry keeps the user's choice (expect-dock); a dock
 // floated at a place or docked at an area, and where it is (dock-float,
-// expect-dock-float, dock-area, expect-dock-area; mitcad#2070); see
-// TestDriver.hpp.
+// expect-dock-float, dock-area, expect-dock-area; mitcad#2070); a dock
+// floated with its Float button and its native window owned by the main
+// window's as the window system holds it (dock-float-button,
+// expect-dock-owned; mitcad#4368); see TestDriver.hpp.
 #include "TestDriver.hpp"
 
 #include <cstdlib>
@@ -33,6 +36,7 @@
 
 #include "ChromeStyle.hpp"
 #include "DockState.hpp"
+#include "FloatingPanelWindow.hpp"
 
 namespace mitcad {
 namespace {
@@ -47,16 +51,31 @@ QString entryText(QString text) {
   return text.trimmed();
 }
 
-// The dock's close button: the Docked title row's own (PanelTitleBar,
-// "panelClose"), else Qt's title bar's.
-QAbstractButton* closeButton(QDockWidget* dock) {
+// The panel's own name, as its View › Panels entry shows it. Frameless
+// floating panels include the design name in their title row (mitcad#3634,
+// MainWindow::updateDesignCue).
+QString panelEntryTitle(const QDockWidget& dock) {
+  const QString title = dock.windowTitle();
+  const QString plain = dock.property("mitcadPanelTitle").toString();
+  if (!plain.isEmpty() && title == dock.property("mitcadPanelCueTitle").toString()) {
+    return plain;
+  }
+  return title;
+}
+
+// The dock's close button (or its Float button, `floatButton`): the Docked
+// title row's own (PanelTitleBar, "panelClose", "panelFloat"), else Qt's
+// title bar's.
+QAbstractButton* closeButton(QDockWidget* dock, bool floatButton = false) {
   if (dock == nullptr) {
     return nullptr;
   }
   if (QWidget* title = dock->titleBarWidget()) {
-    return title->findChild<QAbstractButton*>(QStringLiteral("panelClose"));
+    return title->findChild<QAbstractButton*>(floatButton ? QStringLiteral("panelFloat")
+                                                          : QStringLiteral("panelClose"));
   }
-  return dock->findChild<QAbstractButton*>(QStringLiteral("qt_dockwidget_closebutton"));
+  return dock->findChild<QAbstractButton*>(floatButton ? QStringLiteral("qt_dockwidget_floatbutton")
+                                                       : QStringLiteral("qt_dockwidget_closebutton"));
 }
 
 // A point on the dock's title row, left of its buttons, in the dock's
@@ -97,9 +116,44 @@ bool TestDriver::runDockStep(const QString& name, const QStringList& a, int line
   const bool matches = name == QLatin1String("dock-title-context") || name == QLatin1String("expect-popup-entries") ||
                        name == QLatin1String("dock-close") || name == QLatin1String("expect-dock") ||
                        name == QLatin1String("dock-float") || name == QLatin1String("expect-dock-float") ||
-                       name == QLatin1String("dock-area") || name == QLatin1String("expect-dock-area");
+                       name == QLatin1String("dock-area") || name == QLatin1String("expect-dock-area") ||
+                       name == QLatin1String("expect-floating-docks") ||
+                       name == QLatin1String("dock-float-button") || name == QLatin1String("expect-dock-owned");
   if (!matches) {
     return false;
+  }
+
+  if (name == QLatin1String("expect-floating-docks")) {
+    // <dock> <count>: the floated docks of that name in sight, of every
+    // design (mitcad#4494): one per design window, those of designs behind
+    // another's tab or under the active design's hidden.
+    int count = 0;
+    if (!toInt(a.at(1), count) || count < 0) {
+      fail(line, QStringLiteral("expect-floating-docks <dock> <count>"));
+      return true;
+    }
+    const QString dockName = a.at(0);
+    whenReady(
+        [this, dockName, count] {
+          QStringList seen;
+          // Also a panel's window of its own by its name, as the Floating
+          // layout's Timeline window, `timelineWindow` (mitcad#4544).
+          for (QWidget* widget : QApplication::topLevelWidgets()) {
+            const auto* dock = qobject_cast<QDockWidget*>(widget);
+            if (widget->objectName() == dockName && widget->isVisible() && (dock == nullptr || dock->isFloating())) {
+              seen << QStringLiteral("'%1'").arg(widget->windowTitle());
+            }
+          }
+          m_waitDetail = QStringLiteral("%1 in sight%2")
+                             .arg(seen.size())
+                             .arg(seen.isEmpty() ? QString() : QStringLiteral(": ") + seen.join(QStringLiteral(", ")));
+          return seen.size() == count;
+        },
+        6, QStringLiteral("not %1 floating '%2' docks in sight").arg(count).arg(dockName),
+        [this, dockName] {
+          qInfo().noquote() << QStringLiteral("TestDriver: floating %1 %2").arg(dockName, m_waitDetail);
+        });
+    return true;
   }
 
   if (name == QLatin1String("expect-popup-entries")) {
@@ -170,9 +224,11 @@ bool TestDriver::runDockStep(const QString& name, const QStringList& a, int line
     return true;
   }
 
-  if (name == QLatin1String("dock-close")) {
+  if (name == QLatin1String("dock-close") || name == QLatin1String("dock-float-button")) {
     // The pointer over the title row: the Docked title row shows its float
-    // and close buttons only then.
+    // and close buttons only then. dock-float-button clicks the Float
+    // button (mitcad#4368), as a person floats the panel.
+    const bool floatButton = name == QLatin1String("dock-float-button");
     queue([this, dock, dockName, shown, line] {
       if (!shown(dock.data())) {
         fail(line, QStringLiteral("the dock '%1' is not shown").arg(dockName));
@@ -186,10 +242,11 @@ bool TestDriver::runDockStep(const QString& name, const QStringList& a, int line
       }
     });
     for (const bool press : {true, false}) {
-      queue([this, dock, dockName, press, line] {
-        QAbstractButton* button = closeButton(dock.data());
+      queue([this, dock, dockName, press, floatButton, line] {
+        QAbstractButton* button = closeButton(dock.data(), floatButton);
         if (button == nullptr || !button->isVisible() || !button->isEnabled()) {
-          fail(line, QStringLiteral("the dock '%1' shows no close button").arg(dockName));
+          fail(line, QStringLiteral("the dock '%1' shows no %2 button")
+                         .arg(dockName, floatButton ? QStringLiteral("Float") : QStringLiteral("close")));
           return;
         }
         const QPoint point = button->rect().center();
@@ -200,6 +257,46 @@ bool TestDriver::runDockStep(const QString& name, const QStringList& a, int line
         QCoreApplication::sendEvent(button, &event);
       });
     }
+    return true;
+  }
+
+  if (name == QLatin1String("expect-dock-owned")) {
+    // <dock>: the floated dock's native window as the window system holds
+    // it (mitcad#4368, FloatingPanelWindow::systemOwnership): owned by the
+    // main window's, out of the task bar, a normal window. Logs the native
+    // windows, which tools/ui-floating-panel-owner-test.sh reads again with
+    // xprop.
+    if (!FloatingPanelWindow::systemOwnershipReadable()) {
+      fail(line, QStringLiteral("expect-dock-owned reads the native windows of X11 and Windows only, not of '%1'")
+                     .arg(QGuiApplication::platformName()));
+      return true;
+    }
+    const QPointer<QWidget> main = m_main;
+    whenReady(
+        [this, dock, main] {
+          if (dock.isNull() || main.isNull() || !dock->isFloating() || !dock->isVisible()) {
+            m_waitDetail = QStringLiteral("not floating and shown");
+            return false;
+          }
+          if (!FloatingPanelWindow::isSystemWindow(dock.data())) {
+            m_waitDetail = QStringLiteral("not yet a window of the system's own");
+            return false;
+          }
+          const FloatingPanelWindow::SystemOwnership held = FloatingPanelWindow::systemOwnership(dock.data());
+          m_waitDetail = held.detail;
+          // The main window's top-level window, as the panel's owner is.
+          return held.readable && held.owned && held.outOfTaskBar && held.normalWindow &&
+                 held.mainWindow == static_cast<quintptr>(main->window()->internalWinId());
+        },
+        6, QStringLiteral("the floated dock '%1' is not owned by the main window as the window system holds it")
+               .arg(dockName),
+        [dock, dockName] {
+          const FloatingPanelWindow::SystemOwnership held = FloatingPanelWindow::systemOwnership(dock.data());
+          qInfo().noquote() << QStringLiteral("TestDriver: dock %1 owned by the main window: window 0x%2, "
+                                              "main window 0x%3; %4")
+                                   .arg(dockName, QString::number(held.window, 16),
+                                        QString::number(held.mainWindow, 16), held.detail);
+        });
     return true;
   }
 
@@ -238,10 +335,19 @@ bool TestDriver::runDockStep(const QString& name, const QStringList& a, int line
             m_waitDetail = QStringLiteral("not floating and shown");
             return false;
           }
-          const QPoint at = dock->frameGeometry().topLeft() - screen->availableGeometry().topLeft();
+          const QPoint origin = screen->availableGeometry().topLeft();
+          const QPoint at = dock->frameGeometry().topLeft() - origin;
+          // A dock with the system's title bar (FloatingPanelWindow) on
+          // Windows: Qt's frame leaves out the system's invisible resize
+          // borders once the window is shown, so the place move() gave can
+          // read as the window's own top left instead (mitcad#3663).
+          const QPoint inner = dock->geometry().topLeft() - origin;
           m_waitDetail = QStringLiteral("floating at %1, %2, %3x%4")
                              .arg(at.x()).arg(at.y()).arg(dock->width()).arg(dock->height());
-          return std::abs(at.x() - x) <= 1 && std::abs(at.y() - y) <= 1 && std::abs(dock->width() - width) <= 1 &&
+          const auto placedAt = [x, y](const QPoint& p) {
+            return std::abs(p.x() - x) <= 1 && std::abs(p.y() - y) <= 1;
+          };
+          return (placedAt(at) || placedAt(inner)) && std::abs(dock->width() - width) <= 1 &&
                  std::abs(dock->height() - height) <= 1;
         },
         6, QStringLiteral("the dock '%1' does not float at %2, %3 with the size %4x%5")
@@ -293,23 +399,29 @@ bool TestDriver::runDockStep(const QString& name, const QStringList& a, int line
     return true;
   }
 
-  // expect-dock <dock> shown|hidden
+  // expect-dock <dock> shown|hidden|hidden-by-page. hidden-by-page: the
+  // dock hidden while its View › Panels entry stays checked, as for the
+  // Timeline, whose entry is the user's choice kept for every window
+  // (view.timeline, mitcad#3663): the Start page, Render or a drawing hide
+  // its dock until they close, and its entry does not change.
+  const bool byPage = a.at(1) == QLatin1String("hidden-by-page");
   const bool wantShown = a.at(1) == QLatin1String("shown");
-  if (!wantShown && a.at(1) != QLatin1String("hidden")) {
-    fail(line, QStringLiteral("expect-dock <dock> shown|hidden"));
+  if (!wantShown && !byPage && a.at(1) != QLatin1String("hidden")) {
+    fail(line, QStringLiteral("expect-dock <dock> shown|hidden|hidden-by-page"));
     return true;
   }
+  const bool wantChecked = wantShown || byPage;
   // The entry in View › Panels (mitcad#1975), found each time: a change of
   // the layout fills the menu bar again.
   const QPointer<QWidget> main = m_main;
   whenReady(
-      [this, dock, main, wantShown, shown] {
+      [this, dock, main, wantShown, wantChecked, shown] {
         QMenu* view = main ? main->findChild<QMenu*>(QStringLiteral("viewPanelsMenu")) : nullptr;
         if (dock.isNull() || view == nullptr) {
           m_waitDetail = QStringLiteral("the dock or the View menu's Panels is gone");
           return false;
         }
-        const QString title = entryText(dock->windowTitle());
+        const QString title = entryText(panelEntryTitle(*dock));
         const QAction* entry = nullptr;
         for (const QAction* action : view->actions()) {
           if (action->isCheckable() && action->isVisible() &&
@@ -330,17 +442,17 @@ bool TestDriver::runDockStep(const QString& name, const QStringList& a, int line
           entryState = entry->isChecked() ? QStringLiteral("checked") : QStringLiteral("unchecked");
         }
         m_waitDetail = QStringLiteral("dock %1, View/Panels/%2 %3").arg(dockState, title, entryState);
-        if (entry == nullptr || entry->isChecked() != wantShown) {
+        if (entry == nullptr || entry->isChecked() != wantChecked) {
           return false;
         }
         return wantShown ? isShown : dock->isHidden();
       },
       6, QStringLiteral("the dock '%1' is not %2 with its View menu entry").arg(dockName, a.at(1)),
-      [dock, dockName, wantShown] {
+      [dock, dockName, wantShown, wantChecked] {
         qDebug().noquote() << QStringLiteral("TestDriver: dock %1 %2, View/Panels/%3 %4")
                                   .arg(dockName, wantShown ? QStringLiteral("shown") : QStringLiteral("hidden"),
-                                       dock.isNull() ? QString() : entryText(dock->windowTitle()),
-                                       wantShown ? QStringLiteral("checked") : QStringLiteral("unchecked"));
+                                       dock.isNull() ? QString() : entryText(panelEntryTitle(*dock)),
+                                       wantChecked ? QStringLiteral("checked") : QStringLiteral("unchecked"));
       });
   return true;
 }
@@ -360,6 +472,12 @@ const TestDriver::StepSpec kStepSpecs[] = {
     {"expect-dock-float", 5, 5, TestDriver::kIdle},
     {"dock-area", 2, 2, TestDriver::kInputOfMain},
     {"expect-dock-area", 2, 2, TestDriver::kIdle},
+    // The floated docks of a name in sight across the designs (mitcad#4494).
+    {"expect-floating-docks", 2, 2, TestDriver::kIdle},
+    // The Float button, and the floated dock's native window as the window
+    // system holds it (mitcad#4368).
+    {"dock-float-button", 1, 1, TestDriver::kInputOfMain},
+    {"expect-dock-owned", 1, 1, TestDriver::kIdle},
 };
 
 } // namespace

@@ -336,13 +336,21 @@ fn a_trim_previews_its_extended_tool_past_the_body() {
     b.doc.add_feature(&trim, None).unwrap();
     assert_eq!(b.doc.kernel().count("extended_tool"), made);
     b.doc.undo();
-    // Not extended, or by sketch curves: no extended tool.
+    // By sketch curves (mitcad#4509): the curves swept as the trim sweeps
+    // them, which Extend Trimming Tool lengthens where they fall short.
     let line = line(&mut b.doc, b.sketch, [-10.0, 20.0], [70.0, 20.0]);
+    let by_line = json!({"type": "trim_surface", "body": walls,
+                         "tool": {"sketch": b.sketch, "curves": [line]}, "keep": [[0, 30, 5]]});
+    b.doc.preview_add(&def(by_line.clone()), None).unwrap();
+    let tool = b.doc.preview_tool().expect("the swept curves");
+    assert_eq!(tool.history, "extended_tool(body,true)");
+    // Not extended: no extended tool.
+    let mut plain_line = by_line;
+    plain_line["extend"] = json!(false);
     for tool in [
         json!({"type": "trim_surface", "body": walls, "tool": face, "extend": false,
                "keep": [[0, 30, 5]]}),
-        json!({"type": "trim_surface", "body": walls,
-               "tool": {"sketch": b.sketch, "curves": [line]}, "keep": [[0, 30, 5]]}),
+        plain_line,
     ] {
         b.doc.preview_add(&def(tool), None).unwrap();
         assert!(b.doc.preview_tool().is_none());
@@ -801,7 +809,7 @@ fn a_boundary_surface_fills_a_loop_or_runs_through_a_network() {
         ),
         (
             json!({"type": "boundary_surface", "u": [curve(&l1), {"sketch": sketch, "curves": [l3], "continuity": "g1"}]}),
-            "continuity is for the curves of a boundary loop",
+            "pick the face it meets",
         ),
         (
             json!({"type": "boundary_surface", "boundary": [{"sketch": sketch, "curves": [l1], "body": walls}, curve(&l2)]}),
@@ -812,6 +820,50 @@ fn a_boundary_surface_fills_a_loop_or_runs_through_a_network() {
         let error = refused(&mut b.doc, value);
         assert!(error.contains(expected), "{error}");
     }
+}
+
+/// A network of edges picked one by one (mitcad#3534, GitHub #1192): each
+/// click of Boundary Surface's Network is a curve of its own, a solid's
+/// named edge `{"body", "edges": [e]}`, a surface body's open edge by its
+/// opening and a point on it, beside sketch curves; the kernel gets them in
+/// the order listed, each a chain of one edge, and the feature references
+/// both bodies.
+#[test]
+fn a_network_runs_through_single_named_and_open_edges_beside_sketch_curves() {
+    let (mut b, walls) = block_and_walls();
+    let sketch = b.sketch;
+    let l1 = line(&mut b.doc, sketch, [100.0, 0.0], [110.0, 0.0]);
+    let names = faces(&b.doc, walls);
+    let front = top_edge(b.extrude, 1, &b.region, 0).to_string();
+    let back = top_edge(b.extrude, 1, &b.region, 2).to_string();
+    let open = json!({"body": walls,
+                      "openings": [{"opening": {"faces": [names[0]]}, "at": [[0.0, 0.0, 10.0]]}]});
+    let uid = add(
+        &mut b.doc,
+        json!({"type": "boundary_surface",
+               "u": [{"body": b.body, "edges": [front]}, {"body": b.body, "edges": [back]}],
+               "v": [open, {"sketch": sketch, "curves": [l1]}]}),
+    );
+    ok(&b.doc, uid);
+    assert_eq!(faces(&b.doc, body("F4.b0")), ["F4:boundary"]);
+    assert_eq!(
+        specs(&b.doc, "boundary_surface"),
+        [format!(
+            "boundary_surface(F4: u [1 edges, 0 openings g0; 1 edges, 0 openings g0] \
+             v [0 edges, 1 openings g0; curves {l1} g0])"
+        )]
+    );
+    let references = b.doc.feature(uid).unwrap().def.references();
+    assert!(
+        references.features.contains(&b.body.feature),
+        "{:?}",
+        references.features
+    );
+    assert!(
+        references.features.contains(&walls.feature),
+        "{:?}",
+        references.features
+    );
 }
 
 /// A loop of curves of three sketches, two planar and a 3D one, listed in

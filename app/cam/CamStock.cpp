@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: MIT
 // The stock in Simulate: the height grid's runs, its surface and shades,
 // the snapshots' places (mitcad#1013; CamStock.hpp).
+#include "../framework/Theme.hpp"
 #include "CamStock.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <numeric>
+#include <thread>
 #include <array>
 #include <cmath>
+#include <limits>
+#include <optional>
 #include <utility>
 
 #include <QJsonValue>
@@ -16,6 +22,30 @@ namespace {
 
 // A node at the stock's bottom this close holds no material (mm).
 constexpr double kEmpty = 1e-6;
+// Two slopes across a node further apart than this (rise per run: about
+// 45 degrees) are a step, not a smooth surface (S4c).
+constexpr double kSmoothTurn = 1.0;
+// A triangle rising more than this many of the grid's steps across it
+// (about 76 degrees) is a wall: drawn with level normals of its own.
+constexpr double kWallSteps = 4.0;
+// A wall's normal reads the heights this many nodes round it, weighted by
+// exp(-d^2 / (2 * 1.5^2)) for d^2 = 0 .. 2 * 3^2 nodes squared (S4d).
+constexpr int kWallReach = 3;
+constexpr std::array<double, 19> kWallWeights = [] {
+  std::array<double, 19> w{};
+  // (constexpr exp: a series, exact enough for weights.)
+  for (std::size_t d = 0; d < w.size(); ++d) {
+    const double x = -static_cast<double>(d) / (2.0 * 1.5 * 1.5);
+    double term = 1.0;
+    double sum = 1.0;
+    for (int k = 1; k < 40; ++k) {
+      term *= x / k;
+      sum += term;
+    }
+    w[d] = sum;
+  }
+  return w;
+}();
 
 void push3(std::vector<float>& out, const Point3& p) {
   out.push_back(static_cast<float>(p[0]));
@@ -77,6 +107,91 @@ bool applyRuns(const QJsonArray& runs, std::vector<float>& heights) {
   return at == heights.size();
 }
 
+StockLook stockLookOf(const QJsonValue& material) {
+  const QString name = material.toString();
+  if (name.startsWith(QStringLiteral("stainless"))) {
+    return StockLook::Stainless;
+  }
+  if (name.startsWith(QStringLiteral("steel"))) {
+    return StockLook::Steel;
+  }
+  if (name.startsWith(QStringLiteral("brass"))) {
+    return StockLook::Brass;
+  }
+  if (name.startsWith(QStringLiteral("copper"))) {
+    return StockLook::Copper;
+  }
+  if (name == QStringLiteral("plastic")) {
+    return StockLook::Plastic;
+  }
+  if (name == QStringLiteral("softwood") || name == QStringLiteral("hardwood") || name == QStringLiteral("mdf") ||
+      name == QStringLiteral("plywood")) {
+    return StockLook::Wood;
+  }
+  return StockLook::Aluminium;
+}
+
+ColorRole stockLookRole(StockLook look) {
+  switch (look) {
+  case StockLook::Steel:
+    return ColorRole::CamStockSteel;
+  case StockLook::Stainless:
+    return ColorRole::CamStockStainless;
+  case StockLook::Plastic:
+    return ColorRole::CamStockPlastic;
+  case StockLook::Wood:
+    return ColorRole::CamStockWood;
+  case StockLook::Brass:
+    return ColorRole::CamStockBrass;
+  case StockLook::Copper:
+    return ColorRole::CamStockCopper;
+  case StockLook::Aluminium:
+    break;
+  }
+  return ColorRole::CamStockAluminium;
+}
+
+QString stockLookName(StockLook look) {
+  switch (look) {
+  case StockLook::Steel:
+    return QStringLiteral("steel");
+  case StockLook::Stainless:
+    return QStringLiteral("stainless");
+  case StockLook::Plastic:
+    return QStringLiteral("plastic");
+  case StockLook::Wood:
+    return QStringLiteral("wood");
+  case StockLook::Brass:
+    return QStringLiteral("brass");
+  case StockLook::Copper:
+    return QStringLiteral("copper");
+  case StockLook::Aluminium:
+    break;
+  }
+  return QStringLiteral("aluminium");
+}
+
+bool applyClassRuns(const QJsonArray& runs, std::vector<unsigned char>& classes) {
+  if (runs.size() % 2 != 0) {
+    return false;
+  }
+  std::size_t at = 0;
+  for (qsizetype k = 0; k + 1 < runs.size(); k += 2) {
+    const int value = runs.at(k).toInt();
+    const double count = runs.at(k + 1).toDouble();
+    const std::size_t n = static_cast<std::size_t>(std::llround(std::abs(count)));
+    if (at + n > classes.size() || (count > 0.0 && (value < 0 || value >= kStockClasses))) {
+      return false;
+    }
+    if (count > 0.0) {
+      std::fill(classes.begin() + static_cast<std::ptrdiff_t>(at), classes.begin() + static_cast<std::ptrdiff_t>(at + n),
+                static_cast<unsigned char>(value));
+    }
+    at += n;
+  }
+  return at == classes.size();
+}
+
 QString StockMesh::log() const {
   if (empty()) {
     return QStringLiteral("CAM stock overlay: none");
@@ -84,27 +199,49 @@ QString StockMesh::log() const {
   return QStringLiteral("CAM stock overlay: %1 vertices, %2 triangles, %3")
       .arg(vertices())
       .arg(triangleCount())
-      .arg(remaining ? QStringLiteral("by the material left") : QStringLiteral("plain"));
+      .arg(compared    ? QStringLiteral("compared with the part")
+           : remaining ? QStringLiteral("by the material left")
+                       : QStringLiteral("plain"));
 }
 
-StockMesh stockMesh(const StockGrid& grid, const std::vector<float>& heights, const WorkFrame& frame,
-                    const std::vector<float>* part, double tolerance, double thickest) {
+namespace {
+
+// The surface of the cells [ci0, ci1) x [cj0, cj1) of the grid (a tile, or
+// the whole grid): the nodes' top vertices in node order, the walls'
+// vertices after them, the sides where the cells reach the grid's edges.
+StockMesh stockCells(const StockGrid& grid, const std::vector<float>& heights, const WorkFrame& frame,
+                     const std::vector<float>* part, double tolerance, double thickest,
+                     const std::vector<unsigned char>* classes, int ci0, int ci1, int cj0, int cj1) {
   StockMesh mesh;
   if (!grid.valid() || heights.size() != grid.nodes() || grid.nx < 2 || grid.ny < 2) {
     return mesh;
   }
-  const bool shaded = part != nullptr && part->size() == heights.size();
+  const bool compared = classes != nullptr && classes->size() == heights.size();
+  const bool shaded = !compared && part != nullptr && part->size() == heights.size();
   mesh.remaining = shaded;
+  mesh.compared = compared;
   const int nx = grid.nx;
   const int ny = grid.ny;
+  ci0 = std::clamp(ci0, 0, nx - 1);
+  ci1 = std::clamp(ci1, ci0, nx - 1);
+  cj0 = std::clamp(cj0, 0, ny - 1);
+  cj1 = std::clamp(cj1, cj0, ny - 1);
+  if (ci1 <= ci0 || cj1 <= cj0) {
+    return mesh;
+  }
   const auto index = [nx](int i, int j) { return static_cast<std::size_t>(j) * static_cast<std::size_t>(nx) + static_cast<std::size_t>(i); };
-  const auto height = [&heights, &index](int i, int j) { return static_cast<double>(heights[index(i, j)]); };
+  const auto height = [&heights, &index, nx, ny](int i, int j) {
+    return static_cast<double>(heights[index(std::clamp(i, 0, nx - 1), std::clamp(j, 0, ny - 1))]);
+  };
   const auto work = [&grid](int i, int j, double z) -> Point3 {
     return {grid.originX + grid.stepX * i, grid.originY + grid.stepY * j, z};
   };
   const double span = std::max(thickest - tolerance, 1e-9);
   // The shade of a node (CamStock.hpp).
   const auto shadeOf = [&](int i, int j) -> float {
+    if (compared) {
+      return static_cast<float>((*classes)[index(i, j)]);
+    }
     if (!shaded) {
       return 0.0f;
     }
@@ -129,34 +266,325 @@ StockMesh stockMesh(const StockGrid& grid, const std::vector<float>& heights, co
     }
     return 0.0f;
   };
-
-  // The top: a vertex per node, its normal from its neighbours' heights.
   const Point3 up = unitOr(frame.directionToModel({0.0, 0.0, 1.0}), {0.0, 0.0, 1.0});
-  for (int j = 0; j < ny; ++j) {
-    for (int i = 0; i < nx; ++i) {
-      push3(mesh.points, frame.toModel(work(i, j, height(i, j))));
-      const int i0 = std::max(0, i - 1);
-      const int i1 = std::min(nx - 1, i + 1);
-      const int j0 = std::max(0, j - 1);
-      const int j1 = std::min(ny - 1, j + 1);
-      const double dx = (height(i1, j) - height(i0, j)) / (grid.stepX * (i1 - i0));
-      const double dy = (height(i, j1) - height(i, j0)) / (grid.stepY * (j1 - j0));
-      push3(mesh.normals, unitOr(frame.directionToModel({-dx, -dy, 1.0}), up));
-      mesh.shades.push_back(shadeOf(i, j));
+  // A slope across a node from its two sides: their mean on a smooth
+  // surface, the gentler side's at a step (the floor at a wall's foot and
+  // the top at its edge stay level instead of leaning into the wall).
+  const auto slope = [](double back, double ahead, bool hasBack, bool hasAhead) {
+    if (!hasBack) {
+      return hasAhead ? ahead : 0.0;
+    }
+    if (!hasAhead) {
+      return back;
+    }
+    if (std::abs(back - ahead) <= kSmoothTurn) {
+      return 0.5 * (back + ahead);
+    }
+    return std::abs(back) <= std::abs(ahead) ? back : ahead;
+  };
+  const auto topNormal = [&](int i, int j) {
+    const double h = height(i, j);
+    const double dx = slope((h - height(i - 1, j)) / grid.stepX, (height(i + 1, j) - h) / grid.stepX, i > 0, i + 1 < nx);
+    const double dy = slope((h - height(i, j - 1)) / grid.stepY, (height(i, j + 1) - h) / grid.stepY, j > 0, j + 1 < ny);
+    return unitOr(frame.directionToModel({-dx, -dy, 1.0}), up);
+  };
+  // A wall's normal at a node: level, away from the higher side, from the
+  // heights round it weighted by their distance (a Gaussian over 7 x 7
+  // nodes, S4d), so that it turns smoothly round a curved wall drawn on
+  // the grid's steps instead of jumping from one step to the next.
+  const auto wallNormal = [&](int i, int j) {
+    double gx = 0.0;
+    double gy = 0.0;
+    for (int dj = -kWallReach; dj <= kWallReach; ++dj) {
+      for (int di = -kWallReach; di <= kWallReach; ++di) {
+        const double w = kWallWeights[static_cast<std::size_t>(di * di + dj * dj)];
+        const double h = height(i + di, j + dj);
+        gx += w * di * h;
+        gy += w * dj * h;
+      }
+    }
+    return unitOr(frame.directionToModel({-gx / grid.stepX, -gy / grid.stepY, 0.0}), topNormal(i, j));
+  };
+
+  // Steeper than this across a triangle it is a wall (mm).
+  const double cliff = kWallSteps * std::max(grid.stepX, grid.stepY);
+  const auto wallAcross = [&](const std::array<std::array<int, 2>, 3>& corners) {
+    double low = height(corners[0][0], corners[0][1]);
+    double high = low;
+    for (const auto& c : corners) {
+      low = std::min(low, height(c[0], c[1]));
+      high = std::max(high, height(c[0], c[1]));
+    }
+    return high - low > cliff;
+  };
+  const auto empty = [&](int i, int j) { return height(i, j) <= grid.bottom + kEmpty; };
+  // A cell's two triangles, counter-clockwise seen from above, split along
+  // the diagonal whose ends are nearer in height: the triangles follow a
+  // wall or a ridge instead of cutting across it.
+  const auto cellTriangles = [&](int i, int j) {
+    const std::array<int, 2> a{i, j};
+    const std::array<int, 2> b{i + 1, j};
+    const std::array<int, 2> c{i + 1, j + 1};
+    const std::array<int, 2> d{i, j + 1};
+    if (std::abs(height(i, j) - height(i + 1, j + 1)) <= std::abs(height(i + 1, j) - height(i, j + 1))) {
+      return std::array<std::array<std::array<int, 2>, 3>, 2>{{{a, b, c}, {a, c, d}}};
+    }
+    return std::array<std::array<std::array<int, 2>, 3>, 2>{{{a, b, d}, {b, c, d}}};
+  };
+
+  // Flat areas (S4d): cells whose four nodes are at one height, level
+  // (their normals straight up) and of one shade are drawn as rectangles
+  // as large as they go, two triangles each, instead of two per cell. A
+  // rectangle's edges pass through the nodes of the cells beside it at
+  // the same height, so the surface stays closed and looks the same.
+  const int across = ci1 - ci0 + 1;
+  const int down = cj1 - cj0 + 1;
+  const auto local = [ci0, cj0, across](int i, int j) { return (j - cj0) * across + (i - ci0); };
+  const auto level = [&](int i, int j) {
+    const double h = height(i, j);
+    // Exactly level: the same height on every side the normal reads.
+    return (i == 0 || height(i - 1, j) == h) && (i + 1 >= nx || height(i + 1, j) == h) &&
+           (j == 0 || height(i, j - 1) == h) && (j + 1 >= ny || height(i, j + 1) == h);
+  };
+  const int cellsAcross = ci1 - ci0;
+  const int cellsDown = cj1 - cj0;
+  // Per cell: 1 flat, 0 drawn as two triangles, -1 empty (not drawn).
+  std::vector<signed char> kind(static_cast<std::size_t>(cellsAcross) * static_cast<std::size_t>(cellsDown), 0);
+  std::vector<float> cellShade(kind.size(), 0.0f);
+  std::vector<char> nodeLevel(static_cast<std::size_t>(across) * static_cast<std::size_t>(down), 0);
+  std::vector<float> nodeShade(nodeLevel.size(), 0.0f);
+  for (int j = cj0; j <= cj1; ++j) {
+    for (int i = ci0; i <= ci1; ++i) {
+      nodeLevel[static_cast<std::size_t>(local(i, j))] = level(i, j) ? 1 : 0;
+      nodeShade[static_cast<std::size_t>(local(i, j))] = shadeOf(i, j);
     }
   }
-  const auto empty = [&](int i, int j) { return height(i, j) <= grid.bottom + kEmpty; };
-  for (int j = 0; j + 1 < ny; ++j) {
-    for (int i = 0; i + 1 < nx; ++i) {
+  const auto cellAt = [ci0, cj0, cellsAcross](int i, int j) {
+    return static_cast<std::size_t>(j - cj0) * static_cast<std::size_t>(cellsAcross) + static_cast<std::size_t>(i - ci0);
+  };
+  for (int j = cj0; j < cj1; ++j) {
+    for (int i = ci0; i < ci1; ++i) {
+      const std::size_t c = cellAt(i, j);
       if (empty(i, j) && empty(i + 1, j) && empty(i, j + 1) && empty(i + 1, j + 1)) {
+        kind[c] = -1;
         continue;
       }
-      const int a = static_cast<int>(index(i, j));
-      const int b = static_cast<int>(index(i + 1, j));
-      const int c = static_cast<int>(index(i + 1, j + 1));
-      const int d = static_cast<int>(index(i, j + 1));
-      // Counter-clockwise seen from above.
+      const double h = height(i, j);
+      const float shade = nodeShade[static_cast<std::size_t>(local(i, j))];
+      bool flat = true;
+      for (const auto& [ii, jj] : {std::pair{i, j}, std::pair{i + 1, j}, std::pair{i, j + 1}, std::pair{i + 1, j + 1}}) {
+        const auto n = static_cast<std::size_t>(local(ii, jj));
+        flat = flat && height(ii, jj) == h && nodeLevel[n] != 0 && nodeShade[n] == shade;
+      }
+      kind[c] = flat ? 1 : 0;
+      cellShade[c] = shade;
+    }
+  }
+  // The rectangles, greedily: as far across as the flat cells of one
+  // height and shade go, then down while the whole row does.
+  struct Rect {
+    int i0, j0, i1, j1;
+  };
+  std::vector<Rect> rects;
+  std::vector<char> taken(kind.size(), 0);
+  for (int j = cj0; j < cj1; ++j) {
+    for (int i = ci0; i < ci1; ++i) {
+      const std::size_t c = cellAt(i, j);
+      if (kind[c] != 1 || taken[c] != 0) {
+        continue;
+      }
+      const double h = height(i, j);
+      const float shade = cellShade[c];
+      const auto same = [&](int ii, int jj) {
+        const std::size_t k = cellAt(ii, jj);
+        return kind[k] == 1 && taken[k] == 0 && height(ii, jj) == h && cellShade[k] == shade;
+      };
+      int i1 = i + 1;
+      while (i1 < ci1 && same(i1, j)) {
+        ++i1;
+      }
+      int j1 = j + 1;
+      while (j1 < cj1) {
+        bool row = true;
+        for (int ii = i; ii < i1 && row; ++ii) {
+          row = same(ii, j1);
+        }
+        if (!row) {
+          break;
+        }
+        ++j1;
+      }
+      for (int jj = j; jj < j1; ++jj) {
+        for (int ii = i; ii < i1; ++ii) {
+          taken[cellAt(ii, jj)] = 1;
+        }
+      }
+      rects.push_back({i, j, i1, j1});
+    }
+  }
+
+  // The top: a vertex per node a triangle uses, in node order.
+  std::vector<int> top(nodeLevel.size(), -1);
+  const auto use = [&](int i, int j) { top[static_cast<std::size_t>(local(i, j))] = 0; };
+  // The nodes any triangle has a corner at (a wall's too).
+  std::vector<char> cornered(nodeLevel.size(), 0);
+  for (const Rect& r : rects) {
+    for (const auto& [i, j] : {std::pair{r.i0, r.j0}, std::pair{r.i1, r.j0}, std::pair{r.i1, r.j1}, std::pair{r.i0, r.j1}}) {
+      use(i, j);
+      cornered[static_cast<std::size_t>(local(i, j))] = 1;
+    }
+  }
+  for (int j = cj0; j < cj1; ++j) {
+    for (int i = ci0; i < ci1; ++i) {
+      if (kind[cellAt(i, j)] != 0) {
+        continue;
+      }
+      for (const auto& t : cellTriangles(i, j)) {
+        const bool wall = wallAcross(t);
+        for (const auto& c : t) {
+          cornered[static_cast<std::size_t>(local(c[0], c[1]))] = 1;
+          if (!wall) {
+            use(c[0], c[1]);
+          }
+        }
+      }
+    }
+  }
+  // A rectangle's outline: its corners and every node on its edges where
+  // a triangle beside it has a corner, or on the tile's edge (the tile
+  // beside may), counter-clockwise seen from above. A rectangle with
+  // more than its corners is a fan round its middle: no edge passes by a
+  // corner of another triangle, which the view could leave a speck of
+  // light through.
+  const auto outline = [&](const Rect& r) {
+    std::vector<std::array<int, 2>> out;
+    const auto take = [&](int i, int j) {
+      const bool corner = (i == r.i0 || i == r.i1) && (j == r.j0 || j == r.j1);
+      if (corner || cornered[static_cast<std::size_t>(local(i, j))] != 0 || i == ci0 || i == ci1 || j == cj0 ||
+          j == cj1) {
+        out.push_back({i, j});
+      }
+    };
+    for (int i = r.i0; i < r.i1; ++i) {
+      take(i, r.j0);
+    }
+    for (int j = r.j0; j < r.j1; ++j) {
+      take(r.i1, j);
+    }
+    for (int i = r.i1; i > r.i0; --i) {
+      take(i, r.j1);
+    }
+    for (int j = r.j1; j > r.j0; --j) {
+      take(r.i0, j);
+    }
+    return out;
+  };
+  std::vector<std::vector<std::array<int, 2>>> outlines;
+  outlines.reserve(rects.size());
+  for (const Rect& r : rects) {
+    outlines.push_back(outline(r));
+    for (const auto& c : outlines.back()) {
+      use(c[0], c[1]);
+    }
+  }
+  for (int j = cj0; j <= cj1; ++j) {
+    for (int i = ci0; i <= ci1; ++i) {
+      int& v = top[static_cast<std::size_t>(local(i, j))];
+      if (v < 0) {
+        continue;
+      }
+      v = mesh.vertices();
+      push3(mesh.points, frame.toModel(work(i, j, height(i, j))));
+      push3(mesh.normals, topNormal(i, j));
+      mesh.shades.push_back(nodeShade[static_cast<std::size_t>(local(i, j))]);
+    }
+  }
+  const auto topVertex = [&](int i, int j) { return top[static_cast<std::size_t>(local(i, j))]; };
+  // Compared (S6): a wall is the side of the column above its foot, so
+  // its vertices take the class of the highest node round them.
+  const auto wallClass = [&](int i, int j) -> float {
+    int hi = i;
+    int hj = j;
+    for (int jj = std::max(0, j - 1); jj <= std::min(ny - 1, j + 1); ++jj) {
+      for (int ii = std::max(0, i - 1); ii <= std::min(nx - 1, i + 1); ++ii) {
+        if (height(ii, jj) > height(hi, hj)) {
+          hi = ii;
+          hj = jj;
+        }
+      }
+    }
+    return shadeOf(hi, hj);
+  };
+  // A wall's vertex of a node, made the first time a wall needs it and
+  // shared by the wall's triangles beside it.
+  std::vector<int> walls(static_cast<std::size_t>(across) * static_cast<std::size_t>(down), -1);
+  const auto wallVertex = [&](int i, int j) {
+    int& v = walls[static_cast<std::size_t>(local(i, j))];
+    if (v < 0) {
+      v = mesh.vertices();
+      push3(mesh.points, frame.toModel(work(i, j, height(i, j))));
+      push3(mesh.normals, wallNormal(i, j));
+      mesh.shades.push_back(compared ? wallClass(i, j) : nodeShade[static_cast<std::size_t>(local(i, j))]);
+    }
+    return v;
+  };
+  for (std::size_t k = 0; k < rects.size(); ++k) {
+    const Rect& r = rects[k];
+    const std::vector<std::array<int, 2>>& around = outlines[k];
+    if (around.size() == 4) {
+      const int a = topVertex(r.i0, r.j0);
+      const int b = topVertex(r.i1, r.j0);
+      const int c = topVertex(r.i1, r.j1);
+      const int d = topVertex(r.i0, r.j1);
       mesh.triangles.insert(mesh.triangles.end(), {a, b, c, a, c, d});
+      continue;
+    }
+    // The middle: at the rectangle's height, level, of its shade.
+    const int middle = mesh.vertices();
+    const double mi = 0.5 * (r.i0 + r.i1);
+    const double mj = 0.5 * (r.j0 + r.j1);
+    push3(mesh.points, frame.toModel({grid.originX + grid.stepX * mi, grid.originY + grid.stepY * mj, height(r.i0, r.j0)}));
+    push3(mesh.normals, up);
+    mesh.shades.push_back(nodeShade[static_cast<std::size_t>(local(r.i0, r.j0))]);
+    for (std::size_t e = 0; e < around.size(); ++e) {
+      const auto& p = around[e];
+      const auto& q = around[(e + 1) % around.size()];
+      mesh.triangles.insert(mesh.triangles.end(), {middle, topVertex(p[0], p[1]), topVertex(q[0], q[1])});
+    }
+  }
+  for (int j = cj0; j < cj1; ++j) {
+    for (int i = ci0; i < ci1; ++i) {
+      if (kind[cellAt(i, j)] != 0) {
+        continue;
+      }
+      for (const auto& t : cellTriangles(i, j)) {
+        if (!wallAcross(t)) {
+          for (const auto& c : t) {
+            mesh.triangles.push_back(topVertex(c[0], c[1]));
+          }
+          continue;
+        }
+        // A wall's triangle faces the way its normals do (S4d): on a
+        // wall drawn on the grid's steps about half of them are wound
+        // facing in, and the view lights a triangle seen from its back
+        // with its normals turned round: dark streaks down a curved wall.
+        std::array<int, 3> v{wallVertex(t[0][0], t[0][1]), wallVertex(t[1][0], t[1][1]),
+                             wallVertex(t[2][0], t[2][1])};
+        const auto at = [&mesh](int k, int axis) { return static_cast<double>(mesh.points[static_cast<std::size_t>(k) * 3 + static_cast<std::size_t>(axis)]); };
+        const auto normal = [&mesh](int k, int axis) { return static_cast<double>(mesh.normals[static_cast<std::size_t>(k) * 3 + static_cast<std::size_t>(axis)]); };
+        double facing = 0.0;
+        for (int axis = 0; axis < 3; ++axis) {
+          const int a1 = (axis + 1) % 3;
+          const int a2 = (axis + 2) % 3;
+          const double cross = (at(v[1], a1) - at(v[0], a1)) * (at(v[2], a2) - at(v[0], a2)) -
+                               (at(v[1], a2) - at(v[0], a2)) * (at(v[2], a1) - at(v[0], a1));
+          facing += cross * (normal(v[0], axis) + normal(v[1], axis) + normal(v[2], axis));
+        }
+        if (facing < 0.0) {
+          std::swap(v[1], v[2]);
+        }
+        mesh.triangles.insert(mesh.triangles.end(), v.begin(), v.end());
+      }
     }
   }
 
@@ -180,15 +608,213 @@ StockMesh stockMesh(const StockGrid& grid, const std::vector<float>& heights, co
     // first: a's top, +1 a's foot, +2 b's top, +3 b's foot.
     mesh.triangles.insert(mesh.triangles.end(), {first, first + 1, first + 3, first, first + 3, first + 2});
   };
-  for (int i = 0; i + 1 < nx; ++i) {
-    side(i, 0, i + 1, 0, {0.0, -1.0, 0.0});
-    side(i + 1, ny - 1, i, ny - 1, {0.0, 1.0, 0.0});
+  for (int i = ci0; i < ci1; ++i) {
+    if (cj0 == 0) {
+      side(i, 0, i + 1, 0, {0.0, -1.0, 0.0});
+    }
+    if (cj1 == ny - 1) {
+      side(i + 1, ny - 1, i, ny - 1, {0.0, 1.0, 0.0});
+    }
   }
-  for (int j = 0; j + 1 < ny; ++j) {
-    side(0, j + 1, 0, j, {-1.0, 0.0, 0.0});
-    side(nx - 1, j, nx - 1, j + 1, {1.0, 0.0, 0.0});
+  for (int j = cj0; j < cj1; ++j) {
+    if (ci0 == 0) {
+      side(0, j + 1, 0, j, {-1.0, 0.0, 0.0});
+    }
+    if (ci1 == nx - 1) {
+      side(nx - 1, j, nx - 1, j + 1, {1.0, 0.0, 0.0});
+    }
   }
   return mesh;
+}
+
+} // namespace
+
+StockMesh stockMesh(const StockGrid& grid, const std::vector<float>& heights, const WorkFrame& frame,
+                    const std::vector<float>* part, double tolerance, double thickest,
+                    const std::vector<unsigned char>* classes) {
+  return stockCells(grid, heights, frame, part, tolerance, thickest, classes, 0, grid.nx - 1, 0, grid.ny - 1);
+}
+
+std::optional<Point3> stockHit(const StockGrid& grid, const std::vector<float>& heights, const Point3& origin,
+                               const Point3& direction) {
+  if (!grid.valid() || heights.size() != grid.nodes() || grid.nx < 2 || grid.ny < 2) {
+    return std::nullopt;
+  }
+  const double length = std::sqrt(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]);
+  if (!(length > 0.0)) {
+    return std::nullopt;
+  }
+  const Point3 d{direction[0] / length, direction[1] / length, direction[2] / length};
+  double top = grid.bottom;
+  for (const float h : heights) {
+    top = std::max(top, static_cast<double>(h));
+  }
+  // The ray within the stock's box (slabs).
+  const Point3 lo{grid.originX, grid.originY, grid.bottom};
+  const Point3 hi{grid.originX + grid.stepX * (grid.nx - 1), grid.originY + grid.stepY * (grid.ny - 1), top};
+  double enter = 0.0;
+  double leave = std::numeric_limits<double>::infinity();
+  for (std::size_t k = 0; k < 3; ++k) {
+    if (std::abs(d[k]) < 1e-12) {
+      if (origin[k] < lo[k] || origin[k] > hi[k]) {
+        return std::nullopt;
+      }
+      continue;
+    }
+    double a = (lo[k] - origin[k]) / d[k];
+    double b = (hi[k] - origin[k]) / d[k];
+    if (a > b) {
+      std::swap(a, b);
+    }
+    enter = std::max(enter, a);
+    leave = std::min(leave, b);
+  }
+  if (!(enter <= leave)) {
+    return std::nullopt;
+  }
+  const auto at = [&](double t) -> Point3 { return {origin[0] + d[0] * t, origin[1] + d[1] * t, origin[2] + d[2] * t}; };
+  // The stock's top between the nodes, bilinear.
+  const auto surface = [&](const Point3& p) {
+    const double fx = std::clamp((p[0] - grid.originX) / grid.stepX, 0.0, static_cast<double>(grid.nx - 1));
+    const double fy = std::clamp((p[1] - grid.originY) / grid.stepY, 0.0, static_cast<double>(grid.ny - 1));
+    const int i = std::min(static_cast<int>(fx), grid.nx - 2);
+    const int j = std::min(static_cast<int>(fy), grid.ny - 2);
+    const double u = fx - i;
+    const double v = fy - j;
+    const auto h = [&](int ii, int jj) {
+      return static_cast<double>(heights[static_cast<std::size_t>(jj) * static_cast<std::size_t>(grid.nx) +
+                                         static_cast<std::size_t>(ii)]);
+    };
+    return (1 - u) * (1 - v) * h(i, j) + u * (1 - v) * h(i + 1, j) + (1 - u) * v * h(i, j + 1) + u * v * h(i + 1, j + 1);
+  };
+  const auto below = [&](double t) {
+    const Point3 p = at(t);
+    return p[2] <= surface(p);
+  };
+  if (below(enter)) {
+    // Into a side of the stock (or from inside it).
+    return at(enter);
+  }
+  const double step = 0.5 * std::min(grid.stepX, grid.stepY);
+  double before = enter;
+  for (double t = enter + step;; t += step) {
+    const double now = std::min(t, leave);
+    if (below(now)) {
+      double a = before;
+      double b = now;
+      for (int k = 0; k < 40 && b - a > 0.01 * step; ++k) {
+        const double m = 0.5 * (a + b);
+        (below(m) ? b : a) = m;
+      }
+      return at(b);
+    }
+    if (now >= leave) {
+      return std::nullopt;
+    }
+    before = now;
+  }
+}
+
+StockTiling StockTiling::of(const StockGrid& grid, int size) {
+  StockTiling out;
+  if (!grid.valid() || grid.nx < 2 || grid.ny < 2 || size < 1) {
+    return out;
+  }
+  out.nx = grid.nx;
+  out.ny = grid.ny;
+  out.size = size;
+  out.across = (grid.nx - 1 + size - 1) / size;
+  out.down = (grid.ny - 1 + size - 1) / size;
+  return out;
+}
+
+void StockTiling::touch(std::size_t first, std::size_t last, std::vector<char>& dirty) const {
+  if (count() == 0 || last <= first) {
+    return;
+  }
+  dirty.resize(static_cast<std::size_t>(count()), 0);
+  const auto row = static_cast<std::size_t>(nx);
+  const int j0 = static_cast<int>(first / row);
+  const int j1 = static_cast<int>((last - 1) / row);
+  const int i0 = j0 == j1 ? static_cast<int>(first % row) : 0;
+  const int i1 = j0 == j1 ? static_cast<int>((last - 1) % row) : nx - 1;
+  // A node's height turns its neighbours' normals too: the cells round
+  // them are drawn again.
+  const int ci0 = std::max(0, i0 - 2);
+  const int ci1 = std::min(nx - 2, i1 + 1);
+  const int cj0 = std::max(0, j0 - 2);
+  const int cj1 = std::min(ny - 2, j1 + 1);
+  for (int tj = cj0 / size; tj <= cj1 / size; ++tj) {
+    for (int ti = ci0 / size; ti <= ci1 / size; ++ti) {
+      dirty[static_cast<std::size_t>(tj * across + ti)] = 1;
+    }
+  }
+}
+
+std::vector<int> changedTiles(const QJsonArray& runs, const StockTiling& tiling) {
+  std::vector<char> dirty(static_cast<std::size_t>(tiling.count()), 0);
+  std::size_t at = 0;
+  for (qsizetype k = 0; k + 1 < runs.size(); k += 2) {
+    const double count = runs.at(k + 1).toDouble();
+    const auto n = static_cast<std::size_t>(std::llround(std::abs(count)));
+    if (count > 0.0) {
+      tiling.touch(at, at + n, dirty);
+    }
+    at += n;
+  }
+  std::vector<int> out;
+  for (std::size_t t = 0; t < dirty.size(); ++t) {
+    if (dirty[t] != 0) {
+      out.push_back(static_cast<int>(t));
+    }
+  }
+  return out;
+}
+
+StockMesh stockTileMesh(const StockGrid& grid, const std::vector<float>& heights, const WorkFrame& frame,
+                        const StockTiling& tiling, int tile, const std::vector<float>* part, double tolerance,
+                        double thickest, const std::vector<unsigned char>* classes) {
+  if (tile < 0 || tile >= tiling.count()) {
+    return {};
+  }
+  const int ci0 = (tile % tiling.across) * tiling.size;
+  const int cj0 = (tile / tiling.across) * tiling.size;
+  return stockCells(grid, heights, frame, part, tolerance, thickest, classes, ci0,
+                    std::min(ci0 + tiling.size, grid.nx - 1),
+                    cj0, std::min(cj0 + tiling.size, grid.ny - 1));
+}
+
+std::vector<StockMesh> stockTileMeshes(const StockGrid& grid, const std::vector<float>& heights,
+                                       const WorkFrame& frame, const StockTiling& tiling,
+                                       const std::vector<int>& tiles, const std::vector<float>* part,
+                                       double tolerance, double thickest,
+                                       const std::vector<unsigned char>* classes) {
+  std::vector<int> wanted = tiles;
+  if (wanted.empty()) {
+    wanted.resize(static_cast<std::size_t>(std::max(0, tiling.count())));
+    std::iota(wanted.begin(), wanted.end(), 0);
+  }
+  std::vector<StockMesh> out(wanted.size());
+  // Each worker takes the next tile not yet taken; the heights are only
+  // read meanwhile.
+  std::atomic<std::size_t> next{0};
+  const auto work = [&] {
+    for (std::size_t k = next++; k < wanted.size(); k = next++) {
+      out[k] = stockTileMesh(grid, heights, frame, tiling, wanted[k], part, tolerance, thickest, classes);
+    }
+  };
+  const std::size_t cores = std::max(1u, std::thread::hardware_concurrency());
+  const std::size_t helpers = std::min(cores, wanted.size()) - (wanted.empty() ? 0 : 1);
+  std::vector<std::thread> threads;
+  threads.reserve(helpers);
+  for (std::size_t t = 0; t < helpers; ++t) {
+    threads.emplace_back(work);
+  }
+  work();
+  for (std::thread& thread : threads) {
+    thread.join();
+  }
+  return out;
 }
 
 StockMesh turnedStockMesh(const QJsonObject& stock, const WorkFrame& frame, int segments) {
@@ -402,6 +1028,22 @@ QString remainingLog(const QString& setup, const QJsonObject& remaining) {
   return QStringLiteral("CAM remaining material: %1: max %2, mean %3, gouge %4, beside %5, %6 place(s)")
       .arg(setup, value("max"), value("mean"), value("gouge"), value("beside"))
       .arg(remaining.value(QStringLiteral("thickest")).toArray().size());
+}
+
+QString compareLog(const QString& setup, const QJsonObject& compare) {
+  const QJsonObject report = compare.value(QStringLiteral("report")).toObject();
+  const auto worst = [&report](const char* key) {
+    const QJsonValue place = report.value(QLatin1String(key));
+    return place.isObject() ? shortNumber(place.toObject().value(QStringLiteral("value")).toDouble())
+                            : QStringLiteral("none");
+  };
+  return QStringLiteral(
+             "CAM stock compare: %1: leftover %2, tolerance %3, left %4, gouge %5, over %6, not judged %7 mm2, accuracy %8")
+      .arg(setup, shortNumber(compare.value(QStringLiteral("leftover")).toDouble()),
+           shortNumber(compare.value(QStringLiteral("tolerance")).toDouble()), worst("worst_left"), worst("worst_gouge"),
+           worst("worst_over"),
+           shortNumber(report.value(QStringLiteral("area")).toObject().value(QStringLiteral("not_judged")).toDouble()),
+           shortNumber(compare.value(QStringLiteral("accuracy")).toDouble()));
 }
 
 UncutStock uncutStock(const QJsonObject& work, int segments) {

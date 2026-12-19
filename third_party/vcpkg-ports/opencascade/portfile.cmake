@@ -426,6 +426,178 @@ vcpkg_from_github(
         3425-chfi3d-variable-radius-past-a-reflex-vertex-at-its-end-radius.patch
         3296-hlr-polygonal-segments-of-a-triangulation-past-the-estimate.patch
         2968-brepoffset-branch-past-a-seam-added-only-where-new.patch
+        3426-chfi3d-chamfer-across-a-hole-beside-its-edge.patch
+        3433-chfi3d-rim-piece-shorter-than-a-step-between-a-seam-and-a-notch.patch
+        3383-chfi3d-contact-on-an-edge-past-a-cut-away-extension-no-longer-on-it.patch
+        3443-brepoffset-section-across-a-closed-sides-seam-beside-a-notch.patch
+        3385-brepfilletapi-chamfer-says-where-it-fails.patch
+        3482-chfi3d-walked-piece-keeps-its-start-inside-the-face-on-a-closed-spine.patch
+        3442-brepoffset-offset-face-beside-a-closed-sides-seam.patch
+        3384-brepoffset-connected-intersection-of-an-edge-without-an-image.patch
+        3578-chfi3d-full-round-of-closed-chains-meeting-on-one-contact-line.patch
+        3459-draft-defeatured-rim-vertex-and-drafted-rim-rounding.patch
+        3576-brepoffset-edge-image-vanishing-inside-a-notchs-offset.patch
+        3382-bop-seam-edge-along-a-tools-face-within-tolerance.patch
+        3500-chfi3d-variable-radius-walk-on-a-short-wall-past-a-reflex-vertex.patch
+        3574-chfi3d-variable-radius-law-without-swings-and-run-on-cut-at-a-regular-section.patch
+        3470-chfi3d-chamfer-of-a-cone-rim-and-notch-beside-the-seam.patch
+        3597-draft-side-extruded-off-the-pull-direction.patch
+        2992-brepblend-walk-turning-about-a-still-point-of-the-edge-gets-its-transitions.patch
+        3599-brepoffset-face-of-smooth-edges-loops-made-of-their-images.patch
+        3375-chfi3d-stripe-ending-where-its-two-faces-meet-again.patch
+        3689-chfi3d-ball-rolls-on-a-cliff-before-tangent-faces-beyond.patch
+        3680-chfi3d-two-corner-of-ends-on-walls-either-side-of-a-short-piece.patch
+        3484-chfi3d-bevel-corner-beside-a-torus-seam.patch
+        3306-chfi3d-chamfer-across-tangent-edges-on-through-a-seam-vertex.patch
+        3561-font-fallback-face-of-every-unicode-subset.patch
+        3757-brepblend-step-leaving-a-face-over-a-cut-out.patch
+        3708-chfi3d-plate-rounded-top-then-bottom-at-half-its-thickness-past-corners-of-that-radius.patch
+        3749-chfi3d-walk-past-a-spline-face-again-on-its-tangent-run-on.patch
+        3755-draft-closed-rim-whole-turn-and-seam-within-its-tolerance.patch
+        3638-bop-section-line-beside-a-seam-within-tolerance.patch
+        3788-chfi3d-rim-stripe-ending-at-a-torus-seam-beside-a-notch.patch
+        3527-brepoffset-offset-of-a-rounded-twisted-loft.patch
+        3780-chfi3d-chamfer-stopped-at-the-ends-of-its-edges-beside-a-rounded-rim.patch
+        3725-brepoffset-shell-offsets-at-a-closed-sides-seam.patch
+        3798-chfi3d-variable-rounding-vanishing-where-its-radius-is-zero.patch
+        3782-chfi3d-rim-contour-ending-in-a-sliver-past-a-seam-vertex.patch
+        3814-chfi3d-corner-ends-on-the-pivot-a-little-apart-met-at-one-point.patch
+        3784-chfi3d-half-torus-rim-chamfer-beside-the-seam.patch
+        3844-brepoffset-shell-offset-of-a-closed-chamfer-band-at-a-sides-seam.patch
+        3816-chfi3d-rim-rounding-across-a-torus-seam-consuming-a-notch-edge.patch
+        3843-draft-vertex-at-a-tangent-edge-not-encoded.patch
+        3781-chfi3d-contact-past-a-short-edge-to-the-other-stripes-prolongation.patch
+        3887-chfi3d-knife-edge-plane-cylinder-ball-on-the-faces-side.patch
+        3876-chfi3d-rim-chamfer-with-the-notch-before-a-torus-seam.patch
+        3863-chfi3d-rounding-end-past-a-narrow-ledge-capped.patch
+        3897-breptools-mirror-copy-wires-in-reverse-order.patch
+        3939-chfi3d-bevel-consuming-a-short-edge-between-converging-edges.patch
+        3936-chfi3d-rounding-where-its-wall-closes-to-zero-height.patch
+        3879-brepoffset-outward-offset-of-a-closed-chamfer-band-at-a-sides-seam.patch
+        3711-chfi3d-end-across-a-tangent-seam-of-the-end-faces.patch
+        3965-chfi3d-consumed-short-edge-beside-a-contact-starting-outside-the-face.patch
+        3983-chfi3d-consumed-short-edge-whose-neighbours-traces-cross-outside-the-face.patch
+        3972-chfi3d-chamfer-free-end-at-a-cut-breaking-its-loop.patch
+        3818-bopalgo-removefeatures-trims-and-retry-stopped-by-a-user-break.patch
+        3739-chfi3d-seam-and-notch-edge-as-one-boundary-at-a-pieces-end.patch
+        3991-brepoffset-thick-solid-faces-put-aside.patch
+        3898-geomfill-gordon-rational-network-with-polynomial-curves-and-unequal-contact-weights.patch
+        3765-chfi3d-contour-stops-where-its-faces-meet-again-tangent.patch
+        4043-chfi3d-full-round-of-a-rim-whose-contacts-part-round-a-notch.patch
+        4018-chfi3d-chamfer-of-a-tabs-foot-wider-than-the-tab-cut-by-its-sides.patch
+        3880-brepoffset-faces-met-at-a-vertex-moved-apart-get-their-edge.patch
+        4147-chfi3d-stripe-with-both-ends-at-one-vertex.patch
+        4044-chfi3d-carried-end-corner-across-a-closed-sides-seam.patch
+        4066-chfi3d-carried-end-seam-cut-apart-from-the-end-edge.patch
+        4164-brepoffset-section-run-kept-past-a-seam-the-edge-does-not-cross.patch
+        4171-chfi3d-rim-full-round-whose-stripes-part-at-other-points.patch
+        4174-chfi3d-walked-blend-about-an-axis-is-a-torus.patch
+        4161-chfi3d-bevels-meeting-on-one-contact-line-between-corners.patch
+        4140-chfi3d-chamfer-guide-within-a-thousandth-of-its-distance-ends-bent-over-it.patch
+        4180-intcurve-unresolved-tangency-zone-of-curves-apart.patch
+        4194-brepoffset-thick-solid-step-of-a-removed-face.patch
+        4214-brepfill-filling-approximation-keeps-tangency-along-g1-bounds.patch
+        4019-breptools-bopalgo-seam-vertex-met-within-its-tolerance-on-the-face.patch
+        4249-geombndlib-periodic-bspline-box-of-a-range-shorter-than-the-parametric-confusion.patch
+        4265-chfi3d-rounding-end-cut-by-the-end-face-from-where-its-contact-left-the-wall.patch
+        3686-chfi3d-rounding-through-a-chamfer-mitre.patch
+        4257-brepoffset-thick-solid-of-a-notched-surface-of-extrusion.patch
+        4292-chfi3d-chamfer-join-guide-forty-sizes-along-the-far-piece.patch
+        3038b-chfi3d-tangent-edge-chamfer-start-into-each-face.patch
+        4259-brepoffset-thick-solid-of-a-side-split-at-its-closure.patch
+        4314-chfi3d-rounding-rolled-past-convex-edges-cut-by-the-faces-beyond.patch
+        4364-brepfill-offset-wire-lone-circle-of-any-radius-needs-no-bisectors.patch
+        3996-chfi3d-kpart-cut-across-a-seam-to-the-end-on-the-other-contact.patch
+        4307-brepoffset-thick-solid-dome-through-a-slanted-side.patch
+        4166-brepoffset-thick-solid-tangent-cap-crossed-past-its-edges.patch
+        4353-chfi3d-rounding-end-faces-along-the-cut-from-edges-away-from-the-vertex.patch
+        4424-brepoffset-closed-offset-of-a-notched-surface-of-extrusion.patch
+        4423-brepoffset-variable-rounding-loop-inward-offset.patch
+        4460-chfi3d-rounding-pieces-across-a-slight-crease-of-a-face-meet-where-the-ball-touches-both.patch
+        4173-chfi3d-contact-circle-touching-its-faces-outer-edges-within-their-tolerance.patch
+        4372-brepoffset-thick-solid-tangent-cap-crossed-inside-the-sides-offsets.patch
+        4439-chfi3d-rounding-end-at-a-vertex-where-two-cut-outs-touch.patch
+        4448-brepoffset-arc-join-pair-met-along-edges-apart-gets-each-piece.patch
+        4457-draft-bspline-side-linear-along-a-direction.patch
+        4311-brepoffset-thick-solid-rounded-dome-through-a-slanted-side.patch
+        4473-brepoffset-arc-join-face-vanishing-beside-a-tube-or-tangent-cap-crossed-fails-named.patch
+        4480-chfi3d-rounding-chain-rolls-on-past-a-sliver-ending-at-it.patch
+        4316-brepoffset-thick-solid-rounded-outside-dome-through-a-slanted-side.patch
+        4483-brepoffset-thick-solid-tangent-cap-crossed-arc-join.patch
+        4527-shapeupgrade-unifysamedomain-cone-faces-moved-along-their-slant.patch
+        4489-chfi3d-end-cut-crossings-equally-past-the-edge-nearest-the-vertex.patch
+        4479-intwalk-closed-line-ended-across-the-closure-of-a-closed-surface.patch
+        4469-chfi3d-rounding-end-at-a-shallow-step-the-same-from-either-end.patch
+        4384-brepoffset-extended-section-keeps-its-range-on-its-curve.patch
+        4499-draft-free-form-neighbour-grown-past-its-edge.patch
+        4449-chfi3d-rounding-end-on-the-face-across-the-floor-where-the-wall-runs-on.patch
+        4470-brepoffset-pockets-piercing-a-bore-and-images-on-one-circle.patch
+        4508-chfikpart-chamfer-between-a-plane-and-a-coaxial-torus-is-a-cone.patch
+        4512-chfi3d-rounding-cut-past-its-last-section-where-both-contacts-reach-the-face-at-the-end.patch
+        4518-intwalk-walk-from-seam-crossings-of-a-section-narrower-than-the-first-step.patch
+        4526-chfi3d-slot-floor-rounding-through-round-posts.patch
+        4482-brepoffset-arc-join-face-vanishing-beside-a-tube-dropped.patch
+        4548-chfi3d-slot-full-round-meeting-at-a-point-inside-the-face-it-opens-onto.patch
+        4665-chfi3d-rounding-pieces-at-walls-crossing-at-a-small-angle-meet-where-they-cross.patch
+        4663-brepoffset-concave-crease-of-a-fraction-of-a-degree-closed-by-its-offsets.patch
+        4585-chfi3d-two-roundings-meeting-on-one-resting-ball.patch
+        4644-brepcheck-several-growths-checked-to-the-end-and-offset-inner-shells-against-the-outer-alone.patch
+        4650-chfi3d-arm-full-rounds-of-two-chains-parting-at-the-centre.patch
+        4657-brepoffset-arc-join-tubes-crossing-the-strips-of-a-curved-or-spline-cap.patch
+        4679-chfi3d-walked-pieces-of-an-open-rounding-about-an-axis-are-tori.patch
+        4764-brepoffset-thick-solid-huge-spline-extrusion-seam-curves-apart.patch
+        4807-brepoffset-closed-offset-of-a-half-torus-notched-half-a-turn-from-its-seam.patch
+        4570-chfi3d-onsame-end-met-where-the-opposite-contact-crosses-the-prolonged-edge.patch
+        4726-brepmesh-long-thin-faces-delaunay-search.patch
+        4821-chfi3d-three-roundings-crossing-once-past-a-consumed-tip.patch
+        4024-chfi3d-walk-past-an-end-where-a-contact-lost-its-face-goes-on-twice-the-radius.patch
+        4431-brepoffset-arc-join-faces-at-a-removed-face-past-its-plane.patch
+        4865-chfi3d-corner-of-roundings-round-one-ball-is-its-sphere.patch
+        4702-chfi3d-chain-past-a-wall-corner-of-any-angle-tighter-than-the-ball-vertex-blend.patch
+        4260-brepoffset-thick-solid-by-arcs-of-a-notched-surface-of-extrusion.patch
+        4863-chfi3d-three-roundings-crossing-in-the-piece-before-the-end-piece.patch
+        4931-chfi3d-rounding-rolls-on-past-a-narrow-step-at-its-end.patch
+        5029-chfi3d-chain-ending-in-an-arc-tighter-than-the-ball-runs-on-straight-through-it.patch
+        4923-chfi3d-chamfer-join-guide-dense-along-a-whole-piece.patch
+        5016-chfi3d-concave-rounding-goes-on-along-the-convex-rounding-where-the-face-between-them-runs-out.patch
+        4980-brepoffset-arc-join-tubes-of-a-tangent-chain-cut-by-the-faces-at-its-ends.patch
+        5109-chfi3d-rounding-whose-contact-runs-along-its-face-s-own-edge.patch
+        4995-chfi3d-rounding-whose-contact-line-folds-at-a-tight-bend-of-a-closed-chain-trimmed-at-the-fold.patch
+        5052-shapeupgrade-unifysamedomain-group-given-up-keeps-its-edge-curves.patch
+        5092-shapeupgrade-unifysamedomain-side-faces-meeting-at-a-seam-vertex.patch
+        4864-chfi3d-onsame-end-cut-where-its-contact-ends-past-the-prolonged-edge.patch
+        5081-chfi3d-overflow-start-where-the-ball-rides-on-the-far-edge-at-the-ledges-length.patch
+        4421-chfi3d-rounding-rolled-on-a-rim-over-a-strip-ending-in-points.patch
+        4993-chfi3d-onsame-crossing-with-a-prolonged-edge-stored-trimmed.patch
+        4932-intstart-keep-roots-when-tangent-scan-overflows.patch
+        5172-tkopengl-stereo-pair-encoded-for-a-framebuffer-without-srgb.patch
+        5056-brepoffset-arc-join-offset-of-a-smooth-apex-is-a-point.patch
+        5018-bopalgo-removefeatures-foot-corner-gap-closed.patch
+        5082-chfi3d-ride-end-face-edge-with-the-wall-grown-whole.patch
+        4966-brepcheck-face-wire-pairs-tested-only-near-the-other-wire.patch
+        4024b-chfi3d-corner-round-a-closed-edge-met-twice-and-folds-cut-at-their-swallowtail.patch
+        4930-chfi3d-rounding-end-at-a-vertex-of-two-chamfers-cut-by-the-side-past-it.patch
+        5010-chfi3d-rounding-rolled-on-past-its-end-to-the-corner-of-the-top-and-end-faces.patch
+        5126-chfi3d-concave-rounding-runs-on-past-posts-standing-in-its-band-cut-by-them.patch
+        4672-chfi3d-chamfer-of-a-walls-foot-run-on-over-blocks-lower-than-it.patch
+        5253-chfi3d-crease-pivot-cut-check-projects-locally-from-the-last-foot.patch
+        5107-chfi3d-onsame-end-face-edge-with-the-wall-grown-whole.patch
+        5263-chfi3d-closed-guide-speeds-and-topopebrepbuild-spline-seam-direction.patch
+        5271-chfi3d-contacts-crossing-near-an-end-are-no-ride.patch
+        5210-chfi3d-fillet-build-stopped-by-a-user-break.patch
+        5275-chfi3d-closed-chain-at-its-folds-whatever-the-directions-of-its-edges.patch
+        5283-chfi3d-rim-chamfered-alone-across-a-notch-beside-a-seam.patch
+        4141-chfi3d-guide-adjusted-at-one-end-keeps-the-other-and-corner-cut-ends-past-a-touch.patch
+        5237-chfi3d-fillet-corners-and-reconstruction-stopped-by-a-user-break.patch
+        5129-chfi3d-second-rounding-on-a-grown-whole-end-edge.patch
+        5289-chfi3d-lens-first-convex-walk-stops-short-of-the-ends.patch
+        5376-chfi3d-fillet-build-approximations-plates-projections-and-slot-mouth-retry-stopped-by-a-user-break.patch
+        4776-chfi3d-groove-floor-narrower-than-the-ball-rolled-on-its-rim.patch
+        5338-chfi3d-rim-chamfered-alone-as-wide-as-the-notch-beside-the-seam.patch
+        5380-chfi3d-three-blends-search-only-among-stripes-whose-ends-are-near.patch
+        4895-chfi3d-rolled-cut-pieces-past-the-lips-generated-by-the-rounded-edge.patch
+        4991-chfi3d-rounding-over-a-convex-face-narrower-than-its-radius.patch
+        5276-chfi3d-roundings-of-a-narrow-face-meet-on-its-middle-line.patch
 )
 
 # The compiler cache (docs/development.md, "The compiler cache of the vcpkg
@@ -463,6 +635,17 @@ if(VCPKG_TARGET_IS_LINUX)
     # MitCad (mitcad#2881): each library calls its own copies of the
     # functions it defines (../README.md).
     string(APPEND VCPKG_LINKER_FLAGS " -Wl,-Bsymbolic-functions")
+endif()
+# MitCad (0.91.0 macOS gate): on arm64 the whole of OCCT is built without
+# floating-point contraction, as MitCad's own C and C++ code is (the top-level
+# CMakeLists.txt), so that a * b + c is rounded twice there as on x86-64,
+# never fused into one multiply-add (../README.md). Clang fuses such
+# expressions by default where the CPU has the instruction (GCC too); the
+# x86-64 builds have none and MSVC's /fp:precise does not fuse. Turning it
+# off in some toolkits only mixed the two roundings in one computation.
+if(VCPKG_TARGET_ARCHITECTURE STREQUAL "arm64" AND NOT VCPKG_TARGET_IS_WINDOWS)
+    string(APPEND VCPKG_C_FLAGS " -ffp-contract=off")
+    string(APPEND VCPKG_CXX_FLAGS " -ffp-contract=off")
 endif()
 
 # We turn off BUILD_MODULE_Draw as it requires TCL 8.6 and TK 8.6 specifically which conflicts with vcpkg only having TCL 9.0 

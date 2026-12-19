@@ -1,15 +1,15 @@
 # Component libraries
 
 MitCad's component libraries hold fasteners and other standard components.
-Each component library and the community library are plain git
-repositories. No server is necessary. To publish a library, push it to a
-git host or to a shared folder. A community index is one more
-repository. It lists libraries.
+Each component library is a plain git repository. No server is
+necessary. To publish a library, push it to a git host or to a shared
+folder, or send it to the Community library of MitCad Cloud
+([The Library Manager and the Community library](#the-library-manager-and-the-community-library)).
 
 This page gives the formats, so that you can make and publish a library.
 The application's side is in the
 [user guide](user-guide.md#component-libraries). The commands are in
-[commands.md](../core/model-api/src/commands-2.md#component-libraries).
+[reference/linked-designs.md](../core/model-api/src/reference/linked-designs.md#component-libraries).
 
 ## A library repository
 
@@ -76,7 +76,7 @@ A library holds data only:
 | `categories` | `id` and `name` of the groups that components belong to. Optional: `parent` ([Groups](#groups)) |
 | `components` | Required: `id`, `path` (a `.mitcad` file) and `name`. Optional: `category` (one id or a list, [Groups](#groups)), `categories`, `standard`, `description`, `keywords` (or `tags`), `preview` (a PNG), `row_previews`, `license` (instead of the library's), `non_printable` and `not_sectioned` (instead of the library's), `designation`, `supplier`, `part_number`, `supplier_url`, `rows` (the rows' standards and suppliers' articles, [Standards and suppliers of rows](#standards-and-suppliers-of-rows)), `build` and `mounts` ([Mount frames](#mount-frames)), `parts` ([Parts](#parts)) |
 | `suppliers` | Optional: the suppliers the rows' articles name, each `id`, `name` and `url` ([Standards and suppliers of rows](#standards-and-suppliers-of-rows)) |
-| `replaces` | Optional: the ids the library had before (`["mitcad-fasteners"]`). An index's library of such an id is not listed beside this one ([A community index](#a-community-index)) |
+| `replaces` | Optional: the ids the library had before (`["mitcad-fasteners"]`). `library check` refuses one that is no library id or the library's own id |
 | `materials`, `printers`, `processes` | Optional: the library's materials and print profiles, each `id` and `path` ([Materials and print profiles](#materials-and-print-profiles)) |
 
 Three fields tell who sells the component:
@@ -160,7 +160,7 @@ service. It does not stop your own export or **Send to Slicer**. Insert
 from Library, the Build tab's pickers and the component's properties
 show "Not for print services" for such a part. The `print_service_check`
 query tells which bodies a print service may take
-([commands.md](../core/model-api/src/commands.md#print-service-check-mitcad2214),
+([reference/printing.md](../core/model-api/src/reference/printing.md#print-service-check),
 [print-service.md](print-service.md)).
 
 ### Not sectioned in drawings
@@ -183,7 +183,25 @@ component and of its occurrences is drawn whole, also in a subassembly.
 A drawing sheet can still cut such a part (**Edit Hatching…** on a
 section view, `edit_drawing_hatch` with `"sectioned": true`). The
 library that comes with MitCad marks its screws, nuts, washers and other
-fasteners, and its shafts, as not sectioned.
+fasteners, its shafts and axles, its lead screws and threaded rods, and
+any part of a category of pins, dowels or keys as not sectioned
+(`tools/libraries/make-profile-library.py`, `is_not_sectioned`; a group
+file's own `not_sectioned` on a part wins). A design kept as a command
+script says it with `not_sectioned` in its `designs.json` entry
+(mitcad#3228).
+
+**Rolling elements of a bearing.** The flag belongs to the whole
+component: set on a bearing it would leave its rings uncut too, while by
+ISO 128-44 only the balls or rollers are drawn whole. So a bearing stays
+cut, and the drawing sheet sets its rolling elements not sectioned, each
+a body of its own: **Edit Hatching…** on a ball the section cuts, with
+Section set to Not Sectioned (`edit_drawing_hatch` with `body` and
+`"sectioned": false`). Only the balls a section's plane passes through
+are cut, so a section through a bearing's axis needs this for two of
+them; the choice holds in every view of the sheet, after saving too
+(`tools/cli/section-hatch-bearing-test.py`). The bearings that come with
+MitCad model their rings and seals only, no balls, and are cut as a
+whole.
 
 ### Standards and suppliers of rows
 
@@ -231,7 +249,7 @@ it, else the row's first (`ISO 4762 M6x10`, `DIN 912 M6x8`). A row of no
 standard is named without one and marked: `M6x6 (non-standard)`. A row
 without `standards` takes the component's `standard`, as before. The
 part records the standard it is named by and its row's articles
-(commands.md, [Standards and suppliers of library rows](../core/model-api/src/commands-2.md#standards-and-suppliers-of-library-rows)).
+(reference/linked-designs.md, [Standards and suppliers of library rows](../core/model-api/src/reference/linked-designs.md#standards-and-suppliers-of-library-rows)).
 
 **Filters.** Insert from Library, Components in This Design, Edit Options and the
 Build tab's component picker show a Standard and a Supplier filter above the
@@ -262,8 +280,8 @@ ignores `rows` and `suppliers`, and reads the library as before.
 A library stores its suppliers' part numbers and no addresses. MitCad
 makes the product links when it shows the articles (mitcad#950), from its
 own list of the suppliers' shops by region
-(`core/model/src/supplier_shops.rs`; the commands are in commands.md,
-[Suppliers' shops and product links](../core/model-api/src/commands-2.md#suppliers-shops-and-product-links)).
+(`core/model/src/supplier_shops.rs`; the commands are in reference/linked-designs.md,
+[Suppliers' shops and product links](../core/model-api/src/reference/linked-designs.md#suppliers-shops-and-product-links)).
 The list lives in MitCad, not in a library: a design keeps the library
 version it was inserted from, so addresses stored with that version would
 never follow a shop that moves, and the parts list shows the articles a
@@ -399,7 +417,7 @@ default) sets options only and allows every combination its rules
 allow; its rows are named presets. When MitCad applies a row, it changes
 parameter expressions only, as Edit Parameters does. Rules, the
 cascade and the `configure` command are in
-[commands.md](../core/model-api/src/commands-2.md#configurations-options-rows-and-rules)
+[reference/parameters.md](../core/model-api/src/reference/parameters.md#configurations-options-rows-and-rules)
 and [configurations.md](configurations.md).
 
 A table written before mitcad#798 has `selectors` and rows with
@@ -427,7 +445,7 @@ The design file keeps them in its top-level `purchased_items`:
 
 The commands `add_purchased_item`, `edit_purchased_item` and
 `remove_purchased_item` write them
-([commands.md](../core/model-api/src/commands.md#purchased-items-of-a-design-mitcad2913)).
+([reference/linked-designs.md](../core/model-api/src/reference/linked-designs.md#purchased-items-of-a-design)).
 The quantity is a count per placement of the design (a unitless
 parameter or number); a quantity of 0 (a switch of the design turned
 off) leaves the item out. When the design is inserted with options, the
@@ -464,7 +482,7 @@ baseplate. Its design marks a Joint Origin as a **mount frame**. In
 the application, this is Joint Origin's Mount Frame check
 ([app/COMMANDS.md](../app/COMMANDS-2.md#joints)). In the commands, it is
 the `mount` of a `joint_origin`
-([commands.md](../core/model-api/src/commands-2.md#mount-frames)). The
+([reference/linked-designs.md](../core/model-api/src/reference/linked-designs.md#mount-frames)). The
 mark gives the frame's name, what it mounts on and how the component can
 move after you put it. A joint origin named `mount:<name>`, as Build's
 components name theirs ([Build components](#build-components)), is a face frame of
@@ -474,20 +492,22 @@ that name. It is fixed.
 |---|---|---|---|
 | `face` | On the face that the component lies with. Its z points out of the component | A flat face or a plane, where you click, face to face | `rigid` (fixed), `planar` (free on the face: it slides and turns), `revolute` (it turns) |
 | `shaft` | On a screw's or a pin's axis, at the face that bears on the hole's rim (under a head). Its z goes along the shank towards the tip | A hole: its round face or its rim, at the end towards the viewer, coaxial | `rigid`, `revolute`, `cylindrical` (it turns and slides), `slider` (it slides along the axis) |
-| `hole` | On the axis of the component's hole. Its z points out of the face that goes on | A shaft: its round face or its end rim | As `shaft` |
-| `grid` | At a corner of a grid of cells on the component's face. Its x and y go along the cells. Its z points out of the component. It has `pitch` (two lengths) and `cells` (two counts), and optionally `height` (a length: the free height above the cells, up to a lid or the drawer above) | Other components stand on it. With `height`, one that reaches higher is refused | `rigid` |
-| `foot` | In the middle of the face with which a component stands on a grid. Its z points out of the component. It has `footprint` (the cells that it covers along its x and y), optionally `pitch` (the grid that it fits) and optionally `height` (the component's height above the foot, only where its own bounds do not give the right one) | A grid's cells: those under the click, with its footprint turned in quarter turns; elsewhere a flat face or a plane, by the part's face frame when it has one, else as a face frame itself, at the click and turned by any angle | `rigid` |
+| `hole` | On the axis of the component's hole. Its z points out of the face that goes on. Optionally `diameter` (a length above 0, also a shaft's): Build's Mount Component sizes the profile's hole and the screw by it ([Mount Component](user-guide.md#mount-component)) | A shaft: its round face or its end rim | As `shaft` |
+| `grid` | At a corner of a grid of cells on the component's face. Its x and y go along the cells. Its z points out of the component. It has `pitch` (two lengths) and `cells` (two counts), and optionally `height` (a length: the free height above the cells, up to a lid or the drawer above; like the others a number or an expression of the parameters) and `system` (the name of the system its cells are made for, [Systems](#systems-of-mount-frames)) | Other components stand on it. With `height`, one that reaches higher is refused. Beside it, another component with a grid of its pitch, by an edge frame ([Boards edge to edge](#boards-edge-to-edge)) | `rigid` |
+| `foot` | In the middle of the face with which a component stands on a grid. Its z points out of the component. It has `footprint` (the cells that it covers along its x and y), optionally `pitch` (the grid that it fits), optionally `height` (the component's height above the foot, only where its own bounds do not give the right one) and optionally `systems` (the grid systems that it fits) | A grid's cells: those under the click, with its footprint turned in quarter turns; elsewhere a flat face or a plane, by the part's face frame when it has one, else as a face frame itself, at the click and turned by any angle | `rigid` |
 
-**Values that follow the parameters.** A grid's `pitch` and `cells`
-and a foot's `footprint` can be expressions of the design's parameters
-instead of numbers (mitcad#2691): a cable tray whose number of slots is
-an option gives its grid `"cells": ["Cols", "Rows"]` and
-`"pitch": ["Pitch", "Pitch"]`. In the Mount Frame fields you type the
+**Values that follow the parameters.** A grid's `pitch`, `cells` and
+`height` and a foot's `footprint` and `height` can be expressions of
+the design's parameters instead of numbers (mitcad#2691; the heights
+mitcad#2949): a cable tray whose number of slots is an option gives its
+grid `"cells": ["Cols", "Rows"]` and `"pitch": ["Pitch", "Pitch"]`, and
+a case whose depth is an option gives its grid `"height": "Depth - 8
+mm"`, so that its ceiling follows it. In the Mount Frame fields you type the
 expression as in any other value field, or open the Formula Editor. The
 values are read again with the parameters, so a configured component's
 grid has the cells of its row or options. Cells and a footprint must
 come out as whole numbers of 1 or more (`round(…)` or `floor(…)` make
-one), a pitch as lengths above 0. Joint Origin does not take another
+one), a pitch and a height as lengths above 0. Joint Origin does not take another
 value, and a parameter change that brings one in makes the Joint Origin
 fail with the value that is wrong. A design whose frames have plain
 numbers is read and saved as before.
@@ -521,13 +541,28 @@ design's default). `library check` checks the block:
   are 1 or more.
 - No other kind has `cells` or `footprint`. Only a grid or a foot has
   `height`, a length above 0.
+- Only a grid has `system` and only a foot `systems`: names (a list of
+  them for `systems` and `system_options`).
+- Only a hole or a shaft has `diameter`, a length above 0.
 
 It also checks the design:
 
 - Every listed frame is a mount frame of the design that says the
-  same: kind, joint, cells, footprint, pitch and height.
+  same: kind, joint, cells, footprint, pitch, height, system and
+  systems (a system's name without regard to case), diameter, and the
+  same `system_options`.
 - Every mount of the design is a sound one.
 - A mount frame of the design that the block leaves out is a warning.
+
+**A mount setup** (mitcad#4345) is a face frame and hole frames with
+their diameters: what Build's Mount Component puts a component on a
+profile by. Mount Component's setup step (the command
+`build_mount_setup`, [reference/linked-designs.md](../core/model-api/src/reference/linked-designs.md#mount-component))
+makes it from a picked flat face and holes, as `mount:<name>` joint
+origins of the component itself, so that a STEP model or any design can
+have one; a mesh has no faces and holes and is refused. Publish to
+Library writes the frames, with `diameter`, into `mounts`, and `library
+check` accepts them as any other mount frames.
 
 **Placing a component.** Insert from Library drops a component without
 mount frames in at the origin, and the message band says so (`Inserted
@@ -558,9 +593,21 @@ So a hole's rim or round face, selected or clicked, seats a screw with
 its head on the face, and a nut or a washer with its bearing face on it.
 The slot nuts and slot screws of the Build tab have none: Build places
 them in a profile's slot.
-On a grid, the foot goes on the cells under the click. Rotate turns
-its footprint in quarter turns. MitCad refuses a cell that another
-component stands on, and names that component. Away from a grid (on a
+On a grid, the foot goes on the cells the click looks at: where the way
+from the viewer through the click meets the grid's plane (mitcad#3997),
+so that a click through a hole or on a part already standing there takes
+the cell seen. While the pointer is over a part with a grid, Place
+Component draws the grid's cells, crosses the taken ones and outlines
+the cells the footprint would cover, in the error colour with the reason
+when it does not fit there; a grid of another system is drawn dimmed.
+The panel names the cells from 1 (`cell (3, 1)`, `cells 3–4 of row 1`).
+Rotate turns its footprint in quarter turns. MitCad refuses a cell that another
+component stands on, and names that component. Several cells can be
+chosen before Place (mitcad#3997): clicks add free cells and take chosen
+ones out, a drag over a block of cells adds the free cells in it,
+and Fill Free Cells adds every free cell the footprint fits on; Place
+makes them all as one undo step
+([app/COMMANDS-2.md](../app/COMMANDS-2.md#component-libraries)). Away from a grid (on a
 part's flat face or a plane) a part with a face frame stands by it (a
 Gridfinity bin by its `base` under its bottom, since its foot is at the
 height it seats in a socket); a part with only a foot stands by the foot
@@ -577,16 +624,94 @@ for it. Only where the bounds are not right (a handle that folds down,
 say) the foot frame gives its own `height`. Nothing of this is tied to
 one grid system.
 
+#### Systems of mount frames
+
+Grids of the same pitch are not always made for the same parts: a
+snap for openGrid Lite boards does not hold in an openGrid board,
+though both have 28 mm cells. A grid frame's `system` names what its
+cells are made for (`"openGrid Lite"`, `"Gridfinity"`), and a foot
+frame's `systems` lists the systems it fits (an openGrid snap:
+`["openGrid", "openGrid Heavy"]`) (mitcad#3997). Names are compared
+without regard to case. These are fields of their own, apart from the
+Build blocks' `system` objects (type, slot, grid), which stay as they
+are.
+
+- Place Component refuses a foot on a grid only when both name systems
+  and the foot's do not include the grid's, and says so in words: `This
+  component is made for another grid system than the grid it is placed
+  on.`
+- A grid without a system, or a foot without systems, keeps the pitch
+  and footprint rule, so a library without them places as before.
+- Like `pitch` and `cells`, a system can follow the design's parameters:
+  in the file `{"param": "System"}` (a text parameter, or a text
+  expression of them); in a command or the Mount Frame fields the
+  parameter's name (or the expression) as a plain string is taken as one
+  when it refers to the design's parameters and gives a text. A board
+  whose published choice `System` picks its kind gives its grid
+  `"system": "System"`.
+- `library_add` writes the names the design gives with its parameters
+  as saved. A system that follows a parameter also gets `system_options`:
+  every name the parameter's choices and the design's rows give it.
+
+```json
+{"id": "board", "path": "boards/board.mitcad", "name": "openGrid board",
+ "mounts": [{"name": "openGrid", "kind": "grid", "joint": "rigid", "pitch": [28, 28], "cells": [3, 2],
+             "system": "openGrid", "system_options": ["openGrid", "openGrid Lite", "openGrid Heavy"]}]}
+{"id": "snap", "path": "snaps/snap.mitcad", "name": "openGrid snap",
+ "mounts": [{"name": "Snap", "kind": "foot", "joint": "rigid", "footprint": [1, 1], "pitch": [28, 28],
+             "systems": ["openGrid", "openGrid Heavy"]}]}
+```
+
+The component picker's **System** list gathers these systems beside the
+Build systems, from every library: one choice shows the boards, the
+snaps and everything else made for that system, and a configured board
+under each system its `system_options` give. A component that names no
+system shows under every choice.
+
+#### Boards edge to edge
+
+Wall boards with a grid of cells (openGrid) join edge to edge. Each
+board design gives its edges `face` frames: on the side face of the edge,
+z out of it along the face's normal, at the front face and at the centre
+of the first cell along the edge (a board 3 x 2 cells of 28 mm with its
+front at z = 0: `LeftEdge` at (0, 14), `RightEdge` at (84, 14),
+`BottomEdge` at (14, 0), `TopEdge` at (14, 56)). Two such frames mated
+give flush fronts whatever the boards' thicknesses, and the pitch goes on
+across the seam.
+
+In Place Component with Mount Frame left on Automatic, a click on the
+side face of a placed component that carries one of its edge frames
+places the new component beside it (mitcad#3997): when both have a
+`grid` frame of the same pitch, the new one keeps the target's
+orientation (its grid's axes the target grid's; a board of cells that are
+not square turned a quarter where its pitch then fits) and goes by its own face
+frame that faces the target's frame (the target's `RightEdge` meets the
+new board's `LeftEdge`), chosen by where the frames are, not by their
+names. Along the edge, the click picks a cell of the target's grid: the
+new board's first edge cell goes on it. The joint is rigid, between the
+two mount frames, so a board on a target's right edge stays there when
+the target gets more columns. Systems do not keep boards of one pitch
+apart here: a Lite board goes beside a Heavy one. A frame, a Rotate or a
+Flip chosen by hand places as before, and so does a click on the front
+face (a snap on the cells) or on a component without such frames (a
+Gridfinity baseplate). Before the click, the edge under the pointer shows
+its cells as zones and the preview follows the pointer cell by cell; the
+panel shows the cell from 1 with the edge's count (`edge BottomEdge, cell
+3 of 3`). A component inserted from a library has its origin and mount
+frames hidden for it alone unless Place Component's **Show Origins** is
+checked; they still work for placing and Joint.
+
 **Gridfinity** is an open system of bins on baseplates, with 42 mm
-cells and 7 mm height units. MitCad's library has it as configurable
-designs ([The Gridfinity designs](#the-gridfinity-designs)): the
+cells and 7 mm height units. MitCad has it as configurable designs in
+the Community library ([The Gridfinity designs](#the-gridfinity-designs)): the
 baseplate's top has a `grid` frame at the corner of its first cell, with
-`pitch` [42, 42] and `cells` its size, both expressions of its options.
-Each bin has a `foot` frame in its middle, at the height of a baseplate's
-top when it stands in the sockets, with `footprint` its size in cells and
-`pitch` [42, 42]. The carry case has a `grid` frame like the baseplate's
-on the grid inside it. Ready-made Gridfinity models are third-party files.
-They stay out of MitCad's repositories.
+`pitch` [42, 42] and `cells` its size, both expressions of its options,
+and `system` its `System` parameter (`Gridfinity`). Each bin has a
+`foot` frame in its middle, at the height of a baseplate's top when it
+stands in the sockets, with `footprint` its size in cells, `pitch`
+[42, 42] and `systems` its `System`. The carry case has a `grid` frame
+like the baseplate's on the grid inside it. Ready-made Gridfinity models
+are third-party files. They stay out of MitCad's repositories.
 
 ### Parts
 
@@ -682,8 +807,8 @@ parts with Joint and give the joint its limits (a hinge from 0° to
 commands in a script (`mitcad-cli run`): `create_component` for each
 part, its features while it is active, `ground_occurrence` and
 `add_joint` with its `limits`
-([commands](../core/model-api/src/commands.md#joints-inside-a-library-design-mitcad2911),
-[with options and parts](../core/model-api/src/commands.md#joints-of-library-parts-with-options-and-between-parts-mitcad2948)).
+([commands](../core/model-api/src/reference/assemblies.md#joints-in-library-designs),
+[with options and parts](../core/model-api/src/reference/assemblies.md#joints-of-library-designs-with-options)).
 To let an option set a limit, give the limit as the parameter's name
 (`"max": "Open"`).
 
@@ -729,7 +854,7 @@ The fields of the block:
   with no library part: the outer section of any profile or tube cut to
   length (a steel tube, a bar, an angle; a slot profile too), a component
   of role `end_cap` that is no library's
-  ([End caps](../core/model-api/src/commands-2.md#end-caps)). A library
+  ([End caps](../core/model-api/src/reference/build.md#end-caps)). A library
   needs nothing for it but the profile's `end_a` and `end_b` frames; the
   plate takes its outline from the profile's geometry.
 - `system`: `type` (`I` or `B`), `slot` (the slot width in mm: 5, 6, 8,
@@ -759,12 +884,24 @@ The fields of the block:
   designation names it `{W}`). Rows that set several other sizes (a
   timber board's or a steel tube's `sizes`) stay a closed table chosen by
   its rows, with the length an **open option** beside them
-  (`"open": ["L"]`, [commands.md](../core/model-api/src/commands-2.md#open-options-of-a-closed-table)):
+  (`"open": ["L"]`, [reference/parameters.md](../core/model-api/src/reference/parameters.md#open-options-of-a-closed-table)):
   the rows leave it out, and the pickers offer the `stock` lengths, which
   cannot be such rows, from `build.length`. BUILD gives a component its
   length itself: its component picker leaves the length out of the
   options and makes no tiles of the rows that set only the length, unless
   a row has its own part number. Test: `cli.profile-length-options`.
+  A library version written before its parts cut to length had the
+  option (the parts library 2.11.0 and older) is read with it all the
+  same (mitcad#4462): MitCad makes `parameter` an option of the design's
+  table when the table neither has it nor sets it in its rows, with `min`
+  and `max` as its limits, so Insert from Library and Derived Component
+  offer the length at any version
+  ([reference/linked-designs.md](../core/model-api/src/reference/linked-designs.md#parts-cut-to-length)).
+  A design with components joined by joints that is cut to length (a
+  piano hinge, a rail with its carriage) is read the same way when it is
+  linked with its components and options (mitcad#5168): its insert, Edit
+  Options and another version offer the length too. The parts library
+  has no such design up to 2.13.0; a library of your own may.
 - `length.pitch`: for rails and racks,
   `{"distance": "60 mm", "first": "20 mm"}`. It is the hole spacing,
   kept from end A. The design's holes are a pattern that starts at
@@ -773,6 +910,22 @@ The fields of the block:
 - Profiles have `section` (the outer size), `slot` (the depth from the
   face, the opening and the inner width) and `mass_per_metre`. MitCad
   uses `slot` to size panels and to fit nuts.
+- `material` (mitcad#3660): what the placed part is made of. A block with
+  a `density` alone (kg/m³) is the built-in material of that density: an
+  aluminium slot profile's `{"density": 2700}` is Aluminum, a steel
+  tube's `{"density": 7850}` Steel. `make-profile-library.py` gives every
+  profile one (its `density`, else aluminium's), and the aluminium plates,
+  brackets, bars and collars get it in their group file; a part sold in
+  aluminium and steel has it in each `Material` row's `build`. A part
+  without a `material` gets none from its library. In MitCad's parts
+  library (mitcad#3675) the laser-cut plates of a plain LP number are
+  aluminium (the supplier's AlMg3) and those of an SB number steel (the
+  default Steel where the block names no material); a
+  lead screw nut in an aluminium housing is of its housing, its main
+  body; the stainless tube is the built-in Stainless Steel
+  (`{"density": 8000}`), while its rows' mass per metre stays at its
+  standard's 7970 kg/m³. A part without a build block carries no
+  material; its group file says why in `no_material`.
 - `area_parameter` (optional; mitcad#1328): a section of a typed size,
   whose design's sizes are options that any value within their limits
   can take. It names the design's parameter whose value is the section's
@@ -801,7 +954,7 @@ The fields of the block:
 **The direction of a frame's z axis.** Two frames that mate face each
 other. Their z axes are opposite. Thus every joint that Build makes
 between them is flipped
-([Joints Build makes](../core/model-api/src/commands-2.md#placement)).
+([Joints Build makes](../core/model-api/src/reference/build.md#placement)).
 
 - These frames point out of their component, towards the component that mates
   there:
@@ -870,6 +1023,17 @@ profile the same way:
 - `fasteners`: the nut and the screw that each mate brings, and
   optionally a `washer`. They are library references. A configuration
   row is given by its name.
+- `fasteners[].frames` (mitcad#3653): the **hole frames** of the entry's
+  face (`frame`). A hole frame has kind `hole`. It lies at a through
+  hole's centre on the face, its z as the face frame's (into the
+  profile) and its x along an elongated hole. It has the hole's
+  `diameter` and, for an elongated hole, its `length`. Build puts the
+  entry's nut, screw and washer into each hole frame that lies over a
+  slot. A hole over no slot stays empty: over an end, over a closed
+  side, or a mounting plate's holes for a device. An entry without
+  `frames` puts its hardware on the face frame's origin, in the middle
+  of the face. A connector on a profile's end (a cube connector) keeps
+  it that way: its screw goes into the end's bore.
 - `machining`: what the connector must have cut into a profile. `on` is
   `a` or `b`. `frame` is its `end` or `slot` frame. The cut is a hole
   with `diameter`, `depth` and an optional `thread`.
@@ -878,7 +1042,7 @@ profile the same way:
   smaller does not take the connector.
 
 `library_build_candidates`
-([commands.md](../core/model-api/src/commands-2.md#library-commands))
+([reference/linked-designs.md](../core/model-api/src/reference/linked-designs.md#library-commands))
 offers connectors to a junction. A connector is offered when:
 
 - Its `junctions` hold the junction's kind.
@@ -910,7 +1074,7 @@ junction only.
 - `mate`: for a component that moves on another component,
   `{"frame": "rail", "on": "rail", "joint": "slider", "axis": "x"}`.
   `joint` and `axis` are the joint kind and its axis, as
-  [joints](../core/model-api/src/commands.md#kinds-and-frames) have
+  [joints](../core/model-api/src/reference/assemblies.md#kinds-and-frames) have
   them.
 - `size` (a text or a number): what components that go together share.
   Examples:
@@ -953,10 +1117,36 @@ In the design, it makes sure that:
   - An extrusion by its length along +Z of a section on XY
   - `end_a`, `end_b` and the slot frames where the layout puts them
   - `end_b` on a plane parallel to XY, offset by the length
+- A profile's slot frames lie on slots (mitcad#3656). The section is
+  read from the extrusion's sketch. A slot frame on a side of the section
+  lies on an opening of the outline that holds a slot of the profile's
+  system, measured as the generator's automatic frames are. A frame on a
+  narrower or shallower groove, or on a closed part of a side, is an
+  error. An opening that holds a slot and has no slot frame is a
+  warning. A section without openings on its sides, or with curves that
+  the check does not read (ellipses, conics, splines through points), is
+  not checked.
 
 A library reference must name a component (and row) of the library
 itself, or of a fetched library. A reference to a library that is not
 fetched is a warning.
+
+A slot connector's hole frames (mitcad#3653):
+
+- Each frame that `fasteners[].frames` names is a frame of kind `hole`
+  that the part lists.
+- A fastener entry of a face on a slot without hole frames is a
+  warning.
+- In the application and in `mitcad-cli library check`, each hole frame
+  lies on a hole of the design, within 0.5 mm of the hole's centre. A
+  frame off its hole, or on material, is an error. The hole is measured
+  every half millimetre behind the face, up to 20 mm (as far as
+  `connector_holes.py` reads loops), until the opening widens past it.
+  Its centre is where it is narrowest across and, of those depths, the
+  shortest (mitcad#3734): a bore behind a deep recess on the face, or an
+  elongated hole whose end slopes into the bracket's corner, is
+  measured at its bore, as `connector_holes.py` takes its narrowest
+  loop.
 
 **Not expressible yet.** These components are in the library in the nearest
 form:
@@ -984,7 +1174,7 @@ Timber construction uses Build components of its own:
 None of them has a slot system. The slot path does not offer them. The
 pickers list them only where timber is asked for (refer to **Pickers**
 below). How the Build tab places and lists them is in
-[commands.md](../core/model-api/src/commands-2.md#build-timber-construction).
+[reference/build.md](../core/model-api/src/reference/build.md#build-timber-construction).
 
 ```json
 {"id": "timber-dimensioned", "path": "dimensioned-timber/timber-dimensioned.mitcad", "name": "Dimensioned timber",
@@ -1190,7 +1380,7 @@ the application runs.
   faces that the sheet covers.
 - `stock`: `[[width, height], …]`, the sheet sizes sold, in mm.
 - `material`
-  `{product: "plywood" | "osb" | "chipboard", species, finish, grade, density}`.
+  `{product: "plywood" | "osb" | "chipboard" | "mdf", species, finish, grade, density}`.
 - Thicknesses as rows.
 - The design is a box from the origin. Its width goes along X, its
   height along Y and its thickness along +Z. Its back is on z = 0. Its
@@ -1227,56 +1417,19 @@ A library's versions are its commits. Released versions are tags
 (`v1.0.0`). MitCad lists the tags, newest first, and the default
 branch's tip as "latest, unreleased". The newest tag is found by its
 numbers, part by part: `v2.10.0` and `v2.11.0` are newer than `v2.9.0`, and
-a pre-release such as `v3.0.0-rc1` comes before `v3.0.0`. Browse
-Components, the BUILD pickers and Insert from Library read each library at
-its newest version; after Update the log says which one
-(`Library fetched: … ; the pickers read v2.11.0 (…)`).
+a pre-release such as `v3.0.0-rc1` comes before `v3.0.0`. Insert from
+Library and the BUILD pickers read each library at its newest version;
+after Update the log says which one (`Library fetched: … ; the pickers read v2.11.0 (…)`).
 
 A design records, for each component, the commit of the version that you
 selected. When you open the design, MitCad reads that commit, also after
 the library has moved on. Only Components in This Design › Update changes it. Keep
 old tags. Designs refer to their commits.
 
-## A community index
-
-```
-community-index/
-  mitcad-index.json              {"format": "mitcad-index", "version": 1, "name": "..."}
-  libraries/<id>.json            one entry per library
-```
-
-```json
-{
-  "format": "mitcad-index-entry", "version": 1,
-  "id": "my-parts", "name": "My parts", "description": "...",
-  "url": "https://example.org/you/my-parts.git",
-  "homepage": "", "license": "CC-BY-4.0", "maintainers": ["You"],
-  "tags": ["brackets"],
-  "components": [{"id": "bracket-20", "name": "Bracket 20", "tags": ["corner"]}],
-  "reviewed": [{"rev": "<40 hex digits>", "label": "v1.0.0", "date": "2026-10-05"}]
-}
-```
-
-`components` lets MitCad find a library before it is fetched.
-`reviewed` lists the versions that the index's maintainers looked at.
-
-MitCad does not list an index's library when an enabled source has its
-repository under another id, or when a fetched library `replaces` its
-id (mitcad#949). The same repository is the same URL, or a source whose
-clone has the library's newest commit or a version the index reviewed
-(an address that redirects to a source's repository). The log says so
-once: `Library index: mitcad-fasteners left out: same repository as
-https://github.com/mitcad/parts.git`. Thus an index that still names a
-library's former id shows no second group of the same parts.
-An index only lists. The libraries stay where their authors keep them.
-An index's checks, if it has any, only check entries.
-`mitcad-cli library index-entry <folder> --url <url>` writes an entry
-for a library.
-
 ## Licences
 
 Every item must have a licence. MitCad hides items without a licence,
-unless you ask for them. A community index accepts these licences. This
+unless you ask for them. `library check` accepts these licences. This
 is not legal advice.
 
 | SPDX | What you must know |
@@ -1313,8 +1466,7 @@ the Community library of MitCad Cloud first (mitcad#2907):
 
 Save to Library Only does steps 1 and 2 without an account. The git
 route is behind the dialog's Git library (advanced) section: a library
-folder that you select, pushed to a remote that you give, and the entry
-for a community index.
+folder that you select, pushed to a remote that you give.
 
 From the command line:
 
@@ -1326,7 +1478,6 @@ mitcad-cli library check my-parts
 mitcad-cli version save my-parts/mitcad-library.json my-parts/brackets/bracket-20.mitcad ...
 git -C my-parts tag v1.0.0
 mitcad-cli remote add my-parts https://example.org/you/my-parts.git
-mitcad-cli library index-entry my-parts --url https://example.org/you/my-parts.git
 ```
 
 Publish to Library's group is a place in the tree of groups: a path of
@@ -1365,14 +1516,65 @@ Library also sends the library's new version at once).
 - Publish Design to MitCad Cloud is different: it makes one design a
   project of its own, public at once.
 
-Browse Components shows the Community library's components in the same
-tree of groups as the installed ones, with the library's name and the
-badges Community and Verified, and has a Source filter (all, installed,
-my own, Community). A Community library is fetched only when one of its
-components is inserted: its version becomes a commit of a clone in the
-library cache at the library's address (`<MitCad Cloud>/libraries/<id>`,
-made the same on every computer), and the design pins it as it pins
-every library component.
+Insert from Library (one window with no tabs, mitcad#4070) lists the
+Community library's components in the same tree of groups as the
+installed ones, with the library's name and the badges Community and
+Verified, and has a Source filter (All sources, Installed, My own,
+Community). Designs published to MitCad Cloud are not library
+components: Insert from Community… shows them in a window of its own.
+
+A Community library component is shown before its library is fetched,
+from the catalogue (`GET /library-components`): its picture (the
+catalogue's `preview_url`), the library's version and its number of
+sizes (the rows of its configuration table). The Version row lists the
+library's versions from `library_info` (`GET /libraries/{ref}`, newest
+first, hidden versions left out). Nothing is fetched when a component is
+selected: a library's files need an account, count against the daily
+download limit and can be large. Insert fetches it:
+
+1. Insert asks whether to get the library, naming the version's size
+   (from `library_info`).
+2. The library's version is fetched with progress
+   (`community_library_fetch`): it becomes a commit of a clone in the
+   library cache at the library's address (`<MitCad Cloud>/libraries/<id>`,
+   made the same on every computer). A version whose tag is already in
+   the cache is not downloaded again.
+3. The library is then an installed library, and the same component is
+   selected as an installed one, with its picture, versions, size table
+   or options and mount frames. Its Community tile is gone.
+4. A second Insert places it with the chosen size or options as every
+   library component is placed (Place Component where it has mount
+   frames), and the design pins the version as it pins every library
+   component.
+
+A Community library fetched once keeps offering MitCad Cloud's newer
+approved versions (mitcad#4192). Its components are listed as installed
+ones, and their Version row lists the versions in the library cache
+together with `library_info`'s versions (newest first, hidden ones left
+out). A version not in the cache yet is marked as such, e.g.
+`0.2.0 (not downloaded)`:
+
+- The newest version is chosen for a new insert, as for any library.
+  While a version not downloaded is chosen, its details and picture come
+  from the catalogue (`GET /library-components?library=<id>`).
+- Insert on it gets it as above (the question with its size, the fetch,
+  then the component selected as installed at that version); a second
+  Insert places it. A version in the cache is never downloaded again.
+- **Update** in Insert from Library fetches the Library Sources as
+  before. While MitCad Cloud is on, it also reads the Community catalogue
+  and each fetched Community library's `library_info` again. It
+  downloads nothing; its report names the Community libraries that have
+  a newer version. A Community library is not a git source, so it is
+  never fetched as one.
+- Components in This Design › **Check for Newer Versions** asks MitCad
+  Cloud for the versions of the parts' Community libraries. A newer one
+  is named in the part's Status ("a newer version in the Community
+  library: 0.2.0 (not downloaded)") and listed in its Version drop-down.
+  It is fetched only when you choose it (the same question first); the
+  part changes to it with Update.
+
+Designs that use an older version keep it: each part pins its version's
+commit, which stays in the cache.
 
 ## MitCad's component library
 
@@ -1464,6 +1666,40 @@ that MitCad offers. It is kept in a repository of its own
   names its standard; the rows list no suppliers' articles. The thread
   feature's designation is the default row's (`1/4-20 UNC`), as with the
   metric screws; the tip's chamfer follows each row's size and pitch.
+- Blind rivet nuts (mitcad#4346), open end, round body, M4 to M10, for a
+  thread in sheet metal and in tube walls, set from one side:
+  - Blind rivet nut, flat head (`rivet-nut-flat`) and Blind rivet nut,
+    reduced head (`rivet-nut-reduced`), category `rivet-nuts` (*General
+    fasteners/Rivet nuts*). Options Size (`M5`), Grip (the walls the nut
+    holds, `0.5-3` mm) and Material (`Steel`, `Aluminum`); row `M5 0.5-3
+    Steel` (the default), designation `Blind rivet nut M5 flat head, grip
+    0.5-3 mm, Steel`. Each size has two grips:
+
+    | Size | Mounting hole | Flat head | Reduced head | Grips (body length) |
+    |---|---|---|---|---|
+    | M4 | 6 mm | 9 x 0.8 mm | 7 x 0.5 mm | 0.5-3 (10), 3-4.5 (11.5) |
+    | M5 | 7 mm | 10 x 1 mm | 8 x 0.6 mm | 0.5-3 (11.5), 3-5.5 (14) |
+    | M6 | 9 mm | 12 x 1.5 mm | 10 x 0.6 mm | 0.5-3 (14.5), 3-5.5 (17) |
+    | M8 | 11 mm | 15 x 1.5 mm | 12 x 0.6 mm | 0.5-3 (16), 3-5.5 (18.5) |
+    | M10 | 13 mm | 18 x 2 mm | 14 x 0.8 mm | 1-3.5 (22), 3.5-6 (24.5) |
+
+  - Parameters: `d` (thread), `dh` (mounting hole), `d1` (body), `dk`,
+    `k` (head diameter and height), `L` (body length under the head),
+    `gmin` and `gmax` (the grip range). The body is as wide as the hole;
+    steel and aluminum nuts have the same dimensions.
+  - Mount frames: `seat` (shaft) on the axis under the head, z along the
+    body, as a screw's: the nut goes into its mounting hole, the head on
+    the wall; `screw` (hole) on the head's top, z out of it, as a nut's:
+    the screw goes into the nut there.
+  - The rows are the model's rivet nut table
+    (`core/model/data/hole_sizes.json`, `rivet_nut`), the one the Hole's
+    Rivet Nut option takes its mounting hole from and the model chooses a
+    grip from for a wall (`RivetNut::grip_for`, for Mount Component's
+    rivet nuts in tube walls). No standard tabulates rivet
+    nuts: the values are MitCad's own tabulation of what rivet nut makers'
+    catalogues commonly publish (`SOURCES.md`); check a maker's data sheet
+    for critical work. A hexagon body is not made: its hexagon hole needs a
+    punch, and the Hole cuts round holes.
 - The Build tab's slot profiles, connectors, nuts, caps, panels and
   linear parts. They are made parametric from the supplier's CAD files.
   Every component names its `supplier` and, when it has one, its
@@ -1488,7 +1724,8 @@ that MitCad offers. It is kept in a repository of its own
   - Wood screws, connector screws, ring shank nails and structural
     screws
   - Angle brackets, joist hangers and post bases
-  - Spruce and birch plywood, OSB and chipboard sheets
+  - Spruce and birch plywood, OSB, chipboard and MDF sheets (MDF 3 to
+    30 mm, in 1220 x 2440, 1220 x 2800 and 2070 x 2800 sheets: mitcad#2604)
 
   Their group files' notes give the grounds of the densities.
 - The profiled boards. They are MitCad's own parametric sections, in
@@ -1525,11 +1762,6 @@ that MitCad offers. It is kept in a repository of its own
   rules allow; its rows are presets. ASTM A513 mechanical tubing is not
   in the library: no published size table with the corner radii for
   calculation could be checked.
-- The Gridfinity designs (mitcad#2691, [The Gridfinity
-  designs](#the-gridfinity-designs)): Gridfinity Bin, Gridfinity Baseplate,
-  Gridfinity Drawer Baseplate and Gridfinity Carry Case, configurable
-  designs of MitCad's own
-  (category `gridfinity`, `Workshop/Gridfinity`), kept as command scripts.
 - The base library of materials and print profiles (mitcad#640,
   [Materials and print profiles](#materials-and-print-profiles)): the
   generic filaments PLA, PETG, ABS, ASA, TPU and PA, the common Bambu Lab
@@ -1549,10 +1781,19 @@ Its categories are those of both kinds of component, in seven main groups
 - **Motion**: the linear parts (rails, carriages, shafts, lead screws
   and threaded rods, belts, gears), ball bearings and motors
 - **General fasteners**: the ISO and inch screws, nuts and washers (`screws`,
-  `nuts`, `washers`)
+  `nuts`, `washers`) and the blind rivet nuts (`rivet-nuts`)
 - **Hardware**: handles and knobs, feet and base plates, castors and
-  wheels
-- **Workshop**: the Gridfinity designs (`gridfinity`, `Workshop/Gridfinity`)
+  wheels, and cabinet hinges and drawer slides (`cabinet-hardware`:
+  a 35 mm concealed cup hinge in full overlay, half overlay and inset, a
+  butt hinge 25 to 75 mm and a ball-bearing drawer slide 250 to 550 mm,
+  generic parts modelled from their dimensions, mitcad#2604; the hinge's
+  mount frame `door` and the slide's `side` are where Casework places
+  them)
+- **Workshop**: clamps and grippers (`workshop`)
+
+The Gridfinity designs ([The Gridfinity designs](#the-gridfinity-designs))
+are not in this library: MitCad Cloud's Community library publishes them
+(mitcad#4435).
 
 `make-profile-library.py` names each category under its main group
 (`MAIN_GROUPS`: `Wood/Dimensioned timber`) and lists them in that
@@ -1601,9 +1842,11 @@ tools/libraries/<folder>/designs.json the designs kept as command scripts, and t
   `--out` is a clone of the components repository, so that its versions
   stay. `--commit` records the result on top of them and tags it. The
   default tag is `v2.13.0`, the next version to publish. 2.13.0 adds the
-  Gridfinity designs (mitcad#2691), the inch hex cap screws, hex nuts
-  and plain washers (mitcad#3195) and the US dimensional lumber in
-  nominal inch sizes (mitcad#3210). 2.12.0 gave every
+  inch hex cap screws, hex nuts
+  and plain washers (mitcad#3195), the US dimensional lumber in
+  nominal inch sizes (mitcad#3210), the slot connectors' hole frames
+  (mitcad#3653) and the metal Build parts' materials (mitcad#3660,
+  mitcad#3675). 2.12.0 gave every
   part cut to length a length option with its stock lengths (mitcad#1950).
   2.11.0 added the
   square and rectangular steel tubes to ASTM A500 (HSS) in inch sizes and
@@ -1621,6 +1864,19 @@ tools/libraries/<folder>/designs.json the designs kept as command scripts, and t
   a rendered preview ([Previews](#previews)).
 - `make-profile-library.py` makes the Build components
   ([The Build components](#the-build-components)).
+- `connector_holes.py` (mitcad#3653) reads the through holes of each slot
+  connector's faces from the supplier's STEP file. The faces are those
+  its fasteners go on. With `--write`, it lists one hole frame per hole
+  in the group files: in `frames`, `build.frames` and the entry's
+  `fasteners[].frames`. A hole is read from the inner loops of the flat
+  faces parallel to the face, on it and up to 20 mm behind it. Loops
+  that overlap make one hole. The narrowest of them, 3.9 mm to 14.5 mm
+  across, is its bore: its extent gives the centre and size. A loop on
+  the face alone is a recess or a groove, not a hole.
+  `make-profile-library.py` reads the same holes when it makes a part.
+  It warns of a hole frame that lies on none of them, and of a face with
+  holes and no hole frames. Sources placed by `place` or by
+  transformations are not read; their fasteners stay on the face frames.
 - Each of these two makes a library `mitcad-parts` of its own components on
   its own. Their tests do this. With `--merge`, each keeps the other's
   components in the manifest at `--out`.
@@ -1630,7 +1886,7 @@ tools/libraries/<folder>/designs.json the designs kept as command scripts, and t
 A configurable design whose geometry is all MitCad's own (no supplier's
 file) is kept in the repository as data: a **command script**, the JSON
 list of model commands that `mitcad-cli run` takes
-([commands.md](../core/model-api/src/commands.md#scripts)), which makes
+([reference/core.md](../core/model-api/src/reference/core.md#scripts)), which makes
 the design on a new document: its tables, parameters with their form
 fields, features, bindings, mount frames and configurations. A folder of
 `tools/libraries` with a `designs.json` holds such designs (mitcad#2691):
@@ -1654,17 +1910,38 @@ there, and copies the entry, the design and the preview into the library
 at `--out`. The entry takes `description` and the other fields of
 `designs.json`; the folder's categories join the library's, and its
 `SOURCES.md` becomes a section of the library's. Nothing in the step
-knows what the designs are. `make-parts-library.py` runs it for every
-folder with a `designs.json` (or the `--designs` folders given); on its
-own it adds them to a library of one's own (`mitcad-cli library init`
-first). Test: `cli.gridfinity_library` ([The Gridfinity
+knows what the designs are. On its own it adds them to a library of
+one's own (`mitcad-cli library init` first). Test:
+`cli.gridfinity_library` ([The Gridfinity
 designs](#the-gridfinity-designs) lists what it checks).
+
+**Which folders go into the parts library (mitcad#4435).**
+`make-parts-library.py` builds only the folders that its list
+`PARTS_DESIGN_FOLDERS` names (none at 2.13.0), not every folder with a
+`designs.json`. A folder with a `designs.json` that the list does not
+name is left out, and the generator prints `<folder>: left out, not a
+folder of the parts library's designs`. Such a folder given with
+`--designs` is refused before anything is made. Thus a new folder of
+designs that is published elsewhere never goes into the parts
+repository by default. The Gridfinity designs are such a folder: MitCad
+Cloud's Community library publishes them under the MitCad account. So
+are the pneumatic cylinder designs (`tools/libraries/pneumatic-cylinders`,
+mitcad#4955).
+Test: `cli.parts-library-folders`
+(`tools/cli/parts-library-folders-test.py`): a folder outside the list,
+and the Gridfinity folder, are left out and refused with `--designs`.
+A dry generation of 2.13.0 (its generators and the library check
+replaced by stand-ins) has no `gridfinity/` folder, no Gridfinity design
+or preview, and a manifest, `README.md` and `SOURCES.md` without them.
 
 ### The Gridfinity designs
 
 Gridfinity is an open modular storage system: bins of 42 mm cells and 7 mm
-height units stand in the sockets of a baseplate. MitCad's library has it
-as four configurable designs of its own, made only of what any design
+height units stand in the sockets of a baseplate. MitCad has it as four
+configurable designs of its own, which MitCad Cloud's Community library
+publishes as a library under the MitCad account (not the parts library,
+mitcad#4435; `script_designs.py --designs tools/libraries/gridfinity`
+builds that library's folder). They are made only of what any design
 can use: typed and published parameters with labels and help, parameter
 groups as the form's sections, defaults by formula, a design table read
 with `XLOOKUP`, options, rules and rows, `suppressed_when` bindings,
@@ -1679,8 +1956,7 @@ are taken from gridfinity-rebuilt-openscad (MIT licence, Kenneth Hodson,
 Arthur Moore and contributors; `src/core/standard.scad` and
 `src/core/gridfinity-baseplate.scad`). No code of it is copied; the
 values, their sources and MitCad's own choices are listed in
-`tools/libraries/gridfinity/SOURCES.md`, which becomes a section of the
-library's `SOURCES.md`. No third-party Gridfinity models are in the
+`tools/libraries/gridfinity/SOURCES.md`. No third-party Gridfinity models are in the
 repositories.
 
 **The system as data.** Each design has the table `Grid_Systems`, one
@@ -1806,12 +2082,132 @@ stays when Width goes from 2 to 3. Wall Thickness typed as 2 mm keeps the
 outside and thickens the walls, and clearing it brings the formula back
 (`edits.json`).
 
+A 7 x 6 baseplate recomputes within a few seconds (mitcad#2866): the test
+sets the baseplate to 7 x 6 cells, open (`baseplate-7x6.json`) and with
+magnet and screw holes (`baseplate-7x6-holes.json`). It runs each with
+`--timings` and adds up the steps' times. Each run stays under 20 seconds,
+a generous limit for a loaded test machine. On a failure the message lists
+every step's time and each feature's time in the last recompute.
+
+**The usability review's pictures on Linux** (mitcad#2866):
+`tools/ui-gridfinity-review-look.sh <dir>` builds the designs into a library
+of its own and captures the windows the designs use. These are Insert from
+Library with the bin's form, Place Component's card with its options, the
+Edit Options card, the Configuration panel with the baseplate's form, and
+Edit Parameters' Parameters and Form tabs. Form Properties is captured too.
+Each is taken in the Floating and Docked layouts, in a narrow and a wide
+window, on the light and dark themes, on a hidden display
+(`tools/ui-scripts/gridfinity-review-library.mitcad-ui`,
+`gridfinity-review-design.mitcad-ui`). It is a one-off look, not a test.
+A reviewer judges the pictures against
+[ui-conventions.md](ui-conventions.md).
+
 Not in these designs yet: half cells of a drawer's leftover, wall and
 floor patterns, labels as separate pieces, a frame of its own for each
 compartment, a split for the print bed, a warning (rather than a note)
 for a flat base, and for the carry case a print orientation for the lid, a
 hinge that moves (a joint between the shell and the lid) and the pins and
 magnets in a bill of materials. The ticket mitcad#2691 tracks them.
+
+### The pneumatic cylinder designs
+
+MitCad has configurable designs of the standard pneumatic cylinders,
+kept as command scripts in `tools/libraries/pneumatic-cylinders`
+(mitcad#4955) and published, as the Gridfinity designs are, as a library
+of MitCad Cloud's Community library (not the parts library:
+`PARTS_DESIGN_FOLDERS` leaves the folder out). `generate.py` writes the
+scripts; `SOURCES.md` lists the standards, which values are theirs and
+which are MitCad's own; the folder's `LICENSE` is MIT.
+The Community library's `pneumatic-cylinders` 0.1.0 (mitcad#5111) is
+built as Gridfinity's: `mitcad-cli library init <dir> --id
+pneumatic-cylinders --name "Pneumatic cylinders" --license MIT`, then
+`script_designs.py --designs tools/libraries/pneumatic-cylinders` with a
+render worker; the folder's `LICENSE` and `SOURCES.md` are copied into
+the library folder, and the manifest's `sources` names the standards.
+The designs refer to no stored B-rep files (they are built from
+primitives), so the folder has no `.mitcad/brep` to send.
+
+| Design | Script | Designation | Bores | Frames |
+|---|---|---|---|---|
+| ISO 15552 Cylinder | `iso15552-cylinder.json` | `ISO 15552 cylinder {Bore}x{Stroke}` | 32 to 125 | `front`, `rear` (face), `rod` (shaft, on the Rod) |
+| ISO 6432 Cylinder | `iso6432-cylinder.json` | `ISO 6432 cylinder {Bore}x{Stroke}` | 8 to 25 | `front` (face), `clevis` (hole, revolute), `rod` |
+| ISO 21287 Compact Cylinder | `iso21287-cylinder.json` | `ISO 21287 compact cylinder {Bore}x{Stroke}` | 20 to 100 | `front`, `rear`, `rod` |
+| ISO 15552 Foot Mounting | `iso15552-foot.json` | `ISO 15552 foot mounting {Bore}` | 32 to 125 | `cylinder`, `base` (face) |
+| ISO 15552 Flange Mounting | `iso15552-flange.json` | `ISO 15552 flange mounting {Bore}` | 32 to 125 | `cylinder`, `mount` (face) |
+| ISO 15552 Rear Clevis | `iso15552-rear-clevis.json` | `ISO 15552 rear clevis {Bore}` | 32 to 125 | `cylinder` (face), `pin` (hole, revolute) |
+| ISO 15552 Rod Clevis (ISO 8140) | `iso15552-rod-clevis.json` | `ISO 15552 rod clevis {Bore}` | 32 to 125 | `rod` (hole), `pin` (hole, revolute) |
+| ISO 15552 Rod Eye (ISO 8139) | `iso15552-rod-eye.json` | `ISO 15552 rod eye {Bore}` | 32 to 125 | `rod` (hole), `eye` (hole, revolute) |
+
+- **The standard as data.** Each design has its standard's table
+  (`ISO_15552`, `ISO_6432`, `ISO_21287`, `ISO_15552_Mountings`), one row
+  per bore, and every dimension is an `XLOOKUP` of the option Bore, whose
+  `values` are the table's bores. A cylinder's other option is Stroke (a
+  length, 1 to 2000 mm, default 100 mm); its rows are each bore at 100 mm
+  and the smallest at 50 mm, an open table. A mounting's rows are its
+  bores, a closed table.
+- **The motion.** A cylinder's root holds no bodies of its own, the
+  components Barrel (grounded) and Rod, and the slider `Rod stroke` along
+  z from the Barrel's origin plane to the Rod's, `limits: {tz: {min: 0,
+  max: "Stroke", rest: 0}}`. It has no `parts`, so that it is inserted as
+  a design linked with its components and options ([Joints of library
+  parts with options](../core/model-api/src/reference/assemblies.md#joints-of-library-designs-with-options)):
+  one component, read only, a Purchased line in the bill of materials
+  when it comes from the library, Flexible by default; its rod is driven
+  by Drive Joint, drags, Animate and motion study keys for the flexible
+  occurrence, within the Stroke its options give.
+- **The frames.** The covers' face frames are the root's, `front` first
+  (the one Place Component takes by default); the rod end's `rod` frame
+  is the Rod's, at the shoulder, z towards the tip, so that, inserted, it
+  rides on the Rod ([reference/linked-designs.md](../core/model-api/src/reference/linked-designs.md#a-whole-design-linked-with-its-components)):
+  a rod clevis or a rod eye joined to it follows the rod. The mountings'
+  frames meet the cylinder's face to face (a mounting's `cylinder` frame
+  on a cover's frame, a rod clevis's `rod` hole frame on the `rod` shaft
+  frame).
+- **The values checked** (mitcad#5108): every table value was checked
+  against the standards' dimension tables (ISO 15552, ISO 21287, ISO 6432,
+  ISO 8140, ISO 8139) and the ISO 15552 mountings' against makers'
+  catalogue tables; where a standard gives only a largest or a least value
+  the table holds one within it, and `SOURCES.md` names what was checked,
+  what changed and what is MitCad's own. The slider moves the rod out of
+  the front cover along +z as its value grows from 0 to Stroke; the
+  covers' face frames point out of their faces, the `rod` frame towards
+  the rod's tip, and the turning frames (the ISO 6432 `clevis`, the
+  mountings' `pin` and `eye`) along their pins: a frame on a sketch point
+  has the component's axes, so these are turned by a frame override to
+  the sketch plane's normal, the axis a revolute joint turns about.
+- **The geometry** is box and cylinder primitives whose places and sizes
+  are expressions (no sketches but a hexagon nut's and single points for
+  the turning frames): the covers or the body with the mounting holes'
+  core holes, the bore, the rod's hole, a port in each cover; a piston
+  that leaves the stroke and 1 mm in the bore, the rod and its thread.
+  The pictures show the cylinders with the rod half out (`preview`'s
+  commands drive the slider to half the stroke) in their aluminium and
+  steel finishes.
+
+**Test.** `cli.pneumatic_cylinders_library`
+(`tools/cli/pneumatic-cylinders-library-test.cmake`, the scripts in
+`tools/cli/tests/pneumatic-cylinders`) builds the eight designs and every
+row into a library and checks it; in the library's folder it inserts each
+cylinder with its options, finds its frames (the rod end's on
+`Cylinder:1/Rod:1`) with their places and directions, checks the Rod's
+box retracted and at the stroke (out of the front along +z, mitcad#5108),
+drives the rod to the stroke, is refused 1 mm past
+it, and after a longer stroke drives it further (`stroke-15552.json`,
+`stroke-6432.json`, `stroke-21287.json`). It places an ISO 15552 cylinder
+on a plate by its rear frame and inserts a rod clevis and a flange
+(`mount-a.json`, which also checks the rod clevis's `rod` and `pin`
+frames), reads the frames' joint origins from the inserts'
+answers, joins the clevis to the rod end's frame and the flange to the
+front frame without overlaps, and drives the rod: the clevis follows it
+to the stroke and back (`mount-b.json.in`); a motion study keyed for the
+flexible occurrence moves the clevis and holds at the stroke
+(`study.json.in`).
+
+Not in these designs yet: bores of ISO 15552 over 125 mm, ISO 15552's
+other mountings (trunnions, clevis brackets), cushioning screws, sensor
+slots and tie rods, threads as thread features, the ISO 6432 front
+mounting parts, and the cylinders' joints between their parts when
+inserted with `parts`.
 
 ### Previews
 
@@ -1828,7 +2224,18 @@ The studio turns a copy of the design so that the component's axis is Z,
 with its head up. The axis goes along a long component's longest extent, or
 across a flat component's thinnest. The head is on the side that the component's
 mass lies on. A group file's `"preview": {"up": [x, y, z]}` names the
-axis instead. The camera sees the component in perspective from three times
+axis instead. A design made of components (a pneumatic cylinder: its Barrel
+and its Rod on a slider) is measured where its occurrences place its
+bodies, a rod driven out by the entry's `preview` commands included, and
+turned by a move of the occurrences placed in its root (the grounded ones
+too), its root's own bodies by a move of them (mitcad#5111). Before, the
+turn of its bodies failed, as a feature moves only the bodies of its own
+component, and the camera was fitted to the bodies in their components'
+coordinates: the cylinder stood on end, cut off. Test:
+`cli.pneumatic_cylinders_preview`
+(`tools/cli/pneumatic-cylinders-preview-test.py`, no render worker
+needed: each cylinder staged, lying after the turn, the camera on the
+middle of what is staged). The camera sees the component in perspective from three times
 its size away, from the front right and above: 25 degrees for a long
 component, 35 for a compact one, 50 for a nut or a washer. A component at least
 2.2 times longer than wide lies across the tile.
@@ -1940,9 +2347,100 @@ python tools\libraries\make-parts-library.py --cli build\dev\tools\cli\mitcad-cl
 ```
 
 It prints `preview <id>: rendered|kept|drawn (<finish>)` for every
-fastener. It ends with the library check. `--commit` records and tags
-the result; a version the clone has already tagged is refused before
-the build starts. To publish a version is the maintainers' step.
+fastener (`kept, the same picture as rendered` when a new render shows
+the library's picture). It ends with the library check and the size of
+the library's history. `--commit` records and tags the result; a version
+the clone has already tagged is refused before the build starts. To
+publish a version is the maintainers' step.
+
+**An application release does not publish the library.** The library is
+versioned on its own. When a feature of the application needs components
+of a new library version, publish that version too. Otherwise a **Fetch**
+gets the previous version, and the new components are not available
+(mitcad#3567: the 0.81.0 notes named the US dimensional lumber of
+2.13.0, but only 2.12.0 had been published). The sequence is:
+
+1. Fetch the clone's tags, then run `make-parts-library.py` with
+   `--commit` (the default `--version`, the next one). Before the push,
+   check the result: `python3 tools/cli/profile-materials-test.py
+   --libraries tools/libraries --library <clone>` (every Build part of
+   the group files is in the manifest with its material, each row's too,
+   or none when the part says why; mitcad#3734), and the ctests
+   `build.profiles` and `build.timber` with `MITCAD_PROFILES_LIBRARY`
+   set to a packed copy of the clone (`git clone --no-local <clone>
+   <copy>`; their placed parts, among them the metal parts' materials on
+   a placed part). The tests fetch the folder they are given as a
+   library, and the clone itself holds the new commit's objects
+   unpacked: 2.13.0's clone measured 217 MB, while its packed history,
+   what a fetch from the repository gets, is 181 MB. The generator
+   reports the packed size itself before it records the version
+   ([the size of the library's history](#the-size-of-the-librarys-history)).
+2. Push the new commit and its tag to the components repository.
+3. Mirror the components repository to the address that the
+   application fetches from.
+4. Check that the address has the new tag. Then do a **Fetch** in the
+   application, from an earlier version's cache and from a new source.
+
+#### The size of the library's history
+
+A Fetch clones the library's whole history, and a file written in a
+version stays in every later Fetch, even when a later version changes it
+again (mitcad#4270). The parts library's packed history was 181 MB at
+2.13.0. Of that, 121 MB were previews, all versions' copies of about
+1000 pictures of 36 MB, and 68 MB were designs. Most of it came from
+files written again without a change:
+
+- 2.8.0 and 2.12.0 each wrote about 790 previews again, about 32 MB
+  packed each time, and showed the same pictures: the Build parts'
+  pictures are rendered on every run, and a render differs from the
+  earlier one by its sampling noise. A PNG of a render does not compress
+  against its earlier copy, so each such copy is stored whole.
+- 2.8.0 wrote 333 designs again, 30 MB packed: their bodies' stored data
+  differed in the last bits of some numbers (another build of the
+  importer), so the whole compressed data of each body changed.
+- 2.13.0 changed about 540 pictures and 590 designs for the parts'
+  materials and colours: 22 MB of pictures, real changes. Its designs
+  added only 1.7 MB, as a design whose bodies did not change is stored as
+  its difference to the earlier copy.
+
+So the generators keep the library's file when the new one holds or
+shows the same (`tools/libraries/library_keep.py`):
+
+- **A preview** whose new picture shows the same as the library's keeps
+  the library's bytes. Two pictures are the same when, of their squares
+  of 4 by 4 pixels, none differs in its mean colour by more than 8 levels
+  of 255 and at most 0.5 % by more than 2. Of the 1600 previews of
+  unchanged parts that 2.8.0 and 2.12.0 wrote again, all but 3 are the
+  same by this rule; of the 557 that 2.13.0 wrote again, the 537 whose
+  part's colour had changed are not (even a small part covering 0.3 % of
+  its picture, and plates whose shade moved by 6 levels over a fifth of
+  the picture), the 20 others were identical.
+- **A design** that is the library's apart from its bodies' stored data,
+  each body's data of the same size, and whose bodies have the same
+  properties (`mitcad-cli info --json --properties`: volume, centre,
+  bounds, mass and inertia within a relative 1e-7) keeps the library's
+  bytes; the generators print `design <id>: kept (the same design)`. A
+  fastener whose design is kept keeps its picture without a render (its
+  key is the design file's).
+
+`make-parts-library.py` measures, before it records anything, the pack a
+Fetch would get: the clone's branches and tags with the folder's files
+as they would be committed, and without them
+(`tools/libraries/library_size.py`; the folder's objects go into a
+temporary folder of `--work`, the clone is only read). It prints
+
+```
+packed history with 2.14.0: 182.0 MB of the 500.0 MB a fetched library may have (181.3 MB before it; 2.14.0 adds 0.7 MB)
+room left: 318.0 MB, 454 more versions of the same growth
+```
+
+and a warning when less than a tenth of the limit is left or less than
+three more versions of the same growth would fit. A version over the
+limit stops the generator before it records anything (without `--commit`
+the files are written, not recorded): a Fetch of it would be refused.
+The limit is read from `MAX_LIBRARY_SIZE` in the Rust source. A dry run
+(without `--commit`) on a clone reports the same, so the size can be
+checked before a version is recorded.
 
 ### The Build components
 
@@ -2056,7 +2554,7 @@ such as a sheet's `W` that its rows set. The shapes:
   `end_b` and `shaft` frames are those of a shaft. With `thread`, the
   rod has a cosmetic thread over its whole side. `thread` is a thread
   size as the
-  [thread feature](../core/model-api/src/commands.md#thread) takes it:
+  [thread feature](../core/model-api/src/reference/holes-machine-elements.md#thread) takes it:
   `standard`, `designation`, `class`, `right_handed`. The thread follows
   the length. The `threads` query lists it. Examples:
   `{"standard": "trapezoidal", "designation": "Tr8x1.5", "class": "7e"}`
@@ -2245,7 +2743,7 @@ their limits and its rules can be typed.
   `<W>x<H>x<T>`. `default` is one of them. Each has its own build block,
   as a tube's `sizes` make it.
 - `rules` are the table's rules
-  ([commands.md](../core/model-api/src/commands-2.md#rules)). They should
+  ([reference/parameters.md](../core/model-api/src/reference/parameters.md#rules)). They should
   refuse the sizes that make no section, such as corners that do not fit
   the side: `and(RO < B / 2; RI < B / 2 - T)`.
 - `designation` names the options: `Square tube {B}x{B}x{T} L={L}`. A
@@ -2260,7 +2758,16 @@ row's.
 **`density`** (a component's or the group file's, kg/m³): a section's mass
 per metre is its volume per length times the density. When neither
 names a density, it is aluminium's, 2.7 g/cm³. A component's
-`build.material.density` defaults to it.
+`build.material.density` defaults to it, and a profile without a
+`build.material` gets `{"density": …}` of it (mitcad#3660), so that it is
+placed as the built-in material of that density (Aluminum) and not left
+without one. Test: `cli.profile_materials`.
+
+**`no_material`** (a text; mitcad#3675): why the part has no library
+material, for a part that the supplier's data gives a metal but that has
+no build block to carry it (it mounts on no slot profile), or whose metal
+the supplier leaves open. The generator refuses it beside a
+`build.material`; the manifest does not get it.
 
 **`appearance`**: a library appearance's id (`steel_satin`), a
 finish's name (`zinc_plated`, `stainless`, `black_oxide` or `brass`,
@@ -2272,7 +2779,11 @@ grain along the image's height), `strands` (OSB) or `particles`
 (chipboard). The texture repeats every `size` mm. It is projected as a
 box in the body's coordinates. Thus a board's grain goes along its
 length and a sheet's along its height. Every body of the design takes
-the appearance.
+the appearance. A design's own appearance has a name no library
+appearance has (the model refuses another `OSB`): the OSB, chipboard
+and MDF sheets take the built-in `panel_osb`, `panel_chipboard` and
+`panel_mdf` (mitcad#3734; they were left out of the library while their
+own appearances had those names).
 
 A `board` with a `grain` gets a second appearance of its own,
 `<id>-end`, on the two caps of its extrusion. It shows growth rings (a
@@ -2300,7 +2811,16 @@ is the default.
 - `{"auto": "profile"}` (the default for `section`) finds the ends,
   bores and slots of a profile from its section. It names them by the
   layout above. A slot is a gap between the straight pieces of the
-  outline on a side. A bore is a circle inside the outline.
+  outline on a side that holds a slot of the profile's system
+  (mitcad#3656). Its neck (the narrowest width in the first half of its
+  depth) is at least 85 % of `build.slot.opening`, or of the system's
+  slot width without it. Its depth (from the side to the first curve
+  straight in from its middle) is at least 75 % of `build.slot.depth`. A
+  gap that runs through the section has no depth to test. A narrower or
+  shallower groove gets no frame: a groove between two slots, a shallow
+  groove backed by a wall, a marking notch. The generator reports each
+  one. The slots of a side are numbered without them. A bore is a circle
+  inside the outline.
 - `{"auto": "profile", "add": [...]}` adds frames to those found.
 - A frame found that `build.frames` does not list, or a frame listed and
   not found, is reported as a warning.
@@ -2367,6 +2887,13 @@ The generator draws a section's preview as the section seen from end B.
 It renders a fastener's preview in the studio ([Previews](#previews)).
 It renders the other previews with `mitcad-cli render`. With
 `--no-render`, or when a render fails, it draws their bounds as a box.
+It checks every rendered preview's framing (mitcad#4275,
+`library_previews.framing_problem`). A part fitted in the iso view spans
+at least 39 % of the picture's width or height, a long, thin part along
+its length as much as a compact one. A part that spans less than 30 % was
+framed with something far beyond it. The generator then prints `warning
+<id>: the preview is framed wrongly: …`, and with `--strict` it fails.
+An empty picture gets the same warning.
 It renders a `board`'s rows each from beyond its end B, as a piece 1.2
 times its larger side long. Thus the tiles show the sections
 (`row_previews`). The component's picture is its default row's.
@@ -2520,7 +3047,7 @@ print/processes/standard-0-20.json    a process profile
   its default appearance is not one of MitCad's library appearances, and
   an `appearances` list of the others of its list that are not, in the
   list's order, mitcad#1067) or one `profile`. The fields are those of the design's materials and profiles
-  ([commands.md](../core/model-api/src/commands-2.md#print-profiles)):
+  ([reference/printing.md](../core/model-api/src/reference/printing.md#print-profiles)):
   values of the print settings' key map by MitCad's keys.
 - A material's `class` (`metal`, `plastic` (General Plastic),
   `fdm_plastic`, `resin`, `other`, mitcad#1102) is the group it is listed
@@ -2565,7 +3092,7 @@ mitcad#1135), which list each item where it lives (`library_items` with
 built-in materials), copy, rename, edit and delete the items of each
 library, and import a slicer's project or preset into one. They run the
 library commands of
-[commands.md](../core/model-api/src/commands-2.md#print-profiles) (*Items
+[reference/printing.md](../core/model-api/src/reference/printing.md#print-profiles) (*Items
 where they live*, `import_print_profile` with `into`): on the open
 design's model, or with no design open on a model of their own, so that
 the empty window does not become a changed design. A library can also be written by hand
@@ -2658,14 +3185,29 @@ Preferences); without it they say so, and libraries over `https://`
 work all the same. Git itself is not shipped with MitCad: it is
 GPL-2.0-only ([licence policy](development.md#licence-policy)).
 
-A clone may have at most 200 MB, a new one and an updated one alike
+A clone may have at most 500 MB, a new one and an updated one alike
 (mitcad#938). An update fetches the branches and tags under
-`refs/incoming/` first. Only when the clone is 200 MB or less then do
+`refs/incoming/` first. Only when the clone is 500 MB or less then do
 they replace `refs/heads/` and `refs/tags/`. A larger clone gives the
 error `too_large` ("the versions fetched before stay"): the fetched
 references and the object files the fetch brought are removed again, so
 the clone has the versions it had before, and the next fetch (also an
 Auto-update at start-up) tries again.
+
+The limit is `MAX_LIBRARY_SIZE` (`core/vcs/src/library/mod.rs`, its one
+place). It protects the computer's disk: a fetch of a repository that is
+no library-sized one, an address given by mistake or a history of
+gigabytes, is stopped before it fills the cache. It was 200 MB until
+mitcad#4270 raised it to 500 MB: a clone holds every version's history,
+and the parts library's had grown to 181 MB at 2.13.0. Its growth was
+mostly copies of unchanged files (see
+[the size of the library's history](#the-size-of-the-librarys-history));
+but 2.13.0 alone changed the picture of some 500 parts (their materials),
+real changes of 22 MB, and a version that changes every picture adds
+about 35 MB. 500 MB leaves room for many such versions and still stops a
+repository of gigabytes. MitCad versions released before keep the 200 MB:
+a library version past it is not taken there (`too_large`, the versions
+fetched before stay), and the generator notes when a version passes it.
 
 A design whose library is not on the computer keeps the bodies saved
 with it, and says so. Components in This Design › Get Missing Libraries shows their

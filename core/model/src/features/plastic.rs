@@ -984,6 +984,7 @@ impl<K: Kernel> Evaluate<K> for BossDef {
                     end: SideEnd::Distance(sizes.height + delta),
                     taper: 0.0 - sizes.draft,
                     thin: None,
+                    walls: None,
                 },
                 side2: None,
             })
@@ -1011,6 +1012,7 @@ impl<K: Kernel> Evaluate<K> for BossDef {
                                 end: SideEnd::Distance(sizes.height + 2.0 * delta),
                                 taper: 0.0 - sizes.draft,
                                 thin: None,
+                                walls: None,
                             },
                             side2: None,
                         })
@@ -1069,6 +1071,7 @@ impl<K: Kernel> Evaluate<K> for BossDef {
                         tangent_chain: true,
                         curvature: false,
                         weight: 0.0,
+                        two_span: false,
                     }],
                     true,
                 )
@@ -1110,6 +1113,7 @@ impl<K: Kernel> Evaluate<K> for BossDef {
                         end: SideEnd::Distance(depth + delta),
                         taper: hole_draft,
                         thin: None,
+                        walls: None,
                     },
                     side2: None,
                 })
@@ -1198,6 +1202,7 @@ impl BossDef {
                     end: SideEnd::Distance(ribs.height + delta),
                     taper: 0.0 - ribs.draft,
                     thin: None,
+                    walls: None,
                 },
                 side2: None,
             })
@@ -1907,6 +1912,7 @@ impl<K: Kernel> Evaluate<K> for RestDef {
                     end: SideEnd::Distance(height + delta),
                     taper: 0.0 - draft,
                     thin: None,
+                    walls: None,
                 },
                 side2: None,
             })

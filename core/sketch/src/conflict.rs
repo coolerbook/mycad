@@ -587,7 +587,58 @@ impl Context<'_> {
             K::Midpoint { .. } => "Midpoint",
             K::Symmetric { .. } => "Symmetry",
             K::EqualSpacing { .. } => "Equal Spacing",
+            // On tangent handles of fit point splines (mitcad#3619).
+            K::HandleHorizontal { .. } => "Horizontal",
+            K::HandleVertical { .. } => "Vertical",
+            K::HandleParallel { .. } => "Parallel",
+            K::HandlePerpendicular { .. } => "Perpendicular",
+            K::HandleEqual { .. } => "Equal",
+            // On control polygon segments (mitcad#4706).
+            K::SegmentHorizontal { .. } => "Horizontal",
+            K::SegmentVertical { .. } => "Vertical",
+            K::SegmentParallel { .. } => "Parallel",
+            K::SegmentPerpendicular { .. } => "Perpendicular",
+            K::SegmentEqual { .. } => "Equal",
         };
+        // A handle is named as one (mitcad#3619): "the Horizontal on a
+        // spline handle", "the Parallel between a spline handle and a line".
+        match kind {
+            // A control polygon segment as one (mitcad#4706): "the
+            // Horizontal on a control polygon segment", "the Equal between
+            // a control polygon segment and a line".
+            K::SegmentHorizontal { .. } | K::SegmentVertical { .. } => {
+                return format!("the {name} on a control polygon segment");
+            }
+            K::SegmentParallel { to, .. }
+            | K::SegmentPerpendicular { to, .. }
+            | K::SegmentEqual { to, .. } => {
+                return match to {
+                    crate::polygon_segments::SegmentTo::Segment(_) => {
+                        format!("the {name} between two control polygon segments")
+                    }
+                    crate::polygon_segments::SegmentTo::Curve(line) => format!(
+                        "the {name} between a control polygon segment and {}",
+                        noun(self.entity(Ref::Curve(*line))).0
+                    ),
+                };
+            }
+            K::HandleHorizontal { .. } | K::HandleVertical { .. } => {
+                return format!("the {name} on a spline handle");
+            }
+            K::HandleEqual { .. } => return format!("the {name} between two spline handles"),
+            K::HandleParallel { to, .. } | K::HandlePerpendicular { to, .. } => {
+                return match to {
+                    crate::spline_handles::HandleTo::Handle(_) => {
+                        format!("the {name} between two spline handles")
+                    }
+                    crate::spline_handles::HandleTo::Line(line) => format!(
+                        "the {name} between a spline handle and {}",
+                        noun(self.entity(Ref::Curve(*line))).0
+                    ),
+                };
+            }
+            _ => {}
+        }
         let refs: Vec<Ref> = match kind {
             // The curves, not the point a tangent applies at.
             K::Tangent { a, b, .. } | K::Smooth { a, b, .. } => {
@@ -651,6 +702,8 @@ impl Context<'_> {
                     | BindingKind::TurnedDirection { .. }
                     | BindingKind::MovedOut { .. }
                     | BindingKind::TurnedVector { .. }
+                    | BindingKind::Slid { .. }
+                    | BindingKind::RadiusStep { .. }
             )
         });
         Some(if pattern { "the pattern" } else { "the offset" }.to_owned())
@@ -707,13 +760,25 @@ impl Context<'_> {
                 K::Midpoint { .. } => Kind::Midpoint,
                 K::Symmetric { .. } => Kind::Symmetry,
                 K::EqualSpacing { .. } => Kind::EqualSpacing,
+                // On tangent handles (mitcad#3619).
+                K::HandleHorizontal { .. } => Kind::Horizontal,
+                K::HandleVertical { .. } => Kind::Vertical,
+                K::HandleParallel { .. } => Kind::Parallel,
+                K::HandlePerpendicular { .. } => Kind::Perpendicular,
+                K::HandleEqual { .. } => Kind::Equal,
+                // On control polygon segments (mitcad#4706).
+                K::SegmentHorizontal { .. } => Kind::Horizontal,
+                K::SegmentVertical { .. } => Kind::Vertical,
+                K::SegmentParallel { .. } => Kind::Parallel,
+                K::SegmentPerpendicular { .. } => Kind::Perpendicular,
+                K::SegmentEqual { .. } => Kind::Equal,
             });
         }
         let d = self.dimensions.iter().find(|d| d.id == id)?;
         Some(match dimension_word(d) {
             "horizontal distance" => Kind::HorizontalDistance,
             "vertical distance" => Kind::VerticalDistance,
-            "length" => Kind::Length,
+            "length" | "handle length" | "segment length" => Kind::Length,
             "angle" => Kind::Angle,
             "radius" => Kind::Radius,
             "diameter" => Kind::Diameter,
@@ -734,6 +799,12 @@ fn dimension_word(d: &DimensionInput<'_>) -> &'static str {
         "length" => "length",
         // An arc's sweep is an angle too (mitcad#3389).
         "angle" | "arc_angle" => "angle",
+        // A tangent handle's (mitcad#3619).
+        "handle_length" => "handle length",
+        "handle_angle" => "angle",
+        // A control polygon segment's (mitcad#4706).
+        "segment_length" => "segment length",
+        "segment_angle" => "angle",
         "radius" => "radius",
         "diameter" | "linear_diameter" => "diameter",
         "arc_length" => "arc length",
@@ -1339,6 +1410,7 @@ mod tests {
                     b: Ref::Point(EntityUid(2)),
                     axis: Ref::Curve(EntityUid(6)),
                     radii: true,
+                    centres: true,
                 },
             ),
             Constraint::new(
@@ -1353,6 +1425,7 @@ mod tests {
                     b: Ref::Point(EntityUid(5)),
                     axis: Ref::Point(EntityUid(1)),
                     radii: true,
+                    centres: true,
                 },
             ),
         ];

@@ -195,6 +195,17 @@ pub fn copy(
     owner: FeatureUid,
     items: &[Item],
 ) -> Result<Fragment, String> {
+    // Texts as their parameters put them now (mitcad#4328); a copy keeps
+    // the numbers.
+    let refreshed;
+    let def = if def.text_numbers.is_empty() {
+        def
+    } else {
+        let mut d = def.clone();
+        d.refresh_text_numbers(params);
+        refreshed = d;
+        &refreshed
+    };
     let special = special_entities(def);
     let mut copied: BTreeSet<EntityUid> = BTreeSet::new();
     let mut texts: BTreeSet<EntityUid> = BTreeSet::new();
@@ -227,7 +238,7 @@ pub fn copy(
                     .entity(r.uid())
                     .ok_or_else(|| format!("{r} does not exist"))?;
                 if e.is_point() != r.is_point() {
-                    return Err(format!("{r} is a {}", e.kind.type_name()));
+                    return Err(r.wrong_kind());
                 }
                 take(&mut copied, r.uid())?;
                 if base.is_none() && !special.contains_key(&e.id) {
@@ -456,7 +467,19 @@ pub fn held(fragment: &Fragment) -> [bool; 2] {
             | K::Perpendicular { .. }
             | K::Smooth { .. }
             | K::Equal { .. }
-            | K::Concentric { .. } => [false, false],
+            | K::Concentric { .. }
+            // A spline's handles (mitcad#3619).
+            | K::HandleHorizontal { .. }
+            | K::HandleVertical { .. }
+            | K::HandleParallel { .. }
+            | K::HandlePerpendicular { .. }
+            | K::HandleEqual { .. }
+            // A spline's control polygon segments (mitcad#4706).
+            | K::SegmentHorizontal { .. }
+            | K::SegmentVertical { .. }
+            | K::SegmentParallel { .. }
+            | K::SegmentPerpendicular { .. }
+            | K::SegmentEqual { .. } => [false, false],
             K::EqualSpacing { anchors, .. } => all(anchors),
             kind => all(&kind.refs()),
         });
@@ -475,7 +498,13 @@ pub fn held(fragment: &Fragment) -> [bool; 2] {
             | D::MajorRadius { .. }
             | D::MinorRadius { .. }
             | D::ConcentricDistance { .. }
-            | D::Spacing { .. } => [false, false],
+            | D::Spacing { .. }
+            // A spline's handles (mitcad#3619).
+            | D::HandleLength { .. }
+            | D::HandleAngle { .. }
+            // A spline's control polygon segments (mitcad#4706).
+            | D::SegmentLength { .. }
+            | D::SegmentAngle { .. } => [false, false],
             kind => all(&kind.refs()),
         });
     }

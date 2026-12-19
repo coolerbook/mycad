@@ -53,6 +53,8 @@ pub(super) const COMMANDS: &[&str] = &[
     "set_component_color",
     // Update Assembly Projections (mitcad#3496).
     "update_assembly_projections",
+    // Re-attach's Use Proposed (mitcad#3643).
+    "reattach_feature",
 ];
 
 /// MCP's form of `insert_component` (`command_class_with` in
@@ -65,10 +67,11 @@ const POLICY_SETTINGS: &str = "sketches, features, components, attach_to_others,
 
 /// A placement (`TransformInput`): rows of a rotation and a translation, or
 /// a translation with an optional rotation about an axis through the
-/// origin (applied first).
-fn transform(description: &str) -> Value {
+/// origin (applied first). Its `angle` is a number in radians or a text
+/// with an angle unit (mitcad#4403). Also `pose_occurrence`'s `by`.
+pub(super) fn transform(description: &str) -> Value {
     json!({
-        "description": format!("{description}: 3 or 4 rows of 4 numbers (a rotation and a translation in mm), or {{\"translation\": [x, y, z] (mm, default 0), \"rotation\": {{\"axis\": [x, y, z], \"angle\": radians, right-handed}}}} (the rotation about an axis through the origin, applied first)"),
+        "description": format!("{description}: 3 or 4 rows of 4 numbers (a rotation and a translation in mm), or {{\"translation\": [x, y, z] (mm, default 0), \"rotation\": {{\"axis\": [x, y, z], \"angle\": a number in radians or a text with an angle unit (\"90 deg\"), right-handed}}}} (the rotation about an axis through the origin, applied first)"),
         "oneOf": [
             {"type": "array", "minItems": 3, "maxItems": 4,
              "items": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}}},
@@ -78,7 +81,8 @@ fn transform(description: &str) -> Value {
                  "rotation": {"type": "object",
                               "properties": {
                                   "axis": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
-                                  "angle": {"type": "number"}
+                                  "angle": {"type": ["number", "string"],
+                                            "description": "Radians, or a text with an angle unit (\"90 deg\", \"1.5 rad\"), read once"}
                               },
                               "required": ["axis", "angle"],
                               "additionalProperties": false}
@@ -141,7 +145,7 @@ fn components(name: &str) -> Option<Value> {
                 "name": text("Its name; default the next Component<n>"),
                 "transform": transform("Where its occurrence is placed; default where it is"),
                 "activate": flag(true, "Activate the new component"),
-                "policy": {"type": ["string", "object"], "description": format!("Its design policy: a preset (hybrid, part or assembly) or an object of settings (true or false) over the general defaults: {POLICY_SETTINGS}; the general defaults when left out")}
+                "policy": {"type": ["string", "object"], "description": format!("Its design policy: a preset (hybrid, part or assembly) or an object of settings (true or false) over the general defaults: {POLICY_SETTINGS}, and movement (free, joints or play); the general defaults when left out")}
             },
             "required": [],
             "examples": [{"cmd": "create_component", "name": "Bracket"},
@@ -165,13 +169,17 @@ fn components(name: &str) -> Option<Value> {
             "examples": [{"cmd": "activate_component", "component": "C2"}]
         }),
         "rename_component" => json!({
-            "description": "Renames a component; its only body, default-named, is renamed with it. Result: renamed_body (uid, name) or null.",
+            "description": "Renames a component, by a name or by a text formula (one of the two). With a name, its only body, default-named, is renamed with it and the component's formula is taken off; a formula's value becomes the name and follows its parameters. Result: renamed_body (uid, name) or null, and with a formula name.",
             "properties": {
                 "component": component(),
-                "name": {"type": "string", "minLength": 1, "description": "Its new name (unique)"}
+                "name": {"type": "string", "minLength": 1, "description": "Its new name (unique); leave out with formula"},
+                "formula": text("A text formula giving the name, e.g. 'Panel ' & Width: refused when it cannot be evaluated, gives an empty name or one another component has; leave out with name")
             },
-            "required": ["component", "name"],
-            "examples": [{"cmd": "rename_component", "component": "C2", "name": "Bracket"}]
+            "required": ["component"],
+            "examples": [
+                {"cmd": "rename_component", "component": "C2", "name": "Bracket"},
+                {"cmd": "rename_component", "component": "C2", "formula": "'Panel ' & Width"}
+            ]
         }),
         "ground_occurrence" => json!({
             "description": "Grounds an occurrence where it is (joints and drags do not move it), or frees it.",
@@ -357,7 +365,8 @@ fn components(name: &str) -> Option<Value> {
                 "base": text("The folder of a relative path (refused through MCP)"),
                 "copy_into_project": flag(false, "A design file copied into the project first (refused through MCP)"),
                 "parts": {"type": "object", "description": "Chosen parts of a linked design file (refused through MCP)"},
-                "config": text("The configuration row of a linked design file (path) to start from (refused through MCP); a library's row is library.config")
+                "config": text("The configuration row of a linked design file (path) to start from (refused through MCP); a library's row is library.config"),
+                "show_origins": {"type": "boolean", "description": "The new component's origin and joint origins shown; left out: hidden for a library's component, shown for a design file's"}
             },
             "required": [],
             "examples": [
@@ -388,6 +397,15 @@ fn components(name: &str) -> Option<Value> {
             },
             "required": ["assembly", "file", "sources"],
             "examples": [{"cmd": "update_assembly_projections", "assembly": "holder.mitcad", "file": "/designs/holder.mitcad", "sources": []}]
+        }),
+        // Re-attach's Use Proposed (mitcad#3643).
+        "reattach_feature" => json!({
+            "description": "Re-attach: a feature (a joint, a constraint, any feature) whose faces a linked design read again could not find takes the faces proposed for them (the reattach_proposal query), everything else of it kept, one undo step; refused when none of its faces has a proposal. Result: uid.",
+            "properties": {
+                "uid": feature_uid("The feature to re-attach")
+            },
+            "required": ["uid"],
+            "examples": [{"cmd": "reattach_feature", "uid": "F12"}]
         }),
         _ => return None,
     };
@@ -454,7 +472,7 @@ fn others(name: &str) -> Option<Value> {
             "properties": {
                 "component": component(),
                 "preset": choice(&["hybrid", "defaults", "part", "assembly"], "A preset applied first (defaults is hybrid)"),
-                "policy": {"type": "object", "additionalProperties": {"type": "boolean"}, "description": format!("Settings to change, each true or false: {POLICY_SETTINGS}")}
+                "policy": {"type": "object", "additionalProperties": {"type": ["boolean", "string"]}, "description": format!("Settings to change, each true or false: {POLICY_SETTINGS}; and movement, how its components may be moved and kept moved: free (default), joints (only along their joints, assembly constraints and rigid groups) or play (no kept moves, poses only)")}
             },
             "required": [],
             "examples": [{"cmd": "set_policy", "preset": "part"},

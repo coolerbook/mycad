@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-//! Edit in Place (mitcad#2321, `commands.md` "Edit in Place"): a linked
+//! Edit in Place (mitcad#2321, `reference/linked-designs.md` "Edit in Place"): a linked
 //! component edited inside the assembly that holds it. Two documents take
 //! part, so the start and the end are functions of both, not commands of
 //! one: [`begin_edit_in_place`] shows the holder's assembly around the
@@ -59,7 +59,10 @@ struct Finish {
 /// Link to Assembly record, mitcad#3496). The answer: `component`, `name` (its name in the
 /// holder), `context` (the component that shows the assembly in
 /// `linked`), `occurrence` (its occurrence), `feature` (its base feature,
-/// null without other bodies), `bodies` (the assembly's bodies there).
+/// null without other bodies), `bodies` (the assembly's bodies there),
+/// `active` (the component active in `linked`: its root, or, for a
+/// component inside a design linked with its components, the design's own
+/// component it stands for, mitcad#3657).
 pub fn begin_edit_in_place<K: Kernel>(
     linked: &mut Document<K>,
     holder: &Document<K>,
@@ -91,6 +94,7 @@ pub fn begin_edit_in_place<K: Kernel>(
         "occurrence": mode.occurrence,
         "feature": mode.feature,
         "bodies": bodies,
+        "active": linked.active_component(),
     })
     .to_string())
 }

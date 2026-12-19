@@ -10,6 +10,7 @@
 #include <QVector>
 
 class QCheckBox;
+class QComboBox;
 class QLabel;
 class QPushButton;
 
@@ -22,12 +23,29 @@ namespace mitcad {
 // Counts follow the settings as edited (the model's `policy` query with
 // the proposed policy); nothing changes until OK, which the caller turns
 // into one `set_policy` command. Changing a policy changes no content.
+// With `presetChecks` (mitcad#3547: opened from the Browser Root's preset
+// icon) a preset that what the owner holds now would break (the `policy`
+// query's `presets` conflicts: a Component root that holds components, an
+// Assembly root with sketches of its own) is unavailable, its button
+// disabled and the reason in words below the buttons; the settings stay
+// editable under the owner's usual rules.
+//
+// Own presets (mitcad#4973): the Own preset list applies one (the user's
+// own and those the project's design policy stores); Save as Preset… keeps
+// the settings as edited under a name, Rename… and Delete change the
+// user's own. Under an enforced design policy of the project the root's
+// presets it does not allow are unavailable, and settings it would refuse
+// say why below them with OK disabled.
 class PolicyDialog : public QDialog {
   Q_OBJECT
 
 public:
   using Query = std::function<QJsonObject(const QJsonObject&)>;
-  PolicyDialog(Query query, const QString& component, QWidget* parent = nullptr);
+  PolicyDialog(Query query, const QString& component, QWidget* parent = nullptr, bool presetChecks = false);
+
+  // Why a preset does not fit the owner's present contents (mitcad#3547),
+  // from one entry of the `policy` query's `presets`: "" when it fits.
+  static QString conflictText(const QJsonObject& preset);
 
   // The settings as edited: the `policy` object of set_policy.
   QJsonObject policy() const;
@@ -46,6 +64,13 @@ private:
   void applyPreset(const QString& preset);
   void refresh();
   void showItems(int row);
+  // Own presets (mitcad#4973): the list read again, one applied, the
+  // settings saved under a name, the chosen one renamed or deleted.
+  void listOwnPresets(const QString& current = QString());
+  void applyOwnPreset();
+  void saveOwnPreset();
+  void renameOwnPreset();
+  void deleteOwnPreset();
 
   Query m_query;
   QString m_component;
@@ -54,8 +79,26 @@ private:
   QVector<Row> m_rows;
   QLabel* m_preset = nullptr;
   QLabel* m_message = nullptr;
+  // The presets that do not fit, in words (presetChecks; hidden when all fit).
+  QLabel* m_conflicts = nullptr;
   bool m_building = false;
   QString m_logged;
+  // Own presets (mitcad#4973): the list, its buttons, and the presets the
+  // project's policy stores ([{name, policy}], from the `policy` query).
+  QComboBox* m_own = nullptr;
+  QPushButton* m_ownRename = nullptr;
+  QPushButton* m_ownDelete = nullptr;
+  QJsonArray m_projectPresets;
+  // OK, disabled while the project's design policy would refuse the settings.
+  QPushButton* m_ok = nullptr;
+  // How its components move (mitcad#5279): free, along joints only or posed
+  // only, what the value allows in words, and the Moves and Captured
+  // Positions it holds that the value would not allow now (counted, listed).
+  QComboBox* m_movement = nullptr;
+  QLabel* m_movementExplanation = nullptr;
+  QPushButton* m_movementCount = nullptr;
+  QJsonArray m_movementItems;
+  void showMovementItems();
 };
 
 } // namespace mitcad

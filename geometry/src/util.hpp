@@ -4,6 +4,8 @@
 // Helpers shared by the geometry sources; not part of the public headers.
 
 #include <array>
+#include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -12,6 +14,7 @@
 #include <stdexcept>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include <BRepCheck_Status.hxx>
@@ -99,7 +102,16 @@ public:
 // inlined). The thread then comes back here without unwinding the frames
 // between, as OCCT's handler jumps back to OCC_CATCH_SIGNALS on Linux and
 // macOS, and this throws the crash's exception (a Standard_Failure with
-// OCCT's message) instead. Elsewhere it only calls.
+// OCCT's message) instead. On Linux and macOS (mitcad#4095) it sets an
+// error handler of OCCT's (OCC_CATCH_SIGNALS) where the work starts, which
+// OCCT's handler jumps to where the work has none of its own, and it is
+// the point the thread comes back to when the exception OCCT's handler
+// made of a crash still cannot reach the operation (it is thrown from a
+// handler of OCCT's own nearer the crash and meets a noexcept frame, or
+// the process aborts while the crash is turned into one): the C++
+// runtime's terminate and SIGABRT come back here, the handlers of OCCT's
+// in the frames left behind unlinked, and this throws a Standard_Failure
+// with the signal's message (guard.cpp).
 void call_recoverable(void (*call)(void*), void* work);
 
 template <class Work>
@@ -112,7 +124,9 @@ void recoverable(Work& work) {
 // operation is one too: OCC_CATCH_SIGNALS gives the handlers somewhere to
 // return to where OCCT has no handler of its own (on Linux; on Windows the
 // handlers throw, and where that exception cannot unwind to here the
-// thread comes back to call_recoverable). An operation asked to stop does not start, and one that
+// thread comes back to call_recoverable; on Linux and macOS it does so too
+// when the exception OCCT's handler made cannot reach here, mitcad#4095).
+// An operation asked to stop does not start, and one that
 // fails after the request was cancelled (cancel.hpp), unless an allocation
 // failed in it (the import stops on that). An allocation that
 // fails (OCCT's Standard_OutOfMemory, std::bad_alloc) is an error
@@ -186,12 +200,46 @@ auto run(const char* operation, Operation&& op) -> decltype(op()) {
   }
 }
 
+// When an OCCT algorithm run in an Interrupt's range asked it for a user
+// break (mitcad#5376: a rounding definition that gave way during an import
+// built on for a second after its item was taken, and nothing said where):
+// the last question answered no and the first answered yes, in seconds
+// since the watch was made (negative where there was none), with where the
+// algorithm's progress stood then (a fraction of its range). For the
+// dressup tries' trace; asked from the algorithm's worker threads too.
+class BreakWatch {
+public:
+  BreakWatch() : m_start(std::chrono::steady_clock::now()) {}
+  BreakWatch(const BreakWatch&) = delete;
+  BreakWatch& operator=(const BreakWatch&) = delete;
+
+  // A question answered `broken`, the progress at `position`.
+  void asked(bool broken, double position) noexcept;
+
+  // Seconds since the watch was made.
+  double elapsed() const noexcept;
+
+  double last_unbroken() const noexcept { return m_last_unbroken.load(); }
+  double last_unbroken_position() const noexcept { return m_last_position.load(); }
+  double first_broken() const noexcept { return m_first_broken.load(); }
+  double first_broken_position() const noexcept { return m_broken_position.load(); }
+
+private:
+  std::chrono::steady_clock::time_point m_start;
+  std::atomic<double> m_last_unbroken{-1.0};
+  std::atomic<double> m_last_position{0.0};
+  std::atomic<double> m_first_broken{-1.0};
+  std::atomic<double> m_broken_position{0.0};
+};
+
 // A progress range for one run of an OCCT algorithm, whose user break is
 // this thread's cancel request (cancel.hpp); without a CancelScope an empty
-// range, which stops nothing. It must live while the algorithm runs.
+// range, which stops nothing. It must live while the algorithm runs. With
+// a `watch` (which must outlive it), the algorithm's questions are noted
+// there.
 class Interrupt {
 public:
-  Interrupt();
+  explicit Interrupt(BreakWatch* watch = nullptr);
   Interrupt(const Interrupt&) = delete;
   Interrupt& operator=(const Interrupt&) = delete;
 
@@ -204,19 +252,65 @@ private:
 
 // Runs `step` with a range that stops it on a cancel request, then throws
 // Cancelled if one came: an algorithm stopped early has not finished, and
-// what it made goes.
+// what it made goes. With a `watch`, its questions are noted there.
 template <class Step>
-void interruptible(Step&& step) {
-  Interrupt interrupt;
+void interruptible(Step&& step, BreakWatch* watch = nullptr) {
+  Interrupt interrupt(watch);
   step(interrupt.range());
   throw_if_cancelled();
 }
 
 // Builds an OCCT algorithm (Build(range) of the shape builders and the
-// booleans) so that a cancel request stops it.
+// booleans) so that a cancel request stops it; with a `watch`, its
+// questions for a user break are noted there.
 template <class Algorithm>
-void build(Algorithm& algorithm) {
-  interruptible([&](const Message_ProgressRange& range) { algorithm.Build(range); });
+void build(Algorithm& algorithm, BreakWatch* watch = nullptr) {
+  interruptible([&](const Message_ProgressRange& range) { algorithm.Build(range); }, watch);
+}
+
+// What stops this thread's operations once a time has passed (mitcad#3614),
+// beside the source that stopped them before (a cancel request still stops
+// them, and their progress still reaches it). Once the time is up it keeps
+// saying so.
+class TimeLimit final : public CancelSource {
+public:
+  explicit TimeLimit(double seconds)
+      : m_outer(cancel_source()),
+        m_until(std::chrono::steady_clock::now() +
+                std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                    std::chrono::duration<double>(seconds))) {}
+
+  bool cancel_requested() const noexcept override { return outer_cancelled() || expired(); }
+  void progressed() const noexcept override {
+    if (m_outer != nullptr) {
+      m_outer->progressed();
+    }
+  }
+  bool outer_cancelled() const noexcept { return m_outer != nullptr && m_outer->cancel_requested(); }
+  bool expired() const noexcept { return std::chrono::steady_clock::now() >= m_until; }
+
+private:
+  const CancelSource* m_outer;
+  std::chrono::steady_clock::time_point m_until;
+};
+
+// Builds an OCCT algorithm as build() does, stopped once `seconds` have
+// passed (mitcad#3614: a kernel step that would run for minutes on a way
+// with another to go to): false when the time ran out (what it made
+// goes), true when it finished. A cancel request still throws Cancelled.
+template <class Algorithm>
+bool build_within(Algorithm& algorithm, double seconds) {
+  const TimeLimit limit(seconds);
+  try {
+    const CancelScope scope(limit);
+    build(algorithm);
+  } catch (const Cancelled&) {
+    if (limit.outer_cancelled()) {
+      throw;
+    }
+    return false;
+  }
+  return true;
 }
 
 // Sort key of a shape's position, used wherever several pieces need a
@@ -316,6 +410,32 @@ bool is_valid_where_changed(const TopoDS_Shape& result, const ShapeMap& kept, Wh
 void require_valid_where_changed(const TopoDS_Shape& result, const ShapeMap& kept, const char* operation,
                                  WhereChanged* report = nullptr);
 
+// (mitcad#4925) The faces of a shape with the curves their edges have on
+// them, as they are when this is made. OCCT's face merge writes such
+// curves in place, also on faces it then leaves as they were: trying to
+// join two faces of one cylinder that meet along its seam line, it swaps
+// the two curves of a seam on the cylinder (ShapeUpgrade_UnifySameDomain,
+// ReconstructMissedSeam), and the face it leaves no longer closes on its
+// surface (a Join on a tube whose side a flange's footprint had split at
+// the seam: the tube's side was not valid and could not be meshed, and the
+// check where changed passed it as a face kept as it was). add_kept gives
+// the faces a check where changed may skip: those whose edges' curves on
+// them are still the same (the same curves, by identity, in the same
+// order). A face whose curves changed is checked as a changed one. (Port
+// patch 5052, mitcad#5052, makes the merge put back the curves of a group
+// it gives up; the record still catches what other in-place writes leave:
+// shape healing, edges given curves on rebuilt faces, sewing.)
+class FaceCurves {
+public:
+  explicit FaceCurves(const TopoDS_Shape& shape);
+  // Adds the faces whose edges' curves on them are as they were to `kept`;
+  // returns how many faces it left out.
+  int add_kept(ShapeMap& kept) const;
+
+private:
+  std::vector<std::pair<TopoDS_Shape, std::vector<const void*>>> m_faces;
+};
+
 // What OCCT's checker found first in a shape it refuses (mitcad#3157), for
 // an operation that says in words why its result is invalid: the
 // sub-shape and its status (`kind` "vertex", "edge", "wire", "face",
@@ -375,6 +495,15 @@ ChecksWhereChanged checks_where_changed();
 // edges need, in place: only on a shape of one's own (a working copy).
 int inflated_vertices(const TopoDS_Shape& shape, bool tighten);
 
+// The vertices of a shape whose tolerance is more than ten times what the
+// vertex's edges need (as inflated_vertices says) and at least as wide as a
+// face at the vertex (twice its area over its perimeter: a strip's width)
+// (mitcad#4463: a bevel of 0.00002 whose ends the geometry kernel gave a
+// tolerance of 0.0001, five times its width, on which a later shell's steps
+// failed). With `tighten`, each such tolerance is set to what its edges
+// need, in place: only on a shape of one's own (a working copy).
+int vertices_wider_than_their_faces(const TopoDS_Shape& shape, bool tighten);
+
 // The pieces of the input's edges in a dressup's result (new edges on an
 // input edge's 3D curve, which OCCT's build shares with it) whose curves on
 // their faces lie off the 3D curve beyond their tolerance, but no farther
@@ -386,6 +515,19 @@ int inflated_vertices(const TopoDS_Shape& shape, bool tighten);
 // only the result's own edges, not the input's (dressup.cpp). The number
 // widened.
 int widen_inherited_curve_tolerances(const TopoDS_Shape& result, const TopoDS_Shape& input);
+
+// Whether every face and edge OCCT's checker rejects in an operation's
+// result is one of its input's that the operation left as it was, rejected
+// there too, an edge with only faces of the input beside it (a face's own
+// faults do not depend on its neighbours, mitcad#5263): stored bodies of
+// imported designs are at times invalid in places (a self-intersecting wire
+// of a planar face, mitcad#107; slivers a revolve left along a cavity,
+// mitcad#4512), and an operation elsewhere on them is then as good as its
+// input. A problem of the shell or solid as a whole does not count as
+// inherited, nor one of a face in `touched` (a dressup's faces at its
+// edges, which it should have changed). The dressups (dressup.cpp, which
+// defines it) and the booleans (boolean.cpp) take such results.
+bool inherited_faults_only(const TopoDS_Shape& result, const TopoDS_Shape& input, const ShapeMap& touched);
 
 // The volume of a shape by OCCT's BRepGProp, negative for a solid turned
 // inside out. (brep_import.cpp's analysed_volume_of integrates with the

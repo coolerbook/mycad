@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-//! The BUILD tab's assemblies of slot profiles (mitcad#375; `commands.md`,
+//! The BUILD tab's assemblies of slot profiles (mitcad#375; `reference/build.md`,
 //! "BUILD: profile assemblies"): what the design file keeps of them. The
 //! library parts a design keeps once as its **sources**, what a library's
 //! `build` block says about a part ([`BuildMeta`], `docs/libraries.md`,
@@ -35,6 +35,9 @@ pub(crate) mod sources;
 // Carriages joined by a Rigid joint or a Rigid Group move together
 // (mitcad#2274).
 pub(crate) mod follow;
+// A slot connector's hole frames on its holes (mitcad#3653).
+mod hole_frames;
+pub use hole_frames::{HoleFit, ON_HOLE, hole_fit, hole_frame_problems};
 
 pub use auto_name::is_automatic_name;
 pub(crate) use geometry::*;
@@ -202,6 +205,77 @@ pub struct BuildRecord {
     /// `height` (y); None: along its longer side.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grain: Option<String>,
+    // A slot connector's side and slot (mitcad#3654).
+    /// Its Flip: its legs swapped between the two profiles from where the
+    /// default rule puts them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub connector_flip: bool,
+    /// The slot of its side it was put on, counted from 1 by number; None:
+    /// the default rule's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connector_slot: Option<u32>,
+    // Edge banding (mitcad#2604, step 5).
+    /// A panel's banded edges and the band's thickness; None: no banding.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edge_banding: Option<EdgeBanding>,
+    // Mount Component (mitcad#4345).
+    /// A mounted component's: how it is mounted (`build_mount`'s fields
+    /// without the component: the profile, the side, the offsets, the
+    /// holes' kind and the hardware), to mount it again (a Replace, a
+    /// repeat).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mount: Option<serde_json::Value>,
+    // A mount's timeline cell (mitcad#4578).
+    /// A mounted component the mount made: a copy it pasted as a new
+    /// component (`build_mount`'s `copy`, a repeat's or a pattern's
+    /// copies), whose own features the timeline's mount cell holds too.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub copied: bool,
+}
+
+/// A panel's edge banding (mitcad#2604, step 5; `build_edit`'s
+/// `edge_banding`): which of its four edges are banded and how thick the
+/// band is. The panel as placed is its finished size, the bands included;
+/// the cut list gives the size to cut before banding.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EdgeBanding {
+    /// The banded edges, each once, in the order of [`EDGE_BANDING_EDGES`]:
+    /// `width_1` and `width_2` run along its width (its design's x) at its
+    /// lower and upper y, `height_1` and `height_2` along its height (y) at
+    /// its lower and upper x.
+    pub edges: Vec<String>,
+    /// The band's thickness, mm.
+    pub thickness: f64,
+}
+
+/// A panel's edges as [`EdgeBanding`] names them.
+pub const EDGE_BANDING_EDGES: [&str; 4] = ["width_1", "width_2", "height_1", "height_2"];
+
+impl EdgeBanding {
+    /// How many of its edges run along the panel's width and how many
+    /// along its height.
+    pub fn counts(&self) -> (usize, usize) {
+        let along = |prefix: &str| self.edges.iter().filter(|e| e.starts_with(prefix)).count();
+        (along("width_"), along("height_"))
+    }
+
+    /// The size to cut before banding (mm) of a panel `width` by `height`
+    /// as placed: each band's thickness off across the edges it is on.
+    pub fn cut_size(&self, width: f64, height: f64) -> (f64, f64) {
+        let (along_width, along_height) = self.counts();
+        (
+            width - self.thickness * along_height as f64,
+            height - self.thickness * along_width as f64,
+        )
+    }
+
+    /// The band's length on one panel (mm): its width for each edge along
+    /// its width, its height for each along its height.
+    pub fn length(&self, width: f64, height: f64) -> f64 {
+        let (along_width, along_height) = self.counts();
+        width * along_width as f64 + height * along_height as f64
+    }
 }
 
 /// What a placement's offset along a profile is measured from
@@ -266,6 +340,9 @@ pub enum BuildRole {
     /// A plate closing a profile's end, made of its section (mitcad#2243):
     /// no library part.
     EndCap,
+    /// Any component put on a profile by its mount face and holes, the
+    /// holes cut into the profile (mitcad#4345): no library part.
+    Mounted,
 }
 
 impl BuildRole {
@@ -278,6 +355,7 @@ impl BuildRole {
             Self::Linear => "linear",
             Self::Cap => "cap",
             Self::EndCap => "end_cap",
+            Self::Mounted => "mounted",
         }
     }
 }

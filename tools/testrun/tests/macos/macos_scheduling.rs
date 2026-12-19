@@ -118,7 +118,7 @@ mitcad_macos_headless_tests()
         assert_eq!(
             harnesses,
             if setting == "ON" {
-                if headless == "ON" { 9 } else { 10 }
+                if headless == "ON" { 3 } else { 4 }
             } else {
                 0
             }

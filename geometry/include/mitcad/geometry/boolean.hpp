@@ -5,6 +5,7 @@
 // Join, Cut and Intersect.
 
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 #include "mitcad/geometry/shape.hpp"
@@ -50,5 +51,21 @@ struct BooleanResult {
 // up to `within` that gives a valid result of all its faces.
 BooleanResult boolean(BooleanOp op, const std::vector<const Shape*>& targets, const Shape& tool,
                       double within = 0.0);
+
+// (mitcad#3815) The join of `tool` with `body` where the two only touch,
+// glued: OCCT's gluing of shifted shapes intersects the faces' edges and
+// vertices with the other's faces, no section curves of face pairs, so a
+// face of the tool that leaves a face of the body tangentially along an
+// edge on it (a rounding at a feature's foot) is kept as it is, where the
+// exact join works that contact out again only to the kernel's tolerance.
+// None unless the result is their union: one valid piece of both, no
+// material in common, the volumes added up (within 1e-6). The one piece's
+// source is the body (target 0). A pattern built once glues its copies of
+// added material onto the body this way. `apart` tells that the caller
+// knows by construction that the two hold no material in common (a
+// knurl's band in the ring its cut emptied, checked by the cut's volume):
+// the search for a ball inside both is left out (mitcad#4861: 1.3-1.5 s
+// on a band of 8318 faces); the volumes must still add up.
+std::optional<BooleanResult> glued_join(const Shape& body, const Shape& tool, bool apart = false);
 
 } // namespace mitcad::geometry

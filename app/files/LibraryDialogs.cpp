@@ -3,6 +3,7 @@
 #include "framework/ModelMessages.hpp"
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 
 #include <QAction>
@@ -42,17 +43,16 @@
 #include <QSlider>
 #include <QSplitter>
 #include <QStandardItemModel>
-#include <QStackedWidget>
-#include <QTabBar>
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QTimer>
+#include <QUrl>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QtLogging>
 
 #include "../cloud/CloudCommunity.hpp"
-#include "../cloud/CommunityPicker.hpp"
+#include "../cloud/LibraryPreviews.hpp"
 #include "../forms/ParameterForm.hpp"
 #include "../framework/AppSettings.hpp"
 #include "../framework/Dialogs.hpp"
@@ -180,45 +180,6 @@ QStringList texts(const QJsonValue& value) {
   return out;
 }
 
-// The components a community index lists for a library it names (the
-// entry's `components`, mitcad#1283) as the browser's items of kind
-// "indexcomponent", each with its library's id, name, URL and licence.
-// With `words` (the search's, in lower case) only those whose own name,
-// id, standard and tags, with their library's name, id, description and
-// tags, have every word (as library_search matches the entry).
-QList<QJsonObject> indexComponentItems(const QJsonObject& library, const QStringList& words) {
-  const QStringList libraryText = QStringList{str(library, "id"), str(library, "name"), str(library, "description")} +
-                                  texts(library.value(QStringLiteral("tags")));
-  QList<QJsonObject> items;
-  for (const QJsonValue& value : library.value(QStringLiteral("components")).toArray()) {
-    const QJsonObject component = value.toObject();
-    const QString id = str(component, "id");
-    if (id.isEmpty()) {
-      continue;
-    }
-    const QString name = str(component, "name").isEmpty() ? id : str(component, "name");
-    const QStringList tags = texts(component.value(QStringLiteral("tags")));
-    const QString haystack =
-        (libraryText + QStringList{id, name, str(component, "standard")} + tags).join(QLatin1Char(' ')).toLower();
-    if (!std::all_of(words.cbegin(), words.cend(),
-                     [&haystack](const QString& word) { return haystack.contains(word); })) {
-      continue;
-    }
-    items.append(QJsonObject{{QStringLiteral("item"), QStringLiteral("indexcomponent")},
-                             {QStringLiteral("id"), id},
-                             {QStringLiteral("name"), name},
-                             {QStringLiteral("tags"), QJsonArray::fromStringList(tags)},
-                             {QStringLiteral("library"), str(library, "id")},
-                             {QStringLiteral("library_name"), str(library, "name")},
-                             {QStringLiteral("url"), str(library, "url")},
-                             {QStringLiteral("license"), library.value(QStringLiteral("license"))},
-                             {QStringLiteral("description"), str(library, "description")},
-                             {QStringLiteral("index"), str(library, "index")},
-                             {QStringLiteral("fetched"), false}});
-  }
-  return items;
-}
-
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -228,7 +189,7 @@ LibrariesDialog::LibrariesDialog(QWidget* parent) : QDialog(parent) {
   setWindowTitle(tr("Library Sources")); // as its command (mitcad#1250)
   resize(820, 420);
   auto* layout = new QVBoxLayout(this);
-  auto* intro = new QLabel(tr("Component libraries and community indexes are git repositories. The components a design "
+  auto* intro = new QLabel(tr("Component libraries are git repositories. The components a design "
                               "uses keep the version chosen for them; fetching only brings newer versions to "
                               "choose from. Libraries are fetched when you ask. A source with Auto-update on is "
                               "also fetched in the background when MitCad starts. MitCad fetches https:// "
@@ -305,7 +266,7 @@ LibrariesDialog::LibrariesDialog(QWidget* parent) : QDialog(parent) {
   connect(addUrlButton, &QAction::triggered, this, [this] {
     bool ok = false;
     const QString url = dialogText(this, tr("Add Library"),
-                                              tr("A library's or a community index's git URL (https:// or ssh://):"),
+                                              tr("A library's git URL (https:// or ssh://):"),
                                               QString(), &ok);
     if (ok && !url.trimmed().isEmpty()) {
       addUrl(url);
@@ -421,9 +382,7 @@ void LibrariesDialog::reload() {
     QString what = tr("not fetched");
     QStringList versions;
     if (!info.isEmpty()) {
-      what = str(info, "kind") == QLatin1String("index")
-                 ? tr("Index: %1 (%2 libraries)").arg(str(info, "name")).arg(info.value(QStringLiteral("entries")).toInt())
-                 : QStringLiteral("%1 (%2)").arg(str(info, "name"), str(info, "id"));
+      what = QStringLiteral("%1 (%2)").arg(str(info, "name"), str(info, "id"));
       for (const QJsonValue& version : info.value(QStringLiteral("versions")).toArray()) {
         versions << versionText(version.toObject());
       }
@@ -502,55 +461,48 @@ void LibrariesDialog::fetch(bool all) {
 // ---------------------------------------------------------------------------
 // LibraryBrowser
 
-QString LibraryBrowser::viewName(View view) {
-  switch (view) {
-  case View::Installed:
-    return tr("Installed");
-  case View::Community:
-    return tr("Community");
-  case View::Favorites:
-    return tr("Favorites");
-  case View::Cloud:
-    return tr("MitCad Cloud");
-  }
-  return tr("Installed");
+namespace {
+// The Source filter's choices: their data and, for the log, their names.
+const char* const kSourceAll = "all";
+const char* const kSourceCommunity = "community";
+
+// The grid's current part as the log names it ("library/component").
+QString shownPart(const PartGrid* grid) {
+  const PickerPart* part = grid->currentPart();
+  return part == nullptr ? QStringLiteral("none") : QStringLiteral("%1/%2").arg(part->library, part->component);
 }
 
-LibraryBrowser::LibraryBrowser(View view, QWidget* parent, CloudCommunity* cloud, JsonRunner formQuery)
-    : QDialog(parent), m_view(view), m_formQuery(std::move(formQuery)) {
-  // The MitCad Cloud tab (mitcad#2360) only while MitCad Cloud is on.
+// The Version drop-down's version of an entry, beside its commit (the
+// item's data): a Community library's version, also one not downloaded
+// yet, whose commit is "" (mitcad#4192).
+constexpr int kVersionRole = Qt::UserRole + 1;
+
+// A component of the Community catalogue as an item of the results.
+QJsonObject cloudComponentItem(const cloudlibrary::Component& component) {
+  return QJsonObject{{QStringLiteral("item"), QStringLiteral("cloudcomponent")},
+                     {QStringLiteral("library"), component.library},
+                     {QStringLiteral("library_name"), component.libraryName},
+                     {QStringLiteral("version"), component.version},
+                     {QStringLiteral("id"), component.key},
+                     {QStringLiteral("name"), component.name},
+                     {QStringLiteral("standard"), component.standard},
+                     {QStringLiteral("group"), component.groupPath.isEmpty() ? component.category : component.groupPath},
+                     {QStringLiteral("license"), component.licence},
+                     {QStringLiteral("tags"), QJsonArray::fromStringList(component.tags)},
+                     {QStringLiteral("verified"), component.verified},
+                     {QStringLiteral("preview_url"), component.previewUrl},
+                     {QStringLiteral("rows"), component.rows}};
+}
+} // namespace
+
+LibraryBrowser::LibraryBrowser(QWidget* parent, CloudCommunity* cloud, JsonRunner formQuery, const QString& source)
+    : QDialog(parent), m_formQuery(std::move(formQuery)) {
+  // The Community library's components only while MitCad Cloud is on.
   const bool withCloud = cloud != nullptr && cloud->enabled();
-  if (m_view == View::Cloud && !withCloud) {
-    m_view = View::Installed;
-  }
-  // One window for every view (mitcad#1283), titled as its command.
-  setWindowTitle(tr("Browse Components"));
+  // One window of library components (mitcad#4070), titled as its command.
+  setWindowTitle(tr("Insert from Library"));
   resize(1180, 680);
   auto* layout = new QVBoxLayout(this);
-  // The views as tabs above the grid; the search, the filters and the
-  // selection stay when another is chosen.
-  m_views = new QTabBar;
-  m_views->setObjectName(QStringLiteral("libraryView"));
-  m_views->setAccessibleName(tr("Components to browse"));
-  m_views->setExpanding(false);
-  m_views->setDrawBase(false);
-  m_views->addTab(tr("I&nstalled"));
-  m_views->setTabToolTip(0, tr("Components of the libraries you have"));
-  m_views->addTab(tr("Co&mmunity"));
-  m_views->setTabToolTip(1, tr("Libraries and components the community indexes list; Get Library fetches them"));
-  m_views->addTab(tr("&Favorites"));
-  m_views->setTabToolTip(2, tr("The components you starred"));
-  if (withCloud) {
-    m_views->addTab(tr("MitCad Clou&d"));
-    m_views->setTabToolTip(3, tr("Parts others published in the MitCad Cloud Community"));
-  }
-  m_views->setCurrentIndex(static_cast<int>(m_view));
-  layout->addWidget(m_views);
-  QStringList tabs;
-  for (int i = 0; i < m_views->count(); ++i) {
-    tabs << m_views->tabText(i).remove(QLatin1Char('&'));
-  }
-  qInfo().noquote() << QStringLiteral("Library browser views: %1").arg(tabs.join(QStringLiteral(" | ")));
   // The results are the part picker's grid (mitcad#418): its search runs
   // library_search here (the licence filter beside it).
   m_grid = new PartGrid;
@@ -579,13 +531,22 @@ LibraryBrowser::LibraryBrowser(View view, QWidget* parent, CloudCommunity* cloud
   m_source->setObjectName(QStringLiteral("librarySource"));
   m_source->setAccessibleName(tr("Source"));
   m_source->setToolTip(tr("Where the components shown come from"));
-  m_source->addItem(tr("All sources"), QStringLiteral("all"));
+  m_source->addItem(tr("All sources"), QString::fromLatin1(kSourceAll));
   m_source->addItem(tr("Installed"), QStringLiteral("installed"));
   m_source->addItem(tr("My own"), QStringLiteral("own"));
   if (withCloud) {
-    m_source->addItem(tr("Community"), QStringLiteral("community"));
+    m_source->addItem(tr("Community"), QString::fromLatin1(kSourceCommunity));
+    m_previews = new LibraryPreviews(this);
   }
+  m_source->setCurrentIndex(std::max(0, m_source->findData(source)));
   m_grid->addFilter(m_source);
+  {
+    QStringList sources;
+    for (int i = 0; i < m_source->count(); ++i) {
+      sources << m_source->itemText(i);
+    }
+    qInfo().noquote() << QStringLiteral("Library browser sources: %1").arg(sources.join(QStringLiteral(" | ")));
+  }
   auto* split = new QSplitter;
   // At least what its search rows and groups need (mitcad#2727): an explicit
   // minimum below them cut the search field and the filters at the window's
@@ -609,6 +570,7 @@ LibraryBrowser::LibraryBrowser(View view, QWidget* parent, CloudCommunity* cloud
   right->setObjectName(QStringLiteral("libraryDetailsPage"));
   auto* side = new QVBoxLayout(right);
   m_details = new QLabel;
+  m_details->setObjectName(QStringLiteral("libraryDetails"));
   m_details->setWordWrap(true);
   m_details->setTextFormat(Qt::RichText);
   m_details->setAlignment(Qt::AlignTop | Qt::AlignLeft);
@@ -703,26 +665,17 @@ LibraryBrowser::LibraryBrowser(View view, QWidget* parent, CloudCommunity* cloud
   split->addWidget(m_detailsArea);
   split->setStretchFactor(0, 2);
   split->setStretchFactor(1, 1);
-  // The libraries' page, and the MitCad Cloud tab's (mitcad#2360).
-  m_pages = new QStackedWidget;
-  m_pages->addWidget(split);
-  if (withCloud) {
-    m_picker = new CommunityPicker(cloud);
-    m_pages->addWidget(m_picker);
-  }
-  layout->addWidget(m_pages, 1);
+  layout->addWidget(split, 1);
   auto* buttons = new QDialogButtonBox;
   // The same window as Tools › Libraries › Library Sources… (mitcad#1283).
   auto* libraries = new QPushButton(tr("Li&brary Sources…"));
   libraries->setObjectName(QStringLiteral("libraryBrowserSources"));
-  libraries->setToolTip(tr("The component libraries and community indexes to use; fetch them"));
+  libraries->setToolTip(tr("The component libraries to use; fetch them"));
   // Fetches every enabled source, as Fetch All in Library Sources...
   // (mitcad#317).
   auto* update = new QPushButton(tr("&Update"));
   update->setObjectName(QStringLiteral("libraryUpdate"));
   update->setToolTip(tr("Fetch newer versions of all enabled libraries"));
-  // One primary button that follows the selected item (mitcad#1283):
-  // Insert while its library is here, Get Library while it is not.
   m_primary = new QPushButton(tr("&Insert"));
   m_primary->setObjectName(QStringLiteral("libraryPrimary"));
   auto* close = new QPushButton(tr("Close"));
@@ -735,26 +688,6 @@ LibraryBrowser::LibraryBrowser(View view, QWidget* parent, CloudCommunity* cloud
   m_primary->setEnabled(false);
   m_sources = libraries;
   m_update = update;
-  connect(m_views, &QTabBar::currentChanged, this, [this](int index) {
-    const View last = m_picker != nullptr ? View::Cloud : View::Favorites;
-    if (index >= 0 && index <= static_cast<int>(last)) {
-      setView(static_cast<View>(index));
-    }
-  });
-  if (m_picker != nullptr) {
-    connect(m_picker, &CommunityPicker::actionChanged, this, [this] {
-      if (m_view == View::Cloud) {
-        setCloudPrimary();
-      }
-    });
-    // A double click on a card inserts, as a tile does.
-    connect(m_picker->findChild<QListWidget*>(QStringLiteral("communityResults")), &QListWidget::itemActivated, this,
-            [this] {
-              if (m_view == View::Cloud && m_primary->isEnabled()) {
-                primary();
-              }
-            });
-  }
   connect(m_grid, &PartGrid::searchChanged, this, &LibraryBrowser::search);
   connect(m_license, &QComboBox::currentIndexChanged, this, &LibraryBrowser::search);
   connect(m_unlicensed, &QCheckBox::toggled, this, &LibraryBrowser::search);
@@ -809,16 +742,17 @@ LibraryBrowser::LibraryBrowser(View view, QWidget* parent, CloudCommunity* cloud
   // browser is open (mitcad#576): listed, the selection kept.
   connect(&LibraryAutoUpdate::instance(), &LibraryAutoUpdate::updated, this, [this] {
     qInfo().noquote() << QStringLiteral("Library browser: libraries updated in the background");
-    if (m_view != View::Cloud) {
+    if (!m_fetching) {
       refresh();
     }
   });
-  // Up and Down in the search field move through the results (the grid's).
-  qInfo().noquote() << QStringLiteral("Library browser view: %1").arg(viewName(m_view));
-  // Where this view was left last time: opened there again.
+  qInfo().noquote() << QStringLiteral("Library browser source: %1").arg(m_source->currentData().toString());
+  // Where the browser was left last time: opened there again. The keys of
+  // the Installed view (view0) before the views went (mitcad#4070); the
+  // other views' are left unread.
   {
     const QSettings settings;
-    const QString base = QStringLiteral("libraryBrowser/view%1/").arg(static_cast<int>(m_view));
+    const QString base = QStringLiteral("libraryBrowser/view0/");
     m_restoreGroup = settings.value(base + QStringLiteral("group")).toString();
     m_restoreKey = settings.value(base + QStringLiteral("component")).toString();
     m_restorePending = !m_restoreGroup.isEmpty() || !m_restoreKey.isEmpty();
@@ -826,83 +760,13 @@ LibraryBrowser::LibraryBrowser(View view, QWidget* parent, CloudCommunity* cloud
   search();
   qInfo().noquote() << QStringLiteral("Part picker opened: %1 parts for %2").arg(m_items.size()).arg(windowTitle());
   m_search->setFocus();
-  if (m_view == View::Cloud) {
-    showPage(true);
-  }
 }
 
-void LibraryBrowser::setView(View view) {
-  if (view == m_view) {
-    return;
-  }
-  const bool fromCloud = m_view == View::Cloud;
-  m_view = view;
-  if (m_views->currentIndex() != static_cast<int>(view)) {
-    const QSignalBlocker quiet(m_views);
-    m_views->setCurrentIndex(static_cast<int>(view));
-  }
-  qInfo().noquote() << QStringLiteral("Library browser view: %1").arg(viewName(view));
-  if (view == View::Cloud) {
-    showPage(true);
-    return;
-  }
-  if (fromCloud) {
-    showPage(false);
-  }
-  // The search again with the same text and filters, the selected item
-  // kept when the view lists it too.
-  refresh();
-}
-
-void LibraryBrowser::showPage(bool cloud) {
-  if (cloud && m_picker == nullptr) {
-    return;
-  }
-  m_pages->setCurrentIndex(cloud ? 1 : 0);
-  // Library Sources… and Update are the libraries'.
-  m_sources->setVisible(!cloud);
-  m_update->setVisible(!cloud);
-  if (cloud) {
-    // Nothing is asked of MitCad Cloud before the tab is first shown.
-    m_picker->activate();
-    setCloudPrimary();
-    if (auto* field = m_picker->findChild<QLineEdit*>(QStringLiteral("communitySearch"))) {
-      field->setFocus();
-    }
-  } else {
-    m_search->setFocus();
-  }
-}
-
-void LibraryBrowser::setCloudPrimary() {
-  const CommunityPicker::Action action = m_picker->action();
-  m_primaryGets = false;
-  m_primary->setText(action == CommunityPicker::Action::SignIn ? tr("&Sign In…") : tr("&Insert"));
-  m_primary->setToolTip(action == CommunityPicker::Action::SignIn
-                            ? tr("Sign in to MitCad Cloud with your account in the browser")
-                            : tr("Copy the part into your MitCad Cloud projects and place it in the design, linked"));
-  m_primary->setEnabled(action != CommunityPicker::Action::None);
-  const QString state = QStringLiteral("%1%2").arg(
-      action == CommunityPicker::Action::SignIn ? QStringLiteral("Sign In") : QStringLiteral("Insert"),
-      action == CommunityPicker::Action::None ? QStringLiteral(" (off)") : QString());
-  if (state != m_primaryLogged) {
-    m_primaryLogged = state;
-    qInfo().noquote() << QStringLiteral("Library browser button: %1").arg(state);
-  }
-}
-
-void LibraryBrowser::setPrimary(bool get, bool enabled) {
-  // The MitCad Cloud tab's button is its own (setCloudPrimary).
-  if (m_view == View::Cloud) {
-    return;
-  }
-  m_primaryGets = get;
-  m_primary->setText(get ? tr("&Get Library") : tr("&Insert"));
-  m_primary->setToolTip(get ? tr("Fetch the library of this item; then Insert places its components")
-                            : tr("Place the component in the design"));
+void LibraryBrowser::setPrimary(bool enabled) {
+  m_primary->setText(tr("&Insert"));
+  m_primary->setToolTip(tr("Place the component in the design"));
   m_primary->setEnabled(enabled);
-  const QString state = QStringLiteral("%1%2").arg(get ? QStringLiteral("Get Library") : QStringLiteral("Insert"),
-                                                  enabled ? QString() : QStringLiteral(" (off)"));
+  const QString state = QStringLiteral("Insert%1").arg(enabled ? QString() : QStringLiteral(" (off)"));
   if (state != m_primaryLogged) {
     m_primaryLogged = state;
     qInfo().noquote() << QStringLiteral("Library browser button: %1").arg(state);
@@ -910,32 +774,13 @@ void LibraryBrowser::setPrimary(bool get, bool enabled) {
 }
 
 void LibraryBrowser::primary() {
+  // A search that waits for the typing's pause first: Insert takes the
+  // tile of the text typed (mitcad#3997).
+  m_grid->flushSearch();
   if (!m_primary->isEnabled()) {
     return;
   }
-  if (m_view == View::Cloud && m_picker != nullptr) {
-    // Insert from Community (mitcad#2360): the window fetches and inserts
-    // the part once the browser closes; Sign In… stays here.
-    if (m_picker->action() == CommunityPicker::Action::SignIn) {
-      m_picker->signIn();
-      return;
-    }
-    if (m_picker->action() != CommunityPicker::Action::Insert) {
-      return;
-    }
-    m_cloudChoice = CloudChoice{m_picker->publication(), m_picker->meta(), m_picker->licence(), m_picker->design()};
-    qInfo().noquote() << QStringLiteral("Library browser: insert from the Community %1 (%2)")
-                             .arg(m_cloudChoice->publication.shortId,
-                                  m_cloudChoice->licence.isEmpty() ? QStringLiteral("its license")
-                                                                   : m_cloudChoice->licence);
-    accept();
-    return;
-  }
-  if (m_primaryGets) {
-    getLibrary();
-  } else {
-    insert();
-  }
+  insert();
 }
 
 void LibraryBrowser::setUsedParts(const QList<UsedPart>& used) { m_grid->setUsedParts(used); }
@@ -952,121 +797,100 @@ void LibraryBrowser::search() {
   if (licenses.isValid()) {
     query.insert(QStringLiteral("licenses"), QJsonArray::fromStringList(licenses.toStringList()));
   }
-  // The enabled sources (mitcad#949): a library an index offers that one
-  // of them has under another id is left out, logged once.
+  // The enabled sources (mitcad#949).
   const QStringList sources = LibrarySettings::load().enabledUrls();
   query.insert(QStringLiteral("sources"), QJsonArray::fromStringList(sources));
-  const QJsonObject answer = command("library_search", query);
+  // The same query again for the Community catalog's components: the
+  // answer kept, as reading every library again took long (mitcad#3997).
+  QJsonObject answer;
+  if (m_reuseSearch && query == m_searchQuery && !m_searchAnswer.isEmpty()) {
+    answer = m_searchAnswer;
+  } else {
+    answer = command("library_search", query);
+    m_searchQuery = query;
+    m_searchAnswer = answer;
+  }
   // Which clones it read: one per repository, removed sources' left out
   // (mitcad#1436).
   logLibraryClones(answer);
   m_items = {};
   const QJsonArray components = answer.value(QStringLiteral("components")).toArray();
-  QStringList leftOut;
-  const bool community = m_view == View::Community;
-  const QJsonArray libraries = browserLibraries(answer, sources, community, &leftOut);
-  logLeftOutLibraries(leftOut);
-  const auto addAll = [this](const QJsonArray& list, const char* kind) {
-    for (const QJsonValue& value : list) {
-      QJsonObject item = value.toObject();
-      item.insert(QStringLiteral("item"), QLatin1String(kind));
-      m_items.append(item);
-    }
-  };
-  int indexComponents = 0;
-  if (m_view == View::Community) {
-    // Each library an index names, the components of one not fetched
-    // after it (the index's list, mitcad#1283): Get Library fetches them.
-    const QStringList words = m_search->text().toLower().split(QLatin1Char(' '), Qt::SkipEmptyParts);
-    for (const QJsonValue& value : libraries) {
-      QJsonObject library = value.toObject();
-      library.insert(QStringLiteral("item"), QLatin1String("library"));
-      m_items.append(library);
-      if (library.value(QStringLiteral("fetched")).toBool()) {
-        continue;
-      }
-      for (const QJsonObject& item : indexComponentItems(library, words)) {
-        m_items.append(item);
-        ++indexComponents;
-      }
-    }
-    addAll(components, "component");
-  } else if (m_view == View::Favorites) {
-    // The starred components (a star of any of a component's rows).
-    QSet<QString> starred;
-    for (const PartStar& star : PartFavourites::instance().starredParts()) {
-      starred.insert(star.library + QLatin1Char('|') + star.component);
-    }
-    QJsonArray favorites;
-    for (const QJsonValue& value : components) {
-      const QJsonObject component = value.toObject();
-      if (starred.contains(str(component, "library") + QLatin1Char('|') + str(component, "id"))) {
-        favorites.append(component);
-      }
-    }
-    addAll(favorites, "component");
-    qInfo().noquote() << QStringLiteral("Library browser favorites: %1 of %2 components starred")
-                             .arg(favorites.size())
-                             .arg(components.size());
-  } else {
-    addAll(components, "component");
-    addAll(libraries, "library");
-  }
   // The Source filter (mitcad#2776): the installed libraries, the user's
   // own, the Community library of MitCad Cloud, or all of them.
   const QString source = m_source->currentData().toString();
-  if (source == QLatin1String("community")) {
-    m_items = {};
-  } else if (source == QLatin1String("own")) {
-    const QStringList own = ownLibraryIds();
-    QJsonArray kept;
-    for (const QJsonValue& value : m_items) {
-      const QJsonObject item = value.toObject();
-      if (str(item, "item") == QLatin1String("component") && own.contains(str(item, "library"))) {
-        kept.append(item);
-      }
-    }
-    m_items = kept;
-  }
-  // The Community library's components in the same tree, those of a
-  // library installed already left to their installed tiles.
-  if (communityOn() && (source == QLatin1String("all") || source == QLatin1String("community"))) {
-    QSet<QString> installed;
+  {
+    const QStringList own = source == QLatin1String("own") ? ownLibraryIds() : QStringList();
+    // Community: the Community libraries got already too (their address in
+    // MitCad Cloud, mitcad#4070), so that one got stays listed.
+    const QString cloudLibraries =
+        communityOn() ? repositoryKey(QStringLiteral("%1/libraries").arg(m_cloud->service())) + QLatin1Char('/')
+                      : QString();
     for (const QJsonValue& value : components) {
-      installed.insert(str(value.toObject(), "library"));
-    }
-    for (const cloudlibrary::Component& component : m_community) {
-      if (installed.contains(component.library)) {
+      QJsonObject item = value.toObject();
+      if (source == QLatin1String("own") && !own.contains(str(item, "library"))) {
         continue;
       }
-      m_items.append(QJsonObject{{QStringLiteral("item"), QStringLiteral("cloudcomponent")},
-                                 {QStringLiteral("library"), component.library},
-                                 {QStringLiteral("library_name"), component.libraryName},
-                                 {QStringLiteral("version"), component.version},
-                                 {QStringLiteral("id"), component.key},
-                                 {QStringLiteral("name"), component.name},
-                                 {QStringLiteral("standard"), component.standard},
-                                 {QStringLiteral("group"), component.groupPath.isEmpty() ? component.category
-                                                                                         : component.groupPath},
-                                 {QStringLiteral("license"), component.licence},
-                                 {QStringLiteral("tags"), QJsonArray::fromStringList(component.tags)},
-                                 {QStringLiteral("verified"), component.verified}});
+      if (source == QLatin1String(kSourceCommunity) &&
+          (cloudLibraries.isEmpty() || !repositoryKey(str(item, "url")).startsWith(cloudLibraries))) {
+        continue;
+      }
+      // A Community library got once (mitcad#4192): its id in MitCad Cloud,
+      // whose newer versions its Version row offers.
+      if (communityOn()) {
+        const QString cloudLibrary = cloudlibrary::libraryOfAddress(m_cloud->service(), str(item, "url"));
+        if (!cloudLibrary.isEmpty()) {
+          item.insert(QStringLiteral("cloud_library"), cloudLibrary);
+        }
+      }
+      item.insert(QStringLiteral("item"), QStringLiteral("component"));
+      m_items.append(item);
     }
   }
+  // The Community library's components in the same tree, those of a
+  // library installed already (by its id or its address in MitCad Cloud)
+  // left to their installed tiles.
+  if (communityOn() && (source == QLatin1String(kSourceAll) || source == QLatin1String(kSourceCommunity))) {
+    QSet<QString> installed;
+    QSet<QString> installedUrls;
+    for (const QJsonValue& value : components) {
+      installed.insert(str(value.toObject(), "library"));
+      installedUrls.insert(repositoryKey(str(value.toObject(), "url")));
+    }
+    const QString service = m_cloud->service();
+    for (const cloudlibrary::Component& component : m_community) {
+      if (installed.contains(component.library) ||
+          installedUrls.contains(repositoryKey(QStringLiteral("%1/libraries/%2").arg(service, component.library)))) {
+        continue;
+      }
+      m_items.append(cloudComponentItem(component));
+    }
+  }
+  m_grid->setParts(tileParts());
+  qInfo().noquote() << QStringLiteral("Library search '%1': %2 components, %3 hidden by the licence")
+                           .arg(m_search->text())
+                           .arg(components.size())
+                           .arg(answer.value(QStringLiteral("hidden")).toInt());
+  if (m_restorePending && m_search->text().trimmed().isEmpty()) {
+    restorePlace();
+  } else {
+    m_grid->selectFirst(false);
+  }
+  select();
+  askCommunity();
+  askPreviews();
+}
+
+QList<PickerPart> LibraryBrowser::tileParts() {
   // The grid's tiles: the components with their pictures (read as they come
-  // into sight), an index's libraries and their components in "Libraries
-  // to get".
+  // into sight); a Community component's picture once it is kept here.
   QList<PickerPart> parts;
   m_keys.clear();
   for (const QJsonValue& value : m_items) {
     const QJsonObject item = value.toObject();
-    const QString kind = str(item, "item");
     PickerPart part;
-    if (kind == QLatin1String("component")) {
-      part = pickerPart(item);
-    } else if (kind == QLatin1String("cloudcomponent")) {
+    if (str(item, "item") == QLatin1String("cloudcomponent")) {
       // A Community component (mitcad#2776): in its curated group of the
-      // one tree, its badges under its name; no picture until fetched.
+      // one tree, its badges under its name.
       part.library = str(item, "library");
       part.libraryName = str(item, "library_name");
       part.component = str(item, "id");
@@ -1088,59 +912,99 @@ void LibraryBrowser::search() {
         part.categories = {part.category};
       }
       part.sizes = item.value(QStringLiteral("verified")).toBool() ? tr("Community · Verified") : tr("Community");
-      part.preview = false;
-    } else if (kind == QLatin1String("indexcomponent")) {
-      part.library = str(item, "library");
-      part.libraryName = str(item, "library_name");
-      part.component = str(item, "id");
-      part.name = str(item, "name");
-      part.url = str(item, "url");
-      part.description = str(item, "description");
-      for (const QJsonValue& tag : item.value(QStringLiteral("tags")).toArray()) {
-        part.keywords << tag.toString();
-      }
-      part.license = item.value(QStringLiteral("license")).toString();
-      part.preview = false;
-      part.libraryEntry = true;
+      part.previewFile = m_previewFiles.value(itemKey(item));
+      part.previewGeneration = m_previewGenerations.value(part.previewFile);
+      part.preview = !part.previewFile.isEmpty();
     } else {
-      part.library = str(item, "id");
-      part.libraryName = str(item, "name");
-      part.name = str(item, "name");
-      part.url = str(item, "url");
-      part.description = str(item, "description");
-      part.license = item.value(QStringLiteral("license")).toString();
-      part.preview = false;
-      part.libraryEntry = true;
+      part = pickerPart(item);
     }
     part.key = itemKey(item);
     m_keys << part.key;
     parts.append(part);
   }
-  m_grid->setParts(parts);
-  qInfo().noquote() << QStringLiteral("Library search '%1': %2 components, %3 libraries, %4 hidden by the licence")
-                           .arg(m_search->text())
-                           .arg(components.size())
-                           .arg(libraries.size())
-                           .arg(answer.value(QStringLiteral("hidden")).toInt());
-  if (indexComponents > 0) {
-    qInfo().noquote() << QStringLiteral("Library browser: %1 components of libraries to get").arg(indexComponents);
-  }
-  if (m_restorePending && m_search->text().trimmed().isEmpty()) {
-    restorePlace();
-  } else {
-    m_grid->selectFirst(false);
-  }
-  select();
-  askCommunity();
+  return parts;
 }
 
-namespace {
-// The grid's current part as the log names it ("library/component").
-QString shownPart(const PartGrid* grid) {
-  const PickerPart* part = grid->currentPart();
-  return part == nullptr ? QStringLiteral("none") : QStringLiteral("%1/%2").arg(part->library, part->component);
+void LibraryBrowser::askPreviews(bool again) {
+  if (m_previews == nullptr || !communityOn()) {
+    return;
+  }
+  int asked = 0;
+  for (const QJsonValue& value : std::as_const(m_items)) {
+    const QJsonObject item = value.toObject();
+    if (str(item, "item") == QLatin1String("cloudcomponent")) {
+      askPreview(item, again);
+      ++asked;
+    }
+  }
+  if (again) {
+    qInfo().noquote() << QStringLiteral("Library browser update: %1 Community picture(s) asked again").arg(asked);
+  }
 }
-} // namespace
+
+void LibraryBrowser::askPreview(const QJsonObject& item, bool again) {
+  if (m_previews == nullptr || !communityOn()) {
+    return;
+  }
+  const QString service = m_cloud->service();
+  const QString key = itemKey(item);
+  const QString address = cloudlibrary::previewAddress(service, str(item, "preview_url"));
+  if (address.isEmpty() || (!again && m_previewFiles.contains(key))) {
+    return;
+  }
+  const QPointer<LibraryBrowser> self = this;
+  const QString path = cloudlibrary::previewPath(LibraryPreviews::folder(), service, str(item, "library"),
+                                                 str(item, "version"), str(item, "id"));
+  m_previews->fetch(address, path, QStringLiteral("%1/%2").arg(str(item, "library"), str(item, "id")), again,
+                    [self, key](const QString& kept, bool written) {
+                      if (self == nullptr || kept.isEmpty()) {
+                        return;
+                      }
+                      // A picture written anew (mitcad#4684): its tile and
+                      // the details read it again, not the old one.
+                      if (written) {
+                        ++self->m_previewGenerations[kept];
+                        self->m_previewsWritten = true;
+                      } else if (self->m_previewFiles.value(key) == kept) {
+                        return;
+                      }
+                      self->m_previewFiles.insert(key, kept);
+                      // The tiles made again once, for the pictures that
+                      // came meanwhile.
+                      if (!self->m_previewsPending) {
+                        self->m_previewsPending = true;
+                        QTimer::singleShot(150, self.data(), &LibraryBrowser::showPreviews);
+                      }
+                    });
+}
+
+void LibraryBrowser::showPreviews() {
+  m_previewsPending = false;
+  // A picture file written anew (mitcad#4684): the details' document made
+  // anew, as it keeps the pictures it read by their files (a rich-text
+  // label keeps its document through setText; clear() ends it).
+  if (m_previewsWritten) {
+    m_previewsWritten = false;
+    const QString text = m_details->text();
+    m_details->clear();
+    m_details->setText(QString());
+    m_details->setText(text);
+  }
+  // The same tiles, group, filters and selection: only the pictures new.
+  m_grid->setParts(tileParts());
+  const int row = currentIndex();
+  if (row >= 0 && row < m_items.size() && !m_fetching) {
+    const QJsonObject item = m_items[row].toObject();
+    if (str(item, "item") == QLatin1String("cloudcomponent")) {
+      m_details->setText(cloudDetails(item));
+    } else if (m_version->count() > 0 && m_version->currentData().toString().isEmpty() &&
+               !m_version->currentData(kVersionRole).toString().isEmpty()) {
+      // An installed library's version not downloaded (mitcad#4192): its
+      // catalogue picture came.
+      m_details->setText(cloudDetails(cloudItemOf(item, m_version->currentData(kVersionRole).toString())));
+    }
+  }
+}
 
 void LibraryBrowser::restorePlace() {
   m_restorePending = false;
@@ -1158,24 +1022,20 @@ void LibraryBrowser::restorePlace() {
 }
 
 void LibraryBrowser::done(int result) {
-  if (m_view != View::Cloud) {
-    QSettings settings;
-    const QString base = QStringLiteral("libraryBrowser/view%1/").arg(static_cast<int>(m_view));
-    settings.setValue(base + QStringLiteral("group"), m_grid->groupShown());
-    settings.setValue(base + QStringLiteral("component"), m_grid->currentKey());
-    qInfo().noquote() << QStringLiteral("Library browser left at: group %1, component %2")
-                             .arg(m_grid->groupShown(), shownPart(m_grid));
-  }
+  QSettings settings;
+  const QString base = QStringLiteral("libraryBrowser/view0/");
+  settings.setValue(base + QStringLiteral("group"), m_grid->groupShown());
+  settings.setValue(base + QStringLiteral("component"), m_grid->currentKey());
+  qInfo().noquote() << QStringLiteral("Library browser left at: group %1, component %2")
+                           .arg(m_grid->groupShown(), shownPart(m_grid));
   QDialog::done(result);
 }
 
-bool LibraryBrowser::communityOn() const {
-  return m_cloud != nullptr && m_cloud->enabled() && m_view != View::Favorites && m_view != View::Cloud;
-}
+bool LibraryBrowser::communityOn() const { return m_cloud != nullptr && m_cloud->enabled(); }
 
 void LibraryBrowser::askCommunity() {
   const QString source = m_source->currentData().toString();
-  if (!communityOn() || (source != QLatin1String("all") && source != QLatin1String("community"))) {
+  if (!communityOn() || (source != QLatin1String(kSourceAll) && source != QLatin1String(kSourceCommunity))) {
     return;
   }
   // The group shown when it is a group of the tree (its key, a path of
@@ -1222,8 +1082,14 @@ void LibraryBrowser::askCommunity() {
                      }
                      qInfo().noquote() << QStringLiteral("Library browser: %1 Community components")
                                               .arg(self->m_community.size());
+                     // Not while a library is fetched: its answer lists it.
+                     if (self->m_fetching) {
+                       return;
+                     }
                      const QString current = self->m_grid->currentKey();
+                     self->m_reuseSearch = true;
                      self->search();
+                     self->m_reuseSearch = false;
                      if (!current.isEmpty()) {
                        self->m_grid->setCurrent(current);
                        self->select();
@@ -1249,8 +1115,19 @@ void LibraryBrowser::select() {
   // when the outcome differs from what it was.
   m_primary->setEnabled(false);
   m_shown = {};
+  if (m_fetching) {
+    return;
+  }
   if (row < 0 || row >= m_items.size()) {
-    setPrimary(false, false);
+    setPrimary(false);
+    // The Favorites group without a star the search leaves (mitcad#1283;
+    // its own view before mitcad#4070): how to star one.
+    if (m_grid->groupShown() == PartGrid::kFavourites) {
+      m_details->setText(tr("<p>No favorites here. Star a component (the star on its tile, or Ctrl+D) to list it "
+                            "in <b>Favorites</b>.</p>"));
+      qInfo().noquote() << QStringLiteral("Library browser empty: no favorites");
+      return;
+    }
     // Parts found, but none in the group shown under the search and the
     // filters (mitcad#1015): say so, not that nothing is fetched or found.
     const QString reason = m_grid->emptyReason();
@@ -1262,17 +1139,10 @@ void LibraryBrowser::select() {
     }
     // No enabled source fetched yet (a fresh install): Update fetches them
     // (mitcad#317); Library Sources... adds sources.
-    if (!anySourceFetched()) {
+    if (!anySourceFetched() && m_source->currentData().toString() != QLatin1String(kSourceCommunity)) {
       m_details->setText(tr("<p>No library is fetched yet. Press <b>Update</b> to fetch the enabled libraries; "
                             "add sources in <b>Library Sources…</b>.</p>"));
       qInfo().noquote() << QStringLiteral("Library browser empty: nothing fetched yet, press Update");
-      return;
-    }
-    // Favorites without a star that the search leaves (mitcad#1283).
-    if (m_view == View::Favorites) {
-      m_details->setText(tr("<p>No favorites here. Star a component (the star on its tile, or Ctrl+D) in "
-                            "<b>Installed</b> or <b>Community</b> to list it in <b>Favorites</b>.</p>"));
-      qInfo().noquote() << QStringLiteral("Library browser empty: no favorites");
       return;
     }
     m_details->setText(tr("<p>Nothing found. Fetch newer versions with <b>Update</b> or add sources in "
@@ -1283,94 +1153,281 @@ void LibraryBrowser::select() {
   }
   const QJsonObject item = m_items[row].toObject();
   if (str(item, "item") == QLatin1String("cloudcomponent")) {
-    // A Community component (mitcad#2776): what the catalogue says; its
-    // library is fetched from MitCad Cloud when it is inserted.
+    // A Community component (mitcad#2776, mitcad#4070): what the catalogue
+    // says, its picture; the Version row once the library's versions are
+    // read. Insert gets its library first.
+    m_versionRow->hide();
+    m_details->setText(cloudDetails(item));
+    setPrimary(true);
     const QString license = str(item, "license");
-    const QStringList tags = texts(item.value(QStringLiteral("tags")));
-    QStringList badges{tr("Community")};
-    if (item.value(QStringLiteral("verified")).toBool()) {
-      badges << tr("Verified");
-    }
-    m_details->setText(
-        tr("<h3>%1</h3><p><b>%2</b></p><p><b>Library:</b> %3, version %4 in the MitCad Cloud Community library<br>"
-           "<b>Group:</b> %5</p><p><b>Standard:</b> %6</p><p><b>License:</b> %7 %8</p>%9"
-           "<p><b>Insert</b> gets the library's version from MitCad Cloud and places the component; the design keeps "
-           "that version.</p>")
-            .arg(escaped(str(item, "name")), escaped(badges.join(QStringLiteral(" · "))),
-                 escaped(str(item, "library_name")), escaped(str(item, "version")), escaped(str(item, "group")),
-                 str(item, "standard").isEmpty() ? tr("none") : escaped(str(item, "standard")),
-                 license.isEmpty() ? tr("the library's") : escaped(license), escaped(licenseNote(license)),
-                 tags.isEmpty() ? QString()
-                                : tr("<p><b>Tags:</b> %1</p>").arg(escaped(tags.join(QStringLiteral(", "))))));
-    setPrimary(false, true);
     qInfo().noquote() << QStringLiteral("Library browser selected %1/%2 of the Community library %3, licence %4")
                              .arg(str(item, "library"), str(item, "id"), str(item, "version"),
                                   license.isEmpty() ? QStringLiteral("the library's") : license);
-    return;
-  }
-  if (str(item, "item") == QLatin1String("indexcomponent")) {
-    // A component of a library an index names, not fetched (mitcad#1283):
-    // what the index says, and Get Library.
-    const QString license = item.value(QStringLiteral("license")).toString();
-    const QStringList tags = texts(item.value(QStringLiteral("tags")));
-    m_details->setText(tr("<h3>%1</h3><p><b>Library:</b> %2 (%3), not fetched yet<br>%4</p><p><b>License:</b> %5 %6</p>"
-                          "%7<p>Press <b>Get Library</b> to fetch the library; then <b>Insert</b> places the "
-                          "component.</p>")
-                           .arg(escaped(str(item, "name")), escaped(str(item, "library_name")),
-                                escaped(str(item, "library")), escaped(str(item, "url")),
-                                license.isEmpty() ? tr("none") : escaped(license), escaped(licenseNote(license)),
-                                tags.isEmpty() ? QString()
-                                               : tr("<p><b>Tags:</b> %1</p>")
-                                                     .arg(escaped(tags.join(QStringLiteral(", "))))));
-    setPrimary(true, true);
-    qInfo().noquote()
-        << QStringLiteral("Library browser selected %1/%2 of a library to get (%3), licence %4: Get Library")
-               .arg(str(item, "library"), str(item, "id"), str(item, "url"),
-                    license.isEmpty() ? QStringLiteral("none") : license);
-    return;
-  }
-  if (str(item, "item") == QLatin1String("library")) {
-    QStringList components;
-    for (const QJsonValue& c : item.value(QStringLiteral("components")).toArray()) {
-      components << escaped(str(c.toObject(), "name"));
-    }
-    QStringList reviewed;
-    for (const QJsonValue& r : item.value(QStringLiteral("reviewed")).toArray()) {
-      reviewed << escaped(str(r.toObject(), "label").isEmpty() ? shortRev(str(r.toObject(), "rev"))
-                                                                 : str(r.toObject(), "label"));
-    }
-    const QString license = item.value(QStringLiteral("license")).toString();
-    QStringList maintainers;
-    for (const QJsonValue& m : item.value(QStringLiteral("maintainers")).toArray()) {
-      maintainers << escaped(m.toString());
-    }
-    m_details->setText(tr("<h3>%1</h3><p>%2</p><p><b>Library</b> in %3<br>%4</p><p><b>License:</b> %5 %6</p>"
-                          "<p><b>Maintainers:</b> %7</p><p><b>Components:</b> %8</p><p><b>Reviewed versions:</b> %9</p>")
-                           .arg(escaped(str(item, "name")), escaped(str(item, "description")),
-                                escaped(str(item, "index")), escaped(str(item, "url")),
-                                license.isEmpty() ? tr("none") : escaped(license), escaped(licenseNote(license)),
-                                maintainers.join(QStringLiteral(", ")), components.join(QStringLiteral(", ")),
-                                reviewed.isEmpty() ? tr("none") : reviewed.join(QStringLiteral(", "))));
-    // Get Library while it is not here; a fetched one lists its components
-    // (nothing to insert from its own tile).
-    const bool fetched = item.value(QStringLiteral("fetched")).toBool();
-    setPrimary(!fetched, !fetched);
-    qInfo().noquote() << QStringLiteral("Library browser selected library %1 (%2), licence %3, %4")
-                             .arg(str(item, "id"), str(item, "url"), license.isEmpty() ? QStringLiteral("none") : license,
-                                  item.value(QStringLiteral("fetched")).toBool() ? QStringLiteral("fetched")
-                                                                                   : QStringLiteral("not fetched"));
+    askVersions(item);
     return;
   }
   const QJsonObject shown = command("library_show", {{QStringLiteral("url"), str(item, "url")},
                                                      {QStringLiteral("id"), str(item, "library")}});
-  m_version->blockSignals(true);
-  for (const QJsonValue& value : shown.value(QStringLiteral("versions")).toArray()) {
-    const QJsonObject version = value.toObject();
-    m_version->addItem(versionText(version), str(version, "rev"));
-  }
-  m_version->setCurrentIndex(std::max(0, m_version->findData(str(item, "rev"))));
-  m_version->blockSignals(false);
+  m_kept = shown.value(QStringLiteral("versions")).toArray();
+  fillVersions(item, true);
   showVersion();
+  // A Community library got once (mitcad#4192): MitCad Cloud's versions
+  // asked (once per window; Update asks again), and its catalogue entry.
+  if (!cloudLibraryOf(item).isEmpty()) {
+    askVersions(item);
+    askCatalogueOf(cloudLibraryOf(item));
+  }
+}
+
+void LibraryBrowser::fillVersions(const QJsonObject& item, bool newest) {
+  const QString library = cloudLibraryOf(item);
+  const bool merged = !library.isEmpty() && m_cloudVersions.contains(library);
+  const QString before = m_version->currentData().toString();
+  const QString beforeVersion = m_version->currentData(kVersionRole).toString();
+  QStringList texts;
+  {
+    const QSignalBlocker quiet(m_version);
+    m_version->clear();
+    if (merged) {
+      for (const cloudlibrary::OfferedVersion& version : cloudlibrary::offeredVersions(m_kept, m_cloudVersions.value(library))) {
+        m_version->addItem(version.text, version.rev);
+        m_version->setItemData(m_version->count() - 1, version.version, kVersionRole);
+        texts << version.text;
+      }
+    } else {
+      for (const QJsonValue& value : std::as_const(m_kept)) {
+        const QJsonObject version = value.toObject();
+        m_version->addItem(versionText(version), str(version, "rev"));
+      }
+    }
+    int at = -1;
+    if (newest) {
+      // The newest for a new insert: the newest of all once MitCad Cloud's
+      // versions are read, else the item's (the newest kept).
+      at = merged ? 0 : m_version->findData(str(item, "rev"));
+    } else {
+      // The version chosen before stays chosen.
+      at = before.isEmpty() ? m_version->findData(beforeVersion, kVersionRole) : m_version->findData(before);
+    }
+    m_version->setCurrentIndex(std::max(0, at));
+  }
+  if (merged) {
+    qInfo().noquote() << QStringLiteral("Library browser versions of the installed Community library %1: %2; chosen %3")
+                             .arg(library, texts.join(QStringLiteral(", ")), m_version->currentText());
+  }
+}
+
+QString LibraryBrowser::cloudLibraryOf(const QJsonObject& item) {
+  return str(item, "item") == QLatin1String("cloudcomponent") ? str(item, "library") : str(item, "cloud_library");
+}
+
+QString LibraryBrowser::chosenCloudVersion(const QJsonObject& item) const {
+  const QString chosen = m_version->count() > 0 ? m_version->currentData(kVersionRole).toString() : QString();
+  return chosen.isEmpty() ? str(item, "version") : chosen;
+}
+
+QJsonObject LibraryBrowser::cloudItemOf(const QJsonObject& item, const QString& version) const {
+  const QString library = cloudLibraryOf(item);
+  for (const QList<cloudlibrary::Component>* list : {&m_community, &m_catalogued}) {
+    for (const cloudlibrary::Component& component : *list) {
+      if (component.library == library && component.key == str(item, "id")) {
+        QJsonObject found = cloudComponentItem(component);
+        found.insert(QStringLiteral("version"), version);
+        return found;
+      }
+    }
+  }
+  // Not in the catalogue's answers (yet): what the installed item says.
+  return QJsonObject{{QStringLiteral("item"), QStringLiteral("cloudcomponent")},
+                     {QStringLiteral("library"), library},
+                     {QStringLiteral("library_name"), str(item, "library_name")},
+                     {QStringLiteral("version"), version},
+                     {QStringLiteral("id"), str(item, "id")},
+                     {QStringLiteral("name"), str(item, "name")},
+                     {QStringLiteral("standard"), str(item, "standard")},
+                     {QStringLiteral("group"), str(item, "category")},
+                     {QStringLiteral("license"), str(item, "license")},
+                     {QStringLiteral("tags"), item.value(QStringLiteral("keywords"))}};
+}
+
+void LibraryBrowser::askCatalogueOf(const QString& library) {
+  if (library.isEmpty() || !communityOn() || m_catalogueAsked.contains(library)) {
+    return;
+  }
+  m_catalogueAsked.insert(library);
+  const QPointer<LibraryBrowser> self = this;
+  m_cloud->command(cloudlibrary::libraryComponentsCommand(m_cloud->service(), library),
+                   [self, library](const QJsonObject& answer) {
+                     if (self == nullptr) {
+                       return;
+                     }
+                     const QString error = cloudlibrary::errorText(answer);
+                     if (!error.isEmpty()) {
+                       // Asked again with the next window.
+                       qInfo().noquote()
+                           << QStringLiteral("Library browser: catalog of %1 not read: %2").arg(library, error);
+                       return;
+                     }
+                     for (const cloudlibrary::Component& component : cloudlibrary::readComponents(answer)) {
+                       self->m_catalogued.removeIf([&component](const cloudlibrary::Component& had) {
+                         return had.library == component.library && had.key == component.key;
+                       });
+                       self->m_catalogued << component;
+                     }
+                     // A version not downloaded shown now: its details and
+                     // picture from the catalogue.
+                     const int row = self->currentIndex();
+                     if (row < 0 || row >= self->m_items.size() || self->m_fetching) {
+                       return;
+                     }
+                     const QJsonObject current = self->m_items[row].toObject();
+                     if (str(current, "item") == QLatin1String("component") && cloudLibraryOf(current) == library &&
+                         self->m_version->count() > 0 && self->m_version->currentData().toString().isEmpty()) {
+                       self->showNotDownloaded(current);
+                     }
+                   });
+}
+
+void LibraryBrowser::showNotDownloaded(const QJsonObject& item) {
+  const QString version = m_version->currentData(kVersionRole).toString();
+  const QJsonObject cloudItem = cloudItemOf(item, version);
+  m_shown = {};
+  m_size->setTable({});
+  showParts({});
+  m_withForm = false;
+  placeVersion();
+  m_form->hide();
+  m_size->show();
+  m_rowDetails->hide();
+  setSupplierPartsCount(m_supplierButton, 0);
+  m_details->setText(cloudDetails(cloudItem));
+  fitDetails();
+  // Insert gets it first (insert, getCommunityLibrary).
+  setPrimary(true);
+  askPreview(cloudItem);
+  qInfo().noquote() << QStringLiteral("Library browser selected %1/%2: version %3 not downloaded")
+                           .arg(str(item, "library"), str(item, "id"), version);
+}
+
+QString LibraryBrowser::cloudDetails(const QJsonObject& item) const {
+  const QString license = str(item, "license");
+  const QStringList tags = texts(item.value(QStringLiteral("tags")));
+  QStringList badges{tr("Community")};
+  if (item.value(QStringLiteral("verified")).toBool()) {
+    badges << tr("Verified");
+  }
+  // The version chosen once the library's versions are read, else the
+  // catalogue's; its size when library_info gave it.
+  const QString version = chosenCloudVersion(item);
+  qint64 size = 0;
+  for (const cloudlibrary::LibraryVersion& known : m_cloudVersions.value(str(item, "library"))) {
+    if (known.version == version) {
+      size = known.sizeBytes;
+    }
+  }
+  QStringList details{tr("<h3>%1</h3>").arg(escaped(str(item, "name")))};
+  const QString picture = m_previewFiles.value(itemKey(item));
+  if (!picture.isEmpty()) {
+    details << QStringLiteral("<p><img src=\"%1\" width=\"180\"></p>")
+                   .arg(QUrl::fromLocalFile(picture).toString().toHtmlEscaped());
+  }
+  details << QStringLiteral("<p><b>%1</b></p>").arg(escaped(badges.join(QStringLiteral(" · "))));
+  details << tr("<p><b>Library:</b> %1, version %2 in the MitCad Cloud Community library<br><b>Group:</b> %3</p>")
+                 .arg(escaped(str(item, "library_name")), escaped(version), escaped(str(item, "group")));
+  const int rows = item.value(QStringLiteral("rows")).toInt();
+  if (rows > 0) {
+    details << tr("<p><b>Sizes:</b> %n row(s) to choose from</p>", nullptr, rows);
+  }
+  details << tr("<p><b>Standard:</b> %1</p><p><b>License:</b> %2 %3</p>")
+                 .arg(str(item, "standard").isEmpty() ? tr("none") : escaped(str(item, "standard")),
+                      license.isEmpty() ? tr("the library's") : escaped(license), escaped(licenseNote(license)));
+  if (!tags.isEmpty()) {
+    details << tr("<p><b>Tags:</b> %1</p>").arg(escaped(tags.join(QStringLiteral(", "))));
+  }
+  details << (size > 0 ? tr("<p><b>Insert</b> gets the library from MitCad Cloud (%1); then choose its size and "
+                            "options, and <b>Insert</b> places it.</p>")
+                             .arg(escaped(cloudlibrary::sizeText(size)))
+                       : tr("<p><b>Insert</b> gets the library from MitCad Cloud; then choose its size and options, "
+                            "and <b>Insert</b> places it.</p>"));
+  return details.join(QString());
+}
+
+void LibraryBrowser::askVersions(const QJsonObject& item) {
+  const QString library = cloudLibraryOf(item);
+  if (library.isEmpty()) {
+    return;
+  }
+  if (m_cloudVersions.contains(library)) {
+    // An installed one's list has them already (fillVersions).
+    if (str(item, "item") == QLatin1String("cloudcomponent")) {
+      showCloudVersions(item);
+    }
+    return;
+  }
+  if (m_versionsAsked.contains(library) || !communityOn()) {
+    return;
+  }
+  m_versionsAsked.insert(library);
+  const QPointer<LibraryBrowser> self = this;
+  m_cloud->command(cloudlibrary::infoCommand(m_cloud->service(), library), [self, library](const QJsonObject& answer) {
+    if (self == nullptr) {
+      return;
+    }
+    self->m_versionsAsked.remove(library);
+    const QString error = cloudlibrary::errorText(answer);
+    if (!error.isEmpty()) {
+      // Asked again the next time one of its components is selected.
+      qInfo().noquote() << QStringLiteral("Library browser: versions of %1 not read: %2").arg(library, error);
+      return;
+    }
+    self->m_cloudVersions.insert(library, cloudlibrary::readVersions(answer));
+    const int row = self->currentIndex();
+    if (row >= 0 && row < self->m_items.size() && !self->m_fetching) {
+      const QJsonObject current = self->m_items[row].toObject();
+      if (cloudLibraryOf(current) != library) {
+        return;
+      }
+      if (str(current, "item") == QLatin1String("cloudcomponent")) {
+        self->showCloudVersions(current);
+        return;
+      }
+      // A Community library got once (mitcad#4192): its newer versions
+      // join the list; the newest chosen unless another was chosen here.
+      const QString before = self->m_version->currentData().toString();
+      const QString beforeVersion = self->m_version->currentData(kVersionRole).toString();
+      self->fillVersions(current, before == str(current, "rev"));
+      if (self->m_version->currentData().toString() != before ||
+          self->m_version->currentData(kVersionRole).toString() != beforeVersion) {
+        self->showVersion();
+      }
+    }
+  });
+}
+
+void LibraryBrowser::showCloudVersions(const QJsonObject& item) {
+  const QList<cloudlibrary::LibraryVersion> versions = m_cloudVersions.value(str(item, "library"));
+  // Never an empty drop-down: hidden while there is no version to offer.
+  if (versions.isEmpty()) {
+    m_versionRow->hide();
+    return;
+  }
+  QStringList names;
+  {
+    const QSignalBlocker quiet(m_version);
+    m_version->clear();
+    for (const cloudlibrary::LibraryVersion& version : versions) {
+      m_version->addItem(version.version, version.version);
+      m_version->setItemData(m_version->count() - 1, version.version, kVersionRole);
+      names << version.version;
+    }
+    m_version->setCurrentIndex(std::max(0, m_version->findData(str(item, "version"))));
+  }
+  placeVersion();
+  m_versionRow->show();
+  m_details->setText(cloudDetails(item));
+  fitDetails();
+  qInfo().noquote() << QStringLiteral("Library browser versions of the Community library %1: %2; chosen %3")
+                           .arg(str(item, "library"), names.join(QStringLiteral(", ")), m_version->currentText());
 }
 
 void LibraryBrowser::showVersion() {
@@ -1378,12 +1435,27 @@ void LibraryBrowser::showVersion() {
   if (row < 0 || row >= m_items.size()) {
     return;
   }
-  if (m_version->count() == 0) {
-    setPrimary(false, false);
+  const QJsonObject item = m_items[row].toObject();
+  // A Community component: the version chosen in its details (its size).
+  if (str(item, "item") == QLatin1String("cloudcomponent")) {
+    if (!m_fetching) {
+      m_details->setText(cloudDetails(item));
+    }
     return;
   }
-  const QJsonObject item = m_items[row].toObject();
+  if (m_version->count() == 0) {
+    setPrimary(false);
+    return;
+  }
   const QString rev = m_version->currentData().toString();
+  // A version of a Community library got once that is not downloaded
+  // (mitcad#4192): the catalogue's details until Insert gets it.
+  if (rev.isEmpty() && !m_version->currentData(kVersionRole).toString().isEmpty()) {
+    if (!m_fetching) {
+      showNotDownloaded(item);
+    }
+    return;
+  }
   m_shown = command("library_show", {{QStringLiteral("url"), str(item, "url")},
                                      {QStringLiteral("id"), str(item, "library")},
                                      {QStringLiteral("rev"), rev}});
@@ -1402,7 +1474,7 @@ void LibraryBrowser::showVersion() {
     m_form->hide();
     m_size->show();
     fitDetails();
-    setPrimary(false, false);
+    setPrimary(false);
     return;
   }
   const QJsonObject manifest = m_shown.value(QStringLiteral("manifest")).toObject();
@@ -1481,7 +1553,7 @@ void LibraryBrowser::showVersion() {
   m_size->setVisible(!m_withForm);
   m_form->setVisible(m_withForm);
   fitDetails();
-  setPrimary(false, true);
+  setPrimary(true);
   showRowDetails();
   orderFields();
   qInfo().noquote() << QStringLiteral("Library browser selected %1/%2: version %3, size %4, licence %5")
@@ -1701,47 +1773,89 @@ void LibraryBrowser::partsEnabled() {
                             : tr("A copy takes the whole design; choose Linked to insert one part"));
 }
 
-void LibraryBrowser::getLibrary() {
-  const int row = currentIndex();
-  if (row < 0 || row >= m_items.size()) {
+void LibraryBrowser::getCommunityLibrary(const QJsonObject& item) {
+  if (m_fetching || !communityOn()) {
     return;
   }
-  const QJsonObject item = m_items[row].toObject();
-  // A component of a library to get (mitcad#1283): its library is fetched,
-  // and the component stays selected for Insert.
-  const bool component = str(item, "item") == QLatin1String("indexcomponent");
-  const QString url = str(item, "url");
-  const QString name = component ? str(item, "library_name") : str(item, "name");
-  const QString license = item.value(QStringLiteral("license")).toString();
-  // The address comes from an index: shown before anything is fetched.
+  const QString library = str(item, "library");
+  const QString name = str(item, "library_name").isEmpty() ? library : str(item, "library_name");
+  // The version chosen in the details, else the catalogue's (its current).
+  const QString version = chosenCloudVersion(item);
+  qint64 size = 0;
+  for (const cloudlibrary::LibraryVersion& known : m_cloudVersions.value(library)) {
+    if (known.version == version) {
+      size = known.sizeBytes;
+    }
+  }
+  // Fetched only when asked (mitcad#2776): its files need an account and
+  // count against MitCad Cloud's daily downloads.
+  if (!m_cloud->hasAccount()) {
+    qInfo().noquote() << QStringLiteral("Library browser: getting %1 needs a sign-in").arg(library);
+    if (sheetQuestion(this, tr("Get Library"),
+                      tr("Getting a library of the Community library needs a MitCad Cloud account.\n\n"
+                         "Sign in now?")) == QMessageBox::Yes) {
+      m_cloud->signIn();
+    }
+    return;
+  }
+  const QString what = size > 0 ? tr("%1 %2 (%3)").arg(name, version, cloudlibrary::sizeText(size))
+                                : tr("%1 %2").arg(name, version);
   if (sheetQuestion(this, tr("Get Library"),
-                    tr("Fetch the library %1 from\n%2\n\nLicence: %3\n\nIts designs are data from that repository; "
-                       "nothing in it is run.")
-                        .arg(name, url, license.isEmpty() ? tr("none") : license)) != QMessageBox::Yes) {
+                    tr("Get the library %1 from the MitCad Cloud Community library?\n\nThen choose the "
+                       "component's size and options; Insert places it.")
+                        .arg(what)) != QMessageBox::Yes) {
+    qInfo().noquote() << QStringLiteral("Library browser: getting %1 %2 not asked").arg(library, version);
     return;
   }
-  LibrarySettings settings = LibrarySettings::load();
-  if (settings.add(url)) {
-    settings.save();
-    sourceAdded(url);
-  }
-  const QList<QJsonObject> answers = fetchLibraries(this, {url});
-  const bool failed = !answers.isEmpty() && !errorOf(answers.first()).isEmpty();
-  if (failed) {
-    sheetWarning(this, tr("Get Library"), errorOf(answers.first()));
-  }
-  // The same search, filters and view; the item kept when it is still
-  // listed (a library's tile in Community), else the fetched component.
-  refresh();
-  if (component && !failed && !selectFetched(item)) {
-    qInfo().noquote() << QStringLiteral("Library browser fetched %1, but %1/%2 is not listed")
-                             .arg(str(item, "library"), str(item, "id"));
-  }
+  m_fetching = true;
+  setPrimary(false);
+  m_versionRow->hide();
+  m_details->setText(tr("<h3>%1</h3><p>Getting %2 from MitCad Cloud…</p>")
+                         .arg(escaped(str(item, "name")), escaped(what)));
+  qInfo().noquote() << QStringLiteral("Library browser: getting %1 %2 from the Community library").arg(library, version);
+  const QPointer<LibraryBrowser> self = this;
+  m_cloud->command(
+      cloudlibrary::fetchCommand(m_cloud->service(), library, version, librariesDirectory()),
+      [self, item, library, name](const QJsonObject& answer) {
+        if (self == nullptr) {
+          return;
+        }
+        self->m_fetching = false;
+        const QString error = cloudlibrary::errorText(answer);
+        if (!error.isEmpty()) {
+          qInfo().noquote() << QStringLiteral("Library browser: getting %1 failed: %2").arg(library, error);
+          self->select();
+          sheetWarning(self, tr("Get Library"), tr("Could not get %1: %2").arg(name, error));
+          return;
+        }
+        qInfo().noquote() << QStringLiteral("Library browser got %1 %2 from the Community library%3")
+                                 .arg(library, str(answer, "version"),
+                                      answer.value(QStringLiteral("cached")).toBool() ? QStringLiteral(" (cached)")
+                                                                                     : QString());
+        // Listed now as an installed library: the same search and filters,
+        // the component selected as an installed one, at the version got.
+        self->refresh();
+        const QString fetchedId = str(answer, "library").isEmpty() ? library : str(answer, "library");
+        const QJsonObject wanted{{QStringLiteral("library"), fetchedId},
+                                 {QStringLiteral("id"), str(item, "id")},
+                                 {QStringLiteral("url"), str(answer, "url")}};
+        if (!self->selectFetched(wanted)) {
+          qInfo().noquote() << QStringLiteral("Library browser fetched %1, but %1/%2 is not listed")
+                                   .arg(fetchedId, str(item, "id"));
+          return;
+        }
+        const int at = self->m_version->findData(str(answer, "rev"));
+        if (at >= 0 && at != self->m_version->currentIndex()) {
+          self->m_version->setCurrentIndex(at);
+        }
+      });
 }
 
 bool LibraryBrowser::selectFetched(const QJsonObject& wanted) {
   // The fetched library's component of the same id: by its key (the same
-  // URL), else by its library's id (a source that redirects).
+  // URL), else by its library's id (a source that redirects), else by its
+  // library's address (a Community library whose manifest names another
+  // id, mitcad#4070).
   QJsonObject as = wanted;
   as.insert(QStringLiteral("item"), QStringLiteral("component"));
   QString key = itemKey(as);
@@ -1756,6 +1870,16 @@ bool LibraryBrowser::selectFetched(const QJsonObject& wanted) {
       }
     }
   }
+  if (key.isEmpty() && !str(wanted, "url").isEmpty()) {
+    for (const QJsonValue& value : m_items) {
+      const QJsonObject item = value.toObject();
+      if (str(item, "item") == QLatin1String("component") &&
+          repositoryKey(str(item, "url")) == repositoryKey(str(wanted, "url")) && str(item, "id") == str(wanted, "id")) {
+        key = itemKey(item);
+        break;
+      }
+    }
+  }
   if (key.isEmpty()) {
     return false;
   }
@@ -1764,8 +1888,7 @@ bool LibraryBrowser::selectFetched(const QJsonObject& wanted) {
       m_grid->setCurrent(key, true);
     }
   } else if (m_grid->reveal(key)) {
-    // In another group (its category, no longer Libraries to get): All
-    // components shows it; reveal signals nothing.
+    // In another group: All components shows it; reveal signals nothing.
     select();
   } else {
     return false;
@@ -1780,11 +1903,117 @@ void LibraryBrowser::updateLibraries() {
   // from; parts already in a design keep theirs.
   const QStringList urls = LibrarySettings::load().enabledUrls();
   qInfo().noquote() << QStringLiteral("Library browser update: %1 enabled source(s)").arg(urls.size());
-  if (urls.isEmpty()) {
+  // The listed Community components' pictures asked again (mitcad#4684):
+  // only a changed one is downloaded, and shown at once.
+  askPreviews(true);
+  // The Community libraries got (mitcad#4192) are no sources: MitCad Cloud
+  // is asked for their versions instead (checkCommunityLibraries).
+  bool community = false;
+  if (communityOn()) {
+    for (const QJsonValue& value : command("library_list").value(QStringLiteral("libraries")).toArray()) {
+      community = community || !cloudlibrary::libraryOfAddress(m_cloud->service(), str(value.toObject(), "url")).isEmpty();
+    }
+  }
+  if (urls.isEmpty() && !community) {
+    if (communityOn()) {
+      checkCommunityLibraries();
+    }
     sheetInformation(this, tr("Update"), tr("No library source is enabled. Add or enable sources in Library Sources…"));
     return;
   }
-  fetchAndReport(this, urls, [this] { refresh(); });
+  if (!urls.isEmpty()) {
+    fetchAndReport(this, urls, [this] { refresh(); });
+  }
+  if (communityOn()) {
+    checkCommunityLibraries();
+  }
+}
+
+void LibraryBrowser::checkCommunityLibraries() {
+  if (!communityOn()) {
+    return;
+  }
+  // The catalogue read again: its answer lists the Community components
+  // anew (askCommunity), and each library's versions are asked again.
+  m_community.clear();
+  m_communityText.clear();
+  m_communityAsked.clear();
+  m_catalogued.clear();
+  m_catalogueAsked.clear();
+  m_cloudVersions.clear();
+  askCommunity();
+  struct Got {
+    QString id;
+    QString name;
+    QJsonArray kept;
+  };
+  QList<Got> got;
+  const QString service = m_cloud->service();
+  for (const QJsonValue& value : command("library_list").value(QStringLiteral("libraries")).toArray()) {
+    const QJsonObject library = value.toObject();
+    const QString id = cloudlibrary::libraryOfAddress(service, str(library, "url"));
+    if (id.isEmpty() || library.value(QStringLiteral("removed")).toBool()) {
+      continue;
+    }
+    got.append({id, str(library, "name").isEmpty() ? id : str(library, "name"),
+                library.value(QStringLiteral("versions")).toArray()});
+  }
+  qInfo().noquote() << QStringLiteral("Library browser update: Community libraries to check: %1").arg(got.size());
+  if (got.isEmpty()) {
+    return;
+  }
+  // Nothing is downloaded: the report names the newer versions, Insert
+  // gets one when it is chosen.
+  const auto pending = std::make_shared<qsizetype>(got.size());
+  const auto newer = std::make_shared<QStringList>();
+  const auto failed = std::make_shared<QStringList>();
+  const QPointer<LibraryBrowser> self = this;
+  for (const Got& library : got) {
+    m_versionsAsked.insert(library.id);
+    m_cloud->command(cloudlibrary::infoCommand(service, library.id), [self, library, pending, newer,
+                                                                       failed](const QJsonObject& answer) {
+      if (self == nullptr) {
+        return;
+      }
+      self->m_versionsAsked.remove(library.id);
+      const QString error = cloudlibrary::errorText(answer);
+      if (!error.isEmpty()) {
+        *failed << tr("%1: %2").arg(library.name, error);
+        qInfo().noquote() << QStringLiteral("Library browser update: %1 not checked: %2").arg(library.id, error);
+      } else {
+        const QList<cloudlibrary::LibraryVersion> versions = cloudlibrary::readVersions(answer);
+        self->m_cloudVersions.insert(library.id, versions);
+        const QString version = cloudlibrary::newerVersion(library.kept, versions);
+        if (!version.isEmpty()) {
+          *newer << tr("%1 %2").arg(library.name, version);
+          qInfo().noquote() << QStringLiteral("Library browser update: %1 has a newer version %2 in the Community library")
+                                   .arg(library.id, version);
+        }
+      }
+      if (--*pending > 0) {
+        return;
+      }
+      // Every library answered: the lists with the versions read, and the
+      // report.
+      if (!self->m_fetching) {
+        self->refresh();
+      }
+      QStringList report;
+      if (!newer->isEmpty()) {
+        report << tr("Newer versions in the Community library:\n%1\n\nChoose one in Version; Insert gets it. "
+                     "Components already in a design keep their versions.")
+                      .arg(newer->join(QLatin1Char('\n')));
+      } else if (failed->isEmpty()) {
+        report << tr("The Community libraries on this computer have no newer versions.");
+      }
+      if (!failed->isEmpty()) {
+        report << tr("Could not check:\n%1").arg(failed->join(QLatin1Char('\n')));
+      }
+      qInfo().noquote() << QStringLiteral("Library browser update: Community libraries with a newer version: %1")
+                               .arg(newer->isEmpty() ? QStringLiteral("none") : newer->join(QStringLiteral(", ")));
+      sheetInformation(self, tr("Update"), report.join(QStringLiteral("\n\n")));
+    });
+  }
 }
 
 void LibraryBrowser::refresh() {
@@ -1826,22 +2055,25 @@ bool LibraryBrowser::anySourceFetched() {
 
 void LibraryBrowser::insert() {
   const int row = currentIndex();
-  if (row < 0 || row >= m_items.size() || m_primaryGets || !m_primary->isEnabled()) {
+  if (row < 0 || row >= m_items.size() || m_fetching || !m_primary->isEnabled()) {
     return;
   }
   const QJsonObject item = m_items[row].toObject();
   if (str(item, "item") == QLatin1String("cloudcomponent")) {
-    // The window fetches the Community library and inserts (mitcad#2776).
-    m_communityChoice = CommunityLibraryChoice{str(item, "library"), str(item, "library_name"),
-                                               str(item, "version"),  str(item, "id"),
-                                               str(item, "name"),     str(item, "license"),
-                                               m_link->isChecked()};
-    qInfo().noquote() << QStringLiteral("Library browser: insert %1/%2 from the Community library %3")
-                             .arg(m_communityChoice->library, m_communityChoice->component, m_communityChoice->version);
-    accept();
+    // Got first, then configured (mitcad#4070): never placed with its
+    // defaults.
+    getCommunityLibrary(item);
     return;
   }
   if (str(item, "item") != QLatin1String("component")) {
+    return;
+  }
+  // A version of a Community library got once that is not downloaded
+  // (mitcad#4192): got first as a Community component is, then selected
+  // as installed; a second Insert places it.
+  const QString notDownloaded = m_version->currentData(kVersionRole).toString();
+  if (m_version->currentData().toString().isEmpty() && !notDownloaded.isEmpty()) {
+    getCommunityLibrary(cloudItemOf(item, notDownloaded));
     return;
   }
   LibraryChoice choice;
@@ -2134,7 +2366,16 @@ void LibraryPartsDialog::load(int index) {
   } else {
     const QJsonArray versions = part.shown.value(QStringLiteral("versions")).toArray();
     const bool newest = !versions.isEmpty() && str(versions.first().toObject(), "rev") == part.rev;
-    status = newest ? tr("newest version") : tr("a newer version is fetched");
+    // A newer approved version of its Community library that is not
+    // downloaded (mitcad#4192, Check for Newer Versions).
+    const QString cloudLibrary = cloudLibraryOf(part);
+    const QString newer =
+        cloudLibrary.isEmpty() ? QString() : cloudlibrary::newerVersion(versions, m_cloudVersions.value(cloudLibrary));
+    if (!newer.isEmpty()) {
+      status = tr("a newer version in the Community library: %1 (not downloaded)").arg(newer);
+    } else {
+      status = newest ? tr("newest version") : tr("a newer version is fetched");
+    }
   }
   const QStringList cells{str(part.part, "name"), str(library, "library"), version, part.config,
                           str(library, "license"), status};
@@ -2167,16 +2408,28 @@ void LibraryPartsDialog::selectPart() {
   const bool linked = part.part.value(QStringLiteral("linked")).toBool();
   m_version->clear();
   bool found = false;
-  for (const QJsonValue& value : part.shown.value(QStringLiteral("versions")).toArray()) {
-    const QJsonObject version = value.toObject();
-    m_version->addItem(versionText(version), str(version, "rev"));
-    found = found || str(version, "rev") == part.rev;
+  const QString cloudLibrary = cloudLibraryOf(part);
+  if (!cloudLibrary.isEmpty() && m_cloudVersions.contains(cloudLibrary) && errorOf(part.shown).isEmpty()) {
+    // Its Community library's versions (mitcad#4192): the kept ones and
+    // those not downloaded, newest first.
+    for (const cloudlibrary::OfferedVersion& version : cloudlibrary::offeredVersions(
+             part.shown.value(QStringLiteral("versions")).toArray(), m_cloudVersions.value(cloudLibrary))) {
+      m_version->addItem(version.text, version.rev);
+      m_version->setItemData(m_version->count() - 1, version.version, kVersionRole);
+      found = found || version.rev == part.rev;
+    }
+  } else {
+    for (const QJsonValue& value : part.shown.value(QStringLiteral("versions")).toArray()) {
+      const QJsonObject version = value.toObject();
+      m_version->addItem(versionText(version), str(version, "rev"));
+      found = found || str(version, "rev") == part.rev;
+    }
   }
   if (!found) {
     m_version->addItem(tr("%1 (recorded)").arg(shortRev(part.rev)), part.rev);
   }
   m_version->setCurrentIndex(m_version->findData(part.rev));
-  m_version->setEnabled(linked && errorOf(part.shown).isEmpty());
+  m_version->setEnabled(linked && errorOf(part.shown).isEmpty() && !m_fetching);
   m_loading = false;
   versionChosen();
 }
@@ -2188,6 +2441,15 @@ void LibraryPartsDialog::versionChosen() {
   }
   Part& part = m_parts[index];
   const QString rev = m_version->currentData().toString();
+  // A version of its Community library not downloaded (mitcad#4192): got
+  // only now that it is chosen.
+  if (rev.isEmpty()) {
+    const QString version = m_version->currentData(kVersionRole).toString();
+    if (!version.isEmpty()) {
+      getVersion(index, version);
+    }
+    return;
+  }
   const QJsonObject library = part.part.value(QStringLiteral("library")).toObject();
   const QJsonObject shown = command("library_show", {{QStringLiteral("url"), str(library, "url")},
                                                      {QStringLiteral("id"), str(library, "library")},
@@ -2305,22 +2567,161 @@ void LibraryPartsDialog::showChanges() {
 
 void LibraryPartsDialog::checkNewer() {
   QStringList urls;
+  // The Community libraries (mitcad#4192) are no git sources: MitCad Cloud
+  // is asked for their versions, nothing is downloaded.
+  QStringList community;
   for (const Part& part : m_parts) {
     const QString url = str(part.part.value(QStringLiteral("library")).toObject(), "url");
-    if (errorOf(part.shown).isEmpty() && !urls.contains(url)) {
+    if (!errorOf(part.shown).isEmpty()) {
+      continue;
+    }
+    const QString cloudLibrary = cloudLibraryOf(part);
+    if (!cloudLibrary.isEmpty()) {
+      if (!community.contains(cloudLibrary)) {
+        community << cloudLibrary;
+      }
+    } else if (!urls.contains(url)) {
       urls << url;
     }
   }
-  if (urls.isEmpty()) {
+  if (!urls.isEmpty()) {
+    fetchLibraries(this, urls);
+    const int current = m_table->currentRow();
+    for (int i = 0; i < m_parts.size(); ++i) {
+      load(i);
+    }
+    m_table->setCurrentCell(std::max(0, current), 0);
+    selectPart();
+  }
+  const QPointer<LibraryPartsDialog> self = this;
+  for (const QString& library : std::as_const(community)) {
+    qInfo().noquote() << QStringLiteral("Components in This Design: asking for the versions of %1").arg(library);
+    m_cloud->command(cloudlibrary::infoCommand(m_cloud->service(), library), [self, library](const QJsonObject& answer) {
+      if (self == nullptr) {
+        return;
+      }
+      const QString error = cloudlibrary::errorText(answer);
+      if (!error.isEmpty()) {
+        qInfo().noquote() << QStringLiteral("Components in This Design: versions of %1 not read: %2").arg(library, error);
+        sheetWarning(self, tr("Check for Newer Versions"),
+                     tr("Could not read the newer versions of a Community library in MitCad Cloud: %1").arg(error));
+        return;
+      }
+      const QList<cloudlibrary::LibraryVersion> versions = cloudlibrary::readVersions(answer);
+      self->m_cloudVersions.insert(library, versions);
+      // Named per part: each keeps its version until Update.
+      for (const Part& part : std::as_const(self->m_parts)) {
+        if (self->cloudLibraryOf(part) != library) {
+          continue;
+        }
+        const QString newer =
+            cloudlibrary::newerVersion(part.shown.value(QStringLiteral("versions")).toArray(), versions);
+        qInfo().noquote() << (newer.isEmpty()
+                                  ? QStringLiteral("Components in This Design: %1 of %2: no newer version in the "
+                                                   "Community library")
+                                        .arg(str(part.part, "name"), library)
+                                  : QStringLiteral("Components in This Design: %1 of %2: newer version %3 in the "
+                                                   "Community library, not downloaded")
+                                        .arg(str(part.part, "name"), library, newer));
+      }
+      if (self->m_fetching) {
+        return;
+      }
+      const int current = self->m_table->currentRow();
+      for (int i = 0; i < self->m_parts.size(); ++i) {
+        self->load(i);
+      }
+      self->m_table->setCurrentCell(std::max(0, current), 0);
+      self->selectPart();
+    });
+  }
+}
+
+QString LibraryPartsDialog::cloudLibraryOf(const Part& part) const {
+  if (m_cloud == nullptr || !m_cloud->enabled()) {
+    return {};
+  }
+  return cloudlibrary::libraryOfAddress(m_cloud->service(),
+                                        str(part.part.value(QStringLiteral("library")).toObject(), "url"));
+}
+
+void LibraryPartsDialog::getVersion(int index, const QString& version) {
+  // Back to the part's version when nothing is got.
+  const auto back = [this, index] {
+    m_loading = true;
+    m_version->setCurrentIndex(std::max(0, m_version->findData(m_parts[index].rev)));
+    m_loading = false;
+  };
+  const QString library = cloudLibraryOf(m_parts[index]);
+  if (m_fetching || library.isEmpty()) {
+    back();
     return;
   }
-  fetchLibraries(this, urls);
-  const int current = m_table->currentRow();
-  for (int i = 0; i < m_parts.size(); ++i) {
-    load(i);
+  qint64 size = 0;
+  for (const cloudlibrary::LibraryVersion& known : m_cloudVersions.value(library)) {
+    if (known.version == version) {
+      size = known.sizeBytes;
+    }
   }
-  m_table->setCurrentCell(std::max(0, current), 0);
-  selectPart();
+  // Its files need an account, as Insert from Library's Get Library.
+  if (!m_cloud->hasAccount()) {
+    qInfo().noquote() << QStringLiteral("Components in This Design: getting %1 needs a sign-in").arg(library);
+    if (sheetQuestion(this, tr("Get Library"),
+                      tr("Getting a library of the Community library needs a MitCad Cloud account.\n\n"
+                         "Sign in now?")) == QMessageBox::Yes) {
+      m_cloud->signIn();
+    }
+    back();
+    return;
+  }
+  // The library by its name (its manifest's), else its id.
+  QString name = str(m_parts[index].shown.value(QStringLiteral("manifest")).toObject(), "name");
+  if (name.isEmpty()) {
+    name = library;
+  }
+  const QString what = size > 0 ? tr("%1 %2 (%3)").arg(name, version, cloudlibrary::sizeText(size))
+                                : tr("%1 %2").arg(name, version);
+  if (sheetQuestion(this, tr("Get Library"),
+                    tr("Get the library %1 from the MitCad Cloud Community library?\n\nThe component changes to "
+                       "it only with Update.")
+                        .arg(what)) != QMessageBox::Yes) {
+    qInfo().noquote() << QStringLiteral("Components in This Design: getting %1 %2 not asked").arg(library, version);
+    back();
+    return;
+  }
+  m_fetching = true;
+  m_version->setEnabled(false);
+  m_changes->setPlainText(tr("Getting %1 from MitCad Cloud…").arg(what));
+  qInfo().noquote() << QStringLiteral("Components in This Design: getting %1 %2 from the Community library")
+                           .arg(library, version);
+  const QPointer<LibraryPartsDialog> self = this;
+  m_cloud->command(
+      cloudlibrary::fetchCommand(m_cloud->service(), library, version, librariesDirectory()),
+      [self, index, library, version, what](const QJsonObject& answer) {
+        if (self == nullptr) {
+          return;
+        }
+        self->m_fetching = false;
+        self->m_changes->clear();
+        const QString error = cloudlibrary::errorText(answer);
+        if (error.isEmpty() && !str(answer, "rev").isEmpty() && index < self->m_parts.size()) {
+          qInfo().noquote() << QStringLiteral("Components in This Design: got %1 %2 from the Community library")
+                                   .arg(library, str(answer, "version"));
+          // The part changes to it with Update (changes()).
+          self->m_parts[index].rev = str(answer, "rev");
+        } else {
+          qInfo().noquote() << QStringLiteral("Components in This Design: getting %1 %2 failed: %3")
+                                   .arg(library, version, error);
+        }
+        for (int i = 0; i < self->m_parts.size(); ++i) {
+          self->load(i);
+        }
+        self->m_table->setCurrentCell(std::max(0, std::min(index, static_cast<int>(self->m_parts.size()) - 1)), 0);
+        self->selectPart();
+        if (!error.isEmpty()) {
+          sheetWarning(self, tr("Get Library"), tr("Could not get %1: %2").arg(what, error));
+        }
+      });
 }
 
 void LibraryPartsDialog::getMissing() {
@@ -2532,8 +2933,7 @@ PublishLibraryDialog::PublishLibraryDialog(std::function<QString()> design, std:
   m_gitToggle = new QToolButton;
   m_gitToggle->setObjectName(QStringLiteral("publishGitToggle"));
   m_gitToggle->setText(tr("Git library (a&dvanced)"));
-  m_gitToggle->setToolTip(tr("A library folder of your own choosing, pushed to a git host, with an entry for a "
-                             "community index"));
+  m_gitToggle->setToolTip(tr("A library folder of your own choosing, pushed to a git host"));
   m_gitToggle->setCheckable(true);
   m_gitToggle->setChecked(false);
   m_gitToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
@@ -2545,9 +2945,8 @@ PublishLibraryDialog::PublishLibraryDialog(std::function<QString()> design, std:
   auto* gitLayout = new QVBoxLayout(m_git);
   gitLayout->setContentsMargins(0, 0, 0, 0);
   auto* gitIntro = new QLabel(tr("Adds the design to a library folder you choose: a MitCad project with version "
-                                 "history. Push it to a git host; others add its address in Library Sources, and a "
-                                 "community index lists it when its maintainers take the entry. A new library there "
-                                 "takes the name and license given for New library."));
+                                 "history. Push it to a git host; others add its address in Library Sources. A new "
+                                 "library there takes the name and license given for New library."));
   gitIntro->setWordWrap(true);
   gitLayout->addWidget(gitIntro);
   auto* gitForm = new QFormLayout;
@@ -2578,9 +2977,7 @@ PublishLibraryDialog::PublishLibraryDialog(std::function<QString()> design, std:
   add->setObjectName(QStringLiteral("publishGitAdd"));
   auto* push = new QPushButton(tr("P&ush"));
   push->setObjectName(QStringLiteral("publishPush"));
-  auto* entry = new QPushButton(tr("Inde&x Entry"));
-  entry->setObjectName(QStringLiteral("publishIndexEntry"));
-  for (QPushButton* button : {add, push, entry}) {
+  for (QPushButton* button : {add, push}) {
     mac::auxiliaryButton(button);
     gitButtons->addWidget(button);
   }
@@ -2636,7 +3033,6 @@ PublishLibraryDialog::PublishLibraryDialog(std::function<QString()> design, std:
   connect(m_folder, &QLineEdit::textChanged, this, &PublishLibraryDialog::folderChanged);
   connect(add, &QPushButton::clicked, this, &PublishLibraryDialog::add);
   connect(push, &QPushButton::clicked, this, &PublishLibraryDialog::push);
-  connect(entry, &QPushButton::clicked, this, &PublishLibraryDialog::indexEntry);
   mac::styleDialog(this);
   fillLibraries();
   folderChanged();
@@ -3264,23 +3660,6 @@ void PublishLibraryDialog::push() {
   if (presenter == nullptr) { return; }
   const QString error = errorOf(answer);
   say(error.isEmpty() ? tr("Pushed the library.") : tr("The push failed: %1").arg(error));
-}
-
-void PublishLibraryDialog::indexEntry() {
-  const QString dir = m_folder->text().trimmed();
-  const QString url = m_remote->text().trimmed();
-  if (dir.isEmpty() || url.isEmpty()) {
-    say(tr("Give the folder and the remote URL where others fetch the library."));
-    return;
-  }
-  const QJsonObject entry = command("index_entry", {{QStringLiteral("dir"), dir}, {QStringLiteral("url"), url}});
-  if (!errorOf(entry).isEmpty()) {
-    say(tr("No index entry: %1").arg(errorOf(entry)));
-    return;
-  }
-  QApplication::clipboard()->setText(str(entry, "text"));
-  say(tr("The index entry %1 (copied; propose it to the index's maintainers):\n%2")
-          .arg(str(entry, "path"), str(entry, "text")));
 }
 
 } // namespace mitcad

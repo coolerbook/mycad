@@ -4,11 +4,14 @@
 #include <algorithm>
 #include <utility>
 
+#include <QAction>
 #include <QApplication>
 #include <QBuffer>
 #include <QButtonGroup>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDir>
 #include <QDialogButtonBox>
 #include <QFileDialog>
@@ -22,7 +25,9 @@
 #include <QJsonValue>
 #include <QLabel>
 #include <QLineEdit>
+#include <QKeySequence>
 #include <QMainWindow>
+#include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -30,6 +35,8 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
+#include <QShowEvent>
 #include <QStyle>
 #include <QStyleOption>
 #include <QStyleOptionGroupBox>
@@ -39,8 +46,10 @@
 #include <QVBoxLayout>
 #include <QtLogging>
 
+#include "framework/FitToScreen.hpp"
 #include "framework/GlassCard.hpp"
 #include "framework/Icons.hpp"
+#include "framework/NoticeLevel.hpp"
 #include "framework/TestSync.hpp"
 #include "framework/Theme.hpp"
 #include "framework/UiSizes.hpp"
@@ -259,6 +268,64 @@ QLabel* sectionHeading(const QString& text, QWidget* parent) {
   return label;
 }
 
+// The clipboard holds a picture (mitcad#4354): an image (a system tool's
+// screenshot, as Qt offers it on every platform) or the bytes of an image
+// type (image/png and the like). Nothing is decoded.
+bool clipboardHasImage() {
+  const QClipboard* clipboard = QGuiApplication::clipboard();
+  const QMimeData* data = clipboard != nullptr ? clipboard->mimeData() : nullptr;
+  if (data == nullptr) {
+    return false;
+  }
+  if (data->hasImage()) {
+    return true;
+  }
+  const QStringList formats = data->formats();
+  return std::any_of(formats.cbegin(), formats.cend(),
+                     [](const QString& format) { return format.startsWith(QLatin1String("image/")); });
+}
+
+// The clipboard's picture, decoded; null when it holds none that reads.
+QImage clipboardImage() {
+  const QClipboard* clipboard = QGuiApplication::clipboard();
+  const QMimeData* data = clipboard != nullptr ? clipboard->mimeData() : nullptr;
+  if (data == nullptr) {
+    return QImage();
+  }
+  if (data->hasImage()) {
+    const QImage image = qvariant_cast<QImage>(data->imageData());
+    if (!image.isNull()) {
+      return image;
+    }
+  }
+  const QStringList formats = data->formats();
+  for (const QString& format : formats) {
+    if (format.startsWith(QLatin1String("image/"))) {
+      const QImage image = QImage::fromData(data->data(format));
+      if (!image.isNull()) {
+        return image;
+      }
+    }
+  }
+  return QImage();
+}
+
+// The screenshot's size as the PNG it is sent as (mitcad#4354), or 0 when
+// it surely fits `limit`: its pixels as they are and a margin are less, so
+// that only a picture that may not fit is encoded to measure it.
+qint64 screenshotBytesOver(const QImage& image, qint64 limit) {
+  const qint64 most = qint64(image.width()) * qint64(image.height()) * 4 + 1024 * 1024;
+  if (most <= limit) {
+    return 0;
+  }
+  QByteArray png;
+  QBuffer buffer(&png);
+  if (!buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "PNG")) {
+    return 0;
+  }
+  return png.size();
+}
+
 // A field's label above it.
 QLabel* fieldLabel(const QString& text, QWidget* parent) {
   auto* label = new QLabel(text, parent);
@@ -287,17 +354,6 @@ void clearLayout(QLayout* layout) {
     }
     delete item;
   }
-}
-
-// The dialog as high as its content at its width.
-void fitHeight(QWidget* dialog) {
-  if (dialog->layout() == nullptr) {
-    return;
-  }
-  dialog->layout()->activate();
-  const int width = dialog->width();
-  const int height = std::max(dialog->minimumSizeHint().height(), dialog->heightForWidth(width));
-  dialog->resize(width, height);
 }
 
 // A box of the control radius: a faint fill (the strip that says where the
@@ -557,9 +613,32 @@ FeedbackDialog::FeedbackDialog(const QImage& screenshot, bool designOpen,
       m_cloud(std::move(cloud)) {
   const bool region = start == FeedbackStart::Region;
   setObjectName(QStringLiteral("feedbackDialog"));
-  auto* layout = new QVBoxLayout(this);
+  // Everything above Preview… and Cancel in one scrolling body
+  // (mitcad#3968): on a screen too low for the form (a screenshot's crop
+  // view shown, similar reports found) the body scrolls and the buttons
+  // stay in sight below it (fitForm). Where the screen has room it looks
+  // as before: the body's margins and spacing are the form's, and the
+  // scroll bar is not shown.
+  auto* outer = new QVBoxLayout(this);
+  outer->setContentsMargins(0, 0, 0, 0);
+  outer->setSpacing(0);
+  auto* scroll = new FittingScrollArea(this);
+  scroll->setObjectName(QStringLiteral("feedbackBody"));
+  scroll->setWidgetResizable(true);
+  scroll->setFrameShape(QFrame::NoFrame);
+  // Never sideways: fitForm keeps the body's width beside the scroll bar.
+  scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  m_scroll = scroll;
+  m_body = new QWidget;
+  auto* layout = new QVBoxLayout(m_body);
   layout->setContentsMargins(20, 16, 20, 16);
   layout->setSpacing(16);
+  scroll->setWidget(m_body);
+  // The dialog's own background under the form, as without the scroll
+  // area (setWidget turns the filling on).
+  m_body->setAutoFillBackground(false);
+  scroll->viewport()->setAutoFillBackground(false);
+  outer->addWidget(scroll, 1);
 
   // The header: the icon, the title and one line under it.
   auto* header = new QHBoxLayout;
@@ -691,7 +770,8 @@ FeedbackDialog::FeedbackDialog(const QImage& screenshot, bool designOpen,
   });
   kindChosen(QStringLiteral("bug"));
 
-  // Attach: a flat heading and four toggles in two columns.
+  // Attach: a flat heading and four toggles in two columns (five with the
+  // imported file, mitcad#4670).
   auto* attach = new QVBoxLayout;
   attach->setSpacing(8);
   attach->addWidget(sectionHeading(tr("Attach"), this));
@@ -724,13 +804,53 @@ FeedbackDialog::FeedbackDialog(const QImage& screenshot, bool designOpen,
   connect(m_logs, &QAbstractButton::toggled, this, [](bool on) {
     qInfo().noquote() << QStringLiteral("Feedback logs %1").arg(on ? QStringLiteral("on") : QStringLiteral("off"));
   });
+  // The imported file (mitcad#4670): shown by setImportedFile while the
+  // open design came from an import, under The design.
+  m_imported = new ChoiceTile(ChoiceTile::Kind::Toggle, QStringLiteral("attach-imported"), tr("The i&mported file"),
+                              QString(), this);
+  m_imported->setObjectName(QStringLiteral("feedbackImported"));
+  m_imported->setVisible(false);
+  m_imported->setEnabled(false);
+  connect(m_imported, &QAbstractButton::toggled, this, [](bool on) {
+    qInfo().noquote() << QStringLiteral("Feedback imported file %1")
+                             .arg(on ? QStringLiteral("on") : QStringLiteral("off"));
+  });
   tiles->addWidget(m_diagnostics, 0, 0);
   tiles->addWidget(m_screenshot, 0, 1);
   tiles->addWidget(m_design, 1, 0);
   tiles->addWidget(m_logs, 1, 1);
+  tiles->addWidget(m_imported, 2, 0);
   tiles->setColumnStretch(0, 1);
   tiles->setColumnStretch(1, 1);
   attach->addLayout(tiles);
+  // A region's screenshot that came out empty (mitcad#3961): said in the
+  // warning's box under the tiles, with Try Again, instead of attaching it.
+  m_emptyRow = new QWidget(this);
+  m_emptyRow->setObjectName(QStringLiteral("feedbackScreenshotEmpty"));
+  auto* emptyLayout = new QHBoxLayout(m_emptyRow);
+  emptyLayout->setContentsMargins(0, 0, 0, 0);
+  emptyLayout->setSpacing(8);
+  const QString emptyMessage =
+      tr("The screenshot came out empty, so it is not attached. Try again, or send the report without it.");
+  auto* emptyText = new QLabel(noticeHtml(NoticeLevel::Warning, emptyMessage, palette()), m_emptyRow);
+  emptyText->setObjectName(QStringLiteral("feedbackScreenshotEmptyText"));
+  emptyText->setTextFormat(Qt::RichText);
+  emptyText->setWordWrap(true);
+  emptyText->setAccessibleName(noticeLevelText(NoticeLevel::Warning, emptyMessage));
+  setWarningStyleSheet(emptyText, QStringLiteral("color: %1; background: %2; padding: 4px; border-radius: 3px;"),
+                       ColorRole::WarningFill);
+  emptyLayout->addWidget(emptyText, 1);
+  auto* again = new QPushButton(tr("Tr&y Again"), m_emptyRow);
+  again->setObjectName(QStringLiteral("feedbackRegionAgain"));
+  again->setToolTip(tr("Drag over the region again; the form keeps what you wrote"));
+  again->setAutoDefault(false);
+  emptyLayout->addWidget(again, 0, Qt::AlignTop);
+  connect(again, &QPushButton::clicked, this, [this] {
+    qInfo().noquote() << QStringLiteral("Feedback: Try Again for the region's screenshot");
+    emit regionAgain();
+  });
+  m_emptyRow->setVisible(false);
+  attach->addWidget(m_emptyRow);
   // The screenshot's crop view under the tiles while Screenshot is on.
   m_viewRow = new QWidget(this);
   auto* viewLayout = new QHBoxLayout(m_viewRow);
@@ -747,6 +867,7 @@ FeedbackDialog::FeedbackDialog(const QImage& screenshot, bool designOpen,
   reset->setAutoDefault(false);
   viewLayout->addWidget(reset, 0, Qt::AlignTop);
   connect(reset, &QPushButton::clicked, m_view, &ScreenshotView::reset);
+  m_reset = reset;
   m_viewRow->setVisible(false);
   attach->addWidget(m_viewRow, 1);
   // MitCad Cloud: Add Files… and the files added as removable chips.
@@ -761,14 +882,42 @@ FeedbackDialog::FeedbackDialog(const QImage& screenshot, bool designOpen,
   addFiles->setToolTip(tr("Attach other files that show the problem: an exported model, a picture"));
   connect(addFiles, &QPushButton::clicked, this, &FeedbackDialog::pickFiles);
   filesLayout->addWidget(addFiles, 0, Qt::AlignTop);
+  m_addFiles = addFiles;
+  // Paste Image (mitcad#4354), on every route: a picture copied to the
+  // clipboard (the system's screenshot tool takes menus, dialogs and other
+  // windows the window's grab does not) as the screenshot. Disabled while
+  // the clipboard holds no picture; the Paste key does the same while no
+  // text field has the keyboard (a text field keeps its own Paste).
+  m_paste = new QPushButton(themeIcon(QStringLiteral("paste")), tr("Paste &Image"), m_filesRow);
+  m_paste->setObjectName(QStringLiteral("feedbackPasteImage"));
+  m_paste->setIconSize(uiIconSize(16, 16));
+  m_paste->setAutoDefault(false);
+  connect(m_paste, &QPushButton::clicked, this, [this] { pasteImage(QStringLiteral("the button")); });
+  filesLayout->addWidget(m_paste, 0, Qt::AlignTop);
+  auto* pasteKey = new QAction(tr("Paste Image"), this);
+  pasteKey->setObjectName(QStringLiteral("feedbackPasteImageKey"));
+  pasteKey->setShortcut(QKeySequence::Paste);
+  // The form is a window of its own: the key is the form's only, never the
+  // main window's Paste (a text field takes it first, as its own Paste).
+  pasteKey->setShortcutContext(Qt::WindowShortcut);
+  connect(pasteKey, &QAction::triggered, this, [this] { pasteImage(QStringLiteral("the key")); });
+  addAction(pasteKey);
+  if (QClipboard* clipboard = QGuiApplication::clipboard()) {
+    connect(clipboard, &QClipboard::dataChanged, this, &FeedbackDialog::updatePaste);
+  }
   m_filesBox = new QWidget(m_filesRow);
   m_filesBox->setObjectName(QStringLiteral("feedbackFiles"));
   auto* chips = new QGridLayout(m_filesBox);
   chips->setContentsMargins(0, 0, 0, 0);
   chips->setSpacing(4);
   filesLayout->addWidget(m_filesBox, 1);
-  m_filesRow->setVisible(false);
+  // The buttons at their own width while the chips are hidden.
+  filesLayout->addStretch(0);
+  // MitCad Cloud's Add Files… and chips shown with it (setUpCloud).
+  m_addFiles->setVisible(false);
+  m_filesBox->setVisible(false);
   attach->addWidget(m_filesRow);
+  updatePaste();
   layout->addLayout(attach, 1);
 
   // Where the report goes: one strip above the buttons.
@@ -782,7 +931,7 @@ FeedbackDialog::FeedbackDialog(const QImage& screenshot, bool designOpen,
 
   connect(m_screenshot, &QAbstractButton::toggled, this, [this](bool on) {
     m_viewRow->setVisible(on);
-    fitHeight(this);
+    fitForm();
     if (on) {
       TestSync::singleShot(100, this, [this] {
         m_view->logPlace(QStringLiteral("Feedback screenshot"));
@@ -813,7 +962,15 @@ FeedbackDialog::FeedbackDialog(const QImage& screenshot, bool designOpen,
   // Preview keeps the form open; it closes once the report is sent.
   connect(buttons, &QDialogButtonBox::accepted, this, &FeedbackDialog::preview);
   connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-  layout->addWidget(buttons);
+  // Below the scrolling body, as far from the form above as the form's
+  // spacing (the body's bottom margin) and from the dialog's edges as its
+  // margins.
+  m_buttonRow = new QWidget(this);
+  m_buttonRow->setObjectName(QStringLiteral("feedbackButtons"));
+  auto* buttonLayout = new QVBoxLayout(m_buttonRow);
+  buttonLayout->setContentsMargins(20, 0, 20, 16);
+  buttonLayout->addWidget(buttons);
+  outer->addWidget(m_buttonRow);
   if (region) {
     // A region's report (mitcad#2616): a bug, with the region's screenshot
     // shown, and the description ready for what is wrong there.
@@ -827,7 +984,53 @@ FeedbackDialog::FeedbackDialog(const QImage& screenshot, bool designOpen,
     m_summary->setFocus();
   }
   resize(600, 1);
-  fitHeight(this);
+  fitForm();
+}
+
+void FeedbackDialog::fitForm() {
+  if (m_body == nullptr || m_buttonRow == nullptr) {
+    return;
+  }
+  // The layout changes not handled yet (a row just shown or hidden) count.
+  QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
+  const int bar = m_scroll->verticalScrollBar()->sizeHint().width();
+  // Twice at most: once more when the body starts or stops scrolling, as
+  // the scroll bar takes its width from the body.
+  for (int pass = 0; pass < 2; ++pass) {
+    const int beside = m_scrolls ? bar : 0;
+    // Never narrower than the body's contents (the kinds' tiles side by
+    // side), the scroll bar beside them while it shows.
+    m_scroll->setMinimumWidth(m_body->minimumSizeHint().width() + beside);
+    m_body->layout()->activate();
+    layout()->activate();
+    const int width = this->width();
+    const int body = std::max(m_body->minimumSizeHint().height(), m_body->heightForWidth(width - beside));
+    const int wanted = body + m_buttonRow->sizeHint().height();
+    fitWindowToSize(this, QSize(width, wanted));
+    const bool scrolls = height() < wanted;
+    if (scrolls == m_scrolls) {
+      break;
+    }
+    m_scrolls = scrolls;
+    qInfo().noquote() << (scrolls ? QStringLiteral("Send Feedback: the form scrolls to fit the screen")
+                                  : QStringLiteral("Send Feedback: the whole form fits the screen"));
+  }
+}
+
+void FeedbackDialog::showEvent(QShowEvent* event) {
+  QDialog::showEvent(event);
+  if (testAttribute(Qt::WA_DontShowOnScreen)) {
+    return;
+  }
+  // The window frame is known once shown (before, room is kept for a
+  // typical one), and on some systems only a moment later.
+  fitForm();
+  keepWindowOnScreen(this);
+  TestSync::singleShot(100, this, [this] {
+    if (isVisible()) {
+      fitForm();
+    }
+  });
 }
 
 void FeedbackDialog::kindChosen(const QString& kind) {
@@ -928,7 +1131,7 @@ void FeedbackDialog::fieldChanged() {
   }
   m_refineNote->hide();
   qInfo().noquote() << QStringLiteral("Feedback: AI note gone after an edit");
-  fitHeight(this);
+  fitForm();
 }
 
 QJsonObject FeedbackDialog::refine(const QJsonObject& arguments, QString* error) {
@@ -947,7 +1150,7 @@ QJsonObject FeedbackDialog::refine(const QJsonObject& arguments, QString* error)
   m_note.fillDone();
   m_aiRefined = true;
   m_refineNote->show();
-  fitHeight(this);
+  fitForm();
   qInfo().noquote() << feedback_refine::filledLine(filled);
   return filled.result();
 }
@@ -978,7 +1181,8 @@ void FeedbackDialog::setUpCloud(const QString& account) {
       }
     });
   }
-  m_filesRow->setVisible(true);
+  m_addFiles->setVisible(true);
+  m_filesBox->setVisible(true);
   showFiles();
   // Similar reports of the summary, with Me Too (the service's public
   // issues and the user's organisation's).
@@ -1001,7 +1205,7 @@ void FeedbackDialog::setUpCloud(const QString& account) {
     }
   }
   showRoute();
-  fitHeight(this);
+  fitForm();
 }
 
 void FeedbackDialog::setUpTracker() {
@@ -1010,8 +1214,9 @@ void FeedbackDialog::setUpTracker() {
   m_kindsAccount.clear();
   showAudience();
   // The files added stay in the draft, hidden, and go with it only to
-  // MitCad Cloud (feedback()).
-  m_filesRow->setVisible(false);
+  // MitCad Cloud (feedback()); Paste Image stays (mitcad#4354).
+  m_addFiles->setVisible(false);
+  m_filesBox->setVisible(false);
   if (m_similarTimer != nullptr) {
     m_similarTimer->stop();
   }
@@ -1020,7 +1225,7 @@ void FeedbackDialog::setUpTracker() {
   }
   m_similarAsked.clear();
   showRoute();
-  fitHeight(this);
+  fitForm();
 }
 
 void FeedbackDialog::showAudience() {
@@ -1062,10 +1267,54 @@ void FeedbackDialog::showAudience() {
   }
   const bool region = m_start == FeedbackStart::Region;
   m_diagnostics->setLine(m_toCloud ? QString() : tr("Version, system, graphics"));
-  m_screenshot->setLine(m_toCloud ? QString()
-                        : region  ? tr("The region; drag on it to crop")
-                                  : tr("Drag on it to crop"));
+  m_screenshot->setLine(m_toCloud  ? QString()
+                        : m_pasted ? tr("The pasted picture; drag on it to crop")
+                        : region   ? tr("The region; drag on it to crop")
+                                   : tr("Drag on it to crop"));
   m_logs->setLine(m_toCloud ? QString() : tr("This session and the last"));
+  // The imported file (mitcad#4670): private as the design on either
+  // route; a file no longer there says why it cannot go.
+  if (!m_importedThere) {
+    m_imported->setLine(tr("Not found"));
+    m_imported->setToolTip(tr("The file the design was imported from is no longer where it was"));
+  } else if (m_toCloud) {
+    m_imported->setLine(tr("Private: only MitCad's team"));
+    m_imported->setToolTip(tr("The file the design was imported from, as it is, private"));
+  } else {
+    m_imported->setLine(tr("The file the design came from"));
+    m_imported->setToolTip(tr("The file the design was imported from, in the design's zip or beside it"));
+  }
+}
+
+void FeedbackDialog::setImportedFile(const ImportedFile& imported) {
+  m_importedFile = imported;
+  if (imported.path.isEmpty()) {
+    m_importedThere = false;
+    m_imported->setChecked(false);
+    m_imported->setEnabled(false);
+    m_imported->setVisible(false);
+    return;
+  }
+  m_importedThere = QFileInfo(imported.path).isFile();
+  m_imported->setVisible(true);
+  m_imported->setEnabled(m_importedThere);
+  // An import with errors (owner's decision): the design and the file it
+  // came from on, else both off as the design is.
+  const bool on = imported.errors && m_importedThere;
+  m_imported->setChecked(on);
+  if (imported.errors && m_design->isEnabled()) {
+    m_design->setChecked(true);
+  }
+  // The file by its kind only: its name is the user's.
+  qInfo().noquote() << QStringLiteral("Feedback imported file: .%1 file, %2%3, design %4")
+                           .arg(QFileInfo(imported.path).suffix().toLower(),
+                                !m_importedThere ? QStringLiteral("not there")
+                                : on             ? QStringLiteral("on")
+                                                 : QStringLiteral("off"),
+                                imported.errors ? QStringLiteral(", the import had errors") : QString(),
+                                m_design->isChecked() ? QStringLiteral("on") : QStringLiteral("off"));
+  showAudience();
+  fitForm();
 }
 
 void FeedbackDialog::setCloud(FeedbackCloud cloud) {
@@ -1082,7 +1331,7 @@ void FeedbackDialog::setCloud(FeedbackCloud cloud) {
     // The same route: the strip again with what MitCad Cloud offers now
     // (Sign In… again after a sign-in that did not finish).
     showRoute();
-    fitHeight(this);
+    fitForm();
   }
   const QString now = routeWords();
   if (now == before) {
@@ -1194,7 +1443,7 @@ void FeedbackDialog::showRoute() {
       // In… again.
       qInfo().noquote() << QStringLiteral("Feedback: the sign-in did not finish; the form keeps its draft");
       showRoute();
-      fitHeight(this);
+      fitForm();
     });
   }
   QPushButton* without = nullptr;
@@ -1224,6 +1473,74 @@ void FeedbackDialog::showRoute() {
   });
 }
 
+void FeedbackDialog::setScreenshot(const QImage& screenshot, bool empty) {
+  // The window's or the region's picture: a pasted one's texts go
+  // (pasteImage sets them again after this).
+  if (m_pasted) {
+    const bool region = m_start == FeedbackStart::Region;
+    m_pasted = false;
+    m_reset->setText(region ? tr("Whol&e Region") : tr("Whol&e Window"));
+    m_screenshot->setToolTip(region ? tr("A screenshot of the region you dragged over; drag over the part to keep")
+                                    : tr("A screenshot of the window; drag over the part to keep"));
+    showAudience();
+  }
+  m_view->setImage(screenshot);
+  m_screenshot->setEnabled(!screenshot.isNull());
+  m_screenshot->setChecked(!screenshot.isNull() && !empty);
+  m_emptyRow->setVisible(empty && m_start == FeedbackStart::Region);
+  fitForm();
+  if (empty) {
+    qInfo().noquote() << QStringLiteral("Feedback screenshot came out empty: not attached, Try Again offered");
+  } else {
+    qInfo().noquote() << QStringLiteral("Feedback screenshot %1x%2").arg(screenshot.width()).arg(screenshot.height());
+  }
+}
+
+void FeedbackDialog::updatePaste() {
+  if (m_paste == nullptr) {
+    return;
+  }
+  const bool image = clipboardHasImage();
+  qInfo().noquote() << (image ? QStringLiteral("Feedback: Paste Image enabled")
+                              : QStringLiteral("Feedback: Paste Image disabled: no picture on the clipboard"));
+  m_paste->setEnabled(image);
+  m_paste->setToolTip(image ? tr("Use the picture on the clipboard as the screenshot, in place of the one taken")
+                            : tr("The clipboard holds no picture: copy one first, for example with the system's "
+                                 "screenshot tool"));
+}
+
+void FeedbackDialog::pasteImage(const QString& how) {
+  const QImage image = clipboardImage();
+  if (image.isNull()) {
+    qInfo().noquote() << QStringLiteral("Feedback: no picture on the clipboard to paste (%1)").arg(how);
+    updatePaste();
+    return;
+  }
+  // The pasted picture replaces the window's or the region's; the crop is
+  // undone, and Whole Picture undoes a crop of it.
+  qInfo().noquote() << QStringLiteral("Feedback: picture pasted from the clipboard (%1x%2, %3)")
+                           .arg(image.width())
+                           .arg(image.height())
+                           .arg(how);
+  setScreenshot(image, false);
+  m_pasted = true;
+  m_reset->setText(tr("Whol&e Picture"));
+  m_screenshot->setToolTip(tr("The picture you pasted; drag over the part to keep"));
+  showAudience();
+  // The pasted picture in sight: in a form that scrolls to fit a low screen
+  // (1024x768), the crop view under the tiles is below the rows in sight,
+  // and a paste would change nothing the user sees. Its place logged again
+  // (Screenshot already on logs none of its own).
+  TestSync::singleShot(0, this, [this] {
+    if (!m_viewRow->isVisible()) {
+      return;
+    }
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
+    m_scroll->ensureWidgetVisible(m_view, 0, 0);
+    m_view->logPlace(QStringLiteral("Feedback screenshot"));
+  });
+}
+
 Feedback FeedbackDialog::feedback() const {
   Feedback feedback;
   const QAbstractButton* chosen = m_kinds->checkedButton();
@@ -1236,6 +1553,7 @@ Feedback FeedbackDialog::feedback() const {
     feedback.screenshot = m_view->image();
   }
   feedback.includeDesign = m_design->isEnabled() && m_design->isChecked();
+  feedback.includeImported = !m_imported->isHidden() && m_imported->isEnabled() && m_imported->isChecked();
   feedback.includeLogs = m_logs->isChecked();
   // The files added go only to MitCad Cloud (the issue list takes none);
   // to the issue list they stay in the draft for a later sign-in.
@@ -1384,7 +1702,7 @@ void FeedbackDialog::showSimilar(const QJsonArray& items) {
     });
   }
   m_similar->setVisible(shown > 0);
-  fitHeight(this);
+  fitForm();
   qInfo().noquote() << QStringLiteral("Feedback similar: %1%2").arg(shown).arg(
       titles.isEmpty() ? QString() : QStringLiteral(": ") + titles.join(QStringLiteral("; ")));
 }
@@ -1442,12 +1760,13 @@ void FeedbackDialog::preview() {
 
 ReportPreviewDialog::ReportPreviewDialog(const Report& report, const QImage& screenshot, const QString& destination,
                                          QWidget* parent, const QString& logFile, const DesignZip& design,
-                                         const QStringList& sessionLogs, const CloudPreview& cloud)
+                                         const QStringList& sessionLogs, const CloudPreview& cloud,
+                                         const QString& importedFile)
     : QDialog(parent), m_report(report), m_screenshot(screenshot), m_logFile(logFile), m_design(design),
-      m_sessionLogs(sessionLogs), m_cloud(cloud) {
+      m_sessionLogs(sessionLogs), m_importedFile(importedFile), m_cloud(cloud) {
   // MitCad Cloud (mitcad#1961): who sees each group of parts, preselected
   // by the policy.
-  const bool toCloud = !m_cloud.account.isEmpty() || m_cloud.withoutAccount;
+  const bool toCloud = cloudRoute();
   for (const QString& group : {QStringLiteral("text"), QStringLiteral("diagnostics"), QStringLiteral("screenshot"),
                                QStringLiteral("logs"), QStringLiteral("design"), QStringLiteral("files")}) {
     const bool open = group == QLatin1String("text") || group == QLatin1String("diagnostics");
@@ -1509,6 +1828,24 @@ ReportPreviewDialog::ReportPreviewDialog(const Report& report, const QImage& scr
     image->setPixmap(QPixmap::fromImage(screenshot.scaled(QSize(400, 250), Qt::KeepAspectRatio,
                                                           Qt::SmoothTransformation)));
     boxLayout->addWidget(image);
+    // A screenshot larger than the report takes (a big picture pasted,
+    // mitcad#4354): said here, as the design's zip is.
+    const qint64 limit = sizeLimit();
+    const qint64 bytes = screenshotBytesOver(screenshot, limit);
+    if (bytes > limit) {
+      auto* large = new QLabel(
+          toCloud ? tr("The screenshot is %1, larger than the %2 a report takes: crop it in the form or leave it out.")
+                        .arg(designZipSizeText(bytes), designZipSizeText(limit))
+                  : tr("The screenshot is %1, larger than the %2 an issue takes: crop it in the form or leave it "
+                       "out.")
+                        .arg(designZipSizeText(bytes), designZipSizeText(limit)),
+          m_screenshotBox);
+      large->setObjectName(QStringLiteral("reportScreenshotTooLarge"));
+      large->setWordWrap(true);
+      boxLayout->addWidget(large);
+      qInfo().noquote()
+          << QStringLiteral("Report screenshot over the limit: %1 bytes, the limit %2").arg(bytes).arg(limit);
+    }
     if (toCloud) {
       addVisibility(m_screenshotBox, QStringLiteral("screenshot"));
     } else {
@@ -1573,15 +1910,15 @@ ReportPreviewDialog::ReportPreviewDialog(const Report& report, const QImage& scr
       text = tr("%1, %2. It holds the open design as it is now and the designs and files it refers to. Names in it "
                 "are not masked.")
                  .arg(QFileInfo(m_design.path).fileName().toHtmlEscaped(), designZipSizeText(m_design.size));
-      if (m_design.size > m_cloud.maxBytes) {
+      if (m_design.size > sizeLimit()) {
         text += QLatin1Char(' ') + tr("It is larger than the %1 a report takes: leave it out.")
-                                       .arg(designZipSizeText(m_cloud.maxBytes));
+                                       .arg(designZipSizeText(sizeLimit()));
       }
     } else {
       text = tr("%1, %2. It holds the open design as it is now, the designs and files it refers to, this report, "
                 "the screenshot and the log of this run. Names in it are not masked.")
                  .arg(QFileInfo(m_design.path).fileName().toHtmlEscaped(), designZipSizeText(m_design.size));
-      if (m_design.size > attachmentLimit()) {
+      if (m_design.size > sizeLimit()) {
         text += QLatin1Char(' ') + tr("It is larger than the 25 MB an issue takes: e-mail it to %1 and write "
                                       "its name in the issue.")
                                        .arg(QLatin1String(kTestFileAddress));
@@ -1600,6 +1937,63 @@ ReportPreviewDialog::ReportPreviewDialog(const Report& report, const QImage& scr
                                .arg(on ? QStringLiteral("included") : QStringLiteral("left out"));
     });
     sections->addWidget(m_designBox);
+  }
+  if (!m_importedFile.isEmpty()) {
+    // The imported file (mitcad#4670): the file the design came from, as it
+    // is on this computer; private always, as the design.
+    const QFileInfo imported(m_importedFile);
+    const bool there = imported.isFile();
+    const bool inZip = !m_design.path.isEmpty() && m_design.error.isEmpty();
+    m_importedBox = new QGroupBox(toCloud ? tr("Imported file (the file the design came from)")
+                                          : tr("Imported file (the file the design came from, to attach or e-mail)"),
+                                  content);
+    m_importedBox->setObjectName(QStringLiteral("reportSection_imported"));
+    m_importedBox->setCheckable(true);
+    m_importedBox->setChecked(there);
+    m_importedBox->setEnabled(there);
+    mac::styleSection(m_importedBox);
+    auto* boxLayout = new QVBoxLayout(m_importedBox);
+    const QString name = imported.fileName().toHtmlEscaped();
+    const QString size = designZipSizeText(imported.size());
+    QString text;
+    if (!there) {
+      text = tr("%1 is no longer where the design was imported from, so it cannot go with the report.").arg(name);
+    } else if (toCloud) {
+      text = tr("%1, %2. It is sent as it is, byte for byte; names in it are not masked.").arg(name, size);
+      if (imported.size() > sizeLimit()) {
+        text += QLatin1Char(' ') + tr("It is larger than the %1 a report takes: leave it out.")
+                                       .arg(designZipSizeText(sizeLimit()));
+      }
+    } else if (inZip) {
+      text = tr("%1, %2. It goes into the design's zip as it is; names in it are not masked.").arg(name, size);
+    } else {
+      text = tr("%1, %2. Send copies it into a folder and opens it, to attach it to the issue or e-mail it; names "
+                "in it are not masked.")
+                 .arg(name, size);
+      if (imported.size() > sizeLimit()) {
+        text += QLatin1Char(' ') + tr("It is larger than the 25 MB an issue takes: e-mail it to %1 and write "
+                                      "its name in the issue.")
+                                       .arg(QLatin1String(kTestFileAddress));
+      }
+    }
+    auto* note = new QLabel(text, m_importedBox);
+    note->setObjectName(QStringLiteral("reportImportedNote"));
+    note->setWordWrap(true);
+    note->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    boxLayout->addWidget(note);
+    if (toCloud && there) {
+      // Private always, as the design (no choice): it goes in the design's
+      // part of the report.
+      auto* fixed = new QLabel(tr("Who sees it: Private (always)"), m_importedBox);
+      fixed->setObjectName(QStringLiteral("reportVisibility_imported"));
+      fixed->setToolTip(tr("The imported file is always private, as the design"));
+      boxLayout->insertWidget(0, fixed);
+    }
+    connect(m_importedBox, &QGroupBox::toggled, this, [](bool on) {
+      qInfo().noquote() << QStringLiteral("Report section imported %1")
+                               .arg(on ? QStringLiteral("included") : QStringLiteral("left out"));
+    });
+    sections->addWidget(m_importedBox);
   }
   if (!m_sessionLogs.isEmpty()) {
     // Include the logs (mitcad#1896): this session's file and the previous
@@ -1693,6 +2087,12 @@ ReportPreviewDialog::ReportPreviewDialog(const Report& report, const QImage& scr
     if (m_cloud.forcedPrivate) {
       whereText += QLatin1Char(' ') + tr("%1 keeps reports private.").arg(m_cloud.organisation.toHtmlEscaped());
     }
+  } else if (m_design.path.isEmpty() && !m_importedFile.isEmpty()) {
+    // The imported file without the design's zip (mitcad#4670).
+    whereText = tr("Send opens the issue form of %1 in your web browser with this report filled in. Nothing is "
+                   "sent until you submit the form there. Issues are public. The imported file goes only into a "
+                   "folder Send opens, which you attach or e-mail yourself.")
+                    .arg(destination.toHtmlEscaped());
   } else {
     whereText = m_design.path.isEmpty()
                     ? tr("Send opens the issue form of %1 in your web browser with this report filled "
@@ -1746,8 +2146,21 @@ QStringList ReportPreviewDialog::sessionLogs() const {
   return m_sessionLogsBox != nullptr && m_sessionLogsBox->isChecked() ? m_sessionLogs : QStringList();
 }
 
+QString ReportPreviewDialog::importedFile() const {
+  return m_importedBox != nullptr && m_importedBox->isEnabled() && m_importedBox->isChecked() ? m_importedFile
+                                                                                               : QString();
+}
+
 bool ReportPreviewDialog::groupPublic(const QString& group) const {
   return !m_cloud.forcedPrivate && group != QLatin1String("design") && m_public.value(group, false);
+}
+
+bool ReportPreviewDialog::cloudRoute() const {
+  return !m_cloud.account.isEmpty() || m_cloud.withoutAccount;
+}
+
+qint64 ReportPreviewDialog::sizeLimit() const {
+  return cloudRoute() ? m_cloud.maxBytes : attachmentLimit();
 }
 
 QStringList ReportPreviewDialog::addedFiles() const {
@@ -1829,6 +2242,11 @@ void ReportPreviewDialog::showEvent(QShowEvent* event) {
 
 void ReportPreviewDialog::logContent() const {
   qInfo().noquote() << QStringLiteral("Report preview: %1").arg(m_title->text());
+  // The limit each file is checked against (mitcad#5115): MitCad Cloud's
+  // own to MitCad Cloud, the issue's on the e-mail route.
+  qInfo().noquote() << QStringLiteral("Report size limit: %1 bytes, %2")
+                           .arg(sizeLimit())
+                           .arg(cloudRoute() ? QStringLiteral("MitCad Cloud") : QStringLiteral("the issue"));
   for (qsizetype i = 0; i < m_boxes.size(); ++i) {
     const QString id = m_report.sections[i].id;
     // The recent log by its length: its lines are in the log already.
@@ -1855,12 +2273,24 @@ void ReportPreviewDialog::logContent() const {
       qInfo().noquote() << QStringLiteral("Report section design: %1, %2 bytes%3")
                                .arg(QFileInfo(m_design.path).fileName())
                                .arg(m_design.size)
-                               .arg(m_design.size > attachmentLimit() ? QStringLiteral(", over the attachment limit")
-                                                                     : QString());
+                               .arg(m_design.size > sizeLimit() ? QStringLiteral(", over the attachment limit")
+                                                                 : QString());
     } else {
       qInfo().noquote() << QStringLiteral("Report section design: not made: %1").arg(m_design.error);
     }
     logPlace(QStringLiteral("Report section design"), m_designBox, checkBoxRect(m_designBox));
+  }
+  if (m_importedBox != nullptr) {
+    // By its size, never its name (mitcad#4670).
+    const QFileInfo imported(m_importedFile);
+    qInfo().noquote() << QStringLiteral("Report section imported: %1")
+                             .arg(!imported.isFile() ? QStringLiteral("not there")
+                                                     : QStringLiteral("%1 bytes%2")
+                                                           .arg(imported.size())
+                                                           .arg(imported.size() > sizeLimit()
+                                                                    ? QStringLiteral(", over the attachment limit")
+                                                                    : QString()));
+    logPlace(QStringLiteral("Report section imported"), m_importedBox, checkBoxRect(m_importedBox));
   }
   if (m_sessionLogsBox != nullptr) {
     QStringList names;
@@ -1895,6 +2325,9 @@ void ReportPreviewDialog::logContent() const {
     }
     if (m_designBox != nullptr && m_design.error.isEmpty()) {
       qInfo().noquote() << QStringLiteral("Report visibility design: private (always)");
+    }
+    if (m_importedBox != nullptr && m_importedBox->isEnabled()) {
+      qInfo().noquote() << QStringLiteral("Report visibility imported: private (always)");
     }
   }
 }

@@ -366,6 +366,14 @@ QJsonObject materialJson(const MaterialData& m) {
         texture.insert(QLatin1String(name), double(factor));
       }
     }
+    // The displacement's height (mitcad#4093), with its map.
+    if (!m.displacementMap.empty()) {
+      texture.insert(QStringLiteral("displacement_amount"), double(m.displacementAmount));
+    }
+    // The base colour image's tint (mitcad#3712), when it is not white.
+    if (m.textureTint != std::array<float, 3>{1.0f, 1.0f, 1.0f}) {
+      texture.insert(QStringLiteral("tint"), color(m.textureTint));
+    }
     // The image's alpha as the surface's (a decal's, mitcad#2244).
     if (m.textureAlpha) {
       texture.insert(QStringLiteral("alpha"), true);
@@ -376,7 +384,8 @@ QJsonObject materialJson(const MaterialData& m) {
                                      {"normal", &m.normalMap},
                                      {"roughness", &m.roughnessMap},
                                      {"metalness", &m.metalnessMap},
-                                     {"occlusion", &m.occlusionMap}}) {
+                                     {"occlusion", &m.occlusionMap},
+                                     {"displacement", &m.displacementMap}}) {
       if (!file->empty()) {
         texture.insert(QLatin1String(name), QString::fromStdString(*file));
       }
@@ -425,6 +434,11 @@ MaterialData materialOf(const QJsonObject& json) {
   m.roughnessMap = texture.value(QStringLiteral("roughness")).toString().toStdString();
   m.metalnessMap = texture.value(QStringLiteral("metalness")).toString().toStdString();
   m.occlusionMap = texture.value(QStringLiteral("occlusion")).toString().toStdString();
+  m.displacementMap = texture.value(QStringLiteral("displacement")).toString().toStdString();
+  // The displacement's height (mitcad#4093): mm, 0 to 100, else the
+  // default.
+  const double amount = texture.value(QStringLiteral("displacement_amount")).toDouble(0.5);
+  m.displacementAmount = static_cast<float>(amount >= 0.0 && amount <= 100.0 ? amount : 0.5);
   const auto channel = [&texture](const char* name) {
     const int value = texture.value(QLatin1String(name)).toInt(-1);
     return value >= 0 && value <= 2 ? value : -1;
@@ -438,6 +452,16 @@ MaterialData materialOf(const QJsonObject& json) {
   };
   m.roughnessFactor = factor("roughness_factor");
   m.metalnessFactor = factor("metalness_factor");
+  // The base colour image's tint (mitcad#3712): three values 0 to 1, else
+  // white.
+  const QJsonArray tint = texture.value(QStringLiteral("tint")).toArray();
+  if (tint.size() == 3 && std::all_of(tint.begin(), tint.end(), [](const QJsonValue& v) {
+        return v.isDouble() && v.toDouble() >= 0.0 && v.toDouble() <= 1.0;
+      })) {
+    for (int i = 0; i < 3; ++i) {
+      m.textureTint[static_cast<std::size_t>(i)] = static_cast<float>(tint.at(i).toDouble());
+    }
+  }
   m.textureAlpha = texture.value(QStringLiteral("alpha")).toBool();
   return m;
 }
@@ -464,6 +488,10 @@ QJsonObject sceneCommand(const SceneUpdate& update, const QString& meshFile) {
                                  {QStringLiteral("material"), materialJson(group.material)}});
       }
       json.insert(QStringLiteral("faces"), faces);
+    }
+    // The way its own grain runs (mitcad#2604).
+    if (body.grain) {
+      json.insert(QStringLiteral("grain"), QJsonArray{(*body.grain)[0], (*body.grain)[1], (*body.grain)[2]});
     }
     bodies.append(json);
   }
@@ -516,6 +544,13 @@ bool bodiesOf(const QJsonObject& command, SceneUpdate& update, std::string& erro
       if (!group.faces.empty()) {
         body.faces.push_back(std::move(group));
       }
+    }
+    // The way its own grain runs (mitcad#2604): three finite numbers.
+    const QJsonArray grain = json.value(QStringLiteral("grain")).toArray();
+    if (grain.size() == 3 && std::all_of(grain.begin(), grain.end(), [](const QJsonValue& v) {
+          return v.isDouble() && std::isfinite(v.toDouble());
+        })) {
+      body.grain = std::array<double, 3>{grain.at(0).toDouble(), grain.at(1).toDouble(), grain.at(2).toDouble()};
     }
     if (body.id.empty() || body.mesh.empty()) {
       error = "a body without an id or a mesh";

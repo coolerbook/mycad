@@ -26,6 +26,7 @@ contour it stopped at:
 | the check that two contours' roundings do not intersect | the rounding along *edge* and the rounding of another edge intersect each other |
 | a corner | the geometry kernel cannot end or join the rounding at a vertex: *which corner and why* (mitcad#323, *Fillets that cannot end or join at a vertex* below) |
 | a corner built in part | the geometry kernel builds the corner at a vertex where the roundings meet only in part |
+| any failure along a chain with an edge where no ball of the radius touches both faces anywhere (the faces' surfaces offset by the radius towards the ball, planes, cylinders or spheres, do not meet; mitcad#3796, `no_ball_fits`) | the rounding along *edge* is too large: on *that edge* no ball of radius *r* touches both *face* and *face*, which lie too close together there for it (that edge the first place) |
 
 *Edge* is "edge E{…} (and N more edges of its chain)". The texts of the
 failures along edges name no vertex, as before (the import retries those
@@ -362,7 +363,9 @@ copy of the design):
   <sketch>)" instead of probing the sketch's other regions (`b373797d`/
   `56c97389` items 22, 25, 26: two texts deleted from a sketch that has
   none left; the three items name them). Nothing in the file gives the
-  texts' glyphs, so they stay fallbacks.
+  texts' glyphs; since mitcad#4030 the profile is read from each item's
+  result in the history, in the sketch's plane (*Extrusions of sketch
+  texts the file no longer has* in `f3d-history.md`).
 - **A 3D sketch** (`a33cb893`/`ebd77010` item 12): the profile is a
   triangle of the sketch's lines, two of which run from the square's
   corners to a point 226 mm off the sketch's plane; it lies in the plane
@@ -375,7 +378,10 @@ copy of the design):
   document GUID is the design's own (the third GUID of its manifest), and
   its names (faces of operation 357 that the history's operation 357 did
   not make; it made six others) are in none of the history's 47 states:
-  a selection older than the design's last edits.
+  a selection older than the design's last edits. (mitcad#4225: the file
+  keeps the face in its `.smb` blob and extrudes it from there, which the
+  import now reads; `f3d-history.md`, *Profile faces the design no longer
+  has, by their stored copies*.)
 - **A cut that fails on the replay's body** (`9e53857a` item 10): the
   decoded cut builds an unorientable face on the replay's body, which
   measures as the state's (signature within 0 mm) but carries 0.57 mm³

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! Drawings (mitcad#471) as the model keeps them: the definitions a design
 //! file stores and the options of the `export_drawing` command
-//! (commands.md), below the drawing crate.
+//! (reference/drawing-views.md), below the drawing crate.
 //!
 //! The kernel projects the views ([`crate::Kernel::project_view`]) and
 //! finds the round holes ([`crate::Kernel::round_holes`]); the drawing crate
@@ -28,6 +28,25 @@ pub mod cut_sheet_def;
 pub mod parameter_text;
 // Section hatching chosen per body or occurrence (mitcad#3135).
 pub mod hatch_def;
+// A local section's freehand, spline and sketched boundaries (mitcad#3589).
+pub mod local_boundary;
+// What a base view's recorded bodies stand for, to tell when it is out of
+// date (mitcad#3649).
+pub mod review_def;
+
+// Default sheet names numbered again in the sheets' order (mitcad#3650).
+pub mod sheet_names;
+// A sheet duplicated, and a group of a sheet's items copied and pasted
+// (mitcad#3651).
+pub mod sheet_copy;
+// Edge break symbols, ISO 13715 (mitcad#3793).
+pub mod edge_break_def;
+// Offset and angled sections: cutting lines of more than one leg
+// (mitcad#3954).
+pub mod section_path;
+// The document's drawings held shared, copied on write (mitcad#4731).
+pub mod shared;
+pub use mitcad_model_base::drawing_view::{AlignedCut, CutPath, OffsetLeg};
 
 use serde::{Deserialize, Serialize};
 
@@ -36,9 +55,13 @@ use crate::datum::Vec3;
 // What the kernel works out: the projected views and round holes, below
 // the model (mitcad#777).
 pub use mitcad_model_base::drawing_view::{
-    CutBound, CutFace, CutPlane, P2, RoundHole, ViewCurve, ViewEdge, ViewEdgeKind, ViewProjection,
-    ViewSpec, ViewSpline,
+    CutBound, CutFace, CutPlane, LocalCut, P2, RoundHole, ViewCurve, ViewEdge, ViewEdgeKind,
+    ViewProjection, ViewSpec, ViewSpline, polygon_contains,
 };
+// A local section's boundary sides (mitcad#3589).
+pub use mitcad_model_base::drawing_view::{BoundarySide, boundary_outline};
+// Mirrored with a Flat Pattern view seen from the other side (mitcad#4827).
+pub use mitcad_model_base::drawing_view::{mirrored_angle, mirrored_point};
 
 // --- The command's options --------------------------------------------------
 
@@ -261,6 +284,62 @@ impl Standard {
     }
 }
 
+/// The decimal separator a drawing writes its numbers with (mitcad#4118,
+/// Drawing settings › Decimal Separator): a point (`12.5`, the default) or
+/// a comma (`12,5`, as ISO drawings in much of the world want them).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DecimalSeparator {
+    #[default]
+    Point,
+    Comma,
+}
+
+impl DecimalSeparator {
+    /// `point`, `comma`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Point => "point",
+            Self::Comma => "comma",
+        }
+    }
+
+    /// A text of numbers MitCad wrote (`12.5`, `±0.05`, `.44`,
+    /// `7.85 g/cm³`, `Ø6.6 ↧ 10.5`) with this separator: under Comma each
+    /// point before a digit is a comma; under Point the text as it is.
+    /// Never for text a person typed: that stays as typed.
+    pub fn write(self, text: &str) -> String {
+        match self {
+            Self::Point => text.to_owned(),
+            Self::Comma => {
+                let mut out = String::with_capacity(text.len());
+                let mut chars = text.chars().peekable();
+                while let Some(c) = chars.next() {
+                    if c == '.' && chars.peek().is_some_and(char::is_ascii_digit) {
+                        out.push(',');
+                    } else {
+                        out.push(c);
+                    }
+                }
+                out
+            }
+        }
+    }
+
+    /// A number text this separator wrote ([`DecimalSeparator::write`])
+    /// with the digits of its leading number's whole part grouped by three
+    /// (mitcad#4791): a comma under Point (`1,234.500 kg`), a point under
+    /// Comma (`1.234,500 kg`), so that the group mark is never the decimal
+    /// one. Below 1000 the text as it is.
+    pub fn group(self, text: &str) -> String {
+        let mark = match self {
+            Self::Point => ',',
+            Self::Comma => '.',
+        };
+        crate::properties::group_thousands(text, mark)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ViewName {
@@ -317,18 +396,100 @@ impl<'de> Deserialize<'de> for ScaleChoice {
         match scale {
             Some(s) if s.is_finite() && s > 0.0 => Ok(Self::Fixed(s)),
             _ => Err(D::Error::custom(format!(
-                "a scale is \"fit\", \"1:2\", \"2:1\" or a positive number, not {value}"
+                "a scale is \"fit\", \"1:2\", \"2:1\", an architectural scale such as 3/4\" = 1' \
+                 or a positive number, not {value}"
             ))),
         }
     }
 }
 
-/// `"1:2"` as 0.5, `"2:1"` as 2.
+/// `"1:2"` as 0.5, `"2:1"` as 2; an architectural scale (mitcad#5022,
+/// [`parse_architectural_scale`]) as its ratio, `3/4" = 1'` as 1/16.
 pub fn parse_scale(text: &str) -> Option<f64> {
-    let (a, b) = text.split_once(':')?;
+    let Some((a, b)) = text.split_once(':') else {
+        return parse_architectural_scale(text).map(|(scale, _)| scale);
+    };
     let a: f64 = a.trim().parse().ok()?;
     let b: f64 = b.trim().parse().ok()?;
     (a > 0.0 && b > 0.0).then_some(a / b)
+}
+
+/// The architectural scales a drawing on an inch or foot sheet offers
+/// after ISO 5455's ratios (mitcad#5022), largest first, as the drawing
+/// writes them.
+pub const ARCHITECTURAL_SCALES: [&str; 11] = [
+    "3\" = 1'-0\"",
+    "1 1/2\" = 1'-0\"",
+    "1\" = 1'-0\"",
+    "3/4\" = 1'-0\"",
+    "1/2\" = 1'-0\"",
+    "3/8\" = 1'-0\"",
+    "1/4\" = 1'-0\"",
+    "3/16\" = 1'-0\"",
+    "1/8\" = 1'-0\"",
+    "3/32\" = 1'-0\"",
+    "1/16\" = 1'-0\"",
+];
+
+/// An architectural scale (mitcad#5022): `a" = b'`, `a` inches on the
+/// sheet for `b` feet of the model (`3/4" = 1'`, `1 1/2" = 1'-0"`,
+/// `5/8" = 1'`, `1" = 10'`). `a` is a whole number, a decimal, a fraction
+/// or a mixed number (`1 1/2`, `1-1/2`), `b` a positive number, an inch
+/// mark of nothing after its feet allowed (`1'-0"`, `1' 0"`). Its scale,
+/// `a / 12 b`, and its text as the drawing writes it, `5/8" = 1'-0"`
+/// (`a` in lowest terms where it is a whole count of 1/64 inch); None for
+/// anything else.
+pub fn parse_architectural_scale(text: &str) -> Option<(f64, String)> {
+    let (paper, model) = text.split_once('=')?;
+    let paper = paper.trim().strip_suffix('"')?;
+    let model = model.trim();
+    let model = ["-0\"", " 0\"", "0\""]
+        .into_iter()
+        .find_map(|nothing| {
+            model
+                .strip_suffix(nothing)
+                .filter(|feet| feet.trim_end().ends_with('\''))
+        })
+        .unwrap_or(model);
+    let feet: f64 = model.trim_end().strip_suffix('\'')?.trim().parse().ok()?;
+    let inches = mixed_number(paper)?;
+    if !(inches.is_finite() && feet.is_finite() && inches > 0.0 && feet > 0.0) {
+        return None;
+    }
+    let scale = inches / (12.0 * feet);
+    if !(scale.is_finite() && scale > 0.0) {
+        return None;
+    }
+    let steps = inches * f64::from(crate::DEFAULT_FRACTION_PRECISION);
+    let paper_text = if (steps - steps.round()).abs() < 1e-9 {
+        crate::fractional_length_text(
+            inches * 25.4,
+            crate::LengthDisplay::FractionalInches,
+            crate::DEFAULT_FRACTION_PRECISION,
+        )?
+    } else {
+        format!("{}\"", trim_number(inches, 6))
+    };
+    let model_text = trim_number(feet, 6);
+    Some((scale, format!("{paper_text} = {model_text}'-0\"")))
+}
+
+/// A positive number written as a whole number, a decimal, a fraction or
+/// a mixed number (`1 1/2`, `1-1/2`).
+fn mixed_number(text: &str) -> Option<f64> {
+    let text = text.trim();
+    let Some((left, denominator)) = text.split_once('/') else {
+        return text.parse().ok();
+    };
+    let denominator: f64 = denominator.trim().parse().ok()?;
+    let left = left.trim();
+    let (whole, numerator) = match left.rsplit_once([' ', '-']) {
+        Some((whole, numerator)) => (whole.trim().parse::<f64>().ok()?, numerator),
+        None => (0.0, left),
+    };
+    let numerator: f64 = numerator.trim().parse().ok()?;
+    (denominator > 0.0 && whole >= 0.0 && numerator >= 0.0)
+        .then_some(whole + numerator / denominator)
 }
 
 /// `1:2` for 0.5, `2:1` for 2, `1:2.5` for 0.4.
@@ -358,7 +519,7 @@ fn yes() -> bool {
 }
 
 /// The choices of a drawing, as the `export_drawing` command takes them
-/// (commands.md); the application keeps them in its settings.
+/// (reference/drawing-views.md); the application keeps them in its settings.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DrawingOptions {
@@ -425,6 +586,17 @@ pub struct Units {
     /// The drawing's standard (mitcad#2047): under ASME an inch value is
     /// written without its leading zero.
     pub standard: Standard,
+    /// The drawing's decimal separator (mitcad#4118): its numbers written
+    /// with a point or a comma.
+    pub separator: DecimalSeparator,
+    /// The drawing's Length Display on an inch or foot sheet (mitcad#5022):
+    /// its lengths as decimals of the unit, fractional inches (`122 1/2"`)
+    /// or feet and fractional inches (`10' 2 1/2"`); decimals on every
+    /// other sheet.
+    pub display: crate::LengthDisplay,
+    /// The drawing's Fraction Precision (mitcad#5022): the denominator its
+    /// fractions are rounded to, 2 to 64.
+    pub fraction: u8,
 }
 
 impl Units {
@@ -432,6 +604,9 @@ impl Units {
         symbol: "mm",
         mm: 1.0,
         standard: Standard::Iso,
+        separator: DecimalSeparator::Point,
+        display: crate::LengthDisplay::Decimal,
+        fraction: crate::DEFAULT_FRACTION_PRECISION,
     };
 
     pub fn of(unit: crate::expr::LengthUnit) -> Self {
@@ -439,12 +614,45 @@ impl Units {
             symbol: unit.symbol(),
             mm: unit.millimetres(),
             standard: Standard::Iso,
+            separator: DecimalSeparator::Point,
+            display: crate::LengthDisplay::Decimal,
+            fraction: crate::DEFAULT_FRACTION_PRECISION,
         }
     }
 
     /// The same unit under a drawing's standard.
     pub fn under(self, standard: Standard) -> Self {
         Self { standard, ..self }
+    }
+
+    /// The same unit as a drawing writes its numbers: under its standard
+    /// (mitcad#2047), with its decimal separator (mitcad#4118), and on an
+    /// inch or foot sheet in its Length Display at its Fraction Precision
+    /// (mitcad#5022; a metric sheet stays decimal).
+    pub fn for_drawing(self, defaults: &def::DrawingDefaults) -> Self {
+        Self {
+            standard: defaults.standard,
+            separator: defaults.decimal_separator,
+            display: if self.imperial() {
+                defaults.length_display
+            } else {
+                crate::LengthDisplay::Decimal
+            },
+            fraction: defaults.fraction_precision(),
+            ..self
+        }
+    }
+
+    /// Whether it is inches or feet, the units a drawing's Length Display
+    /// applies to (mitcad#5022).
+    pub fn imperial(&self) -> bool {
+        self.symbol == "in" || self.symbol == "ft"
+    }
+
+    /// A number with at most `decimals` decimals, without trailing zeros,
+    /// with the drawing's decimal separator (an angle's degrees, a scale).
+    pub fn number(&self, value: f64, decimals: usize) -> String {
+        self.separator.write(&trim_number(value, decimals))
     }
 
     /// Whether its values drop their leading zero (`.44`): inches under
@@ -462,15 +670,20 @@ impl Units {
 
     /// A length (mm) in this unit as the drawing writes it: at most two
     /// decimals in millimetres, three in larger units, without trailing
-    /// zeros.
+    /// zeros; with the drawing's decimal separator (mitcad#4118). In its
+    /// fractional display as fractions (mitcad#5022): `1 5/8"`.
     pub fn length(&self, mm: f64) -> String {
+        if let Some(text) = crate::fractional_length_text(mm, self.display, self.fraction) {
+            return text;
+        }
         let decimals = if self.mm < 5.0 { 2 } else { 3 };
         let text = trim_number(mm / self.mm, decimals);
-        if self.no_leading_zero() {
+        let text = if self.no_leading_zero() {
             without_leading_zero(&text)
         } else {
             text
-        }
+        };
+        self.separator.write(&text)
     }
 }
 

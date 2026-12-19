@@ -77,7 +77,7 @@ use crate::notice::{NoticePlace, said, said_at};
 use crate::profile::SketchFrame;
 use crate::sketch::{ConstraintKind, Ref};
 use crate::sweeps::PathCurve;
-use mitcad_model_base::curves::{curve_ends, reversed, tolerance};
+use mitcad_model_base::curves::{curve_ends, join_tolerance, reversed};
 use mitcad_vec3::distance;
 
 /// A path along curves of a 3D sketch (see the module documentation).
@@ -304,7 +304,33 @@ fn listed_curves<K: Kernel>(
     let Some(FeatureDef::SpatialSketch(def)) = ctx.env.feature(sketch).map(|f| &f.def) else {
         return Err(format!("{name} is not a 3D sketch"));
     };
-    check_listed(def, curves, &name, references)?;
+    listed_curves_of(def, &output, &name, curves, chain, references)
+}
+
+/// [`curve_set`] from the sketch's definition `def` and its last output
+/// (`name` is the sketch's, for messages): what Save Component as Design
+/// freezes a path along a 3D sketch's curves outside the saved component
+/// from (mitcad#5456).
+pub(crate) fn curve_set_of(
+    def: &SpatialSketchDef,
+    output: &SpatialSketchOutput,
+    name: &str,
+    curves: &[EntityUid],
+    chain: bool,
+) -> Result<(SketchFrame, Vec<PathCurve>), String> {
+    listed_curves_of(def, output, name, curves, chain, false)
+}
+
+/// [`listed_curves`] from the sketch's definition and output.
+fn listed_curves_of(
+    def: &SpatialSketchDef,
+    output: &SpatialSketchOutput,
+    name: &str,
+    curves: &[EntityUid],
+    chain: bool,
+    references: bool,
+) -> Result<(SketchFrame, Vec<PathCurve>), String> {
+    check_listed(def, curves, name, references)?;
     let mut ids = curves.to_vec();
     if chain {
         let joints = Joints::new(def);
@@ -328,13 +354,13 @@ fn listed_curves<K: Kernel>(
                         .references
                         .get(id)
                         .and_then(|r| component_reference_curve(&frame, r))
-                        .ok_or_else(|| unsolved(&name, *id))?,
+                        .ok_or_else(|| unsolved(name, *id))?,
                 ),
                 _ => None,
             };
             let curve = match reference {
                 Some(curve) => curve,
-                None => output.curve(*id).ok_or_else(|| unsolved(&name, *id))?,
+                None => output.curve(*id).ok_or_else(|| unsolved(name, *id))?,
             };
             Ok(PathCurve {
                 name: id.curve_name(),
@@ -594,7 +620,8 @@ pub fn pieces(
             curve: if leg.forward { curve } else { reversed(curve) },
         });
     }
-    let tolerance = tolerance(&pieces);
+    // By the pieces' size wherever they lie (mitcad#3563).
+    let tolerance = join_tolerance(&pieces);
     for pair in pieces.windows(2) {
         let (Some((_, end)), Some((start, _))) =
             (curve_ends(&pair[0].curve), curve_ends(&pair[1].curve))
@@ -655,8 +682,21 @@ impl SpatialPath {
         else {
             return Err(format!("{name} is not a 3D sketch"));
         };
-        let legs = route(def, self, &name, &|p| output.point(p))?;
-        pieces(&output, &legs, &name)
+        self.resolve_of(def, &output, &name)
+    }
+
+    /// [`Self::resolve`] from the sketch's definition `def` and its last
+    /// output (`name` is the sketch's, for messages): what Save Component
+    /// as Design freezes a path along a 3D sketch outside the saved
+    /// component from (mitcad#5456).
+    pub(crate) fn resolve_of(
+        &self,
+        def: &SpatialSketchDef,
+        output: &SpatialSketchOutput,
+        name: &str,
+    ) -> Result<Vec<PathCurve>, String> {
+        let legs = route(def, self, name, &|p| output.point(p))?;
+        pieces(output, &legs, name)
     }
 }
 

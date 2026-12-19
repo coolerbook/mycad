@@ -4,14 +4,15 @@
 // The places of the model's notices (mitcad#1327, docs/ui-conventions.md
 // "Messages and severity"): a notice's message says what is wrong without
 // topological names; the faces, edges, vertices, points and sketch regions
-// it is about are its `places` (core/model-api/src/commands.md, "Notices"), which the view
+// it is about are its `places` (core/model-api/src/reference/core.md, "Notices"), which the view
 // paints while the pointer is over the notice (the command panel's message,
 // a Timeline item, a Browser row, the message band, the Docked status line).
 // The 3D Sketch Palette's rows (mitcad#1652) and a 3D sketch tool's snap
 // (mitcad#1653) paint theirs the same way, with
 // the application's own kinds besides the model's: `sketch_point` and
 // `sketch_curve` ({sketch, name}: a point or curve of a sketch), `feature`
-// ({name}: an Intersection Curve), an `occurrence` on a face, edge or
+// ({name}: an Intersection Curve), `datum` ({name}: a construction point,
+// mitcad#3999), an `occurrence` on a face, edge or
 // vertex of another component's body, and `body` ({body, occurrence}: a
 // whole body where the occurrence by uids places it; a Properties row's,
 // mitcad#1816), and `segment` ({from, to}: a straight line between two

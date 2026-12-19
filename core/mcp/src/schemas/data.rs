@@ -169,13 +169,17 @@ pub(super) fn spec(name: &str) -> Option<Value> {
                          {"cmd": "add_comment", "text": "Check this size", "target": {"parameter": "w"}}]
         }),
         "edit_comment" => json!({
-            "description": "Changes a comment's text. Result: changed.",
+            "description": "Edits a comment or, with reply, one of its replies: its text, images removed and images attached after the ones it keeps, all checked first and one undo step; give at least one of text, attachments and remove_attachments. The author, the time, the target, the status and the resolution stay; kept images keep their ids. Result: changed (false when nothing changes), and attachments (the new images' ids) when it attached any.",
             "properties": {
                 "id": comment(),
-                "text": text("Its new text")
+                "reply": {"type": "integer", "minimum": 1, "description": "The reply to edit, from 1 as the comments query lists them; left out: the comment itself"},
+                "text": text("Its new text; left out: the text stays"),
+                "attachments": attachments(),
+                "remove_attachments": {"type": "array", "items": {"type": "string", "minLength": 1}, "description": "Images of this comment or reply to remove (A2), as the comments query lists them; replace an image by removing it and attaching another"}
             },
-            "required": ["id", "text"],
-            "examples": [{"cmd": "edit_comment", "id": "C1", "text": "Make this wall 4 mm"}]
+            "required": ["id"],
+            "examples": [{"cmd": "edit_comment", "id": "C1", "text": "Make this wall 4 mm"},
+                         {"cmd": "edit_comment", "id": "C1", "reply": 2, "remove_attachments": ["A3"]}]
         }),
         "reply_comment" => json!({
             "description": "Replies to a comment; its status stays. Result: reply (its number from 1), and attachments (the images' ids) when it has images.",
@@ -240,11 +244,13 @@ pub(super) fn spec(name: &str) -> Option<Value> {
                 "unit": text("A quantity's unit a number or bare text is in; a number's label"),
                 "source": choice(&["user", "rvt", "ifc", "ipt", "f3d", "library", "3mf"], "Where the value came from; default user (never computed)"),
                 "library": choice(&["base", "user", "project"], "The profile of Print Printer or Print Process as a library's item: copied in, or the design's copy reused"),
-                "project": text("The project's folder, when the design is in one")
+                "project": text("The project's folder, when the design is in one"),
+                "decimals": {"type": ["integer", "null"], "minimum": 0, "maximum": 6, "description": "A number's or quantity's own decimals, over the design's wherever its value is shown; null clears them, left out keeps them. Given alone, only the decimals change"}
             },
             "required": ["owner", "set", "key"],
             "examples": [{"cmd": "set_property", "owner": "C0", "set": "Identity", "key": "Mark", "value": "W-12"},
-                         {"cmd": "set_property", "owner": "C0", "set": "Identity", "key": "Width", "value": "1.2 m", "type": "length"}]
+                         {"cmd": "set_property", "owner": "C0", "set": "Identity", "key": "Width", "value": "1.2 m", "type": "length"},
+                         {"cmd": "set_property", "owner": "C0", "set": "Identity", "key": "Width", "decimals": 1}]
         }),
         "remove_property" => json!({
             "description": "Removes a stored property; an occurrence's component value shows again.",

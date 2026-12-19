@@ -12,10 +12,11 @@
 //! user's personal space, so it is refused here before anything is sent
 //! when the session is not an account's.
 //!
-//! The JSON commands (`core/model-api/src/commands.md`, "MitCad Cloud: the
+//! The JSON commands (`core/model-api/src/reference/documents.md`, "MitCad Cloud: the
 //! community"): `community`, `publications`, `publication`,
 //! `publication_file` and `publication_fork`; Insert from Community's
-//! `publication_part` is [`crate::community_parts`]'s (mitcad#2360).
+//! `publication_part` and Open's `publication_open` are
+//! [`crate::community_parts`]'s (mitcad#2360, mitcad#2983).
 //!
 //! Every project of a personal space is in the community from its first
 //! save, a draft or published (mitcad-cloud#54): Explore over projects
@@ -28,6 +29,7 @@
 
 use std::path::Path;
 
+use reqwest::Method;
 use reqwest::blocking::Response;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
 use serde::de::DeserializeOwned;
@@ -172,6 +174,30 @@ pub struct ProjectCard {
     /// is the current publication's own file.
     #[serde(default)]
     pub thumbnail_ord: Option<u32>,
+    /// The thumbnail when it is not a publication's file (a draft's, which
+    /// has no publication, mitcad#3997): the project's preview picture or a
+    /// picture of its page, for `project_picture`; None otherwise.
+    #[serde(default)]
+    pub thumbnail_picture: Option<ProjectPicture>,
+}
+
+/// A picture of a project's page that is not a publication's file
+/// (mitcad#3997): the preview picture MitCad writes with each save
+/// (`…/projects/<id>/preview?v=<version>`) or one of the page's pictures
+/// (`…/projects/<id>/pictures/<picture>`), read from a card's
+/// `thumbnail_url` ([`project_picture`]) and fetched by the command
+/// `project_picture`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProjectPicture {
+    /// The project's id.
+    pub project: String,
+    /// The page's picture; empty: the preview picture.
+    #[serde(default)]
+    pub picture: String,
+    /// The preview's version (its address's `v`), so that a newer preview
+    /// is kept apart from an older one; empty when the address names none.
+    #[serde(default)]
+    pub version: String,
 }
 
 /// `GET /projects`: one page of Explore.
@@ -437,6 +463,44 @@ pub fn thumbnail_ord(url: &str) -> Option<u32> {
     (files == "files" && publications == "publications").then_some(ord)
 }
 
+/// The project picture of a thumbnail address
+/// (`…/projects/<id>/preview?v=<version>&size=thumb` or
+/// `…/projects/<id>/pictures/<picture>?size=thumb`, mitcad#3997); None for
+/// any other address, or one whose ids are not ids of MitCad Cloud.
+pub fn project_picture(url: &str) -> Option<ProjectPicture> {
+    let url = url.split('#').next().unwrap_or(url);
+    let (path, query) = url.split_once('?').unwrap_or((url, ""));
+    let mut parts = path.trim_end_matches('/').rsplit('/');
+    let last = parts.next()?;
+    let (project, picture) = if last == "preview" {
+        (parts.next()?, "")
+    } else {
+        let pictures = parts.next()?;
+        if pictures != "pictures" {
+            return None;
+        }
+        (parts.next()?, last)
+    };
+    if parts.next()? != "projects" || segment(project).is_err() {
+        return None;
+    }
+    if !picture.is_empty() && segment(picture).is_err() {
+        return None;
+    }
+    // The preview's version, as one id of letters, digits and dashes.
+    let version = query
+        .split('&')
+        .find_map(|pair| pair.strip_prefix("v="))
+        .filter(|v| segment(v).is_ok())
+        .filter(|_| picture.is_empty())
+        .unwrap_or_default();
+    Some(ProjectPicture {
+        project: project.to_owned(),
+        picture: picture.to_owned(),
+        version: version.to_owned(),
+    })
+}
+
 /// Whether the session of `service` is an account's (an OAuth sign-in),
 /// not the app's own identity and not none.
 pub fn has_account(service: &Service) -> bool {
@@ -451,8 +515,25 @@ pub(crate) fn public<T>(
     path: &str,
     read: impl Fn(Response) -> Result<T>,
 ) -> Result<T> {
+    public_request(service, Method::GET, path, None, read)
+}
+
+/// [`public`] by any method, with a JSON `body` when there is one
+/// (mitcad#2983: opening a publication asks for its files with a POST).
+pub(crate) fn public_request<T>(
+    service: &Service,
+    method: Method,
+    path: &str,
+    body: Option<&Value>,
+    read: impl Fn(Response) -> Result<T>,
+) -> Result<T> {
     let send = |token: Option<&str>| -> Result<T> {
-        let mut request = client().get(service.url(path)?);
+        let mut request = client().request(method.clone(), service.url(path)?);
+        if let Some(body) = body {
+            request = request
+                .header(CONTENT_TYPE, "application/json")
+                .body(body.to_string());
+        }
         if let Some(token) = token {
             request = request.header(AUTHORIZATION, format!("Bearer {token}"));
         }
@@ -518,6 +599,11 @@ pub fn explore(service: &Service, search: &Search) -> Result<ProjectListing> {
     let mut page: ProjectListing = public(service, &search.projects_path(), json_of)?;
     for card in &mut page.items {
         card.thumbnail_ord = card.thumbnail_url.as_deref().and_then(thumbnail_ord);
+        // A draft's thumbnail is its project's own picture (mitcad#3997).
+        card.thumbnail_picture = match card.thumbnail_ord {
+            Some(_) => None,
+            None => card.thumbnail_url.as_deref().and_then(project_picture),
+        };
     }
     page.next_cursor = page.next_cursor.filter(|cursor| !cursor.is_empty());
     Ok(page)
@@ -539,6 +625,26 @@ pub fn publication(service: &Service, publication_ref: &str) -> Result<Publicati
 /// `GET /publications/{ref}/files/{ord}`: the file's bytes.
 pub fn file(service: &Service, publication_ref: &str, ord: u32) -> Result<Vec<u8>> {
     let path = format!("publications/{}/files/{ord}", reference(publication_ref)?);
+    public(service, &path, bytes_of)
+}
+
+/// `GET /projects/{id}/preview?size=thumb` or
+/// `GET /projects/{id}/pictures/{picture}?size=thumb` (mitcad#3997): a
+/// project picture's 4:3 thumbnail, as public as the project's page.
+pub fn project_picture_file(service: &Service, picture: &ProjectPicture) -> Result<Vec<u8>> {
+    let project = segment(&picture.project)
+        .map_err(|_| CloudError::invalid("not a project of MitCad Cloud"))?;
+    let path = if picture.picture.is_empty() {
+        let mut path = format!("projects/{project}/preview?size=thumb");
+        if !picture.version.is_empty() {
+            path.push_str(&format!("&v={}", encode(&picture.version)));
+        }
+        path
+    } else {
+        let id = segment(&picture.picture)
+            .map_err(|_| CloudError::invalid("not a picture of MitCad Cloud"))?;
+        format!("projects/{project}/pictures/{id}?size=thumb")
+    };
     public(service, &path, bytes_of)
 }
 
@@ -612,7 +718,7 @@ fn post_fork(service: &Service, path: &str, request: &ForkRequest) -> Result<For
     })
 }
 
-/// The JSON commands of the community (commands.md "MitCad Cloud: the
+/// The JSON commands of the community (reference/documents.md "MitCad Cloud: the
 /// community").
 pub(crate) fn command(name: &str, command: &Value) -> Result<Value> {
     let text = |field: &str| -> Option<String> {
@@ -678,6 +784,20 @@ pub(crate) fn command(name: &str, command: &Value) -> Result<Value> {
                 .ok_or_else(|| CloudError::invalid("the command needs \"ord\""))?;
             let path = needed("path")?;
             let data = file(&service, &needed("ref")?, ord)?;
+            mitcad_model::file::write_atomically(Path::new(&path), &data)
+                .map_err(|e| CloudError::io("the picture could not be kept", &e))?;
+            Ok(json!({"path": path, "size": data.len()}))
+        }
+        "project_picture" => {
+            // A draft's thumbnail (mitcad#3997): its project's preview
+            // picture or a picture of its page.
+            let picture = ProjectPicture {
+                project: needed("project")?,
+                picture: text("picture").unwrap_or_default(),
+                version: text("version").unwrap_or_default(),
+            };
+            let path = needed("path")?;
+            let data = project_picture_file(&service, &picture)?;
             mitcad_model::file::write_atomically(Path::new(&path), &data)
                 .map_err(|e| CloudError::io("the picture could not be kept", &e))?;
             Ok(json!({"path": path, "size": data.len()}))
@@ -772,6 +892,33 @@ mod tests {
         assert_eq!(thumbnail_ord("https://cdn.example/thumbs/ab12.png"), None);
         assert_eq!(thumbnail_ord("https://cloud.example/files/3"), None);
         assert_eq!(thumbnail_ord(""), None);
+    }
+
+    #[test]
+    fn a_drafts_thumbnail_is_its_projects_picture() {
+        // The preview picture by its version (mitcad#3997).
+        assert_eq!(
+            project_picture("/api/v1/projects/1f2e-77/preview?v=0a1b2c3d&size=thumb"),
+            Some(ProjectPicture {
+                project: "1f2e-77".to_owned(),
+                picture: String::new(),
+                version: "0a1b2c3d".to_owned(),
+            })
+        );
+        // A picture of the page, by its id.
+        assert_eq!(
+            project_picture("https://cloud.example/api/v1/projects/p-9/pictures/c-4?size=thumb"),
+            Some(ProjectPicture {
+                project: "p-9".to_owned(),
+                picture: "c-4".to_owned(),
+                version: String::new(),
+            })
+        );
+        // A publication's file, another address or a path is none.
+        assert_eq!(project_picture("/api/v1/publications/ab12/files/0"), None);
+        assert_eq!(project_picture("https://cdn.example/preview"), None);
+        assert_eq!(project_picture("/api/v1/projects/../preview?v=1"), None);
+        assert_eq!(project_picture(""), None);
     }
 
     #[test]

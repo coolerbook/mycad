@@ -6,8 +6,10 @@
 //! surface quality analyses Zebra, Curvature Map, Isocurve Analysis and
 //! Environment Map (mitcad#2517, `surface_analyses.rs`), accessibility
 //! analyses (mitcad#2638, `accessibility_analyses.rs`), interference
-//! checks (mitcad#2664) and thickness analyses (mitcad#2639,
-//! `thickness_analysis.rs`), listed in the
+//! checks (mitcad#2664), thickness analyses (mitcad#2639,
+//! `thickness_analysis.rs`), curvature combs (mitcad#3636,
+//! `curvature_comb_analysis.rs`) and symmetry checks (mitcad#3867,
+//! `symmetry_analysis.rs`), listed in the
 //! browser's Analysis folder and saved in the design file. They change no
 //! geometry: adding, editing, renaming, showing, hiding and deleting one is
 //! an undo step that recomputes nothing.
@@ -92,6 +94,13 @@ pub enum AnalysisDef {
     /// The faces coloured by the wall thickness behind them, with a minimum
     /// and a maximum (mitcad#2639, `thickness_analysis.rs`).
     Thickness(super::ThicknessAnalysis),
+    /// The curvature combs of sketch curves and edges, their tightest
+    /// bends and the portions under a radius limit (mitcad#3636,
+    /// `curvature_comb_analysis.rs`).
+    CurvatureComb(super::CurvatureCombAnalysis),
+    /// Solid bodies' faces by how their mirror images in a plane lie on
+    /// the same body's faces (mitcad#3867, `symmetry_analysis.rs`).
+    Symmetry(super::SymmetryAnalysis),
 }
 
 impl AnalysisDef {
@@ -118,6 +127,8 @@ impl AnalysisDef {
             Self::Accessibility(_) => "Accessibility",
             Self::Interference(_) => "Interference",
             Self::Thickness(_) => "Thickness",
+            Self::CurvatureComb(_) => "CurvatureComb",
+            Self::Symmetry(_) => "Symmetry",
         }
     }
 }
@@ -842,6 +853,16 @@ impl Analysis {
                     .check()
                     .map_err(|e| format!("{}: {e}", self.name))?;
             }
+            // mitcad#3636
+            AnalysisDef::CurvatureComb(comb) => {
+                comb.check().map_err(|e| format!("{}: {e}", self.name))?;
+            }
+            // mitcad#3867
+            AnalysisDef::Symmetry(symmetry) => {
+                symmetry
+                    .check()
+                    .map_err(|e| format!("{}: {e}", self.name))?;
+            }
         }
         Ok(())
     }
@@ -1161,6 +1182,26 @@ impl<K: Kernel> Document<K> {
                                 value["error"] = json!(error);
                             }
                         }
+                        // Why a curve it combs is not there (mitcad#3636);
+                        // its combs are the `curvature_comb` query's.
+                        AnalysisDef::CurvatureComb(comb) => {
+                            if let Err(error) = self.curvature_comb_check(comb) {
+                                value["error"] = json!(error);
+                            }
+                        }
+                        // The plane of symmetry at the marker, or why a
+                        // body or a reference is not there, or why the
+                        // classes could not be computed (mitcad#3867); the
+                        // classes are the `symmetry_check` query's.
+                        AnalysisDef::Symmetry(symmetry) => match self.symmetry_plane(symmetry) {
+                            Ok(plane) => {
+                                value["plane"] = plane.json();
+                                if let Some(error) = self.symmetry_failure(symmetry, &plane) {
+                                    value["error"] = json!(error);
+                                }
+                            }
+                            Err(error) => value["error"] = json!(error),
+                        },
                     }
                     value
                 })
@@ -1221,6 +1262,16 @@ impl<K: Kernel> Document<K> {
             AnalysisDef::Thickness(thickness) => {
                 self.thickness_check(thickness)
                     .map_err(|e| invalid(format!("the thickness analysis: {e}")))?;
+            }
+            // mitcad#3636
+            AnalysisDef::CurvatureComb(comb) => {
+                self.curvature_comb_check(comb)
+                    .map_err(|e| invalid(format!("the curvature comb: {e}")))?;
+            }
+            // mitcad#3867
+            AnalysisDef::Symmetry(symmetry) => {
+                self.symmetry_plane(symmetry)
+                    .map_err(|e| invalid(format!("the symmetry check: {e}")))?;
             }
         }
         Ok(())

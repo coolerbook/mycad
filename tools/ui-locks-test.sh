@@ -93,9 +93,11 @@ in_git() {
   git -C "$folder" "$@"
 }
 
-# A failure shows the end of every instance's log.
+# A failure shows the end of every instance's log (ui_fail_begin and
+# ui_fail_end: also when it happens inside a subshell, mitcad#3688).
 ui_fail() {
   local instance name file
+  ui_fail_begin
   echo "FAIL: $1"
   for instance in $UI_INSTANCES; do
     name="UI_INSTANCE_${instance}_LOG"
@@ -106,7 +108,7 @@ ui_fail() {
       grep -avE '^(Ribbon|Timeline|Browser|View area|View home|Body F|Layout grid|Sync [0-9]|\[New|\[Thread)' | tail -40
     ui_keep_log "$file" "$instance"
   done
-  exit 1
+  ui_fail_end
 }
 
 # file_d3 project-file: d3 of a design ([value]).
@@ -682,18 +684,30 @@ quit ada
 
 echo "--- 10. Live updates: who has the design open, the receipt at once, the last will"
 MOSQUITTO=${MITCAD_MOSQUITTO:-$(command -v mosquitto || ls /usr/sbin/mosquitto /usr/local/sbin/mosquitto 2> /dev/null | head -1)}
-if [ -z "$MOSQUITTO" ] || [ ! -x "$MOSQUITTO" ]; then
-  echo "note: mosquitto is not installed: no live updates here (tools/dev-env/install-packages.sh)"
-else
+# start_live_broker: the test's mosquitto on PORT (its pid in BROKER); 1
+# when it cannot open its configuration file, a mosquitto confined to files
+# of its own such as the snap package, whose /tmp is not this one: no
+# mosquitto the step can use, as on a machine without one (mitcad#2683).
+start_live_broker() {
   PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
   printf 'allow_anonymous true\npersistence false\nlistener %s 127.0.0.1\n' "$PORT" > "$WORK/broker.conf"
   "$MOSQUITTO" -c "$WORK/broker.conf" > "$WORK/broker.out" 2>&1 &
   BROKER=$!
   trap 'ui_cleanup; kill "$BROKER" 2> /dev/null; rm -rf "$WORK"' EXIT
   for _ in $(seq 1 100); do
-    (exec 3<> "/dev/tcp/127.0.0.1/$PORT") 2> /dev/null && break
+    (exec 3<> "/dev/tcp/127.0.0.1/$PORT") 2> /dev/null && return 0
     sleep 0.05
   done
+  ! grep -q "Unable to open config file" "$WORK/broker.out" 2> /dev/null
+}
+if [ -z "$MOSQUITTO" ] || [ ! -x "$MOSQUITTO" ]; then
+  echo "note: mosquitto is not installed: no live updates here (tools/dev-env/install-packages.sh)"
+elif ! start_live_broker; then
+  cat "$WORK/broker.out"
+  echo "note: $MOSQUITTO cannot open its configuration file in $WORK (a confined mosquitto such as the snap" \
+    "package: install the system's package, tools/dev-env/install-packages.sh, or set MITCAD_MOSQUITTO):" \
+    "no live updates here"
+else
   LIVE=$WORK/live.git
   make_project "$LIVE" 10 10 "mqtt://127.0.0.1:$PORT"
   LA=$WORK/ada/live

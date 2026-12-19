@@ -10,7 +10,8 @@
 // Folder. The panel lists the open projects only (mitcad#2469): every
 // window tells its current project (updateOpenProjects) to OpenProjects,
 // whose change every window's panel follows. A design dragged onto the 3D
-// view is inserted there as a component (mitcad#2428, dropProjectDesign in
+// view is inserted there as a component (mitcad#2428; several selected
+// designs together, mitcad#5418; dropProjectDesigns in
 // files/MainWindowFiles.cpp). The panel itself is projects/ProjectsPanel.
 #include "../MainWindow.hpp"
 #include "../WindowManager.hpp"
@@ -48,6 +49,8 @@
 #include "../files/CloudAddress.hpp"
 #include "../files/LiveController.hpp"
 #include "../files/LockController.hpp"
+#include "../files/NewDesignPreset.hpp"
+#include "../files/OwnDesignPresets.hpp"
 #include "../files/ProjectIndicator.hpp"
 #include "../files/ProjectSettings.hpp"
 #include "../files/Projects.hpp"
@@ -133,7 +136,8 @@ void MainWindow::registerProjectsPanelCommands() {
   design.keywords = {QStringLiteral("design"), QStringLiteral("part"),     QStringLiteral("project"),
                      QStringLiteral("folder"), QStringLiteral("new"),      QStringLiteral("untitled"),
                      QStringLiteral("document"), QStringLiteral("blank")};
-  design.run = [this] { newDesign(); };
+  // The preset asked unless one is remembered (mitcad#3547).
+  design.run = [this] { quickNewDesign(); };
   m_registry->add(design);
   design.id = QStringLiteral("file.new_with_preset");
   design.name = tr("New Design…");
@@ -159,7 +163,13 @@ void MainWindow::createProjectsPanel() {
   host.showForNaming = [this](bool on) { showProjectsForNaming(on); };
   // A design dragged onto the 3D view (mitcad#2428, files/MainWindowFiles.cpp).
   host.viewTakesDesign = [this](const QPoint& global) { return viewTakesProjectDesign(global); };
-  host.designDroppedOnView = [this](const QString& path, const QPoint& global) { dropProjectDesign(path, global); };
+  host.designDroppedOnView = [this](const QStringList& paths, const QPoint& global) {
+    dropProjectDesigns(paths, global);
+  };
+  // The panel's New Design asks the preset as Quick New does (mitcad#3547).
+  // In the project it is made in, whose design policy comes first
+  // (mitcad#4973).
+  host.chooseDesignPreset = [this](const QString& root) { return newDesignPresetChoice(false, root); };
   m_projectsPanel = new ProjectsPanel(std::move(host));
   ProjectsPanel* panel = m_projectsPanel;
   // Queued: the panel's menus, editors and drags end before a dialog shows.
@@ -546,23 +556,63 @@ QString MainWindow::projectsPanelFolder() const {
 // ---------------------------------------------------------------------------
 // New Design
 
+std::optional<QString> MainWindow::newDesignPresetChoice(bool always, const QString& root) {
+  // The project's design policy first (mitcad#4973): it decides before the
+  // user's own default preset, which is not used in the project.
+  const QString project = !root.isEmpty() ? root : m_project.hasHistory() ? m_project.root : QString();
+  const ProjectDesignPolicy policy = projectDesignPolicyAt(project);
+  if (policy.present) {
+    QString chosen;
+    const std::optional<NewDesignPresetOffer> offer = projectPresetOffer(policy, &chosen);
+    if (!offer) {
+      qInfo().noquote() << QStringLiteral("New Design preset: %1 (the project's design policy)").arg(chosen);
+      return chosen;
+    }
+    qInfo().noquote() << QStringLiteral("New Design preset question of the project's design policy: %1; default %2")
+                             .arg(offer->presets.join(QStringLiteral(", ")), offer->defaultPreset);
+    const std::optional<NewDesignPresetAnswer> answer = askNewDesignPreset(this, *offer);
+    if (!answer) {
+      qInfo().noquote() << QStringLiteral("New Design preset: canceled");
+      return std::nullopt;
+    }
+    qInfo().noquote() << QStringLiteral("New Design preset: %1 (asked, the project's design policy)")
+                             .arg(answer->preset);
+    return answer->preset;
+  }
+  if (!always) {
+    if (const std::optional<QString> remembered = rememberedDesignPreset()) {
+      qInfo().noquote() << QStringLiteral("New Design preset: %1 (remembered)").arg(*remembered);
+      return remembered;
+    }
+  }
+  const std::optional<NewDesignPresetAnswer> answer = askNewDesignPreset(this);
+  if (!answer) {
+    // Nothing made, the preference as it was.
+    qInfo().noquote() << QStringLiteral("New Design preset: canceled");
+    return std::nullopt;
+  }
+  if (answer->remember) {
+    // The default from now on; Preferences › General puts the question
+    // back (Ask every time).
+    GeneralSettings general = GeneralSettings::load();
+    general.newDesignPreset = answer->preset;
+    general.save();
+  }
+  qInfo().noquote() << QStringLiteral("New Design preset: %1 (%2)")
+                           .arg(answer->preset,
+                                answer->remember ? QStringLiteral("asked, remembered") : QStringLiteral("asked"));
+  return answer->preset;
+}
+
 void MainWindow::chooseNewDesignPreset() {
-  QMessageBox box(QMessageBox::Question, tr("New Design"), tr("Choose a design preset."),
-                  QMessageBox::Cancel, this);
-  box.setInformativeText(tr("Hybrid allows every modeling operation. Assembly starts with a components-only root. "
-                            "Component starts in a local modeling component with outgoing links disabled."));
-  QPushButton* hybrid = box.addButton(tr("&Hybrid"), QMessageBox::AcceptRole);
-  QPushButton* assembly = box.addButton(tr("&Assembly"), QMessageBox::AcceptRole);
-  QPushButton* component = box.addButton(tr("&Component"), QMessageBox::AcceptRole);
-  box.setDefaultButton(hybrid);
-  prepareModal(&box);
-  execDialog(&box);
-  if (box.clickedButton() == hybrid) {
-    newDesign(QStringLiteral("hybrid"));
-  } else if (box.clickedButton() == assembly) {
-    newDesign(QStringLiteral("assembly"));
-  } else if (box.clickedButton() == component) {
-    newDesign(QStringLiteral("part"));
+  if (const std::optional<QString> preset = newDesignPresetChoice(true)) {
+    newDesign(*preset);
+  }
+}
+
+void MainWindow::quickNewDesign() {
+  if (const std::optional<QString> preset = newDesignPresetChoice(false)) {
+    newDesign(*preset);
   }
 }
 
@@ -589,6 +639,13 @@ void MainWindow::newDesign(const QString& preset) {
   qInfo().noquote() << QStringLiteral("New Design: in %1%2")
                            .arg(root, folder.isEmpty() ? QString() : QStringLiteral(", folder %1").arg(folder));
   if (m_projectsPanel != nullptr) {
+    // From the Start page (mitcad#4613): the page hides the panel, so the
+    // name would be typed out of sight. The design view comes back first,
+    // as a click on the design's tab brings it, and with it the panel as it
+    // was (and, after the last design closed to the page, the project in
+    // the panel's list again); the naming then shows and restores that
+    // state. The project, folder and preset are taken above, before it.
+    leaveStartPageForDesign(QStringLiteral("New Design in a project"));
     // Named in place in the panel, which is shown for it and put back
     // afterwards (showProjectsForNaming, mitcad#1268).
     m_projectsPanel->startNewDesign(root, folder, preset);
@@ -723,7 +780,9 @@ void MainWindow::createDesignInProject(const QString& root, const QString& path,
                    {{QStringLiteral("cmd"), QStringLiteral("new_design")},
                     {QStringLiteral("path"), path},
                     {QStringLiteral("units"), units},
-                    {QStringLiteral("preset"), preset}},
+                    {QStringLiteral("preset"), preset},
+                    // The preferences' sketch display (mitcad#3618).
+                    {QStringLiteral("sketch_display"), newDesignSketchDisplay()}},
                    tr("New Design"), &refused);
   refreshProjectsPanel();
   if (!answer) {
@@ -926,6 +985,7 @@ void MainWindow::openDesignMoved(const QString& path) {
   qInfo().noquote() << QStringLiteral("Projects panel: the open design follows: %1 -> %2").arg(from, m_filePath);
   // Its edit lock: the old path's released, the new path's taken.
   m_locks->designSaved(m_filePath);
+  scheduleFileWatch(); // the moved file (mitcad#5170)
   updateVersionStatus();
 }
 
@@ -1198,7 +1258,10 @@ void MainWindow::panelProjectSettings(const QString& root) {
     }
   };
   host.status = [this, root] { return m_projectsPanel != nullptr ? m_projectsPanel->stateText(root) : QString(); };
-  host.settingsChanged = [this](const QJsonObject&) { refreshProjectsPanel(); };
+  host.settingsChanged = [this, root](const QJsonObject&) {
+    refreshProjectsPanel();
+    followProjectPolicy(root); // the design policy (mitcad#4973)
+  };
   host.testBroker = [this](QWidget* parent, const QString& broker, const QString& prefix) {
     m_live->testBroker(parent, broker, prefix);
   };

@@ -6,7 +6,10 @@
 // band is the stub of the latest message when that is a problem or came
 // with a button, and nothing after a routine notice (mitcad#3203); the
 // history is newest first, a repeated message one entry, at most
-// kMaxEntries.
+// kMaxEntries. A refused model command's error is put right by the same
+// command's success on the same target (mitcad#3715). A message's details
+// (mitcad#4397: a send's warnings behind its count) stay with its entry, a
+// warning's lifetime and stub unchanged.
 #include "UnitTests.hpp"
 #include "framework/MessageLog.hpp"
 
@@ -15,6 +18,10 @@
 
 #include <QDate>
 #include <QDateTime>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QJsonValue>
+#include <QPair>
 #include <QString>
 #include <QTime>
 
@@ -306,6 +313,59 @@ void sourceTests() {
   CHECK(log.entries().at(1).text == empty);
 }
 
+// The warning history (mitcad#4510, Show Warning History): the warnings and
+// the actions refused, newest first by time, each once; a refused action is
+// an error that keeps the band's rules for errors; the history lists all.
+void warningHistoryTests() {
+  MessageLog log;
+  const QString blocked = QStringLiteral("Finish the command or the sketch first.");
+  log.add(QStringLiteral("Fillet2: too large"), NoticeLevel::Error, QStringLiteral("F5"), at(0));
+  log.add(QStringLiteral("Shell1: a face was left out"), NoticeLevel::Warning, QStringLiteral("F6"), at(1));
+  log.add(QStringLiteral("Saved."), NoticeLevel::Information, QString(), at(2));
+  CHECK(log.add(blocked, NoticeLevel::Error, QString(), at(3), QString(), QString(), QString(), QJsonArray(),
+                MessageDetails(), false, true));
+  // A refusal is an error in the band: shown in full until it is closed or
+  // the next command starts.
+  CHECK(log.full() != nullptr && log.full()->level == NoticeLevel::Error && log.full()->refusal);
+  CHECK(log.expire() == false);
+  // Refused again: one entry, counted, at its latest time.
+  log.add(blocked, NoticeLevel::Error, QString(), at(5), QString(), QString(), QString(), QJsonArray(),
+          MessageDetails(), false, true);
+  CHECK(log.size() == 4);
+  CHECK(log.latest()->count == 2 && log.latest()->time == at(5) && log.latest()->refusal);
+  // The same text again without the mark stays one listed entry.
+  log.add(blocked, NoticeLevel::Error, QString(), at(6));
+  CHECK(log.size() == 4 && log.latest()->count == 3 && log.latest()->refusal);
+  CHECK(MessageLog::inWarningHistory(*log.latest()));
+  // Listed: the refusal and the warning, newest first; not the failed
+  // feature's error nor the information.
+  const std::vector<const MessageEntry*> listed = log.warningHistory();
+  CHECK(listed.size() == 2);
+  if (listed.size() == 2) {
+    CHECK(listed[0]->text == blocked);
+    CHECK(listed[1]->level == NoticeLevel::Warning);
+    CHECK(listed[1]->feature == QStringLiteral("F6"));
+  }
+  // The history keeps every level.
+  CHECK(log.entries().size() == 4);
+  // A warning that comes again later, after other messages, is a new entry
+  // and comes first.
+  log.add(QStringLiteral("Shell1: a face was left out"), NoticeLevel::Warning, QStringLiteral("F6"), at(7));
+  const std::vector<const MessageEntry*> again = log.warningHistory();
+  CHECK(again.size() == 3);
+  if (again.size() == 3) {
+    CHECK(again[0]->level == NoticeLevel::Warning && again[0]->time == at(7));
+    CHECK(again[1]->text == blocked);
+    CHECK(again[2]->time == at(1));
+  }
+  // Not a refusal: an ordinary error.
+  MessageEntry error;
+  error.level = NoticeLevel::Error;
+  CHECK(!MessageLog::inWarningHistory(error));
+  error.refusal = true;
+  CHECK(MessageLog::inWarningHistory(error));
+}
+
 void historyTests() {
   MessageLog log;
   log.add(QStringLiteral("Fillet2: too large"), NoticeLevel::Error, QStringLiteral("F5"), at(0));
@@ -323,6 +383,11 @@ void historyTests() {
   // The same text at another level is another entry.
   log.add(QStringLiteral("Done."), NoticeLevel::Information, QString(), at(4));
   CHECK(log.size() == 3);
+  // Numbered in the order they came, a repeated message keeping its
+  // entry's number (mitcad#4011: the log line and the row's tooltip).
+  CHECK(log.entries().at(2).number == 1);
+  CHECK(log.entries().at(1).number == 2);
+  CHECK(log.entries().at(0).number == 3);
   // At most kMaxEntries, the oldest dropped.
   for (int i = 0; i < MessageLog::kMaxEntries + 10; ++i) {
     log.add(QStringLiteral("Message %1").arg(i), NoticeLevel::Information, QString(), at(10 + i));
@@ -330,6 +395,9 @@ void historyTests() {
   CHECK(log.size() == MessageLog::kMaxEntries);
   CHECK(log.entries().front().text == QStringLiteral("Message %1").arg(MessageLog::kMaxEntries + 9));
   CHECK(log.entries().back().text == QStringLiteral("Message 10"));
+  // The numbers go on past the dropped ones.
+  CHECK(log.entries().front().number == 3 + MessageLog::kMaxEntries + 10);
+  CHECK(log.entries().back().number == 3 + 11);
 }
 
 // A message with a button (mitcad#1416): it waits for its answer; a hint, a
@@ -470,9 +538,117 @@ void resolveTests() {
   CHECK(log.shownError(QStringLiteral("feature")) == nullptr);
 }
 
+// A refused model command's error is put right by the same command's
+// later success on the same target (mitcad#3715): a refused Reorient
+// Design, then one that turns the design, leaves no error in the band,
+// neither in full nor as the stub; the history keeps it, resolved. Another
+// command's success, or the same command's on another target, leaves it.
+void commandSubjectTests() {
+  const auto command = [](const char* name, std::initializer_list<QPair<QString, QJsonValue>> fields = {}) {
+    QJsonObject out{{QStringLiteral("cmd"), QString::fromLatin1(name)}};
+    for (const auto& field : fields) {
+      out.insert(field.first, field.second);
+    }
+    return out;
+  };
+  // The whole design: the turn's own values are no target.
+  const QString reorient = MessageLog::commandSubject(
+      command("reorient_design", {{QStringLiteral("axis"), QStringLiteral("z")}, {QStringLiteral("degrees"), 180}}));
+  CHECK(reorient == QStringLiteral("command/reorient_design/design"));
+  CHECK(MessageLog::commandSubject(command("reorient_design", {{QStringLiteral("axis"), QStringLiteral("z")},
+                                                               {QStringLiteral("degrees"), 90}})) == reorient);
+  CHECK(MessageLog::commandSubject(command("reorient_design", {{QStringLiteral("plane"), QStringLiteral("xz")}})) ==
+        reorient);
+  CHECK(MessageLog::commandSubject(QJsonObject{}).isEmpty());
+  // A feature's command, by the feature it acts on.
+  const QString editF4 = MessageLog::commandSubject(
+      command("edit_feature", {{QStringLiteral("uid"), QStringLiteral("F4")}, {QStringLiteral("suppressed"), true}}));
+  const QString editF40 =
+      MessageLog::commandSubject(command("edit_feature", {{QStringLiteral("uid"), QStringLiteral("F40")}}));
+  CHECK(editF4 == QStringLiteral("command/edit_feature/uid%3DF4"));
+  CHECK(editF40 != editF4);
+  CHECK(!MessageLog::sourceCovers(editF4, editF40) && !MessageLog::sourceCovers(editF40, editF4));
+  // An occurrence's path is one segment: a parent's does not cover its
+  // child's.
+  const QString parent = MessageLog::commandSubject(
+      command("reset_assembly_pose", {{QStringLiteral("occurrence"), QStringLiteral("Frame:1")}}));
+  const QString child = MessageLog::commandSubject(
+      command("reset_assembly_pose", {{QStringLiteral("occurrence"), QStringLiteral("Frame:1/Leg:2")}}));
+  CHECK(!child.mid(parent.size()).startsWith(QLatin1Char('/')));
+  CHECK(!MessageLog::sourceCovers(parent, child));
+  // A command on the whole design does not cover one on a target.
+  CHECK(!MessageLog::sourceCovers(MessageLog::commandSubject(command("edit_feature")), editF4));
+
+  MessageLog log;
+  const QString refused = QStringLiteral(
+      "Reorient Design cannot turn the design exactly: Body2 of Component1 (made by Extrude1) departs from the turn "
+      "after Extrude1: its centre is 20.000 mm from where the turn takes it");
+  CHECK(log.add(refused, NoticeLevel::Error, QString(), at(0), QString(), QString(), reorient));
+  CHECK(log.full()->subject == reorient);
+  // Another command's success, the same command's on a feature, Save's
+  // information: the error stays.
+  CHECK(!log.resolve(editF4));
+  CHECK(!log.resolve(QStringLiteral("parameter")));
+  CHECK(!log.resolve(QStringLiteral("feature")));
+  CHECK(!log.add(QStringLiteral("Saved."), NoticeLevel::Information, QString(), at(1)));
+  CHECK(log.shown() == MessageLog::Shown::Full && log.full()->text == refused);
+  // The same command succeeded: it goes, the history keeps it put right.
+  CHECK(log.resolve(reorient));
+  CHECK(log.shown() == MessageLog::Shown::None);
+  CHECK(log.size() == 2 && log.entries().back().resolved);
+  CHECK(!log.entries().front().resolved); // Save's message is no error
+
+  // As the stub too, and the feature's own error is not touched.
+  CHECK(log.add(QStringLiteral("Edit refused"), NoticeLevel::Error, QString(), at(2), QString(), QString(), editF4));
+  CHECK(log.commandStarted());
+  CHECK(log.shown() == MessageLog::Shown::Stub);
+  CHECK(!log.resolve(editF40));
+  CHECK(!log.resolve(reorient));
+  CHECK(log.shown() == MessageLog::Shown::Stub);
+  CHECK(log.resolve(editF4));
+  CHECK(log.shown() == MessageLog::Shown::None);
+}
+
+void detailsTests() {
+  MessageLog log;
+  MessageDetails details;
+  details.window = QStringLiteral("Send Details");
+  details.log = QStringLiteral("Send details");
+  details.title = QStringLiteral("Sent 1 plate to Bambu Studio.");
+  details.sections.append({QStringLiteral("Warnings"),
+                           {QStringLiteral("Nozzle diameter: the printer has 2 extruders"),
+                            QStringLiteral("3 settings: kept by the materials of only some filament slots")}});
+  CHECK(!details.isEmpty() && MessageDetails().isEmpty());
+  CHECK(details.text() == QStringLiteral("Sent 1 plate to Bambu Studio.\n\nWarnings\n"
+                                         "Nozzle diameter: the printer has 2 extruders\n"
+                                         "3 settings: kept by the materials of only some filament slots"));
+  const QString line = QStringLiteral("Sent 1 plate to Bambu Studio. 2 warnings.");
+  CHECK(log.add(line, NoticeLevel::Warning, QString(), at(0), QString(), QString(), QString(), QJsonArray(),
+                details));
+  CHECK(log.latest()->details.text() == details.text());
+  CHECK(log.full()->details.title == details.title);
+  // A warning still: it fades after 10 s into its stub, which keeps them.
+  CHECK(log.expire());
+  CHECK(log.shown() == MessageLog::Shown::Stub);
+  CHECK(log.stub()->details.sections.size() == 1);
+  // Sent again: one entry, counted, the newest send's details.
+  MessageDetails again = details;
+  again.sections[0].second.removeLast();
+  CHECK(log.add(line, NoticeLevel::Warning, QString(), at(1), QString(), QString(), QString(), QJsonArray(), again));
+  CHECK(log.size() == 1 && log.latest()->count == 2);
+  CHECK(log.latest()->details.sections[0].second.size() == 1);
+  // A message without details has none. The warning sent again is shown in
+  // full, so this lower-level one goes to the history only.
+  CHECK(!log.add(QStringLiteral("Saved."), NoticeLevel::Information, QString(), at(2)));
+  CHECK(log.latest()->details.isEmpty());
+  CHECK(log.full()->details.title == details.title);
+}
+
 int messageLogTests() {
   failures = 0;
+  detailsTests();
   resolveTests();
+  commandSubjectTests();
   lifetimeTests();
   bandTests();
   routineTests();
@@ -480,6 +656,7 @@ int messageLogTests() {
   withdrawTests();
   sourceTests();
   historyTests();
+  warningHistoryTests();
   actionTests();
   recomputeSummaryTests();
   return failures;

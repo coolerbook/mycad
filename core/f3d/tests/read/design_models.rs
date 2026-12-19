@@ -20,6 +20,8 @@
 //!   (mitcad#96).
 //! - The settings of patterns and mirrors: symmetry, compute option,
 //!   distance type, suppressed elements and the join flag (mitcad#186).
+//! - The names of construction planes, axes and points, renamed ones the
+//!   items' own objects keep among them (mitcad#3976).
 
 use std::path::PathBuf;
 
@@ -710,9 +712,17 @@ fn dressup_edges_match_the_reference_dumps() {
                         missing += 1;
                         continue;
                     }
-                    if mine.len() == theirs.len()
-                        && mine.iter().all(|m| theirs.iter().any(|t| near(m, t)))
-                    {
+                    // Edges the history step proves (mitcad#4375) are the
+                    // whole chain the item rounded: the dump's among them.
+                    let stepped = ours[s].edges.iter().flatten().any(|r| {
+                        matches!(r, ir::Reference::Edge(fp) if fp.f3d.as_ref()
+                            .and_then(|f| f.found.as_deref())
+                            .is_some_and(design::inputs::proven_by_step))
+                    });
+                    let chain = stepped && theirs.iter().all(|t| mine.iter().any(|m| near(m, t)));
+                    let same = mine.len() == theirs.len()
+                        && mine.iter().all(|m| theirs.iter().any(|t| near(m, t)));
+                    if chain || same {
                         found += 1;
                     } else {
                         differ.push(format!("{what}: set {s}: {mine:?}, dump {theirs:?}"));
@@ -1173,8 +1183,10 @@ fn sweeps_and_lofts_match_the_reference_dumps() {
                 let theirs = sweep_inputs(item);
                 let mine = twins.get(k).map(|t| sweep_inputs(t));
                 // The options the stream decoder reads since mitcad#25 (a
-                // sweep's orientation, a loft's closed and solid flags, a
-                // pipe's section and hollow flag) where the dump has them.
+                // sweep's orientation, a loft's closed and solid flags and,
+                // since mitcad#2195, its Tangent Edges flag where the stream
+                // tells it, a pipe's section and hollow flag) where the dump
+                // has them.
                 let options = |i: &ir::TimelineItem| {
                     let d = i
                         .detail
@@ -1183,7 +1195,7 @@ fn sweeps_and_lofts_match_the_reference_dumps() {
                         .unwrap_or_default();
                     let keys: &[&str] = match kind {
                         "SweepFeature" => &["orientation"],
-                        "LoftFeature" => &["isClosed", "isSolid"],
+                        "LoftFeature" => &["isClosed", "isSolid", "isTangentEdgesMerged"],
                         _ => &["sectionType", "isHollow"],
                     };
                     keys.iter()
@@ -1365,9 +1377,13 @@ fn selections_match_the_reference_dumps() {
                         let extent = |v: &serde_json::Value| {
                             v["extentDefinition"]["_type"].as_str().map(str::to_owned)
                         };
-                        // An extent up to an object is not decoded.
-                        if extent(&theirs).as_deref() != Some("OneSideToExtentDefinition") {
-                            same("extentDefinition", extent(&mine) == extent(&theirs));
+                        same("extentDefinition", extent(&mine) == extent(&theirs));
+                        // An extent up to an object, with its object
+                        // (mitcad#3960).
+                        if extent(&theirs).as_deref() == Some("OneSideToExtentDefinition") {
+                            let to =
+                                |v: &serde_json::Value| key(&v["extentDefinition"]["toEntity"]);
+                            same("toEntity", to(&mine) == to(&theirs));
                         }
                     }
                     _ => {
@@ -1819,10 +1835,42 @@ fn construction_axes_match_the_reference_dumps() {
     assert!(differ.is_empty(), "{differ:#?}");
 }
 
+/// A symmetric circular pattern's suppressed ids of a dump (`detail`) in
+/// the model's order, as the decoder gives them (mitcad#5014); None for
+/// any other pattern (a full turn too) or without ids. The dump's ids
+/// number the elements along the turn, the original ⌊q / 2⌋ (the
+/// one-option variant of 4 elements over 90°: the API's element 2 is the
+/// original, its records listed in the API's order); the model's are 0,
+/// 1, …, a on (a = q − 1 − ⌊q / 2⌋), then 1, 2, … back as a + 1, a + 2, ….
+fn symmetric_turn_ids(detail: &serde_json::Value) -> Option<serde_json::Value> {
+    if detail.get("isSymmetric")? != true {
+        return None;
+    }
+    let value = |key: &str| detail.get(key)?.get("value")?.as_f64();
+    let angle = value("totalAngle")?;
+    if (angle.abs() - std::f64::consts::TAU).abs() <= 1e-9 {
+        return None;
+    }
+    let q = value("quantity")?.round() as i64;
+    let back = q / 2;
+    let ahead = q - 1 - back;
+    let ids = detail.get("suppressedElementsIds")?.as_array()?;
+    let model: Vec<i64> = ids
+        .iter()
+        .map(|id| {
+            let step = id.as_i64()? - back;
+            Some(if step >= 0 { step } else { ahead - step })
+        })
+        .collect::<Option<_>>()?;
+    Some(serde_json::json!(model))
+}
+
 /// The settings of patterns and mirrors (mitcad#186): every decoded
 /// symmetry flag, compute option, distance type, suppressed list and join
 /// flag is the dump's (the one-option variants of each among the models),
-/// and a path pattern's flip and orientation (mitcad#673).
+/// and a path pattern's flip and orientation (mitcad#673). A symmetric
+/// circular pattern's suppressed list is the model's order
+/// ([`symmetric_turn_ids`], mitcad#5014).
 #[test]
 fn pattern_settings_match_the_reference_dumps() {
     let Some(dir) = models_dir() else {
@@ -1864,8 +1912,13 @@ fn pattern_settings_match_the_reference_dumps() {
                     differ.push(format!("{id}: {}: not decoded", item.name().unwrap_or("?")));
                     continue;
                 };
-                let theirs = serde_json::to_value(item.detail.as_ref()).unwrap_or_default();
+                let mut theirs = serde_json::to_value(item.detail.as_ref()).unwrap_or_default();
                 let mine = serde_json::to_value(twin.detail.as_ref()).unwrap_or_default();
+                if kind == "CircularPatternFeature"
+                    && let Some(ids) = symmetric_turn_ids(&theirs)
+                {
+                    theirs["suppressedElementsIds"] = ids;
+                }
                 for key in keys {
                     let Some(value) = mine.get(key) else {
                         continue;
@@ -2167,4 +2220,142 @@ fn hole_directions_match_the_reference_dumps() {
     }
     assert!(differ.is_empty(), "{differ:#?}");
     assert!(agree > 0 || models_dir().is_none());
+}
+
+/// The names of construction planes, axes and points (mitcad#3976): every
+/// one is the dump's, renamed ones too, whose names the file keeps in the
+/// item's own plane, axis or point object, not in the item's tail (an
+/// offset plane named `Plane5` was decoded as `Plane1`).
+#[test]
+fn construction_item_names_match_the_reference_dumps() {
+    let Some(dir) = models_dir() else {
+        eprintln!("reference models not found; skipped");
+        return;
+    };
+    let (mut agree, mut renamed, mut differ) = (0usize, 0usize, Vec::new());
+    for (id, f3d, json) in models(&dir) {
+        let text = std::fs::read_to_string(&json).unwrap();
+        let reference = ir::Dump::from_json(&text).unwrap_or_else(|e| panic!("{id}: {e}"));
+        let designs = design::decode_path(&f3d).unwrap_or_else(|e| panic!("{id}: {e}"));
+        let Some(decoded) = designs.into_iter().find_map(|d| d.dump) else {
+            panic!("{id}: no design decoded");
+        };
+        for (kind, default) in [
+            ("ConstructionPlane", "Plane"),
+            ("ConstructionAxis", "Axis"),
+            ("ConstructionPoint", "Point"),
+        ] {
+            let twins = of_kind(&decoded, kind);
+            for (k, item) in of_kind(&reference, kind).into_iter().enumerate() {
+                let Some(expected) = item.name() else {
+                    continue;
+                };
+                // By timeline index; items of a timeline group have none in
+                // the dump, so by their order among the items of their type.
+                let twin = match item.index {
+                    Some(_) => twins.iter().find(|d| d.index == item.index),
+                    None => twins.get(k),
+                }
+                .copied();
+                match twin.and_then(ir::TimelineItem::name) {
+                    Some(name) if name == expected => {
+                        agree += 1;
+                        let shown = expected.strip_prefix(default).unwrap_or("x");
+                        if shown.is_empty() || !shown.bytes().all(|b| b.is_ascii_digit()) {
+                            renamed += 1;
+                        }
+                    }
+                    other => differ.push(format!("{id}: {kind} {expected}: decoded {other:?}")),
+                }
+            }
+        }
+    }
+    println!(
+        "construction item names: {agree} agree ({renamed} renamed), {} differ",
+        differ.len()
+    );
+    for d in &differ {
+        println!("  {d}");
+    }
+    assert!(differ.is_empty(), "{differ:#?}");
+    assert!(agree > 0 || models_dir().is_none());
+}
+
+/// Fillet and chamfer edges proven by the item's history step (mitcad#4375,
+/// `inputs::step_proofs`, whatever the names find): each set's edges in the
+/// dump are among the edges the step proves for that set (by the middle
+/// point; a tangent chain's other edges come with the one picked).
+#[test]
+fn step_proven_dressup_edges_match_the_reference_dumps() {
+    let Some(dir) = models_dir() else {
+        eprintln!("reference models not found; skipped");
+        return;
+    };
+    let (mut agree, mut unproven) = (0usize, 0usize);
+    let mut dressups = false;
+    let mut differ = Vec::new();
+    let near = |a: &ir::Vec3, b: &ir::Vec3| (0..3).all(|i| (a[i] - b[i]).abs() < 1e-6);
+    for (id, f3d, json) in models(&dir) {
+        let text = std::fs::read_to_string(&json).unwrap();
+        let reference = ir::Dump::from_json(&text).unwrap_or_else(|e| panic!("{id}: {e}"));
+        let documents = design::documents(&f3d).unwrap_or_else(|e| panic!("{id}: {e}"));
+        let Some((label, doc)) = documents.into_iter().next() else {
+            continue;
+        };
+        let decoded = design::decode_document(&doc, &label).unwrap_or_else(|e| panic!("{id}: {e}"));
+        let Some(dump) = decoded.dump else { continue };
+        let proofs = design::inputs::step_proofs(&dump, &doc);
+        for kind in ["FilletFeature", "ChamferFeature"] {
+            let positions: Vec<usize> = dump
+                .timeline_items()
+                .iter()
+                .enumerate()
+                .filter(|(_, i)| i.object_type() == Some(kind))
+                .map(|(p, _)| p)
+                .collect();
+            for (k, item) in of_kind(&reference, kind).into_iter().enumerate() {
+                dressups = true;
+                let Some(position) = positions.get(k) else {
+                    continue;
+                };
+                let what = format!("{id}: {}", item.name().unwrap_or("?"));
+                let Some((_, sets)) = proofs.iter().find(|(p, _)| p == position) else {
+                    unproven += 1;
+                    continue;
+                };
+                let dumped = edge_sets(item);
+                if dumped.len() != sets.len() {
+                    differ.push(format!(
+                        "{what}: {} sets, dump {}",
+                        sets.len(),
+                        dumped.len()
+                    ));
+                    continue;
+                }
+                for (s, (theirs, proven)) in dumped.iter().zip(sets).enumerate() {
+                    let theirs = mid_points(theirs);
+                    if theirs.is_empty() {
+                        continue;
+                    }
+                    if theirs.iter().all(|t| proven.iter().any(|p| near(t, p))) {
+                        agree += 1;
+                    } else {
+                        differ.push(format!(
+                            "{what}: set {s}: proven {proven:?}, dump {theirs:?}"
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    println!(
+        "fillet and chamfer sets proven by the history step: {agree} agree, {} differ, \
+         {unproven} items not proven",
+        differ.len()
+    );
+    for d in &differ {
+        println!("  {d}");
+    }
+    assert!(differ.is_empty(), "{differ:#?}");
+    assert!(agree > 0 || !dressups);
 }

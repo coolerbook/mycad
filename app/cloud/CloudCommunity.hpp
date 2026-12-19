@@ -13,9 +13,10 @@
 // with the account's when signed in with one; the app's own identity
 // browses and has Sign In… for copying.
 //
-// Pictures are kept on this computer (community::picturePath): one kept
-// already is not fetched again; at most four are fetched at a time, in the
-// order they were asked for.
+// Pictures are kept on this computer (community::picturePath, a draft's
+// community::projectPicturePath): one kept already is not fetched again;
+// at most four are fetched at a time, in the order they were asked for; one
+// that failed is not kept, so the next ask fetches it again.
 //
 // Copy to My Projects forks the publication into the account's personal
 // space (`publication_fork`), opens the new project as a working copy in
@@ -92,6 +93,11 @@ public:
                    std::function<void(const community::Publication& publication, const QString& error)> done);
   // A picture's file on this computer ("" when it could not be fetched).
   void picture(const QString& ref, int ord, std::function<void(const QString& path)> done);
+  // A card's thumbnail on this computer: its publication's file, or a
+  // draft's project picture (`project_picture`, mitcad#3997); "" when it
+  // has none or it could not be fetched. One that failed is asked for
+  // again at the next call.
+  void cardPicture(const community::Card& card, std::function<void(const QString& path)> done);
   // Copy to My Projects with the copy's licence (ForkOffer::licence):
   // `done` with "" once the project opens, else the failure in words.
   void copyToProjects(const community::Publication& publication, const QString& licence,
@@ -104,9 +110,10 @@ public:
   // part p1" and "Cloud community: part p1 fetched" ("from the cache").
   void fetchPart(const community::Publication& publication, const QString& licence,
                  std::function<void(const community::Part& part, const QString& error)> done);
-  // Open (mitcad#2978): fetched as fetchPart fetches it, its failure in
-  // Open's words (community::openErrorText).
-  void openPart(const community::Publication& publication, const QString& licence,
+  // Open (mitcad#2978): the publication in the same cache, without a fork
+  // and without an account (`publication_open`, mitcad#2983), its failure
+  // in Open's words (community::openErrorText); the same logs.
+  void openPart(const community::Publication& publication,
                 std::function<void(const community::Part& part, const QString& error)> done);
   // Any core command of MitCad Cloud on a thread of its own, as the others
   // are sent (the Community library's, mitcad#2776, cloud/CloudLibraryData.hpp):
@@ -118,15 +125,17 @@ private:
   // sends nothing.
   void send(const QJsonObject& command, Answer done);
   void nextPicture();
-  void fetch(const community::Publication& publication, const QString& licence, bool opening,
+  // `cmd` (fetchPart's or openPart's) sent for the publication `ref`.
+  void fetch(const QJsonObject& cmd, const QString& ref, bool opening,
              std::function<void(const community::Part& part, const QString& error)> done);
 
   struct PictureJob {
-    QString ref;
-    int ord = 0;
+    QJsonObject command; // publication_file or project_picture
     QString path;
     QList<std::function<void(const QString&)>> done;
   };
+  // A picture kept at `path` by `command`, fetched unless it is kept.
+  void keepPicture(const QJsonObject& command, const QString& path, std::function<void(const QString&)> done);
 
   Host m_host;
   QList<PictureJob> m_pictures; // waiting, in order

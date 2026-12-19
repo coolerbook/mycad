@@ -214,7 +214,7 @@ ui_step "double-click Extrude2"            ui_double_click_logged "Timeline Extr
 ui_expect_log "Editing F6 with Extrude" "editing Extrude2"
 ui_expect_log "Extrude Wall Thickness: 2 mm" "the thickness came from the feature"
 ui_mark
-ui_step "Two Sides"                        ui_choose "Panel Extrude input direction" 1
+ui_step "Two Sides"                        ui_click_logged "Panel Extrude input direction=two_sides"
 ui_expect_new "Extrude: Direction = Two Sides" "two sides chosen" 30
 ui_expect_new "Preview Extrude: ok" "two sides previewed" 30
 # A negative side ends on the other side's side (mitcad#765): with 10 up,
@@ -269,10 +269,10 @@ ui_expect_volume "New body Body3 (F7.b0): volume \([0-9.]*\) mm3" \
 echo "--- Extrude from 25 below XY up to it"
 ui_step "extrude (E)"                      ui_key e
 ui_expect_log "Extrude Profiles: 1 profile [profile r{c1} of F5]" "the circle taken"
-ui_step "Offset start"                     ui_choose "Panel Extrude input start" 1
+ui_step "Offset start"                     ui_click_logged "Panel Extrude input start=offset"
 ui_step "offset -25"                       ui_type_in "Panel Extrude input start_offset" "-25"
 ui_expect_log "Extrude Offset: -25 = -25 mm" "start offset typed"
-ui_step "To Object"                        ui_choose "Panel Extrude input extent" 1
+ui_step "To Object"                        ui_click_logged "Panel Extrude input extent=to_object"
 ui_expect_log "Extrude: Extent = To Object" "to object chosen"
 ui_expect_log "Datum xy at" "the object input takes planes"
 ui_step "pick XY"                          ui_click_logged "Datum xy"
@@ -429,8 +429,13 @@ echo "--- Edited to counterdrills, tapered 2 degrees"
 ui_mark
 ui_step "double-click Hole1"               ui_double_click_logged "Timeline Hole1"
 ui_expect_new "Editing F3 with Hole" "editing Hole1 again"
-ui_expect_new "tap=clearance, drill=angle, clearance_family=metric, clearance_size=M6, clearance_fit=normal" \
-  "it opens as an M6 clearance hole, its Screw Standard Metric (mitcad#3034)"
+ui_expect_new "Panel Hole choices:" "the edited Hole choices are logged"
+hole_choices=$(sed -n "$((UI_MARK + 1)),\$s/^Panel Hole choices: //p" "$UI_LOG" | tail -n 1)
+for choice in tap=clearance drill=angle clearance_family=metric clearance_size=M6 clearance_fit=normal; do
+  [[ ", $hole_choices, " == *", $choice, "* ]] ||
+    ui_fail "the edited M6 clearance hole should have $choice: $hole_choices"
+done
+echo "ok   it opens as an M6 clearance hole, its Screw Standard Metric (mitcad#3034)"
 ui_expect_new "Hole values kept from the size: cb_depth" "with its typed depth kept"
 ui_step "Counterdrill"                     ui_choose "Panel Hole input type" 2
 ui_expect_new "Hole: Hole Type = Counterdrill" "counterdrill chosen"
@@ -485,7 +490,7 @@ ui_start_app --open "$WORK/drilled.mitcad"
 ui_step "fit (F6)"                         ui_key F6
 ui_step "double-click Hole1"               ui_double_click_logged "Timeline Hole1"
 ui_expect_log "Editing F5 with Hole" "the hole opens for editing"
-ui_expect_log "Panel Hole choices: placement=sketch, extent=through_all" "at sketch points, through all"
+ui_expect_log "Panel Hole choices: hole_preset=__none, placement=sketch, extent=through_all" "at sketch points, through all"
 ui_expect_log "type=counterdrill, tap=simple, drill=flat" "a counterdrill with a flat bottom"
 ui_expect_log "Hole Counterdrill Diameter: 11 mm" "its counterdrill's diameter"
 ui_expect_log "Hole Counterdrill Angle: 90 deg" "its counterdrill's angle"

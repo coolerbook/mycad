@@ -19,7 +19,8 @@
 #   - Loft: a 40 mm square up to a 20 mm one 30 mm above: a frustum; again
 #     with a Direction start condition (the squares' sketches, hidden since
 #     the first loft uses them, shown with their light bulbs), edited to
-#     weight 2; and through a rail along one corner.
+#     weight 2; and through a rail along one corner (the sketches shown
+#     again, since the second loft's new use hides them, mitcad#3605).
 #   - Coil: 3 turns of pitch 10 round a 40 mm diameter, placed by a click;
 #     edited (mitcad#3361): its flat-end inputs hidden for Spiral, a Flat
 #     Start and a Start Transition of 90 deg typed in the panel give 3.5
@@ -313,6 +314,11 @@ ui_expect_log "Added loft (New Body) through 2 sections" "loft added"
 ui_expect_volume "New body Body4 (F12.b0): volume \([0-9.]*\) mm3" 34400 "taking off along the normal" 1e-5
 
 echo "--- Loft2 edited: its condition loads; weight 2"
+# A feature just added reaches the timeline after the commit's display
+# update, which the OK step's sync need not wait for (the panel answers it
+# while it is busy): its row's place is waited for before the double-click
+# (mitcad#3556).
+ui_expect_log "Timeline Loft2 at" "Loft2 on the timeline"
 ui_step "double-click Loft2"               ui_double_click_logged "Timeline Loft2"
 ui_expect_log "Editing F12 with Loft" "editing Loft2"
 ui_expect_log "Panel Loft choices: start_condition=direction" "the condition loaded"
@@ -327,9 +333,18 @@ ui_expect_log "Edited F12" "Loft2 edited"
 ui_expect_volume "Body Body4 (F12.b0): volume [0-9.]* -> \([0-9.]*\) mm3" 38778.43822302147 "a longer takeoff" 1e-5
 
 echo "--- Loft3: the squares through a rail along a corner"
+# Loft2 is a new use of the squares' sketches, so they hide again
+# (mitcad#3605): their light bulbs show them once more.
+ui_mark
+ui_step "show Sketch4 again (Browser)"     ui_click_logged "Browser eye Root/Sketches/Sketch4"
+ui_expect_new "Visibility Root/Sketches/Sketch4: shown" "the lower square's sketch shown"
+ui_step "show Sketch5 again (Browser)"     ui_click_logged "Browser eye Root/Sketches/Sketch5"
+ui_expect_new "Visibility Root/Sketches/Sketch5: shown" "the upper square's sketch shown"
+ui_mark
 ui_step "loft (search)"                    ui_command "Loft"
 ui_step "the lower square"                 ui_click_pick "profile F4/"
 ui_step "the upper square"                 ui_click_pick "profile F6/"
+ui_expect_new "Loft Profiles: 2 profiles [profile $RECT of F4; profile $RECT of F6]" "two sections in order"
 ui_step "Rails"                            ui_choose "Panel Loft input guide" 1
 ui_expect_log "Panel Loft input rails.0.path at" "a rail row shown"
 ui_step "the rail input"                   ui_click_logged "Panel Loft input rails.0.path"
@@ -353,6 +368,7 @@ ui_expect_log "Added coil (New Body), diameter 40" "coil added"
 ui_expect_volume "New body Body6 (F14.b0): volume \([0-9.]*\) mm3" 4737.410096881198 "coil" 1e-5
 
 echo "--- Coil's flat ends (mitcad#3361): a flat start typed in the panel"
+ui_expect_log "Timeline Coil1 at" "Coil1 on the timeline"
 ui_mark
 ui_step "double-click Coil1"               ui_double_click_logged "Timeline Coil1"
 ui_expect_new "Editing F14 with Coil" "editing Coil1"
@@ -450,6 +466,7 @@ expect_row Sweep fraction2 hidden "Distance 2 hidden: nothing lies before the pr
 ui_step "OK (Enter)"                       ui_key Return
 ui_expect_log "Added sweep (New Body) along 1 curve(s)" "sweep added"
 ui_expect_volume "New body Body2 (F14.b0): volume \([0-9.]*\) mm3" 160 "the square along 40 mm" 1e-5
+ui_expect_log "Timeline Sweep1 at" "Sweep1 on the timeline"
 ui_mark
 ui_step "double-click Sweep1"              ui_double_click_logged "Timeline Sweep1"
 ui_expect_new "Panel Sweep choices: type=surface" "opens with its guide surface"
@@ -496,6 +513,7 @@ ui_expect_new "Added helix (New Body), 3 turns of 10, right-handed" "helix added
 ui_expect_volume "New body Body2 (F4.b0): volume \([0-9.]*\) mm3" "$(helix 3 31)" "three turns" 1e-5
 
 echo "--- Helix2 edited: 25 high at pitch 5, left-handed"
+ui_expect_log "Timeline Helix2 at" "Helix2 on the timeline"
 ui_mark
 ui_step "double-click Helix2"              ui_double_click_logged "Timeline Helix2"
 ui_expect_new "Editing F4 with Helix" "editing Helix2"

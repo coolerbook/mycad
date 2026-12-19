@@ -30,16 +30,21 @@
 #include <gp_Vec.hxx>
 
 #include "../OcctViewer.hpp"
+#include "../view/ViewToolTip.hpp"
 #include "../framework/CommandRegistry.hpp"
 #include "../framework/Diagnostics.hpp"
 #include "../framework/Dialogs.hpp"
 #include "../framework/Json.hpp"
+#include "../framework/KeyPosition.hpp"
+#include "../framework/MenuBarReveal.hpp"
 #include "../framework/ModelBusy.hpp"
+#include "../framework/ModelMessages.hpp"
 #include "../framework/ModelShapes.hpp"
 #include "../framework/Numbers.hpp"
 #include "../framework/ParameterField.hpp"
 #include "../framework/Theme.hpp"
 #include "../framework/TestSync.hpp"
+#include "FieldClearance.hpp"
 #include "HoverReveal.hpp"
 #include "SketchConflict.hpp"
 #include "SketchFieldStyle.hpp"
@@ -85,7 +90,8 @@ public:
 
   static bool isSwitchKey(const QKeyEvent* key) {
     const Qt::KeyboardModifiers held = key->modifiers() & ~Qt::KeyboardModifiers(Qt::KeypadModifier);
-    return key->key() == Qt::Key_D && held == Qt::ControlModifier;
+    // Or a non-Latin layout's key at D's place (mitcad#5001).
+    return (key->key() == Qt::Key_D || keyAtPosition(*key) == Qt::Key_D) && held == Qt::ControlModifier;
   }
 
   bool eventFilter(QObject* watched, QEvent* event) override {
@@ -124,11 +130,11 @@ bool dragsFreely(Qt::KeyboardModifiers modifiers) {
 constexpr double kPointPixels = 8.0;
 constexpr double kCurvePixels = 6.0;
 
-// The fields float over the view, whose background does not follow the
-// palette: always light, with the light roles' text, frame and selection
-// (SketchFieldStyle.hpp).
-const QString kFieldStyle = valueFieldStyle(false);
-const QString kInvalidFieldStyle = valueFieldStyle(true);
+// The fields float over the view: light, with the light roles' text, frame
+// and selection, unless Preferences › Sketch › Dark value fields on a dark
+// view is on and the view's background is dark, which gives the roles' dark
+// values (SketchFieldStyle.hpp, mitcad#5162). SketchController::fieldStyle
+// chooses; restyleFields follows a change of either.
 
 // A dimension's value or a constraint's glyph of sketch `uid` as a
 // selection item ("fix:<entity>" for a fixed entity's lock).
@@ -202,11 +208,12 @@ QRectF insideOf(QRectF row, const QRectF& bounds) {
 }
 
 // The width a value field needs to show all of its text: the text, its
-// margins (a name label before it), the frame and padding of kFieldStyle,
+// margins (a name label before it), the frame and padding of the field style,
 // the line edit's own margin and cursor, and each icon button at its side
 // (the fx button), as wide as the line edit makes them (16 px icon, 6 px
-// frame, 4 px margin). From `base` up to a third of the view, never
-// narrower than `base` (mitcad#1724).
+// frame, 4 px margin; kValueFieldFrame and kValueFieldIconButton, which
+// the start width of mitcad#5161 counts too). From `base` up to a third of
+// the view, never narrower than `base` (mitcad#1724).
 struct FieldFit {
   int width = 0; // the field's width
   int text = 0;  // its text's
@@ -215,10 +222,10 @@ struct FieldFit {
 
 FieldFit fieldFit(const QLineEdit& edit, int base, int viewWidth) {
   const QMargins margins = edit.textMargins();
-  int chrome = margins.left() + margins.right() + 2 * 1 + 2 * 4 + 2 * 2 + 4;
+  int chrome = margins.left() + margins.right() + kValueFieldFrame;
   for (const QToolButton* button : edit.findChildren<QToolButton*>(QString(), Qt::FindDirectChildrenOnly)) {
     if (button->defaultAction() && button->defaultAction()->isVisible()) {
-      chrome += 16 + 6 + 4;
+      chrome += kValueFieldIconButton;
     }
   }
   // Its step buttons (mitcad#2327).
@@ -282,6 +289,20 @@ QRectF clearPlace(const QRectF& row, const QPointF& away, const QRectF& bounds, 
   return bestCost < kNone ? best : crowded;
 }
 
+// The point of what a drawing tool's value measures that its dimension's
+// value lies away from (mitcad#4283): a length's middle, an angle's corner,
+// the centre of a circle, an arc or an ellipse.
+std::optional<V2> measuredFrom(const ToolPreview::FieldDimension& value) {
+  if (value.model.curves.empty()) {
+    return std::nullopt;
+  }
+  const Curve2& curve = value.model.curves.front().curve;
+  if (value.dimension.type == QLatin1String("angle")) {
+    return curve.a;
+  }
+  return curve.type == Curve2::Type::Line ? curve.middle() : curve.center;
+}
+
 // The sources of sketch mode's errors (mitcad#1621,
 // SketchHost::showSourceError): each goes when its source closes, the
 // sketch's with all of them.
@@ -309,6 +330,13 @@ SketchOp::SketchOp(SketchController& controller) : m_c(controller) {
   }
   // The last action's refusal is no longer shown (mitcad#1566).
   m_c.setConflict(QStringLiteral("action"), {});
+  // Add constraints while drawing (mitcad#4341), for the whole action.
+  m_drawingConstraints = addConstraintsWhileDrawing();
+}
+
+void SketchOp::logDrawingConstraintSkipped(const QString& point, const QString& what) {
+  qDebug().noquote() << QStringLiteral("Snap constraint skipped: %1 %2: add constraints while drawing is off")
+                            .arg(point.isEmpty() ? QStringLiteral("-") : point, what);
 }
 
 SketchOp::~SketchOp() {
@@ -482,6 +510,23 @@ void SketchOp::followScale(const V2& anchor, double factor) {
 }
 
 QJsonValue SketchOp::pointInput(const Snap& snap) {
+  // Add constraints while drawing off (mitcad#4341): the origin is not the
+  // sketch's fixed point but a free one at (0, 0), so that what starts
+  // there can be dragged; a free point the sketch has there already is
+  // shared, as any other point, so that chains through the origin stay
+  // joined.
+  if (!m_drawingConstraints &&
+      (snap.kind == Snap::Kind::Origin ||
+       (snap.sharesPoint() && !snap.point.isEmpty() && snap.point == model().originPoint()))) {
+    const SketchModel& sketch = model();
+    for (const PointData& p : sketch.points) {
+      if (!p.fixed && !p.reference && p.axis.isEmpty() && dist(p.at, V2{0.0, 0.0}) < 1e-9 &&
+          !sketch.convertible(p.id)) {
+        return p.id;
+      }
+    }
+    return xy(V2{0.0, 0.0});
+  }
   // A projected point is not shared (mitcad#3182): the new curve's own
   // point there, which constrain() holds on it.
   if (snap.sharesPoint()) {
@@ -509,6 +554,15 @@ QJsonValue SketchOp::pointInput(const Snap& snap) {
 }
 
 void SketchOp::constrain(QString point, const Snap& snap) {
+  // Add constraints while drawing off (mitcad#4341): the point stays where
+  // it snapped, held by nothing; a body item is not projected either (the
+  // projection was only there to hold the point).
+  if (!m_drawingConstraints) {
+    if (snap.onGeometry() || snap.aligned()) {
+      logDrawingConstraintSkipped(point, snap.describe());
+    }
+    return;
+  }
   // `point` is a copy of its own: projectBody below reloads the sketch.
   const auto coincident = [&](const QString& entity) {
     if (entity.isEmpty() || entity == point) {
@@ -677,6 +731,28 @@ void SketchOp::constrain(QString point, const Snap& snap) {
   default:
     break;
   }
+  // Level or plumb with an acquired point (mitcad#4282): Horizontal or
+  // Vertical between the two points, only when safe, as the other
+  // automatic constraints; the origin made now when the sketch lacks it.
+  const auto align = [&](const QString& with, const QString& type) {
+    if (with.isEmpty() || point.isEmpty()) {
+      return;
+    }
+    const QString other = axisInput(with);
+    if (other.isEmpty() || other == point) {
+      return;
+    }
+    QString made;
+    if (addAuto(QJsonObject{{QStringLiteral("type"), type},
+                            {QStringLiteral("a"), point},
+                            {QStringLiteral("b"), other}},
+                QStringLiteral("alignment"), &made) &&
+        !made.isEmpty()) {
+      m_aligned << made;
+    }
+  };
+  align(snap.level, QStringLiteral("horizontal_points"));
+  align(snap.plumb, QStringLiteral("vertical_points"));
 }
 
 void SketchOp::addConstraint(const QJsonObject& constraint) {
@@ -685,12 +761,19 @@ void SketchOp::addConstraint(const QJsonObject& constraint) {
   attempt(cmd);
 }
 
-bool SketchOp::addAuto(const QJsonObject& constraint, const QString& why) {
+bool SketchOp::addAuto(const QJsonObject& constraint, const QString& why, QString* made) {
   const QString text = constraintText(constraint);
   if (m_autoTried.contains(text)) {
     return false;
   }
   m_autoTried.insert(text);
+  if (!m_drawingConstraints) {
+    // Add constraints while drawing off (mitcad#4341): for UI tests.
+    const QString source = why.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(why);
+    qDebug().noquote() << QStringLiteral("Auto constraint skipped: %1%2: add constraints while drawing is off")
+                              .arg(text, source);
+    return false;
+  }
   QJsonObject cmd = command(QStringLiteral("sketch.add_constraint"));
   cmd.insert(QStringLiteral("constraint"), constraint);
   cmd.insert(QStringLiteral("auto"), true);
@@ -698,7 +781,12 @@ bool SketchOp::addAuto(const QJsonObject& constraint, const QString& why) {
   const bool keptConflicted = m_conflicted;
   // Skipped without a hint: nothing of it painted either (mitcad#1566).
   const QStringList shownConflict = m_c.conflictItems(QStringLiteral("action"));
-  const bool done = run(cmd);
+  QJsonObject answer;
+  const bool done = run(cmd, &answer);
+  if (done && made != nullptr) {
+    const QJsonArray ids = answer.value(QStringLiteral("constraints")).toArray();
+    *made = ids.isEmpty() ? QString() : ids.first().toString();
+  }
   m_conflicted = keptConflicted;
   m_c.setConflict(QStringLiteral("action"), shownConflict);
   const QString source = why.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(why);
@@ -935,6 +1023,12 @@ bool SketchOp::commit() {
   if (!m_notices.isEmpty()) {
     m_c.notice(m_notices.join(QStringLiteral("; ")));
   }
+  // The Horizontal and Vertical a click added level or plumb with an
+  // acquired point (mitcad#4282): highlighted for a moment, so that an
+  // alignment made by the snap is seen.
+  if (depth > m_depth && !m_aligned.isEmpty()) {
+    m_c.flashConstraints(m_aligned);
+  }
   return depth > m_depth;
 }
 
@@ -960,6 +1054,37 @@ void SketchOp::rollback() {
   m_c.host().refreshScene();
 }
 
+int SketchOp::mark() {
+  if (m_busy) {
+    return m_depth; // nothing ran (mitcad#2500)
+  }
+  try {
+    return m_c.undoDepth();
+  } catch (const std::exception& e) {
+    qWarning().noquote() << QStringLiteral("Sketch action depth unreadable: %1").arg(errorText(e));
+    return -1;
+  }
+}
+
+void SketchOp::rollbackTo(int mark) {
+  // Never before the action's own start, nor to a depth that was unread.
+  if (m_busy || mark < m_depth) {
+    return;
+  }
+  try {
+    for (int guard = 0; guard < 64 && m_c.undoDepth() > mark; ++guard) {
+      m_c.runModel({{QStringLiteral("cmd"), QStringLiteral("undo")}});
+    }
+  } catch (const std::exception& e) {
+    qWarning().noquote() << QStringLiteral("Sketch action not taken back: %1").arg(errorText(e));
+  }
+  // Back at the start: the next command names the step, as the first.
+  if (mark == m_depth && !m_relabel) {
+    m_label.clear();
+  }
+  m_stale = true;
+}
+
 // ---------------------------------------------------------------------------
 // SketchController
 
@@ -970,11 +1095,43 @@ SketchController::SketchController(SketchHost& host, OcctViewer& viewer, Command
   m_dimensionText = dimensionText == QStringLiteral("name")         ? DimensionText::Name
                     : dimensionText == QStringLiteral("name_value") ? DimensionText::NameValue
                                                                     : DimensionText::Value;
-  m_showPoints = QSettings().value(QStringLiteral("sketch/showPoints"), true).toBool();
+  // Show points as this session has it, else Preferences › Sketch › Show
+  // sketch points (mitcad#3625, off by default).
+  m_showPoints = sessionShowPoints();
+  // Show axes as the palette last saved it, on when nothing is saved
+  // (mitcad#4352, mitcad#4630).
+  m_showAxes = showSketchAxes();
+  // Show dimensions and Show constraints as last saved, on when nothing is
+  // saved (mitcad#5365).
+  m_showDimensions = showSketchDimensions();
+  m_showConstraints = showSketchConstraints();
   m_showComb = QSettings().value(QStringLiteral("sketch/curvatureComb"), false).toBool(); // mitcad#2520
+  // Snap to point alignment (mitcad#4282): off until the user turns it on.
+  m_pointAlignment = QSettings().value(QStringLiteral("sketch/pointAlignment"), false).toBool();
   // Off, every shown sketch's points are drawn without markers, finished
-  // sketches too (mitcad#1764).
+  // sketches and 3D sketches too (mitcad#1764, mitcad#3625).
   viewer.setSketchPointsHidden(!m_showPoints);
+  // The preference changed (or imported): every window takes it as its
+  // Show points (mitcad#3625).
+  connect(&SketchPreferenceNotifier::instance(), &SketchPreferenceNotifier::sketchPointsChanged, this,
+          &SketchController::applyShowPoints);
+  // Show center points (mitcad#4705, on by default): with Show points off,
+  // whether every shown sketch's centres keep their markers; a change
+  // reaches every window's view and overlay at once.
+  viewer.setSketchCentresShown(showCenterPoints());
+  connect(&SketchPreferenceNotifier::instance(), &SketchPreferenceNotifier::centerPointsChanged, this,
+          [this](bool on) {
+            m_viewer.setSketchCentresShown(on);
+            m_overlay->update();
+            // The centre's marker over a selected curve's highlight follows.
+            m_overlay->logHighlights();
+          });
+  // Dark value fields on a dark view (mitcad#5162): open fields follow the
+  // preference, the view's background and the theme.
+  connect(&SketchPreferenceNotifier::instance(), &SketchPreferenceNotifier::darkValueFieldsChanged, this,
+          [this] { restyleFields(); });
+  connect(&viewer, &OcctViewer::backgroundToneChanged, this, [this] { restyleFields(); });
+  connect(&viewer, &OcctViewer::themeChanged, this, [this] { restyleFields(); });
   liveControllers().push_back(this);
   viewer.installEventFilter(this);
   // After the frame, which may have moved the camera. The overlay follows
@@ -1078,6 +1235,18 @@ SketchController::SketchController(SketchHost& host, OcctViewer& viewer, Command
   const int dwell = qEnvironmentVariableIntValue("MITCAD_TEST_DWELL_MS", &dwellSet);
   m_dwellTimer.setInterval(dwellSet && dwell > 0 ? dwell : 400);
   connect(&m_dwellTimer, &QTimer::timeout, this, &SketchController::acquireAtDwell);
+  // The alignment a click added, highlighted for 500 ms (mitcad#4282).
+  m_flashTimer.setSingleShot(true);
+  m_flashTimer.setInterval(500);
+  connect(&m_flashTimer, &QTimer::timeout, this, [this] {
+    if (m_flashed.isEmpty()) {
+      return;
+    }
+    qDebug().noquote() << QStringLiteral("Sketch constraints no longer highlighted: %1")
+                              .arg(m_flashed.join(QLatin1Char(' ')));
+    m_flashed.clear();
+    m_overlay->update();
+  });
   // The constraints and dimensions of the curve or point the pointer rests
   // on (mitcad#3205). Not timers the UI tests' sync waits for: a test that
   // rests the pointer waits for the reveal's log line; MITCAD_TEST_REVEAL_MS
@@ -1102,6 +1271,11 @@ SketchController::SketchController(SketchHost& host, OcctViewer& viewer, Command
     }
     clearReveal(QStringLiteral("the pointer left"));
   });
+  // The step list's reveal (mitcad#3647): the same linger, so that the
+  // pointer can go from the step to the symbol.
+  m_stepRevealLinger.setSingleShot(true);
+  m_stepRevealLinger.setInterval(m_revealLinger.interval());
+  connect(&m_stepRevealLinger, &QTimer::timeout, this, &SketchController::endStepHover);
 }
 
 SketchController::~SketchController() {
@@ -1113,6 +1287,9 @@ void SketchController::enter(const QString& uid) {
   m_uid = uid;
   m_clickPlaces.clear();
   m_acquired.clear();
+  m_alignPoints.clear();
+  m_flashed.clear();
+  m_flashTimer.stop();
   m_dwellTimer.stop();
   m_surfaceAround.reset();
   m_surfaceHits.clear();
@@ -1142,6 +1319,12 @@ void SketchController::enter(const QString& uid) {
                             .arg(m_model.name, m_showProfiles ? QStringLiteral("on") : QStringLiteral("off"));
   qDebug().noquote() << QStringLiteral("Sketch %1 opens with Show points %2")
                             .arg(m_model.name, m_showPoints ? QStringLiteral("on") : QStringLiteral("off"));
+  qDebug().noquote() << QStringLiteral("Sketch %1 opens with Show axes %2")
+                            .arg(m_model.name, m_showAxes ? QStringLiteral("on") : QStringLiteral("off"));
+  qDebug().noquote() << QStringLiteral("Sketch %1 opens with Show dimensions %2")
+                            .arg(m_model.name, m_showDimensions ? QStringLiteral("on") : QStringLiteral("off"));
+  qDebug().noquote() << QStringLiteral("Sketch %1 opens with Show constraints %2")
+                            .arg(m_model.name, m_showConstraints ? QStringLiteral("on") : QStringLiteral("off"));
   // Where the sketch lies in the design, which the overlay shows (mitcad#254).
   const gp_Pnt& origin = m_model.frame.origin;
   const V2 designOrigin = toSketch(m_model.frame, gp_Pnt(0.0, 0.0, 0.0));
@@ -1161,15 +1344,27 @@ void SketchController::enter(const QString& uid) {
                               .arg(m_model.name, m_model.surface->describe());
   }
   m_viewer.setSketchPlane(toAx3(m_model.frame));
+  // The idle pointer is the sketch pen while the sketch is edited
+  // (mitcad#3609); a tool's precision cross comes before it.
+  m_viewer.setSketchEditing(true);
   m_overlay->show();
 }
 
 void SketchController::leave() {
   closePickList(QStringLiteral("sketch finished")); // mitcad#2957
   clearReveal(QStringLiteral("the sketch ended")); // mitcad#3205
+  // The step list's reveal ends with the sketch (mitcad#3647).
+  m_stepRevealLinger.stop();
+  m_stepReveal = StepReveal();
+  logStepReveal();
   m_pointerAnnotation.clear();
+  m_pointerRow.clear();
+  m_pointerRowMembers.clear();
   m_pointerOut = false;
   stopTool();
+  // The view's usual pointer again once the sketch is finished or
+  // cancelled (mitcad#3609), after the tool's cross gave way to the pen.
+  m_viewer.setSketchEditing(false);
   closeEditor();
   // The sketch finished: its errors go with it (mitcad#1621).
   m_host.closeMessageSource(kSketchSource);
@@ -1214,6 +1409,7 @@ void SketchController::leave() {
   m_bodyScreenRevision = -1;
   m_hover.clear();
   m_picked.clear();
+  m_pickedLook = PickedLook::CommandInput;
   m_hoverAnnotation.clear();
   // No refusal's items painted in the next sketch (mitcad#1566).
   m_conflicts.clear();
@@ -1235,12 +1431,20 @@ void SketchController::reload() {
     return;
   }
   ScopedTiming timing("sketch reload"); // the sketch query read again (mitcad#670)
+  // Its parts (mitcad#4966): where a dense drawing's reload goes.
+  ScopedTiming readTiming("sketch reload read");
   try {
     const QJsonObject sketch =
         m_host.queryObject({{QStringLiteral("query"), QStringLiteral("sketch")}, {QStringLiteral("uid"), m_uid}});
+    readTiming.finish();
     // The curvature comb's curves are read from it (mitcad#2520).
     m_combSketch = sketch;
-    if (m_model.load(sketch)) {
+    ScopedTiming loadTiming("sketch reload load");
+    const bool loaded = m_model.load(sketch);
+    loadTiming.setDetail(QStringLiteral("%1 points, %2 curves").arg(m_model.points.size()).arg(m_model.curves.size()));
+    loadTiming.finish();
+    if (loaded) {
+      ScopedTiming placeTiming("sketch reload place");
       // The frame in the design, where the view shows the component
       // (mitcad#505); the sketch coordinates stay the same.
       const gp_Trsf placement = m_host.sketchPlacement(m_uid);
@@ -1265,6 +1469,9 @@ void SketchController::reload() {
           m_revealedIds = relatedAnnotations(m_model, m_revealed);
         }
       }
+      // The step list's reveal (mitcad#3647): a constraint deleted, undone
+      // away or gone in a reload leaves it.
+      keepStepReveal();
       // The plane the view looks at and the pointer meets: moved with the
       // sketch by Redefine Sketch Plane (onto a curved face's carrier plane
       // too, mitcad#1768).
@@ -1274,23 +1481,28 @@ void SketchController::reload() {
         m_viewer.setGridOnCurvedFace(m_model.surface.has_value());
       }
     }
+    ScopedTiming documentTiming("sketch reload document");
     const QJsonObject document = m_host.queryObject({{QStringLiteral("query"), QStringLiteral("document")}});
+    documentTiming.finish();
     const QJsonObject units = document.value(QStringLiteral("units")).toObject();
     // The same revision means the same definition (the body geometry read
     // for it holds).
     m_revision = QString::number(document.value(QStringLiteral("revision")).toDouble(), 'f', 0);
     m_unit = units.value(QStringLiteral("length")).toString(QStringLiteral("mm"));
     m_unitScale = unitScale(m_unit);
-    // The unit's decimal places (mitcad#3401): the readouts drawn next
-    // show them.
-    m_lengthDecimals = std::clamp(units.value(QStringLiteral("sketch_length_decimals")).toInt(kDefaultLengthDecimals),
-                                  0, kMaxLengthDecimals);
+    // The unit's decimal places (mitcad#3401), the angles' places and the
+    // trailing zeros of both (mitcad#3618): the readouts drawn next show
+    // them.
+    const SketchNumberStyles styles = SketchNumberStyles::fromUnits(units);
+    m_lengthStyle = styles.length;
+    m_angleStyle = styles.angle;
     m_lengthDisplay = lengthDisplayFromName(units.value(QStringLiteral("length_display")).toString());
   } catch (const std::exception&) {
     // The sketch was just taken back; the main window leaves sketch mode.
   }
   // A curve or point the pick list offers gone (an undo meanwhile): its
   // rows would pick nothing (mitcad#2957, mitcad#3182).
+  ScopedTiming statusTiming("sketch reload status");
   if (std::any_of(m_pickListCurves.cbegin(), m_pickListCurves.cend(), [this](const QString& id) {
         return m_model.curve(id) == nullptr && m_model.point(id) == nullptr;
       })) {
@@ -1310,25 +1522,39 @@ void SketchController::reload() {
     m_loggedProjections = projections;
     qDebug().noquote() << projections;
   }
+  statusTiming.finish();
+  ScopedTiming spacingsTiming("sketch reload spacings");
   logSpacings();
+  spacingsTiming.finish();
   // What is drawn inactive (mitcad#721), also where the view never paints
   // (Windows session 0).
+  ScopedTiming inactiveTiming("sketch reload inactive");
   m_overlay->logInactive();
   // Its dimensions laid onto a curved face (mitcad#1853).
   m_overlay->logDimensionsOnFace();
+  inactiveTiming.finish();
   // Where their symbols are now: a change of the geometry moves them
   // without a change of the view (mitcad#723).
+  ScopedTiming glyphsTiming("sketch reload glyphs");
   logGlyphs();
   // Where a command's handle is after its preview moved the geometry
   // (mitcad#1563).
   logHandle();
+  glyphsTiming.finish();
   // A sketch that does not solve paints its conflicts (mitcad#1566).
+  ScopedTiming conflictTiming("sketch reload conflicts");
   conflictChanged();
+  conflictTiming.finish();
   // The curvature comb follows the curves, also at a drag's steps
   // (mitcad#2520).
+  ScopedTiming combTiming("sketch reload comb");
   updateCurvatureComb();
   updateConvertAction();
+  combTiming.finish();
   m_overlay->update();
+  // What listens to the sketch (the step list, the palette, the main
+  // window's panels).
+  ScopedTiming changedTiming("sketch reload changed");
   emit changed();
 }
 
@@ -1350,7 +1576,7 @@ void SketchController::setStalePreview(const QJsonObject& answer) {
     const QJsonArray xy = value.toArray();
     return V2{xy.at(0).toDouble(), xy.at(1).toDouble()};
   };
-  // `stale` of sketch.clean_up_stale_projections (core/model-api/src/commands.md).
+  // `stale` of sketch.clean_up_stale_projections (core/model-api/src/reference/sketch-projections.md).
   const QJsonObject stale = answer.value(QStringLiteral("stale")).toObject();
   const QJsonObject shown = stale.value(QStringLiteral("preview")).toObject();
   StalePreview preview;
@@ -1555,6 +1781,17 @@ void SketchController::logGlyphs() {
   for (const auto& entry : byConstraint) {
     lines << entry.second;
   }
+  // Each crowded row collapsed into its compact mark (mitcad#4575), for
+  // the UI tests: "Sketch compact row of c3 at 512,300: k4 k5 k6".
+  if (everyGlyph) {
+    for (const SketchOverlay::CompactMark& mark : m_overlay->compactMarks()) {
+      lines << QStringLiteral("Sketch compact row of %1 at %2,%3: %4")
+                   .arg(mark.entity)
+                   .arg(qRound(mark.rect.center().x() + window.x()))
+                   .arg(qRound(mark.rect.center().y() + window.y()))
+                   .arg(mark.members.join(QLatin1Char(' ')));
+    }
+  }
   const QString logged = lines.join(QLatin1Char('\n'));
   if (logged == m_loggedGlyphs) {
     return;
@@ -1645,7 +1882,12 @@ void SketchController::startTool(std::unique_ptr<SketchTool> tool) {
   clearReveal(QStringLiteral("a tool started")); // mitcad#3205
   stopTool();
   m_tool = std::move(tool);
-  m_viewer.setSketchInput(true, m_toolIcons.value(m_tool->name()));
+  // Its cursor's construction badge while its next pick makes construction
+  // geometry (mitcad#3652).
+  m_viewer.setSketchInput(true, m_toolIcons.value(m_tool->name()), m_construction && m_tool->usesConstruction());
+  // A Pointer move gesture without the key that pauses the alignment hints
+  // navigates while the tool runs, when one key is chosen (mitcad#4771).
+  m_viewer.setSketchHintKeyNavigation(true);
   ++m_toolSession; // the body geometry is read again for it
   m_viewer.setPickFilter(SelectFilter());
   qDebug().noquote() << QStringLiteral("Sketch tool %1").arg(m_tool->name());
@@ -1678,6 +1920,7 @@ void SketchController::stopTool() {
   qDebug().noquote() << QStringLiteral("Sketch tool ended: %1").arg(m_tool->name());
   m_dwellTimer.stop();
   releaseAcquired(QStringLiteral("the tool ended"));
+  releaseAlignPoints(QStringLiteral("the tool ended"));
   // Ended or switched: its errors go with it (mitcad#1621).
   m_host.closeMessageSource(kToolSource);
   // A tool may end itself from one of its own handlers: delete it later.
@@ -1686,6 +1929,7 @@ void SketchController::stopTool() {
   clearFields();
   m_hover.clear();
   m_picked.clear();
+  m_pickedLook = PickedLook::CommandInput;
   m_snap = Snap();
   m_viewer.setSketchInput(false);
   emit toolChanged(QString());
@@ -1749,8 +1993,10 @@ bool SketchController::cancel() {
   }
   if (m_tool) {
     // Esc releases the lines acquired for their extensions (mitcad#2035)
-    // and steps back as before.
+    // and the points acquired for their alignment (mitcad#4282), and steps
+    // back as before.
     releaseAcquired(QStringLiteral("Esc"));
+    releaseAlignPoints(QStringLiteral("Esc"));
     if (!m_tool->cancel()) {
       stopTool();
       hint(tr("Sketch: choose a tool, or %1.").arg(m_registry.shortcutHint(QStringLiteral("sketch.finish"))));
@@ -1912,6 +2158,13 @@ void SketchController::toggleConstruction() {
   qDebug().noquote() << QStringLiteral("Construction %1: %2")
                             .arg(allConstruction ? QStringLiteral("off") : QStringLiteral("on"),
                                  QJsonDocument(curves).toJson(QJsonDocument::Compact));
+  // Keep selection off (mitcad#4537, GitHub mitcad/Mitcad#1543): as after
+  // a constraint, the converted curves are no longer selected.
+  if (!keepSelectionAfterConstraint()) {
+    keepConstraintSelection(QString(), Selection());
+    m_host.setSelection({});
+    qDebug().noquote() << QStringLiteral("Construction: the selection is cleared (Keep selection off)");
+  }
 }
 
 void SketchController::toggleCenterline() {
@@ -1996,6 +2249,16 @@ void SketchController::updateConvertAction() {
   if (QAction* action = m_registry.action(QStringLiteral("sketch.freeze_projection"))) {
     action->setEnabled(selectionHasLinked());
   }
+  // Projection Link likewise (mitcad#3836).
+  if (QAction* action = m_registry.action(QStringLiteral("sketch.projection_link"))) {
+    action->setEnabled(selectionHasProjectionLink());
+  }
+  // Projection Position likewise (mitcad#3705), by its own rule (the design's
+  // saved Positions too).
+  if (QAction* action = m_registry.action(QStringLiteral("sketch.projection_position"))) {
+    const CommandDef* def = m_registry.find(QStringLiteral("sketch.projection_position"));
+    action->setEnabled(def != nullptr && def->enabled ? def->enabled() : selectionHasPositionProjection());
+  }
 }
 
 bool SketchController::selectionHasLinked() const {
@@ -2008,6 +2271,68 @@ bool SketchController::selectionHasLinked() const {
   });
 }
 
+bool SketchController::selectionHasProjectionLink() const {
+  if (!isActive()) {
+    return false;
+  }
+  // Projected curves and points of this sketch: those of Project results
+  // (linked or with Projection Link off) and other reference geometry
+  // (older unlinked results, which the model says it cannot link); not
+  // those linked to an assembly's file, which Freeze Projection takes.
+  return std::any_of(m_host.selection().begin(), m_host.selection().end(), [this](const SelectionItem& item) {
+    return item.owner == m_uid && (item.kind == SelectKind::SketchCurve || item.kind == SelectKind::SketchPoint) &&
+           !m_model.assemblyLinked.contains(item.name) &&
+           (m_model.linkSwitchable(item.name) || m_model.unlinkedProjected.contains(item.name) ||
+            m_model.convertible(item.name));
+  });
+}
+
+bool SketchController::selectionProjectionLinked() const {
+  if (!isActive()) {
+    return false;
+  }
+  return std::any_of(m_host.selection().begin(), m_host.selection().end(), [this](const SelectionItem& item) {
+    return item.owner == m_uid && (item.kind == SelectKind::SketchCurve || item.kind == SelectKind::SketchPoint) &&
+           m_model.linkSwitchable(item.name);
+  });
+}
+
+void SketchController::toggleProjectionLink() {
+  QJsonArray entities;
+  for (const SelectionItem& item : m_host.selection()) {
+    if (item.owner == m_uid && (item.kind == SelectKind::SketchCurve || item.kind == SelectKind::SketchPoint) &&
+        !m_model.assemblyLinked.contains(item.name)) {
+      entities.append(item.name);
+    }
+  }
+  if (entities.isEmpty()) {
+    hint(tr("Projection Link: select projected geometry first."));
+    return;
+  }
+  // Linked now: off; else on.
+  const bool linked = !selectionProjectionLinked();
+  SketchOp op(*this);
+  QJsonObject cmd = op.command(QStringLiteral("sketch.set_projection_link"));
+  cmd.insert(QStringLiteral("entities"), entities);
+  cmd.insert(QStringLiteral("linked"), linked);
+  QJsonObject result;
+  if (!op.run(cmd, &result)) {
+    const QString reason = op.error();
+    op.rollback();
+    error(tr("Projection Link: %1").arg(reason));
+    return;
+  }
+  op.commit();
+  QStringList changed;
+  for (const QJsonValue& v : result.value(QStringLiteral("changed")).toArray()) {
+    changed << v.toString();
+  }
+  qDebug().noquote() << QStringLiteral("Projection Link %1: %2")
+                            .arg(linked ? QStringLiteral("on") : QStringLiteral("off"),
+                                 changed.join(QStringLiteral(", ")));
+  updateConvertAction();
+}
+
 bool SketchController::selectionHasAssemblyLinked() const {
   if (!isActive()) {
     return false;
@@ -2015,6 +2340,39 @@ bool SketchController::selectionHasAssemblyLinked() const {
   return std::any_of(m_host.selection().begin(), m_host.selection().end(), [this](const SelectionItem& item) {
     return item.owner == m_uid && m_model.assemblyLinked.contains(item.name);
   });
+}
+
+int SketchController::positionProjectionOf(const SelectionItem& item) const {
+  if (!isActive() || item.owner != m_uid ||
+      (item.kind != SelectKind::SketchCurve && item.kind != SelectKind::SketchPoint)) {
+    return -1;
+  }
+  const std::vector<ProjectionData>& projections = m_model.projections;
+  for (std::size_t i = 0; i < projections.size(); ++i) {
+    const ProjectionData& p = projections[i];
+    // A link: geometry of another component (the root's too, whose link
+    // has no source path).
+    if (p.linked && p.topo && p.entities.contains(item.name)) {
+      return static_cast<int>(i);
+    }
+  }
+  return -1;
+}
+
+QVector<int> SketchController::positionProjections(const Selection& items) const {
+  QVector<int> found;
+  for (const SelectionItem& item : items) {
+    const int index = positionProjectionOf(item);
+    if (index >= 0 && !found.contains(index)) {
+      found.append(index);
+    }
+  }
+  std::sort(found.begin(), found.end());
+  return found;
+}
+
+QVector<int> SketchController::selectedPositionProjections() const {
+  return positionProjections(m_host.selection());
 }
 
 void SketchController::freezeProjection() {
@@ -2245,7 +2603,8 @@ static std::optional<QString> withoutSizeFactor(const QString& text, const QStri
 // (mitcad#3401), an expression with `2 * (…)` or `0.5 * (…)` in front or
 // without the one a switch put there, a parameter not the sketch's own as
 // `2 * name`. `unitScale` is millimetres per document unit.
-static QString switchedSizeText(const DimensionData& d, bool diameter, bool own, double unitScale, int decimals) {
+static QString switchedSizeText(const DimensionData& d, bool diameter, bool own, double unitScale,
+                                NumberStyle decimals) {
   const double factor = diameter ? 2.0 : 0.5;
   const QString scaled = lengthText(d.measured * factor, unitScale, decimals);
   if (d.driven) {
@@ -2274,10 +2633,21 @@ void SketchController::editDimension(const QString& id) {
   if (d == nullptr) {
     return;
   }
-  const QRectF rect = m_overlay->dimensionTextRect(id);
+  QRectF rect = m_overlay->dimensionTextRect(id);
+  // A distance dimension of an offset that is not drawn, its offset
+  // distance's label is (mitcad#3468; the list of work steps edits it): the
+  // editor opens on the label, which shows the same distance.
+  for (std::size_t i = 0; rect.isNull() && !d->offsetLabel.isEmpty() && i < m_model.dimensions.size(); ++i) {
+    if (m_model.dimensions[i].offsetLabel == d->offsetLabel) {
+      rect = m_overlay->dimensionTextRect(m_model.dimensions[i].id);
+    }
+  }
   const FieldSpec::Kind kind =
-      d->type == QStringLiteral("angle") || d->type == QStringLiteral("arc_angle") ? FieldSpec::Kind::Angle
-                                                                                   : FieldSpec::Kind::Length;
+      d->type == QStringLiteral("angle") || d->type == QStringLiteral("arc_angle") ||
+              d->type == QStringLiteral("handle_angle") || // a spline handle's (mitcad#3619)
+              d->type == QStringLiteral("segment_angle")   // a control polygon segment's (mitcad#4706)
+          ? FieldSpec::Kind::Angle
+          : FieldSpec::Kind::Length;
   // A measured value (a driven dimension, one without an expression) is
   // shown as the readouts show it, rounded with the unit's places (degrees
   // with four); accepted unchanged, it sends the measure with every digit
@@ -2291,7 +2661,7 @@ void SketchController::editDimension(const QString& id) {
   }
   qDebug().noquote() << QStringLiteral("Editing dimension %1 (%2)").arg(id, text);
   if (!exact.isEmpty()) {
-    text = kind == FieldSpec::Kind::Angle ? angleNumberText(d->measured) : formatLength(d->measured);
+    text = kind == FieldSpec::Kind::Angle ? angleNumberText(d->measured, m_angleStyle) : formatLength(d->measured);
   }
   const QString rounded = text;
   // A name given to the parameter is part of the text, to be deleted
@@ -2413,7 +2783,7 @@ void SketchController::editDimension(const QString& id) {
     const DimensionData shown = *d;
     const QString prefix = named.isEmpty() ? QString() : QStringLiteral("%1 = ").arg(named);
     const double scale = m_unitScale;
-    const int decimals = m_lengthDecimals;
+    const NumberStyle decimals = m_lengthStyle;
     addEditorSizeSwitch(wasDiameter, [shown, text, prefix, own, scale, decimals, wasDiameter](bool diameter) {
       return diameter == wasDiameter ? text : prefix + switchedSizeText(shown, diameter, own, scale, decimals);
     });
@@ -2485,7 +2855,7 @@ void SketchController::keepAsUserParameter(const QString& id) {
     return;
   }
   // The bare own name: the parameter moves, the dimension uses it at the
-  // same value (commands.md, Values).
+  // same value (reference/core.md, Values).
   SketchOp op(*this);
   QJsonObject cmd = op.command(QStringLiteral("sketch.set_dimension"));
   cmd.insert(QStringLiteral("dimension"), id);
@@ -2777,6 +3147,33 @@ void SketchController::freePattern(const QString& id) {
   qDebug().noquote() << QStringLiteral("Freed pattern %1").arg(id);
 }
 
+void SketchController::acknowledgeWarnings(bool acknowledged) {
+  if (!isActive()) {
+    return;
+  }
+  const QString name = m_model.name;
+  // The sketch edit's own path (SketchOp): its undo step, the model-busy
+  // and read-only refusals, and the scene, the Timeline, the Browser and
+  // the warnings badge refreshed from the model afterwards.
+  SketchOp op(*this);
+  const QJsonObject cmd{{QStringLiteral("cmd"), QStringLiteral("acknowledge_warnings")},
+                        {QStringLiteral("uids"), QJsonArray{m_uid}},
+                        {QStringLiteral("acknowledged"), acknowledged}};
+  if (!op.run(cmd)) {
+    const QString reason = op.error();
+    op.rollback();
+    qDebug().noquote() << QStringLiteral("Acknowledge refused: %1").arg(reason);
+    error(reason);
+    return;
+  }
+  op.commit();
+  // "Acknowledged warning of Sketch3 from the Sketch Palette", for UI tests.
+  qDebug().noquote() << QStringLiteral("%1 %2 from the Sketch Palette")
+                            .arg(acknowledged ? QStringLiteral("Acknowledged warning of")
+                                              : QStringLiteral("Showing warning again of"),
+                                 name);
+}
+
 const TextData* SketchController::selectedText() const {
   const Selection& selection = m_host.selection();
   if (selection.size() != 1) {
@@ -2843,6 +3240,10 @@ void SketchController::setConstruction(bool on) {
     m_construction = on;
     qDebug().noquote() << QStringLiteral("Construction mode %1").arg(on ? QStringLiteral("on")
                                                                          : QStringLiteral("off"));
+    if (m_tool) {
+      // The running tool's cursor follows at once (mitcad#3652).
+      m_viewer.setSketchConstruction(on && m_tool->usesConstruction());
+    }
     emit optionsChanged();
     emit constructionModeChanged();
     m_overlay->update();
@@ -2880,8 +3281,41 @@ void SketchController::setExtensionSnap(bool on) {
   m_overlay->update();
 }
 
+void SketchController::setPointAlignment(bool on) {
+  if (on == m_pointAlignment) {
+    return;
+  }
+  m_pointAlignment = on;
+  QSettings().setValue(QStringLiteral("sketch/pointAlignment"), on);
+  qDebug().noquote() << QStringLiteral("Snap to point alignment %1")
+                            .arg(on ? QStringLiteral("on") : QStringLiteral("off"));
+  if (!on) {
+    releaseAlignPoints(QStringLiteral("Snap to point alignment turned off"));
+    if (!m_extensionSnap) {
+      m_dwellTimer.stop();
+    }
+  }
+  emit optionsChanged();
+  m_overlay->update();
+}
+
+void SketchController::flashConstraints(const QStringList& ids) {
+  if (ids.isEmpty()) {
+    return;
+  }
+  m_flashed = ids;
+  // For UI tests: what the view draws highlighted for 500 ms.
+  qDebug().noquote() << QStringLiteral("Sketch constraints highlighted: %1").arg(ids.join(QLatin1Char(' ')));
+  m_flashTimer.start();
+  m_overlay->update();
+}
+
 void SketchController::restartDwell(const QPointF& position, Qt::KeyboardModifiers modifiers) {
-  if (!m_tool || !m_tool->snaps() || !m_extensionSnap || m_dragging || dragsFreely(modifiers)) {
+  // The key chosen in Preferences (Pause alignment hints with, mitcad#4771)
+  // pauses the hints; a Pointer move gesture of the other key moves the
+  // view, and the pointer does not rest on the sketch meanwhile.
+  if (!m_tool || !m_tool->snaps() || !(m_extensionSnap || m_pointAlignment) || m_dragging ||
+      pausesAlignmentHints(modifiers) || m_viewer.pointerMoveAction() != NavigationAction::None) {
     m_dwellTimer.stop();
     return;
   }
@@ -2896,8 +3330,9 @@ void SketchController::restartDwell(const QPointF& position, Qt::KeyboardModifie
 }
 
 void SketchController::acquireAtDwell() {
-  if (!isActive() || !m_tool || !m_tool->snaps() || !m_extensionSnap || m_dragging || m_editor ||
-      dragsFreely(QGuiApplication::keyboardModifiers())) {
+  if (!isActive() || !m_tool || !m_tool->snaps() || !(m_extensionSnap || m_pointAlignment) || m_dragging ||
+      m_editor || pausesAlignmentHints(QGuiApplication::keyboardModifiers()) ||
+      m_viewer.pointerMoveAction() != NavigationAction::None) {
     return;
   }
   // The line the pointer rests on: snapped onto a line of the sketch
@@ -2910,7 +3345,31 @@ void SketchController::acquireAtDwell() {
     return;
   }
   const Snap under = m_snap;
-  const CurveData* line = under.kind == Snap::Kind::OnCurve && under.axis.isEmpty() && !under.onExtension()
+  // A point of the sketch (an end, a centre, a Point, a projected point)
+  // or the origin, for its alignment guides (mitcad#4282).
+  if (m_pointAlignment && (under.atPoint() || under.kind == Snap::Kind::Origin)) {
+    const QString point = under.point.isEmpty() ? originPick() : under.point;
+    // For UI tests, with the point's id; the view marks it.
+    if (m_alignPoints.removeAll(point) > 0) {
+      qDebug().noquote() << QStringLiteral("Sketch point %1 released").arg(point);
+    } else {
+      if (m_alignPoints.size() >= 2) {
+        const QString oldest = m_alignPoints.takeFirst();
+        qDebug().noquote() << QStringLiteral("Sketch point %1 dropped: a third point acquired").arg(oldest);
+      }
+      m_alignPoints << point;
+      qDebug().noquote() << QStringLiteral("Sketch point %1 acquired: its alignment guides snap").arg(point);
+    }
+    updateCursor(m_cursor);
+    if (m_cursorValid) {
+      m_tool->move(m_snap);
+    }
+    placeFields();
+    m_overlay->update();
+    return;
+  }
+  const CurveData* line = m_extensionSnap && under.kind == Snap::Kind::OnCurve && under.axis.isEmpty() &&
+                                  !under.onExtension() && !under.aligned()
                               ? m_model.curve(under.curve)
                               : nullptr;
   if (line == nullptr || !line->isLine() || !line->axis.isEmpty()) {
@@ -2937,6 +3396,16 @@ void SketchController::acquireAtDwell() {
   m_overlay->update();
 }
 
+void SketchController::releaseAlignPoints(const QString& why) {
+  if (m_alignPoints.isEmpty()) {
+    return;
+  }
+  qDebug().noquote() << QStringLiteral("Sketch points released (%1): %2")
+                            .arg(why, m_alignPoints.join(QLatin1Char(' ')));
+  m_alignPoints.clear();
+  m_overlay->update();
+}
+
 void SketchController::releaseAcquired(const QString& why) {
   if (m_acquired.isEmpty()) {
     return;
@@ -2947,12 +3416,52 @@ void SketchController::releaseAcquired(const QString& why) {
 }
 
 void SketchController::setShowDimensions(bool on) {
+  if (on == m_showDimensions) {
+    return;
+  }
+  // Saved, so that the next start opens with it too (mitcad#5365), from
+  // the palette's box, A and a double-click on a shown dimension alike.
+  saveShowSketchDimensions(on);
+  // For UI tests.
+  qDebug().noquote() << QStringLiteral("Show dimensions %1").arg(on ? QStringLiteral("on") : QStringLiteral("off"));
+  // Every document window follows it, as Show axes (mitcad#4630).
+  for (SketchController* controller : liveControllers()) {
+    if (controller != this) {
+      controller->applyShowDimensions(on);
+    }
+  }
+  applyShowDimensions(on);
+}
+
+void SketchController::applyShowDimensions(bool on) {
+  if (on == m_showDimensions) {
+    return;
+  }
   m_showDimensions = on;
   emit optionsChanged();
   m_overlay->update();
 }
 
 void SketchController::setShowConstraints(bool on) {
+  if (on == m_showConstraints) {
+    return;
+  }
+  // Saved for the next start (mitcad#5365), as Show dimensions.
+  saveShowSketchConstraints(on);
+  // For UI tests.
+  qDebug().noquote() << QStringLiteral("Show constraints %1").arg(on ? QStringLiteral("on") : QStringLiteral("off"));
+  for (SketchController* controller : liveControllers()) {
+    if (controller != this) {
+      controller->applyShowConstraints(on);
+    }
+  }
+  applyShowConstraints(on);
+}
+
+void SketchController::applyShowConstraints(bool on) {
+  if (on == m_showConstraints) {
+    return;
+  }
   m_showConstraints = on;
   emit optionsChanged();
   m_overlay->update();
@@ -2965,10 +3474,12 @@ void SketchController::setShowPoints(bool on) {
   if (on == m_showPoints) {
     return;
   }
-  QSettings().setValue(QStringLiteral("sketch/showPoints"), on);
+  // For the rest of the session only: Preferences › Sketch › Show sketch
+  // points is what is saved (mitcad#3625).
+  setSessionShowPoints(on);
   // For UI tests (mitcad#1705).
   qDebug().noquote() << QStringLiteral("Show points %1").arg(on ? QStringLiteral("on") : QStringLiteral("off"));
-  // One setting per user (mitcad#1764): every document window follows it.
+  // Every document window follows it (mitcad#1764).
   for (SketchController* controller : liveControllers()) {
     if (controller != this) {
       controller->applyShowPoints(on);
@@ -2982,13 +3493,41 @@ void SketchController::applyShowPoints(bool on) {
     return;
   }
   m_showPoints = on;
-  // Every shown sketch's points, the edited one's and finished ones'
-  // (mitcad#1764).
+  // Every shown sketch's points, the edited one's, finished ones' and 3D
+  // sketches' (mitcad#1764, mitcad#3625).
   m_viewer.setSketchPointsHidden(!on);
   emit optionsChanged();
   m_overlay->update();
   // The markers over a selected curve's highlight come and go with them.
   m_overlay->logHighlights();
+}
+
+void SketchController::setShowAxes(bool on) {
+  if (on == m_showAxes) {
+    return;
+  }
+  // Saved, so that the next start opens with it too (mitcad#4630).
+  saveShowSketchAxes(on);
+  // For UI tests.
+  qDebug().noquote() << QStringLiteral("Show axes %1").arg(on ? QStringLiteral("on") : QStringLiteral("off"));
+  // Every document window follows it, as Show points (mitcad#1764).
+  for (SketchController* controller : liveControllers()) {
+    if (controller != this) {
+      controller->applyShowAxes(on);
+    }
+  }
+  applyShowAxes(on);
+}
+
+void SketchController::applyShowAxes(bool on) {
+  if (on == m_showAxes) {
+    return;
+  }
+  m_showAxes = on;
+  emit optionsChanged();
+  m_overlay->update();
+  // "Sketch axes drawn:" says the lines are hidden or drawn again.
+  m_overlay->logAxes();
 }
 
 void SketchController::setShowCurvatureComb(bool on) {
@@ -3004,8 +3543,28 @@ void SketchController::setShowCurvatureComb(bool on) {
   m_overlay->update();
 }
 
+void SketchController::refreshCurvatureComb() {
+  // A new scale is the comb's own, not one a drag keeps.
+  m_combScale = 0.0;
+  updateCurvatureComb();
+  m_overlay->update();
+}
+
+void SketchController::setPreviewCurvatureComb(const QStringList& curves) {
+  if (curves == m_previewComb) {
+    return;
+  }
+  m_previewComb = curves;
+  // For UI tests (mitcad#4133).
+  qDebug().noquote() << QStringLiteral("Preview curvature comb %1")
+                            .arg(curves.isEmpty() ? QStringLiteral("off") : curves.join(QLatin1Char(' ')));
+  m_combScale = 0.0;
+  updateCurvatureComb();
+  m_overlay->update();
+}
+
 void SketchController::updateCurvatureComb() {
-  if (!m_showComb || !isActive()) {
+  if (!curvatureCombShown() || !isActive()) {
     if (!m_comb.empty() || m_comb.answered > 0 || !m_combLogged.isEmpty()) {
       m_comb = CurvatureCombDrawing();
       m_combLogged.clear();
@@ -3013,16 +3572,19 @@ void SketchController::updateCurvatureComb() {
     m_combScale = 0.0;
     return;
   }
-  // The selected curves of this sketch and the one dragged; with none
-  // selected, its splines, conics and ellipses, where a comb tells most.
-  QStringList chosen;
-  for (const SelectionItem& item : m_host.selection()) {
-    if (item.kind == SelectKind::SketchCurve && item.owner == m_uid && !chosen.contains(item.name)) {
-      chosen << item.name;
+  // A command's previewed curves (mitcad#4133); else the selected curves
+  // of this sketch and the one dragged; with none selected, its splines,
+  // conics and ellipses, where a comb tells most.
+  QStringList chosen = m_previewComb;
+  if (chosen.isEmpty()) {
+    for (const SelectionItem& item : m_host.selection()) {
+      if (item.kind == SelectKind::SketchCurve && item.owner == m_uid && !chosen.contains(item.name)) {
+        chosen << item.name;
+      }
     }
-  }
-  if (!chosen.isEmpty() && m_dragEntity.startsWith(QLatin1Char('c')) && !chosen.contains(m_dragEntity)) {
-    chosen << m_dragEntity;
+    if (!chosen.isEmpty() && m_dragEntity.startsWith(QLatin1Char('c')) && !chosen.contains(m_dragEntity)) {
+      chosen << m_dragEntity;
+    }
   }
   // Each curve as the sketch query gave it: the model combs that geometry
   // without solving the sketch again.
@@ -3168,7 +3730,7 @@ void SketchController::logDimensionTexts() const {
   qDebug().noquote() << QStringLiteral("Dimension texts: %1").arg(texts.join(QStringLiteral(", ")));
 }
 
-void SketchController::showDimensionTooltip(const QString& dimension, const QPointF& at) {
+void SketchController::showDimensionTooltip(const QString& dimension, const QPointF& at, const QRectF& area) {
   if (dimension == m_tooltipDimension) {
     return;
   }
@@ -3183,7 +3745,9 @@ void SketchController::showDimensionTooltip(const QString& dimension, const QPoi
     QToolTip::hideText();
     return;
   }
-  QToolTip::showText(m_viewer.mapToGlobal(at.toPoint()), text, &m_viewer);
+  // Closed once the pointer leaves the text or the symbol, and never in
+  // the way of a click (mitcad#4105).
+  showViewToolTip(m_viewer.mapToGlobal(at.toPoint()), text, &m_viewer, area.toAlignedRect());
   qDebug().noquote() << QStringLiteral("%1 tooltip %2: %3")
                             .arg(d != nullptr ? QStringLiteral("Dimension") : QStringLiteral("Constraint"),
                                  dimension, text);
@@ -4218,6 +4782,30 @@ bool SketchController::axisHovered() const {
   return m_hover == originPick() || !m_model.axisOf(m_hover).isEmpty();
 }
 
+bool SketchController::dimensionPickEvent(QEvent* event) {
+  const QEvent::Type type = event->type();
+  if (type != QEvent::MouseButtonPress && type != QEvent::MouseButtonRelease) {
+    return false;
+  }
+  const auto* e = static_cast<const QMouseEvent*>(event);
+  if (e->button() != Qt::LeftButton || !m_host.sketchDimensionsPickable() ||
+      m_viewer.isOnOrientationCube(e->position())) {
+    return false;
+  }
+  const SketchOverlay::Hit hit = m_overlay->hitTest(e->position());
+  if (hit.kind != SketchOverlay::Hit::Kind::Dimension) {
+    return false;
+  }
+  if (type == QEvent::MouseButtonPress) {
+    // The view's picks of earlier clicks first, in the order of the clicks
+    // (mitcad#488). For UI tests: the dimension a click picked.
+    m_host.deliverPendingPicks();
+    qDebug().noquote() << QStringLiteral("Sketch dimension picked for the command: %1").arg(hit.id);
+    selectAnnotation(QStringLiteral("dimension"), hit.id, e->modifiers());
+  }
+  return true;
+}
+
 bool SketchController::axisPickEvent(QEvent* event, bool selecting) {
   const QEvent::Type type = event->type();
   if (type != QEvent::MouseMove && type != QEvent::MouseButtonPress && type != QEvent::MouseButtonRelease) {
@@ -4302,9 +4890,13 @@ bool SketchController::axisPickEvent(QEvent* event, bool selecting) {
   }
 }
 
-void SketchController::setPicked(const QStringList& entities) {
+void SketchController::setPicked(const QStringList& entities, PickedLook look) {
   m_picked = entities;
+  m_pickedLook = look;
   m_overlay->update();
+  // The picks' colour in the log (mitcad#3648), also where the view never
+  // paints (Windows session 0, mitcad#946).
+  m_overlay->logHighlights();
 }
 
 void SketchController::refreshView() {
@@ -4312,6 +4904,9 @@ void SketchController::refreshView() {
   if (isActive() && m_showComb) {
     updateCurvatureComb();
   }
+  // What was selected while the step list revealed it stays revealed
+  // (mitcad#3647).
+  followStepSelection();
   m_overlay->update();
   // The selection's highlights (mitcad#946), also where the view never
   // paints (Windows session 0).
@@ -4328,7 +4923,7 @@ void SketchController::hint(const QString& message) {
   }
   // The prompt that follows a notice keeps it in front, once, at the
   // notice's level (mitcad#1051).
-  m_host.showStatus(QStringLiteral("%1 %2").arg(m_notice, message), m_noticeLevel);
+  m_host.showNotice(QStringLiteral("%1 %2").arg(m_notice, message), m_noticeLevel);
   m_notice.clear();
   m_noticeLevel = NoticeLevel::Hint;
 }
@@ -4340,7 +4935,7 @@ void SketchController::notice(const QString& message, NoticeLevel level) {
   if (level != NoticeLevel::Hint) {
     qDebug().noquote() << QStringLiteral("Sketch notice level: %1").arg(noticeLevelName(level));
   }
-  m_host.showStatus(m_notice, level);
+  m_host.showNotice(m_notice, level);
 }
 
 void SketchController::error(const QString& message) {
@@ -4379,10 +4974,15 @@ void SketchController::updateCursor(const QPointF& position) {
     settings.body = bodySnaps ? &bodyGeometry(true) : nullptr;
     settings.section = bodySnaps ? &sectionGeometry() : nullptr;
     settings.axes = true; // mitcad#948
-    // The acquired lines' extensions (mitcad#2035); not while Shift or Alt
-    // is held.
-    settings.extensions = m_extensionSnap && !dragsFreely(QGuiApplication::keyboardModifiers());
+    // The acquired lines' extensions (mitcad#2035) and level and plumb with
+    // the acquired points (mitcad#4282); not while the key chosen in
+    // Preferences (Pause alignment hints with: Alt or Shift by default,
+    // mitcad#4771) is held.
+    const bool hintsPaused = pausesAlignmentHints(QGuiApplication::keyboardModifiers());
+    settings.extensions = m_extensionSnap && !hintsPaused;
     settings.acquired = m_acquired;
+    settings.alignment = m_pointAlignment && !hintsPaused;
+    settings.alignPoints = m_alignPoints;
     m_snap = snap(settings, *raw, position);
   } else {
     m_snap = Snap();
@@ -4396,7 +4996,7 @@ void SketchController::updateCursor(const QPointF& position) {
 
 QString SketchController::pointerTextAt(const V2& at, int decimals) const {
   // Never "-0.0000" (lengthText).
-  const int places = decimals >= 0 ? decimals : m_lengthDecimals;
+  const NumberStyle places = decimals >= 0 ? NumberStyle(decimals) : m_lengthStyle;
   return QStringLiteral("x %1, y %2 %3")
       .arg(lengthText(at.x, m_unitScale, places), lengthText(at.y, m_unitScale, places), m_unit);
 }
@@ -4462,6 +5062,22 @@ bool SketchController::viewerEvent(QEvent* event) {
     interruptDrag();
     return false;
   }
+  // Input while the view glides into the sketch (mitcad#4293) ends the
+  // glide at its end first: a click, a wheel step or a key works on the
+  // sketch's view, as the tools and the picks expect, not on a camera half
+  // way there. Pointer moves leave it gliding (the hover follows).
+  switch (event->type()) {
+  case QEvent::MouseButtonPress:
+  case QEvent::MouseButtonDblClick:
+  case QEvent::Wheel:
+  case QEvent::KeyPress:
+  case QEvent::TabletPress:
+  case QEvent::TouchBegin:
+    m_viewer.endSketchGlideForInput();
+    break;
+  default:
+    break;
+  }
   // The pointer's place shows also while a command's panel runs in the
   // sketch (mitcad#254).
   if (isActive() && m_paused && !m_forwarding) {
@@ -4472,6 +5088,11 @@ bool SketchController::viewerEvent(QEvent* event) {
       setPointerText(QString());
     }
   }
+  // A command that takes the pointer itself (mitcad#2674: Trace Image)
+  // takes its mouse events and keys here.
+  if (isActive() && m_paused && !m_forwarding && commandPointerEvent(event)) {
+    return true;
+  }
   // A command's handle in the sketch and an input that picks points with
   // the sketch's snaps take their mouse events here (mitcad#1563).
   if (isActive() && m_paused && !m_forwarding && (handleEvent(event) || snapPickEvent(event))) {
@@ -4480,6 +5101,11 @@ bool SketchController::viewerEvent(QEvent* event) {
   // A command's input that takes the sketch's axes picks them here
   // (mitcad#876): the view does not show them.
   if (isActive() && m_paused && !m_forwarding && axisPickEvent(event, false)) {
+    return true;
+  }
+  // A command's input that takes the sketch's dimensions picks them by
+  // their values here (mitcad#3525): the view does not pick them.
+  if (isActive() && m_paused && !m_forwarding && dimensionPickEvent(event)) {
     return true;
   }
   if (!isActive() || m_forwarding || m_paused) {
@@ -4539,6 +5165,13 @@ bool SketchController::viewerEvent(QEvent* event) {
     return false;
   case QEvent::MouseMove: {
     auto* e = static_cast<QMouseEvent*>(event);
+    // Alt held while a tool or a drag takes the pointer is the placement's
+    // (no extension snaps, a dragged point placed freely: dragsFreely,
+    // mitcad#1538): its release opens no menu (mitcad#4101, GitHub
+    // mitcad/Mitcad#1407), also after a click-move-click placement.
+    if (e->modifiers().testFlag(Qt::AltModifier) && (m_tool || m_pressed || m_dragging)) {
+      MenuBarReveal::instance().altUsedByGesture();
+    }
     if (m_badgePressed) {
       if ((e->buttons() & Qt::LeftButton) == 0) {
         m_badgePressed = false;
@@ -4598,11 +5231,14 @@ bool SketchController::viewerEvent(QEvent* event) {
     const SketchOverlay::Hit under = m_overlay->hitTest(e->position());
     const bool annotation =
         under.kind == SketchOverlay::Hit::Kind::Dimension || under.kind == SketchOverlay::Hit::Kind::Constraint;
-    showDimensionTooltip(annotation ? under.id : QString(), e->position());
+    showDimensionTooltip(annotation ? under.id : QString(), e->position(), under.area);
     // A revealed symbol or value under the pointer holds the reveal
     // (mitcad#3205), whatever the selection filter lets a click take.
     m_pointerOut = false;
     m_pointerAnnotation = under.id;
+    // A rest on a crowded row's compact mark reveals its row (mitcad#4575).
+    m_pointerRow = under.row;
+    m_pointerRowMembers = under.members;
     followReveal();
     return m_pressed;
   }
@@ -4652,6 +5288,7 @@ bool SketchController::viewerEvent(QEvent* event) {
         return true;
       }
       const bool onExtension = m_cursorValid && m_snap.onExtension();
+      const bool onGuide = m_cursorValid && m_snap.aligned();
       if (m_cursorValid) {
         // The keys held reach the tool with the place (mitcad#2090).
         m_snap.modifiers = e->modifiers();
@@ -4660,6 +5297,11 @@ bool SketchController::viewerEvent(QEvent* event) {
       }
       if (onExtension) {
         releaseAcquired(QStringLiteral("a point placed on an extension"));
+      }
+      // A point placed level or plumb with an acquired point releases the
+      // acquired points (mitcad#4282).
+      if (onGuide) {
+        releaseAlignPoints(QStringLiteral("a point placed on a guide"));
       }
       placeFields();
       m_overlay->update();
@@ -5002,6 +5644,7 @@ void SketchController::startDrag() {
   m_dragging = true;
   m_dragDepth = undoDepth();
   m_dragSteps = 0;
+  m_dragHandleRefusal.clear();
   m_dragStart = sketchAt(m_pressPosition).value_or(V2{});
   m_dragLast = m_dragStart;
   m_dragTarget = m_dragStart;
@@ -5082,7 +5725,23 @@ void SketchController::startDrag() {
     hint(tr("Drag: the handle sets the fit point's tangent, direction and length; the point stays "
             "(double-click a handle: automatic again)."));
   } else if (m_dragText) {
-    hint(tr("Drag: the text's anchor snaps to points and curves (Shift or Alt: no snap)."));
+    // A Position X or Y that follows a formula stays where the formula puts
+    // it, as a driven value does; the hint names the formula (mitcad#4328).
+    const TextData* text = m_model.text(m_dragEntity);
+    QStringList formulas;
+    if (text != nullptr && !text->xExpression.isEmpty()) {
+      formulas << QStringLiteral("X = %1").arg(text->xExpression);
+    }
+    if (text != nullptr && !text->yExpression.isEmpty()) {
+      formulas << QStringLiteral("Y = %1").arg(text->yExpression);
+    }
+    if (!formulas.isEmpty()) {
+      hint(tr("Drag: the text's position follows %1 and stays there; a number typed into Edit Text's "
+              "Position replaces the formula.")
+               .arg(formulas.join(QStringLiteral(", "))));
+    } else {
+      hint(tr("Drag: the text's anchor snaps to points and curves (Shift or Alt: no snap)."));
+    }
   } else if (m_dragSnaps) {
     hint(tr("Drag: the point snaps to points and curves and is held where it is dropped "
             "(Shift or Alt: no snap)."));
@@ -5200,7 +5859,14 @@ QString SketchController::selectedTextAt(const QPointF& screen) const {
 
 std::vector<SketchController::HandleTip> SketchController::splineHandleTips() const {
   std::vector<HandleTip> tips;
-  if (!isActive() || m_tool) {
+  if (!isActive()) {
+    return tips;
+  }
+  // A tool that picks handles (mitcad#3619): every editable spline's.
+  if (m_tool) {
+    if (m_tool->picksHandles()) {
+      tips = toolHandleTips();
+    }
     return tips;
   }
   QSet<QString> shown;
@@ -5231,6 +5897,114 @@ std::vector<SketchController::HandleTip> SketchController::splineHandleTips() co
     }
   }
   return tips;
+}
+
+std::vector<SketchController::HandleTip> SketchController::toolHandleTips() const {
+  std::vector<HandleTip> tips;
+  for (const CurveData& c : m_model.curves) {
+    if (c.type != QStringLiteral("fitted_spline") || c.reference || m_model.equationOf(c.id) != nullptr) {
+      continue;
+    }
+    for (const SplineHandle& h : c.handles) {
+      const bool lengthOnly = h.drag == QStringLiteral("length");
+      if (h.before) {
+        tips.push_back({c.id, h.point, false, *h.before, h.at, h.own, lengthOnly});
+      }
+      if (h.after) {
+        tips.push_back({c.id, h.point, true, *h.after, h.at, h.own, lengthOnly});
+      }
+    }
+  }
+  return tips;
+}
+
+QString SketchController::handleAt(const QPointF& screen) const {
+  QString best;
+  double nearest = kPointPixels;
+  for (const HandleTip& tip : toolHandleTips()) {
+    const double d = screenDistance(toScreen(tip.tip), screen);
+    if (d <= nearest) {
+      nearest = d;
+      best = SketchModel::handleId(tip.curve, tip.point, tip.after);
+    }
+  }
+  return best;
+}
+
+QString SketchController::segmentAt(const QPointF& screen, double* pixels) const {
+  const auto raw = sketchAtF(screen);
+  if (!raw) {
+    return QString();
+  }
+  const double px = pixel();
+  QString best;
+  double nearest = kCurvePixels;
+  for (const CurveData& c : m_model.curves) {
+    // A projected spline is the source's: its control points stay where
+    // the source has them.
+    if (c.reference || projectedEntity(m_model, c.id)) {
+      continue;
+    }
+    for (const SketchModel::SegmentPick& s : m_model.segmentsOf(c)) {
+      const double d = Curve2::line(s.from, s.to).distanceTo(*raw) / px;
+      if (d <= nearest) {
+        nearest = d;
+        best = SketchModel::segmentId(s.curve, s.a, s.b);
+      }
+    }
+  }
+  if (pixels != nullptr) {
+    *pixels = nearest;
+  }
+  return best;
+}
+
+QString SketchController::segmentOr(const QPointF& screen, const QString& entity, bool takesCurve) const {
+  double along = 0.0;
+  const QString segment = segmentAt(screen, &along);
+  if (segment.isEmpty()) {
+    return entity;
+  }
+  if (entity.isEmpty()) {
+    return segment;
+  }
+  // The sketch's X or Y axis (its pick or the line a step made of it) gives
+  // way, as to any of the sketch's own entities at the same place
+  // (entityAt's kAxisTiePixels): a segment lying on an axis is picked.
+  if (!m_model.axisOf(entity).isEmpty()) {
+    return segment;
+  }
+  const CurveData* c = m_model.curve(entity);
+  if (c == nullptr) {
+    return entity; // a point, a midpoint, a handle, a body item: kept
+  }
+  const auto raw = sketchAtF(screen);
+  if (!raw) {
+    return entity;
+  }
+  // Within half a pixel the two lie on each other.
+  constexpr double kSameSpotPixels = 0.5;
+  const double onCurve = c->curve.distanceTo(*raw) / pixel();
+  if (along + kSameSpotPixels < onCurve) {
+    return segment;
+  }
+  const bool own = m_model.segment(segment)->curve == c->id;
+  if (own && onCurve <= along + kSameSpotPixels && !takesCurve) {
+    return segment;
+  }
+  return entity;
+}
+
+QString SketchController::overlappingSegment(const QPointF& screen, const QString& curve) const {
+  double along = 0.0;
+  const QString segment = segmentAt(screen, &along);
+  const CurveData* c = m_model.curve(curve);
+  const auto raw = sketchAtF(screen);
+  if (segment.isEmpty() || c == nullptr || !raw || m_model.segment(segment)->curve != curve) {
+    return QString();
+  }
+  constexpr double kSameSpotPixels = 1.0;
+  return std::abs(c->curve.distanceTo(*raw) / pixel() - along) <= kSameSpotPixels ? segment : QString();
 }
 
 // The handle tip under the screen position `screen` (mitcad#2627), the
@@ -5306,6 +6080,13 @@ void SketchController::applyDrag() {
     cmd.insert(QStringLiteral("entity"), m_dragEntity);
     if (c->isCircle()) {
       cmd.insert(QStringLiteral("radius"), std::max(dist(target, c->curve.center), 1e-3));
+    } else if (c->isEllipse()) {
+      // An ellipse's or elliptical arc's rim (mitcad#3899): the grabbed
+      // point and where it goes, so the model can change the radii its
+      // held points leave free when the curve cannot move along.
+      const V2 grabbed = c->curve.nearest(m_dragLast);
+      cmd.insert(QStringLiteral("from"), xy(grabbed));
+      cmd.insert(QStringLiteral("to"), xy(target));
     } else {
       // The point of the curve that was grabbed follows the cursor.
       const V2 grabbed = c->curve.nearest(m_dragLast);
@@ -5327,8 +6108,15 @@ void SketchController::applyDrag() {
     if (m_dragText) {
       m_dragAnchorLast = target;
     }
-  } catch (const std::exception&) {
-    // Fixed geometry does not move.
+  } catch (const std::exception& e) {
+    // Fixed geometry does not move. A handle drag keeps why, which the
+    // status line says when the drag ends without a change (mitcad#4728).
+    if (!m_dragHandlePoint.isEmpty() && m_dragHandleRefusal.isEmpty()) {
+      m_dragHandleRefusal = errorText(e).trimmed();
+      qDebug().noquote() << QStringLiteral("Handle drag of %1 at %2 refused: %3")
+                                .arg(m_dragEntity, m_dragHandlePoint,
+                                     QString(m_dragHandleRefusal).replace(QLatin1Char('\n'), QLatin1Char(' ')));
+    }
   }
   m_host.refreshScene(); // reloads the sketch being edited
 }
@@ -5412,8 +6200,14 @@ void SketchController::endDrag() {
   }
   if (m_dragSteps == 0 && !handlePoint.isEmpty()) {
     m_host.refreshScene();
-    hint(tr("The tangent did not change: a handle needs a length, and where a tangency holds the "
-            "direction it stays on the side the curve runs to."));
+    // The model's reason in words when it gave one (its handle dimensions
+    // hold the handle, mitcad#4728).
+    if (!m_dragHandleRefusal.isEmpty()) {
+      hint(tr("The handle did not move: %1").arg(mitcad::modelMessage(m_dragHandleRefusal)));
+    } else {
+      hint(tr("The tangent did not change: a handle needs a length, and where a tangency holds the "
+              "direction it stays on the side the curve runs to."));
+    }
     qDebug().noquote() << QStringLiteral("Tangent handle of %1 at %2 did not change").arg(entity, handlePoint);
     return;
   }
@@ -5463,21 +6257,26 @@ int SketchController::fieldIndex(const QString& id) const {
 
 void SketchController::setFields(const QVector<FieldSpec>& fields) {
   clearFields();
+  // Preferences' Value field width, read as the tool starts (mitcad#5161).
+  const int characters = valueFieldCharacters();
   for (const FieldSpec& spec : fields) {
     Field field;
     field.spec = spec;
     auto* edit = new QLineEdit(&m_viewer);
     edit->setObjectName(QStringLiteral("sketchField_") + spec.id);
-    edit->setStyleSheet(kFieldStyle);
+    edit->setStyleSheet(fieldStyle(false));
     // With the fx button (mitcad#567); a longer text widens it (mitcad#1724).
-    field.baseWidth = spec.kind == FieldSpec::Kind::Text ? 140 : 104;
+    // A numeric field with room for the characters Value field width asks
+    // for, as wide as always by default (mitcad#5161); the Text tool's
+    // keeps its own.
+    const int numericWidth = valueFieldWidth(characters, edit->fontMetrics());
+    field.baseWidth = spec.kind == FieldSpec::Kind::Text ? 140 : numericWidth;
     edit->setFixedWidth(field.baseWidth);
     edit->setToolTip(spec.label);
     edit->setPlaceholderText(spec.label);
     auto* label = new QLabel(spec.label, &m_viewer);
     label->setObjectName(QStringLiteral("sketchFieldLabel_") + spec.id);
-    label->setStyleSheet(QStringLiteral("QLabel { color: %1; background: %2; padding: 2px 4px; }")
-                             .arg(themeColor(ColorRole::Text, false).name(), themeColor(ColorRole::Surface, false).name()));
+    label->setStyleSheet(fieldLabelStyle(darkFields()));
     label->setAttribute(Qt::WA_TransparentForMouseEvents);
     label->adjustSize();
     field.label = label;
@@ -5500,9 +6299,14 @@ void SketchController::setFields(const QVector<FieldSpec>& fields) {
       suggest.stepLimit.minimum = spec.stepMinimum;
       suggest.stepLimit.above = spec.stepAboveMinimum;
       if (spec.kind == FieldSpec::Kind::Count) {
-        suggest.stepLimit.minimum = 3.0;
+        // A polygon's sides from 3; a count with a minimum of its own
+        // (Control Point Spline's Degree from 1, mitcad#4358) from that.
+        suggest.stepLimit.minimum = std::isfinite(spec.stepMinimum) ? spec.stepMinimum : 3.0;
         suggest.stepLimit.above = false;
       }
+      // A parameter's row clicked in the Parameters window goes in while
+      // this field has the keyboard (mitcad#4577).
+      suggest.rowInsert = true;
       ParameterField* stepping = ParameterField::attach(edit, suggest);
       // Its fx button's presses pass to the view as the field's do
       // (fieldMouse(), mitcad#671), and so do its step buttons' until the
@@ -5515,6 +6319,13 @@ void SketchController::setFields(const QVector<FieldSpec>& fields) {
         // The value keeps its room beside them.
         field.baseWidth += ParameterField::stepButtonsRoom(edit);
         edit->setFixedWidth(field.baseWidth);
+      }
+      if (numericWidth != kValueFieldWidth) {
+        qDebug().noquote() << QStringLiteral("Sketch field %1 starts %2 px wide, not %3 px: %4 characters")
+                                  .arg(spec.id)
+                                  .arg(field.baseWidth)
+                                  .arg(field.baseWidth - numericWidth + kValueFieldWidth)
+                                  .arg(characters);
       }
     }
     const int index = static_cast<int>(m_fields.size());
@@ -5559,6 +6370,41 @@ void SketchController::clearFields() {
   }
 }
 
+bool SketchController::darkFields() const { return darkValueFields() && m_viewer.backgroundDark(); }
+
+QString SketchController::fieldStyle(bool invalid) const { return valueFieldStyle(invalid, darkFields()); }
+
+void SketchController::restyleFields() {
+  const bool dark = darkFields();
+  const bool open = !m_fields.isEmpty() || !m_editor.isNull();
+  for (Field& field : m_fields) {
+    if (field.edit) {
+      // The fx button and the step arrows follow the field's palette
+      // (ParameterField: PaletteChange, StyleChange).
+      field.edit->setStyleSheet(fieldStyle(field.typed && !field.valid));
+    }
+    if (field.label) {
+      field.label->setStyleSheet(fieldLabelStyle(dark));
+    }
+  }
+  if (m_editor) {
+    m_editor->setStyleSheet(fieldStyle(m_editor->property("nativeInlineInvalid").toBool()));
+  }
+  if (m_editorLabel) {
+    m_editorLabel->setStyleSheet(editorNameStyle(dark));
+  }
+  if (m_editorSize) {
+    const QList<QToolButton*> buttons = m_editorSize->findChildren<QToolButton*>();
+    for (QToolButton* button : buttons) {
+      button->setStyleSheet(sizeSwitchStyle(dark));
+    }
+  }
+  if (open) {
+    qDebug().noquote() << QStringLiteral("Sketch value fields restyled %1")
+                              .arg(dark ? QStringLiteral("dark") : QStringLiteral("light"));
+  }
+}
+
 void SketchController::placeFields() {
   if (m_fields.isEmpty()) {
     return;
@@ -5568,6 +6414,23 @@ void SketchController::placeFields() {
     m_tool->paint(preview);
   }
   const Projection projection{[this](const V2& p) { return toScreen(p); }, pixel(), faceBend()};
+  // What the fields keep off (mitcad#4283): the curves and points the
+  // tool's next click makes, normal or construction, as the overlay draws
+  // them; not its guides nor what it acts on.
+  PreviewInk ink;
+  for (const ToolPreview::Path& path : preview.paths) {
+    if (path.style != ToolPreview::Style::Draw && path.style != ToolPreview::Style::Construction) {
+      continue;
+    }
+    const QPolygonF drawn = screenPath(path.points, path.closed);
+    for (int i = 1; i < drawn.size(); ++i) {
+      ink.segments.emplace_back(drawn.at(i - 1), drawn.at(i));
+    }
+  }
+  for (const V2& p : preview.points) {
+    const QPointF s = toScreen(p);
+    ink.points.emplace_back(s.x() - 3.0, s.y() - 3.0, 6.0, 6.0);
+  }
   QPointF fallback = m_cursor + QPointF(20.0, 16.0);
   QVector<QRectF> occupied;
   // While a drawing tool waits for a point, its next click goes where the
@@ -5575,12 +6438,15 @@ void SketchController::placeFields() {
   const bool keepOff = m_tool && m_cursorValid;
   const QRectF bounds(0.0, 0.0, m_viewer.width(), m_viewer.height());
   for (Field& field : m_fields) {
+    field.valuePlace.reset();
     if (!field.edit) {
       continue;
     }
     const QSize size = field.edit->sizeHint();
     QPointF at = fallback;
     bool geometric = false;
+    // Away from what the value measures, from it to the value.
+    QPointF outward;
     for (const auto& value : preview.fieldDimensions) {
       if (value.field != field.spec.id) {
         continue;
@@ -5589,6 +6455,9 @@ void SketchController::placeFields() {
       if (shape.valid) {
         at = shape.textAt - QPointF(field.edit->width() / 2.0, size.height() / 2.0);
         geometric = true;
+        if (const auto from = measuredFrom(value)) {
+          outward = shape.textAt - toScreen(*from);
+        }
       }
       break;
     }
@@ -5597,8 +6466,20 @@ void SketchController::placeFields() {
     const int labelWidth = !geometric && field.label ? field.label->width() + 4 : 0;
     const int maxX = std::max(0, m_viewer.width() - field.edit->width());
     const int maxY = std::max(0, m_viewer.height() - size.height());
-    const int x = std::clamp(static_cast<int>(at.x()), std::min(labelWidth, maxX), maxX);
+    int x = std::clamp(static_cast<int>(at.x()), std::min(labelWidth, maxX), maxX);
     int y = std::clamp(static_cast<int>(at.y()), 0, maxY);
+    const int height = std::max(size.height(), field.edit->height());
+    // Its value's place in the view, where the field lies on its dimension.
+    const QPointF valueAt(x + field.edit->width() / 2.0, y + size.height() / 2.0);
+    // Off the geometry being drawn (mitcad#4283): a field that crosses the
+    // preview moves outward, along its dimension's offset, until it is
+    // clear, by three field heights at most, and stays in the view.
+    if (geometric) {
+      const QRectF clear = clearOfInk(QRectF(x, y, field.edit->width(), height), outward, ink, kFieldInkPadding,
+                                      kFieldInkMoveLimit * size.height());
+      x = std::clamp(static_cast<int>(std::lround(clear.left())), 0, maxX);
+      y = std::clamp(static_cast<int>(std::lround(clear.top())), 0, maxY);
+    }
     const auto row = [&](int top) {
       return QRectF(x - labelWidth, top, field.edit->width() + labelWidth, size.height());
     };
@@ -5610,8 +6491,7 @@ void SketchController::placeFields() {
     }
     int left = x;
     // The whole editor, as tall as it is shown, with its label.
-    const QRectF shown(x - labelWidth, y, field.edit->width() + labelWidth,
-                       std::max(size.height(), field.edit->height()));
+    const QRectF shown(x - labelWidth, y, field.edit->width() + labelWidth, height);
     if (keepOff && coversPointer(shown, m_cursor)) {
       const QPointF belongs = at + QPointF(field.edit->width() / 2.0, size.height() / 2.0);
       const QRectF clear = clearPlace(shown, belongs - m_cursor, bounds, occupied, m_cursor);
@@ -5621,6 +6501,12 @@ void SketchController::placeFields() {
     field.edit->move(left, y);
     occupied.append(QRectF(left - labelWidth, y, field.edit->width() + labelWidth, size.height()));
     field.edit->setProperty("sketchDimensionPreview", geometric);
+    // Moved off its value (clear of the preview, of another field or of
+    // the pointer): its dimension stays at its value's place, joined to
+    // the field by a leader (SketchOverlay::paintPreview).
+    if (geometric && fieldLeader(QRectF(left, y, field.edit->width(), height), valueAt)) {
+      field.valuePlace = valueAt;
+    }
     if (field.label) {
       field.label->setVisible(!geometric);
       field.label->move(std::max(0, left - field.label->width() - 4), y);
@@ -5646,7 +6532,7 @@ void SketchController::fieldEdited(int index) {
     field.valid = evaluate(text, field.spec.kind, field.expression, field.value, problem);
   }
   if (field.edit) {
-    field.edit->setStyleSheet(field.typed && !field.valid ? kInvalidFieldStyle : kFieldStyle);
+    field.edit->setStyleSheet(fieldStyle(field.typed && !field.valid));
     field.edit->setProperty("nativeInlineInvalid", field.typed && !field.valid);
     field.edit->setToolTip(problem);
     fitField(field); // placed below with its new width
@@ -5752,6 +6638,11 @@ void SketchController::logFieldPlaces() {
     if (field.edit && field.edit->isVisible()) {
       const QPoint at = m_viewer.mapTo(m_viewer.window(), field.edit->geometry().center());
       lines << QStringLiteral("Sketch field %1 at %2,%3").arg(field.spec.id).arg(at.x()).arg(at.y());
+      // Moved off its value, with a leader to it (mitcad#4283).
+      if (field.valuePlace) {
+        const QPoint to = m_viewer.mapTo(m_viewer.window(), field.valuePlace->toPoint());
+        lines << QStringLiteral("Sketch field %1 leader to %2,%3").arg(field.spec.id).arg(to.x()).arg(to.y());
+      }
     }
   }
   const QString logged = lines.join(QLatin1Char('\n'));
@@ -5765,8 +6656,8 @@ void SketchController::logFieldPlaces() {
 }
 
 bool SketchController::fieldEvent(QLineEdit* edit, QEvent* event) {
-  if (event->type() == QEvent::ShortcutOverride && bodyToggleKey(edit, static_cast<const QKeyEvent*>(event))) {
-    // Not taken as a letter: the window's shortcut runs Hide/Show Bodies.
+  if (event->type() == QEvent::ShortcutOverride && liveValueShortcut(edit, static_cast<const QKeyEvent*>(event))) {
+    // Let the window's shortcut through while the field shows a live value.
     event->ignore();
     return true;
   }
@@ -5807,25 +6698,23 @@ bool SketchController::fieldEvent(QLineEdit* edit, QEvent* event) {
   return true;
 }
 
-bool SketchController::bodyToggleKey(const QLineEdit* edit, const QKeyEvent* key) const {
+bool SketchController::liveValueShortcut(const QLineEdit* edit, const QKeyEvent* key) const {
   // Mid-draw (mitcad#3236): a drawing tool's value field has the keyboard
-  // as soon as it shows, with the tool's own value in it. Until something
-  // is typed into it, Hide/Show Bodies' key toggles the bodies and the
-  // drawing goes on; once typed into, the field takes the key as a letter
-  // (a parameter's name), as any text field does.
+  // as soon as it shows, with the tool's own value in it. Hide/Show Bodies
+  // and Construction still work then. After typing starts, a parameter
+  // expression can contain either shortcut letter (mitcad#3691).
   const auto field =
       std::find_if(m_fields.begin(), m_fields.end(), [edit](const Field& f) { return f.edit.data() == edit; });
   // A text's own words (the Text tool) always take their letters.
   if (field == m_fields.end() || field->typed || field->spec.kind == FieldSpec::Kind::Text) {
     return false;
   }
-  const QAction* toggle = commandAction(QStringLiteral("sketch.toggle_bodies"));
-  if (toggle == nullptr || !toggle->isEnabled()) {
-    return false;
-  }
   const QKeySequence pressed(key->keyCombination());
-  const QList<QKeySequence> keys = toggle->shortcuts();
-  return std::any_of(keys.begin(), keys.end(), [&pressed](const QKeySequence& own) { return own == pressed; });
+  const auto matches = [this, &pressed](const QString& id) {
+    const QAction* action = commandAction(id);
+    return action != nullptr && action->isEnabled() && action->shortcuts().contains(pressed);
+  };
+  return matches(QStringLiteral("sketch.toggle_bodies")) || matches(QStringLiteral("sketch.construction"));
 }
 
 bool SketchController::typed(const QString& id) const {
@@ -5856,6 +6745,11 @@ QRectF SketchController::fieldRect(const QString& id) const {
   return i >= 0 && m_fields[i].edit ? QRectF(m_fields[i].edit->geometry()) : QRectF();
 }
 
+std::optional<QPointF> SketchController::fieldValuePlace(const QString& id) const {
+  const int i = fieldIndex(id);
+  return i >= 0 && m_fields[i].edit ? m_fields[i].valuePlace : std::nullopt;
+}
+
 void SketchController::setLive(const QString& id, double value) {
   const int i = fieldIndex(id);
   if (i < 0 || m_fields[i].typed || !m_fields[i].edit) {
@@ -5864,7 +6758,7 @@ void SketchController::setLive(const QString& id, double value) {
   QString text;
   switch (m_fields[i].spec.kind) {
   case FieldSpec::Kind::Angle:
-    text = angleNumberText(value); // four places (mitcad#3401)
+    text = angleNumberText(value, m_angleStyle); // the design's angle places (mitcad#3618)
     break;
   case FieldSpec::Kind::Count:
     text = QString::number(static_cast<int>(std::lround(value)));
@@ -5882,7 +6776,10 @@ void SketchController::setLive(const QString& id, double value) {
   if (edit->text() != text) {
     edit->setText(text);
     fitField(m_fields[i]); // back to its own width after a longer text (mitcad#1724)
-    if (edit->hasFocus() || nativeInlineEditorFocused(edit)) {
+    // Also while another window has the keyboard and the field keeps its
+    // window's (mitcad#4577): a parameter's row clicked in Edit Parameters
+    // replaces the live value then, as typing does once the window is back.
+    if (edit->hasFocus() || edit->window()->focusWidget() == edit || nativeInlineEditorFocused(edit)) {
       edit->selectAll();
     }
   }
@@ -5905,7 +6802,7 @@ void SketchController::openValueEditor(const QPointF& at, const QString& text, F
     acceptEditor();
     m_editorShift = false;
   }));
-  edit->setStyleSheet(kFieldStyle);
+  edit->setStyleSheet(fieldStyle(false));
   edit->setText(text);
   int width = 110;
   if (nameInText) {
@@ -5915,7 +6812,7 @@ void SketchController::openValueEditor(const QPointF& at, const QString& text, F
     // The parameter's name before the text, not part of it (mitcad#231).
     auto* label = new QLabel(QStringLiteral("%1 =").arg(name), edit);
     label->setObjectName(QStringLiteral("sketchValueEditorName"));
-    label->setStyleSheet(QStringLiteral("color: palette(mid); background: transparent; padding-left: 4px;"));
+    label->setStyleSheet(editorNameStyle(darkFields()));
     label->adjustSize();
     edit->setTextMargins(label->width(), 0, 0, 0);
     width += label->width();
@@ -5942,6 +6839,9 @@ void SketchController::openValueEditor(const QPointF& at, const QString& text, F
     // takes it, as a typed one.
     suggest.steps = true;
     suggest.stepLimit = stepLimit;
+    // A parameter's row clicked in the Parameters window goes in, the
+    // editor staying open for more (mitcad#4577).
+    suggest.rowInsert = true;
     ParameterField::attach(edit, suggest);
     // The fx button and the step buttons (mitcad#2327).
     width += 20 + ParameterField::stepButtonsRoom(edit);
@@ -6037,7 +6937,7 @@ void SketchController::addEditorSizeSwitch(bool diameter, std::function<QString(
     // The field keeps the keyboard: Ctrl+D switches from there.
     button->setFocusPolicy(Qt::NoFocus);
     button->setCursor(Qt::ArrowCursor);
-    button->setStyleSheet(sizeSwitchStyle());
+    button->setStyleSheet(sizeSwitchStyle(darkFields()));
     button->setAccessibleName(measuresDiameter ? tr("Diameter") : tr("Radius"));
     button->setToolTip(measuresDiameter ? tr("Measure the diameter (%1 switches)").arg(key)
                                         : tr("Measure the radius (%1 switches)").arg(key));
@@ -6143,7 +7043,7 @@ void SketchController::acceptEditor() {
   double value = 0.0;
   QString problem;
   if (!evaluate(text, m_editorKind, expression, value, problem)) {
-    m_editor->setStyleSheet(kInvalidFieldStyle);
+    m_editor->setStyleSheet(fieldStyle(true));
     m_editor->setProperty("nativeInlineInvalid", true);
     // The editor's own error, until it closes (mitcad#1621); with what was
     // typed before it, never an empty text and a colon.
@@ -6179,7 +7079,7 @@ void SketchController::acceptEditor() {
         (!removed.isEmpty() && d->parameter == removed)) {
       m_editorAccept = std::move(accept);
       editor->setText(typed);
-      editor->setStyleSheet(kInvalidFieldStyle);
+      editor->setStyleSheet(fieldStyle(true));
       editor->setProperty("nativeInlineInvalid", true);
       if (!showNativeInlineEditor(editor)) {
         editor->show();
@@ -6259,9 +7159,11 @@ bool SketchController::evaluate(const QString& text, FieldSpec::Kind kind, QStri
   }
 }
 
-QString SketchController::formatLength(double mm) const { return lengthText(mm, m_unitScale, m_lengthDecimals); }
+QString SketchController::formatLength(double mm) const { return lengthText(mm, m_unitScale, m_lengthStyle); }
 
-QString SketchController::formatAngle(double radians) const { return angleNumberText(radians) + QStringLiteral("°"); }
+QString SketchController::formatAngle(double radians) const {
+  return angleNumberText(radians, m_angleStyle) + QStringLiteral("°");
+}
 
 void SketchController::setEditorExact(const QString& rounded, const QString& exact) {
   if (m_editor == nullptr) {

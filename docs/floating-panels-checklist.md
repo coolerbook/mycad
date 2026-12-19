@@ -33,7 +33,9 @@ MitCad version. A visible run needs the owner's yes on that machine.
   - `Dock state saved: …` at quit: each floating panel's frame and its
     screen (`browserDock floating 1920,47 640x977 on <screen>`);
   - `Dock state restored: …` at the next start: the same, or
-    `browserDock docked: screen gone`.
+    `browserDock docked: screen gone` (its screen not connected), or
+    `browserDock docked: off its screen at x,y wxh` (its screen connected,
+    the kept frame not within its free area).
 
 ## Tiling on the second monitor
 
@@ -43,7 +45,7 @@ Command panel (start Extrude so that it has fields). Then for each panel:
 
 - [ ] It has the system's title bar (with the panel's name), the
       maximize and close buttons, no minimize button. Its own title row
-      below shows the Float button and the ×, without the name.
+      below shows the design's dot and name, the Float button and the ×.
 - [ ] Left half and right half of the second monitor (the system's
       shortcut or a drag to the edge): it fills that half.
 - [ ] A quarter (where the system offers corners: GNOME with an
@@ -111,9 +113,113 @@ With both panels tiled on the second monitor:
       system's. Write down where they come back and whether one on the
       second monitor goes back into its dock.
 
+## Panel layouts and several designs
+
+Captured panel layouts and the designs' colors (mitcad#3634, app/COMMANDS.md
+"Panel layouts and design tags"). `tools/ui-panel-layouts-test.sh` covers
+them on one Xvfb screen; these need the second monitor and a window
+manager. Lines to look for: `Panel layout captured: …`,
+`Panel layout '<name>' restored: …`, `Design panel layout kept: …`,
+`Design panel layout: <file> opens with its own`, `Floating panels hidden
+with their design`, `Floating panels covered by the active design's: …`.
+
+- [ ] Float the Browser and the Command panel onto the second monitor
+      (tiled or not), then Preferences › Display › Panel layouts ›
+      Capture…. Window › New Window, File › New Design and opening a saved
+      design without an arrangement of its own all put both panels on the
+      second monitor at the captured places.
+- [ ] The floated Browser, Command panel and Timeline use the panel's
+      name as the system title. Their title rows show the design's name
+      and the same color dot as the design's tab. The Timeline's row is
+      above the content when floated and returns to a strip at the left
+      when docked. Two designs open as tabs
+      have two colors; Tab Color in a tab's menu changes the dot on the
+      tab and on its floating panels at once. Save As under a new name
+      updates the design name in the rows at once, as on the tab (mitcad#4330).
+- [ ] With two designs as tabs, each with its floating panels on the
+      second monitor: switching tabs shows the chosen design's panels at
+      their places and hides the other's; the system's tiling of the
+      shown panels is kept.
+- [ ] With designs in separate windows (Preferences › General › Open
+      designs in: Windows) whose floating panels lie at the same place:
+      the active design's panels are shown, the other's are hidden; a
+      panel of the other design elsewhere on the screen stays shown.
+      Activating the other window swaps them.
+- [ ] Close a saved design whose panels were moved away from the default
+      capture, reopen it: its panels come back where they were. Put them
+      back with Apply, close and reopen: the default again (the log says
+      `its own forgotten`).
+- [ ] No panel layout captured (mitcad#3900): float the Browser and the
+      Command panel onto the second monitor with a design open, then File ›
+      New Design, open a saved design, Open Beside and Window › New Window
+      in turn. Each new design shows both panels on the second monitor at
+      the same places, View › Panels › Browser and Command checked, with no
+      trip through View › Panels; a panel closed with its × stays closed.
+      Choosing the older design's tab shows its panels there and hides the
+      new one's; choosing the new tab again swaps them back.
+- [ ] The same with the second monitor unplugged before File › New
+      Design: none of the new design's panels is off screen. Each is where
+      the system moved the older design's panel on the monitor still
+      connected, or docked (`<panel> docked: screen gone`) where its place
+      is not wholly on a connected screen.
+- [ ] Quit with the default capture's panels on the second monitor,
+      disconnect it, start: only the panels on that monitor are docked
+      (`<panel> docked: screen gone`); a panel captured on the first
+      monitor stays floating.
+- [ ] The default layout with a floating panel near a top bar on the
+      second monitor (mitcad#4334, GitHub mitcad/Mitcad#1495; Linux:
+      GNOME on Wayland, MitCad on XWayland): the design window full screen
+      on one monitor; the Browser, the Command panel and the Timeline
+      floated onto the other monitor, the one with the top bar, the
+      Browser's title bar just below the top bar. Capture…, Set as
+      Default, close the design, File › New Design; then Apply on the
+      Preferences page, and Window › New Window. Each time every panel
+      shows once at its captured place (or where the system put it below
+      the top bar) and stays there: the log has one `Floating panel
+      <panel>: a window of the system's own` per panel and no run of
+      `Window layout:` lines with the Browser at other places in turn, and
+      the desktop stays responsive.
+- [ ] A design closed and opened again (mitcad#4555, GitHub
+      mitcad/Mitcad#1587; GNOME on Wayland, MitCad on XWayland first,
+      then native Wayland and X11), with no panel layout captured and then
+      with one: the Browser, the Command panel and the Timeline floated
+      onto the second monitor. Start MitCad, open a recent design from the
+      Start page and count MitCad's entries in the task bar (one, also
+      after clicking into a panel). Close the design to the Start page and
+      open the same recent design again: every panel that was shown is
+      shown at its place, and View › Panels › Browser, Command and
+      Timeline are checked. Minimize the main window and restore it;
+      minimize a panel by the system's means if it offers one: its entry
+      goes off (`Floating panel <panel>: minimized`), and turning it on
+      shows the panel at once (`…: shown again after the system hid its
+      window`). A panel closed with its × stays closed through a close and
+      reopen, until its entry is turned on. Repeat the close and reopen a
+      few times: the entries and the windows agree each time.
+- [ ] The Browser floated in the app-wide arrangement and a design with a
+      panel layout of its own (mitcad#4889, GitHub mitcad/Mitcad#1668;
+      GNOME on Wayland, MitCad on XWayland, Docked): the main window full
+      screen on the first monitor; the Browser floated onto the second
+      monitor and MitCad quit and started again, so that the Browser floats
+      on the Start page already; a design whose own panel layout floats the
+      Browser, the Command panel and the Timeline on the second monitor.
+      Open the design from the Start page, close it to the Start page, open
+      it again; five times. Each time the Browser, the Command panel and
+      the Timeline are shown at their saved places, View › Panels ›
+      Browser, Command and Timeline checked. In the session log, after each
+      reopen: no `Floating panel <panel>: minimized`, or one followed by
+      `…: shown again after the system minimized it right after it was
+      shown`; note any `…: a hidden state the system left on its window
+      dropped` and the `WM_STATE …; _NET_WM_STATE: …` lines in the results
+      (`xprop -id <window>` gives the same for a window by hand). Then
+      minimize the main window and restore it: every panel that was shown
+      is shown again (`… minimized it with the main window` for one the
+      system had minimized on its own). A panel closed with its × stays
+      closed through all of it.
+
 ## Writing the results
 
 Per system: the table of the items above with "works / does not work /
 not offered by the system", and for each item that does not work what
-happened instead, with the log's `Floating panel`, `Dock state saved`
-and `Dock state restored` lines of that run.
+happened instead, with the log's `Floating panel`, `Dock state saved`,
+`Dock state restored`, `Panel layout` and `Floating panels` lines of that
+run.

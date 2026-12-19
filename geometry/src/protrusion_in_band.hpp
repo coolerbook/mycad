@@ -32,6 +32,15 @@
 
 namespace mitcad::geometry::detail {
 
+// How near the selected edge a rounded foot counts as touching it
+// (mitcad#3944), in millimetres.
+inline constexpr double kFootTouching = 1.0e-3;
+
+// How far past a bevel's reach along a face a loop may lie from its edge
+// and still count as the far edge of a strip the bevel takes whole
+// (mitcad#4420: the strip exactly as wide as the bevel), in millimetres.
+inline constexpr double kLedgeSlack = 1.0e-3;
+
 // A protrusion standing in a bevel's band: the selected edge, the face
 // beside it the protrusion stands on, a face of the protrusion rising
 // from it (each by index in the body), how far the protrusion's foot lies
@@ -43,6 +52,14 @@ struct ProtrusionInBand {
   int wall = -1;
   double clear = 0.0;
   double reach = 0.0;
+  // Whether every piece of material found in a band meets its face
+  // tangentially (a rounded foot rising out of the face's surface, none
+  // with a sharp, concave foot) and touches the selected edge (its foot
+  // within kFootTouching of it), mitcad#3944: a rounding's ball can roll on
+  // from the face onto such a foot, as onto a face that goes on from it.
+  // (A rounded foot farther in is what mitcad#3267 refuses: the rounding
+  // would cut it.)
+  bool rounded_feet_at_edge_only = false;
 };
 
 // Where a selected edge (`owner`: a set per edge, -1 for none) is convex
@@ -62,7 +79,20 @@ struct ProtrusionInBand {
 // rounding's way past narrow faces rolls the ball onto (a spike's foot
 // round a block's top, mitcad#2352), not a boss standing beside a part of
 // the edge.
+//
+// With `ledge_chain` (a bevel's, mitcad#4420), a loop that comes no farther
+// than the bevel reaches along the face from every point of every selected
+// edge of the face joined end to end with the edge (its chain on that face,
+// the edge itself with it) is left out too: its material is a rim beyond a
+// narrow strip all along the bevelled chain (a band's bottom face 0.5 wide
+// above a rim, its edges bevelled 0.5 across the whole strip: at the band's
+// rounded corners the rim's sharp corner stands nearer the edge than the
+// bevel reaches), which the bevel meets as a narrow face's far edge, not a
+// boss standing beside a part of the chain. The same whichever way the
+// chain's edges are given: each listed, or its straight edges with their
+// tangent chain (the curved ones then never reach the check).
 std::optional<ProtrusionInBand> protrusion_in_band(const Shape& input, const std::vector<int>& owner,
-                                                   const SectionReach& reach, bool partial_only = false);
+                                                   const SectionReach& reach, bool partial_only = false,
+                                                   bool ledge_chain = false);
 
 } // namespace mitcad::geometry::detail

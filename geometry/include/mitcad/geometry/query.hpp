@@ -4,6 +4,7 @@
 // Measurements and descriptions of shapes.
 
 #include <array>
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <vector>
@@ -31,6 +32,24 @@ double volume(const Shape& shape);
 // face span by span (mitcad#140); these are for comparing with such
 // programs' measures of the same shape.
 MassProperties fixed_point_properties(const Shape& shape);
+
+// The volume integral of all the shape's faces, each by its orientation,
+// about `at` (a third of the integral of (p - at) . n), integrated as
+// mass_properties integrates: a closed shell's volume about any point; for
+// an open sheet it changes sign with the faces' orientation (mitcad#3448:
+// the FreeCAD import compares it with FreeCAD's volume of a sheet).
+double signed_volume_about(const Shape& shape, const gp_Pnt& at);
+
+// The mean of the shape's vertex points, each counted as often as the
+// shape's edges use it (TopExp_Explorer's order and repeats): the point
+// BRepGProp::VolumeProperties takes the faces' volume about, so for an open
+// sheet the volume other OCCT-based programs report is the faces' signed
+// volume about it (mitcad#3448). `count` 0: the shape has no vertices.
+struct VertexMean {
+  gp_Pnt point;
+  std::size_t count = 0;
+};
+VertexMean vertex_mean(const Shape& shape);
 
 // The area of faces that are not a body of their own (a section's caps),
 // each face once, integrated as mass_properties integrates a body's faces
@@ -102,8 +121,10 @@ std::vector<EdgeMiddle> edge_middles(const Shape& shape);
 // a face lies outside its box, so a point farther than a distance from the
 // box is farther from the face (the .f3d import's face lookups through a
 // point, which measured the point's distance from every face of a body of
-// 23 000 faces, mitcad#119). Faces whose surfaces bound no such box (offset,
-// swept and other surfaces) get an unbounded one.
+// 23 000 faces, mitcad#119). Faces of linear extrusions (mitcad#311) and of
+// offsets (of B-spline, Bezier, analytic and extruded surfaces, mitcad#5402)
+// get boxes of their own; faces whose surfaces bound no such box (swept and
+// other surfaces) get an unbounded one.
 std::vector<std::array<double, 6>> face_boxes(const Shape& shape);
 
 // Points inside a face, spread over it: the middles of the cells of a grid
@@ -146,6 +167,10 @@ std::vector<NewFace> new_faces(const std::vector<const Shape*>& before, const Sh
 struct ChangedVolume {
   double volume = 0.0;
   double slack = 0.0;
+  // The largest tolerance of an edge of the faces the change added, mm (0
+  // when it added none): an edge left off its faces, its tolerance widened
+  // to cover the gap (mitcad#4837).
+  double widest = 0.0;
 };
 
 ChangedVolume changed_volume(const std::vector<TopoDS_Shape>& before, const std::vector<TopoDS_Shape>& after);

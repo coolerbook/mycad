@@ -119,7 +119,8 @@ impl<K: Kernel> Document<K> {
                 .kernel()
                 .face_plane(shape, face)
                 .map_err(|_| unresolved())?;
-            let placement = self.cam_input_placement(input)?;
+            // On a nest's sheet where its copies lie (mitcad#3362).
+            let placement = self.cam_nest_placement(sf, input)?;
             let normal = placement.apply_vector(plane.normal);
             let plane_z = sf.frame.to_work(placement.apply_point(plane.origin))[2];
             if !placement.is_orthogonal()
@@ -221,6 +222,9 @@ impl<K: Kernel> Document<K> {
         if let Some(z) = self.cam_value(&op.depths.bottom, ValueKind::Length)? {
             return Ok(ResolvedBottom::new(z, BottomSource::Explicit));
         }
+        // The holes a Hole Selection finds count as picked (H1b).
+        let op = self.cam_op_with_holes(setup, &sf, op)?;
+        let op = op.as_ref();
         if !op.auto_bottom_from_selection {
             return Ok(ResolvedBottom::new(
                 sf.stock_min[2],
@@ -294,7 +298,7 @@ impl<K: Kernel> Document<K> {
             return None;
         }
 
-        let placement = self.cam_input_placement(input).ok()?;
+        let placement = self.cam_nest_placement(sf, input).ok()?;
         let axis = cylinder.axis;
         let axis_position = sf.frame.to_work(placement.apply_point(axis.origin));
         let direction = placement.apply_vector(axis.direction);

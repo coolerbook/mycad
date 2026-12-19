@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# check-all sources: app/sketch core/solver app/MainWindowVisibility.cpp
+# check-all sources: app/sketch core/solver app/MainWindowVisibility.cpp app/framework/Cursors.cpp
 # Sketch mode (U2) through the real UI, as a user works:
 #   - Create Sketch asks for the plane, the origin planes shown in a new
 #     design (mitcad#844); the view looks at it.
@@ -19,9 +19,11 @@
 #     chamfer, a constraint, Equal on several selected circles (the first
 #     with each other, one undo step), construction, delete, project.
 #   - The projection (linked) follows the block when Sketch1 changes.
-#   - The tools' pointer (mitcad#3): a bitmap cursor of Mitcad's own with
-#     the hot spot in the middle of its cross; the arrow again when the
-#     tool ends and when the sketch is finished with a tool active.
+#   - The tools' pointer (mitcad#3, mitcad#4442): with the default
+#     preferences the system's arrow with the tool's icon (Sketch precision
+#     cross off), and the arrow (Sketch pen pointer off) when a new sketch
+#     opens, when a tool ends and when a sketch is edited again; the arrow
+#     again when the sketch is finished with a tool active.
 #
 # Clicks are given in sketch millimetres (ui_sketch_click), from the
 # placement the app logs.
@@ -89,9 +91,13 @@ select_at() {
 # sketch2_dof: the degrees of freedom of Sketch2 the app logged last.
 sketch2_dof() { sed -n 's/^Sketch Sketch2: \([0-9]*\) DOF.*/\1/p' "$UI_LOG" | tail -1; }
 
-# The standard pointer size: the precision cursor is 32 x 32 pixels.
+# The standard pointer size.
 export XCURSOR_SIZE=24
-CURSOR="Sketch cursor: bitmap 32x32, hot spot 10,10, ratio 1, icon line"
+# Sketch precision cross and Sketch pen pointer off by default
+# (mitcad#4442): a tool keeps the system's arrow, its icon drawn beside it
+# by the sketch overlay; the idle pointer in a sketch is the arrow too.
+CURSOR="Sketch cursor: arrow, icon line"
+PEN="Sketch cursor: arrow"
 
 ui_start_display
 # Parts built over the origin, beside which an origin plane is clicked:
@@ -105,12 +111,13 @@ ui_step "create sketch on XY"            ui_create_sketch xy
 ui_expect_log "Create Sketch: origin planes shown" "a new design: the origin planes shown (mitcad#844)"
 ui_expect_log "Sketch view" "the sketch's place in the view is logged"
 ui_expect_log "Sketch Sketch1: 0 DOF" "an empty sketch"
+ui_expect_log "$PEN" "the idle arrow in the new sketch (mitcad#4442)"
 
 echo "--- A closed profile with the line tool; constraints inferred while drawing"
 ui_mark
 ui_step "line tool (L)"                  ui_key l
 ui_expect_log "Sketch tool Line" "line tool active"
-ui_expect_new "$CURSOR" "the precision cursor with the line's icon"
+ui_expect_new "$CURSOR" "the arrow with the line's icon"
 ui_step "start at the origin"            ui_sketch_click 0 0
 ui_step "to the right"                   ui_sketch_click 40 0
 ui_step "up"                             ui_sketch_click 40 24
@@ -122,7 +129,7 @@ expect_count ") (vertical)" 2 "two lines inferred vertical"
 ui_expect_log "Sketch Sketch1: 2 DOF" "width and height are free (2 DOF)"
 ui_mark
 ui_step "end the tool (Esc)"             ui_key Escape
-ui_expect_new "Sketch cursor: arrow" "the arrow without a tool"
+ui_expect_new "$PEN" "the idle arrow again without a tool (mitcad#4442)"
 
 echo "--- Dimensions, one an expression, until fully constrained"
 ui_step "sketch dimension (D)"           ui_key d
@@ -190,7 +197,7 @@ echo "ok   not fully constrained: no lock in the browser"
 
 echo "--- Extrude the profile; the model's volume"
 ui_step "extrude (E)"                    ui_key e
-ui_step "type d1/4"                      xdotool type --delay 40 "d1/4"
+ui_step "type d1/4"                      ui_type_in "Panel Extrude input distance" "d1/4"
 ui_expect_log "Extrude Distance: d1/4 = 10 mm" "distance from the sketch's dimension"
 ui_step "OK (Enter)"                     ui_key Return
 ui_expect_log "New body Body1 (F2.b0): volume 10000.000 mm3" "40 x 25 x 10 extruded"
@@ -367,9 +374,9 @@ echo "--- Project the block's top face"
 ui_step "project (P)"                    ui_key p
 ui_step "pick the top face"              ui_sketch_click 20 12
 ui_expect_log "Project Geometry: 1 face" "the face went to the projection"
-ui_expect_log "Preview Project: ok" "projection previewed"
-ui_step "OK (Enter)"                     ui_key Return
-ui_expect_log "Projected 1 item(s)" "projected"
+ui_expect_log "Projected 1 item(s)" "projected at once (mitcad#3836)"
+ui_step "close Project (Enter)"          ui_key Return
+ui_expect_log "Closed Project after 1" "Project closed, the projection kept"
 ui_mark
 ui_step "undo the projection (Ctrl+Z)"   ui_key ctrl+z
 ui_expect_new "Undo: " "projection undone"
@@ -381,13 +388,13 @@ grep "Context menu: " "$UI_LOG" | tail -1 | grep -qE "(:|\|) Project \|" ||
 echo "ok   Project offered for a face in sketch mode"
 ui_step "choose Project"                 ui_menu_choose "Project"
 ui_expect_new "Project Geometry: 1 face" "the right-clicked face went to the projection"
-ui_expect_new "Preview Project: ok" "projection previewed"
-ui_step "OK (Enter)"                     ui_key Return
-ui_expect_new "Projected 1 item(s)" "projected from the context menu"
+ui_expect_new "Projected 1 item(s)" "projected from the context menu at once"
+ui_step "close Project (Enter)"          ui_key Return
+ui_expect_new "Closed Project after 1" "Project closed, the projection kept"
 [ -n "$SHOT" ] && ui_capture "${SHOT%.png}-tools.png"
 ui_mark
 ui_step "line tool (L)"                  ui_key l
-ui_expect_new "$CURSOR" "the precision cursor again"
+ui_expect_new "$CURSOR" "the arrow with the line's icon again"
 ui_mark
 ui_step "finish sketch (Ctrl+Enter)"     ui_key ctrl+Return
 ui_expect_new "Sketch cursor: arrow" "leaving the sketch restores the arrow"
@@ -399,6 +406,7 @@ read -r tx ty <<< "$(ui_logged_at "Timeline Sketch1")"
 ui_mark
 ui_step "double-click Sketch1"           double_click_at "$tx" "$ty"
 ui_expect_new "Editing sketch F1 (Sketch1)" "Sketch1 edited again"
+ui_expect_new "$PEN" "the idle arrow in the sketch edited again (mitcad#4442)"
 ui_sync
 read -r dx dy <<< "$(ui_sketch_at 20 -10)"
 ui_step "double-click the 40"            double_click_at "$dx" "$dy"

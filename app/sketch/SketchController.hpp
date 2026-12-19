@@ -39,7 +39,9 @@
 #include "../framework/NoticeLevel.hpp"
 #include "../framework/ValueStep.hpp"
 #include "AutoConstraint.hpp"
+#include "HoverReveal.hpp"
 #include "SketchConflict.hpp"
+#include "SketchLengthText.hpp"
 #include "SketchModel.hpp"
 #include "SketchSnap.hpp"
 #include "SymbolFilter.hpp"
@@ -68,6 +70,11 @@ public:
   // A message on the status line at its level (mitcad#1051; the main
   // window's DocumentHost::showStatus).
   virtual void showStatus(const QString& message, NoticeLevel level) = 0;
+  // A notice (notice(), and the prompt that follows it at its level): what
+  // an action did, which the message band shows at a Hint level too while
+  // Preferences › Display › Show hints in the message band is off
+  // (mitcad#4535; MessageCenter::post's `notice`). Otherwise as showStatus.
+  virtual void showNotice(const QString& message, NoticeLevel level) { showStatus(message, level); }
   // An error raised by a source that lasts only while it is open
   // (mitcad#1621, MessageEntry::source): `sketch/editor` (a value editor's
   // own check), `sketch/tool` (the running tool), `sketch` (sketch mode).
@@ -108,10 +115,23 @@ public:
   // and placePick ids), in the inputs' order.
   virtual bool sketchSnapsPickable() const { return false; }
   virtual QStringList sketchSnapPicks() const { return {}; }
+  // Whether the input a command's panel picks for now takes the edited
+  // sketch's dimensions (mitcad#3525: Rectangular Pattern's Size
+  // Dimension), which the sketch picks by their values: the view does not.
+  virtual bool sketchDimensionsPickable() const { return false; }
   // The running command's handle in the sketch (CommandDef::sketchHandle,
   // mitcad#1563), and a drag of it setting its value inputs (mm).
   virtual std::optional<SketchHandle> sketchHandle() const { return std::nullopt; }
   virtual void dragSketchHandle(const SketchHandle& /*handle*/, double /*x*/, double /*y*/) {}
+  // The running command's own use of the pointer in the sketch
+  // (CommandDef::sketchPointer, mitcad#2674: Trace Image): whether it takes
+  // the pointer now, an event given to it (Finish: the host presses OK),
+  // and the guides sketch mode draws for it.
+  virtual bool sketchPointerTaken() const { return false; }
+  virtual SketchPointerAnswer sketchPointerEvent(const SketchPointerEvent& /*event*/) {
+    return SketchPointerAnswer::Ignored;
+  }
+  virtual std::vector<SketchGuide> sketchGuides() const { return {}; }
   // Handles the picks of the view that were handed over by a queued call
   // and not delivered yet, so that the selection and a command that starts
   // next are in the order of the clicks (mitcad#488).
@@ -225,12 +245,29 @@ public:
   bool attempt(const QJsonObject& command);
   // An existing point where the cursor snapped to one (made at the origin
   // when it snapped there), else the position: at a body vertex too, where
-  // constrain then holds the new point on the projected vertex.
+  // constrain then holds the new point on the projected vertex. While
+  // Add constraints while drawing is off (mitcad#4341), a snap to the
+  // origin, or to the sketch's fixed origin point, is the position (0, 0):
+  // the new curve gets a free point there.
   QJsonValue pointInput(const Snap& snap);
+  // Whether the action adds the constraints of snaps and inferences:
+  // Preferences › Sketch › Add constraints while drawing (mitcad#4341,
+  // DrawingConstraints.hpp), read when the action began. While it is off,
+  // constrain(), addAuto() and addTangents() add nothing (each logged
+  // "… skipped: add constraints while drawing is off"), and the tools
+  // leave out their other holds through snapped points.
+  bool addsDrawingConstraints() const { return m_drawingConstraints; }
+  // Logs a snap's or an inference's constraint left out because the
+  // preference is off, for UI tests ("Snap constraint skipped: p4 at the
+  // origin: add constraints while drawing is off").
+  static void logDrawingConstraintSkipped(const QString& point, const QString& what);
   // The constraints that keep `point` where it snapped (on a body vertex,
   // at a body edge's middle or along a body edge: on the projected vertex
   // or edge, projected first, mitcad#258, mitcad#1967; logged "Held p9
-  // coincident with p8, the projected corner V{…}").
+  // coincident with p8, the projected corner V{…}"). A point level or
+  // plumb with an acquired point (mitcad#4282, Snap::level and plumb) also
+  // gets Horizontal or Vertical with it, only when safe (addAuto), which
+  // commit() highlights.
   // `point` is taken by value (mitcad#3053, GitHub #1060): projecting the
   // body item reloads the sketch, which frees the model's strings that a
   // caller may pass, such as a curve's centre (QString shares its data, so
@@ -243,8 +280,9 @@ public:
   // without a hint. Logged either way ("Constraint added automatically:
   // coincident p7 on c2 (quadrant)", "Auto constraint skipped: tangent c3
   // c5: redundant"); `why` names the source in parentheses. The same
-  // constraint is tried once per action.
-  bool addAuto(const QJsonObject& constraint, const QString& why = QString());
+  // constraint is tried once per action. `made`, when given, gets the
+  // added constraint's id.
+  bool addAuto(const QJsonObject& constraint, const QString& why = QString(), QString* made = nullptr);
   // The tangents the new line or arc `curve` already satisfies at its ends
   // on circles and arcs (tangentCandidates), each added by addAuto.
   void addTangents(const QString& curve);
@@ -296,6 +334,11 @@ public:
   // all back.
   bool commit();
   void rollback();
+  // A place in the action to take back to (mitcad#5277): its undo depth
+  // now. rollbackTo() takes back the commands run after it and keeps those
+  // before, as when a step of two commands is refused at the second.
+  int mark();
+  void rollbackTo(int mark);
 
 private:
   // Logs the constraints a new one replaced (mitcad#287) and keeps them
@@ -335,6 +378,11 @@ private:
   bool m_stale = false;
   QHash<QString, ProjectedItem> m_projected; // by source, body and occurrence
   QSet<QString> m_autoTried; // addAuto's constraints so far (constraintText)
+  // The alignments constrain() added (mitcad#4282), highlighted by commit().
+  QStringList m_aligned;
+  // Preferences › Sketch › Add constraints while drawing (mitcad#4341) as
+  // it was when the action began.
+  bool m_drawingConstraints = true;
   // How far followScale moved the view in this action (design mm), moved
   // back by rollback() with the scale it followed.
   gp_Vec m_viewShift{0.0, 0.0, 0.0};
@@ -448,6 +496,26 @@ public:
   void freezeProjection();
   bool selectionHasLinked() const;
   bool selectionHasAssemblyLinked() const;
+  // Projection Link (mitcad#3836, GitHub mitcad/Mitcad#1337): the selected
+  // Project results follow their sources again or keep their place, their
+  // sources remembered, as one undo step; the model refuses geometry
+  // without a recorded source or whose source is gone, in words. Whether
+  // the selection holds projected geometry it is offered for (not
+  // geometry linked to an assembly's file), and whether that follows its
+  // source now (the context menu's check).
+  void toggleProjectionLink();
+  bool selectionHasProjectionLink() const;
+  bool selectionProjectionLinked() const;
+  // Projection Position (mitcad#3705): the indices in the `sketch` query's
+  // `projections` of the selected geometry's projections that can be seen
+  // in a saved Position (linked projections of another component's body
+  // edges, faces and vertices), each once, in order; whether there is any.
+  QVector<int> selectedPositionProjections() const;
+  // The same for given items (a panel's input), and the index of one
+  // item's projection (-1 when it has none that can be seen in a Position).
+  QVector<int> positionProjections(const Selection& items) const;
+  int positionProjectionOf(const SelectionItem& item) const;
+  bool selectionHasPositionProjection() const { return !selectedPositionProjections().isEmpty(); }
   void toggleFixed();
   void editDimension(const QString& id);
   // A horizontal or vertical distance made signed or unsigned, its point
@@ -493,6 +561,15 @@ public:
   // its originals and copies stay where they are as plain sketch geometry,
   // one undo step. Logged "Freed pattern k5".
   void freePattern(const QString& id);
+  // Acknowledge Warning and Show Warning Again from the Sketch Palette
+  // (mitcad#3956): the sketch's own warnings acknowledged together
+  // (`acknowledge_warnings` with its uid), or shown again, one undo step
+  // that Finish Sketch merges into the edit and Cancel Sketch takes back.
+  // Refused with the model's reason (an error, no warning, a read-only
+  // window). Logged "Acknowledged warning of Sketch3 from the Sketch
+  // Palette", "Showing warning again of Sketch3 from the Sketch Palette" or
+  // "Acknowledge refused: <why>".
+  void acknowledgeWarnings(bool acknowledged);
   // Explode Text (mitcad#2163): the selected text or QR code, or the one a
   // selected region's contours bound, becomes plain lines and splines in
   // its place (`sketch.explode_text`), one undo step; what the model could
@@ -583,8 +660,27 @@ public:
   // The lines acquired by resting the pointer on them, oldest first (at
   // most two).
   const QStringList& acquiredLines() const { return m_acquired; }
+  // Snap to point alignment (mitcad#4282, GitHub mitcad/Mitcad#1438): a
+  // drawing tool acquires a point the pointer rests on and snaps level or
+  // plumb with it; a point placed so gets Horizontal or Vertical with it.
+  // Off by default, kept per user (`sketch/pointAlignment`). Off, nothing
+  // is acquired (and what was is released).
+  bool pointAlignment() const { return m_pointAlignment; }
+  void setPointAlignment(bool on);
+  // The points acquired by resting the pointer on them, oldest first (at
+  // most two; originPick() for an origin the sketch has no point for).
+  const QStringList& alignPoints() const { return m_alignPoints; }
+  // Constraints a click added level or plumb with an acquired point
+  // (mitcad#4282), drawn highlighted for 500 ms (SketchOp::commit).
+  void flashConstraints(const QStringList& ids);
+  bool constraintFlashed(const QString& id) const { return m_flashed.contains(id); }
+  bool flashing() const { return !m_flashed.isEmpty(); }
   // The grid's fixed spacing (mm), or 0: snap steps follow the zoom (U5).
   void setGridStep(double step) { m_gridStep = step; }
+  // Show dimensions and Show constraints: not in the design; saved in the
+  // settings (showSketchDimensions, showSketchConstraints,
+  // SketchPreferences.hpp, on when nothing is saved, mitcad#5365), and a
+  // change holds at once in every document window and at the next start.
   bool showDimensions() const { return m_showDimensions; }
   void setShowDimensions(bool on);
   bool showConstraints() const { return m_showConstraints; }
@@ -592,22 +688,45 @@ public:
   // Show points (mitcad#1705): off, the end, centre and lone points of the
   // edited sketch and of every finished sketch shown (mitcad#1764) are
   // drawn without markers; the point under the pointer and selected ones
-  // still are, and snaps, drags and picks of points work as before. A UI
-  // preference (QSettings sketch/showPoints, on by default), not in the
-  // design; a change applies to every document window.
+  // still are, and snaps, drags and picks of points work as before; 3D
+  // sketches' points too (mitcad#3625). Not in the design: it starts from
+  // Preferences › Sketch › Show sketch points (off by default), and a
+  // change here holds for the rest of the session, in every document
+  // window (sessionShowPoints, SketchPreferences.hpp).
   bool showPoints() const { return m_showPoints; }
   void setShowPoints(bool on);
+  // Show axes (mitcad#4352, GitHub mitcad/Mitcad#1503): off, the overlay
+  // leaves out the sketch's x and y lines across the view and their labels
+  // (SketchOverlay::paintAxes); the origin's ring and dot, the "Sketch
+  // origin at" text and the design origin mark stay. The axes still snap
+  // and are still picked; one under the pointer, snapped onto, selected or
+  // held by a tool is drawn while it is. Not in the design: saved in the
+  // settings (showSketchAxes, SketchPreferences.hpp, on when nothing is
+  // saved, mitcad#4630), and a change holds at once in every document
+  // window and at the next start.
+  bool showAxes() const { return m_showAxes; }
+  void setShowAxes(bool on);
   // Curvature comb (mitcad#2520): the combs of the selected curves of this
   // sketch, else of its splines, conics and ellipses, drawn over the sketch
   // with their inflection points and read again as the curves change, at
   // each step of a drag (at the scale the drag started with). A UI
   // preference (QSettings sketch/curvatureComb, off by default), not in
-  // the design; drawn with Inspect > Curvature Comb's Density and Scale.
+  // the design; drawn with Inspect > Curvature Comb's Density and Scale,
+  // which the palette sets too (mitcad#3636).
   bool showCurvatureComb() const { return m_showComb; }
   void setShowCurvatureComb(bool on);
+  // The palette's Density or Scale changed (mitcad#3636): the combs read
+  // again with them and drawn at once.
+  void refreshCurvatureComb();
   // The combs as last read, in sketch coordinates (z = 0); empty while the
   // option is off.
   const CurvatureCombDrawing& curvatureComb() const { return m_comb; }
+  // A command's preview combs these curves whatever the option says
+  // (mitcad#4133: Convert to Curve's Show Curvature on the previewed
+  // splines); empty: the option's combs again.
+  void setPreviewCurvatureComb(const QStringList& curves);
+  // Whether combs are drawn: the option, or a command's preview combs.
+  bool curvatureCombShown() const { return m_showComb || !m_previewComb.isEmpty(); }
   // Filled regions are rebuilt after a geometry drag, while curves stay live.
   bool draggingGeometry() const { return m_dragging && m_dragDimension.isEmpty(); }
   // A tip of a fit point spline's tangent handle (mitcad#2627): the
@@ -627,6 +746,27 @@ public:
   // The handle tips of the selected fit point splines of this sketch,
   // shown and dragged when no tool runs; a smooth join's end has none.
   std::vector<HandleTip> splineHandleTips() const;
+  // The tips of every Fit Point Spline of the sketch whose tangents can
+  // be held (mitcad#3619), and the handle pick (`c4:p3:after`) whose tip
+  // is under a screen position, within a point's pick distance; empty
+  // for none. A tool that picks handles takes them (SketchTool::picksHandles).
+  std::vector<HandleTip> toolHandleTips() const;
+  QString handleAt(const QPointF& screen) const;
+  // The control polygon segment (`c7:p3-p4`, mitcad#4706) of an editable
+  // Control Point Spline nearest a screen position within a curve's pick
+  // distance, empty for none; `pixels` gets its distance.
+  QString segmentAt(const QPointF& screen, double* pixels = nullptr) const;
+  // What a tool that picks segments (SketchTool::picksSegments) takes at
+  // `screen` where `entity` is the pick without segments: a point, a
+  // midpoint or a handle stays; a segment nearer than the curve, or one
+  // lying on its own spline (Degree 1, a straight stretch) where the tool
+  // does not take the spline (`takesCurve` false), is the segment; else
+  // the curve. A second click on the spline where they lie on each other
+  // takes the segment instead (overlappingSegment).
+  QString segmentOr(const QPointF& screen, const QString& entity, bool takesCurve) const;
+  // The segment of the spline `curve` that lies on it under `screen`
+  // (within a pixel of the curve there), empty for none.
+  QString overlappingSegment(const QPointF& screen, const QString& curve) const;
   bool showProfiles() const { return m_showProfiles; }
   void setShowProfiles(bool on);
   // The bodies shown cut at the sketch plane, without what is in front of
@@ -740,8 +880,8 @@ public:
   // mitcad#1563) as the view shows it: its square and the tips of its
   // arrows along the sketch's x and y axes (or along a pattern's two
   // directions from their own starts, without a square, mitcad#1640), the
-  // arrows shown faint, and the part dragged ('x', 'y', 'b' for the
-  // square, else 0).
+  // arrows not shown (SketchHandle::hidden, mitcad#3895), and the part
+  // dragged ('x', 'y', 'b' for the square, else 0).
   struct HandleShape {
     QPointF center;
     QPointF xFrom;
@@ -749,10 +889,14 @@ public:
     QPointF xTip;
     QPointF yTip;
     bool square = true;
-    std::array<bool, 2> faint{};
+    std::array<bool, 2> hidden{};
     char dragged = 0;
   };
   std::optional<HandleShape> handleShape() const;
+  // The running command's guides (CommandDef::sketchPointer, mitcad#2674)
+  // changed outside a pointer event (a live path read in the background):
+  // drawn again.
+  void commandGuidesChanged();
   const QPointF& cursor() const { return m_cursor; }
   bool cursorInView() const { return m_cursorValid; }
   // The pointer's place in sketch coordinates and the document's length
@@ -764,8 +908,15 @@ public:
   // Highlights for picking tools.
   void setHover(const QString& entity);
   const QString& hover() const { return m_hover; }
-  void setPicked(const QStringList& entities);
+  // How a picking tool's accepted picks are painted (mitcad#3648, GitHub
+  // mitcad/Mitcad#1243): in the command input's own colour (Sketch
+  // Dimension, the tangent circles), or in Preferences › Display ›
+  // Selection color (the geometric constraints, whose picks are the
+  // geometry they take, as a selection is).
+  enum class PickedLook { CommandInput, Selection };
+  void setPicked(const QStringList& entities, PickedLook look = PickedLook::CommandInput);
   const QStringList& picked() const { return m_picked; }
+  PickedLook pickedLook() const { return m_pickedLook; }
   QString hoverAnnotation() const { return m_hoverAnnotation; }
   // The constraints and dimensions of the curve or point the pointer rests
   // on (mitcad#3205, GitHub mitcad/Mitcad#782, HoverReveal.hpp): after
@@ -780,6 +931,28 @@ public:
   // Whether the constraint or dimension `id`, or a fixed point's or
   // curve's Fix symbol by the entity's id, is among them.
   bool annotationRevealed(const QString& id) const { return !id.isEmpty() && m_revealedIds.contains(id); }
+  // The step list's reveal of a hidden constraint (mitcad#3647, GitHub
+  // mitcad/Mitcad#1241, StepReveal in HoverReveal.hpp): while Show
+  // constraints hides the constraints, the symbol of the constraint the
+  // pointer is on in the list of work steps (a step of that one
+  // constraint, or the constraint's row in a step's hover list) is drawn
+  // and picked as if shown, at its usual place, with the usual hover and
+  // selection look. setStepHover names that constraint (empty: the
+  // pointer left it); its symbol stays for kRevealLingerMs after that, and
+  // while the pointer is on the symbol, so that the pointer can go on to
+  // it. A constraint selected while it is so revealed (a click on its
+  // step, its row or its symbol) stays drawn until it leaves the
+  // selection. Its deletion, a reload without it and the sketch ending end
+  // both. Show constraints itself stays as it is. Logged for UI tests:
+  // "Sketch step reveal: k9 (hover, selection)", "Sketch step reveal:
+  // none".
+  void setStepHover(const QString& constraint);
+  bool stepRevealed(const QString& id) const { return m_stepReveal.shows(id); }
+  bool stepRevealing() const { return !m_stepReveal.empty(); }
+  // The constraint `id` alone deleted with the sketch's Delete
+  // (sketch.delete), whatever else was selected: the step list's Delete
+  // on a step of one constraint or on a constraint's row (mitcad#3647).
+  void deleteStepConstraint(const QString& id);
   // Show dimensions and Show constraints together (mitcad#3205, the
   // command sketch.toggle_annotations): both on when either is off, else
   // both off; the Sketch Palette's boxes follow.
@@ -857,6 +1030,12 @@ public:
   QString fieldExpression(const QString& id) const;
   QString fieldText(const QString& id) const;
   QRectF fieldRect(const QString& id) const;
+  // Where the value a field sets is drawn when the field was moved off it
+  // (view pixels, mitcad#4283): clear of the tool's preview, of another
+  // field or of the pointer. Its dimension is drawn there and a leader
+  // joins the field to it. None for a field on its value's place (its
+  // dimension drawn through the field's middle) or without a dimension.
+  std::optional<QPointF> fieldValuePlace(const QString& id) const;
   // Shows what the cursor gives, while nothing is typed.
   void setLive(const QString& id, double value);
   // A value editor at a view position (a dimension's value); Up, Down and
@@ -884,13 +1063,17 @@ public:
   // its value, or the reason it is invalid.
   bool evaluate(const QString& text, FieldSpec::Kind kind, QString& expression, double& value,
                 QString& problem) const;
-  // A length or angle as the sketch's readouts show it (mitcad#3401): in
-  // the design's unit with its decimal places, in degrees with four.
+  // A length or angle as the sketch's readouts show it (mitcad#3401,
+  // mitcad#3618): in the design's unit with its decimal places, in degrees
+  // with the design's angle places, each fixed or without trailing zeros.
   QString formatLength(double mm) const;
   QString formatAngle(double radians) const;
-  // The decimal places of lengths in the design's unit (the Units
-  // dialog's Sketch length decimal places).
-  int lengthDecimals() const { return m_lengthDecimals; }
+  // How lengths in the design's unit are shown (the Units dialog's Sketch
+  // length decimal places and Trim trailing zeros from sketch lengths).
+  NumberStyle lengthStyle() const { return m_lengthStyle; }
+  // How angles are shown (the Units dialog's Sketch angle decimal places
+  // and Trim trailing zeros from sketch angles, mitcad#3618).
+  NumberStyle angleStyle() const { return m_angleStyle; }
   // The open value editor shows `rounded` for `exact` (mitcad#3401): the
   // value it opened with, or the one an R/Ø switch showed. Accepted with
   // that text unchanged (after a `name = ` it shows), it sends `exact`, the
@@ -976,6 +1159,17 @@ public:
   // The ids selectUnconstrained selects: the curves first, then the
   // points, each in the sketch's order.
   QStringList unconstrainedEntities() const;
+  // Show Unconstrained Profile Curves (mitcad#3859, SketchReveal.cpp): of
+  // the curves Show Unconstrained would select, only the profile curves
+  // (not construction, not the axes; open curves too), from the same solve
+  // of the whole sketch, so that a profile curve a free construction curve
+  // moves is selected. The status bar says how many, that every profile
+  // curve is fully constrained, that there are none, or that a conflict
+  // or a failed solve leaves it unknown; returns how many it selected.
+  int selectUnconstrainedProfileCurves();
+  // The sketch's profile curves (curves that are not construction, the
+  // axes left out), in the sketch's order.
+  QStringList profileCurves() const;
   // The pattern a step of the step list made (mitcad#2089): a step of
   // kind `rectangular_pattern`, `circular_pattern` or `edit_pattern` holds
   // a pattern's copies (never its originals), and its pattern is the one
@@ -1056,10 +1250,28 @@ protected:
   bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
-  // Show points as another window's palette (or this one's) set it, without
-  // saving or logging it again: this window's view and palette follow
-  // (mitcad#1764).
+  // Show points as another window's palette (or this one's) or the
+  // preference set it, without logging it again: this window's view and
+  // palette follow (mitcad#1764, mitcad#3625).
   void applyShowPoints(bool on);
+  // Show axes as another window's palette (or this one's) set it, without
+  // logging it again (mitcad#4352).
+  void applyShowAxes(bool on);
+  // Show dimensions and Show constraints as another window's controller
+  // (or this one's) set them, without saving or logging them again: this
+  // window's overlay and palette follow (mitcad#5365).
+  void applyShowDimensions(bool on);
+  void applyShowConstraints(bool on);
+  // Whether the value fields over the view are dark now (mitcad#5162):
+  // Preferences › Sketch › Dark value fields on a dark view is on and the
+  // view's background is dark (OcctViewer::backgroundDark).
+  bool darkFields() const;
+  // A value field's style sheet, light or dark as darkFields says.
+  QString fieldStyle(bool invalid) const;
+  // Every open value field, its name label, the value editor with its name
+  // and R/Ø switch styled again: the preference, the view's background or
+  // the theme changed (mitcad#5162).
+  void restyleFields();
   // The combs read again for the curves the option shows, from the sketch
   // query's answer last read (mitcad#2520); logged when they change.
   void updateCurvatureComb();
@@ -1079,6 +1291,8 @@ private:
     bool engaged = false;
     // Its width before its text grows it (mitcad#1724).
     int baseWidth = 0;
+    // Its value's place when it was moved off it (fieldValuePlace).
+    std::optional<QPointF> valuePlace;
   };
 
   bool viewerEvent(QEvent* event);
@@ -1086,7 +1300,7 @@ private:
   // Whether `key` in the tool's value field `edit` is Hide/Show Bodies' key
   // while nothing is typed into the field (mitcad#3236): the shortcut
   // runs instead of a letter in the field.
-  bool bodyToggleKey(const QLineEdit* edit, const QKeyEvent* key) const;
+  bool liveValueShortcut(const QLineEdit* edit, const QKeyEvent* key) const;
   // The mouse on a field the user does not type into (`source`: the field
   // or its fx button) goes to the view while a tool waits for a point.
   bool fieldMouse(QLineEdit* edit, QWidget* source, QEvent* event);
@@ -1142,6 +1356,11 @@ private:
   // construction geometry and a drag never moves (mitcad#899). True when
   // the event was taken.
   bool axisPickEvent(QEvent* event, bool selecting);
+  // A click on a dimension's value while a command's panel runs, for an
+  // input that takes dimensions (mitcad#3525): the press picks it, and
+  // the press and the release are not the view's. True when the event was
+  // taken.
+  bool dimensionPickEvent(QEvent* event);
   // The axis under a view position, as its axisPick() id, when no entity
   // of the sketch is nearer; empty otherwise.
   QString axisAt(const QPointF& screen) const;
@@ -1161,6 +1380,10 @@ private:
   // True when the event was taken.
   bool snapPickEvent(QEvent* event);
   bool handleEvent(QEvent* event);
+  // The running command's own use of the pointer (CommandDef::sketchPointer,
+  // mitcad#2674, SketchCommandPicks.cpp): its mouse events and keys in the
+  // view go to it while it takes the pointer; true when it took the event.
+  bool commandPointerEvent(QEvent* event);
   // The snap for a command at the view position `screen` (`raw` its place
   // on the sketch plane), as the drawing tools snap, away from `moves`
   // (entities and their points).
@@ -1189,7 +1412,8 @@ private:
   SketchModel m_model;
   QString m_unit = QStringLiteral("mm");
   double m_unitScale = 1.0; // mm per unit
-  int m_lengthDecimals = 4; // the unit's decimal places (mitcad#3401)
+  NumberStyle m_lengthStyle{kDefaultLengthDecimals}; // the unit's places (mitcad#3401, mitcad#3618)
+  NumberStyle m_angleStyle{kAngleDecimals};          // the angles' places (mitcad#3618)
   // The open editor's rounded text and what it stands for (setEditorExact).
   QString m_editorRounded;
   QString m_editorExact;
@@ -1225,6 +1449,10 @@ private:
   bool m_snapPicking = false;
   bool m_snapPressed = false;
   QPointF m_snapPress;
+  // A left press the command's own pointer took (mitcad#2674), until its
+  // release, and the pointer's last place on the sketch plane.
+  bool m_pointerPressed = false;
+  std::array<double, 2> m_pointerAt{};
   std::optional<SketchHandle> m_handleDrag;
   char m_handlePart = 0;
   V2 m_handlePress;
@@ -1251,7 +1479,8 @@ private:
   double m_gridStep = 0.0;
   bool m_showDimensions = true;
   bool m_showConstraints = true;
-  bool m_showPoints = true;
+  bool m_showPoints = false;
+  bool m_showAxes = true; // mitcad#4352
   bool m_showProfiles = true;
   bool m_hideAbove = false;
   BodyLook m_bodyLook = BodyLook::Usual; // mitcad#3236
@@ -1259,6 +1488,8 @@ private:
   // combs are read from, the combs, the scale kept through a drag and the
   // line last logged.
   bool m_showComb = false;
+  // The curves a command's preview combs (mitcad#4133).
+  QStringList m_previewComb;
   QJsonObject m_combSketch;
   CurvatureCombDrawing m_comb;
   double m_combScale = 0.0;
@@ -1305,11 +1536,22 @@ private:
   void acquireAtDwell();
   // Every acquired line released, for `why` (the log's reason).
   void releaseAcquired(const QString& why);
+  // Points acquired for their alignment guides (mitcad#4282), by the same
+  // dwell, at most two.
+  bool m_pointAlignment = false;
+  QStringList m_alignPoints;
+  // Every acquired point released, for `why` (the log's reason).
+  void releaseAlignPoints(const QString& why);
+  // The constraints drawn highlighted after a click aligned a point, until
+  // m_flashTimer (500 ms) ends it.
+  QStringList m_flashed;
+  QTimer m_flashTimer;
   QString m_hover;
   // Finish Block's cancel of a block edited in a sketch of its own
   // (finishBlock, MainWindow::finishSketch).
   bool m_cancelBlock = false;
   QStringList m_picked;
+  PickedLook m_pickedLook = PickedLook::CommandInput;
   QString m_hoverAnnotation;
   // The hover's reveal (mitcad#3205): the curve or point resting under the
   // pointer (m_revealTimer runs for it), the one whose constraints and
@@ -1322,8 +1564,27 @@ private:
   QSet<QString> m_revealedIds;
   QString m_pointerAnnotation;
   bool m_pointerOut = false;
+  // A crowded row's compact mark under the pointer (mitcad#4575): its row's
+  // point or curve and its symbols' ids (SketchOverlay::Hit's row and
+  // members), and those of the mark the rest is running for (empty while
+  // it runs for a curve or point).
+  QString m_pointerRow;
+  QStringList m_pointerRowMembers;
+  QStringList m_revealCandidateMembers;
   QTimer m_revealTimer;
   QTimer m_revealLinger;
+  // The step list's reveal (mitcad#3647), its linger and its last log line.
+  StepReveal m_stepReveal;
+  QTimer m_stepRevealLinger;
+  QString m_loggedStepReveal;
+  // The linger is over: the hover's part ends unless the pointer is on
+  // the symbol.
+  void endStepHover();
+  // The selection now: what was selected while revealed stays revealed.
+  void followStepSelection();
+  // The constraints the model has now, after a reload.
+  void keepStepReveal();
+  void logStepReveal();
   // Starts or stops the timers from the hover, the annotation under the
   // pointer and the state of tools and drags.
   void followReveal();
@@ -1332,6 +1593,10 @@ private:
   // Whether the pointer still holds the reveal: in the view, over its
   // curve or point or one of its annotations.
   bool revealHeld() const;
+  // Whether the pointer is in the view on a revealed symbol or value
+  // (mitcad#3707): it holds the reveal, and the curve or point the symbol
+  // or value lies over starts no rest.
+  bool onRevealedAnnotation() const;
   // The reveal ended, for `why` (the log's reason).
   void clearReveal(const QString& why);
 
@@ -1363,6 +1628,10 @@ private:
   // point and side; m_dragEntity is the spline.
   QString m_dragHandlePoint;
   bool m_dragHandleAfter = true;
+  // Why the model refused the handle drag's first refused step (its
+  // dimensions hold it, mitcad#4728): the status line says it when the
+  // drag changed nothing. Empty for none.
+  QString m_dragHandleRefusal;
   // A left press on an axis a command's input takes, or on an axis or the
   // origin a click selects (axisPickEvent()): its pick id, until the
   // release picks it or a drag hands the press on to the view.
@@ -1428,8 +1697,9 @@ private:
   // Logs what each dimension shows ("Dimension texts: k5 d1 = 60.00, ...").
   void logDimensionTexts() const;
   // Shows the tooltip of the dimension under the pointer, or of an inactive
-  // constraint (mitcad#721; empty: none).
-  void showDimensionTooltip(const QString& dimension, const QPointF& at);
+  // constraint (mitcad#721; empty: none), kept while the pointer stays in
+  // `area`, the text's or the symbol's place (view pixels, mitcad#4105).
+  void showDimensionTooltip(const QString& dimension, const QPointF& at, const QRectF& area = QRectF());
   DimensionText m_dimensionText = DimensionText::Value;
 
   // Equal spacing (mitcad#221): a running panel's objects, and the chains

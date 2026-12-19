@@ -35,8 +35,16 @@ the sheet draws (`stroke sheet`, both in view millimetres) and checks:
   with it off, in the trace, the SVG and the PDF.
 
 The cases: the report's styles; Hidden Edges off in every view; Tangent
-Edges off in every view. Skipped when the folder or the archive is not
-there.
+Edges off in every view. The reporter's own design of GitHub #982, whose
+archive is in `github-982/` under MITCAD_MITCAD_REPORTED (mitcad#3271),
+holds the same body (only its paint and the order of the Shell's removed
+ends differ) with the report's drawing as saved: its Drawing1 is written
+as it is, without an edit, and checked as the report's styles are. A
+failing case keeps its whole trace in the work folder and prints the lines
+of each stage near every stretch the sheet leaves out, and the first one
+the isometric view's lines one by one (mitcad#5396). Each
+design is skipped when its folder or archive is not there, the test when
+neither is.
 
   python3 drawing-tube-sheet-reported-test.py --cli <mitcad-cli> --work <folder>
 """
@@ -51,11 +59,14 @@ import subprocess
 import sys
 import zipfile
 
-ARCHIVE = "da176d16"  # the reporter's archive
-DESIGN = "ddf7f403"  # the design in it
-FOLDER = "github-686"
+import test_time_scale
+
+# The reports' folders under MITCAD_MITCAD_REPORTED, each with the content
+# ids of the reporter's archive and of the design in it.
+GITHUB_686 = ("github-686", "da176d16", "ddf7f403")  # given the report's views by edits
+GITHUB_982 = ("github-982", "5d7e18ee", "523cdb36")  # the report's drawing as saved
 SKIP = "drawing tube sheet reported: skipped"
-TIMEOUT = 600
+TIMEOUT = test_time_scale.limit(600)
 DRAWING = "D1"
 
 # The views: 1 the base view from the front, 2 the projected one below it
@@ -84,6 +95,13 @@ THICK = 0.35
 THIN = 0.18
 # Points along the projection's lines are looked at every STEP view mm.
 STEP = 0.05
+# With a failure, the lines within NEAR_LINE view mm of a stretch the sheet
+# leaves out are printed, with their points within NEAR_POINTS (mitcad#5396).
+NEAR_LINE = 3.0
+NEAR_POINTS = 4.0
+# The view printed line by line with the first failing case: the isometric
+# one, where a tangent edge's stretch went missing (mitcad#5396).
+TRACE_VIEW = 4
 
 STROKE = re.compile(r"drawing-trace: stroke (\w+) view=(\d+) seen=(\d) kind=(\w+) source=-?\d+ points=(\S*)")
 HIDDEN_PEN = 'stroke-dasharray="3 1"'
@@ -99,6 +117,13 @@ def cli(args, env=None):
     r = subprocess.run(args, capture_output=True, text=True, env=env, timeout=TIMEOUT)
     if r.returncode != 0:
         sys.exit(f"{' '.join(args[1:3])} failed ({r.returncode}):\n{clipped(r.stdout)}{clipped(r.stderr)}")
+    # (With MITCAD_IMPORT_TRACE set, what the geometry's trace says of the
+    # faces joined while the body is built, mitcad#5044.)
+    if os.environ.get("MITCAD_IMPORT_TRACE"):
+        lines = [line for line in r.stderr.splitlines() if line.startswith("geometry:")]
+        print(f"trace of {' '.join(args[1:3])}: {len(lines)} geometry lines")
+        for line in lines[:300]:
+            print("  " + line[:400])
     return r
 
 
@@ -107,27 +132,31 @@ def content_id(path):
         return hashlib.sha256(f.read()).hexdigest()[:8]
 
 
-def find_design(work):
+def find_design(work, source):
+    """The design of a report's archive, unpacked into a folder of its own
+    in WORK (both reports' designs have the same file name), or None when
+    the folder or the archive is not there."""
+    name, archive_id, design_id = source
     reported = os.environ.get("MITCAD_MITCAD_REPORTED", "")
-    folder = os.path.join(reported, FOLDER)
+    folder = os.path.join(reported, name)
     if not reported or not os.path.isdir(folder):
-        print(f"{SKIP} (MITCAD_MITCAD_REPORTED/{FOLDER} is not there)")
+        print(f"not run: MITCAD_MITCAD_REPORTED/{name} is not there")
         return None
     archives = [os.path.join(folder, n) for n in sorted(os.listdir(folder)) if n.endswith(".zip")]
-    archive = next((a for a in archives if content_id(a) == ARCHIVE), None)
+    archive = next((a for a in archives if content_id(a) == archive_id), None)
     if archive is None:
-        print(f"{SKIP} (no archive {ARCHIVE} in {folder})")
+        print(f"not run: no archive {archive_id} in {folder}")
         return None
-    unpacked = os.path.join(work, "unpacked")
+    unpacked = os.path.join(work, "unpacked", name)
     os.makedirs(unpacked, exist_ok=True)
     with zipfile.ZipFile(archive) as z:
         z.extractall(unpacked)
     for root, _, names in os.walk(unpacked):
         for n in names:
             path = os.path.join(root, n)
-            if n.endswith(".mitcad") and content_id(path) == DESIGN:
+            if n.endswith(".mitcad") and content_id(path) == design_id:
                 return path
-    sys.exit(f"the archive {ARCHIVE} holds no design {DESIGN}")
+    sys.exit(f"the archive {archive_id} holds no design {design_id}")
 
 
 def styled(cli_path, work, design, index, styles):
@@ -223,9 +252,10 @@ def pen_of(kind):
     return THIN if kind == "Smooth" else THICK
 
 
-def left_out(name, view, shown, sheet):
+def left_out(name, view, shown, sheet, missed=None):
     """The stretches of the projection's seen lines the sheet does not draw
-    seen within half their pen, longer than their pen is wide."""
+    seen within half their pen, longer than their pen is wide; each such
+    stretch's ends also added to `missed`."""
     drawn = Index([points for seen, _, points in sheet if seen])
     failures = []
     for seen, kind, points in shown:
@@ -253,7 +283,44 @@ def left_out(name, view, shown, sheet):
                 failures.append(f"{name}: view {view}: {length:.2f} mm of a seen {kind.lower()} line the "
                                 f"projection draws is not drawn on the sheet, from ({stretch[0][0]:.2f}, "
                                 f"{stretch[0][1]:.2f}) to ({stretch[-1][0]:.2f}, {stretch[-1][1]:.2f})")
+                if missed is not None:
+                    missed.append((stretch[0], stretch[-1]))
     return failures
+
+
+def near_stretches(name, view, blocks, missed):
+    """The view's lines of each stage (as the kernel projected them, as the
+    view shows them, as the sheet draws them) near each stretch the sheet
+    leaves out, each with its points within NEAR_POINTS of the stretch
+    (mitcad#5396): printed with a failure, so that a send-back shows where
+    the line was lost without another run."""
+    notes = []
+    for a, b in missed:
+        centre = (0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1]))
+        notes.append(f"{name}: view {view}: the lines near the stretch at ({centre[0]:.2f}, {centre[1]:.2f}):")
+        for stage in ("kernel", "shown", "sheet"):
+            for seen, kind, points in blocks.get((stage, view), []):
+                if all(segment_distance(centre, p, q) > NEAR_LINE for p, q in zip(points, points[1:])):
+                    continue
+                close = [p for p in points if math.dist(p, centre) <= NEAR_POINTS]
+                length = sum(math.dist(p, q) for p, q in zip(points, points[1:]))
+                text = ";".join(f"{x:.3f},{y:.3f}" for x, y in close)
+                notes.append(f"  {stage} seen={int(seen)} kind={kind} points={len(points)} length={length:.3f} "
+                             f"ends=({points[0][0]:.3f},{points[0][1]:.3f})-({points[-1][0]:.3f},"
+                             f"{points[-1][1]:.3f}) near={text}")
+    return notes
+
+
+def view_lines(name, view, blocks):
+    """The view's lines of each stage, one line each: its visibility, kind,
+    length and ends (mitcad#5396), printed with the first failing case."""
+    notes = [f"view {view} of {name}, line by line:"]
+    for stage in ("kernel", "shown", "sheet"):
+        for seen, kind, points in blocks.get((stage, view), []):
+            length = sum(math.dist(p, q) for p, q in zip(points, points[1:]))
+            notes.append(f"  {stage} seen={int(seen)} kind={kind} points={len(points)} length={length:.3f} "
+                         f"ends=({points[0][0]:.3f},{points[0][1]:.3f})-({points[-1][0]:.3f},{points[-1][1]:.3f})")
+    return notes
 
 
 def view_groups(svg):
@@ -268,6 +335,7 @@ def view_groups(svg):
 def check(name, blocks, svg, pdf, hidden, tangent):
     failures = []
     counts = []
+    notes = []
     for view in VIEWS:
         shown = blocks.get(("shown", view), [])
         sheet = blocks.get(("sheet", view), [])
@@ -275,7 +343,9 @@ def check(name, blocks, svg, pdf, hidden, tangent):
             failures.append(f"{name}: view {view}: the trace lists {len(shown)} lines given to the sheet "
                             f"and {len(sheet)} drawn")
             continue
-        failures += left_out(name, view, shown, sheet)
+        missed = []
+        failures += left_out(name, view, shown, sheet, missed)
+        notes += near_stretches(name, view, blocks, missed)
         smooth = [1 for seen, kind, _ in sheet if seen and kind == "Smooth"]
         if tangent and view in TANGENT_VIEWS and not smooth:
             failures.append(f"{name}: view {view}: no tangent edge drawn with Tangent Edges on")
@@ -298,7 +368,7 @@ def check(name, blocks, svg, pdf, hidden, tangent):
     has_hidden_pen = "0.18 w [3 1] 0 d" in set(line.strip() for line in pdf.splitlines())
     if hidden != has_hidden_pen:
         failures.append(f"{name}: the PDF {'never sets' if hidden else 'sets'} the hidden pen")
-    return failures, ", ".join(counts)
+    return failures, ", ".join(counts), notes
 
 
 def main():
@@ -307,20 +377,45 @@ def main():
     ap.add_argument("--work", required=True)
     args = ap.parse_args()
     os.makedirs(args.work, exist_ok=True)
-    design = find_design(args.work)
-    if design is None:
+    design = find_design(args.work, GITHUB_686)
+    saved = find_design(args.work, GITHUB_982)
+    if design is None and saved is None:
+        print(f"{SKIP} (neither report's archive is there)")
         return 0
     failures = []
-    for index, (name, styles, hidden, tangent) in enumerate(CASES, start=1):
-        path = styled(args.cli, args.work, design, index, styles)
+    runs = []
+    if design is not None:
+        for index, (name, styles, hidden, tangent) in enumerate(CASES, start=1):
+            runs.append((name, styled(args.cli, args.work, design, index, styles), index, hidden, tangent))
+    if saved is not None:
+        # The reporter's drawing as saved has the report's styles: hidden
+        # and tangent edges as the first case sets them.
+        _, _, hidden, tangent = CASES[0]
+        runs.append(("GitHub #982's drawing as saved", saved, "982", hidden, tangent))
+    notes = []
+    for name, path, index, hidden, tangent in runs:
         trace, svg, pdf = export(args.cli, args.work, path, index)
-        found, summary = check(name, traced(trace), svg, pdf, hidden, tangent)
+        blocks = traced(trace)
+        found, summary, near = check(name, blocks, svg, pdf, hidden, tangent)
         failures += found
         if not found:
             print(f"ok   {name}: {summary}; every seen line of the projection drawn on the sheet")
+            continue
+        # (mitcad#5396) A failing case's whole trace kept in the work
+        # folder, the lines near what the sheet left out printed, and the
+        # first failing case's view 4 line by line.
+        kept = os.path.join(args.work, f"case{index}-trace.txt")
+        with open(kept, "w", encoding="utf-8") as f:
+            f.write(trace)
+        notes.append(f"{name}: the whole stroke trace in {kept}")
+        notes += near
+        if not any(n.startswith("view 4 of ") for n in notes):
+            notes += view_lines(name, TRACE_VIEW, blocks)
     if failures:
         for f in failures:
             print("FAIL " + f)
+        for n in notes:
+            print("trace " + n)
         return 1
     print("drawing tube sheet reported: the views at 1:2 draw every seen line the projection gives them, "
           "tangent and hidden edges as the views set them")

@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT
-// Router Edge (mitcad#2604, step 6; commands.md and app/COMMANDS.md,
+// Router Edge (mitcad#2604, step 6; reference/manufacturing.md and app/COMMANDS.md,
 // "Router Edge"): a router bit's profile cut into a body, in the SOLID
 // tab's MODIFY group beside Fillet and Chamfer. The router sits on a planar
 // face; the bit runs along edges of it, guided by its bearing, or along
 // sketch curves in a plane parallel to it, plunged to a depth. The bit is
 // chosen by its Profile and sizes, as a router bit of the tool library has
-// them. A custom profile (points of the model's command) has no inputs here
-// and is edited through the model's commands.
+// them, or taken from a router bit of the design's machines (Bit), which
+// fills them in; a Custom profile is drawn as sketch lines (Profile Curves),
+// or is a custom bit's points, kept as they are.
+#include <exception>
+#include <optional>
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -30,7 +33,14 @@ const Choices kProfiles = {{QStringLiteral("roundover"), QStringLiteral("Roundov
                            {QStringLiteral("bead"), QStringLiteral("Bead")},
                            {QStringLiteral("chamfer"), QStringLiteral("Chamfer")},
                            {QStringLiteral("straight"), QStringLiteral("Straight")},
-                           {QStringLiteral("dovetail"), QStringLiteral("Dovetail")}};
+                           {QStringLiteral("dovetail"), QStringLiteral("Dovetail")},
+                           {QStringLiteral("custom"), QStringLiteral("Custom")}};
+
+const QString kBit = QStringLiteral("bit");
+const QString kTyped = QStringLiteral("typed");
+const QString kBits = QStringLiteral("bits");
+const QString kPoints = QStringLiteral("points");
+const QString kProfileCurves = QStringLiteral("profile_curves");
 
 const Choices kEnds = {{QStringLiteral("through"), QStringLiteral("Through")},
                        {QStringLiteral("stopped"), QStringLiteral("Stopped")},
@@ -46,7 +56,88 @@ const Choices kEnds = {{QStringLiteral("through"), QStringLiteral("Through")},
     QT_TRANSLATE_NOOP("Choice", "Chamfer"),   QT_TRANSLATE_NOOP("Choice", "Straight"),
     QT_TRANSLATE_NOOP("Choice", "Dovetail"),  QT_TRANSLATE_NOOP("Choice", "Through"),
     QT_TRANSLATE_NOOP("Choice", "Stopped"),   QT_TRANSLATE_NOOP("Choice", "Stopped at Start"),
-    QT_TRANSLATE_NOOP("Choice", "Stopped at End")};
+    QT_TRANSLATE_NOOP("Choice", "Stopped at End"), QT_TRANSLATE_NOOP("Choice", "Custom"),
+    QT_TRANSLATE_NOOP("Choice", "Sizes Typed Here")};
+
+// The router bits of the design's machines' tool libraries (the model's
+// cam_machines), for the Bit choice (mitcad#2604, step 6): each with its
+// key (machine id and tool number), its label and its bit.
+QJsonArray libraryBits(const CommandContext& context) {
+  QJsonArray out;
+  QJsonObject machines;
+  try {
+    machines = context.queryObject({{QStringLiteral("query"), QStringLiteral("cam_machines")}});
+  } catch (const std::exception&) {
+    return out;
+  }
+  for (const QJsonValue& machineValue : machines.value(QStringLiteral("machines")).toArray()) {
+    const QJsonObject machine = machineValue.toObject();
+    const QString machineName = str(machine.value(QStringLiteral("machine")).toObject(), "name");
+    const QJsonArray tools =
+        machine.value(QStringLiteral("tools")).toObject().value(QStringLiteral("tools")).toArray();
+    for (const QJsonValue& toolValue : tools) {
+      const QJsonObject tool = toolValue.toObject();
+      const QJsonObject shape = tool.value(QStringLiteral("shape")).toObject();
+      if (str(shape, "kind") != QStringLiteral("router")) {
+        continue;
+      }
+      const int number = tool.value(QStringLiteral("number")).toInt();
+      const QJsonObject bit = shape.value(QStringLiteral("bit")).toObject();
+      const QString name = str(tool, "name").isEmpty() ? str(bit, "profile") : str(tool, "name");
+      out.append(QJsonObject{
+          {QStringLiteral("key"), QStringLiteral("%1/%2").arg(str(machine, "id")).arg(number)},
+          {QStringLiteral("label"), QStringLiteral("%1 %2: %3").arg(machineName).arg(number).arg(name)},
+          {kBit, bit}});
+    }
+  }
+  return out;
+}
+
+Choices bitChoices(const CommandState& state) {
+  // In the interface language: the panel shows this list as it is
+  // (mitcad#3938); the library's bits under their names.
+  Choices choices{{kTyped, QCoreApplication::translate("Choice", "Sizes Typed Here")}};
+  for (const QJsonValue& value : state.object(kBits).value(kBits).toArray()) {
+    choices.append({str(value.toObject(), "key"), str(value.toObject(), "label")});
+  }
+  return choices;
+}
+
+QJsonObject chosenBit(const CommandState& state) {
+  const QString key = state.choice(kBit);
+  for (const QJsonValue& value : state.object(kBits).value(kBits).toArray()) {
+    if (str(value.toObject(), "key") == key) {
+      return value.toObject().value(kBit).toObject();
+    }
+  }
+  return {};
+}
+
+// A bit chosen from the tool library fills the Profile and its sizes (and
+// a custom bit's points, which the panel keeps for its build).
+void fillFromBit(CommandState& state, const CommandContext& context) {
+  const QJsonObject bit = chosenBit(state);
+  if (bit.isEmpty()) {
+    return;
+  }
+  const QString profile = str(bit, "profile");
+  state.setChoice(kProfile, profile);
+  for (const char* key : {"radius", "diameter", "quirk", "length"}) {
+    if (bit.contains(QLatin1String(key))) {
+      state.setText(QLatin1String(key), lengthText(bit.value(QLatin1String(key)).toDouble(), context));
+    }
+  }
+  state.setText(QStringLiteral("tip_diameter"), bit.contains(QStringLiteral("tip_diameter"))
+                                                   ? lengthText(bit.value(QStringLiteral("tip_diameter")).toDouble(), context)
+                                                   : QString());
+  state.setText(QStringLiteral("bearing"), lengthText(bit.value(QStringLiteral("bearing")).toDouble(0.0), context));
+  if (bit.contains(QStringLiteral("angle"))) {
+    state.setText(profile == QStringLiteral("dovetail") ? QStringLiteral("dovetail_angle")
+                                                        : QStringLiteral("chamfer_angle"),
+                  QStringLiteral("%1 deg").arg(bit.value(QStringLiteral("angle")).toDouble(), 0, 'g', 12));
+  }
+  state.setObject(kPoints, QJsonObject{{kPoints, bit.value(kPoints)}});
+}
 
 bool alongPath(const CommandState& state) { return state.choice(kAlong) == kPath; }
 
@@ -84,24 +175,49 @@ CommandDef routerEdgeCommand(const CommandContext& context) {
                   QStringLiteral("profile"),   QStringLiteral("woodwork"),  QStringLiteral("dovetail"),
                   QStringLiteral("groove"),    QStringLiteral("cnc")};
   def.featureType = QStringLiteral("router_edge");
+  // The bit's profile or groove only cuts (mitcad#4891): its tool is drawn as
+  // a cut's.
+  def.cutPreview = true;
   def.inputs = {
       selectionInput(QStringLiteral("face"), QObject::tr("Face"), SelectKind::Face, 1, 1)
           .withoutMeshes()
           .withTooltip(QObject::tr("The planar face the router sits on: the bit's axis is square to it"))
-          .withAccepts(isPlanar),
+          .withAccepts(isPlanar)
+          .withRefusedHint([](const SelectionItem&, const CommandState&) {
+            return QObject::tr("Select a planar face: the router sits on it.");
+          }),
       choiceInput(kAlong, QObject::tr("Along"), kAlongs, kEdges)
           .withTooltip(QObject::tr("Edges: the bearing runs along them. A Path: the bit's center follows sketch "
                                    "curves")),
-      selectionInput(kEdges, QObject::tr("Edges"), SelectKind::Edge, 0, 0)
+      // Required while shown (mitcad#4890): the row reads "Select", never
+      // "None (all)", and the panel's grey hint says what to pick in the
+      // command's words before any build runs.
+      selectionInput(kEdges, QObject::tr("Edges"), SelectKind::Edge, 1, 0)
           .withoutMeshes()
           .withTooltip(QObject::tr("Straight or round edges of the face"))
+          .withMissingText([](const CommandState&, const CommandContext&) {
+            return QObject::tr("Select edges of the face.");
+          })
           .withVisible(alongEdges),
-      selectionInput(kPath, QObject::tr("Path"), SelectKind::SketchCurve, 0, 0)
+      selectionInput(kPath, QObject::tr("Path"), SelectKind::SketchCurve, 1, 0)
           .withTooltip(QObject::tr("Sketch lines and arcs in a plane parallel to the face"))
+          .withMissingText([](const CommandState&, const CommandContext&) {
+            return QObject::tr("Select the sketch curves the bit follows.");
+          })
           .withVisible(alongPath),
-      choiceInput(kProfile, QObject::tr("Profile"), kProfiles, QStringLiteral("roundover")),
+      choiceInput(kBit, QObject::tr("Bit"), {}, kTyped)
+          .withChoices(bitChoices)
+          .withOnChange(fillFromBit)
+          .withTooltip(QObject::tr("A router bit of the design's machines fills the profile and its sizes")),
+      choiceInput(kProfile, QObject::tr("Profile"), kProfiles, QStringLiteral("roundover"))
+          .withTooltip(QObject::tr("The shape the bit cuts; Custom: sketch lines of its half profile")),
+      selectionInput(kProfileCurves, QObject::tr("Profile Curves"), SelectKind::SketchCurve, 0, 0)
+          .withTooltip(QObject::tr("Sketch lines of the bit's half profile: its axis the sketch's Y axis, from "
+                                   "its lowest point up"))
+          .withVisible(profileIn({QStringLiteral("custom")})),
       valueInput(QStringLiteral("radius"), QObject::tr("Radius"), ValueKind::Length, QStringLiteral("6 mm"))
           .withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("The radius of the profile's round: a roundover's, a cove's, an ogee's or a bead's"))
           .withVisible(profileIn(kByRadius)),
       valueInput(QStringLiteral("diameter"), QObject::tr("Diameter"), ValueKind::Length, QStringLiteral("12 mm"))
           .withStepMinimum(0.0, true)
@@ -119,7 +235,13 @@ CommandDef routerEdgeCommand(const CommandContext& context) {
           .withVisible(profileIn({QStringLiteral("bead")})),
       valueInput(QStringLiteral("length"), QObject::tr("Cutting Length"), ValueKind::Length, QStringLiteral("25 mm"))
           .withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("How long the bit's cutting edge is: the deepest cut it makes"))
           .withVisible(profileIn({QStringLiteral("straight"), QStringLiteral("dovetail")})),
+      valueInput(QStringLiteral("tip_diameter"), QObject::tr("Tip Diameter"), ValueKind::Length, QString())
+          .withAuto([](const CommandState&, const CommandContext&) { return QString(); })
+          .withStepMinimum(0.0)
+          .withTooltip(QObject::tr("The cutting diameter at the bottom of the profile; Auto: the bearing's"))
+          .withVisible(profileIn(kByRadius + QStringList{QStringLiteral("chamfer")})),
       valueInput(QStringLiteral("bearing"), QObject::tr("Bearing Diameter"), ValueKind::Length,
                  QStringLiteral("12.7 mm"))
           .withStepMinimum(0.0)
@@ -134,6 +256,9 @@ CommandDef routerEdgeCommand(const CommandContext& context) {
           .withVisible(alongPath),
   };
   def.enabled = [&context] { return hasBodies(context); };
+  def.init = [](CommandState& state, const CommandContext& model) {
+    state.setObject(kBits, QJsonObject{{kBits, libraryBits(model)}});
+  };
 
   def.build = [](const CommandState& state, const CommandContext&) {
     Built result;
@@ -176,13 +301,36 @@ CommandDef routerEdgeCommand(const CommandContext& context) {
     }
     if (kByRadius.contains(profile)) {
       result.def.insert(QStringLiteral("radius"), state.expression(QStringLiteral("radius")));
-    } else {
+    } else if (kByDiameter.contains(profile)) {
       result.def.insert(QStringLiteral("diameter"), state.expression(QStringLiteral("diameter")));
+    }
+    // A custom profile: the sketch lines picked, else the points of a
+    // custom bit chosen from the tool library (or loaded with the feature).
+    if (profile == QStringLiteral("custom")) {
+      const Selection& curves = state.items(kProfileCurves);
+      const QJsonArray points = state.object(kPoints).value(kPoints).toArray();
+      if (!curves.isEmpty()) {
+        const QJsonValue sketch = pathOf(curves, false, result, kProfileCurves);
+        if (!result.error.isEmpty()) {
+          return result;
+        }
+        result.def.insert(QStringLiteral("profile_sketch"), sketch);
+      } else if (points.size() >= 2) {
+        result.def.insert(kPoints, points);
+      } else {
+        return Built::failure(QObject::tr("Select the sketch lines of the bit's profile, or a custom bit of the "
+                                          "tool library as the Bit."),
+                              kProfileCurves);
+      }
     }
     if (profile == QStringLiteral("dovetail")) {
       result.def.insert(QStringLiteral("angle"), state.expression(QStringLiteral("dovetail_angle")));
     } else if (profile == QStringLiteral("chamfer")) {
       result.def.insert(QStringLiteral("angle"), state.expression(QStringLiteral("chamfer_angle")));
+    }
+    if ((kByRadius.contains(profile) || profile == QStringLiteral("chamfer")) &&
+        !state.text(QStringLiteral("tip_diameter")).trimmed().isEmpty()) {
+      result.def.insert(QStringLiteral("tip_diameter"), state.expression(QStringLiteral("tip_diameter")));
     }
     if (profile == QStringLiteral("bead")) {
       result.def.insert(QStringLiteral("quirk"), state.expression(QStringLiteral("quirk")));
@@ -219,7 +367,7 @@ CommandDef routerEdgeCommand(const CommandContext& context) {
     const QString profile = feature.value(kProfile).toString();
     state.setChoice(kProfile, profile);
     // Without a value the inputs' own start, as the model's defaults are.
-    for (const char* key : {"radius", "diameter", "quirk", "length", "bearing", "depth"}) {
+    for (const char* key : {"radius", "diameter", "quirk", "length", "bearing", "tip_diameter", "depth"}) {
       const QString id = QLatin1String(key);
       if (feature.contains(id)) {
         loadValue(state, id, feature.value(id), feature, context);
@@ -230,11 +378,13 @@ CommandDef routerEdgeCommand(const CommandContext& context) {
                                                              : QStringLiteral("chamfer_angle"),
                 feature.value(QStringLiteral("angle")), feature, context);
     }
-  };
-
-  // A custom profile's points have no inputs here.
-  def.canEdit = [](const QJsonObject& feature) {
-    return feature.value(kProfile).toString() != QStringLiteral("custom");
+    // A custom profile: its sketch lines, or its points kept as they are.
+    if (feature.contains(QStringLiteral("profile_sketch"))) {
+      if (const std::optional<Selection> curves = pathItems(feature.value(QStringLiteral("profile_sketch")), context)) {
+        state.setItems(kProfileCurves, *curves);
+      }
+    }
+    state.setObject(kPoints, QJsonObject{{kPoints, feature.value(kPoints)}});
   };
 
   def.describe = [](const CommandState& state, const CommandContext&) {

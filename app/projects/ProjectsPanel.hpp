@@ -63,8 +63,10 @@
 // that folder and every folder below it; nothing else changes.
 
 #include <functional>
+#include <optional>
 
 #include <QHash>
+#include <QList>
 #include <QJsonObject>
 #include <QPointer>
 #include <QSet>
@@ -113,9 +115,17 @@ public:
     // A design row dragged out of the panel onto the 3D view (mitcad#2428):
     // whether the view takes a design at the global point (the open
     // design's view is there, not a panel or card over it), and the drop
-    // there, which inserts the design (absolute path) as a component.
+    // there, which inserts the design (absolute path) as a component; with
+    // several designs selected and one of them dragged (mitcad#5418), all of
+    // them, the dragged one first.
     std::function<bool(const QPoint&)> viewTakesDesign;
-    std::function<void(const QString&, const QPoint&)> designDroppedOnView;
+    std::function<void(const QStringList&, const QPoint&)> designDroppedOnView;
+    // The preset of a design New Design (the toolbar's, a context menu's)
+    // makes (mitcad#3547): the remembered one or the question's answer;
+    // none when the question is canceled (nothing is named then). Hybrid
+    // without it.
+    // The project the design is made in (mitcad#4973: its design policy).
+    std::function<std::optional<QString>(const QString& root)> chooseDesignPreset;
   };
 
   // The kinds of rows. Message: the refusal of a name typed, below the row
@@ -149,9 +159,10 @@ public:
   // or newFolderRequested. The name proposed (Design1, Folder1, ...) is
   // free among the folder's rows and on disk, picked once a read under way
   // has finished (mitcad#1268); the panel is shown for it (Host::
-  // showForNaming).
-  void startNewDesign(const QString& root, const QString& folder,
-                      const QString& preset = QStringLiteral("hybrid"));
+  // showForNaming). Without a `preset` (the panel's own New Design) the
+  // preset is Host::chooseDesignPreset's first (mitcad#3547); canceled,
+  // nothing is named.
+  void startNewDesign(const QString& root, const QString& folder, const QString& preset = QString());
   void startNewFolder(const QString& root, const QString& folder);
   // Closes an open name editor without taking the name (Esc); false when
   // none is open.
@@ -376,6 +387,14 @@ private:
   // view at the global point takes it, and the drop there (Host).
   bool viewTakes(const QTreeWidgetItem* dragged, const QPoint& global) const;
   void droppedOnView(QTreeWidgetItem* dragged, const QPoint& global);
+  // Several designs selected at once (mitcad#5418): the selected design
+  // rows in the rows' order; and the selection kept to designs, or to one
+  // row of any other kind (folders, files and projects stay single, as do
+  // Rename, Delete, New Design and the move drag onto a folder, which take
+  // the current row). Logged: "Projects panel selected <n> designs: <keys>".
+  QList<QTreeWidgetItem*> selectedDesigns() const;
+  void limitSelection();
+  bool m_limitingSelection = false;
 
   Host m_host;
   ProjectsTreeWidget* m_tree = nullptr;
@@ -410,6 +429,7 @@ private:
   QString m_loggedProjects;
   QString m_loggedEmpty; // what the tree says with no project open (mitcad#2469)
   QString m_loggedNames;
+  QString m_loggedPresets; // "Projects presets: …" (mitcad#3547)
   QString m_loggedTopRows;
   QString m_loggedLayout;
   QString m_loggedSelection;

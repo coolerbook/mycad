@@ -5,10 +5,12 @@
 # Input-driven Windows UI test of Clean Up Projections (mitcad#232) in the
 # build VM (tools/ui-windows-lib.ps1 says how the input is posted):
 #   1. A 40 x 25 block 20 high; a sketch on its front face.
-#   2. Project (P) the front face twice: linked, then with Projection Link
-#      off, so two projections of the same four edges (the same face
-#      projected linked again comes in no second time, mitcad#3422, and a
-#      fixed copy joins no linked projection's curves).
+#   2. Project the front face twice: linked by Project (P), which puts
+#      each pick into the sketch at once (mitcad#3836), then by Project with
+#      Options... (a shortcut of the test's) with Projection Link off, so two
+#      projections of the same four edges (the same face projected linked
+#      again comes in no second time, mitcad#3422, and a fixed copy joins no
+#      linked projection's curves).
 #   3. Clean Up Projections (a shortcut of the test's): the panel's preview
 #      lists the repeated curves it removes; OK keeps it, and running it
 #      again has nothing to clean up.
@@ -33,19 +35,20 @@
 #      (mitcad#2278), one degree of freedom along it.
 #   7. A design (mitcad-cli, mitcad#736): a block and a sketch on XZ through
 #      it. Intersect (a shortcut of the test's) takes the block picked in the
-#      browser: its section, linked. Extrude1 made 30 high: the sketch has
+#      browser: its section, linked, at once (mitcad#4128); Enter closes
+#      Intersect. Extrude1 made 30 high: the sketch has
 #      no warning and the section's corner is at the new top.
 #   8. A design (mitcad-cli, mitcad#904): Sketch1 with a line and a circle
 #      on XY, Sketch2 on XY after it. Project in Sketch2: its selection
 #      filter has the row for other sketches' curves and points, a click
-#      takes Sketch1's line; Sketch1 is still drawn after that pick
-#      (projecting does not use it, mitcad#2045), so a click takes its
-#      circle round (0, -10) in the same Project, and OK logs both by name.
+#      takes Sketch1's line, projected at once; Sketch1 is still drawn after
+#      that pick (projecting does not use it, mitcad#2045), so a click takes
+#      its circle round (0, -10) in the same Project, and Enter closes it.
 #   9. The same design (mitcad#1031): Sketch1 also has a circle round
 #      (30, 0) of radius 5, and Sketch3 lies on XZ. Intersect in Sketch3: its
 #      selection filter has the row for other sketches' curves and points,
 #      Sketch1 is drawn (Sketch2's projection does not hide it), Sketch1
-#      picked in the browser goes in whole, and OK gives two fixed
+#      picked in the browser goes in whole, and gives at once two fixed
 #      points where its circle crosses XZ (x = 25 and 35); the saved design
 #      has them as one linked section of the circle.
 #
@@ -59,7 +62,7 @@ param(
 
 Ui-Init $App $Out $QtBin @{ 'sketch.create' = 'F7'; 'sketch.clean_up_projections' = 'F8'
   'sketch.clean_up_stale_projections' = 'F12'; 'sketch.constraint.coincident' = 'Shift+F5'; 'sketch.point' = 'Shift+F6'
-  'sketch.intersect' = 'Shift+F7' } -StepPause 0
+  'sketch.intersect' = 'Shift+F7'; 'sketch.project_with_options' = 'Shift+F9' } -StepPause 0
 
 Write-Host '--- A block and a sketch on its front face'
 Ui-StartApp 'projections'
@@ -75,7 +78,7 @@ Ui-ExpectLog 'Sketch finished' 'sketch finished'
 Ui-Mark
 Ui-Step 'extrude (E)'                    { Ui-Key 'e' }
 Ui-ExpectNew 'Command Extrude started' 'Extrude started with the new profile'
-Ui-Step 'type the distance 20'           { Ui-Type '20' }
+Ui-Step 'type the distance 20'           { Ui-TypeIn 'Panel Extrude input distance' '20' }
 Ui-Step 'confirm (Enter)'                { Ui-Key 'Return' }
 Ui-ExpectNew 'Added extrude (New Body), distance 20' 'extrusion built'
 
@@ -92,21 +95,28 @@ Write-Host '--- The front face projected twice'
 # left out whole as already in the sketch (mitcad#3422), so the copy that
 # Clean Up Projections removes comes from a projection with Projection Link
 # off, which joins no linked projection's curves.
-foreach ($time in @('once', 'twice')) {
-  Ui-Mark
-  Ui-Step "project (P), $time"           { Ui-Key 'p' }
-  Ui-ExpectNew 'Pick face F2.b0/F2:side(c1[c4,c2])' 'the front face can be picked'
-  Ui-Step 'pick the front face'          { Ui-ClickPick 'face F2.b0/F2:side(c1[c4,c2])' }
-  Ui-ExpectNew 'Preview Project: ok' 'projection previewed'
-  if ($time -eq 'twice') {
-    Ui-Mark
-    Ui-Step 'Projection Link off'        { Ui-ClickLogged 'Panel Project input linked' }
-    Ui-ExpectNew 'Project: Projection Link = off' 'a fixed copy'
-    Ui-ExpectNew 'Preview Project: ok' 'the copy previewed'
-  }
-  Ui-Step 'OK (Enter)'                   { Ui-Key 'Return' }
-  Ui-ExpectNew 'Projected 1 item(s)' "projected $time"
-}
+# Project (P) puts each pick into the sketch at once (mitcad#3836); its
+# panel with Projection Link is Project with Options...'s.
+$options = "Project with Options$([char]0x2026)"
+Ui-Mark
+Ui-Step 'project (P), once'              { Ui-Key 'p' }
+Ui-ExpectNew 'Pick face F2.b0/F2:side(c1[c4,c2])' 'the front face can be picked'
+Ui-Step 'pick the front face'            { Ui-ClickPick 'face F2.b0/F2:side(c1[c4,c2])' }
+Ui-ExpectNew 'Projected 1 item(s)' 'projected once, at once'
+Ui-Step 'close Project (Enter)'          { Ui-Key 'Return' }
+Ui-ExpectNew 'Closed Project after 1' 'Project closed, the projection kept'
+Ui-Mark
+Ui-Step 'project with options, twice'    { Ui-Key 'shift+F9' }
+Ui-ExpectNew "Command $options started" 'Project with Options... started'
+Ui-ExpectNew 'Pick face F2.b0/F2:side(c1[c4,c2])' 'the front face can be picked'
+Ui-Step 'pick the front face'            { Ui-ClickPick 'face F2.b0/F2:side(c1[c4,c2])' }
+Ui-ExpectNew "Preview ${options}: ok" 'projection previewed'
+Ui-Mark
+Ui-Step 'Projection Link off'            { Ui-ClickLogged "Panel $options input linked" }
+Ui-ExpectNew "${options}: Projection Link = off" 'a fixed copy'
+Ui-ExpectNew "Preview ${options}: ok" 'the copy previewed'
+Ui-Step 'OK (Enter)'                     { Ui-Key 'Return' }
+Ui-ExpectNew 'Projected 1 item(s)' 'projected twice'
 
 Write-Host '--- Clean Up Projections'
 Ui-Mark
@@ -356,11 +366,12 @@ Ui-Step 'intersect (Shift+F7)'           { Ui-Key 'shift+F7' }
 Ui-ExpectLog 'Browser Root/Bodies/Body1 at' 'Body1 in the browser'
 Ui-Step 'pick Body1 in the browser'      { Ui-ClickLogged 'Browser Root/Bodies/Body1' }
 Ui-ExpectNew 'Intersect Geometry: 1 body' 'the body went to Intersect'
-Ui-ExpectNew 'Preview Intersect: ok' 'the section previewed' 30
+# Each pick goes into the sketch at once (mitcad#4128).
+Ui-ExpectNew 'Intersected 1 item(s)' 'the section added at once' 30
 Ui-WaitIdle
 Ui-FocusMain
-Ui-Step 'OK (Enter)'                     { Ui-Key 'Return' }
-Ui-ExpectNew 'Intersected 1 item(s)' 'the section kept'
+Ui-Step 'close Intersect (Enter)'        { Ui-Key 'Return' }
+Ui-ExpectNew 'Closed Intersect after 1' 'Intersect closed, the section kept'
 Ui-Mark
 Ui-Step 'finish sketch (Ctrl+Enter)'     { Ui-Key 'ctrl+Return' }
 Ui-ExpectNew 'Sketch finished' 'Sketch2 finished'
@@ -460,21 +471,19 @@ Ui-ExpectNew 'other-sketch-geometry=cross' 'Project''s filter has the row for ot
 Ui-ExpectNew 'Sketch entity F1/c3 at' 'Sketch1''s line can be picked'
 Ui-Step 'pick Sketch1''s line'           { Ui-ClickLogged 'Sketch entity F1/c3' }
 Ui-ExpectNew 'Project Geometry: 1 sketch curve [sketch curve c3 of F1]' 'the line went to Project'
-Ui-ExpectNew 'Preview Project: ok' 'the projection previewed' 30
+Ui-ExpectNew 'Projected 1 item(s): sketch curve c3 of F1' 'the line projected at once (mitcad#3836)' 30
 Ui-WaitIdle
 Expect-Sketch1Drawn 'Sketch1 still drawn after its line went to Project (mitcad#2045)'
 Ui-Mark
 Ui-Step 'pick Sketch1''s circle'         { Ui-ClickLogged 'Sketch entity F1/c5' }
 Ui-ExpectNew 'Project Geometry: 2 sketch curves' 'the circle went to the same Project'
-Ui-ExpectNew 'Preview Project: ok' 'both previewed' 30
+Ui-ExpectNew 'Projected 1 item(s): sketch curve c5 of F1' 'the circle projected at once' 30
 Ui-WaitIdle
 Expect-Sketch1Drawn 'Sketch1 still drawn after its circle went to Project'
 Ui-FocusMain
 Ui-Mark
-Ui-Step 'OK (Enter)'                     { Ui-Key 'Return' }
-Ui-ExpectNew 'Projected 2 item(s): ' 'both projected'
-Ui-ExpectNew 'sketch curve c3 of F1' 'the log names the line'
-Ui-ExpectNew 'sketch curve c5 of F1' 'the log names the circle'
+Ui-Step 'close Project (Enter)'          { Ui-Key 'Return' }
+Ui-ExpectNew 'Closed Project after 2' 'Project closed, both projections kept'
 Ui-Mark
 Ui-Step 'finish sketch (Ctrl+Enter)'     { Ui-Key 'ctrl+Return' }
 Ui-ExpectNew 'Sketch finished' 'Sketch2 finished'
@@ -497,12 +506,12 @@ Expect-Sketch1Drawn 'Sketch1 drawn before it is picked (Sketch2''s projection do
 Ui-ExpectLog 'Browser Root/Sketches/Sketch1 at' 'Sketch1 in the browser'
 Ui-Step 'pick Sketch1 in the browser'    { Ui-ClickLogged 'Browser Root/Sketches/Sketch1' }
 Ui-ExpectNew 'Intersect Geometry: 1 sketch' 'Sketch1 went to Intersect'
-Ui-ExpectNew 'Preview Intersect: ok' 'the crossings previewed' 30
+Ui-ExpectNew 'Intersected 1 item(s): sketch F1' 'the crossings added at once, the log names the sketch' 30
 Ui-WaitIdle
 Ui-FocusMain
 Ui-Mark
-Ui-Step 'OK (Enter)'                     { Ui-Key 'Return' }
-Ui-ExpectNew 'Intersected 1 item(s): sketch F1' 'the log names the intersected sketch'
+Ui-Step 'close Intersect (Enter)'        { Ui-Key 'Return' }
+Ui-ExpectNew 'Closed Intersect after 1' 'Intersect closed, the crossings kept'
 # The fit before Intersect saw nothing of Sketch3: the points come in view.
 Ui-Step 'fit (F6)'                       { Ui-Key 'F6' }
 Ui-Sync

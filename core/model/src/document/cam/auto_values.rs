@@ -22,6 +22,7 @@ use super::{
 };
 use crate::cam::{
     CamOperation, CamOperationInput, CamSetup, CamTool, Entry, OperationKind, SetupRef, ValueKind,
+    WorkMaterial,
 };
 use crate::kernel::Kernel;
 
@@ -52,6 +53,18 @@ impl<K: Kernel> Document<K> {
         input: CamOperationInput,
     ) -> Result<Value, ModelError> {
         let setup = &self.state.cam.setups[self.cam_setup_index(setup)?];
+        let op = self.cam_operation_with(setup, operation, input)?;
+        Ok(json!({"values": self.cam_auto_values(setup, &op)}))
+    }
+
+    /// The operation `operation` of `setup` with `input`'s fields, or a
+    /// new one made of them (its kind and tool), as a panel has it.
+    pub(super) fn cam_operation_with(
+        &self,
+        setup: &CamSetup,
+        operation: Option<u32>,
+        input: CamOperationInput,
+    ) -> Result<CamOperation, ModelError> {
         let mut op = match operation {
             Some(id) => {
                 let (s, o) = self.cam_operation_index(id)?;
@@ -66,7 +79,7 @@ impl<K: Kernel> Document<K> {
             }
         };
         input.apply(&mut op);
-        Ok(json!({"values": self.cam_auto_values(setup, &op)}))
+        Ok(op)
     }
 
     /// The values of `op` in `setup` that can be worked out now.
@@ -78,6 +91,11 @@ impl<K: Kernel> Document<K> {
         let Ok(sf) = self.cam_setup_frame(setup) else {
             return values;
         };
+        // The holes a Hole Selection finds count as picked (H1b).
+        let Ok(op) = self.cam_op_with_holes(setup, &sf, op) else {
+            return values;
+        };
+        let op = op.as_ref();
         let tool = setup
             .machine
             .as_deref()
@@ -89,6 +107,7 @@ impl<K: Kernel> Document<K> {
                 top,
                 clearance,
                 retract,
+                feed,
             } = levels;
             let set = |given: bool, value: f64, source: &str| {
                 entry(value, if given { "set" } else { source })
@@ -106,12 +125,40 @@ impl<K: Kernel> Document<K> {
                 entry(retract, "clearance")
             };
             values.insert("retract".into(), retract_entry);
+            // Feed Height (LK4a): the retract height when not set.
+            values.insert(
+                "feed_height".into(),
+                match feed {
+                    Some(f) => entry(f, "set"),
+                    None => entry(retract, "retract"),
+                },
+            );
             if let Some(bottom) = self.cam_auto_bottom_entry(setup, op, &sf, top) {
+                // The cycle Auto takes (H2a): by the tool and the hole's
+                // depth (the bottom as given or worked out).
+                if let (OperationKind::Drill { .. }, Some(tool)) = (&op.kind, tool) {
+                    let low = length(&op.depths.bottom)
+                        .ok()
+                        .flatten()
+                        .or_else(|| bottom.get("value").and_then(Value::as_f64));
+                    if let Some(low) = low {
+                        let auto = crate::cam::DrillCycleType::auto(
+                            matches!(tool.shape, crate::cam::ToolKind::SpotDrill { .. }),
+                            top - low,
+                            tool.diameter,
+                        );
+                        values.insert(
+                            "drill_cycle".into(),
+                            json!({"value": auto.word(), "source": "auto"}),
+                        );
+                    }
+                }
                 values.insert("bottom".into(), bottom);
             }
         }
         if let Some(tool) = tool {
-            self.cam_tool_values(op, tool, &mut values);
+            self.cam_tool_values(op, tool, setup.stock_material, &mut values);
+            self.cam_chamfer_auto(op, tool, &mut values);
         }
         let uses_stock_to_leave = matches!(
             op.kind,
@@ -131,11 +178,21 @@ impl<K: Kernel> Document<K> {
     }
 
     /// The values of `op` that come from its tool: the step down, the
-    /// cutting values, the stepover and a helix's radius.
-    fn cam_tool_values(&self, op: &CamOperation, tool: &CamTool, values: &mut Map<String, Value>) {
+    /// cutting values (its row for the setup's stock `material` when it
+    /// has one), the stepover and a helix's radius.
+    fn cam_tool_values(
+        &self,
+        op: &CamOperation,
+        tool: &CamTool,
+        material: Option<WorkMaterial>,
+        values: &mut Map<String, Value>,
+    ) {
         let length = |v| self.cam_value(v, ValueKind::Length);
         let given = |value: f64| entry(value, "set");
-        let uses_levels = !matches!(op.kind, OperationKind::RasterFinish { .. });
+        let uses_levels = !matches!(
+            op.kind,
+            OperationKind::RasterFinish { .. } | OperationKind::Chamfer2d { .. }
+        );
         match length(&op.depths.step_down) {
             Ok(Some(v)) => {
                 values.insert("step_down".into(), given(v));
@@ -148,7 +205,17 @@ impl<K: Kernel> Document<K> {
             }
             _ => {}
         }
-        let cutting = tool.cutting;
+        let row = tool.material_row(material);
+        let cutting = tool.speeds_for(material);
+        // Where the tool's speeds come from: its row for the stock's
+        // material, or its plain speeds (and the material it has none for).
+        let from = match (row, material) {
+            (Some(row), _) => {
+                json!({"source": "tool", "of": "cutting_data", "material": row.material})
+            }
+            (None, Some(m)) => json!({"source": "tool", "of": "cutting", "missing_material": m}),
+            (None, None) => json!({"source": "tool", "of": "cutting"}),
+        };
         for (key, value, kind, from_tool) in [
             (
                 "spindle_rpm",
@@ -175,10 +242,9 @@ impl<K: Kernel> Document<K> {
                 }
                 Ok(None) => {
                     if let Some(v) = from_tool {
-                        values.insert(
-                            key.into(),
-                            json!({"value": v, "source": "tool", "of": "cutting"}),
-                        );
+                        let mut auto = from.clone();
+                        auto["value"] = json!(v);
+                        values.insert(key.into(), auto);
                     }
                 }
                 Err(_) => {}
@@ -199,20 +265,68 @@ impl<K: Kernel> Document<K> {
             }
             Err(_) => {}
         }
-        if let Some(Entry::Helix { radius, .. }) = &op.entry {
+        if let Some(Entry::Helix { diameter, .. }) = &op.entry
+            && diameter.is_some()
+            && let Ok(Some(v)) = length(diameter)
+        {
+            values.insert("helix_diameter".into(), given(v));
+            values.insert("helix_radius".into(), given(v / 2.0));
+        } else if let Some(Entry::Helix { radius, .. }) = &op.entry {
             match length(radius) {
                 Ok(Some(v)) => {
                     values.insert("helix_radius".into(), given(v));
+                    values.insert("helix_diameter".into(), given(2.0 * v));
                 }
                 Ok(None) => {
+                    let share = default_helix_radius(tool.diameter);
                     values.insert(
-                        "helix_radius".into(),
-                        tool_entry(default_helix_radius(tool.diameter)),
+                        "helix_diameter".into(),
+                        tool_entry(ToolShare {
+                            value: 2.0 * share.value,
+                            share: 2.0 * share.share,
+                            ..share
+                        }),
                     );
+                    values.insert("helix_radius".into(), tool_entry(share));
                 }
                 Err(_) => {}
             }
         }
+    }
+
+    /// A 2D Chamfer's Chamfer Width, Chamfer Tip Offset and Chamfer
+    /// Clearance (`chamfer_width`, `chamfer_tip_offset`,
+    /// `chamfer_clearance`): set, or by default (`default`; the tip offset
+    /// `sharp_tip` or `flat_tip` by the chamfer mill's tip).
+    fn cam_chamfer_auto(&self, op: &CamOperation, tool: &CamTool, values: &mut Map<String, Value>) {
+        let OperationKind::Chamfer2d {
+            width,
+            tip_offset,
+            clearance,
+            ..
+        } = &op.kind
+        else {
+            return;
+        };
+        let Ok(engine_tool) = tool.engine() else {
+            return;
+        };
+        let Ok((w, t, c)) = self.cam_chamfer_values(op, &engine_tool) else {
+            return;
+        };
+        let source = |given: &Option<crate::cam::CamValue>, default: &str| {
+            if given.is_some() { "set" } else { default }.to_owned()
+        };
+        values.insert("chamfer_width".into(), entry(w, &source(width, "default")));
+        let tip = if t > 0.0 { "sharp_tip" } else { "flat_tip" };
+        values.insert(
+            "chamfer_tip_offset".into(),
+            entry(t, &source(tip_offset, tip)),
+        );
+        values.insert(
+            "chamfer_clearance".into(),
+            entry(c, &source(clearance, "default")),
+        );
     }
 
     /// Bottom as the toolpath resolves it on a mill: `{value, source}`, or
@@ -236,7 +350,9 @@ impl<K: Kernel> Document<K> {
         let outlines = || -> Option<Outlines> { areas().map(|(outlines, _)| outlines) };
         let resolved = |r: ResolvedBottom| json!({"value": r.z, "source": r.source()});
         match &op.kind {
-            OperationKind::Facing => facing_auto_bottom(sf, top).map(|z| entry(z, "bodies_top")),
+            OperationKind::Facing { .. } => {
+                facing_auto_bottom(sf, top).map(|z| entry(z, "bodies_top"))
+            }
             OperationKind::Contour { side } => {
                 let outlines = outlines()?;
                 let source = contour_outlines(&outlines, *side);

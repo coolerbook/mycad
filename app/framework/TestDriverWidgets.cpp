@@ -170,11 +170,15 @@ const TestDriver::StepSpec kStepSpecs[] = {
     {"expect-choice-text", 2, 2, TestDriver::kIdle},
     {"reveal-widget", 1, 1, TestDriver::kInputOfMain},
     {"focus-widget", 1, 1, TestDriver::kInputOfTarget},
+    {"wheel-widget", 2, 2, TestDriver::kInputOfTarget},
     {"expect-clear-of-cube", 1, 1, TestDriver::kIdle},
     // The cube nested beside the toolbar panel's groups or below the rows
     // (mitcad#2872), optionally at the view's right edge.
     {"expect-cube-corner", 1, 2, TestDriver::kIdle},
+    // The orientation cube's corner shown or hidden (mitcad#5428).
+    {"expect-cube-shown", 1, 1, TestDriver::kIdle},
     {"expect-widget-property", 3, 3, TestDriver::kIdle},
+    {"expect-widgets-disjoint", 2, 2, TestDriver::kIdle},
     {"expect-no-qt-popup", 0, 0, TestDriver::kIdle},
     {"expect-projects-layout", 1, 1, TestDriver::kIdle},
     {"expect-tree-rename", 1, 1, TestDriver::kIdle},
@@ -194,6 +198,16 @@ const TestDriver::StepSpec kStepSpecs[] = {
     // and its place checked (mitcad#3347).
     {"drag-cube", 3, 5, TestDriver::kInputOfMain},
     {"expect-cube-place", 3, 4, TestDriver::kIdle},
+    // Named widgets shown one below another in the order given, such as a
+    // command's rows (mitcad#3729: Sheet Walls right below Operation).
+    {"expect-widgets-in-order", 2, -1, TestDriver::kIdle},
+    // A text field's text and selection, and the widget with the keyboard
+    // (mitcad#4641: kept through a design switch).
+    {"expect-text-selection", 3, 3, TestDriver::kIdle},
+    {"expect-focus-widget", 1, 1, TestDriver::kIdle},
+    // Two named widgets level (mitcad#5437): their tops, or the first's
+    // middle on the second's first line of text.
+    {"expect-widgets-level", 3, 3, TestDriver::kIdle},
 };
 
 } // namespace
@@ -241,6 +255,13 @@ void TestDriver::runWidgetStep(const QString& name, const QStringList& a, int li
       const QComboBox* combo = qobject_cast<QComboBox*>(field);
       if (!combo && field) { combo = field->findChild<QComboBox*>(); }
       if (combo) { m_waitDetail = QStringLiteral("shown '%1'").arg(combo->currentText()); }
+      if (!combo && field && field->property("currentText").isValid()) {
+        // A row of icon buttons (InputDef::choiceIcons, mitcad#4784): the
+        // pressed button's label, which the panel keeps on the row.
+        const QString shown = field->property("currentText").toString();
+        m_waitDetail = QStringLiteral("pressed '%1'").arg(shown);
+        return re.match(shown).hasMatch();
+      }
       return combo && re.match(combo->currentText()).hasMatch();
     }, 6, QStringLiteral("choice %1 did not show %2").arg(a.at(0), a.at(1)));
   } else if (name == QLatin1String("test-status-message")) {
@@ -482,6 +503,82 @@ void TestDriver::runWidgetStep(const QString& name, const QStringList& a, int li
         },
         6, QStringLiteral("%1 is not clear of the orientation cube").arg(widgetName),
         [this] { qDebug().noquote() << QStringLiteral("TestDriver: clear of the cube: %1").arg(m_waitDetail); });
+  } else if (name == QLatin1String("expect-cube-shown")) {
+    // expect-cube-shown true|false (mitcad#5428): wait until the main
+    // window's orientation cube is shown or hidden as Show the orientation
+    // cube says. Hidden: no part of its corner (Home button, arrows, Pan
+    // and Zoom, handle) is shown, its area is empty, and the middle of the
+    // square it would take and the Home button's place neither pick the
+    // cube nor are covered (a click there reaches the model). Shown: the
+    // area is the corner's square again, with the Home button and the Pan
+    // and Zoom controls in it.
+    const QString wantedText = a.at(0);
+    if (wantedText != QLatin1String("true") && wantedText != QLatin1String("false")) {
+      fail(line, QStringLiteral("expect-cube-shown true|false"));
+      return;
+    }
+    const bool wanted = wantedText == QLatin1String("true");
+    whenReady(
+        [this, wanted] {
+          auto* main = qobject_cast<MainWindow*>(m_main.data());
+          if (main == nullptr) {
+            m_waitDetail = QStringLiteral("no main window");
+            return false;
+          }
+          OcctViewer& view = main->viewer();
+          const QRect area = view.overlayCubeArea();
+          const QRect square = view.cubePlacement().square;
+          QStringList shownParts;
+          for (const QString& part :
+               {QStringLiteral("viewHome"), QStringLiteral("orientationCubeHandle"),
+                QStringLiteral("orientationCubePan"), QStringLiteral("orientationCubeZoom"),
+                QStringLiteral("orientationCube_up"), QStringLiteral("orientationCube_down"),
+                QStringLiteral("orientationCube_left"), QStringLiteral("orientationCube_right"),
+                QStringLiteral("orientationCube_cw"), QStringLiteral("orientationCube_ccw")}) {
+            QWidget* widget = namedWidget(&view, part);
+            if (widget != nullptr && widget->isVisible()) {
+              shownParts << part;
+            }
+          }
+          bool ok = view.cubeShown() == wanted;
+          QString detail = QStringLiteral("cube %1, area %2,%3 %4x%5, corner %6,%7 %8x%9, shown parts: %10")
+                               .arg(view.cubeShown() ? QStringLiteral("shown") : QStringLiteral("hidden"))
+                               .arg(area.x())
+                               .arg(area.y())
+                               .arg(area.width())
+                               .arg(area.height())
+                               .arg(square.x())
+                               .arg(square.y())
+                               .arg(square.width())
+                               .arg(square.height())
+                               .arg(shownParts.isEmpty() ? QStringLiteral("none") : shownParts.join(QLatin1Char(' ')));
+          if (wanted) {
+            QWidget* home = namedWidget(&view, QStringLiteral("viewHome"));
+            ok = ok && area == square && home != nullptr && home->isVisible() &&
+                 area.contains(home->geometry()) && shownParts.contains(QStringLiteral("orientationCubePan")) &&
+                 shownParts.contains(QStringLiteral("orientationCubeZoom"));
+          } else {
+            ok = ok && area.isEmpty() && view.movedCubeArea().isEmpty() && shownParts.isEmpty();
+            if (ok) {
+              // Where the cube and its Home button would be.
+              QWidget* home = namedWidget(&view, QStringLiteral("viewHome"));
+              std::vector<QPointF> places{QPointF(square.center())};
+              if (home != nullptr) {
+                places.emplace_back(QRectF(home->geometry()).center());
+              }
+              for (const QPointF& place : places) {
+                if (view.isOnOrientationCube(place) || view.isCovered(place)) {
+                  ok = false;
+                  detail += QStringLiteral(", %1,%2 still taken").arg(place.x()).arg(place.y());
+                }
+              }
+            }
+          }
+          m_waitDetail = detail;
+          return ok;
+        },
+        6, wanted ? QStringLiteral("the orientation cube is not shown") : QStringLiteral("the orientation cube is not hidden"),
+        [this] { qDebug().noquote() << QStringLiteral("TestDriver: orientation cube: %1").arg(m_waitDetail); });
   } else if (name == QLatin1String("expect-cube-corner")) {
     // expect-cube-corner nested|below (mitcad#2872, mitcad#3093): wait
     // until the orientation cube's corner is nested in the toolbar panel's
@@ -554,7 +651,9 @@ void TestDriver::runWidgetStep(const QString& name, const QStringList& a, int li
         [this] { qDebug().noquote() << QStringLiteral("TestDriver: cube corner: %1").arg(m_waitDetail); });
   } else if (name == QLatin1String("expect-widget-property")) {
     QWidget* window = targetWindow();
-    QObject* widget = namedWidget(window, a.at(0));
+    // The window itself (a popup that has the keys, as invoke-widget takes
+    // it, mitcad#3803), or a widget in it.
+    QObject* widget = window != nullptr && window->objectName() == a.at(0) ? window : namedWidget(window, a.at(0));
     const QVariant value = widget ? widget->property(a.at(1).toUtf8().constData()) : QVariant();
     // A size as WxH (an item view's iconSize, mitcad#1610); others as
     // QVariant gives them as text.
@@ -565,6 +664,15 @@ void TestDriver::runWidgetStep(const QString& name, const QStringList& a, int li
     }
     if (!value.isValid() || text != a.at(2)) {
       fail(line, QStringLiteral("widget %1.%2 is '%3', expected '%4'").arg(a.at(0), a.at(1), text, a.at(2)));
+    }
+  } else if (name == QLatin1String("expect-widgets-disjoint")) {
+    auto* first = qobject_cast<QWidget*>(namedWidget(targetWindow(), a.at(0)));
+    auto* second = qobject_cast<QWidget*>(namedWidget(targetWindow(), a.at(1)));
+    if (first == nullptr || second == nullptr || !first->isVisible() || !second->isVisible()) {
+      fail(line, QStringLiteral("both widgets must be visible: %1 and %2").arg(a.at(0), a.at(1)));
+    } else if (QRect(first->mapToGlobal(QPoint()), first->size()).intersects(
+                   QRect(second->mapToGlobal(QPoint()), second->size()))) {
+      fail(line, QStringLiteral("%1 and %2 overlap in the window").arg(a.at(0), a.at(1)));
     }
   } else if (name == QLatin1String("expect-widget-background")) {
     // The colour that covers most of a visible widget's area as its window
@@ -662,7 +770,14 @@ void TestDriver::runWidgetStep(const QString& name, const QStringList& a, int li
           scroll->ensureWidgetVisible(widget);
         }
       }
-      const bool inView = widget->visibleRegion().contains(widget->rect().center());
+      // The centre inside every ancestor's rectangle: visibleRegion() leaves
+      // out what opaque children cover, so a list's own viewport made its
+      // centre count as hidden (0.85.0-rc2's Hole panel on Windows).
+      bool inView = !widget->visibleRegion().isEmpty();
+      for (QWidget* clip = widget->parentWidget(); inView && clip; clip = clip->parentWidget()) {
+        inView = clip->rect().contains(widget->mapTo(clip, widget->rect().center()));
+        if (clip->isWindow()) break;
+      }
       m_waitDetail = QStringLiteral("visible=%1 enabled=%2 center in visible region=%3; size %4x%5")
                          .arg(widget->isVisible()).arg(widget->isEnabled()).arg(inView)
                          .arg(widget->width()).arg(widget->height());
@@ -706,6 +821,27 @@ void TestDriver::runWidgetStep(const QString& name, const QStringList& a, int li
     }
     m_dialog = widget->window();
     widget->setFocus(Qt::TabFocusReason);
+  } else if (name == QLatin1String("wheel-widget")) {
+    bool parsed = false;
+    const int notches = a.at(1).toInt(&parsed);
+    QWidget* widget = namedWidget(targetWindow(), a.at(0), true);
+    if (!parsed || widget == nullptr) {
+      fail(line, QStringLiteral("wheel-widget needs a visible widget and a notch count: '%1' '%2'")
+                     .arg(a.at(0), a.at(1)));
+      return;
+    }
+    for (QWidget* parent = widget->parentWidget(); parent != nullptr; parent = parent->parentWidget()) {
+      if (auto* scroll = qobject_cast<QScrollArea*>(parent)) {
+        scroll->ensureWidgetVisible(widget);
+      }
+    }
+    const QPoint center = widget->rect().center();
+    if (!widget->visibleRegion().contains(center)) {
+      fail(line, QStringLiteral("the center of '%1' is out of view").arg(a.at(0)));
+      return;
+    }
+    QWidget* target = widget->childAt(center);
+    sendWheelTo(target != nullptr ? target : widget, widget->mapToGlobal(center), notches, Qt::NoModifier);
   } else if (name == QLatin1String("dialog-resize")) {
     double width = 0;
     double height = 0;
@@ -908,6 +1044,114 @@ void TestDriver::runWidgetStep(const QString& name, const QStringList& a, int li
         },
         6, QStringLiteral("the orientation cube is not at %1").arg(text),
         [this] { qDebug().noquote() << QStringLiteral("TestDriver: cube place: %1").arg(m_waitDetail); });
+  } else if (name == QLatin1String("expect-widgets-in-order")) {
+    // Each named widget shown, its top below the top of the one before it
+    // in the window (mitcad#3729), as the layout settles.
+    const QStringList names = a;
+    whenReady(
+        [this, names] {
+          QStringList tops;
+          bool ordered = true;
+          int previous = std::numeric_limits<int>::min();
+          for (const QString& widgetName : names) {
+            auto* widget = qobject_cast<QWidget*>(namedWidget(targetWindow(), widgetName));
+            if (widget == nullptr || !widget->isVisible()) {
+              m_waitDetail = QStringLiteral("%1 is not shown").arg(widgetName);
+              return false;
+            }
+            const int top = widget->mapToGlobal(QPoint()).y();
+            tops << QStringLiteral("%1 at %2").arg(widgetName).arg(top);
+            ordered = ordered && top > previous;
+            previous = top;
+          }
+          m_waitDetail = tops.join(QStringLiteral(", "));
+          return ordered;
+        },
+        5, QStringLiteral("the widgets are not shown one below another in the order %1").arg(names.join(QStringLiteral(", "))),
+        [this] { qDebug().noquote() << QStringLiteral("TestDriver: widgets in order: %1").arg(m_waitDetail); });
+  } else if (name == QLatin1String("expect-text-selection")) {
+    // A named text field's whole text and its selected part, exactly
+    // (mitcad#4641: kept through a design switch): a line edit, or a text
+    // box of several lines (its lines joined by \n), as the field has them
+    // with or without the keyboard.
+    const QString widgetName = a.at(0);
+    const QString text = a.at(1);
+    const QString selected = a.at(2);
+    whenReady(
+        [this, widgetName, text, selected] {
+          QWidget* field = namedWidget(targetWindow(), widgetName);
+          QString shown;
+          QString part;
+          if (auto* edit = qobject_cast<QLineEdit*>(field)) {
+            shown = edit->text();
+            part = edit->selectedText();
+          } else if (auto* lines = qobject_cast<QPlainTextEdit*>(field)) {
+            shown = lines->toPlainText();
+            part = lines->textCursor().selectedText();
+            part.replace(QChar::ParagraphSeparator, QLatin1Char('\n'));
+          } else {
+            m_waitDetail = QStringLiteral("no single text field %1").arg(widgetName);
+            return false;
+          }
+          m_waitDetail = QStringLiteral("text '%1', selected '%2'").arg(shown, part);
+          return shown == text && part == selected;
+        },
+        5, QStringLiteral("field %1 does not have the text '%2' with '%3' selected").arg(widgetName, text, selected));
+  } else if (name == QLatin1String("expect-focus-widget")) {
+    // The widget with the keyboard, by its name (mitcad#4641: back in the
+    // field after a canceled design switch).
+    const QString widgetName = a.at(0);
+    whenReady(
+        [this, widgetName] {
+          const QWidget* focus = QApplication::focusWidget();
+          m_waitDetail = focus != nullptr ? QStringLiteral("%1 '%2'")
+                                                .arg(QString::fromLatin1(focus->metaObject()->className()), focus->objectName())
+                                          : QStringLiteral("none");
+          return focus != nullptr && focus->objectName() == widgetName;
+        },
+        5, QStringLiteral("the keyboard is not in %1").arg(widgetName));
+  } else if (name == QLatin1String("expect-widgets-level")) {
+    // Two named widgets shown level in the window (mitcad#5437, GitHub
+    // mitcad/Mitcad#1735), within a pixel, as the layout settles: `top`,
+    // their tops (a list of picks and its ✕); `first-line`, the first's
+    // middle and the middle of the second's first line of text, from the
+    // top of its contents in its font (a check box and its wrapped text).
+    const QString firstName = a.at(0);
+    const QString secondName = a.at(1);
+    const QString mode = a.at(2);
+    if (mode != QLatin1String("top") && mode != QLatin1String("first-line")) {
+      fail(line, QStringLiteral("expect-widgets-level takes top or first-line, not '%1'").arg(mode));
+      return;
+    }
+    whenReady(
+        [this, firstName, secondName, mode] {
+          auto* first = qobject_cast<QWidget*>(namedWidget(targetWindow(), firstName));
+          auto* second = qobject_cast<QWidget*>(namedWidget(targetWindow(), secondName));
+          if (first == nullptr || second == nullptr || !first->isVisible() || !second->isVisible()) {
+            m_waitDetail = QStringLiteral("%1 and %2 are not both shown").arg(firstName, secondName);
+            return false;
+          }
+          const int firstTop = first->mapToGlobal(QPoint()).y();
+          const int secondTop = second->mapToGlobal(QPoint()).y();
+          int at = firstTop;
+          int wanted = secondTop;
+          if (mode == QLatin1String("first-line")) {
+            at = firstTop + first->height() / 2;
+            wanted = secondTop + second->contentsRect().top() + second->fontMetrics().height() / 2;
+          }
+          m_waitDetail = QStringLiteral("%1 at %2 (%3 high), %4 at %5 (%6 high): %7 against %8")
+                             .arg(firstName)
+                             .arg(firstTop)
+                             .arg(first->height())
+                             .arg(secondName)
+                             .arg(secondTop)
+                             .arg(second->height())
+                             .arg(at)
+                             .arg(wanted);
+          return std::abs(at - wanted) <= 1;
+        },
+        5, QStringLiteral("%1 and %2 are not level (%3)").arg(firstName, secondName, mode),
+        [this] { qDebug().noquote() << QStringLiteral("TestDriver: widgets level: %1").arg(m_waitDetail); });
   }
 }
 

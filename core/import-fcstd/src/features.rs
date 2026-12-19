@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //! PartDesign features as MitCad definitions (the plan's feature table,
-//! `commands.md` *FreeCAD import*): each feature's candidates, tried in
+//! `reference/import-export.md` *FreeCAD import*): each feature's candidates, tried in
 //! turn and checked against FreeCAD's stored shape ([`super::history`]).
 //!
 //! - Pad, Pocket → `extrude` join or cut (the Body's first solid: a new
@@ -1723,7 +1723,7 @@ impl<K: Kernel> Importer<'_, '_, K> {
             // (mitcad#1195: a tapered pipe tap hole fell back).
             notes.push("its cosmetic thread is left out: the hole is tapered".to_owned());
         } else if o.bool("Threaded") == Some(true) {
-            match self.hole_thread(o, modeled) {
+            match self.hole_thread(o) {
                 Ok(t) => thread = Some(t),
                 Err(why) if modeled => return Err(format!("its modeled thread: {why}")),
                 Err(why) => notes.push(format!("its cosmetic thread is left out: {why}")),
@@ -1945,8 +1945,9 @@ impl<K: Kernel> Importer<'_, '_, K> {
     /// an NPT or a tyre valve (ISOTyre) size MitCad's table has): its size
     /// from the version's list
     /// for its thread type, its class and hand. The whole wall is threaded
-    /// (a thread depth of the hole's). `modeled`: one MitCad can cut.
-    fn hole_thread(&self, o: &Object, modeled: bool) -> Result<Value, String> {
+    /// (a thread depth of the hole's). MitCad cuts each of these modelled
+    /// (the Whitworth ones on their 55-degree profile since mitcad#3606).
+    fn hole_thread(&self, o: &Object) -> Result<Value, String> {
         use mitcad_model::features::thread_table::{self, ThreadStandard};
         let kind = self.enum_text(o, "ThreadType").ok_or("no thread type")?;
         let standard = match kind.as_str() {
@@ -1962,9 +1963,6 @@ impl<K: Kernel> Importer<'_, '_, K> {
                 ));
             }
         };
-        if modeled {
-            standard.check_modeled()?;
-        }
         let listed = |property: &str| self.hole_listed(o, property, &kind);
         let size = listed("ThreadSize").ok_or("its size is not known")?;
         let depth_type = self
