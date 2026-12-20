@@ -29,6 +29,7 @@ const P: Record<string, string> = {
   chevron: "M9 6l6 6-6 6",
   region: "M4 4h16v16H4zM9 9h6v6H9z",
   sheet: "M4 5h16v14H4zM4 15h16M13 15v4M7 8h6M7 11h4",
+  pin: "M12 21s-6-5.3-6-10.5a6 6 0 0 1 12 0C18 15.7 12 21 12 21zM12 8.2a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6z",
   camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z",
   home: "M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10",
   caret: "M6 9l6 6 6-6",

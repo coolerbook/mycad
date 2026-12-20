@@ -19,6 +19,7 @@
 #include <nlohmann/json.hpp>
 
 #include "engine_bridge.hpp"
+#include "markup_store.hpp"
 #include "mitcad/geometry/persist.hpp"
 #include "mycad_build_info.hpp"
 #include "session_manager.hpp"
@@ -91,7 +92,8 @@ int main(int argc, char** argv) {
   std::string sw_converter = (home / "src/mycad/web/server/scripts/sw_to_step.py").string();
   double memory_limit_mib = 12288.0;
   bool read_only = false;       // --read-only: view, measure, section and export only
-  double idle_exit_min = 0.0;   // --idle-exit N: after N idle minutes with designs open, exit so the memory goes back (launchd restarts it)
+  double idle_exit_min = 0.0;
+  fs::path markup_dir = home / "Library/Application Support/mycad/markups"; // --markup-dir: markups live here, never in the workspace   // --idle-exit N: after N idle minutes with designs open, exit so the memory goes back (launchd restarts it)
 
   for (int i = 1; i < argc; ++i) {
     std::string arg = argv[i];
@@ -118,6 +120,8 @@ int main(int argc, char** argv) {
       memory_limit_mib = std::stod(next("--memory-limit"));
     } else if (arg == "--read-only") {
       read_only = true;
+    } else if (arg == "--markup-dir") {
+      markup_dir = next("--markup-dir");
     } else if (arg == "--idle-exit") {
       idle_exit_min = std::stod(next("--idle-exit"));
     } else if (arg == "--smoke") {
@@ -144,6 +148,7 @@ int main(int argc, char** argv) {
   mycad::EngineBridge::init_memory_guard(memory_limit_mib);
   mycad::WorkspaceFS wfs(workspace);
   mycad::SessionManager sessions(wfs, mitcad_cli, sw_converter);
+  mycad::MarkupStore markups(markup_dir, home / ".config/mycad/people.json");
 
   httplib::Server svr;
   svr.set_payload_max_length(96ULL * 1024 * 1024); // 96 MiB max single request (chunks are 32 MiB)
@@ -214,6 +219,66 @@ int main(int argc, char** argv) {
     } catch (const std::exception& e) {
       send_error(res, 400, e.what());
     }
+  });
+
+  // Markups: notes pinned to a design, with replies, status and a PD role. A layer beside the design,
+  // so they are allowed in --read-only (the design file is never touched).
+  auto who = [&](const httplib::Request& req) { return markups.person(req.get_header_value("X-MyCAD-User")); };
+  auto stamp_of = [&](const std::string& rel) {
+    fs::path p = wfs.resolve(rel, true);
+    std::error_code ec;
+    auto size = fs::is_regular_file(p, ec) ? static_cast<std::int64_t>(fs::file_size(p, ec)) : 0;
+    return json{{"mtimeMs", mycad::WorkspaceFS::file_mtime_ms(p)}, {"size", size}};
+  };
+  auto markup_error = [&](httplib::Response& res, const std::exception& e) {
+    send_error(res, dynamic_cast<const std::out_of_range*>(&e) ? 404 : 400, e.what());
+  };
+  svr.Get("/api/v1/markups", [&](const httplib::Request& req, httplib::Response& res) {
+    try {
+      if (!req.has_param("file")) return send_json(res, {{"me", who(req)}, {"markups", markups.all()}});
+      std::string rel = req.get_param_value("file");
+      send_json(res, {{"me", who(req)}, {"markups", markups.list(rel, stamp_of(rel))}});
+    } catch (const std::exception& e) {
+      markup_error(res, e);
+    }
+  });
+  svr.Post("/api/v1/markups", [&](const httplib::Request& req, httplib::Response& res) {
+    try {
+      json body = parse_body(req);
+      std::string rel = body.value("file", "");
+      if (rel.empty()) return send_error(res, 400, "file missing");
+      send_json(res, markups.create(rel, body, who(req), stamp_of(rel)));
+    } catch (const std::exception& e) {
+      markup_error(res, e);
+    }
+  });
+  svr.Post(R"(/api/v1/markups/(m[0-9a-f]+)/reply)", [&](const httplib::Request& req, httplib::Response& res) {
+    try {
+      send_json(res, markups.reply(req.matches[1], parse_body(req).value("text", ""), who(req)));
+    } catch (const std::exception& e) {
+      markup_error(res, e);
+    }
+  });
+  svr.Post(R"(/api/v1/markups/(m[0-9a-f]+))", [&](const httplib::Request& req, httplib::Response& res) {
+    try {
+      send_json(res, markups.update(req.matches[1], parse_body(req), who(req)));
+    } catch (const std::exception& e) {
+      markup_error(res, e);
+    }
+  });
+  svr.Delete(R"(/api/v1/markups/(m[0-9a-f]+))", [&](const httplib::Request& req, httplib::Response& res) {
+    try {
+      markups.remove(req.matches[1]);
+      send_json(res, {{"ok", true}});
+    } catch (const std::exception& e) {
+      markup_error(res, e);
+    }
+  });
+  svr.Get(R"(/api/v1/markups/(m[0-9a-f]+)/snapshot)", [&](const httplib::Request& req, httplib::Response& res) {
+    std::string png;
+    if (!markups.snapshot(req.matches[1], png)) return send_error(res, 404, "No picture");
+    res.set_header("Cache-Control", "private, max-age=86400");
+    res.set_content(png, "image/png");
   });
 
   // Chunked resumable uploads

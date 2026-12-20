@@ -237,3 +237,40 @@ header { display: flex; align-items: center; gap: 8px; height: calc(46px + env(s
 .menu.ctx { position: fixed; z-index: 50; min-width: 240px; }
 .ctx-title { font-weight: 600; padding: 6px 10px; font-size: 12px; opacity: 0.8; }
 .mobile .tool-legend.tool-view { top: auto; bottom: 10px; left: 10px; right: 10px; width: auto; max-height: 45%; }
+
+/* Markups: pins over the view, the drawing layer and the panel */
+.mk-pin { position: absolute; left: 0; top: 0; z-index: 4; width: 24px; height: 24px; margin: -12px 0 0 -12px; padding: 0; border-radius: 50% 50% 50% 4px; background: #e11d48; border: 2px solid #fff; color: #fff; font: 600 12px/1 system-ui; box-shadow: 0 2px 6px #0006; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.mk-pin.s-addressed { background: #d97706; }
+.mk-pin.s-resolved { background: #16a34a; }
+.mk-pin.behind { opacity: .45; }
+button.mk-pin.on { outline: 3px solid var(--acc); outline-offset: 1px; background: #e11d48; color: #fff; }
+button.mk-pin.on.s-addressed { background: #d97706; }
+button.mk-pin.on.s-resolved { background: #16a34a; }
+.mk-pin.draft { background: var(--acc); pointer-events: none; }
+.mk-hint { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 6; display: flex; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid #e11d48; padding: 7px 12px; border-radius: 10px; box-shadow: var(--shadow); white-space: nowrap; }
+.mk-draw { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; cursor: crosshair; touch-action: none; }
+.mk-panel .grow { flex: 1; }
+.mk-draft { border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 9px; padding: 8px; margin: 8px 0; background: var(--panel2); }
+.mk-sub { font-weight: 600; margin-bottom: 6px; }
+.mk-lbl { color: var(--dim); min-width: 52px; }
+.mk-check { display: inline-flex; gap: 6px; align-items: center; color: var(--dim); }
+.mk-check input { width: auto; }
+.mk-card { border: 1px solid var(--line); border-radius: 9px; margin: 6px 0; background: var(--panel2); }
+.mk-card.on { border-color: var(--acc); }
+.mk-card.s-resolved { opacity: .7; }
+.mk-head { display: flex; gap: 9px; padding: 8px; cursor: pointer; }
+.mk-num { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #e11d48; color: #fff; font: 600 12px/22px system-ui; text-align: center; }
+.mk-num.s-addressed { background: #d97706; }
+.mk-num.s-resolved { background: #16a34a; }
+.mk-body { min-width: 0; flex: 1; }
+.mk-text { white-space: pre-wrap; word-break: break-word; }
+.mk-meta { font-size: 12px; margin-top: 3px; }
+.mk-role, .mk-st { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--line); font-size: 11px; color: var(--text); }
+.mk-thread { padding: 0 8px 8px; border-top: 1px solid var(--line); }
+.mk-shot { width: 100%; border-radius: 7px; margin-top: 8px; border: 1px solid var(--line); }
+.mk-older { margin-top: 6px; font-size: 12px; color: #d97706; }
+.mk-status button { flex: 1; }
+.mk-status button.on, .mk-draft button.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+.mk-reply { margin: 6px 0; padding: 6px 8px; border-radius: 7px; background: var(--bg); }
+.mk-reply .dim { font-size: 12px; }
+.mk-log { margin: 4px 0 0; padding-left: 16px; font-size: 12px; color: var(--dim); }

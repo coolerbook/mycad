@@ -31,6 +31,8 @@ add_executable(mitcad-webd
   src/engine_bridge.hpp
   src/session_manager.cpp
   src/session_manager.hpp
+  src/markup_store.cpp
+  src/markup_store.hpp
 )
 add_dependencies(mitcad-webd mycad_build_info)
 target_include_directories(mitcad-webd PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")

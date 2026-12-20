@@ -6,6 +6,7 @@ import { ViewCube } from "./viewcube";
 import { DrawingsPanel, SheetViewer, ShotViewer } from "./drawings";
 import type { DisplayMode } from "./scene";
 import { ContextMenu, ToolLinesLegend, ToolView, useToolLines, ViewTabs } from "./tooling";
+import { MarkupOverlay, MarkupPanel, useMarkupSync } from "./markup";
 import { CreatePanel, ExportPanel, FilesPanel, HistoryPanel, MeasurePanel, ModelPanel, SectionPanel } from "./panels";
 
 // The streamed desktop app (web/desktop, /mycad/desktop/). Switched off: set to true and turn on DESKTOP_ENABLED in the Worker.
@@ -67,6 +68,7 @@ const TABS: { id: string; label: string; icon: string }[] = [
   { id: "drawings", label: "Drawings", icon: "sheet" },
   { id: "measure", label: "Measure", icon: "ruler" },
   { id: "section", label: "Section", icon: "section" },
+  { id: "markup", label: "Markup", icon: "pin" },
   { id: "history", label: "History", icon: "history" },
   { id: "create", label: "Create", icon: "plus" },
   { id: "export", label: "Export", icon: "download" },
@@ -84,6 +86,8 @@ function Panel({ id }: { id: string }) {
       return <MeasurePanel />;
     case "section":
       return <SectionPanel />;
+    case "markup":
+      return <MarkupPanel />;
     case "history":
       return <HistoryPanel />;
     case "create":
@@ -530,6 +534,7 @@ function InstallButton() {
 
 export function App() {
   const s = useStore();
+  useMarkupSync();
   const [sheet, setSheet] = useState<string | null>("files");
   const [mobile, setMobile] = useState(window.innerWidth < 768);
   useEffect(() => {
@@ -609,6 +614,7 @@ export function App() {
           <ToolLinesHost />
           <ContextMenu />
           <ToolView />
+          <MarkupOverlay />
           <SheetViewer />
           <ShotViewer />
           {!s.session && !s.busy && (
@@ -635,7 +641,7 @@ export function App() {
           {s.toast && <div className={"toast" + (s.toast.bad ? " bad" : "")}>{s.toast.text}</div>}
         </div>
         </div>
-        {!mobile && <Dock side="right" tabs={["measure", "section", "history", "create", "export"]} />}
+        {!mobile && <Dock side="right" tabs={["measure", "section", "markup", "history", "create", "export"]} />}
       </div>
       {mobile && (
         <>

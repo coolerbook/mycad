@@ -1,0 +1,327 @@
+// SPDX-License-Identifier: MIT
+#include "markup_store.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <fstream>
+#include <random>
+#include <set>
+#include <sstream>
+#include <stdexcept>
+
+namespace fs = std::filesystem;
+using json = nlohmann::json;
+
+namespace mycad {
+
+namespace {
+
+const std::set<std::string> kRoles = {"", "PRD", "ID", "ME", "EE", "SW", "SCM"};
+const std::set<std::string> kStatus = {"open", "addressed", "resolved"};
+
+std::int64_t now_ms() {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+std::string hex64(std::uint64_t v) {
+  static const char* d = "0123456789abcdef";
+  std::string s(16, '0');
+  for (int i = 15; i >= 0; --i, v >>= 4) s[i] = d[v & 15];
+  return s;
+}
+
+// FNV-1a: a stable name for a design path's markup file.
+std::uint64_t fnv(const std::string& s) {
+  std::uint64_t h = 1469598103934665603ULL;
+  for (unsigned char c : s) {
+    h ^= c;
+    h *= 1099511628211ULL;
+  }
+  return h;
+}
+
+std::string new_id() {
+  static std::mt19937_64 rng{std::random_device{}()};
+  return "m" + hex64(static_cast<std::uint64_t>(now_ms())).substr(5) + hex64(rng()).substr(0, 6);
+}
+
+bool valid_id(const std::string& id) {
+  if (id.size() < 4 || id.size() > 40 || id[0] != 'm') return false;
+  return std::all_of(id.begin() + 1, id.end(), [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
+}
+
+std::string clip_text(const json& v, std::size_t max) {
+  std::string s = v.is_string() ? v.get<std::string>() : "";
+  if (s.size() > max) s.resize(max);
+  return s;
+}
+
+bool b64decode(const std::string& in, std::string& out) {
+  static int T[256];
+  static bool init = false;
+  if (!init) {
+    std::fill(std::begin(T), std::end(T), -1);
+    const char* a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    for (int i = 0; i < 64; ++i) T[static_cast<unsigned char>(a[i])] = i;
+    init = true;
+  }
+  out.clear();
+  int val = 0, bits = -8;
+  for (unsigned char c : in) {
+    if (c == '=') break;
+    if (T[c] < 0) {
+      if (c == '\n' || c == '\r' || c == ' ') continue;
+      return false;
+    }
+    val = (val << 6) + T[c];
+    bits += 6;
+    if (bits >= 0) {
+      out.push_back(static_cast<char>((val >> bits) & 0xFF));
+      bits -= 8;
+    }
+  }
+  return true;
+}
+
+// Only plain numbers and short strings go into a stored target / view.
+json clean(const json& v, int depth = 0) {
+  if (depth > 4) return nullptr;
+  if (v.is_number() || v.is_boolean() || v.is_null()) return v;
+  if (v.is_string()) return clip_text(v, 300);
+  if (v.is_array()) {
+    json a = json::array();
+    for (std::size_t i = 0; i < v.size() && i < 2000; ++i) a.push_back(clean(v[i], depth + 1));
+    return a;
+  }
+  if (v.is_object()) {
+    json o = json::object();
+    for (auto it = v.begin(); it != v.end(); ++it)
+      if (it.key().size() <= 40 && o.size() < 40) o[it.key()] = clean(it.value(), depth + 1);
+    return o;
+  }
+  return nullptr;
+}
+
+} // namespace
+
+MarkupStore::MarkupStore(fs::path dir, fs::path people_file) : dir_(std::move(dir)), people_file_(std::move(people_file)) {
+  std::error_code ec;
+  fs::create_directories(dir_ / "designs", ec);
+  fs::create_directories(dir_ / "img", ec);
+}
+
+std::string MarkupStore::person(const std::string& signin) const {
+  std::ifstream in(people_file_);
+  json p = json::object();
+  if (in) {
+    try {
+      in >> p;
+    } catch (...) {
+      p = json::object();
+    }
+  }
+  if (!p.is_object()) p = json::object();
+  if (!signin.empty() && p.contains("people") && p["people"].is_object() && p["people"].contains(signin) && p["people"][signin].is_string())
+    return p["people"][signin].get<std::string>();
+  if (!signin.empty()) {
+    auto at = signin.find('@');
+    return at == std::string::npos ? signin : signin.substr(0, at);
+  }
+  return p.value("default", std::string("Owner"));
+}
+
+fs::path MarkupStore::file_for(const std::string& design) const {
+  return dir_ / "designs" / (hex64(fnv(design)) + ".json");
+}
+fs::path MarkupStore::img_for(const std::string& id) const { return dir_ / "img" / (id + ".png"); }
+
+json MarkupStore::load(const fs::path& p) const {
+  std::ifstream in(p);
+  if (!in) return json::object();
+  try {
+    json j;
+    in >> j;
+    return j.is_object() ? j : json::object();
+  } catch (...) {
+    return json::object();
+  }
+}
+
+void MarkupStore::save(const fs::path& p, const json& j) const {
+  fs::path tmp = p;
+  tmp += ".tmp";
+  {
+    std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+    if (!out) throw std::runtime_error("cannot write markups");
+    out << j.dump(1);
+  }
+  fs::rename(tmp, p);
+}
+
+json MarkupStore::list(const std::string& file, const json& stamp) const {
+  std::lock_guard<std::mutex> lk(mu_);
+  json d = load(file_for(file));
+  json out = json::array();
+  for (auto m : d.value("markups", json::array())) {
+    // made on an older copy of the design: the file changed since
+    const json& s = m.value("stamp", json::object());
+    m["older"] = stamp.is_object() && s.is_object() && !s.empty() && s.value("mtimeMs", 0LL) != stamp.value("mtimeMs", 0LL);
+    out.push_back(m);
+  }
+  return out;
+}
+
+json MarkupStore::create(const std::string& file, const json& body, const std::string& author, const json& stamp) {
+  std::string text = clip_text(body.value("text", json()), 4000);
+  std::string role = clip_text(body.value("role", json("")), 8);
+  if (text.empty() && !body.contains("snapshot")) throw std::runtime_error("A markup needs a note or a picture");
+  if (!kRoles.count(role)) throw std::runtime_error("Unknown role " + role);
+  std::lock_guard<std::mutex> lk(mu_);
+  fs::path p = file_for(file);
+  json d = load(p);
+  if (!d.contains("markups")) d = {{"file", file}, {"next", 1}, {"markups", json::array()}};
+  json m = {
+      {"id", new_id()},
+      {"n", d.value("next", 1)},
+      {"file", file},
+      {"created", now_ms()},
+      {"updated", now_ms()},
+      {"author", author},
+      {"text", text},
+      {"role", role},
+      {"status", "open"},
+      {"target", clean(body.value("target", json()))},
+      {"view", clean(body.value("view", json()))},
+      {"strokes", clean(body.value("strokes", json::array()))},
+      {"stamp", stamp},
+      {"replies", json::array()},
+      {"log", json::array({{{"at", now_ms()}, {"by", author}, {"what", "created"}}})},
+      {"hasSnapshot", false},
+  };
+  if (body.contains("snapshot") && body["snapshot"].is_string()) {
+    std::string s = body["snapshot"].get<std::string>();
+    auto comma = s.find(',');
+    if (s.rfind("data:image/png;base64,", 0) == 0 && comma != std::string::npos) {
+      std::string png;
+      if (b64decode(s.substr(comma + 1), png) && png.size() > 8 && png.size() < 12 * 1024 * 1024 &&
+          png.compare(1, 3, "PNG") == 0) {
+        std::ofstream out(img_for(m["id"].get<std::string>()), std::ios::binary | std::ios::trunc);
+        out.write(png.data(), static_cast<std::streamsize>(png.size()));
+        m["hasSnapshot"] = true;
+      }
+    }
+  }
+  d["next"] = d.value("next", 1) + 1;
+  d["markups"].push_back(m);
+  save(p, d);
+  return m;
+}
+
+bool MarkupStore::find(const std::string& id, fs::path& p, json& doc, std::size_t& idx) const {
+  if (!valid_id(id)) return false;
+  std::error_code ec;
+  for (auto& e : fs::directory_iterator(dir_ / "designs", ec)) {
+    if (e.path().extension() != ".json") continue;
+    json d = load(e.path());
+    auto& ms = d["markups"];
+    if (!ms.is_array()) continue;
+    for (std::size_t i = 0; i < ms.size(); ++i)
+      if (ms[i].value("id", "") == id) {
+        p = e.path();
+        doc = std::move(d);
+        idx = i;
+        return true;
+      }
+  }
+  return false;
+}
+
+json MarkupStore::reply(const std::string& id, const std::string& text_in, const std::string& author) {
+  std::string text = clip_text(json(text_in), 4000);
+  if (text.empty()) throw std::runtime_error("Empty reply");
+  std::lock_guard<std::mutex> lk(mu_);
+  fs::path p;
+  json d;
+  std::size_t i = 0;
+  if (!find(id, p, d, i)) throw std::out_of_range("No such markup");
+  auto& m = d["markups"][i];
+  m["replies"].push_back({{"author", author}, {"text", text}, {"created", now_ms()}});
+  m["updated"] = now_ms();
+  save(p, d);
+  return m;
+}
+
+json MarkupStore::update(const std::string& id, const json& body, const std::string& author) {
+  std::lock_guard<std::mutex> lk(mu_);
+  fs::path p;
+  json d;
+  std::size_t i = 0;
+  if (!find(id, p, d, i)) throw std::out_of_range("No such markup");
+  auto& m = d["markups"][i];
+  auto log = [&](const std::string& what) { m["log"].push_back({{"at", now_ms()}, {"by", author}, {"what", what}}); };
+  if (body.contains("status")) {
+    std::string s = clip_text(body["status"], 12);
+    if (!kStatus.count(s)) throw std::runtime_error("Unknown status " + s);
+    if (s != m.value("status", "")) log(s == "open" ? "reopened" : s);
+    m["status"] = s;
+  }
+  if (body.contains("role")) {
+    std::string r = clip_text(body["role"], 8);
+    if (!kRoles.count(r)) throw std::runtime_error("Unknown role " + r);
+    if (r != m.value("role", "")) log(r.empty() ? "unassigned" : "passed to " + r);
+    m["role"] = r;
+  }
+  if (body.contains("text")) {
+    std::string t = clip_text(body["text"], 4000);
+    if (t != m.value("text", "")) log("edited");
+    m["text"] = t;
+  }
+  if (body.contains("hub")) m["hub"] = clean(body["hub"]);
+  m["updated"] = now_ms();
+  save(p, d);
+  return m;
+}
+
+void MarkupStore::remove(const std::string& id) {
+  std::lock_guard<std::mutex> lk(mu_);
+  fs::path p;
+  json d;
+  std::size_t i = 0;
+  if (!find(id, p, d, i)) throw std::out_of_range("No such markup");
+  d["markups"].erase(i);
+  save(p, d);
+  std::error_code ec;
+  fs::remove(img_for(id), ec);
+}
+
+bool MarkupStore::snapshot(const std::string& id, std::string& out) const {
+  if (!valid_id(id)) return false;
+  std::ifstream in(img_for(id), std::ios::binary);
+  if (!in) return false;
+  std::ostringstream ss;
+  ss << in.rdbuf();
+  out = ss.str();
+  return true;
+}
+
+json MarkupStore::all(std::size_t limit) const {
+  std::lock_guard<std::mutex> lk(mu_);
+  json out = json::array();
+  std::error_code ec;
+  for (auto& e : fs::directory_iterator(dir_ / "designs", ec)) {
+    if (e.path().extension() != ".json") continue;
+    json d = load(e.path());
+    for (auto& m : d.value("markups", json::array())) {
+      json s = m;
+      s.erase("strokes");
+      s.erase("view");
+      out.push_back(s);
+    }
+  }
+  std::sort(out.begin(), out.end(), [](const json& a, const json& b) { return a.value("updated", 0LL) > b.value("updated", 0LL); });
+  if (out.size() > limit) out.erase(out.begin() + static_cast<std::ptrdiff_t>(limit), out.end());
+  return out;
+}
+
+} // namespace mycad

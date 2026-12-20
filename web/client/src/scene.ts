@@ -198,6 +198,10 @@ export class Scene3D {
   /** right-click (or long-press) on a body: the body under the pointer and where the menu goes */
   onContext: (p: Pick | null, x: number, y: number) => void = () => {};
   onSketchPoint: ((uv: [number, number]) => void) | null = null;
+  /** when set, the next click goes here instead of onPick (markup placement) */
+  pickOverride: ((p: Pick | null) => void) | null = null;
+  /** called after every frame is drawn (markup pins follow the camera) */
+  afterRender = new Set<() => void>();
   private sketchFrame: { o: THREE.Vector3; x: THREE.Vector3; y: THREE.Vector3 } | null = null;
 
   constructor(el: HTMLElement) {
@@ -393,6 +397,7 @@ export class Scene3D {
     this.light.position.copy(this.camera.position).add(new THREE.Vector3(0, 0, radius * 0.3));
     this.light.target.position.copy(this.controls.target);
     this.renderer.render(this.scene, this.camera);
+    for (const f of this.afterRender) f();
     if (this.labelAt) {
       const p = this.labelAt.clone().project(this.camera);
       const w = this.el.clientWidth;
@@ -1364,6 +1369,45 @@ export class Scene3D {
     this.invalidate();
     this.onCamera?.();
   }
+  /** world point -> pixel position in the view; null when behind the camera */
+  toScreen(world: number[]): { x: number; y: number } | null {
+    const v = new THREE.Vector3().fromArray(world).project(this.camera);
+    if (v.z > 1 || v.z < -1) return null;
+    return { x: ((v.x + 1) / 2) * this.el.clientWidth, y: ((1 - v.y) / 2) * this.el.clientHeight };
+  }
+  /** a point in an instance's own frame <-> world (pins follow explode and moved parts) */
+  instToLocal(key: string, world: number[]): number[] | null {
+    const i = this.insts.find((x) => x.key === key);
+    return i ? new THREE.Vector3().fromArray(world).applyMatrix4(i.group.matrix.clone().invert()).toArray() : null;
+  }
+  instToWorld(key: string, local: number[]): number[] | null {
+    const i = this.insts.find((x) => x.key === key);
+    return i ? new THREE.Vector3().fromArray(local).applyMatrix4(i.group.matrix).toArray() : null;
+  }
+  instVisible(key: string) {
+    return !!this.insts.find((x) => x.key === key)?.group.visible;
+  }
+  /** true when something in the model sits in front of this world point (a pin behind the part) */
+  occluded(world: number[]): boolean {
+    const p = new THREE.Vector3().fromArray(world);
+    const ndc = p.clone().project(this.camera);
+    this.ray.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), this.camera);
+    const d = this.ray.ray.origin.distanceTo(p);
+    const vis = this.insts.filter((i) => i.group.visible).map((i) => i.mesh);
+    const h = this.ray.intersectObjects(vis, false)[0];
+    return !!h && h.distance < d - this.worldPerPixel(p) * 6;
+  }
+  /** the view as a PNG data URL, at most maxW pixels wide */
+  snapshotPNG(maxW = 1600): string {
+    this.render();
+    const src = this.renderer.domElement;
+    const k = Math.min(1, maxW / src.width);
+    const c = document.createElement("canvas");
+    c.width = Math.round(src.width * k);
+    c.height = Math.round(src.height * k);
+    c.getContext("2d")!.drawImage(src, 0, 0, c.width, c.height);
+    return c.toDataURL("image/png");
+  }
   instanceKeys(): string[] {
     return this.insts.map((i) => i.key);
   }
@@ -1604,6 +1648,13 @@ export class Scene3D {
         this.onSketchPoint([rel.dot(f.x), rel.dot(f.y)]);
       }
       return;
+    }
+    if (this.pickOverride) {
+      const was = this.mode;
+      if (was === "body") this.mode = "face";
+      const p = this.pickAt(e, e.pointerType === "touch");
+      this.mode = was;
+      return this.pickOverride(p);
     }
     this.onPick(this.pickAt(e, e.pointerType === "touch"), e.shiftKey || e.metaKey || e.ctrlKey);
   };
