@@ -216,3 +216,15 @@ header { display: flex; align-items: center; gap: 8px; height: calc(46px + env(s
 .sheetview.shot { background: #15181d; z-index: 5; }
 .sheetview.shot img { background: none; max-width: 100%; max-height: 100%; }
 .sv-bar a.btn { border: 0; background: none; color: var(--dim); padding: 6px 9px; }
+
+/* split / tool lines legend, tool view panel, right-click menu */
+.tool-legend { position: absolute; left: 12px; bottom: 12px; z-index: 6; background: var(--panel, #fff); color: var(--text, #111);
+  border: 1px solid var(--line, #ccd); border-radius: 8px; padding: 8px 10px; font-size: 12px; max-width: 300px; box-shadow: 0 2px 10px #0002; }
+.tool-legend.tool-view { top: 150px; bottom: auto; left: auto; right: 12px; width: 260px; max-height: calc(100% - 24px); overflow: auto; }
+.tool-legend input[type=range] { width: 100%; }
+.tool-row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+.tool-sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; flex: none; }
+.tool-sub { color: var(--muted, #667); font-size: 11px; margin: 2px 0; }
+.tool-err { color: #b91c1c; }
+.menu.ctx { position: fixed; z-index: 50; min-width: 240px; }
+.ctx-title { font-weight: 600; padding: 6px 10px; font-size: 12px; opacity: 0.8; }

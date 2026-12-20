@@ -570,6 +570,33 @@ int main(int argc, char** argv) {
              }
            });
 
+  // Split lines, mould tool lines and tool blocks (analysis jobs, read-only: they never change the design)
+  svr.Post(R"(/api/v1/sessions/([a-zA-Z0-9_]+)/tooling)",
+           [&](const httplib::Request& req, httplib::Response& res) {
+             try {
+               send_json(res, sessions.start_tooling(req.matches[1], parse_body(req)));
+             } catch (const std::exception& e) {
+               send_error(res, 400, e.what());
+             }
+           });
+  svr.Get(R"(/api/v1/toolings/([a-zA-Z0-9_]+))", [&](const httplib::Request& req, httplib::Response& res) {
+    try {
+      send_json(res, sessions.get_tooling_job(req.matches[1]));
+    } catch (const std::exception& e) {
+      send_error(res, 404, e.what());
+    }
+  });
+  svr.Get(R"(/api/v1/toolings/([a-zA-Z0-9_]+)/result)", [&](const httplib::Request& req, httplib::Response& res) {
+    try {
+      std::string bytes;
+      if (!read_file_bytes(sessions.tooling_result_path(req.matches[1]), bytes)) return send_error(res, 500, "Result unreadable");
+      res.status = 200;
+      res.set_content(std::move(bytes), "application/json");
+    } catch (const std::exception& e) {
+      send_error(res, 404, e.what());
+    }
+  });
+
   // MitCad Git project version history & diff
   svr.Post(R"(/api/v1/sessions/([a-zA-Z0-9_]+)/vcs)",
            [&](const httplib::Request& req, httplib::Response& res) {

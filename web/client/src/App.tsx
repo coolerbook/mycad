@@ -5,6 +5,7 @@ import { Icon } from "./icons";
 import { ViewCube } from "./viewcube";
 import { DrawingsPanel, SheetViewer, ShotViewer } from "./drawings";
 import type { DisplayMode } from "./scene";
+import { ContextMenu, ToolLinesLegend, ToolView, useToolLines } from "./tooling";
 import { CreatePanel, ExportPanel, FilesPanel, HistoryPanel, MeasurePanel, ModelPanel, SectionPanel } from "./panels";
 
 // The streamed desktop app (web/desktop, /mycad/desktop/). Switched off: set to true and turn on DESKTOP_ENABLED in the Worker.
@@ -123,8 +124,14 @@ const DISPLAYS: [DisplayMode, string][] = [
   ["wire", "Wireframe"],
 ];
 
+function ToolLinesHost() {
+  const tl = useToolLines();
+  return <ToolLinesLegend t={tl} />;
+}
+
 function DisplayMenu() {
   const s = useStore();
+  const tl = useToolLines();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -167,6 +174,11 @@ function DisplayMenu() {
           <button type="button" onClick={() => s.setOrtho(!s.ortho)} title="Parallel projection without perspective foreshortening">
             <span className="tick">{s.ortho && <Icon n="check" size={15} />}</span>
             Orthographic view
+          </button>
+          <hr />
+          <button type="button" disabled={!s.session || tl.busy} onClick={() => { tl.toggle(); setOpen(false); }} title="Where the outside parts meet, and the mould parting and side-slide lines">
+            <span className="tick">{tl.on && <Icon n="check" size={15} />}</span>
+            {tl.busy ? "Split and tool lines… " + Math.round(tl.f * 100) + " %" : "Split and tool lines"}
           </button>
         </div>
       )}
@@ -592,6 +604,9 @@ export function App() {
           <Toolbar />
           <ViewCube scene={getScene} />
           <QuickSelBar />
+          <ToolLinesHost />
+          <ContextMenu />
+          <ToolView />
           <SheetViewer />
           <ShotViewer />
           {!s.session && !s.busy && (

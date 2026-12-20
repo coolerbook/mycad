@@ -481,3 +481,145 @@ nlohmann::json SessionManager::get_convert_job(const std::string& job_id) const 
 }
 
 } // namespace mycad
+
+namespace mycad {
+namespace {
+std::string fnv_hex(const std::string& bytes) {
+  std::uint64_t h = 1469598103934665603ULL;
+  for (unsigned char ch : bytes) { h ^= ch; h *= 1099511628211ULL; }
+  char buf[17];
+  std::snprintf(buf, sizeof(buf), "%016llx", static_cast<unsigned long long>(h));
+  return buf;
+}
+std::string env_or(const char* name, const std::string& dflt) {
+  const char* v = std::getenv(name);
+  return (v && *v) ? std::string(v) : dflt;
+}
+}  // namespace
+
+nlohmann::json SessionManager::start_tooling(const std::string& session_id, const nlohmann::json& opts) {
+  auto sess = get(session_id);
+  if (!sess) throw std::runtime_error("Session not found");
+  std::string kind = opts.value("kind", "lines");
+  if (kind != "lines" && kind != "blocks") throw std::runtime_error("kind must be lines or blocks");
+  const char* home_c = std::getenv("HOME");
+  fs::path home = home_c ? fs::path(home_c) : fs::temp_directory_path();
+  fs::path cache_root = env_or("MYCAD_TOOLING_CACHE", (home / "Library/Caches/mycad/tooling").string());
+  fs::path scripts = env_or("MYCAD_TOOLING_SCRIPTS", (home / "src/mycad/web/server/scripts/tooling").string());
+  std::string cadpy = env_or("MYCAD_CADPY", "cadpy");
+  std::string wrapper = env_or("MYCAD_JOB_WRAPPER", "");  // e.g. a guard that runs the job at low priority
+
+  // 1. export the visible design and key the cache on its content
+  fs::create_directories(cache_root);
+  fs::path tmp = cache_root / ("export_" + gen_id("") + ".step");
+  {
+    std::lock_guard<std::mutex> lock(sess->doc_mu);
+    EngineBridge::run_command(*sess->doc, {{"cmd", "export"}, {"path", tmp.string()}, {"format", "step"}, {"visible", true}});
+  }
+  std::string bytes;
+  {
+    std::ifstream in(tmp, std::ios::binary);
+    std::ostringstream ss; ss << in.rdbuf(); bytes = ss.str();
+  }
+  if (bytes.empty()) throw std::runtime_error("STEP export failed");
+  // the cache key ignores what changes on every export: the header (date) and the temporary file / session names
+  {
+    std::size_t d = bytes.find("DATA;");
+    if (d != std::string::npos) bytes.erase(0, d);
+    for (const std::string& tok : {tmp.stem().string(), sess->id}) {
+      for (std::size_t p = bytes.find(tok); p != std::string::npos; p = bytes.find(tok, p)) bytes.erase(p, tok.size());
+    }
+  }
+  std::string dh = fnv_hex(bytes);
+  bytes.clear();
+  fs::path dir = cache_root / dh;
+  fs::create_directories(dir);
+  fs::path step = dir / "design.step";
+  std::error_code ec;
+  if (!fs::exists(step)) fs::rename(tmp, step, ec);
+  if (ec || fs::exists(tmp)) { fs::copy_file(tmp, step, fs::copy_options::skip_existing, ec); fs::remove(tmp, ec); }
+
+  std::string script, result, body, center;
+  if (kind == "lines") {
+    script = "analyze.py"; result = (dir / "lines.json").string();
+  } else {
+    body = opts.value("body", "");
+    if (body.empty()) throw std::runtime_error("body is required");
+    if (opts.contains("center") && opts["center"].is_array() && opts["center"].size() == 3) {
+      std::ostringstream cs;
+      cs << opts["center"][0].get<double>() << "," << opts["center"][1].get<double>() << "," << opts["center"][2].get<double>();
+      center = cs.str();
+    }
+    script = "blocks.py"; result = (dir / ("blocks_" + fnv_hex(body + "|" + center) + ".json")).string();
+  }
+  std::string key = dh + "|" + kind + "|" + body + "|" + center;
+
+  std::lock_guard<std::mutex> lock(tooling_mu_);
+  for (auto& [id, j] : tooling_jobs_) {
+    if (j.key == key && j.status != "error") return {{"jobId", id}, {"status", j.status}, {"progress", j.progress}, {"stage", j.stage}};
+  }
+  std::string job_id = gen_id("t_");
+  ToolingJob job{job_id, key, "running", "Queued", 0, result, "", now_ms()};
+  if (fs::exists(result)) { job.status = "done"; job.progress = 1; job.stage = "Cached"; }
+  tooling_jobs_[job_id] = job;
+  if (job.status == "done") return {{"jobId", job_id}, {"status", "done"}, {"progress", 1.0}, {"stage", "Cached"}};
+
+  std::ostringstream cmd;
+  cmd << "cd " << shell_quote(scripts.string()) << " && ";
+  if (!wrapper.empty()) cmd << wrapper << " -- ";
+  cmd << shell_quote(cadpy) << " " << shell_quote(script) << " " << shell_quote(step.string());
+  if (kind == "blocks") cmd << " " << shell_quote(body);
+  cmd << " " << shell_quote(result + ".part");
+  if (kind == "blocks" && !center.empty()) cmd << " " << shell_quote(center);
+  cmd << " 2>" << shell_quote(result + ".log");
+  std::string cmds = cmd.str();
+  std::thread([this, job_id, cmds, result]() {
+    FILE* pipe = popen(cmds.c_str(), "r");
+    if (pipe) {
+      char buf[1024];
+      while (std::fgets(buf, sizeof(buf), pipe) != nullptr) {
+        std::string line = trim_str(buf);
+        if (line.rfind("PROGRESS ", 0) == 0) {
+          std::istringstream ls(line.substr(9));
+          double f = 0; ls >> f;
+          std::string stage; std::getline(ls, stage);
+          std::lock_guard<std::mutex> l(tooling_mu_);
+          auto it = tooling_jobs_.find(job_id);
+          if (it != tooling_jobs_.end()) { it->second.progress = f; it->second.stage = trim_str(stage); }
+        }
+      }
+    }
+    int status = pipe ? pclose(pipe) : -1;
+    int rc = (status != -1 && WIFEXITED(status)) ? WEXITSTATUS(status) : -1;
+    std::error_code ec2;
+    bool ok = rc == 0 && fs::exists(result + ".part");
+    if (ok) fs::rename(result + ".part", result, ec2);
+    std::lock_guard<std::mutex> l(tooling_mu_);
+    auto it = tooling_jobs_.find(job_id);
+    if (it == tooling_jobs_.end()) return;
+    if (ok && !ec2) { it->second.status = "done"; it->second.progress = 1; it->second.stage = "Done"; }
+    else {
+      it->second.status = "error";
+      it->second.error = last_non_empty_line(read_text_file(result + ".log"));
+      if (it->second.error.empty()) it->second.error = "analysis failed (exit " + std::to_string(rc) + ")";
+    }
+  }).detach();
+  return {{"jobId", job_id}, {"status", "running"}, {"progress", 0.0}, {"stage", "Queued"}};
+}
+
+nlohmann::json SessionManager::get_tooling_job(const std::string& job_id) const {
+  std::lock_guard<std::mutex> lock(tooling_mu_);
+  auto it = tooling_jobs_.find(job_id);
+  if (it == tooling_jobs_.end()) throw std::runtime_error("Unknown tooling job");
+  const auto& j = it->second;
+  return {{"jobId", j.job_id}, {"status", j.status}, {"progress", j.progress}, {"stage", j.stage}, {"error", j.error}};
+}
+
+fs::path SessionManager::tooling_result_path(const std::string& job_id) const {
+  std::lock_guard<std::mutex> lock(tooling_mu_);
+  auto it = tooling_jobs_.find(job_id);
+  if (it == tooling_jobs_.end() || it->second.status != "done") throw std::runtime_error("Result not ready");
+  return fs::path(it->second.result_file);
+}
+
+}  // namespace mycad

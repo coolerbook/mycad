@@ -44,6 +44,17 @@ struct ConvertJob {
   std::int64_t created_ms = 0;
 };
 
+struct ToolingJob {
+  std::string job_id;
+  std::string key;     // cache key: design hash + what was asked
+  std::string status;  // running | done | error
+  std::string stage;
+  double progress = 0;
+  std::string result_file;
+  std::string error;
+  std::int64_t created_ms = 0;
+};
+
 struct CadSession {
   std::string id;
   std::string name;
@@ -87,6 +98,12 @@ public:
   nlohmann::json start_convert(const std::string& rel_path);
   nlohmann::json get_convert_job(const std::string& job_id) const;
 
+  // Split/tool lines of the whole (visible) design, or the tool blocks of one body: exports a STEP, runs
+  // web/server/scripts/tooling/*.py in the background, caches the result per design content.
+  nlohmann::json start_tooling(const std::string& session_id, const nlohmann::json& opts);
+  nlohmann::json get_tooling_job(const std::string& job_id) const;
+  std::filesystem::path tooling_result_path(const std::string& job_id) const;
+
 private:
   void evict_if_needed_locked();
   bool check_sw_cache(const std::filesystem::path& abs_path, std::filesystem::path& out_step) const;
@@ -99,6 +116,9 @@ private:
 
   mutable std::mutex render_mu_;
   std::unordered_map<std::string, RenderJob> render_jobs_;
+
+  mutable std::mutex tooling_mu_;
+  std::unordered_map<std::string, ToolingJob> tooling_jobs_;
 
   mutable std::mutex convert_mu_;
   std::unordered_map<std::string, ConvertJob> convert_jobs_;

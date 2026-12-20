@@ -195,6 +195,8 @@ export class Scene3D {
 
   mode: PickKind = "face";
   onPick: (p: Pick | null, additive: boolean) => void = () => {};
+  /** right-click (or long-press) on a body: the body under the pointer and where the menu goes */
+  onContext: (p: Pick | null, x: number, y: number) => void = () => {};
   onSketchPoint: ((uv: [number, number]) => void) | null = null;
   private sketchFrame: { o: THREE.Vector3; x: THREE.Vector3; y: THREE.Vector3 } | null = null;
 
@@ -259,7 +261,14 @@ export class Scene3D {
     c.addEventListener("pointerup", this.onUp);
     c.addEventListener("pointermove", this.onMove);
     c.addEventListener("pointerleave", () => this.setHover(null));
-    c.addEventListener("contextmenu", (e) => e.preventDefault());
+    c.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      const was = this.mode;
+      this.mode = "body" as any;
+      const p = this.pickAt(e, false);
+      this.mode = was;
+      this.onContext(p, e.clientX, e.clientY);
+    });
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(el);
     this.resize();
@@ -1320,6 +1329,48 @@ export class Scene3D {
 
   fit() {
     this.fitBox(this.currentBounds, false);
+  }
+
+  /** extra objects drawn in world coordinates (split/tool lines, tool blocks) */
+  addOverlay(o: THREE.Object3D) {
+    this.overlay.add(o);
+    this.invalidate();
+  }
+  removeOverlay(o: THREE.Object3D) {
+    this.overlay.remove(o);
+    this.invalidate();
+  }
+  instanceBox(key: string): THREE.Box3 | null {
+    const i = this.insts.find((x) => x.key === key);
+    const bb = i?.mesh.geometry.boundingBox;
+    return i && bb ? bb.clone().applyMatrix4(i.group.matrix) : null;
+  }
+  instanceKeys(): string[] {
+    return this.insts.map((i) => i.key);
+  }
+  viewSize(): [number, number] {
+    return [this.el.clientWidth, this.el.clientHeight];
+  }
+  fitWorldBox(box: THREE.Box3) {
+    this.fitBox(box, true);
+  }
+  /** world-space box of the visible instances whose body name is `name` (nearest to `near` when given) */
+  instanceOf(name: string, near?: number[]): { key: string; box: THREE.Box3 } | null {
+    let best: { key: string; box: THREE.Box3 } | null = null;
+    let bd = Infinity;
+    for (const i of this.insts) {
+      if (i.body.name !== name) continue;
+      const bb = i.mesh.geometry.boundingBox;
+      if (!bb) continue;
+      const box = bb.clone().applyMatrix4(i.group.matrix);
+      const c = box.getCenter(new THREE.Vector3());
+      const d = near ? c.distanceTo(new THREE.Vector3(near[0], near[1], near[2])) : 0;
+      if (d < bd) {
+        bd = d;
+        best = { key: i.key, box };
+      }
+    }
+    return best;
   }
 
   fitSelection(keys: string[]) {
