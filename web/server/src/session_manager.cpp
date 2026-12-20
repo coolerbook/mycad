@@ -530,6 +530,20 @@ nlohmann::json SessionManager::start_tooling(const std::string& session_id, cons
       for (std::size_t p = bytes.find(tok); p != std::string::npos; p = bytes.find(tok, p)) bytes.erase(p, tok.size());
     }
   }
+    // unnamed products get a counter that grows with every open ('Product 9.1.2.1', 'Product 10.1.2.1'): drop the numbers
+    // (one pass into a new string: the export is tens of MB)
+    const std::string pn = "'Product ";
+    std::string out;
+    out.reserve(bytes.size());
+    std::size_t from = 0;
+    for (std::size_t p = bytes.find(pn); p != std::string::npos; p = bytes.find(pn, from)) {
+      p += pn.size();
+      out.append(bytes, from, p - from);
+      while (p < bytes.size() && ((bytes[p] >= '0' && bytes[p] <= '9') || bytes[p] == '.')) ++p;
+      from = p;
+    }
+    out.append(bytes, from, std::string::npos);
+    bytes.swap(out);
   std::string dh = fnv_hex(bytes);
   bytes.clear();
   fs::path dir = cache_root / dh;

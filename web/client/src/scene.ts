@@ -1345,6 +1345,25 @@ export class Scene3D {
     const bb = i?.mesh.geometry.boundingBox;
     return i && bb ? bb.clone().applyMatrix4(i.group.matrix) : null;
   }
+  /** the camera as it is now, to come back to later (in-app tool view tabs) */
+  viewSnapshot() {
+    return { p: this.camera.position.clone(), t: this.controls.target.clone(), u: this.camera.up.clone(), ortho: this.isOrtho, h: this.orthoBaseH, z: this.orthoCam.zoom };
+  }
+  restoreView(v: ReturnType<Scene3D["viewSnapshot"]>) {
+    cancelAnimationFrame(this.anim);
+    if (v.ortho !== this.isOrtho) return this.fit();
+    this.controls.target.copy(v.t);
+    this.camera.position.copy(v.p);
+    this.camera.up.copy(v.u);
+    if (this.isOrtho) {
+      this.orthoBaseH = v.h;
+      this.orthoCam.zoom = v.z;
+      this.updateOrthoFrustum();
+    }
+    this.controls.update();
+    this.invalidate();
+    this.onCamera?.();
+  }
   instanceKeys(): string[] {
     return this.insts.map((i) => i.key);
   }

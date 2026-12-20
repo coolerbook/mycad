@@ -42,7 +42,15 @@ header { display: flex; align-items: center; gap: 8px; height: calc(46px + env(s
 .grow { flex: 1; }
 .fullapp { color: var(--acc); background: var(--acc-soft); border-color: transparent; font-weight: 600; }
 .main { flex: 1; display: flex; min-height: 0; }
-.center { flex: 1; position: relative; min-width: 0; }
+.center-col { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.center { flex: 1; position: relative; min-width: 0; min-height: 0; }
+.view-tabs { display: flex; gap: 2px; padding: 4px 8px 0; background: var(--panel); border-bottom: 1px solid var(--line); overflow-x: auto; flex: none; }
+.view-tabs > button, .view-tabs .vtab { border-radius: 8px 8px 0 0; border: 1px solid var(--line); border-bottom: none; background: var(--panel2); color: var(--dim); padding: 5px 12px; font-size: 13px; margin-bottom: -1px; }
+.view-tabs .vtab { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; max-width: 260px; }
+.view-tabs .vtab-name { overflow: hidden; text-overflow: ellipsis; }
+.view-tabs .vtab-x { font-size: 15px; line-height: 1; padding: 0 2px; border-radius: 4px; opacity: .7; }
+.view-tabs .vtab-x:hover { opacity: 1; background: var(--line); }
+.view-tabs > .on, .view-tabs .vtab.on { background: var(--bg); color: var(--text); border-color: var(--line); }
 .viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
 .dock { width: 300px; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); min-height: 0; }
 .dock-right { border-right: 0; border-left: 1px solid var(--line); width: 340px; }
@@ -228,3 +236,4 @@ header { display: flex; align-items: center; gap: 8px; height: calc(46px + env(s
 .tool-err { color: #b91c1c; }
 .menu.ctx { position: fixed; z-index: 50; min-width: 240px; }
 .ctx-title { font-weight: 600; padding: 6px 10px; font-size: 12px; opacity: 0.8; }
+.mobile .tool-legend.tool-view { top: auto; bottom: 10px; left: 10px; right: 10px; width: auto; max-height: 45%; }

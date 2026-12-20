@@ -5,7 +5,7 @@ import { Icon } from "./icons";
 import { ViewCube } from "./viewcube";
 import { DrawingsPanel, SheetViewer, ShotViewer } from "./drawings";
 import type { DisplayMode } from "./scene";
-import { ContextMenu, ToolLinesLegend, ToolView, useToolLines } from "./tooling";
+import { ContextMenu, ToolLinesLegend, ToolView, useToolLines, ViewTabs } from "./tooling";
 import { CreatePanel, ExportPanel, FilesPanel, HistoryPanel, MeasurePanel, ModelPanel, SectionPanel } from "./panels";
 
 // The streamed desktop app (web/desktop, /mycad/desktop/). Switched off: set to true and turn on DESKTOP_ENABLED in the Worker.
@@ -599,6 +599,8 @@ export function App() {
       </header>
       <div className="main">
         {!mobile && <Dock side="left" tabs={["files", "model", "drawings"]} />}
+        <div className="center-col">
+        <ViewTabs />
         <div className="center">
           <Viewport />
           <Toolbar />
@@ -631,6 +633,7 @@ export function App() {
             </div>
           )}
           {s.toast && <div className={"toast" + (s.toast.bad ? " bad" : "")}>{s.toast.text}</div>}
+        </div>
         </div>
         {!mobile && <Dock side="right" tabs={["measure", "section", "history", "create", "export"]} />}
       </div>
