@@ -554,9 +554,14 @@ nlohmann::json SessionManager::start_tooling(const std::string& session_id, cons
   if (!fs::exists(step)) fs::rename(tmp, step, ec);
   if (ec || fs::exists(tmp)) { fs::copy_file(tmp, step, fs::copy_options::skip_existing, ec); fs::remove(tmp, ec); }
 
+  // results also depend on the engine's own code: a changed script must not serve old results
+  std::string code;
+  for (const char* n : {"tooling_lib.py", "lines.py", "blocks.py", "analyze.py"}) code += read_text_file(scripts / n);
+  const std::string ver = fnv_hex(code).substr(0, 8);
+
   std::string script, result, body, center;
   if (kind == "lines") {
-    script = "analyze.py"; result = (dir / "lines.json").string();
+    script = "analyze.py"; result = (dir / ("lines_" + ver + ".json")).string();
   } else {
     body = opts.value("body", "");
     if (body.empty()) throw std::runtime_error("body is required");
@@ -565,9 +570,9 @@ nlohmann::json SessionManager::start_tooling(const std::string& session_id, cons
       cs << opts["center"][0].get<double>() << "," << opts["center"][1].get<double>() << "," << opts["center"][2].get<double>();
       center = cs.str();
     }
-    script = "blocks.py"; result = (dir / ("blocks_" + fnv_hex(body + "|" + center) + ".json")).string();
+    script = "blocks.py"; result = (dir / ("blocks_" + fnv_hex(body + "|" + center) + "_" + ver + ".json")).string();
   }
-  std::string key = dh + "|" + kind + "|" + body + "|" + center;
+  std::string key = dh + "|" + ver + "|" + kind + "|" + body + "|" + center;
 
   std::lock_guard<std::mutex> lock(tooling_mu_);
   for (auto& [id, j] : tooling_jobs_) {

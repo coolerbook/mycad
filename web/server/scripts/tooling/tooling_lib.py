@@ -10,6 +10,7 @@ from scipy.spatial import cKDTree
 from build123d import import_step, Vector
 
 T0 = time.time()
+MIN_SLIDE_MM2 = 25.0       # a side slide that would form less than this gets no block and no slide line
 SIDES = {"+X": (1, 0, 0), "-X": (-1, 0, 0), "+Y": (0, 1, 0), "-Y": (0, -1, 0)}
 
 def log(*a):
@@ -181,7 +182,11 @@ def classify(b, axis=2):
         else:
             ok = [k for k, d in SIDES.items() if can(i, np.array(d, float))]
             if ok:
-                k = max(ok, key=lambda k: np.dot(nrm[i], SIDES[k])); cls[i] = "slider"; dirs[i] = k; continue
+                # the way the face looks decides; a hole wall looks no single way: then the side it is nearest to
+                # (aligned holes in opposite walls are free both ways, and each belongs to the slide on its own side)
+                m = b.tri_of[i]; at = (tc[m] * ta[m][:, None]).sum(0) / ta[m].sum()
+                rel = (at - (b.lo + b.hi) / 2) / np.maximum((b.hi - b.lo) / 2, 1e-6)
+                k = max(ok, key=lambda k: (np.dot(nrm[i], SIDES[k]) > 0.5, np.dot(rel, SIDES[k]))); cls[i] = "slider"; dirs[i] = k; continue
             lift = None
             for t in (0.2, 0.35, 0.55):
                 for k, d in SIDES.items():
@@ -228,3 +233,124 @@ def pieces(b, C):
     if nn:
         out.append({"kind": "none", "name": "Not mouldable as drawn", "dir": [0, 0, 0], "faces": nn})
     return [p for p in out if p["faces"]], adj
+
+
+def face_groups(b, faces):
+    """faces that share mesh points, as lists (one hole = one group)"""
+    key = {}; parent = {i: i for i in faces}
+    def root(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]; i = parent[i]
+        return i
+    for i in faces:
+        for q in map(tuple, np.unique(b.V[b.T[b.tri_of[i]]].reshape(-1, 3).round(2), axis=0)):
+            if q in key:
+                parent[root(i)] = root(key[q])
+            else:
+                key[q] = i
+    out = {}
+    for i in faces:
+        out.setdefault(root(i), []).append(i)
+    return list(out.values())
+
+
+def parting_z(b, C, pcs):
+    """height of the parting plane: where the cavity's faces end"""
+    cf = pcs[0]["faces"] if pcs and pcs[0]["kind"] == "cavity" else []
+    zs = np.concatenate([b.V[b.T[b.tri_of[i]]].reshape(-1, 3)[:, 2] for i in cf]) if cf else np.array([b.lo[2], b.hi[2]])
+    return float(zs.min() if C["cav"][2] > 0 else zs.max())
+
+
+def wall_frame(b, C):
+    """(centre, half sizes [x, y, z]) of the four main walls: the largest outside face facing each side. A boss or a lens ring that
+    sticks out of a wall does not move it, so 45-degree lines through its corners meet the middle of the corner rounds."""
+    lo, hi = b.lo.copy(), b.hi.copy()
+    for d in SIDES.values():
+        d = np.array(d, float); k = int(np.argmax(np.abs(d)))
+        w = [i for i in range(len(b.faces)) if b.skin[i] and C["cls"][i] == "cavity" and np.dot(C["nrm"][i], d) > 0.95]
+        if w:
+            i = max(w, key=lambda i: C["area"][i]); v = float(np.median(b.V[b.T[b.tri_of[i]]].reshape(-1, 3)[:, k]))
+            if d[k] > 0:
+                hi[k] = v
+            else:
+                lo[k] = v
+    if np.any(hi[:2] - lo[:2] < 0.5 * (b.hi - b.lo)[:2]):     # no real walls
+        lo, hi = b.lo, b.hi
+    return (lo + hi) / 2, (hi - lo) / 2
+
+
+def slide_envelope(b, C, p, zp):
+    """what one side slide covers: (face groups it forms, z0, z1), or None when it is not worth a slide. The slide is the quarter of
+    the mould facing its side (45-degree lines through the corners of wall_frame) between z0 and z1; blocks and slide lines both use this.
+    Only faces on the slide's own half of the part count: a slide never reaches through to the far wall."""
+    d = np.array(p["dir"], float); c, h = wall_frame(b, C)
+    pts = lambda i: b.V[b.T[b.tri_of[i]]].reshape(-1, 3)
+    near = [g for g in face_groups(b, p["faces"]) if np.vstack([pts(i) for i in g]).mean(0) @ d > c @ d]
+    if not near or C["area"][[i for g in near for i in g]].sum() < MIN_SLIDE_MM2:
+        return None
+    fz = np.vstack([pts(i) for g in near for i in g])[:, 2]
+    z0, z1 = float(fz.min()), float(fz.max())
+    # the slide takes the whole wall facing its side: widen to the skin faces facing it
+    for i in range(len(b.faces)):
+        if b.skin[i] and np.dot(C["nrm"][i], d) > 0.9 and (pts(i).mean(0) - c) @ d > 0.7 * (h @ np.abs(d)):
+            z = pts(i)[:, 2]; z0 = min(z0, float(z.min())); z1 = max(z1, float(z.max()))
+    return (near, min(z0, zp), z1) if C["cav"][2] > 0 else (near, z0, max(z1, zp))
+
+
+def slide_lines(b, C, pcs):
+    """{side: segments (n, 6)}: where the edges of the side slides' blocks cross the part's outside. Two slides that meet share one line."""
+    zp = parting_z(b, C, pcs); c, h = wall_frame(b, C)
+    env = {p["side"]: e for p in pcs if p["kind"] == "slider" for e in [slide_envelope(b, C, p, zp)] if e}
+    skin = [b.tri_of[i] for i in range(len(b.faces)) if b.skin[i] and C["cls"][i] == "cavity"]
+    if not env or not skin:
+        return {}
+    m = np.concatenate(skin); tri = b.V[b.T[m]]; tn = b.mesh.face_normals[m]
+    def cross(P, f):
+        """segments where the function f (one value per triangle corner) is 0"""
+        out = []
+        for t, v in zip(P, f):
+            q = [t[a] + v[a] / (v[a] - v[e]) * (t[e] - t[a]) for a, e in ((0, 1), (1, 2), (2, 0)) if (v[a] > 0) != (v[e] > 0)]
+            if len(q) == 2:
+                out.append(np.concatenate(q))
+        return np.array(out).reshape(-1, 6)
+    def clip(S, f0, f1):
+        """the part of each segment where f >= 0 (f0, f1: values at its two ends)"""
+        out = []
+        for s, a, e in zip(S, f0, f1):
+            if a < 0 and e < 0:
+                continue
+            p, q = s[:3].copy(), s[3:].copy()
+            if a < 0:
+                p = s[:3] + a / (a - e) * (s[3:] - s[:3])
+            elif e < 0:
+                q = s[:3] + a / (a - e) * (s[3:] - s[:3])
+            out.append(np.concatenate([p, q]))
+        return np.array(out).reshape(-1, 6)
+    res = {}
+    for k, (_, z0, z1) in env.items():
+        d = np.array(SIDES[k], float); e = np.array([-d[1], d[0], 0.0])
+        on = tn @ d > 0.3; P = tri[on]; segs = []
+        fd = lambda X: (X - c) @ d
+        fs = lambda X, s: fd(X) - h @ np.abs(d) - s * ((X - c) @ e) + h @ np.abs(e)     # >= 0 on the slide's side of a 45-degree line
+        for s in (1, -1):                     # the two 45-degree sides
+            nb = next(n for n, v in SIDES.items() if np.dot(v, e * s) > 0.9)
+            S = cross(P, fs(P, s))
+            S = clip(S, fd(S[:, :3]), fd(S[:, 3:]))
+            zr = [(z0, z1)]
+            if nb in env and k > nb:          # the neighbour drew the height both share
+                a, g = max(z0, env[nb][1]), min(z1, env[nb][2])
+                zr = [(z0, a), (g, z1)] if a < g else zr
+            for a, g in zr:
+                if g - a > 0.05:
+                    Q = clip(S, S[:, 2] - a, S[:, 5] - a)
+                    segs.append(clip(Q, g - Q[:, 2], g - Q[:, 5]))
+        for z, w in ((z0, 0.01), (z1, -0.01)):  # bottom and top; at the parting plane the parting line is already there
+            if abs(z - zp) < 0.1:
+                continue
+            S = cross(P, P[:, :, 2] - (z + w))
+            S = clip(S, fd(S[:, :3]), fd(S[:, 3:]))
+            for s in (1, -1):
+                S = clip(S, fs(S[:, :3], s), fs(S[:, 3:], s))
+            segs.append(S)
+        res[k] = np.vstack(segs)
+    return res

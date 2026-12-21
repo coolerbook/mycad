@@ -25,9 +25,9 @@ All print `PROGRESS fraction stage` lines on stdout and a timed log on stderr. R
 - `data`: part meshes (name, STEP path, group, colour, role), the four line kinds, tool pieces of every moulded shell, solid
   blocks for the larger shells, and stats. Arrays are base64 (float32 xyz, uint32 triangles, int16 part index, int8 side).
   - `lines.{split_ok, split_off, tool_parting, tool_slide}`: `segs` (6 floats per segment), `a` (part it belongs to),
-    `b` (the other part of a split, -1 for tool lines), `side` (slide: 1 +X, 2 -X, 3 +Y, 4 -Y, 0 between two slides).
+    `b` (the other part of a split, -1 for tool lines), `side` (slide: 1 +X, 2 -X, 3 +Y, 4 -Y).
   - `tooling[]`: `part`, `pieces[]` (kind cavity/core/slider/lifter/none, name, pull dir, face count, area, `tris`), `blocks[]`
-    (kind, name, dir, `vol_cm3`, `V`, `T`), `partingZ`.
+    (kind, name, dir, `vol_cm3`, `V`, `T`), `partingZ`, `steel_cm3` (box minus part) and `unaccounted_pct` (how far the blocks' sum is off it).
   - `stats`: split length per part pair and the share on an edge of the outside, slide line length per part and side, block volumes.
 - `viewer`: one self-contained HTML page (`viewer/viewer.js` + three.js bundled by esbuild, data gzip-packed inline; keep it under
   about 20 MB: raise `mesh_tol` or list fewer parts). Writes `OUT.stats.json` beside it with the numbers as the page shows them.
@@ -38,13 +38,28 @@ All print `PROGRESS fraction stage` lines on stdout and a timed log on stderr. R
 - Split line: an outside edge of one part that touches another part (within 0.6 mm). Judged by the outside faces on both sides:
   a corner or a tangent edge is fine (`split_ok`), the same surface carried across is "across a face" (`split_off`).
   The outside is found by a voxel flood fill of the air round the design (gaps under about 2.5 mm closed).
-- Tool lines, per moulded shell: `tool_parting` where the cavity meets the core on the outside, `tool_slide` where a side slide's
-  faces meet the cavity (two slides meet halfway round a curved corner).
+- Tool lines, per moulded shell: `tool_parting` where the cavity meets the core on the outside, `tool_slide` where the edges of the
+  slide blocks (next section) cross the outside: halfway round the corners, and at the top of the wall. The line between two slides
+  that meet is drawn once, under one of them. Outlines of the holes a slide forms are not slide lines.
 - Moulded shell = a part with more than 1500 mm² of outside skin, or role `shell` in the settings.
 - With an outer form (`--outer BLOCK.step` or setting `outer_form`: a solid of the design's outside, e.g. the ID block) the engine
   judges by the form instead: a face is skin when it lies on the block (within 0.35 mm), a split point is on an edge when it is within
   0.8 mm of a tangent or sharp edge of the block, and split points more than 0.6 mm off the block are dropped (`outer.py`).
   The page then also offers the block's tangent and sharp edges (set ids `tangent`, `sharp`). Without it, the outside comes from the parts.
+
+## Tool blocks
+
+- Everything is cut from one box round the part (margin 12 % of the largest side, at least 6 mm), minus the part.
+- Core: below the parting plane, and below every ceiling of the part. An opening in a flat ceiling is closed off by the core at the
+  ceiling, so neither the cavity nor a slide reaches down through it.
+- Slide: the quarter of the box facing its side (45-degree lines through the corners of the four main walls), over the height of the wall it forms, from the outside in to that wall and through
+  its holes. It counts only faces on its own half of the part, so it never crosses to the far wall. Holes through opposite walls
+  belong to the slide on their own side. A side feature deeper than the wall gets a pin of its own.
+- A slide that would form less than 25 mm² (`MIN_SLIDE_MM2`) gets no block and no line.
+- Check: the pieces must add up to the box minus the part; more than 2 % off logs a warning.
+
+- Known limit: the pull is always Z, and which way up is judged from the outside faces. A bare open box on its own, with nothing inside
+  it, can come out upside down, because its inside then counts as outside too. `--outer` or the parts inside it settle it.
 
 ## Project files (both optional, data only, never code)
 
@@ -61,7 +76,7 @@ Settings JSON, all keys optional:
 | `mesh_tol` | mesh tolerance in mm (default 0.08) |
 | `shell_skin_mm2` | skin area that makes a part a moulded shell when no role is given (default 1500) |
 | `blocks` | parts that get solid tool blocks (default: the 6 largest shells; `max_blocks` changes 6); `blocks_timeout_s` (default 600) leaves out a part whose blocks take longer |
-| `slides` | `{part: [sides]}`: slide lines and faces to show for that part (`[]` = none); parts not listed show all |
+| `slides` | `{part: [sides]}`: the only slides that part gets: slide blocks, lines and faces (`[]` = none); parts not listed get all |
 | `split_within_group`, `joined_groups` | only count splits between parts of one group (or of joined groups, e.g. `[["Base","Clips"]]`) |
 | `line_sets` | extra sets taken out of the others: `{id, label, color, width, on, dashed, from: [set ids], parts: [names], box: [[lo],[hi]]}` |
 | `set_style` | `{set id: {label, color, width, on, dashed}}` to relabel the standard sets |
@@ -81,7 +96,7 @@ Clicking one in the page moves the camera there, switches those sets on, hides t
 
 ## MyCAD server
 
-`POST /api/v1/sessions/:id/tooling {kind: lines|blocks}` exports the visible design as STEP (cached by content) and runs
+`POST /api/v1/sessions/:id/tooling {kind: lines|blocks}` exports the visible design as STEP (cached by STEP content and engine code) and runs
 `analyze.py` or `blocks.py`. Server settings (environment): `MYCAD_TOOLING_CACHE` (result cache), `MYCAD_TOOLING_SCRIPTS` or
 `TOOLING_ENGINE` (this folder), `MYCAD_CADPY` (interpreter), `MYCAD_JOB_WRAPPER` (optional command put in front, e.g. a load guard).
 

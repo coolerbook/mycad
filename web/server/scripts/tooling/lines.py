@@ -1,8 +1,8 @@
 """Split lines and mould tool lines of a whole design (used by analyze.py and engine.py).
 Split line = an outside edge of one body that touches another body (within 0.6 mm). Each point is judged by the outside faces on
 both sides: a corner (normals differ) or a tangent edge (same normal, curvature jumps) is fine; the same surface carried across is
-"across a face". Tool lines per body with a large outside skin: where the faces a side slide forms meet the cavity (slides meet
-halfway round a curved corner between two slides), and the main parting line where the cavity meets the core on the outside."""
+"across a face". Tool lines per body with a large outside skin: where the edges of the side slides' blocks cross the outside
+(halfway round the corners, see slide_lines), and the main parting line where the cavity meets the core on the outside."""
 import numpy as np
 import trimesh
 from scipy.spatial import cKDTree
@@ -12,7 +12,7 @@ from OCP.BRepLProp import BRepLProp_SLProps
 from OCP.BRep import BRep_Tool
 from OCP.gp import gp_Pnt
 from build123d import Vector
-from tooling_lib import classify, pieces, SIDES, log, progress
+from tooling_lib import classify, pieces, slide_lines, log, progress
 
 KINDS = ("split_ok", "split_off", "tool_parting", "tool_slide")
 SIDE_CODE = {None: 0, "+X": 1, "-X": 2, "+Y": 3, "-Y": 4}
@@ -119,63 +119,17 @@ def find_lines(bodies, OUT, shells=None, p0=0.35, p1=0.98, outside_test=True):
             log("classify failed", b.path, e); continue
         pcs, adj = pieces(b, C)
         cls[b.idx] = (C, pcs, adj)
-        sl_sides = {p["side"] for p in pcs if p["kind"] == "slider"}
-        nrm = C["nrm"]; nf = len(b.faces)
-        # which tool piece forms each skin face: a slide takes the faces it forms and the outside wall facing its side
-        owner = {}
-        for i in range(nf):
-            if not b.skin[i]:
-                continue
-            if C["cls"][i] == "slider":
-                owner[i] = C["dirs"][i]
-            elif C["cls"][i] == "core":
-                owner[i] = "core"
-            else:
-                owner[i] = "cavity"
-                for k in sl_sides:
-                    if np.dot(nrm[i], SIDES[k]) > 0.9:
-                        owner[i] = k
-        # curved skin faces between two slides are split halfway (slides meet mid-round)
-        mid, mid_side = [], []
-        for i in range(nf):
-            if not b.skin[i] or owner.get(i) not in ("cavity",):
-                continue
-            ns = {owner[j] for j in adj.get(i, ()) if owner.get(j) in sl_sides}
-            if len(ns) >= 2:
-                s1, s2 = sorted(ns)[:2]
-                d1, d2 = np.array(SIDES[s1], float), np.array(SIDES[s2], float)
-                m = b.tri_of[i]; T = b.T[m]
-                vn = np.zeros((len(b.V), 3)); vn[b.T[m].ravel()] = np.repeat(b.mesh.face_normals[m], 3, axis=0)
-                f = vn @ d1 - vn @ d2
-                for t in T:
-                    fv = f[t]; pv = b.V[t]; cr = []
-                    for a, c in ((0, 1), (1, 2), (2, 0)):
-                        if (fv[a] > 0) != (fv[c] > 0):
-                            s = fv[a] / (fv[a] - fv[c]); cr.append(pv[a] + s * (pv[c] - pv[a]))
-                    if len(cr) == 2:
-                        mid.append(np.concatenate(cr)); mid_side.append(SIDE_CODE[s1])
-                owner[i] = "mid"
+        # parting line: the outside edges where cavity faces meet core faces
         for e, fidx in b.edge_faces():
-            if len(fidx) != 2:
+            if len(fidx) != 2 or not (b.skin[fidx[0]] and b.skin[fidx[1]]) or {C["cls"][i] for i in fidx} != {"cavity", "core"}:
                 continue
-            a, c = fidx
-            oa, oc = owner.get(a), owner.get(c)
-            if oa is None or oc is None or oa == oc:
-                continue
-            if "mid" in (oa, oc):
-                if (oc if oa == "mid" else oa) != "cavity":
-                    continue          # a slide runs on into the split corner face: its line is the mid line
-            # outlines of the holes a slide forms inside its own wall are not tool lines
-            if (C["cls"][a] == "slider" and owner.get(c) == C["dirs"][a]) or (C["cls"][c] == "slider" and owner.get(a) == C["dirs"][c]):
-                continue
-            kind = "tool_parting" if {oa, oc} == {"cavity", "core"} else "tool_slide"
-            side = next((o for o in (oa, oc) if o in SIDES), None)
             n = max(2, int(e.length / 0.6) + 1)
             q = np.array([tuple(e.position_at(t / (n - 1))) for t in range(n)])
             for j in range(n - 1):
-                segs[kind].append(np.concatenate([q[j], q[j + 1]])); meta[kind].append((b.idx, -1, SIDE_CODE[side]))
-        segs["tool_slide"] += mid
-        meta["tool_slide"] += [(b.idx, -1, sc) for sc in mid_side]
+                segs["tool_parting"].append(np.concatenate([q[j], q[j + 1]])); meta["tool_parting"].append((b.idx, -1, 0))
+        # slide lines: where the slide blocks' edges cross the outside
+        for k, S in slide_lines(b, C, pcs).items():
+            segs["tool_slide"] += list(S); meta["tool_slide"] += [(b.idx, -1, SIDE_CODE[k])] * len(S)
         tool.append({"body": b.idx, "pieces": [{k: v for k, v in p.items() if k != "faces"} | {"n": len(p["faces"]), "area": round(float(C["area"][p["faces"]].sum()), 1)} for p in pcs]})
         progress("Tooling: " + b.label, pm + (p1 - pm) * (ci + 1) / max(1, len(cand)))
     return {"segs": segs, "meta": meta, "stats": stats, "tool": tool, "cls": cls}

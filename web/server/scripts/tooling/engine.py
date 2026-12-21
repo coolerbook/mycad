@@ -43,11 +43,19 @@ def b64(a):
 
 
 # ---------------------------------------------------------------- data
+def slide_rule(settings, b):
+    """the slides the settings allow for this part (setting `slides`), or None for all"""
+    for k, v in settings.get("slides", {}).items():
+        if norm(b.label).startswith(norm(k)):
+            return list(v)
+    return None
+
+
 def blocks_with_limit(fn, args, limit_s):
     """tool_blocks(*args) in a fresh worker process (blocks.py --worker); None if it takes longer than limit_s or fails.
     A fresh process, not a fork: the CAD kernel's thread pool deadlocks in a forked child, and a boolean can hang."""
     import pickle, tempfile, types
-    b, C, pcs, shape, p0, p1 = args
+    b, C, pcs, shape, p0, p1, sides = args
     from build123d import Face, Solid
     # plain copies: shapes read from STEP carry a colour object that does not pickle
     lite = types.SimpleNamespace(V=b.V, T=b.T, tri_of=b.tri_of, faces=[Face(f.wrapped) for f in b.faces], lo=b.lo, hi=b.hi, skin=b.skin)
@@ -55,7 +63,7 @@ def blocks_with_limit(fn, args, limit_s):
     inp, out = os.path.join(d, "in.pkl"), os.path.join(d, "out.pkl")
     from build123d import Compound
     solids = [Solid(x.wrapped) for x in shape.solids()]
-    pickle.dump((lite, C, pcs, solids[0] if len(solids) == 1 else Compound(children=solids), p0, p1), open(inp, "wb"))
+    pickle.dump((lite, C, pcs, solids[0] if len(solids) == 1 else Compound(children=solids), p0, p1, sides), open(inp, "wb"))
     pr = subprocess.Popen([sys.executable, os.path.join(HERE, "blocks.py"), "--worker", inp, out])
     try:
         pr.wait(timeout=limit_s)
@@ -163,13 +171,13 @@ def cmd_data(step, out, settings):
                              "tris": b64(b.V[b.T[np.concatenate([b.tri_of[f] for f in p["faces"]])]].astype(np.float32))} for p in pcs]}
         if i in want_ids:
             try:
-                TB = blocks_with_limit(tool_blocks, (b, C, pcs, b.shape, 0.6 + 0.38 * n / len(todo), 0.6 + 0.38 * (n + 1) / len(todo)),
+                TB = blocks_with_limit(tool_blocks, (b, C, pcs, b.shape, 0.6 + 0.38 * n / len(todo), 0.6 + 0.38 * (n + 1) / len(todo), slide_rule(settings, b)),
                                        settings.get("blocks_timeout_s", 600))
                 if TB is None:
                     log("blocks took longer than %ss, left out:" % settings.get("blocks_timeout_s", 600), b.path)
                     entry["blocks_note"] = "left out: took too long"
                     tooling.append(entry); continue
-                entry["partingZ"] = TB["partingZ"]
+                entry["partingZ"] = TB["partingZ"]; entry["steel_cm3"] = TB["steel_cm3"]; entry["unaccounted_pct"] = TB["unaccounted_pct"]
                 entry["blocks"] = [{"kind": x["kind"], "name": x["name"], "dir": x["dir"], "vol_cm3": x["vol_cm3"],
                                     "V": b64(np.array(x["V"], np.float32)), "T": b64(np.array(x["T"], np.uint32))} for x in TB["blocks"]]
             except Exception as e:
@@ -204,7 +212,8 @@ def cmd_data(step, out, settings):
                         "on_edge_mm": round(v[1], 1), "on_edge_pct": round(100 * v[1] / v[0]) if v[0] else 0}
                        for (a, c), v in sorted(pairs.items(), key=lambda x: -x[1][0])],
              "slides": [{"part": a, "name": parts[a]["name"], "side": sd, "length_mm": round(v, 1)} for (a, sd), v in sorted(slides.items())],
-             "blocks": [{"part": t["part"], "name": t["label"], "blocks": {x["name"]: x["vol_cm3"] for x in t["blocks"]}} for t in tooling if t["blocks"]]}
+             "blocks": [{"part": t["part"], "name": t["label"], "blocks": {x["name"]: x["vol_cm3"] for x in t["blocks"]},
+                         "steel_cm3": t["steel_cm3"], "unaccounted_pct": t["unaccounted_pct"]} for t in tooling if t["blocks"]]}
     allV = np.vstack([by_idx[i].V for i in new]) if new else np.zeros((1, 3))
     lo, hi = allV.min(0), allV.max(0)
     if OF is not None:
