@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { analyse, buildTopo, chainMid, closeLine, dirName, loopInfo, lineNormal, loopsThrough, meeting, nearestChain, prepare, suggestLifters, suggestSlides, type Setup, type V3 } from "../src/mold.ts";
+import { analyse, buildTopo, chainMid, closeLine, dirName, loopInfo, lineNormal, loopsThrough, meeting, nearestChain, prepare, footSeen, fromAngles, toAngles, suggestLifters, suggestSlides, type Setup, type V3 } from "../src/mold.ts";
 
 import Module from "manifold-3d";
 import earcut from "three/src/extras/lib/earcut.js";
@@ -211,4 +211,77 @@ test("a catch without its lifter is found when the blocks move", () => {
   const s = setup({ resin: { name: "", supplier: "", shrink: 0.5 } });
   const b = buildSteel(M, earcut, steelInput(T, analyse(T, S, s), s));
   assert.ok(b.hits.some((h) => h.name === "Core" && h.mm3 > 5), JSON.stringify(b.hits));
+});
+
+const shrunk = (u: Partial<Setup> = {}) => setup({ resin: { name: "", supplier: "", shrink: 0.5 }, ...u });
+const blocks = (T: any, S: any, s: Setup) => buildSteel(M, earcut, steelInput(T, analyse(T, S, s), s));
+
+test("directions as two angles come back the same", () => {
+  for (const up of [[0, 0, 1], [0, 1, 0], [0.6, 0, 0.8]] as V3[])
+    for (const [a, b] of [[0, 0], [30, 0], [-120, 25], [75, -60]]) {
+      const [x, y] = toAngles(fromAngles(a, b, up), up);
+      near(x, a, 0.01, "turn"), near(y, b, 0.01, "tilt");
+    }
+});
+
+test("the user's inside slide: it does not lean, rises with the part, then slips free", () => {
+  const { T, S } = load("clip");
+  const s = shrunk();
+  s.lifters = suggestLifters(T, analyse(T, S, s)).lifters.map((l) => ({ ...l, inside: true }));
+  const r = analyse(T, S, s);
+  assert.equal(r.lifters[0].angle, 0);
+  assert.equal(r.lifters[0].state, "ok");
+  near(r.totals.undercut, 0, 0.1, "left");
+  const b = blocks(T, S, s);
+  assert.deepEqual(b.hits, []);
+  assert.ok(b.stages.some((x) => x.text === "Inside slides pull back"));
+  const m = b.moves[b.blocks.findIndex((x) => x.kind === "lifter")];
+  assert.equal(m.length, 2);
+  near(Math.hypot(m[0].by[0], m[0].by[1]), 0, 1e-6, "rises straight");
+  // pulled before the core is out of its way: said, not hidden
+  assert.ok(blocks(T, S, { ...s, stroke: 3 }).hits.some((h) => /runs into the core/.test(h.text)));
+});
+
+test("a tilted way is taken as given, and its catches are found", () => {
+  const { T, S } = load("clip");
+  const s = shrunk();
+  const l = suggestLifters(T, analyse(T, S, s)).lifters[0];
+  const turn = (deg: number) => {
+    const c = Math.cos((deg * Math.PI) / 180), n = Math.sin((deg * Math.PI) / 180);
+    return { ...s, lifters: [{ ...l, own: true, dir: [-c, 0, n] as V3 }] };
+  };
+  // the catch lies over the lifter's lower part: up and away is blocked by it on the way, down and away is free
+  const a = analyse(T, S, turn(20)), b = analyse(T, S, turn(-20));
+  near(a.pieces.at(-1)!.dir[2], Math.sin(Math.PI / 9), 1e-6, "direction kept");
+  assert.notEqual(a.totals.undercut < 1 && b.totals.undercut < 1, true, "one of the two ways is blocked");
+});
+
+test("own travel: too short is said, long enough frees", () => {
+  const { T, S } = load("clip");
+  const s = shrunk();
+  const l = suggestLifters(T, analyse(T, S, s)).lifters[0];
+  const short = analyse(T, S, { ...s, lifters: [{ ...l, travel: 1 }] });
+  assert.equal(short.lifters[0].state, "bad");
+  assert.ok(short.totals.undercut > 10);
+  assert.ok(analyse(T, S, { ...s, lifters: [{ ...l, travel: 9 }] }).totals.undercut < 0.1);
+});
+
+test("an insert outlined from the side it faces; one drawn where nothing hangs under is made all the same", () => {
+  const c = load("clip"), s = shrunk();
+  const r = analyse(c.T, c.S, s);
+  const box = (y0: number, y1: number, z0: number, z1: number): V3[] => [[0, y0, z0], [0, y1, z0], [0, y1, z1], [0, y0, z1]];
+  const f = footSeen(c.T, r, [-1, 0, 0], box(-6, 6, 4, 14))!;
+  near(f.bottom, 4, 1e-6, "lower end");
+  near(Math.max(...f.foot.map((p) => p[1])), 6, 1e-6, "width as drawn");
+  const mine = { ...s, lifters: [{ id: "a", dir: [-1, 0, 0] as V3, by: "sketch" as const, own: true, ...f }] };
+  const q = analyse(c.T, c.S, mine);
+  near(q.totals.undercut, 0, 0.1, "left");
+  near(q.lifters[0].low, 4, 1e-6);
+  assert.deepEqual(blocks(c.T, c.S, mine).hits, []);
+  const p = load("cap"), g = footSeen(p.T, analyse(p.T, p.S, s), [-1, 0, 0], box(-6, 6, 4, 14))!;
+  const plain = { ...s, lifters: [{ id: "a", dir: [-1, 0, 0] as V3, by: "sketch" as const, own: true, ...g }] };
+  assert.equal(analyse(p.T, p.S, plain).lifters[0].state, "check");
+  const b = blocks(p.T, p.S, plain);
+  assert.equal(b.blocks.length, 4);
+  assert.deepEqual(b.hits, []);
 });

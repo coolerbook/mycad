@@ -47,10 +47,12 @@ export type Region =
   | { kind: "auto" } // every undercut this direction can free
   | { kind: "edges"; edges: V3[] }
   | { kind: "outline"; pts: V3[] }; // closed outline drawn looking against the slide's direction
-export type Slide = { id: string; dir: V3; region: Region };
+export type Slide = { id: string; dir: V3; region: Region; own?: boolean };
 /** a lifter: a piece of the core that rises with the part and slips sideways (`dir`) out of an undercut inside. foot: its outline
- *  seen along the pull; it reaches from just below the undercut up to the part's inside */
-export type Lifter = { id: string; dir: V3; foot: V3[]; by: "auto" | "edges" | "sketch"; edges?: V3[] };
+ *  seen along the pull; it reaches from just below the undercut up to the part's inside. inside: it does not lean, but rises straight with
+ *  the part and is pulled sideways once both are off the core. own: the direction is the user's and is never changed by the program.
+ *  travel, bottom: the user's own, else worked out from the undercut */
+export type Lifter = { id: string; dir: V3; foot: V3[]; by: "auto" | "edges" | "sketch"; edges?: V3[]; inside?: boolean; own?: boolean; travel?: number; bottom?: number };
 export type Resin = { name: string; supplier: string; shrink: number | null };
 export type Limits = { draft: number; wallMin: number; wallMax: number };
 export type Setup = { pull: V3 | null; flip: boolean; parting: Parting; slides: Slide[]; lifters: Lifter[]; stroke: number | null; resin: Resin; limits: Limits; asked?: { slides?: boolean; lifters?: boolean } };
@@ -597,6 +599,37 @@ function inPoly(poly: [number, number][], x: number, y: number) {
     if (poly[i][1] > y !== poly[j][1] > y && x < ((poly[j][0] - poly[i][0]) * (y - poly[i][1])) / (poly[j][1] - poly[i][1]) + poly[i][0]) r = !r;
   return r;
 }
+/** the part of a direction that is square to the pull */
+export const flat = (d: V3, D: V3): V3 => {
+  const w = add(d, D, -dot(d, D));
+  return len(w) > 1e-6 ? unit(w) : across(D)[0];
+};
+/** a direction as two angles: turned round `up`, and raised towards it */
+export function toAngles(d: V3, up: V3): [number, number] {
+  const u = unit(d), [a, b] = across(up), z = Math.max(-1, Math.min(1, dot(u, up)));
+  return [Math.abs(z) > 0.99999 ? 0 : Math.atan2(dot(u, b), dot(u, a)) * DEG, Math.asin(z) * DEG];
+}
+export function fromAngles(turn: number, tilt: number, up: V3): V3 {
+  const [a, b] = across(up), c = Math.cos(tilt / DEG);
+  return snapAxis(add(add([a[0] * c * Math.cos(turn / DEG), a[1] * c * Math.cos(turn / DEG), a[2] * c * Math.cos(turn / DEG)], b, c * Math.sin(turn / DEG)), up, Math.sin(tilt / DEG)), 0.001);
+}
+/** an insert outlined from the side it faces: as wide and as low as drawn, as deep as what it has to free (or the surface there) */
+export function footSeen(T: Topo, r: Result, dir: V3, pts: V3[]): { foot: V3[]; bottom: number } | null {
+  const D = r.pull, w = flat(dir, D), v = cross(D, w), poly = pts.map((p) => [dot(p, v), dot(p, D)] as [number, number]);
+  const deep: V3[] = [], skin: V3[] = [];
+  for (let i = 0; i < r.piece.length; i++) {
+    const p = [0, 3, 6].map((k): V3 => [r.pos[i * 9 + k], r.pos[i * 9 + k + 1], r.pos[i * 9 + k + 2]]);
+    const c = add(add([p[0][0] / 3, p[0][1] / 3, p[0][2] / 3], p[1], 1 / 3), p[2], 1 / 3), n = unit([r.nrm[i * 9], r.nrm[i * 9 + 1], r.nrm[i * 9 + 2]]);
+    if (!inPoly(poly, dot(c, v), dot(c, D)) || !ownSide(T, c, neg(w)) || dot(n, w) < REL) continue;
+    if (r.under[i] || r.pieces[r.piece[i]].kind === "lifter") deep.push(...p);
+    else if (r.piece[i] === 1 && dot(n, w) > 0.5) skin.push(...p);
+  }
+  const use = deep.length ? deep : skin;
+  if (!use.length) return null;
+  const W = use.map((p) => dot(p, w)), V = poly.map((p) => p[0]), bottom = Math.min(...poly.map((p) => p[1]));
+  const at = (x: number, y: number): V3 => add(add([w[0] * x, w[1] * x, w[2] * x], v, y), D, bottom);
+  return { foot: footRound(D, w, [at(Math.min(...W), Math.min(...V)), at(Math.max(...W), Math.max(...V))], LIFTER_THICK, 0), bottom };
+}
 /** a slide comes from its own side of the part: it does not reach through one wall and across the inside to the other */
 function ownSide(T: Topo, c: V3, d: V3) {
   let far = -Infinity, near = Infinity;
@@ -648,6 +681,7 @@ export type LifterInfo = {
   room: number; // free way behind the undercut
   size: V3; // along its travel, across, along the pull
   low: number; // its lower end, along the pull
+  inside: boolean;
   state: "ok" | "check" | "bad";
   note: string;
 };
@@ -801,7 +835,7 @@ export function analyse(T: Topo, S: Surface, setup: Setup): Result {
 
   // --- lifter outlines, seen along the pull
   const feet = setup.lifters.map((l) => {
-    const w = unit(add(l.dir, D, -dot(l.dir, D))), v = cross(D, w);
+    const w = flat(l.dir, D), v = cross(D, w), d = unit(l.dir);
     const poly = l.foot.map((p) => [dot(p, w), dot(p, v)] as [number, number]);
     for (let i = 0; i < poly.length; i++) {
       const a = poly[i], b = poly[(i + 1) % poly.length], n = [a[1] - b[1], b[0] - a[0]], k = Math.hypot(n[0], n[1]) || 1;
@@ -815,7 +849,7 @@ export function analyse(T: Topo, S: Surface, setup: Setup): Result {
       }
       bits = o;
     }
-    return { w, v, poly, inside: (p: V3) => inPoly(poly, dot(p, w), dot(p, v)) };
+    return { w, v, d, poly, inside: (p: V3) => inPoly(poly, dot(p, w), dot(p, v)) };
   });
 
   // --- which piece forms each bit
@@ -836,7 +870,7 @@ export function analyse(T: Topo, S: Surface, setup: Setup): Result {
     { name: "Cavity", kind: "cavity", dir: D, area: 0 },
     { name: "Core", kind: "core", dir: neg(D), area: 0 },
     ...setup.slides.map((s, i) => ({ name: `Slide ${i + 1} (${dirName(s.dir)})`, kind: "slide" as const, dir: unit(s.dir), area: 0 })),
-    ...feet.map((f, i) => ({ name: `Lifter ${i + 1} (${dirName(f.w)})`, kind: "lifter" as const, dir: f.w, area: 0 })),
+    ...feet.map((f, i) => ({ name: `${setup.lifters[i].inside ? "Inside slide" : "Lifter"} ${i + 1} (${dirName(f.d)})`, kind: "lifter" as const, dir: f.d, area: 0 })),
   ];
   let piece = new Int16Array(N), under = new Uint8Array(N);
   const freeUp = new Uint8Array(N), freeDn = new Uint8Array(N);
@@ -961,26 +995,31 @@ export function analyse(T: Topo, S: Surface, setup: Setup): Result {
   const stroke = setup.stroke && setup.stroke > 0 ? setup.stroke : Math.ceil(deepD + 10);
   const lifters: LifterInfo[] = setup.lifters.map((l, li) => {
     const f = feet[li], k = 2 + setup.slides.length + li;
-    const info: LifterInfo = { id: l.id, area: 0, depth: 0, travel: 0, stroke, angle: 0, room: 0, size: [0, 0, 0], low: 0, state: "bad", note: "No undercut inside its outline can slip out this way." };
-    const mine: number[] = [];
-    for (let i = 0; i < N; i++) if (under[i] && dot(Nn[i], f.w) >= REL && f.inside(C[i])) mine.push(i);
+    const info: LifterInfo = { id: l.id, area: 0, depth: 0, travel: 0, stroke, angle: 0, room: 0, size: [0, 0, 0], low: 0, inside: !!l.inside, state: "bad", note: "Nothing inside its outline can slip out this way." };
+    const mine: number[] = [], bottom = l.bottom ?? -Infinity;
+    for (let i = 0; i < N; i++) if (under[i] && dot(Nn[i], f.d) >= REL && f.inside(C[i]) && dot(C[i], D) >= bottom) mine.push(i);
+    const cast = (i: number) => T.bvh.cast(add(C[i], Nn[i], eps), f.d);
+    // drawn where nothing hangs under: it is made all the same and forms the surface there
+    const plain = !mine.length && l.by !== "auto";
+    if (plain) for (let i = 0; i < N; i++) if (piece[i] === 1 && dot(Nn[i], D) < 0.02 && dot(Nn[i], f.d) >= REL && f.inside(C[i]) && dot(C[i], D) >= bottom && cast(i) >= (l.travel ?? CLEAR)) mine.push(i);
     if (!mine.length) return info;
     const span = (d: V3) => {
       let a = Infinity, b = -Infinity;
       for (const i of mine) for (const p of bits[i].p) (a = Math.min(a, dot(p, d))), (b = Math.max(b, dot(p, d)));
       return [a, b];
     };
-    const [w0, w1] = span(f.w), [z0] = span(D);
-    info.depth = w1 - w0;
-    info.travel = info.depth + CLEAR;
-    info.angle = Math.atan(info.travel / stroke) * DEG;
+    const [w0, w1] = span(f.w), [d0, d1] = span(f.d), z0 = l.bottom ?? span(D)[0];
+    const side = dot(f.d, f.w), rise = dot(f.d, D); // of its way: sideways, and along the pull
+    info.depth = plain ? 0 : d1 - d0;
+    info.travel = l.travel ?? info.depth + CLEAR;
+    const short = info.travel < info.depth - 0.6;
+    info.angle = l.inside ? 0 : Math.atan2(info.travel * side, Math.max(0.1, stroke + info.travel * rise)) * DEG;
     info.low = z0;
-    const cast = (i: number) => T.bvh.cast(add(C[i], Nn[i], eps), f.w);
-    const way = mine.map((i) => [cast(i) - (w1 - dot(C[i], f.w)), A[i]] as [number, number]);
+    const way = mine.map((i) => [cast(i) - (d1 - dot(C[i], f.d)), A[i]] as [number, number]);
     info.room = Math.min(quantile(way, 0.05), 4 * T.diag);
-    for (const i of mine) (piece[i] = k), (under[i] = cast(i) >= info.travel ? 0 : 1), (info.area += under[i] ? 0 : A[i]);
+    for (const i of mine) (piece[i] = k), (under[i] = !short && cast(i) >= info.travel ? 0 : 1), (info.area += under[i] ? 0 : A[i]);
     for (let i = 0; i < N; i++)
-      if (piece[i] === 1 && !under[i] && Math.max(dot(bits[i].p[0], D), dot(bits[i].p[1], D), dot(bits[i].p[2], D)) > info.low + 0.01 && dot(Nn[i], D) < 0.02 && dot(Nn[i], f.w) >= REL && f.inside(C[i]) && cast(i) >= info.travel) piece[i] = k;
+      if (piece[i] === 1 && !under[i] && Math.max(dot(bits[i].p[0], D), dot(bits[i].p[1], D), dot(bits[i].p[2], D)) > info.low + 0.01 && dot(Nn[i], D) < 0.02 && dot(Nn[i], f.d) >= REL && f.inside(C[i]) && cast(i) >= info.travel) piece[i] = k;
     const xs = f.poly.map((p) => p[0]), ys = f.poly.map((p) => p[1]);
     let top = z0;
     for (let i = 0; i < N; i++) if (piece[i] === k) top = Math.max(top, dot(C[i], D));
@@ -992,11 +1031,21 @@ export function analyse(T: Topo, S: Surface, setup: Setup): Result {
       if (st === "bad" || info.state === "ok") info.state = st;
       info.note += (info.note ? " " : "") + t;
     };
-    if (info.angle > 10) say("bad", `Too steep: a longer ejection stroke (${Math.ceil(info.travel / Math.tan(10 / DEG))} mm) or a shallower undercut is needed.`);
+    if (plain) say("check", "No undercut inside its outline: it forms the surface there.");
+    if (short) say("bad", `Travels less than the undercut is deep (${info.depth.toFixed(1)} mm).`);
+    if (info.angle > 10) say("bad", `Too steep: a longer ejection stroke (${Math.ceil(info.travel / Math.tan(10 / DEG))} mm), an inside slide or a shallower undercut is needed.`);
     else if (info.angle > 5) say("check", "Over 5°: more wear, agree it with the toolmaker.");
-    if (info.room < need) say("bad", `Needs ${need.toFixed(0)} mm behind the undercut, there are ${info.room.toFixed(0)}.`);
-    if (info.size[1] > 40) say("check", "Wide for a lifter: an inside slide may be better.");
+    if (info.room < need) say("bad", `Needs ${need.toFixed(0)} mm behind the undercut, there are ${Math.max(0, info.room).toFixed(0)}.`);
+    if (info.size[1] > 40 && !l.inside) say("check", "Wide for a lifter.");
     return info;
+  });
+  // what is still caught inside an outline once every insert has its share
+  lifters.forEach((l, li) => {
+    let left = 0;
+    for (let i = 0; i < N; i++) if (under[i] && feet[li].inside(C[i]) && dot(C[i], D) >= l.low - 0.01) left += A[i];
+    if (l.area <= 0 || left < 1) return;
+    l.state = "bad";
+    l.note = `Leaves ${left < 100 ? `${left.toFixed(0)} mm²` : `${(left / 100).toFixed(1)} cm²`} of undercut inside its outline.` + (l.note ? " " + l.note : "");
   });
 
   // --- numbers per bit
@@ -1190,6 +1239,7 @@ export function suggestSlides(T: Topo, S: Surface, setup: Setup): { slide: Slide
 }
 /** a safe outline for a lifter that slips `w`: from the bottom of the undercut to a sound body behind it, with a margin to each side */
 export function footRound(D: V3, w: V3, pts: V3[], thick = LIFTER_THICK, side = 3): V3[] {
+  w = flat(w, D);
   const v = cross(D, w), W = pts.map((p) => dot(p, w)), V = pts.map((p) => dot(p, v)), z = dot(pts[0], D);
   const a = Math.min(...W) - 0.05, b = Math.max(...W) + thick, c = Math.min(...V) - side, d = Math.max(...V) + side;
   const at = (x: number, y: number): V3 => add(add([w[0] * x, w[1] * x, w[2] * x], v, y), D, z);

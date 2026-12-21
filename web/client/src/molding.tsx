@@ -9,7 +9,7 @@ import { getScene } from "./App";
 import { groups, hex, useToolTabs, type ToolTab } from "./tooling";
 import {
   across, add, analyse, AXES, buildTopo, chainMid, chainsAt, closeLine, cross, dirName, dot, len, loopInfo, loopsThrough, meeting, nearestChain, prepare,
-  footRound, lifterDir, snapAxis, sub, suggestLifters, suggestSlides, unit, type Finding, type Lifter, type Limits, type Resin, type Result, type Setup, type Slide, type Surface, type Topo, type V3,
+  flat, footRound, footSeen, fromAngles, lifterDir, toAngles, snapAxis, sub, suggestLifters, suggestSlides, unit, type Finding, type Lifter, type Limits, type Resin, type Result, type Setup, type Slide, type Surface, type Topo, type V3,
 } from "./mold";
 import { steelInput, type Steel } from "./toolsteel";
 
@@ -44,7 +44,7 @@ const STEPS: { id: Step; label: string }[] = [
 const SHOWS: Record<Step, Show> = { resin: "pieces", parting: "pieces", slides: "pieces", lifters: "pieces", mold: "pieces", draft: "draft", walls: "wall" };
 const steelCache = new Map<string, { k: string; steel: Steel }>();
 /** what the next click in the view does; target "" = the parting line, "plane" = a flat parting surface, else a slide's or lifter's id */
-type Tool = { k: "edges" | "sketch" | "face"; target: string } | null;
+type Tool = { k: "edges" | "sketch" | "face" | "along"; target: string; side?: boolean } | null;
 
 const empty = (): Setup => ({ pull: null, flip: false, parting: { kind: "none" }, slides: [], lifters: [], stroke: null, resin: { name: "", supplier: "", shrink: null }, limits: { ...MATERIALS[0].lim } });
 const geoCache = new Map<string, { T: Topo; S: Surface }>();
@@ -282,12 +282,12 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
       const pts = ids.flatMap((i) => T.chains[i].pts);
       if (!pts.length) return setLifter(target, { edges: [], foot: [] });
       const [a] = across(D), rough = footRound(D, a, pts, 3); // the way out is found from what lies inside the edges
-      const dir = lifterDir(T, geo!.S, { ...setup, lifters: setup.lifters.filter((x) => x.id !== target) }, rough, D);
+      const dir = lifter.own ? lifter.dir : lifterDir(T, geo!.S, { ...setup, lifters: setup.lifters.filter((x) => x.id !== target) }, rough, D);
       return setLifter(target, { edges, dir, foot: footRound(D, dir, pts), by: "edges" });
     }
     const l = loopInfo(T, ids);
     const u: Partial<Slide> = { region: edges.length ? { kind: "edges", edges } : { kind: "auto" } };
-    if (l.closed && l.normal) {
+    if (l.closed && l.normal && !setup.slides.find((x) => x.id === target)?.own) {
       // the slide leaves square to its line, away from the part
       const c: V3 = [(T.lo[0] + T.hi[0]) / 2, (T.lo[1] + T.hi[1]) / 2, (T.lo[2] + T.hi[2]) / 2];
       const out = dot(sub(l.loops[0][0], c), l.normal) < 0 ? ([-l.normal[0], -l.normal[1], -l.normal[2]] as V3) : l.normal;
@@ -318,12 +318,19 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
         if (tool.target === "plane") {
           const d = snapAxis(n as V3, 0.5);
           change({ parting: { kind: "plane", at: sub(p.point as V3, shift()), n: d }, pull: null, flip: false });
-        } else if (tool.target) setSlide(tool.target, { dir: snapAxis(n as V3, 0.5) });
-        else change({ pull: snapAxis(n as V3, 0.5), flip: false });
+        } else setDir(tool.target, snapAxis(n as V3, 0.5));
         return setTool(null);
       }
       const { id } = nearestChain(T, sub(p.point as V3, shift()));
       if (id < 0) return;
+      if (tool.k === "along") {
+        const c = T.chains[id], a = c.pts[0], b = c.pts[c.pts.length - 1], w = sub(b, a);
+        if (len(w) < 0.05 || len(w) < 0.999 * c.len) return useStore.getState().say("Pick a straight edge", true);
+        const now = tool.target ? (setup.slides.find((x) => x.id === tool.target)?.dir ?? setup.lifters.find((x) => x.id === tool.target)?.dir ?? D) : D;
+        const d = snapAxis(w, 0.2);
+        setDir(tool.target, dot(d, now) < -1e-6 ? [-d[0], -d[1], -d[2]] : d);
+        return setTool(null);
+      }
       let now = chainsAt(T, pickedOf(tool.target));
       const L = last.current;
       if (now.includes(id)) {
@@ -347,15 +354,34 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
     };
   }, [tool, geo, setup, whole, res]);
 
+  /** a direction the user gave: it stays, whatever is drawn or picked later */
+  const setDir = (target: string, d: V3) => {
+    if (!target) return change({ pull: d, flip: false });
+    const l = setup.lifters.find((x) => x.id === target);
+    if (!l) return setSlide(target, { dir: d, own: true });
+    if (Math.abs(dot(d, D)) > 0.97) return useStore.getState().say("That is the mold's own way: this one needs a way more to the side", true);
+    let foot = l.foot;
+    if (l.by !== "sketch" && res) {
+      // the outline follows, with its body behind the undercut as seen this way
+      const k = res.pieces.findIndex((x) => x.kind === "lifter") + setup.lifters.indexOf(l), pts: V3[] = [];
+      if (l.edges?.length) pts.push(...chainsAt(geo!.T, l.edges).flatMap((i) => geo!.T.chains[i].pts));
+      else for (let i = 0; i < res.piece.length; i++) if (res.piece[i] === k) for (let j = 0; j < 9; j += 3) pts.push([res.pos[i * 9 + j], res.pos[i * 9 + j + 1], res.pos[i * 9 + j + 2]]);
+      if (pts.length && dot(flat(d, D), flat(l.dir, D)) < 0.999) foot = footRound(D, d, pts);
+    }
+    setLifter(target, { dir: d, own: true, foot });
+  };
+
   // --- drawing a line on a plane facing the viewer
   const frame = useRef<{ o: V3; x: V3; y: V3; w: V3 } | null>(null);
-  const startSketch = (target: string) => {
+  const startSketch = (target: string, side = false) => {
     const sc = getScene();
     if (!sc || !geo) return;
     const T = geo.T;
     const slide = setup.slides.find((s) => s.id === target);
     let w: V3;
-    if (target && !slide) w = [-D[0], -D[1], -D[2]]; // into the part from the core side
+    const lifter = setup.lifters.find((l) => l.id === target);
+    if (side && lifter?.foot.length) w = flat([-lifter.dir[0], -lifter.dir[1], -lifter.dir[2]], D); // from the side it faces
+    else if (target && !slide && !side) w = [-D[0], -D[1], -D[2]]; // into the part from the core side
     else if (slide) w = unit(slide.dir);
     else {
       // look square at the part from the side nearest to the present view
@@ -367,7 +393,7 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
     const c: V3 = [(T.lo[0] + T.hi[0]) / 2, (T.lo[1] + T.hi[1]) / 2, (T.lo[2] + T.hi[2]) / 2];
     frame.current = { o: add(c, w, T.diag * 0.6), x: cross(y, w), y, w };
     setDraft([]);
-    setTool({ k: "sketch", target });
+    setTool({ k: "sketch", target, side });
     sc.setOrtho(true);
     sc.lookFrom(w, sc.instanceBox(tab.inst) ?? undefined);
   };
@@ -406,10 +432,16 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
   const finish = (pts: V3[]) => {
     const f = frame.current!;
     if (tool?.target) {
-      if (pts.length > 2 && setup.lifters.some((l) => l.id === tool.target)) {
-        const dir = lifterDir(geo!.T, geo!.S, { ...setup, lifters: setup.lifters.filter((x) => x.id !== tool.target) }, pts, D);
-        setLifter(tool.target, { foot: pts, dir, by: "sketch", edges: undefined });
-      } else if (pts.length > 2) setSlide(tool.target, { region: { kind: "outline", pts }, dir: f.w });
+      const l = setup.lifters.find((x) => x.id === tool.target);
+      if (pts.length > 2 && l && tool.side) {
+        const back: V3 = [-f.w[0], -f.w[1], -f.w[2]], dir = l.foot.length ? l.dir : snapAxis(back, 0.01);
+        const seen = res && footSeen(geo!.T, res, dir, pts);
+        if (!seen) return useStore.getState().say("Nothing of the core's side lies inside this outline", true);
+        setLifter(l.id, { ...seen, dir, by: "sketch", edges: undefined, own: true });
+      } else if (pts.length > 2 && l) {
+        const dir = l.own ? l.dir : lifterDir(geo!.T, geo!.S, { ...setup, lifters: setup.lifters.filter((x) => x.id !== tool.target) }, pts, D);
+        setLifter(tool.target, { foot: pts, dir, by: "sketch", edges: undefined, bottom: undefined });
+      } else if (pts.length > 2) setSlide(tool.target, { region: { kind: "outline", pts } });
     } else if (pts.length) change({ parting: { kind: "sketch", view: f.w, pts }, pull: null, flip: false });
     endTool();
   };
@@ -463,14 +495,6 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
       byText.set(k, [...g, r]);
     }
   }
-  const dirOptions = (d: V3) => (
-    <>
-      {!AXES.some((a) => dot(a.dir, d) > 0.99999) && <option value="">{dirName(d)}</option>}
-      {AXES.map((a) => (
-        <option key={a.id}>{a.id}</option>
-      ))}
-    </>
-  );
   const num = (label: string, k: keyof Limits, unitName: string) => (
     <label className="tool-row">
       <span className="grow">{label}</span>
@@ -481,7 +505,7 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
 
   if (tool) {
     const slideNo = setup.slides.findIndex((s) => s.id === tool.target) + 1, liftNo = setup.lifters.findIndex((s) => s.id === tool.target) + 1;
-    const what = slideNo ? `slide ${slideNo}` : liftNo ? `lifter ${liftNo}` : "parting line";
+    const what = slideNo ? `slide ${slideNo}` : liftNo ? `${setup.lifters[liftNo - 1].inside ? "inside slide" : "lifter"} ${liftNo}` : "parting line";
     return (
       <div className="mk-hint mold-hint" style={{ borderLeftColor: hex(COL.line) }}>
         {tool.k === "edges" && (
@@ -509,6 +533,12 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
             <button disabled={!draft.length} onClick={() => setDraft(draft.slice(0, -1))}>Undo</button>
             <button onClick={endTool}>Cancel</button>
             <button className="primary" disabled={draft.length < (tool.target ? 3 : 1)} onClick={() => finish(draft)}>Done</button>
+          </>
+        )}
+        {tool.k === "along" && (
+          <>
+            <span>Pick a straight edge: {tool.target ? what : "the mold"} moves along it</span>
+            <button onClick={() => setTool(null)}>Cancel</button>
           </>
         )}
         {tool.k === "face" && (
@@ -549,7 +579,7 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
       {rows.length > 40 && <div className="tool-sub">and {rows.slice(40).reduce((n, r) => n + r.length, 0)} smaller ones, coloured on the part</div>}
     </>
   );
-  const steep = (res?.lifters ?? []).flatMap((l, i) => (l.state === "bad" ? [i + 1] : []));
+  const steep = (res?.lifters ?? []).flatMap((l, i) => (l.state === "bad" ? [`${l.inside ? "inside slide" : "lifter"} ${i + 1}`] : []));
   const stage = steel ? [...steel.stages].reverse().find((x) => open >= x.t - 1e-6) : null;
   return (
     <div className={"tool-legend tool-view mold-view" + (folded ? " folded" : "")}>
@@ -650,22 +680,15 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
             </label>
           )}
           {res && (
-            <label className="tool-row" title="The way the cavity half opens">
-              <span className="grow">
-                Pull <span className="tool-sub">{res.from === "line" ? "from the line" : res.from === "set" ? "set by you" : "recommended"}</span>
-              </span>
-              <select
-                value={AXES.find((a) => dot(a.dir, res.pull) > 0.99999)?.id ?? ""}
-                onChange={(e) => {
-                  const a = AXES.find((x) => x.id === e.target.value);
-                  if (a) change({ pull: a.dir, flip: false });
-                }}
-              >
-                {dirOptions(res.pull)}
-              </select>
-              <button title="Swap cavity and core" onClick={() => change({ flip: !setup.flip })}>Flip</button>
-              <button title="Square to a flat face" onClick={() => setTool({ k: "face", target: "" })}>Face</button>
-            </label>
+            <>
+              <div className="tool-row" title="The way the cavity half opens">
+                <span className="grow">
+                  Pull <span className="tool-sub">{res.from === "line" ? "from the line" : res.from === "set" ? "set by you" : "recommended"}</span>
+                </span>
+                <button title="Swap cavity and core" onClick={() => change({ flip: !setup.flip })}>Flip</button>
+              </div>
+              <DirPick d={res.pull} up={[0, 0, 1]} onSet={(d) => setDir("", d)} onTool={(k) => setTool({ k, target: "" })} />
+            </>
           )}
         </>
       )}
@@ -678,15 +701,12 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
               <div className="tool-row">
                 <span className="tool-sw" style={{ background: hex(slideCol(i)) }} />
                 <span className="grow">Slide {i + 1}</span>
-                <select value={AXES.find((a) => dot(a.dir, s.dir) > 0.99999)?.id ?? ""} onChange={(e) => {
-                  const a = AXES.find((x) => x.id === e.target.value);
-                  if (a) setSlide(s.id, { dir: a.dir });
-                }}>
-                  {dirOptions(s.dir)}
-                </select>
-                <button title="Square to a flat face" onClick={() => setTool({ k: "face", target: s.id })}>Face</button>
                 <button title="Remove this slide" onClick={() => change((x) => ({ slides: x.slides.filter((y) => y.id !== s.id), asked: { ...x.asked, slides: true } }))}>×</button>
               </div>
+              {res && res.pieces[2 + i]?.kind === "slide" && (
+                <div className="tool-sub">{res.pieces[2 + i].area > 0.5 ? `Forms ${(res.pieces[2 + i].area / 100).toFixed(1)} cm² of the surface.` : "Reaches nothing this way: try another direction or outline. For an undercut inside, use an inside slide in the next step."}</div>
+              )}
+              <DirPick d={s.dir} up={D} onSet={(d) => setDir(s.id, d)} onTool={(k) => setTool({ k, target: s.id })} />
               <div className="mold-btns">
                 <button className={s.region.kind === "auto" ? "on" : ""} onClick={() => setSlide(s.id, { region: { kind: "auto" } })} title="Takes every undercut it can free">Auto</button>
                 <button className={s.region.kind === "edges" ? "on" : ""} onClick={() => setTool({ k: "edges", target: s.id })}>Edges</button>
@@ -704,7 +724,7 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
 
       {step === "lifters" && (
         <>
-          <h4>Lifters <span className="tool-sub">for undercuts left inside</span></h4>
+          <h4>Lifters and inside slides <span className="tool-sub">for undercuts left inside</span></h4>
           {res && res.lifters.length === setup.lifters.length && setup.lifters.map((l, i) => {
             const f = res.lifters[i], k = res.pieces.findIndex((p) => p.kind === "lifter") + i;
             return (
@@ -712,33 +732,35 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
                 <div className="tool-row">
                   <span className="tool-sw" style={{ background: hex(colOf(res.pieces, k)) }} />
                   <span className="grow mold-go" title="Show it" onClick={() => l.foot.length && look(add(l.foot.reduce((a, p) => add(a, p, 1 / l.foot.length), [0, 0, 0] as V3), D, f.low + f.size[2] / 3 - dot(l.foot[0], D)), add(l.dir, D, -0.9), geo!.T.diag * 0.35)}>
-                    Lifter {i + 1} <b className={"mold-" + f.state}>{f.state === "ok" ? "fits" : f.state === "check" ? "check" : "does not fit"}</b>
+                    {l.inside ? "Inside slide" : "Lifter"} {i + 1} <b className={"mold-" + f.state}>{f.state === "ok" ? "fits" : f.state === "check" ? "check" : "does not fit"}</b>
                   </span>
-                  <select value={AXES.find((a) => dot(a.dir, l.dir) > 0.99999)?.id ?? ""} title="The way it slips sideways" onChange={(e) => {
-                    const a = AXES.find((x) => x.id === e.target.value);
-                    if (a) setLifter(l.id, { dir: a.dir });
-                  }}>
-                    {!AXES.some((a) => dot(a.dir, l.dir) > 0.99999) && <option value="">{dirName(l.dir)}</option>}
-                    {AXES.filter((a) => Math.abs(dot(a.dir, D)) < 0.5).map((a) => (
-                      <option key={a.id}>{a.id}</option>
-                    ))}
-                  </select>
                   <button title="Remove this lifter" onClick={() => change((x) => ({ lifters: x.lifters.filter((y) => y.id !== l.id), asked: { ...x.asked, lifters: true } }))}>×</button>
                 </div>
                 <div className="tool-sub">
-                  {f.area > 0 ? `${f.size[0].toFixed(0)} × ${f.size[1].toFixed(0)} mm, undercut ${f.depth.toFixed(1)}, travel ${f.travel.toFixed(1)} mm, ${f.angle.toFixed(1)}°. ` : ""}
+                  {f.area > 0 ? `${f.size[0].toFixed(0)} × ${f.size[1].toFixed(0)} mm, undercut ${f.depth.toFixed(1)}, travel ${f.travel.toFixed(1)} mm${l.inside ? "" : `, ${f.angle.toFixed(1)}°`}. ` : ""}
                   {f.note}
                 </div>
+                <div className="seg wide">
+                  <button className={l.inside ? "" : "on"} title="Leans: it slips sideways while the part rises" onClick={() => setLifter(l.id, { inside: false })}>Lifter</button>
+                  <button className={l.inside ? "on" : ""} title="Rises straight with the part and is pulled sideways once both are off the core" onClick={() => setLifter(l.id, { inside: true })}>Inside slide</button>
+                </div>
+                <DirPick d={l.dir} up={D} side onSet={(d) => setDir(l.id, d)} onTool={(k) => setTool({ k, target: l.id })} />
                 <div className="mold-btns">
                   <button className={l.by === "edges" ? "on" : ""} onClick={() => setTool({ k: "edges", target: l.id })}>Edges</button>
-                  <button className={l.by === "sketch" ? "on" : ""} onClick={() => startSketch(l.id)}>Sketch outline</button>
+                  <button className={l.by === "sketch" && l.bottom === undefined ? "on" : ""} title="Its outline seen from the core side" onClick={() => startSketch(l.id)}>Sketch from below</button>
+                  <button className={l.by === "sketch" && l.bottom !== undefined ? "on" : ""} title="Its width and lower end, seen from the side it faces" onClick={() => startSketch(l.id, true)}>Sketch from its side</button>
+                </div>
+                <div className="tool-row">
+                  <label className="grow">Travel <input type="number" min={0} step={0.5} placeholder={f.travel.toFixed(1)} value={l.travel ?? ""} onChange={(e) => setLifter(l.id, { travel: +e.target.value > 0 ? +e.target.value : undefined })} /></label>
+                  <label title={`Its lower end, height along ${dirName(D)}`}>From <input type="number" step={0.5} placeholder={f.low.toFixed(1)} value={l.bottom === undefined ? "" : +l.bottom.toFixed(2)} onChange={(e) => setLifter(l.id, { bottom: e.target.value === "" ? undefined : +e.target.value })} /> mm</label>
                 </div>
               </div>
             );
           })}
           {!setup.lifters.length && res && <div className="tool-sub">None needed, or none added yet.</div>}
           <div className="mold-btns">
-            <button disabled={!res} title="Draw its outline looking into the part from the core side" onClick={() => startSketch(newLifter())}>Add: sketch</button>
+            <button disabled={!res} title="Draw its outline looking into the part from the core side" onClick={() => startSketch(newLifter())}>Add: from below</button>
+            <button disabled={!res} title="Draw its outline from the side you look from: turn the view first" onClick={() => startSketch(newLifter(), true)}>Add: from the side</button>
             <button disabled={!res} title="Pick edges round the undercut" onClick={() => setTool({ k: "edges", target: newLifter() })}>Add: edges</button>
             <button disabled={!geo} title="Starts over with the suggested lifters" onClick={askLifters}>Suggest again</button>
           </div>
@@ -766,7 +788,7 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
               <div className="tool-sub">{open === 0 ? "Closed. Move the slider to open the mold." : stage?.text}</div>
               {steep.length > 0 && (
                 <div className="mold-note">
-                  Will not work as it is: lifter {steep.join(", ")}. <button onClick={() => setStep("lifters")}>Look at it</button>
+                  Does not fit yet: {steep.join(", ")}. Change its direction, outline or type. <button onClick={() => setStep("lifters")}>Change it</button>
                 </div>
               )}
               {steel.hits.length === 0 ? (
@@ -832,6 +854,48 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** any direction: a main axis, square to a face, along an edge, or typed as two angles */
+function DirPick({ d, up, side, onSet, onTool }: { d: V3; up: V3; side?: boolean; onSet: (d: V3) => void; onTool: (k: "face" | "along") => void }) {
+  const axis = AXES.find((a) => dot(a.dir, d) > 0.999999)?.id ?? "";
+  const [typed, setTyped] = useState(!axis);
+  const [turn, tilt] = toAngles(d, up);
+  // what is being typed is kept as it is: the direction has no turn of its own when it points straight up
+  const [own, setOwn] = useState<{ turn: string; tilt: string; d: V3 } | null>(null);
+  const live = own && dot(own.d, d) > 1 - 1e-9 ? own : { turn: String(+turn.toFixed(2)), tilt: String(+tilt.toFixed(2)), d };
+  const type = (u: { turn?: string; tilt?: string }) => {
+    const n = { ...live, ...u }, x = fromAngles(+n.turn || 0, Math.max(-90, Math.min(90, +n.tilt || 0)), up);
+    setOwn({ ...n, d: x });
+    onSet(x);
+  };
+  return (
+    <>
+      <div className="tool-row">
+        <span className="grow">Moves</span>
+        <select aria-label="Direction" value={typed ? "angles" : axis} onChange={(e) => {
+          if (e.target.value === "angles") return setTyped(true);
+          const a = AXES.find((x) => x.id === e.target.value);
+          if (a) (setTyped(false), setOwn(null), onSet([...a.dir]));
+        }}>
+          {!axis && !typed && <option value="">{dirName(d)}</option>}
+          {AXES.filter((a) => !side || Math.abs(dot(a.dir, up)) < 0.9).map((a) => (
+            <option key={a.id}>{a.id}</option>
+          ))}
+          <option value="angles">Angles</option>
+        </select>
+        <button title="Square to a flat face" onClick={() => onTool("face")}>Face</button>
+        <button title="Along a straight edge" onClick={() => onTool("along")}>Edge</button>
+        <button title="The opposite way" onClick={() => (setOwn(null), onSet([-d[0], -d[1], -d[2]]))}>⇄</button>
+      </div>
+      {typed && (
+        <div className="tool-row">
+          <label className="grow">Turn <input type="number" step={5} value={live.turn} onChange={(e) => type({ turn: e.target.value })} />°</label>
+          <label title={`0 is square to ${dirName(up)}, 90 is along it`}>Tilt <input type="number" step={5} min={-90} max={90} value={live.tilt} onChange={(e) => type({ tilt: e.target.value })} />°</label>
+        </div>
+      )}
+    </>
   );
 }
 

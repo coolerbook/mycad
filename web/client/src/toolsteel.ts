@@ -1,7 +1,7 @@
 // The mold as solid blocks, cut in the browser: a plain box round the part, scaled for shrinkage, divided into cavity, core,
 // slides and lifters by what mold.ts found, and the motion that takes it apart. Every piece is then moved on its own way and
 // tested against the part, so a piece that cannot leave shows up as such. No DOM and no three.js: runs in a worker and in node.
-import { add, across, cross, dirName, dot, len, sub, unit, type LifterInfo, type Result, type Setup, type V3 } from "./mold.ts";
+import { flat, add, across, cross, dirName, dot, len, sub, unit, type LifterInfo, type Result, type Setup, type V3 } from "./mold.ts";
 
 export type SteelIn = {
   pos: Float64Array; // the part's own mesh, closed
@@ -181,7 +181,7 @@ export function buildSteel(M: any, earcut: EarcutFn, I: SteelIn): Steel {
     const lifters = new Map<number, any>(), tops = new Map<number, any>();
     const first = kinds.indexOf("lifter");
     I.lifters.forEach((l, j) => {
-      const i = first + j, w = local[i], v = cross([0, 0, 1], w);
+      const i = first + j, e = local[i], w = flat(e, [0, 0, 1]), v = cross([0, 0, 1], w);
       if (!(l.travel > 0)) return;
       const foot = I.feet[j].map(toL), z0 = l.low;
       const xs = foot.map((p) => dot(p, w)), ys = foot.map((p) => dot(p, v));
@@ -189,12 +189,12 @@ export function buildSteel(M: any, earcut: EarcutFn, I: SteelIn): Steel {
       const poly = foot.map((p) => [p[0], p[1]] as [number, number]);
       if (poly.reduce((s, p, k) => s + p[0] * poly[(k + 1) % poly.length][1] - poly[(k + 1) % poly.length][0] * p[1], 0) < 0) poly.reverse();
       const head = keep(keep(M.Manifold.extrude([poly], b1[2] - z0)).translate([0, 0, z0]));
-      const tan = l.travel / l.stroke, wide = Math.min(yb - ya, 20) / 2, ym = (ya + yb) / 2, thick = Math.min(LEAN, x1 - Math.min(...xs));
+      const tan = (l.travel * dot(e, w)) / Math.max(1, l.stroke + l.travel * e[2]), wide = Math.min(yb - ya, 20) / 2, ym = (ya + yb) / 2, thick = Math.min(LEAN, x1 - Math.min(...xs));
       const at = (x: number, y: number, z: number): V3 => [w[0] * x + v[0] * y, w[1] * x + v[1] * y, z];
       const drop = z0 + 2 - (b0[2] - 5);
       const rod = keep(M.Manifold.hull([0, 1, 2, 3, 4, 5, 6, 7].map((h) => at(x1 - (h & 1 ? thick : 0) - (h & 4 ? drop * tan : 0), ym + (h & 2 ? wide : -wide), h & 4 ? b0[2] - 5 : z0 + 2))));
-      const sw = join(sweep(i, w).bodies);
-      const shape = keep(join([head, rod]).intersect(down));
+      const sw = join(sweep(i, e).bodies);
+      const shape = keep((l.inside ? head : join([head, rod])).intersect(down));
       const body = keep(rest.intersect(sw ? join([shape, keep(sw.intersect(head))]) : shape));
       // only what hangs together with the head
       const big = lumps(body).reduce((x: Lump | null, y) => (!x || y.vol > x.vol ? y : x), null);
@@ -226,11 +226,12 @@ export function buildSteel(M: any, earcut: EarcutFn, I: SteelIn): Steel {
     cavity = join([...cy, ...up]) ?? cavity;
     // --- the way apart
     const S = (hi[2] - lo[2]) * scale;
-    const stroke = I.lifters.reduce((s, l) => Math.max(s, l.stroke), Math.ceil(S / scale + 10)) * scale;
+    const stroke = (I.lifters.length ? Math.max(...I.lifters.map((l) => l.stroke)) : Math.ceil(S / scale + 10)) * scale;
     const open = Math.ceil(2 * S + stroke + 30);
     const move = new Map<number, Step[]>();
     const w = (v: V3, k: number): V3 => toW([v[0] * k, v[1] * k, v[2] * k]);
-    const has = slides.size > 0, a0 = has ? 0.25 : 0, a1 = a0 + 0.3, a2 = a1 + 0.25;
+    const has = slides.size > 0, inner = [...lifters.keys()].some((i) => I.lifters[i - first].inside);
+    const a0 = has ? 0.22 : 0, a1 = a0 + 0.26, a2 = a1 + 0.22, a3 = inner ? a2 + 0.15 : a2;
     move.set(0, [{ from: a0, to: a1, by: w([0, 0, 1], open) }]);
     move.set(1, []);
     for (const i of slides.keys()) {
@@ -240,22 +241,24 @@ export function buildSteel(M: any, earcut: EarcutFn, I: SteelIn): Steel {
     }
     for (const i of lifters.keys()) {
       const l = I.lifters[i - first];
-      move.set(i, [{ from: a1, to: a2, by: add(w([0, 0, 1], stroke), w(local[i], l.travel * scale)) }]);
+      const slip = w(local[i], l.travel * scale);
+      move.set(i, l.inside ? [{ from: a1, to: a2, by: w([0, 0, 1], stroke) }, { from: a2, to: a3, by: slip }] : [{ from: a1, to: a2, by: add(w([0, 0, 1], stroke), slip) }]);
     }
-    const partMove: Step[] = [{ from: a1, to: a2, by: w([0, 0, 1], stroke) }, { from: a2, to: 1, by: w([0, 0, 1], S + 10) }];
+    const partMove: Step[] = [{ from: a1, to: a2, by: w([0, 0, 1], stroke) }, { from: a3, to: 1, by: w([0, 0, 1], S + 10) }];
     const stages = [
       ...(has ? [{ t: 0, text: "Slides pull back" }] : []),
       { t: a0, text: "Mold opens" },
-      { t: a1, text: lifters.size ? "Part and lifters rise, lifters slip free" : "Part is pushed off the core" },
-      { t: a2, text: "Part comes off" },
+      { t: a1, text: [...lifters.keys()].some((i) => !I.lifters[i - first].inside) ? "Part and lifters rise, lifters slip free" : inner ? "Part and inside slides rise off the core" : "Part is pushed off the core" },
+      ...(inner ? [{ t: a2, text: "Inside slides pull back" }] : []),
+      { t: a3, text: "Part comes off" },
     ];
 
     // --- does every piece really get away from the part? (mesh accuracy: a hair of overlap along upright walls does not count)
     const hits: Hit[] = [];
-    const test = (name: string, body: any, ways: V3[], text: string) => {
+    const test = (name: string, body: any, ways: V3[], text: string, other = part) => {
       let worst = 0, at: V3 = [0, 0, 0];
       for (const d of ways) {
-        const x = keep(keep(body.translate(d)).intersect(part));
+        const x = keep(keep(body.translate(d)).intersect(other));
         // thin films come from the mesh, real catches have some body
         for (const p of lumps(x))
           if (p.vol > 0.3 && p.vol / p.area > 0.02 && p.vol > worst) (worst = p.vol), (at = toW([(p.lo[0] + p.hi[0]) / 2, (p.lo[1] + p.hi[1]) / 2, (p.lo[2] + p.hi[2]) / 2]));
@@ -269,7 +272,9 @@ export function buildSteel(M: any, earcut: EarcutFn, I: SteelIn): Steel {
     test("Core", core, times([0, 0, -1], [0.5, 2, H / 4, H / 2]), "holds the part: an undercut is left on its side");
     for (const [i, b] of lifters) {
       const l = I.lifters[i - first];
-      test(I.pieces[i].name, b, [...times(local[i], [0.25, 0.5, 0.75, 1].map((k) => k * l.travel)), ...[0.25, 0.5].map((k): V3 => [local[i][0] * l.travel, local[i][1] * l.travel, -k * H])], "catches on the part while it slips free");
+      test(I.pieces[i].name, b, [...times(local[i], [0.25, 0.5, 0.75, 1].map((k) => k * l.travel)), ...[0.25, 0.5].map((k): V3 => [local[i][0] * l.travel, local[i][1] * l.travel, local[i][2] * l.travel - k * H])], "catches on the part while it slips free");
+      // an inside slide is pulled only when it is up: is the core out of its way by then?
+      if (l.inside) test(I.pieces[i].name, b, [0.25, 0.5, 0.75, 1].map((k): V3 => add([0, 0, stroke / scale], local[i], k * l.travel)), "runs into the core when it is pulled: a longer ejection stroke clears it", core);
     }
     // lifters against each other and the slides' carriers
     const ls = [...lifters];
