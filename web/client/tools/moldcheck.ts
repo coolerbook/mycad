@@ -48,9 +48,10 @@ try {
   if (given.suggest) {
     // what the engine would do by itself, for the user (or the agent) to accept or change
     const r0 = analyse(T, S, setup);
-    setup.slides = suggestSlides(T, S, { ...setup, pull: r0.pull }).map((x) => x.slide);
+    // the user's own slides and lifters (from their sketches) are kept; suggestions only where none were given
+    if (!setup.slides.length) setup.slides = suggestSlides(T, S, { ...setup, pull: r0.pull }).map((x) => x.slide);
     const r1 = analyse(T, S, setup);
-    setup.lifters = suggestLifters(T, r1).lifters;
+    if (!setup.lifters.length) setup.lifters = suggestLifters(T, r1).lifters;
   }
   const r = analyse(T, S, setup);
   // each face's piece: the one that forms most of its triangles

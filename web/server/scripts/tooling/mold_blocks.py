@@ -74,7 +74,7 @@ def main():
         raise SystemExit(__doc__)
     path, check = os.path.abspath(a[0]), json.load(open(a[1]))
     opt = lambda k, d: a[a.index(k) + 1] if k in a else d
-    body, plane, margin, dry = opt("--body", "F8.b0"), opt("--plane", "F11"), float(opt("--margin", 100)), "--dry" in a
+    body, plane, margin, dry = opt("--body", "F8.b0"), opt("--plane", None), float(opt("--margin", 100)), "--dry" in a
     if not path.endswith("_tooling.mitcad"):
         raise SystemExit("writes only a tooling master, a file named *_tooling.mitcad")
 
@@ -90,7 +90,7 @@ def main():
     tl = Q({"query": "timeline"})
     feats = tl["features"] if isinstance(tl, dict) else tl
     groups = tl.get("groups", []) if isinstance(tl, dict) else []
-    ours = re.compile(r"^(MoldBox|Steel|CoreCavitySplit|Core inside|(Slide|Lifter) \d+ (envelope|block|steel|out))$")
+    ours = re.compile(r"^(MoldBox|Steel|CoreCavitySplit|Core inside|(Slide|Lifter) \d+ (envelope|block|steel|out)|Parting plane from sketch)$")
     old = [f["uid"] for f in feats if ours.match(f["name"])]
     before = {f["uid"] for f in feats} - set(old)
 
@@ -110,6 +110,17 @@ def main():
     S = [{"cmd": "delete_feature", "uid": u} for u in reversed(old)]
     if "Mold_Margin" not in params:
         S.append({"cmd": "add_parameter", "name": "Mold_Margin", "expression": f"{margin:g} mm", "comment": "steel round the shrunk part on every side"})
+    if plane is None:  # the parting plane: the tooling master's own PartingPlane, else one at the height of the user's flat parting line
+        named = {f["name"]: f["uid"] for f in feats}
+        part = check.get("setup", {}).get("parting", {})
+        if "PartingPlane" in named:
+            plane = named["PartingPlane"]
+        elif part.get("kind") == "plane":
+            S.append({"cmd": "add_feature", "name": "Parting plane from sketch",
+                      "def": {"type": "construction_plane", "definition": {"type": "offset", "plane": "xy", "distance": round(part["at"][2], 4)}}})
+            plane = "Parting plane from sketch"
+        else:
+            raise SystemExit("no flat parting plane: give --plane, name a construction plane PartingPlane, or draw a flat Parting line")
     S.append({"cmd": "add_feature", "name": "MoldBox", "def": {"type": "bounding_solid", "bodies": [body], "margin": "Mold_Margin"}})
     slides = [p for p in check["pieces"] if p["kind"] == "slide" and p["faces"]]
     names = []
@@ -172,6 +183,7 @@ def main():
     C(S)
     U = by_name(Q({"query": "timeline"}))
     box = U["MoldBox"] + ".b0"
+    plane = U.get(plane, plane)
 
     # --- 2: the part out of the box; each slide is its envelope's share of that steel, and leaves the rest
     S = [{"cmd": "add_feature", "name": "Steel", "def": {"type": "combine", "target": box, "tools": [body], "operation": "cut", "keep_tools": True}}]

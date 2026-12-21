@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Read the user's tooling sketches from a tooling master and write the molding check's setup (SETUP.json for tools/moldcheck.ts).
+The user decides: what they drew is used as drawn; the check only suggests what they did not draw.
+
+  sketch_setup.py NAME_tooling.mitcad SETUP.json [--body F2.b0] [--suggest]
+
+Sketch names (any plane, any case; a direction may follow the name, e.g. "Slide 2 -Y", "Lifter 1 +Y"):
+  Parting line   the line(s) where core and cavity meet, drawn where the part shows it (e.g. a side view at the rim's height).
+                 Flat and square to the pull: a parting plane at that height; otherwise the line is used as drawn.
+  Pull           optional: one line from the core side to the cavity side; else the check takes the pull it finds.
+  Slide N        closed outline round what slide N forms, drawn on a plane facing the slide's way out (yz for X, xz for Y);
+                 without a direction it moves out of the part on the side the outline lies.
+  Lifter N       closed outline round the undercut, seen along the pull (xy for a Z pull); without a direction it slips toward
+                 the middle of the part, away from its nearest side.
+No Parting line sketch: refused, unless --suggest (then the check looks for one itself)."""
+import json, math, os, re, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mold_blocks import MitCad  # noqa: E402
+
+AX = {"+X": [1, 0, 0], "-X": [-1, 0, 0], "+Y": [0, 1, 0], "-Y": [0, -1, 0], "+Z": [0, 0, 1], "-Z": [0, 0, -1]}
+
+
+def to3(fr, uv):
+    return [fr["origin"][k] + uv[0] * fr["x_axis"][k] + uv[1] * fr["y_axis"][k] for k in range(3)]
+
+
+def curve_pts(e):
+    g = e.get("geometry", {})
+    if e["type"] == "line":
+        return [g["start"], g["end"]]
+    if "center" in g and "radius" in g:
+        c, r = g["center"], g["radius"]
+        a0, a1 = g.get("start_angle", 0.0), g.get("end_angle", 2 * math.pi)
+        if a1 <= a0:
+            a1 += 2 * math.pi
+        n = max(8, int(24 * (a1 - a0) / (2 * math.pi)))
+        return [[c[0] + r * math.cos(a0 + (a1 - a0) * i / n), c[1] + r * math.sin(a0 + (a1 - a0) * i / n)] for i in range(n + 1)]
+    if "start" in g and "end" in g:
+        return [g["start"], g["end"]]
+    return []
+
+
+def chain(segs):
+    """join curves end to end into one path (outline), in 2D sketch coordinates"""
+    segs = [s for s in segs if len(s) >= 2]
+    if not segs:
+        return []
+    near = lambda a, b: abs(a[0] - b[0]) + abs(a[1] - b[1]) < 1e-4
+    path, rest = list(segs[0]), segs[1:]
+    while rest:
+        for i, s in enumerate(rest):
+            if near(s[0], path[-1]):
+                path += s[1:]; break
+            if near(s[-1], path[-1]):
+                path += s[::-1][1:]; break
+        else:
+            break
+        rest.pop(i)
+    if len(path) > 2 and near(path[0], path[-1]):
+        path.pop()
+    return path
+
+
+def main():
+    a = sys.argv[1:]
+    if len(a) < 2 or not a[0].endswith("_tooling.mitcad"):
+        raise SystemExit(__doc__)
+    opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
+    path, out, body, suggest = a[0], a[1], opt("--body"), "--suggest" in a
+    mc = MitCad(os.path.dirname(os.path.abspath(path)))
+    doc = mc.tool("document_open", path=os.path.basename(path))["document"]
+    Q = lambda q: mc.tool("model_query", document=doc, query=q)["result"]
+    tl = Q({"query": "timeline"})["features"]
+    bodies = Q({"query": "bodies", "properties": True})
+    bodies = bodies if isinstance(bodies, list) else bodies["bodies"]
+    if body is None:  # the tooling master's own copy: the first body of its own (top) component
+        own = [b for b in bodies if not b.get("component") or b.get("component") == "C0"]
+        body = (own or bodies)[0]["uid"]
+    bb = next(b for b in bodies if b["uid"] == body)["bbox"]
+    mid = [(bb["min"][k] + bb["max"][k]) / 2 for k in range(3)]
+    setup = {"slides": [], "lifters": []}
+    got = []
+    for f in tl:
+        if f.get("type") != "sketch" or f.get("suppressed"):
+            continue
+        m = re.match(r"^\s*(parting line|pull|slide\s*(\d+)|lifter\s*(\d+))\s*([+-][xyz])?\s*$", f["name"], re.I)
+        if not m:
+            continue
+        sk = Q({"query": "sketch", "uid": f["uid"]})
+        fr = sk["frame"]
+        segs = [curve_pts(e) for e in sk["entities"] if e["type"] != "point" and not e.get("construction")]
+        kind, way = m.group(1).lower(), (m.group(4) or "").upper()
+        got.append(f["name"])
+        if kind == "parting line":
+            pts = [to3(fr, p) for s in segs for p in s]
+            setup["_parting_pts"] = pts
+            setup["_parting_view"] = fr["normal"]
+        elif kind == "pull":
+            s = segs[0]
+            p0, p1 = to3(fr, s[0]), to3(fr, s[-1])
+            d = [p1[k] - p0[k] for k in range(3)]
+            n = math.sqrt(sum(x * x for x in d))
+            setup["pull"] = [x / n for x in d]
+        elif kind.startswith("slide"):
+            pts = [to3(fr, p) for p in chain(segs)]
+            if way:
+                d = AX[way]
+            else:
+                c = [sum(p[k] for p in pts) / len(pts) for k in range(3)]
+                n = fr["normal"]
+                d = n if sum((c[k] - mid[k]) * n[k] for k in range(3)) >= 0 else [-x for x in n]
+            setup["slides"].append({"id": f"sk{f['uid']}", "dir": [round(x, 6) for x in d], "region": {"kind": "outline", "pts": pts}, "own": True})
+        else:
+            pts = [to3(fr, p) for p in chain(segs)]
+            if way:
+                d = AX[way]
+            else:  # away from the part's nearest side, across the pull (Z for now)
+                c = [sum(p[k] for p in pts) / len(pts) for k in range(3)]
+                gaps = [(c[k] - bb["min"][k], [1 if j == k else 0 for j in range(3)]) for k in range(2)] + \
+                       [(bb["max"][k] - c[k], [-1 if j == k else 0 for j in range(3)]) for k in range(2)]
+                d = min(gaps)[1]
+            setup["lifters"].append({"id": f"sk{f['uid']}", "dir": d, "foot": pts, "by": "sketch", "own": True})
+    mc.tool("document_close", document=doc, discard=True)
+    mc.close()
+    pp = setup.pop("_parting_pts", None)
+    view = setup.pop("_parting_view", None)
+    if pp:
+        pull = setup.get("pull", [0, 0, 1])
+        h = [sum(p[k] * pull[k] for k in range(3)) for p in pp]
+        if max(h) - min(h) < 1e-3:
+            setup["parting"] = {"kind": "plane", "at": [pull[k] * h[0] for k in range(3)], "n": pull}
+        else:
+            setup["parting"] = {"kind": "sketch", "view": view, "pts": pp}
+    elif not suggest:
+        raise SystemExit("no sketch named 'Parting line' in the tooling master: draw one, or run with --suggest to let the check look for one")
+    setup["suggest"] = suggest or not (setup["slides"] and setup["lifters"])
+    json.dump(setup, open(out, "w"), indent=1)
+    print(json.dumps({"body": body, "sketches": got, "parting": setup.get("parting", {}).get("kind", "suggested"),
+                      "slides": len(setup["slides"]), "lifters": len(setup["lifters"]), "suggests_the_rest": setup["suggest"]}))
+
+
+if __name__ == "__main__":
+    main()
