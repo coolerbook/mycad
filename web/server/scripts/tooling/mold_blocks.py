@@ -98,7 +98,7 @@ def main():
     tl = Q({"query": "timeline"})
     feats = tl["features"] if isinstance(tl, dict) else tl
     groups = tl.get("groups", []) if isinstance(tl, dict) else []
-    ours = re.compile(r"^(MoldBox|Steel|CoreCavitySplit|Core inside|(Slide|Lifter) \d+ (envelope|block|steel|out)|Parting plane from sketch|Core under part (outline|block)|Core under part|Cavity less core|Core with plug)$")
+    ours = re.compile(r"^(MoldBox|Steel|CoreCavitySplit|Core inside|(Slide|Lifter) \d+ (envelope|block|steel|out)|Parting plane from sketch|Core under part (outline|block)|Core under part|Cavity less core|Core with plug|Skirt \d+|Skirt \d+ steel|Cavity less skirt \d+|Core with skirt \d+)$")
     old = [f["uid"] for f in feats if ours.match(f["name"])]
     before = {f["uid"] for f in feats} - set(old)
 
@@ -280,6 +280,20 @@ def main():
            {"cmd": "add_feature", "name": "Core with plug", "def": {"type": "combine", "target": core, "tools": [cub], "operation": "join"}}])
         U2 = by_name(Q({"query": "timeline"}))
         plug = [U2[n] for n in ("Core under part outline", "Core under part block", "Core under part", "Cavity less core", "Core with plug")]
+        # the skirt (Raj 2026-12-21): where the plug shows through an opening in the wall, its face on the outline's side is the parting
+        # surface there; it runs on straight out to the block's edge, taken out of the cavity and given to the core
+        sides = [f["names"][0] for f in Q({"query": "faces", "body": core}) if f.get("surface") == "plane"
+                 and any(nm.startswith(U2["Core under part block"] + ":side") for nm in f["names"])]
+        far = round(2 * max(hi[k] - lo[k] for k in range(3)), 4)
+        for k, face in enumerate(sides, 1):
+            C([{"cmd": "add_feature", "name": f"Skirt {k}", "def": {"type": "extrude", "profile_face": {"body": core, "face": face},
+                                                                     "extent": {"type": "distance", "distance": far}, "operation": "new_body"}}])
+            sk_ = by_name(Q({"query": "timeline"}))[f"Skirt {k}"] + ".b0"
+            C([{"cmd": "add_feature", "name": f"Skirt {k} steel", "def": {"type": "combine", "target": sk_, "tools": [cav[0]["uid"]], "operation": "intersect", "keep_tools": True}},
+               {"cmd": "add_feature", "name": f"Cavity less skirt {k}", "def": {"type": "combine", "target": cav[0]["uid"], "tools": [sk_], "operation": "cut", "keep_tools": True}},
+               {"cmd": "add_feature", "name": f"Core with skirt {k}", "def": {"type": "combine", "target": core, "tools": [sk_], "operation": "join"}}])
+            U2 = by_name(Q({"query": "timeline"}))
+            plug += [U2[n] for n in (f"Skirt {k}", f"Skirt {k} steel", f"Cavity less skirt {k}", f"Core with skirt {k}")]
     S = []
     if loose:
         S.append({"cmd": "add_feature", "name": "Core inside", "def": {"type": "combine", "target": core, "tools": [b["uid"] for b in loose], "operation": "join"}, "as": "ci"})
