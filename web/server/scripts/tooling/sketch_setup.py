@@ -72,7 +72,9 @@ def main():
     mc = MitCad(os.path.dirname(os.path.abspath(path)))
     doc = mc.tool("document_open", path=os.path.basename(path))["document"]
     Q = lambda q: mc.tool("model_query", document=doc, query=q)["result"]
-    tl = Q({"query": "timeline"})["features"]
+    tlq = Q({"query": "timeline"})
+    tl = tlq["features"]
+    ours = {u for g in tlq.get("groups", []) if g.get("name") == "Mold blocks" for u in g.get("features", [])}  # the skill's own sketches
     bodies = Q({"query": "bodies", "properties": True})
     bodies = bodies if isinstance(bodies, list) else bodies["bodies"]
     if body is None:  # the tooling master's own copy: the first body of its own (top) component
@@ -83,7 +85,7 @@ def main():
     setup = {"slides": [], "lifters": []}
     got = []
     for f in tl:
-        if f.get("type") != "sketch" or f.get("suppressed"):
+        if f.get("type") != "sketch" or f.get("suppressed") or f["uid"] in ours or re.search(r" (envelope|outline)$", f["name"]):
             continue
         nm = f["name"].strip()
         way = (re.search(r"([+-][xyz])\s*$", nm, re.I) or [None, ""])[1].upper()
@@ -103,6 +105,9 @@ def main():
             pts = [to3(fr, p) for s in segs for p in s]
             setup["_parting_pts"] = setup.get("_parting_pts", []) + pts
             setup["_parting_view"] = fr["normal"]
+            ring = chain(segs)
+            if len(ring) >= 3:  # a closed parting line: the part's outline seen along the pull
+                setup["_parting_outline"] = [to3(fr, p) for p in ring]
         elif kind == "pull":
             s = segs[0]
             p0, p1 = to3(fr, s[0]), to3(fr, s[-1])
@@ -144,16 +149,20 @@ def main():
     mc.close()
     pp = setup.pop("_parting_pts", None)
     view = setup.pop("_parting_view", None)
+    setup.pop("_parting_outline", None) if not pp else None
     if pp:
         pull = setup.get("pull", [0, 0, 1])
         h = [sum(p[k] * pull[k] for k in range(3)) for p in pp]
         if max(h) - min(h) < 1e-3:
             setup["parting"] = {"kind": "plane", "at": [pull[k] * h[0] for k in range(3)], "n": pull}
+            if setup.get("_parting_outline"):
+                setup["parting"]["outline"] = setup["_parting_outline"]
         else:
             setup["parting"] = {"kind": "sketch", "view": view, "pts": pp}
     elif not suggest:
         raise SystemExit("no sketch named 'Parting line' in the tooling master: draw one, or run with --suggest to let the check look for one")
     setup["suggest"] = suggest or not (setup["slides"] and setup["lifters"])
+    setup.pop("_parting_outline", None)
     json.dump(setup, open(out, "w"), indent=1)
     print(json.dumps({"body": body, "sketches": got, "parting": setup.get("parting", {}).get("kind", "suggested"),
                       "slides": used, "lifters": len(setup["lifters"]), "suggests_the_rest": setup["suggest"]}))

@@ -98,7 +98,7 @@ def main():
     tl = Q({"query": "timeline"})
     feats = tl["features"] if isinstance(tl, dict) else tl
     groups = tl.get("groups", []) if isinstance(tl, dict) else []
-    ours = re.compile(r"^(MoldBox|Steel|CoreCavitySplit|Core inside|(Slide|Lifter) \d+ (envelope|block|steel|out)|Parting plane from sketch)$")
+    ours = re.compile(r"^(MoldBox|Steel|CoreCavitySplit|Core inside|(Slide|Lifter) \d+ (envelope|block|steel|out)|Parting plane from sketch|Core under part (outline|block)|Core under part|Cavity less core|Core with plug)$")
     old = [f["uid"] for f in feats if ours.match(f["name"])]
     before = {f["uid"] for f in feats} - set(old)
 
@@ -258,13 +258,35 @@ def main():
     loose = [b for b in above if b not in cav]
     if not core or len(cav) != 1:
         raise SystemExit(f"the split gave an unexpected set of pieces: {[(b['uid'], b['bbox']) for b in split]}")
+    outline = check.get("setup", {}).get("parting", {}).get("outline")
+    plug = []
+    if not loose and outline:
+        # the steel under the part, inside its outline seen along the pull, is the core's even where it reaches the cavity side through
+        # an opening in the wall (Raj's rim notch, 2026-12-21): a prism of the user's closed parting line from the plane to the part's
+        # top is taken out of the cavity and joined to the core, so the parting line follows the part's outer edge up and down
+        o = [[round(q[0], 4), round(q[1], 4)] for q in outline]
+        C2 = [{"cmd": "sketch.create", "name": "Core under part outline", "plane": "xy", "as": "cuo"}]
+        for j in range(len(o)):
+            st = o[0] if j == 0 else {"ref": f"cu{j - 1}.end"}
+            en = {"ref": "cu0.start"} if j == len(o) - 1 else o[j + 1]
+            C2.append({"cmd": "sketch.add_line", "sketch": {"ref": "cuo.uid"}, "start": st, "end": en, "as": f"cu{j}"})
+        C2.append({"cmd": "add_feature", "name": "Core under part block", "def": {
+            "type": "extrude", "profiles": [{"sketch": {"ref": "cuo.uid"}, "point": [round(sum(q[0] for q in o) / len(o), 4), round(sum(q[1] for q in o) / len(o), 4)]}],
+            "start": {"type": "offset", "offset": round(pz, 4)}, "extent": {"type": "distance", "distance": round(bb["max"][2] - pz, 4)}, "operation": "new_body"}})
+        C(C2)
+        cub = by_name(Q({"query": "timeline"}))["Core under part block"] + ".b0"
+        C([{"cmd": "add_feature", "name": "Core under part", "def": {"type": "combine", "target": cub, "tools": [cav[0]["uid"]], "operation": "intersect", "keep_tools": True}},
+           {"cmd": "add_feature", "name": "Cavity less core", "def": {"type": "combine", "target": cav[0]["uid"], "tools": [cub], "operation": "cut", "keep_tools": True}},
+           {"cmd": "add_feature", "name": "Core with plug", "def": {"type": "combine", "target": core, "tools": [cub], "operation": "join"}}])
+        U2 = by_name(Q({"query": "timeline"}))
+        plug = [U2[n] for n in ("Core under part outline", "Core under part block", "Core under part", "Cavity less core", "Core with plug")]
     S = []
     if loose:
         S.append({"cmd": "add_feature", "name": "Core inside", "def": {"type": "combine", "target": core, "tools": [b["uid"] for b in loose], "operation": "join"}, "as": "ci"})
     S += [{"cmd": "rename_body", "uid": core, "name": "Core"}, {"cmd": "rename_body", "uid": cav[0]["uid"], "name": "Cavity"}]
     for nm, _ in names:
         S.append({"cmd": "rename_body", "uid": U[f"{nm} block"] + ".b0", "name": nm})
-    refs = [{"ref": "ci.uid"}] if loose else []
+    refs = ([{"ref": "ci.uid"}] if loose else []) + plug
     for k, (nm, _) in enumerate(lifts):
         e = U[f"{nm} block"] + ".b0"
         S += [
