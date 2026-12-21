@@ -189,6 +189,45 @@ int main(int argc, char** argv) {
     send_error(res, 403, "This MyCAD is view only");
     return true;
   };
+  // A tooling file (NAME_tooling.mitcad that derives its part) is the one kind of design the view-only MyCAD may change:
+  // the tooling wizard keeps its sketches and blocks there. The part itself and every other file stay view only.
+  auto is_tooling = [&](const std::shared_ptr<mycad::CadSession>& sess) {
+    const std::string tail = "_tooling.mitcad";
+    const auto& p = sess->source_rel_path;
+    if (sess->source_format != "mitcad" || p.size() <= tail.size() || p.compare(p.size() - tail.size(), tail.size(), tail) != 0) return false;
+    std::lock_guard<std::mutex> lock(sess->doc_mu);
+    json t = mycad::EngineBridge::run_query(*sess->doc, {{"query", "timeline"}});
+    for (const auto& f : t.value("features", json::array()))
+      if (f.value("type", "") == "derive") return true;
+    return false;
+  };
+  // what a tooling file may be changed by: modelling, sketches, parameters, undo. Nothing that writes or reads other files.
+  auto tooling_cmd_ok = [](const json& c) {
+    static const std::set<std::string> ok = {
+        "undo", "redo", "merge_undo", "recompute", "add_feature", "edit_feature", "delete_feature", "suppress_feature", "rename_feature",
+        "reorder_feature", "group_features", "ungroup", "rename_group", "add_parameter", "set_parameter", "rename_parameter",
+        "delete_parameter", "add_parameter_group", "set_parameter_group", "rename_parameter_group", "rename_body", "set_body_visible",
+        "set_feature_visible", "set_body_transparent", "set_body_appearance", "set_sketch_dimensions_shown", "set_property",
+        "remove_property", "acknowledge_warnings"};
+    static const std::set<std::string> no_sketch = {"sketch.import_points", "sketch.add_code", "sketch.edit_code"};
+    auto one = [&](const json& x) {
+      if (!x.is_object()) return false;
+      std::string n = x.value("cmd", "");
+      if (n.rfind("sketch.", 0) == 0) return !no_sketch.count(n);
+      if (!ok.count(n)) return false;
+      if ((n == "add_feature" || n == "edit_feature") && x.contains("feature") && x["feature"].is_object()) {
+        std::string t = x["feature"].value("type", "");
+        if (t == "derive" || t == "derived_part" || t == "base" || t == "mesh_convert") return false; // no new links or imports
+      }
+      return true;
+    };
+    if (c.is_array()) {
+      for (const auto& x : c)
+        if (!one(x)) return false;
+      return !c.empty();
+    }
+    return one(c);
+  };
 
   // Health & system diagnostics
   svr.Get("/api/v1/health", [&](const httplib::Request&, httplib::Response& res) {
@@ -520,11 +559,13 @@ int main(int argc, char** argv) {
   // Execute any MitCad core/model-api JSON command (or array of commands)
   svr.Post(R"(/api/v1/sessions/([a-zA-Z0-9_]+)/command)",
            [&](const httplib::Request& req, httplib::Response& res) {
-             if (refuse_edit(res)) return;
              auto sess = sessions.get(req.matches[1]);
              if (!sess) return send_error(res, 404, "Session not found");
              try {
                auto cmd = parse_body(req);
+               if (read_only && !(is_tooling(sess) && tooling_cmd_ok(cmd))) {
+                 if (refuse_edit(res)) return;
+               }
                bool include_state = !req.has_param("state") || req.get_param_value("state") != "0";
                json result;
                json state;
@@ -561,11 +602,13 @@ int main(int argc, char** argv) {
   // Transient preview (does not touch undo stack)
   svr.Post(R"(/api/v1/sessions/([a-zA-Z0-9_]+)/preview)",
            [&](const httplib::Request& req, httplib::Response& res) {
-             if (refuse_edit(res)) return;
              auto sess = sessions.get(req.matches[1]);
              if (!sess) return send_error(res, 404, "Session not found");
              try {
                auto cmd = parse_body(req);
+               if (read_only && !(is_tooling(sess) && tooling_cmd_ok(cmd))) {
+                 if (refuse_edit(res)) return;
+               }
                std::lock_guard<std::mutex> lock(sess->doc_mu);
                if (cmd.value("clear", false)) {
                  mycad::EngineBridge::clear_preview(*sess->doc);
@@ -633,13 +676,16 @@ int main(int argc, char** argv) {
   // Save .mitcad to workspace (with optimistic mtime conflict check)
   svr.Post(R"(/api/v1/sessions/([a-zA-Z0-9_]+)/save)",
            [&](const httplib::Request& req, httplib::Response& res) {
-             if (refuse_edit(res)) return;
              auto sess = sessions.get(req.matches[1]);
              if (!sess) return send_error(res, 404, "Session not found");
              try {
                auto b = parse_body(req);
                std::string target = b.value("path", sess->source_rel_path);
                bool force = b.value("force", false);
+               // view only: a tooling file may be saved over itself, never elsewhere and never over a newer copy on disk
+               if (read_only && !(is_tooling(sess) && target == sess->source_rel_path && !force)) {
+                 if (refuse_edit(res)) return;
+               }
                if (target.empty()) {
                  return send_error(res, 400, "Specify a target path ending in .mitcad");
                }
