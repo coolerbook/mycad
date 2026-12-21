@@ -41,14 +41,19 @@ export function dirName(d: V3): string {
 export type Parting =
   | { kind: "none" }
   | { kind: "edges"; edges: V3[] } // a point on each picked edge (survives a new mesh of the same part)
+  | { kind: "plane"; at: V3; n: V3 } // a flat parting surface: a picked face or a height
   | { kind: "sketch"; view: V3; pts: V3[] }; // a line drawn looking along `view`; it runs on level past its ends
 export type Region =
   | { kind: "auto" } // every undercut this direction can free
   | { kind: "edges"; edges: V3[] }
   | { kind: "outline"; pts: V3[] }; // closed outline drawn looking against the slide's direction
 export type Slide = { id: string; dir: V3; region: Region };
+/** a lifter: a piece of the core that rises with the part and slips sideways (`dir`) out of an undercut inside. foot: its outline
+ *  seen along the pull; it reaches from just below the undercut up to the part's inside */
+export type Lifter = { id: string; dir: V3; foot: V3[]; by: "auto" | "edges" | "sketch"; edges?: V3[] };
+export type Resin = { name: string; supplier: string; shrink: number | null };
 export type Limits = { draft: number; wallMin: number; wallMax: number };
-export type Setup = { pull: V3 | null; flip: boolean; parting: Parting; slides: Slide[]; limits: Limits };
+export type Setup = { pull: V3 | null; flip: boolean; parting: Parting; slides: Slide[]; lifters: Lifter[]; stroke: number | null; resin: Resin; limits: Limits; asked?: { slides?: boolean; lifters?: boolean } };
 
 // ------------------------------------------------------------------ topology from the mesh
 export type Chain = { id: number; faces: [number, number]; pts: V3[]; ends: [number, number]; len: number };
@@ -544,6 +549,7 @@ export function across(d: V3): [V3, V3] {
 }
 /** the direction a parting line asks for (its own normal), or null when it does not say */
 export function lineNormal(T: Topo, p: Parting): V3 | null {
+  if (p.kind === "plane") return unit(p.n);
   if (p.kind === "edges") {
     const ids = chainsAt(T, p.edges), n = loopInfo(T, ids).normal;
     // a line that is level for the most part but climbs over an opening leans a little: take the main axis it is level to
@@ -585,7 +591,23 @@ function heightAt(H: [number, number][], u: number) {
 }
 const profile = (pts: V3[], U: V3, D: V3) => pts.map((p) => [dot(p, U), dot(p, D)] as [number, number]).sort((a, b) => a[0] - b[0]);
 
-const openTo = (T: Topo, c: V3, n: V3, d: V3, eps: number) => T.bvh.cast(add(c, n, eps), d, true) === Infinity;
+function inPoly(poly: [number, number][], x: number, y: number) {
+  let r = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++)
+    if (poly[i][1] > y !== poly[j][1] > y && x < ((poly[j][0] - poly[i][0]) * (y - poly[i][1])) / (poly[j][1] - poly[i][1]) + poly[i][0]) r = !r;
+  return r;
+}
+/** a slide comes from its own side of the part: it does not reach through one wall and across the inside to the other */
+function ownSide(T: Topo, c: V3, d: V3) {
+  let far = -Infinity, near = Infinity;
+  for (let i = 0; i < 8; i++) {
+    const h = dot([i & 1 ? T.lo[0] : T.hi[0], i & 2 ? T.lo[1] : T.hi[1], i & 4 ? T.lo[2] : T.hi[2]], d);
+    (far = Math.max(far, h)), (near = Math.min(near, h));
+  }
+  return far - dot(c, d) < 0.55 * (far - near);
+}
+// a little off the surface: on a curved wall the flat mesh pieces stand in each other's way by the accuracy of the mesh
+const openTo = (T: Topo, c: V3, n: V3, d: V3, eps: number) => T.bvh.cast(add(c, n, 3 * eps), d, true) === Infinity;
 
 /** main axis with the least surface that neither way frees, Z first when it is as good */
 export function guessPull(T: Topo, S: Surface): V3 {
@@ -613,11 +635,26 @@ export type Finding = {
   area: number;
   faces: number[];
   slide?: V3; // a slide this way would free it
+  bits: number[]; // its pieces of surface
+  piece: number; // the tool piece that forms it
+};
+export type LifterInfo = {
+  id: string;
+  area: number; // undercut it frees
+  depth: number; // how far the undercut goes under
+  travel: number; // sideways, with clearance
+  stroke: number; // of the ejection
+  angle: number; // degrees
+  room: number; // free way behind the undercut
+  size: V3; // along its travel, across, along the pull
+  low: number; // its lower end, along the pull
+  state: "ok" | "check" | "bad";
+  note: string;
 };
 export type Result = {
   pull: V3;
   from: "line" | "set" | "guess";
-  pieces: { name: string; kind: "cavity" | "core" | "slide"; dir: V3; area: number }[];
+  pieces: { name: string; kind: "cavity" | "core" | "slide" | "lifter"; dir: V3; area: number }[];
   pos: Float32Array;
   nrm: Float32Array;
   face: Int32Array;
@@ -630,20 +667,27 @@ export type Result = {
   slideWalls: { id: string; tris: number[] }[]; // the shut-off faces a sketched outline makes
   sheet: number[]; // the parting surface of a sketched line, as triangles
   notes: string[];
+  lifters: LifterInfo[];
   findings: Finding[];
   totals: { undercut: number; draft: number; thin: number; thick: number };
 };
 
+export const CLEAR = 2; // a lifter or slide goes this much further than the undercut is deep
+export const LIFTER_THICK = 8; // the least body of a lifter behind the undercut
 const REL = -Math.sin(0.5 / DEG); // a wall may lean back this much before it counts as an undercut (mesh accuracy)
 
 export function analyse(T: Topo, S: Surface, setup: Setup): Result {
   const eps = Math.max(0.01, T.diag * 1e-4);
   const notes: string[] = [];
-  const P = setup.parting;
+  let P = setup.parting;
+  if (P.kind === "plane") {
+    const [a, b] = across(unit(P.n));
+    P = { kind: "sketch", view: b, pts: [add(P.at, a, -T.diag), add(P.at, a, T.diag)] };
+  }
   // --- direction
   let from: Result["from"] = "guess";
   let D: V3;
-  const ln = lineNormal(T, P);
+  const ln = lineNormal(T, setup.parting);
   if (setup.pull) (D = unit(setup.pull)), (from = "set");
   else if (ln) (D = snapAxis(ln, 1)), (from = "line");
   else D = guessPull(T, S);
@@ -750,19 +794,35 @@ export function analyse(T: Topo, S: Surface, setup: Setup): Result {
     nx.push(...cur);
     bits = nx;
     const inside = (p: V3) => {
-      const x = dot(p, u), y = dot(p, v);
-      let r = false;
-      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++)
-        if (poly[i][1] > y !== poly[j][1] > y && x < ((poly[j][0] - poly[i][0]) * (y - poly[i][1])) / (poly[j][1] - poly[i][1]) + poly[i][0]) r = !r;
-      return r;
+      return inPoly(poly, dot(p, u), dot(p, v));
     };
     return { inside, poly, u, v };
+  });
+
+  // --- lifter outlines, seen along the pull
+  const feet = setup.lifters.map((l) => {
+    const w = unit(add(l.dir, D, -dot(l.dir, D))), v = cross(D, w);
+    const poly = l.foot.map((p) => [dot(p, w), dot(p, v)] as [number, number]);
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length], n = [a[1] - b[1], b[0] - a[0]], k = Math.hypot(n[0], n[1]) || 1;
+      const lo = [Math.min(a[0], b[0]), Math.min(a[1], b[1])], hi = [Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+      const o: Bit[] = [];
+      for (const t of bits) {
+        const q = t.p.map((p) => [dot(p, w), dot(p, v)]);
+        const off = [0, 1].some((k) => Math.max(...q.map((x) => x[k])) < lo[k] - 1e-6 || Math.min(...q.map((x) => x[k])) > hi[k] + 1e-6);
+        if (off || dot(nrmOf(t), D) > 0.05) o.push(t);
+        else cut(t, q.map((x) => ((x[0] - a[0]) * n[0] + (x[1] - a[1]) * n[1]) / k), o);
+      }
+      bits = o;
+    }
+    return { w, v, poly, inside: (p: V3) => inPoly(poly, dot(p, w), dot(p, v)) };
   });
 
   // --- which piece forms each bit
   const N = bits.length;
   const C = bits.map(cenOf), Nn = bits.map(nrmOf), A = bits.map(areaOf);
   const frees = (i: number, d: V3) => dot(Nn[i], d) >= REL && openTo(T, C[i], Nn[i], d, eps);
+  const pulls = (i: number, d: V3) => ownSide(T, C[i], d) && frees(i, d);
   const sd = new Int8Array(N);
   const grp = new Map<number, number[]>();
   for (let i = 0; i < N; i++) {
@@ -776,6 +836,7 @@ export function analyse(T: Topo, S: Surface, setup: Setup): Result {
     { name: "Cavity", kind: "cavity", dir: D, area: 0 },
     { name: "Core", kind: "core", dir: neg(D), area: 0 },
     ...setup.slides.map((s, i) => ({ name: `Slide ${i + 1} (${dirName(s.dir)})`, kind: "slide" as const, dir: unit(s.dir), area: 0 })),
+    ...feet.map((f, i) => ({ name: `Lifter ${i + 1} (${dirName(f.w)})`, kind: "lifter" as const, dir: f.w, area: 0 })),
   ];
   let piece = new Int16Array(N), under = new Uint8Array(N);
   const freeUp = new Uint8Array(N), freeDn = new Uint8Array(N);
@@ -877,20 +938,66 @@ export function analyse(T: Topo, S: Surface, setup: Setup): Result {
       let best = -1, bs = -Infinity, bw: number[] = [];
       for (const a of autos) {
         const d = pieces[a.k].dir;
-        const ok = u.filter((i) => frees(i, d));
+        const ok = u.filter((i) => pulls(i, d));
         const oa = ok.reduce((s, i) => s + A[i], 0);
         if (oa < 0.3 * ua) continue;
         // equally free both ways (a hole through both walls): the slide on its own side of the part
         const z = u.reduce((s, i) => s + A[i] * (dot(Nn[i], d) + 0.5 * (dot(sub(C[i], cen), d) / T.diag)), 0) / ua;
         const sc = oa / ua + z;
         if (sc > bs) {
-          const whole = ua > 0.5 * ga ? g.filter((i) => frees(i, d)) : [];
+          // a face on the outside that would else be split between the slide and the core is the slide's as a whole
+          const mineToo = ua > 0.5 * ga || (g.some((i) => piece[i] === 1 && !under[i]) && g.reduce((s, i) => s + A[i] * seesOut(C[i], Nn[i]), 0) > 0.35 * ga);
+          const whole = mineToo ? g.filter((i) => pulls(i, d)) : [];
           (bs = sc), (best = a.k), (bw = whole.reduce((s, i) => s + A[i], 0) > 0.9 * ga ? g : ok);
         }
       }
       if (best >= 0) for (const i of bw) (piece[i] = best), (under[i] = frees(i, pieces[best].dir) ? 0 : 1);
     }
   }
+
+  // --- lifters: the undercuts left inside their outline, and the core's surface above them
+  const reach = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => dot([i & 1 ? T.lo[0] : T.hi[0], i & 2 ? T.lo[1] : T.hi[1], i & 4 ? T.lo[2] : T.hi[2]], D));
+  const deepD = Math.max(...reach) - Math.min(...reach);
+  const stroke = setup.stroke && setup.stroke > 0 ? setup.stroke : Math.ceil(deepD + 10);
+  const lifters: LifterInfo[] = setup.lifters.map((l, li) => {
+    const f = feet[li], k = 2 + setup.slides.length + li;
+    const info: LifterInfo = { id: l.id, area: 0, depth: 0, travel: 0, stroke, angle: 0, room: 0, size: [0, 0, 0], low: 0, state: "bad", note: "No undercut inside its outline can slip out this way." };
+    const mine: number[] = [];
+    for (let i = 0; i < N; i++) if (under[i] && dot(Nn[i], f.w) >= REL && f.inside(C[i])) mine.push(i);
+    if (!mine.length) return info;
+    const span = (d: V3) => {
+      let a = Infinity, b = -Infinity;
+      for (const i of mine) for (const p of bits[i].p) (a = Math.min(a, dot(p, d))), (b = Math.max(b, dot(p, d)));
+      return [a, b];
+    };
+    const [w0, w1] = span(f.w), [z0] = span(D);
+    info.depth = w1 - w0;
+    info.travel = info.depth + CLEAR;
+    info.angle = Math.atan(info.travel / stroke) * DEG;
+    info.low = z0;
+    const cast = (i: number) => T.bvh.cast(add(C[i], Nn[i], eps), f.w);
+    const way = mine.map((i) => [cast(i) - (w1 - dot(C[i], f.w)), A[i]] as [number, number]);
+    info.room = Math.min(quantile(way, 0.05), 4 * T.diag);
+    for (const i of mine) (piece[i] = k), (under[i] = cast(i) >= info.travel ? 0 : 1), (info.area += under[i] ? 0 : A[i]);
+    for (let i = 0; i < N; i++)
+      if (piece[i] === 1 && !under[i] && Math.max(dot(bits[i].p[0], D), dot(bits[i].p[1], D), dot(bits[i].p[2], D)) > info.low + 0.01 && dot(Nn[i], D) < 0.02 && dot(Nn[i], f.w) >= REL && f.inside(C[i]) && cast(i) >= info.travel) piece[i] = k;
+    const xs = f.poly.map((p) => p[0]), ys = f.poly.map((p) => p[1]);
+    let top = z0;
+    for (let i = 0; i < N; i++) if (piece[i] === k) top = Math.max(top, dot(C[i], D));
+    info.size = [Math.max(...xs) - w0, Math.max(...ys) - Math.min(...ys), top - info.low];
+    const need = Math.max(...xs) - w1 + info.travel;
+    info.state = "ok";
+    info.note = "";
+    const say = (st: LifterInfo["state"], t: string) => {
+      if (st === "bad" || info.state === "ok") info.state = st;
+      info.note += (info.note ? " " : "") + t;
+    };
+    if (info.angle > 10) say("bad", `Too steep: a longer ejection stroke (${Math.ceil(info.travel / Math.tan(10 / DEG))} mm) or a shallower undercut is needed.`);
+    else if (info.angle > 5) say("check", "Over 5°: more wear, agree it with the toolmaker.");
+    if (info.room < need) say("bad", `Needs ${need.toFixed(0)} mm behind the undercut, there are ${info.room.toFixed(0)}.`);
+    if (info.size[1] > 40) say("check", "Wide for a lifter: an inside slide may be better.");
+    return info;
+  });
 
   // --- numbers per bit
   const pos = new Float32Array(N * 9), nrm = new Float32Array(N * 9), face = new Int32Array(N), draft = new Float32Array(N), wall = new Float32Array(N);
@@ -971,7 +1078,7 @@ export function analyse(T: Topo, S: Surface, setup: Setup): Result {
   const way = new Int8Array(N).fill(-1);
   let open: number[] = [];
   for (let i = 0; i < N; i++) if (under[i]) open.push(i), (totals.undercut += A[i]);
-  const can = ways.map((d) => new Set(open.filter((i) => frees(i, d))));
+  const can = ways.map((d) => new Set(open.filter((i) => pulls(i, d))));
   for (let r = 0; r < 4 && open.length; r++) {
     const ar = can.map((c) => open.reduce((s, i) => s + (c.has(i) ? A[i] : 0), 0));
     const top = Math.max(...ar);
@@ -990,38 +1097,45 @@ export function analyse(T: Topo, S: Surface, setup: Setup): Result {
     let detail: string, slide: V3 | undefined;
     if (w >= 0) (slide = ways[w]), (detail = `A slide moving ${dirName(ways[w])} would free it.`);
     else {
-      const lift = [0.1, 0.2, 0.3].flatMap((t) => ways.map((w) => ({ t, d: unit(add(neg(D), w, t)) }))).find((x) => share(x.d) > 0.9);
-      if (lift) detail = `Inside the part: an angled lifter at about ${Math.round(Math.atan(lift.t) * DEG)}° would free it.`;
-      else {
-        // free only towards the inside: say how much room there is before it meets another wall
-        let room = 0, wi: V3 | null = null;
-        for (const d of ways) {
-          const z = v.map((i) => dot(C[i], d)), deep = z.reduce((a, b) => Math.max(a, b), -Infinity) - z.reduce((a, b) => Math.min(a, b), Infinity);
-          const g = some.filter((i) => dot(Nn[i], d) > -0.0088).map((i) => T.bvh.cast(add(C[i], Nn[i], Math.max(0.01, T.diag * 1e-4)), d, false)).sort((a, b) => a - b);
-          const cut = g.length - Math.ceil(0.9 * some.length); // a tenth may be off: slivers at the rim
-          if (cut >= 0 && g[cut] > deep + 2 && g[cut] > room) (room = g[cut]), (wi = d);
-        }
-        detail = wi ? `Opens to the inside only: a slide inside the core moving ${dirName(wi)} would free it (${Math.round(room)} mm of room).` : "No straight way out: change the shape or the parting line.";
-      }
+      const b = lifterWay(T, D, v.map((i) => ({ p: bits[i].p, c: C[i], n: Nn[i], a: A[i] })));
+      detail = b ? `Inside: a lifter slipping ${dirName(b.w)} would free it (${b.depth.toFixed(1)} mm deep, ${b.room > 200 ? "plenty" : `${Math.round(b.room)} mm`} of room).` : "No straight way out: change the shape or the parting line.";
     }
-    findings.push({ kind: "undercut", title: "Undercut", detail, area, slide, ...s });
+    for (const p of pieces.slice(2, 2 + setup.slides.length)) {
+      // a wall a slide reaches but that tapers the wrong way: turning the taper is cheaper than a tool piece
+      const lean = v.filter((i) => ownSide(T, C[i], p.dir) && dot(Nn[i], p.dir) < REL && dot(Nn[i], p.dir) > -0.21);
+      const q = lean.reduce((s, i) => s + A[i], 0);
+      if (q > 0.6 * area) detail += ` Or taper it the other way: it leans ${(Math.asin(-lean.reduce((s, i) => s + A[i] * dot(Nn[i], p.dir), 0) / q) * DEG).toFixed(0)}° against ${p.name}.`;
+    }
+    findings.push({ kind: "undercut", title: "Undercut", detail, area, slide, ...s, bits: v, piece: piece[v[0]] });
   }
   const lim = setup.limits;
   for (const { v, area } of collect((i) => !under[i] && draft[i] < lim.draft, 2, (i) => piece[i])) {
     totals.draft += area;
     const q = quantile(v.map((i) => [draft[i], A[i]]), 0.1);
     const now = Math.abs(q) < 0.05 ? 0 : q;
-    findings.push({ kind: "draft", title: now <= 0 ? "No draft" : `Draft ${now.toFixed(1)}°`, detail: `${pieces[piece[v[0]]].name} side. Needs ${lim.draft}° towards ${dirName(pieces[piece[v[0]]].dir)}.`, area, ...spot(v, area) });
+    const pd = pieces[piece[v[0]]].dir;
+    let h0 = Infinity, h1 = -Infinity;
+    for (const i of v) for (const p of bits[i].p) (h0 = Math.min(h0, dot(p, pd))), (h1 = Math.max(h1, dot(p, pd)));
+    const move = (h1 - h0) * (Math.tan(lim.draft / DEG) - Math.tan(Math.max(0, now) / DEG));
+    findings.push({
+      kind: "draft",
+      title: now <= 0 ? "No draft" : `Draft ${now.toFixed(1)}°`,
+      detail: `${pieces[piece[v[0]]].name}: open it ${lim.draft}° towards ${dirName(pd)}. Over its ${(h1 - h0).toFixed(1)} mm that moves the far edge ${move.toFixed(2)} mm.`,
+      area,
+      ...spot(v, area),
+      bits: v,
+      piece: piece[v[0]],
+    });
   }
   for (const { v, area } of collect((i) => wall[i] > 0 && wall[i] < lim.wallMin, 2)) {
     totals.thin += area;
-    findings.push({ kind: "thin", title: `Thin wall ${quantile(v.map((i) => [wall[i], A[i]]), 0.1).toFixed(2)} mm`, detail: `Below ${lim.wallMin} mm: may not fill.`, area, ...spot(v, area) });
+    findings.push({ kind: "thin", title: `Thin wall ${quantile(v.map((i) => [wall[i], A[i]]), 0.1).toFixed(2)} mm`, detail: `Below ${lim.wallMin} mm: may not fill.`, area, ...spot(v, area), bits: v, piece: -1 });
   }
   for (const { v, area } of collect((i) => wall[i] > lim.wallMax, 2)) {
     totals.thick += area;
-    findings.push({ kind: "thick", title: `Thick section ${quantile(v.map((i) => [wall[i], A[i]]), 0.9).toFixed(1)} mm`, detail: `Over ${lim.wallMax} mm (typical wall ${S.nominal.toFixed(1)} mm): sink marks and long cooling.`, area, ...spot(v, area) });
+    findings.push({ kind: "thick", title: `Thick section ${quantile(v.map((i) => [wall[i], A[i]]), 0.9).toFixed(1)} mm`, detail: `Over ${lim.wallMax} mm (typical wall ${S.nominal.toFixed(1)} mm): sink marks and long cooling.`, area, ...spot(v, area), bits: v, piece: -1 });
   }
-  return { pull: D, from, pieces, pos, nrm, face, piece, draft, under, wall, nominal: S.nominal, line, slideWalls, sheet, notes, findings, totals };
+  return { pull: D, from, pieces, pos, nrm, face, piece, draft, under, wall, nominal: S.nominal, line, slideWalls, sheet, notes, lifters, findings, totals };
 }
 
 /** how far a point is above the nearest place (seen along d) of a set of lines */
@@ -1036,4 +1150,103 @@ function nearest(loops: V3[][], c: V3, d: V3): number {
       if (r < best) (best = r), (h = dot(w, d) - t * dot(e, d));
     }
   return h;
+}
+
+// ------------------------------------------------------------------ suggestions
+type Spot = { p: V3[]; c: V3; n: V3; a: number };
+/** the sideways way a lifter can slip out of these pieces of surface: enough room behind, the least travel */
+function lifterWay(T: Topo, D: V3, v: Spot[]): { w: V3; depth: number; room: number } | null {
+  const [a, b] = across(D), eps = Math.max(0.01, T.diag * 1e-4);
+  const all = v.reduce((s, x) => s + x.a, 0), st = Math.max(1, Math.floor(v.length / 150));
+  // straight away from the surface when there is room for it; along a wall only when there is not
+  let m: V3 = [0, 0, 0];
+  for (const x of v) m = add(m, x.n, x.a / all);
+  let best: { w: V3; depth: number; room: number } | null = null, top = -Infinity;
+  for (const w of [a, neg(a), b, neg(b)]) {
+    const ok = v.filter((x) => dot(x.n, w) >= REL);
+    if (ok.reduce((s, x) => s + x.a, 0) < 0.85 * all) continue;
+    let lo = Infinity, hi = -Infinity;
+    for (const x of ok) for (const p of x.p) (lo = Math.min(lo, dot(p, w))), (hi = Math.max(hi, dot(p, w)));
+    const depth = hi - lo;
+    const room = Math.min(4 * T.diag, quantile(ok.filter((_, i) => i % st === 0).map((x) => [T.bvh.cast(add(x.c, x.n, eps), w) - (hi - dot(x.c, w)), x.a]), 0.05));
+    if (room < CLEAR + 1) continue;
+    const sc = (room >= depth + CLEAR + LIFTER_THICK ? 10 : 0) + 3 * dot(m, w) - depth / T.diag;
+    if (sc > top) (top = sc), (best = { w, depth, room });
+  }
+  return best;
+}
+const uid = () => Math.random().toString(36).slice(2, 8);
+/** the slides that free the most, largest first; what they leave is for lifters */
+export function suggestSlides(T: Topo, S: Surface, setup: Setup): { slide: Slide; area: number; places: number }[] {
+  const r = analyse(T, S, { ...setup, slides: [], lifters: [] });
+  const by = new Map<string, { slide: Slide; area: number; places: number }>();
+  for (const f of r.findings) {
+    if (!f.slide) continue;
+    const k = dirName(f.slide), o = by.get(k);
+    if (o) (o.area += f.area), o.places++;
+    else by.set(k, { slide: { id: uid(), dir: f.slide, region: { kind: "auto" } }, area: f.area, places: 1 });
+  }
+  return [...by.values()].filter((x) => x.area >= 2).sort((a, b) => b.area - a.area);
+}
+/** a safe outline for a lifter that slips `w`: from the bottom of the undercut to a sound body behind it, with a margin to each side */
+export function footRound(D: V3, w: V3, pts: V3[], thick = LIFTER_THICK, side = 3): V3[] {
+  const v = cross(D, w), W = pts.map((p) => dot(p, w)), V = pts.map((p) => dot(p, v)), z = dot(pts[0], D);
+  const a = Math.min(...W) - 0.05, b = Math.max(...W) + thick, c = Math.min(...V) - side, d = Math.max(...V) + side;
+  const at = (x: number, y: number): V3 => add(add([w[0] * x, w[1] * x, w[2] * x], v, y), D, z);
+  return [at(a, c), at(b, c), at(b, d), at(a, d)];
+}
+/** one lifter per undercut left over; neighbours that slip the same way share one */
+export function suggestLifters(T: Topo, r: Result): { lifters: Lifter[]; left: Finding[] } {
+  const D = r.pull, left: Finding[] = [];
+  const v3 = (a: ArrayLike<number>, i: number): V3 => [a[i], a[i + 1], a[i + 2]];
+  type G = { w: V3; pts: V3[]; w0: number; w1: number; v0: number; v1: number; room: number };
+  let gs: G[] = [];
+  for (const f of r.findings) {
+    if (f.kind !== "undercut" || r.pieces[f.piece].kind === "lifter") continue;
+    const sp: Spot[] = f.bits.map((i) => {
+      const p = [0, 3, 6].map((k) => v3(r.pos, i * 9 + k));
+      return { p, c: [0, 1, 2].map((k) => (p[0][k] + p[1][k] + p[2][k]) / 3) as V3, n: unit(add(add(v3(r.nrm, i * 9), v3(r.nrm, i * 9 + 3)), v3(r.nrm, i * 9 + 6))), a: len(cross(sub(p[1], p[0]), sub(p[2], p[0]))) / 2 };
+    });
+    const b = lifterWay(T, D, sp);
+    if (!b) {
+      left.push(f);
+      continue;
+    }
+    const v = cross(D, b.w), pts = sp.flatMap((x) => x.p);
+    const g: G = { w: b.w, pts, w0: Infinity, w1: -Infinity, v0: Infinity, v1: -Infinity, room: b.room };
+    for (const p of pts) (g.w0 = Math.min(g.w0, dot(p, g.w))), (g.w1 = Math.max(g.w1, dot(p, g.w))), (g.v0 = Math.min(g.v0, dot(p, v))), (g.v1 = Math.max(g.v1, dot(p, v)));
+    gs.push(g);
+  }
+  // sharing a lifter must not make either travel much further than it needs
+  for (let again = true; again; ) {
+    again = false;
+    for (let i = 0; i < gs.length && !again; i++)
+      for (let j = i + 1; j < gs.length && !again; j++) {
+        const a = gs[i], b = gs[j];
+        if (dot(a.w, b.w) < 0.99 || Math.max(a.v0, b.v0) - Math.min(a.v1, b.v1) > 8) continue;
+        const deep = Math.max(a.w1, b.w1) - Math.min(a.w0, b.w0);
+        if (deep > Math.min(a.w1 - a.w0, b.w1 - b.w0) + 3) continue;
+        gs[i] = { w: a.w, pts: a.pts.concat(b.pts), w0: Math.min(a.w0, b.w0), w1: Math.max(a.w1, b.w1), v0: Math.min(a.v0, b.v0), v1: Math.max(a.v1, b.v1), room: Math.min(a.room, b.room) };
+        gs = gs.filter((_, k) => k !== j);
+        again = true;
+      }
+  }
+  const lifters = gs.map((g): Lifter => {
+    const v = cross(D, g.w), z = dot(g.pts[0], D);
+    const at = (x: number, y: number): V3 => add(add([g.w[0] * x, g.w[1] * x, g.w[2] * x], v, y), D, z);
+    const thick = Math.max(4, Math.min(LIFTER_THICK, g.room - (g.w1 - g.w0) - CLEAR - 0.5));
+    return { id: uid(), dir: g.w, by: "auto", foot: footRound(D, g.w, [at(g.w0, g.v0), at(g.w1, g.v1)], thick) };
+  });
+  return { lifters, left };
+}
+/** the way for a lifter whose outline the user drew: the one that frees most of the undercut inside it */
+export function lifterDir(T: Topo, S: Surface, setup: Setup, foot: V3[], D: V3): V3 {
+  const [a, b] = across(D);
+  let best = a, top = -1;
+  for (const w of [a, neg(a), b, neg(b)]) {
+    const r = analyse(T, S, { ...setup, lifters: [...setup.lifters, { id: "try", dir: w, foot, by: "sketch" }] });
+    const l = r.lifters[r.lifters.length - 1], q = l.area - (l.state === "bad" ? 0.5 * l.area : 0) - 0.001 * l.travel;
+    if (q > top) (top = q), (best = w);
+  }
+  return best;
 }

@@ -36,5 +36,6 @@ both = win - Pos(0, 20, 10) * Box(10, 10, 6)                      # and one in t
 boss = win + Pos(15, 0, 9) * Cylinder(5, 18)                      # solid 10 mm boss up to the ceiling
 slot = box - Pos(0, -20, 5) * Box(12, 10, 10)                       # slot in the front wall, open at the bottom
 rod = Rot(0, 90, 0) * Cylinder(10, 50)                            # round bar along X
-fix = {"cap": box, "window": win, "both": both, "boss": boss, "slot": slot, "drafted": cap(2), "rod": rod}
+clip = box + Pos(27, 0, 6) * Box(4, 8, 2)                          # catch on the inside of the +X wall, 3 mm deep, z 5..7
+fix = {"cap": box, "clip": clip,  "window": win, "both": both, "boss": boss, "slot": slot, "drafted": cap(2), "rod": rod}
 json.dump({k: mesh(v) for k, v in fix.items()}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mold_fixtures.json"), "w"), separators=(",", ":"))

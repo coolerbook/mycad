@@ -1,5 +1,6 @@
 // Molding check of one part, in a tab beside the Model tab: the user gives the parting line and the side slides,
-// the part is coloured by tool piece, undercuts, draft or wall thickness. The calculation (mold.ts) runs here in the browser
+// the part is coloured by tool piece, undercuts, draft or wall thickness. It is led step by step: resin and shrinkage, parting line,
+// slides, lifters, then the mold as solid blocks that open (toolsteel.ts, in a worker). The calculation (mold.ts) runs here in the browser
 // on the mesh already loaded, so every change shows at once. The setup is kept in this browser, never in the design file.
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
@@ -8,8 +9,9 @@ import { getScene } from "./App";
 import { groups, hex, useToolTabs, type ToolTab } from "./tooling";
 import {
   across, add, analyse, AXES, buildTopo, chainMid, chainsAt, closeLine, cross, dirName, dot, len, loopInfo, loopsThrough, meeting, nearestChain, prepare,
-  snapAxis, sub, unit, type Finding, type Limits, type Result, type Setup, type Slide, type Surface, type Topo, type V3,
+  footRound, lifterDir, snapAxis, sub, suggestLifters, suggestSlides, unit, type Finding, type Lifter, type Limits, type Resin, type Result, type Setup, type Slide, type Surface, type Topo, type V3,
 } from "./mold";
+import { steelInput, type Steel } from "./toolsteel";
 
 // draft, thinnest and thickest wall: usual guide values, to be set per project in the panel
 const MATERIALS: { id: string; lim: Limits }[] = [
@@ -23,23 +25,34 @@ const COL = { cavity: 0x38bdf8, core: 0xf97316, bad: 0xdc2626, warn: 0xf59e0b, o
 const SLIDE_COL = [0x8b5cf6, 0xec4899, 0x14b8a6, 0xeab308, 0x6366f1, 0x84cc16];
 const slideCol = (i: number) => SLIDE_COL[i % SLIDE_COL.length];
 
+const LIFTER_COL = [0x10b981, 0x22c55e, 0x059669, 0x4ade80, 0x0d9488, 0x65a30d];
+const colOf = (p: Result["pieces"], i: number) => {
+  if (i < 2) return i ? COL.core : COL.cavity;
+  const first = p.findIndex((x) => x.kind === "lifter");
+  return p[i].kind === "lifter" ? LIFTER_COL[(i - first) % LIFTER_COL.length] : slideCol(i - 2);
+};
+
 type Show = "pieces" | "under" | "draft" | "wall";
-const SHOW: { id: Show; label: string }[] = [
-  { id: "pieces", label: "Tool side" },
-  { id: "under", label: "Undercuts" },
-  { id: "draft", label: "Draft" },
-  { id: "wall", label: "Walls" },
+type Step = "resin" | "parting" | "slides" | "lifters" | "mold" | "draft" | "walls";
+const STEPS: { id: Step; label: string }[] = [
+  { id: "resin", label: "Resin" },
+  { id: "parting", label: "Parting" },
+  { id: "slides", label: "Slides" },
+  { id: "lifters", label: "Lifters" },
+  { id: "mold", label: "Mold" },
 ];
-/** what the next click in the view does; target "" = the parting line, else a slide's id */
+const SHOWS: Record<Step, Show> = { resin: "pieces", parting: "pieces", slides: "pieces", lifters: "pieces", mold: "pieces", draft: "draft", walls: "wall" };
+const steelCache = new Map<string, { k: string; steel: Steel }>();
+/** what the next click in the view does; target "" = the parting line, "plane" = a flat parting surface, else a slide's or lifter's id */
 type Tool = { k: "edges" | "sketch" | "face"; target: string } | null;
 
-const empty = (): Setup => ({ pull: null, flip: false, parting: { kind: "none" }, slides: [], limits: { ...MATERIALS[0].lim } });
+const empty = (): Setup => ({ pull: null, flip: false, parting: { kind: "none" }, slides: [], lifters: [], stroke: null, resin: { name: "", supplier: "", shrink: null }, limits: { ...MATERIALS[0].lim } });
 const geoCache = new Map<string, { T: Topo; S: Surface }>();
 const keyOf = (tab: ToolTab) => `mycad.mold.${useStore.getState().session?.path || ""}|${tab.tool}|${tab.inst}`;
 function loadSetup(key: string): Setup {
   try {
     const d = JSON.parse(localStorage.getItem(key) || "null");
-    if (d?.parting && Array.isArray(d.slides) && d.limits) return { ...empty(), ...d };
+    if (d?.parting && Array.isArray(d.slides) && d.limits) return { ...empty(), ...d, lifters: (d.lifters ?? []).filter((l: Lifter) => l.foot?.length) };
   } catch {
     /* start fresh */
   }
@@ -61,7 +74,24 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
   const [res, setRes] = useState<Result | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(true);
-  const [show, setShow] = useState<Show>("pieces");
+  const [step, setStepRaw] = useState<Step>(() => (localStorage.getItem(store + "|step") as Step) || "resin");
+  const setStep = (x: Step) => {
+    setStepRaw(x);
+    setPin(null);
+    try {
+      localStorage.setItem(store + "|step", x);
+    } catch {
+      /* private window */
+    }
+  };
+  const [only, setOnly] = useState(false); // undercuts alone, the rest grey
+  const show: Show = SHOWS[step] === "pieces" && only ? "under" : SHOWS[step];
+  const [steel, setSteel] = useState<Steel | null>(null);
+  const [cutting, setCutting] = useState(false);
+  const [open, setOpen] = useState(0);
+  const [play, setPlay] = useState(false);
+  const [glass, setGlass] = useState(true);
+  const [off, setOff] = useState<Set<number>>(new Set()); // blocks not shown
   const [tool, setTool] = useState<Tool>(null);
   const [folded, setFolded] = useState(false);
   const [whole, setWhole] = useState(true);
@@ -82,6 +112,7 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
       }
       return n;
     });
+  const setLifter = (id: string, u: Partial<Lifter>) => change((s) => ({ lifters: s.lifters.map((x) => (x.id === id ? { ...x, ...u } : x)) }));
   const setSlide = (id: string, u: Partial<Slide>) => change((s) => ({ slides: s.slides.map((x) => (x.id === id ? { ...x, ...u } : x)) }));
 
   // --- the part's mesh, once
@@ -98,6 +129,8 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
         if (geoCache.size > 4) geoCache.delete(geoCache.keys().next().value!);
         geoCache.set(k, g);
         setGeo(g);
+        const box = getScene()?.instanceBox(tab.inst);
+        if (box && step !== "mold") fitFree(box.expandByScalar(box.getSize(new THREE.Vector3()).length() * 0.2));
       } catch (e: any) {
         setErr(e.message || String(e));
         setBusy(false);
@@ -146,21 +179,97 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
     if (!g || !sc || !geo) return;
     clear(g);
     g.position.set(...shift());
-    if (res) draw(g, geo.T, res, setup, show, section ? sc.clipPlanes() : []);
+    if (step === "mold") {
+      if (steel && res) drawSteel(g, steel, res, setup, section ? sc.clipPlanes() : []);
+      place(g, steel, open, glass, off);
+    } else if (res) draw(g, geo.T, res, setup, show, section ? sc.clipPlanes() : [], step === "lifters" || step === "slides");
     if (pin) g.add(dots([pin.at], 0xffffff, 16), dots([pin.at], COL.bad, 10));
     sc.invalidate();
-  }, [res, show, section, pin, explode, geo]);
+  }, [res, show, section, pin, explode, geo, step, steel]);
+  useEffect(() => {
+    if (step !== "mold" || !G.current) return;
+    place(G.current, steel, open, glass, off);
+    getScene()?.invalidate();
+  }, [open, glass, off]);
+  // --- the blocks: cut again whenever something they depend on changed
+  useEffect(() => {
+    if (step !== "mold" || !geo || !res || setup.resin.shrink === null) return;
+    const k = JSON.stringify([revision, setup.pull, setup.flip, setup.parting, setup.slides, setup.lifters, setup.stroke, setup.resin.shrink]);
+    const hit = steelCache.get(store);
+    if (hit?.k === k) return setSteel(hit.steel);
+    setSteel(null);
+    if (busy) return;
+    setCutting(true);
+    const w = new Worker(new URL("./steel.worker.ts", import.meta.url), { type: "module" });
+    w.onmessage = (e) => {
+      setCutting(false);
+      if (e.data.ok) {
+        if (steelCache.size > 3) steelCache.delete(steelCache.keys().next().value!);
+        steelCache.set(store, { k, steel: e.data.ok });
+        setSteel(e.data.ok);
+        setErr("");
+      } else setErr(e.data.err);
+      w.terminate();
+    };
+    w.onerror = () => (setCutting(false), setErr("The mold blocks could not be cut."), w.terminate());
+    w.postMessage(steelInput(geo.T, res, setup));
+    return () => (w.terminate(), setCutting(false));
+  }, [step, geo, res, busy]);
+  // the blocks bring their own copy of the part, which rises with the lifters
+  useEffect(() => {
+    if (step !== "mold" || !steel) return;
+    useStore.setState((s) => ({ hidden: new Set([...s.hidden, tab.inst]) }));
+    const sc = getScene(), b = new THREE.Box3();
+    for (let i = 0; i < steel.blocks.length; i++) for (const t of [0, 1]) b.union(new THREE.Box3().setFromArray(steel.blocks[i].pos).translate(new THREE.Vector3(...way(steel, i, t))));
+    b.translate(new THREE.Vector3(...shift()));
+    fitFree(b, D);
+    return () => {
+      if (useToolTabs.getState().active !== tab.id) return; // the Model tab puts its own back
+      useStore.setState((s) => ({ hidden: new Set([...s.hidden].filter((k) => k !== tab.inst)) }));
+      const box = getScene()?.instanceBox(tab.inst);
+      if (box) fitFree(box.clone().expandByScalar(box.getSize(new THREE.Vector3()).length() * 0.2));
+    };
+  }, [step, steel]);
+  useEffect(() => {
+    if (!play) return;
+    let t = open >= 1 ? 0 : open, last = performance.now(), h = 0;
+    const tick = (n: number) => {
+      t = Math.min(1, t + (n - last) / 7000);
+      last = n;
+      setOpen(t);
+      if (t < 1) h = requestAnimationFrame(tick);
+      else setPlay(false);
+    };
+    h = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(h);
+  }, [play]);
+  // --- suggestions, once by themselves when a step is first opened, later on request
+  const askSlides = () => geo && change((s) => ({ slides: suggestSlides(geo.T, geo.S, s).map((x) => x.slide), lifters: [], asked: { slides: true } }));
+  const askLifters = () =>
+    geo &&
+    change((s) => {
+      const r = analyse(geo.T, geo.S, { ...s, lifters: [] });
+      return { lifters: suggestLifters(geo.T, r).lifters, asked: { ...s.asked, lifters: true } };
+    });
+  useEffect(() => {
+    if (!geo) return;
+    const late = step === "lifters" || step === "mold" || step === "draft";
+    if ((step === "slides" || late) && !setup.asked?.slides && !setup.slides.length) askSlides();
+    else if (late && !setup.asked?.lifters && !setup.lifters.length) askLifters();
+  }, [step, geo, setup.asked?.slides, setup.asked?.lifters]);
 
   // --- what a click does
   // edges where cavity and core would meet by the shape alone: a click there takes that whole line first
   const natural = useRef<{ k: string; set: Set<number> } | null>(null);
   const naturalLine = () => {
     const k = JSON.stringify(D);
-    if (natural.current?.k !== k) natural.current = { k, set: meeting(geo!.T, analyse(geo!.T, geo!.S, { ...setup, pull: D, flip: false, parting: { kind: "none" }, slides: [] })) };
+    if (natural.current?.k !== k) natural.current = { k, set: meeting(geo!.T, analyse(geo!.T, geo!.S, { ...setup, pull: D, flip: false, parting: { kind: "none" }, slides: [], lifters: [] })) };
     return natural.current.set;
   };
   const D: V3 = res?.pull ?? [0, 0, 1];
   const pickedOf = (target: string): V3[] => {
+    const l = setup.lifters.find((x) => x.id === target);
+    if (l) return l.edges ?? [];
     const r = target ? setup.slides.find((s) => s.id === target)?.region : setup.parting;
     return r?.kind === "edges" ? r.edges : [];
   };
@@ -168,6 +277,14 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
     const T = geo!.T;
     const edges = ids.map((i) => chainMid(T.chains[i]));
     if (!target) return change({ parting: edges.length ? { kind: "edges", edges } : { kind: "none" }, pull: null, flip: false });
+    const lifter = setup.lifters.find((x) => x.id === target);
+    if (lifter) {
+      const pts = ids.flatMap((i) => T.chains[i].pts);
+      if (!pts.length) return setLifter(target, { edges: [], foot: [] });
+      const [a] = across(D), rough = footRound(D, a, pts, 3); // the way out is found from what lies inside the edges
+      const dir = lifterDir(T, geo!.S, { ...setup, lifters: setup.lifters.filter((x) => x.id !== target) }, rough, D);
+      return setLifter(target, { edges, dir, foot: footRound(D, dir, pts), by: "edges" });
+    }
     const l = loopInfo(T, ids);
     const u: Partial<Slide> = { region: edges.length ? { kind: "edges", edges } : { kind: "auto" } };
     if (l.closed && l.normal) {
@@ -198,7 +315,10 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
       if (tool.k === "face") {
         const n = sc.facePlane(p)?.normal;
         if (!n) return useStore.getState().say("Pick a flat face", true);
-        if (tool.target) setSlide(tool.target, { dir: snapAxis(n as V3, 0.5) });
+        if (tool.target === "plane") {
+          const d = snapAxis(n as V3, 0.5);
+          change({ parting: { kind: "plane", at: sub(p.point as V3, shift()), n: d }, pull: null, flip: false });
+        } else if (tool.target) setSlide(tool.target, { dir: snapAxis(n as V3, 0.5) });
         else change({ pull: snapAxis(n as V3, 0.5), flip: false });
         return setTool(null);
       }
@@ -235,7 +355,8 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
     const T = geo.T;
     const slide = setup.slides.find((s) => s.id === target);
     let w: V3;
-    if (slide) w = unit(slide.dir);
+    if (target && !slide) w = [-D[0], -D[1], -D[2]]; // into the part from the core side
+    else if (slide) w = unit(slide.dir);
     else {
       // look square at the part from the side nearest to the present view
       const e = sc.eyeDir() as V3;
@@ -285,8 +406,16 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
   const finish = (pts: V3[]) => {
     const f = frame.current!;
     if (tool?.target) {
-      if (pts.length > 2) setSlide(tool.target, { region: { kind: "outline", pts }, dir: f.w });
+      if (pts.length > 2 && setup.lifters.some((l) => l.id === tool.target)) {
+        const dir = lifterDir(geo!.T, geo!.S, { ...setup, lifters: setup.lifters.filter((x) => x.id !== tool.target) }, pts, D);
+        setLifter(tool.target, { foot: pts, dir, by: "sketch", edges: undefined });
+      } else if (pts.length > 2) setSlide(tool.target, { region: { kind: "outline", pts }, dir: f.w });
     } else if (pts.length) change({ parting: { kind: "sketch", view: f.w, pts }, pull: null, flip: false });
+    endTool();
+  };
+  /** leaves a drawing or picking tool; a lifter that got no outline goes again */
+  const endTool = () => {
+    if (tool?.target) change((s) => (s.lifters.some((l) => !l.foot.length) ? { lifters: s.lifters.filter((l) => l.foot.length) } : {}));
     setTool(null);
     setDraft([]);
   };
@@ -294,7 +423,7 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
   // --- the panel
   const ids = geo ? chainsAt(geo.T, pickedOf("")) : [];
   const info = geo && setup.parting.kind === "edges" ? loopInfo(geo.T, ids) : null;
-  const level = setup.parting.kind === "sketch" && setup.parting.pts.every((p) => Math.abs(dot(sub(p, (setup.parting as any).pts[0]), D)) < 1e-3) ? dot(setup.parting.pts[0], D) : null;
+  const level = setup.parting.kind === "plane" ? dot(setup.parting.at, D) : setup.parting.kind === "sketch" && setup.parting.pts.every((p) => Math.abs(dot(sub(p, (setup.parting as any).pts[0]), D)) < 1e-3) ? dot(setup.parting.pts[0], D) : null;
   const mat = MATERIALS.find((m) => JSON.stringify(m.lim) === JSON.stringify(setup.limits))?.id ?? "";
   const newSlide = (dir: V3) => {
     const s: Slide = { id: Math.random().toString(36).slice(2, 8), dir, region: { kind: "auto" } };
@@ -319,7 +448,8 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
     const r = Math.max(geo.T.diag * 0.3, 1.5 * Math.sqrt(f.area));
     sc.lookFrom(from, new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(...add(f.at, shift())), new THREE.Vector3(r, r, r)));
   };
-  const list = (res?.findings ?? []).filter((f) => show === "pieces" || (show === "under" ? f.kind === "undercut" : show === "draft" ? f.kind === "draft" : f.kind === "thin" || f.kind === "thick"));
+  const kinds: Finding["kind"][] = step === "draft" ? ["draft"] : step === "walls" ? ["thin", "thick"] : step === "mold" ? [] : ["undercut"];
+  const list = (res?.findings ?? []).filter((f) => kinds.includes(f.kind));
   // the same finding many times over (a grille, a row of ribs) is one row; a click steps through its places
   const rows: Finding[][] = [];
   const byText = new Map<string, Finding[][]>();
@@ -350,14 +480,14 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
   );
 
   if (tool) {
-    const slideNo = setup.slides.findIndex((s) => s.id === tool.target) + 1;
-    const what = slideNo ? `slide ${slideNo}` : "parting line";
+    const slideNo = setup.slides.findIndex((s) => s.id === tool.target) + 1, liftNo = setup.lifters.findIndex((s) => s.id === tool.target) + 1;
+    const what = slideNo ? `slide ${slideNo}` : liftNo ? `lifter ${liftNo}` : "parting line";
     return (
       <div className="mk-hint mold-hint" style={{ borderLeftColor: hex(COL.line) }}>
         {tool.k === "edges" && (
           <>
             <span>
-              {phone ? "Tap" : "Click"} edges for the {what}
+              {phone ? "Tap" : "Click"} edges for {what === "parting line" ? "the parting line" : what}
               {whole ? `. Same edge again: another line` : ""}
             </span>
             <label className="mk-check">
@@ -370,114 +500,37 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
               }}>Close it</button>
             )}
             <button onClick={() => setEdges(tool.target, [])}>Clear</button>
-            <button className="primary" onClick={() => setTool(null)}>Done</button>
+            <button className="primary" onClick={endTool}>Done</button>
           </>
         )}
         {tool.k === "sketch" && (
           <>
             <span>{tool.target ? `Outline of ${what}: click its corners` : "Parting line: one point for a level line, more for steps"}</span>
             <button disabled={!draft.length} onClick={() => setDraft(draft.slice(0, -1))}>Undo</button>
-            <button onClick={() => (setTool(null), setDraft([]))}>Cancel</button>
+            <button onClick={endTool}>Cancel</button>
             <button className="primary" disabled={draft.length < (tool.target ? 3 : 1)} onClick={() => finish(draft)}>Done</button>
           </>
         )}
         {tool.k === "face" && (
           <>
-            <span>Pick a flat face: its normal becomes the direction</span>
+            <span>{tool.target === "plane" ? "Pick a flat face: the mold parts in its plane" : "Pick a flat face: its normal becomes the direction"}</span>
             <button onClick={() => setTool(null)}>Cancel</button>
           </>
         )}
       </div>
     );
   }
-  return (
-    <div className={"tool-legend tool-view mold-view" + (folded ? " folded" : "")}>
-      <button className="mold-fold" onClick={() => setFolded(!folded)}>{folded ? "Show" : "Hide"}</button>
-      <b>Molding: {tab.tool}</b> {busy && <span className="tool-sub">calculating…</span>}
-      {err && <div className="tool-err">{err}</div>}
-      <div className="seg wide">
-        {SHOW.map((x) => (
-          <button key={x.id} className={show === x.id ? "on" : ""} onClick={() => setShow(x.id)}>
-            {x.label}
-          </button>
-        ))}
-      </div>
-      {res && <Legend show={show} res={res} setup={setup} />}
-
-      <h4>Parting line</h4>
-      <div className="tool-sub">
-        {setup.parting.kind === "none" && "Suggested from the shape. Give your own:"}
-        {setup.parting.kind === "edges" && info && (info.closed ? `${ids.length} edges, closed` : `${ids.length} edges, open${info.gap ? `, gap ${info.gap.toFixed(1)} mm` : ""}`)}
-        {setup.parting.kind === "sketch" && (level !== null ? "Level line" : `Sketched, ${setup.parting.pts.length} points`)}
-      </div>
-      <div className="mold-btns">
-        <button disabled={!geo} onClick={() => setTool({ k: "edges", target: "" })}>Pick edges</button>
-        <button disabled={!geo} onClick={() => startSketch("")}>Sketch</button>
-        {setup.parting.kind !== "none" && <button onClick={() => change({ parting: { kind: "none" }, pull: null, flip: false })}>Clear</button>}
-      </div>
-      {level !== null && (
-        <label className="tool-row">
-          <span className="grow">Height along {dirName(D)}</span>
-          <input
-            type="number"
-            step={0.5}
-            value={+level.toFixed(3)}
-            onChange={(e) => {
-              const by = +e.target.value - level;
-              if (isFinite(by)) change((s) => (s.parting.kind === "sketch" ? { parting: { ...s.parting, pts: s.parting.pts.map((p) => add(p, D, by)) } } : {}));
-            }}
-          />
-          mm
-        </label>
-      )}
-      {res && (
-        <label className="tool-row" title="The way the cavity half opens">
-          <span className="grow">
-            Pull <span className="tool-sub">{res.from === "line" ? "from the line" : res.from === "set" ? "set by you" : "suggested"}</span>
-          </span>
-          <select
-            value={AXES.find((a) => dot(a.dir, res.pull) > 0.99999)?.id ?? ""}
-            onChange={(e) => {
-              const a = AXES.find((x) => x.id === e.target.value);
-              if (a) change({ pull: a.dir, flip: false });
-            }}
-          >
-            {dirOptions(res.pull)}
-          </select>
-          <button title="Swap cavity and core" onClick={() => change({ flip: !setup.flip })}>Flip</button>
-          <button title="Square to a flat face" onClick={() => setTool({ k: "face", target: "" })}>Face</button>
-        </label>
-      )}
-
-      <h4>Slides</h4>
-      {setup.slides.map((s, i) => (
-        <div key={s.id} className="mold-slide">
-          <div className="tool-row">
-            <span className="tool-sw" style={{ background: hex(slideCol(i)) }} />
-            <span className="grow">Slide {i + 1}</span>
-            <select value={AXES.find((a) => dot(a.dir, s.dir) > 0.99999)?.id ?? ""} onChange={(e) => {
-              const a = AXES.find((x) => x.id === e.target.value);
-              if (a) setSlide(s.id, { dir: a.dir });
-            }}>
-              {dirOptions(s.dir)}
-            </select>
-            <button title="Square to a flat face" onClick={() => setTool({ k: "face", target: s.id })}>Face</button>
-            <button title="Remove this slide" onClick={() => change((x) => ({ slides: x.slides.filter((y) => y.id !== s.id) }))}>×</button>
-          </div>
-          <div className="mold-btns">
-            <button className={s.region.kind === "auto" ? "on" : ""} onClick={() => setSlide(s.id, { region: { kind: "auto" } })} title="Takes every undercut it can free">Auto</button>
-            <button className={s.region.kind === "edges" ? "on" : ""} onClick={() => setTool({ k: "edges", target: s.id })}>Edges</button>
-            <button className={s.region.kind === "outline" ? "on" : ""} onClick={() => startSketch(s.id)}>Sketch outline</button>
-          </div>
-        </div>
-      ))}
-      <div className="mold-btns">
-        <button disabled={!res} onClick={() => newSlide(freeDir())}>Add slide</button>
-      </div>
-
-      {res && res.notes.map((n) => <div key={n} className="mold-note">{n}</div>)}
-
-      <h4>Findings {res && <span className="tool-sub">{list.length || "none"}</span>}</h4>
+  const resin = (u: Partial<Resin>) => change((s) => ({ resin: { ...s.resin, ...u } }));
+  const at = STEPS.findIndex((x) => x.id === step);
+  const noShrink = setup.resin.shrink === null;
+  const look = (p: V3, d: V3, r: number) => getScene()?.lookFrom(d, new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(...add(p, shift())), new THREE.Vector3(r, r, r)));
+  const newLifter = (): string => {
+    const l: Lifter = { id: Math.random().toString(36).slice(2, 8), dir: across(D)[0], foot: [], by: "sketch" };
+    change((s) => ({ lifters: [...s.lifters, l], asked: { ...s.asked, lifters: true } }));
+    return l.id;
+  };
+  const findings = (
+    <>
       {rows.slice(0, 40).map(([f, ...more], i) => (
         <div key={i} className={"mold-find" + (pin && (pin === f || more.includes(pin)) ? " on" : "")} onClick={() => {
           const r = [f, ...more];
@@ -488,33 +541,315 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
             {f.title}{more.length > 0 && <b> ×{more.length + 1}</b>} <span className="tool-sub">{f.area < 10 ? f.area.toFixed(1) : Math.round(f.area)} mm²{more.length > 0 ? " each" : ""}</span>
             <div className="tool-sub">{f.detail}</div>
           </div>
-          {f.slide && !setup.slides.some((s) => dot(s.dir, f.slide!) > 0.99) && (
+          {step === "slides" && f.slide && !setup.slides.some((s) => dot(s.dir, f.slide!) > 0.99) && (
             <button onClick={(e) => (e.stopPropagation(), newSlide(f.slide!))}>Add slide</button>
           )}
         </div>
       ))}
       {rows.length > 40 && <div className="tool-sub">and {rows.slice(40).reduce((n, r) => n + r.length, 0)} smaller ones, coloured on the part</div>}
+    </>
+  );
+  const steep = (res?.lifters ?? []).flatMap((l, i) => (l.state === "bad" ? [i + 1] : []));
+  const stage = steel ? [...steel.stages].reverse().find((x) => open >= x.t - 1e-6) : null;
+  return (
+    <div className={"tool-legend tool-view mold-view" + (folded ? " folded" : "")}>
+      <button className="mold-fold" onClick={() => setFolded(!folded)}>{folded ? "Show" : "Hide"}</button>
+      <b>Molding: {tab.tool}</b> {(busy || cutting) && <span className="tool-sub">{cutting ? "cutting the blocks…" : "calculating…"}</span>}
+      {err && <div className="tool-err">{err}</div>}
+      <div className="mold-steps" role="tablist">
+        {STEPS.map((x, i) => (
+          <button key={x.id} role="tab" aria-selected={step === x.id} className={step === x.id ? "on" : i < at ? "done" : ""} onClick={() => setStep(x.id)}>
+            <i>{i + 1}</i>
+            {x.label}
+          </button>
+        ))}
+      </div>
+      <div className="seg wide">
+        <button className={at >= 0 ? "on" : ""} onClick={() => at < 0 && setStep("mold")}>Tooling steps</button>
+        <button className={step === "draft" ? "on" : ""} onClick={() => setStep("draft")}>Draft</button>
+        <button className={step === "walls" ? "on" : ""} onClick={() => setStep("walls")}>Wall thickness</button>
+      </div>
 
-      <details>
-        <summary>Limits</summary>
+      {step === "resin" && (
+        <>
+          <h4>Molding resin</h4>
+          <label className="tool-row">
+            <span className="grow">Resin and grade</span>
+            <input type="text" value={setup.resin.name} placeholder="PC/ABS" onChange={(e) => resin({ name: e.target.value })} />
+          </label>
+          <label className="tool-row">
+            <span className="grow">Supplier</span>
+            <input type="text" value={setup.resin.supplier} onChange={(e) => resin({ supplier: e.target.value })} />
+          </label>
+          <label className="tool-row">
+            <span className="grow">Shrinkage</span>
+            <input type="number" min={0} max={10} step={0.05} value={setup.resin.shrink ?? ""} onChange={(e) => {
+              const v = parseFloat(e.target.value);
+              resin({ shrink: v >= 0 && v < 10 ? v : null });
+            }} />
+            %
+          </label>
+          <div className="tool-sub">
+            {noShrink ? "Take it from the supplier's data sheet. The mold is cut larger by it." : `The mold is cut ${(1 / (1 - setup.resin.shrink! / 100)).toFixed(5)} times the part's size.`}
+          </div>
+          <h4>Limits for draft and walls</h4>
+          <label className="tool-row">
+            <span className="grow">Usual values for</span>
+            <select value={mat} onChange={(e) => {
+              const m = MATERIALS.find((x) => x.id === e.target.value);
+              if (m) change({ limits: { ...m.lim } });
+            }}>
+              {!mat && <option value="">Own values</option>}
+              {MATERIALS.map((m) => (
+                <option key={m.id}>{m.id}</option>
+              ))}
+            </select>
+          </label>
+          {num("Least draft", "draft", "°")}
+          {num("Thinnest wall", "wallMin", "mm")}
+          {num("Thickest wall", "wallMax", "mm")}
+          <div className="tool-sub">Guide values: check them with your molder.</div>
+        </>
+      )}
+
+      {step === "parting" && (
+        <>
+          <h4>Main parting line</h4>
+          <div className="tool-sub">
+            {setup.parting.kind === "none" && "Recommended from the shape (teal line). Keep it, or give your own:"}
+            {setup.parting.kind === "edges" && info && (info.closed ? `${ids.length} edges, closed` : `${ids.length} edges, open${info.gap ? `, gap ${info.gap.toFixed(1)} mm` : ""}`)}
+            {setup.parting.kind === "plane" && "Flat, in the plane you gave"}
+            {setup.parting.kind === "sketch" && (level !== null ? "Level line" : `Sketched, ${setup.parting.pts.length} points`)}
+          </div>
+          <div className="mold-btns">
+            <button disabled={!geo} className={setup.parting.kind === "none" ? "on" : ""} onClick={() => change({ parting: { kind: "none" }, pull: null, flip: false })}>Recommended</button>
+            <button disabled={!geo} className={setup.parting.kind === "edges" ? "on" : ""} onClick={() => setTool({ k: "edges", target: "" })}>Edges</button>
+            <button disabled={!geo} className={setup.parting.kind === "plane" ? "on" : ""} onClick={() => setTool({ k: "face", target: "plane" })}>Face</button>
+            <button disabled={!geo} title="A flat parting surface across the pull, at a height you set" onClick={() => {
+              const c = geo!.T, mid: V3 = [(c.lo[0] + c.hi[0]) / 2, (c.lo[1] + c.hi[1]) / 2, (c.lo[2] + c.hi[2]) / 2];
+              change({ parting: { kind: "plane", at: mid, n: D }, pull: null, flip: false });
+            }}>Plane</button>
+            <button disabled={!geo} className={setup.parting.kind === "sketch" ? "on" : ""} onClick={() => startSketch("")}>Sketch</button>
+          </div>
+          {level !== null && (
+            <label className="tool-row">
+              <span className="grow">Height along {dirName(D)}</span>
+              <input
+                type="number"
+                step={0.5}
+                value={+level.toFixed(3)}
+                onChange={(e) => {
+                  const by = +e.target.value - level;
+                  if (isFinite(by))
+                    change((s) =>
+                      s.parting.kind === "sketch" ? { parting: { ...s.parting, pts: s.parting.pts.map((p) => add(p, D, by)) } } : s.parting.kind === "plane" ? { parting: { ...s.parting, at: add(s.parting.at, D, by) } } : {},
+                    );
+                }}
+              />
+              mm
+            </label>
+          )}
+          {res && (
+            <label className="tool-row" title="The way the cavity half opens">
+              <span className="grow">
+                Pull <span className="tool-sub">{res.from === "line" ? "from the line" : res.from === "set" ? "set by you" : "recommended"}</span>
+              </span>
+              <select
+                value={AXES.find((a) => dot(a.dir, res.pull) > 0.99999)?.id ?? ""}
+                onChange={(e) => {
+                  const a = AXES.find((x) => x.id === e.target.value);
+                  if (a) change({ pull: a.dir, flip: false });
+                }}
+              >
+                {dirOptions(res.pull)}
+              </select>
+              <button title="Swap cavity and core" onClick={() => change({ flip: !setup.flip })}>Flip</button>
+              <button title="Square to a flat face" onClick={() => setTool({ k: "face", target: "" })}>Face</button>
+            </label>
+          )}
+        </>
+      )}
+
+      {step === "slides" && (
+        <>
+          <h4>Slides <span className="tool-sub">for undercuts seen from outside</span></h4>
+          {setup.slides.map((s, i) => (
+            <div key={s.id} className="mold-slide">
+              <div className="tool-row">
+                <span className="tool-sw" style={{ background: hex(slideCol(i)) }} />
+                <span className="grow">Slide {i + 1}</span>
+                <select value={AXES.find((a) => dot(a.dir, s.dir) > 0.99999)?.id ?? ""} onChange={(e) => {
+                  const a = AXES.find((x) => x.id === e.target.value);
+                  if (a) setSlide(s.id, { dir: a.dir });
+                }}>
+                  {dirOptions(s.dir)}
+                </select>
+                <button title="Square to a flat face" onClick={() => setTool({ k: "face", target: s.id })}>Face</button>
+                <button title="Remove this slide" onClick={() => change((x) => ({ slides: x.slides.filter((y) => y.id !== s.id), asked: { ...x.asked, slides: true } }))}>×</button>
+              </div>
+              <div className="mold-btns">
+                <button className={s.region.kind === "auto" ? "on" : ""} onClick={() => setSlide(s.id, { region: { kind: "auto" } })} title="Takes every undercut it can free">Auto</button>
+                <button className={s.region.kind === "edges" ? "on" : ""} onClick={() => setTool({ k: "edges", target: s.id })}>Edges</button>
+                <button className={s.region.kind === "outline" ? "on" : ""} onClick={() => startSketch(s.id)}>Sketch outline</button>
+              </div>
+            </div>
+          ))}
+          {!setup.slides.length && res && <div className="tool-sub">None needed, or none added yet.</div>}
+          <div className="mold-btns">
+            <button disabled={!res} onClick={() => newSlide(freeDir())}>Add slide</button>
+            <button disabled={!geo} title="Starts over with the suggested slides" onClick={askSlides}>Suggest again</button>
+          </div>
+        </>
+      )}
+
+      {step === "lifters" && (
+        <>
+          <h4>Lifters <span className="tool-sub">for undercuts left inside</span></h4>
+          {res && res.lifters.length === setup.lifters.length && setup.lifters.map((l, i) => {
+            const f = res.lifters[i], k = res.pieces.findIndex((p) => p.kind === "lifter") + i;
+            return (
+              <div key={l.id} className="mold-slide">
+                <div className="tool-row">
+                  <span className="tool-sw" style={{ background: hex(colOf(res.pieces, k)) }} />
+                  <span className="grow mold-go" title="Show it" onClick={() => l.foot.length && look(add(l.foot.reduce((a, p) => add(a, p, 1 / l.foot.length), [0, 0, 0] as V3), D, f.low + f.size[2] / 3 - dot(l.foot[0], D)), add(l.dir, D, -0.9), geo!.T.diag * 0.35)}>
+                    Lifter {i + 1} <b className={"mold-" + f.state}>{f.state === "ok" ? "fits" : f.state === "check" ? "check" : "does not fit"}</b>
+                  </span>
+                  <select value={AXES.find((a) => dot(a.dir, l.dir) > 0.99999)?.id ?? ""} title="The way it slips sideways" onChange={(e) => {
+                    const a = AXES.find((x) => x.id === e.target.value);
+                    if (a) setLifter(l.id, { dir: a.dir });
+                  }}>
+                    {!AXES.some((a) => dot(a.dir, l.dir) > 0.99999) && <option value="">{dirName(l.dir)}</option>}
+                    {AXES.filter((a) => Math.abs(dot(a.dir, D)) < 0.5).map((a) => (
+                      <option key={a.id}>{a.id}</option>
+                    ))}
+                  </select>
+                  <button title="Remove this lifter" onClick={() => change((x) => ({ lifters: x.lifters.filter((y) => y.id !== l.id), asked: { ...x.asked, lifters: true } }))}>×</button>
+                </div>
+                <div className="tool-sub">
+                  {f.area > 0 ? `${f.size[0].toFixed(0)} × ${f.size[1].toFixed(0)} mm, undercut ${f.depth.toFixed(1)}, travel ${f.travel.toFixed(1)} mm, ${f.angle.toFixed(1)}°. ` : ""}
+                  {f.note}
+                </div>
+                <div className="mold-btns">
+                  <button className={l.by === "edges" ? "on" : ""} onClick={() => setTool({ k: "edges", target: l.id })}>Edges</button>
+                  <button className={l.by === "sketch" ? "on" : ""} onClick={() => startSketch(l.id)}>Sketch outline</button>
+                </div>
+              </div>
+            );
+          })}
+          {!setup.lifters.length && res && <div className="tool-sub">None needed, or none added yet.</div>}
+          <div className="mold-btns">
+            <button disabled={!res} title="Draw its outline looking into the part from the core side" onClick={() => startSketch(newLifter())}>Add: sketch</button>
+            <button disabled={!res} title="Pick edges round the undercut" onClick={() => setTool({ k: "edges", target: newLifter() })}>Add: edges</button>
+            <button disabled={!geo} title="Starts over with the suggested lifters" onClick={askLifters}>Suggest again</button>
+          </div>
+          <label className="tool-row" title="How far the part is pushed off the core. A longer stroke makes the lifters steeper upright.">
+            <span className="grow">Ejection stroke</span>
+            <input type="number" min={1} step={5} placeholder={String(res?.lifters[0]?.stroke ?? "")} value={setup.stroke ?? ""} onChange={(e) => change({ stroke: +e.target.value > 0 ? +e.target.value : null })} />
+            mm
+          </label>
+        </>
+      )}
+
+      {step === "mold" && (
+        <>
+          {noShrink && (
+            <div className="mold-note">
+              The shrinkage is missing. <button onClick={() => setStep("resin")}>Enter it</button>
+            </div>
+          )}
+          {steel && (
+            <>
+              <div className="tool-row mold-play">
+                <button title={play ? "Stop" : "Play"} onClick={() => setPlay(!play)}>{play ? "❚❚" : "▶"}</button>
+                <input className="grow" type="range" aria-label="Open the mold" min={0} max={1} step={0.005} value={open} onChange={(e) => (setPlay(false), setOpen(+e.target.value))} />
+              </div>
+              <div className="tool-sub">{open === 0 ? "Closed. Move the slider to open the mold." : stage?.text}</div>
+              {steep.length > 0 && (
+                <div className="mold-note">
+                  Will not work as it is: lifter {steep.join(", ")}. <button onClick={() => setStep("lifters")}>Look at it</button>
+                </div>
+              )}
+              {steel.hits.length === 0 ? (
+                <div className="mold-okay">No piece catches on the part or on another piece.</div>
+              ) : (
+                steel.hits.map((h, i) => (
+                  <div key={i} className="mold-find" onClick={() => look(h.at, add(D, across(D)[0], 1.5), geo!.T.diag * 0.5)}>
+                    <span className="tool-sw" style={{ background: hex(COL.bad) }} />
+                    <div className="grow">
+                      {h.name} <span className="tool-sub">{h.text} ({h.mm3 < 10 ? h.mm3.toFixed(1) : Math.round(h.mm3)} mm³)</span>
+                    </div>
+                  </div>
+                ))
+              )}
+              {steel.notes.map((n) => <div key={n} className="mold-note">{n}</div>)}
+              <h4>Pieces</h4>
+              {steel.blocks.map((b, i) => (
+                <label key={i} className="tool-row">
+                  <input type="checkbox" checked={!off.has(i)} onChange={() => setOff((o) => {
+                    const n = new Set(o);
+                    if (!n.delete(i)) n.add(i);
+                    return n;
+                  })} />
+                  <span className="tool-sw" style={{ background: hex(b.index < 0 || !res ? COL.plain : colOf(res.pieces, b.index)) }} />
+                  <span className="grow">{b.name}</span>
+                  <span className="tool-sub">{b.vol.toFixed(b.vol < 100 ? 1 : 0)} cm³</span>
+                </label>
+              ))}
+              <label className="tool-row">
+                <input type="checkbox" checked={glass} onChange={(e) => setGlass(e.target.checked)} /> See-through blocks
+              </label>
+              <div className="tool-sub">
+                Box {steel.box.map((x) => x.toFixed(0)).join(" × ")} mm, cut at {steel.scale.toFixed(5)} for {setup.resin.shrink} % shrinkage{setup.resin.name ? ` (${setup.resin.name})` : ""}. A simple layout: no cooling, gate or ejector pins, no shut-off angles.
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {res && step !== "mold" && step !== "resin" && <Legend show={show} res={res} setup={setup} />}
+      {step === "draft" && res && <DraftTable res={res} least={setup.limits.draft} />}
+      {res && at > 0 && step !== "mold" && res.notes.map((n) => <div key={n} className="mold-note">{n}</div>)}
+      {step !== "mold" && step !== "resin" && step !== "parting" && (
+        <h4>
+          {at >= 0 ? "Undercuts left" : "Findings"} {res && <span className="tool-sub">{list.length || "none"}</span>}
+        </h4>
+      )}
+      {step !== "parting" && step !== "resin" && findings}
+      {at > 0 && step !== "mold" && (
         <label className="tool-row">
-          <span className="grow">Material</span>
-          <select value={mat} onChange={(e) => {
-            const m = MATERIALS.find((x) => x.id === e.target.value);
-            if (m) change({ limits: { ...m.lim } });
-          }}>
-            {!mat && <option value="">Own values</option>}
-            {MATERIALS.map((m) => (
-              <option key={m.id}>{m.id}</option>
-            ))}
-          </select>
+          <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> Color undercuts only
         </label>
-        {num("Least draft", "draft", "°")}
-        {num("Thinnest wall", "wallMin", "mm")}
-        {num("Thickest wall", "wallMax", "mm")}
-        <div className="tool-sub">Guide values: check them with your molder.</div>
-      </details>
+      )}
+      {at >= 0 && (
+        <div className="mold-nav">
+          <button disabled={at === 0} onClick={() => setStep(STEPS[at - 1].id)}>Back</button>
+          <span className="grow" />
+          {at < STEPS.length - 1 ? (
+            <button className="primary" disabled={step === "resin" && noShrink} onClick={() => setStep(STEPS[at + 1].id)}>Next: {STEPS[at + 1].label}</button>
+          ) : (
+            <button className="primary" onClick={() => setStep("draft")}>Check draft</button>
+          )}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** what each tool piece still needs, judged towards its own pull */
+function DraftTable({ res, least }: { res: Result; least: number }) {
+  const need = res.pieces.map(() => ({ n: 0, area: 0 }));
+  for (const f of res.findings) if (f.kind === "draft") need[f.piece].n++, (need[f.piece].area += f.area);
+  return (
+    <>
+      <h4>By tool piece</h4>
+      {res.pieces.map((p, i) => (
+        <div key={i} className="tool-row">
+          <span className="tool-sw" style={{ background: hex(colOf(res.pieces, i)) }} />
+          <span className="grow">{p.name}{p.kind === "cavity" || p.kind === "core" ? ` (${dirName(p.dir)})` : ""}</span>
+          <span className="tool-sub">{need[i].n ? `${need[i].n} ${need[i].n > 1 ? "areas need" : "area needs"} ${least}°, ${(need[i].area / 100).toFixed(1)} cm²` : "good"}</span>
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -536,7 +871,7 @@ function Legend({ show, res, setup }: { show: Show; res: Result; setup: Setup })
   if (show === "pieces")
     return (
       <>
-        {res.pieces.map((p, i) => row(pieceCol(i), `${p.name}, ${cm(p.area)}`))}
+        {res.pieces.map((p, i) => row(colOf(res.pieces, i), `${p.name}, ${cm(p.area)}`))}
         {res.totals.undercut > 0 && row(COL.bad, `Undercut, ${cm(res.totals.undercut)}`)}
       </>
     );
@@ -562,7 +897,69 @@ function Legend({ show, res, setup }: { show: Show; res: Result; setup: Setup })
 }
 
 // ------------------------------------------------------------------ three.js
-const pieceCol = (i: number) => (i === 0 ? COL.cavity : i === 1 ? COL.core : slideCol(i - 2));
+/** fits a box into what the panel leaves free: beside it, or above it on a phone. pull: turn away from looking straight along it */
+function fitFree(box: THREE.Box3, pull?: V3) {
+  const sc = getScene(), el = document.querySelector<HTMLElement>(".mold-view"), host = el?.offsetParent as HTMLElement | null;
+  if (!sc) return;
+  let eye = new THREE.Vector3(...(sc.eyeDir() as V3));
+  const turn = !!pull && Math.abs(eye.dot(new THREE.Vector3(...pull))) > 0.93; // straight from above or below hides the movement
+  if (turn) eye = new THREE.Vector3(0.55, -0.75, 0.5 * Math.sign(eye.z || 1)).normalize();
+  const b = box.clone(), right = new THREE.Vector3(0, 0, 1).cross(eye).normalize(), up = eye.clone().cross(right);
+  if (el && host) {
+    const W = host.clientWidth, H = host.clientHeight, phone = W < 700;
+    const mm = (1.05 * b.getSize(new THREE.Vector3()).length()) / Math.min(W, H); // per pixel once it is fitted
+    if (phone) b.translate(up.multiplyScalar(-(el.offsetHeight / 2 - 30) * mm));
+    else b.translate(right.multiplyScalar((el.offsetWidth / 2 + 12) * mm));
+  }
+  if (turn) sc.lookFrom(eye.toArray(), b);
+  else sc.fitWorldBox(b);
+}
+/** how far block i has moved when the mold is open by t */
+function way(s: Steel, i: number, t: number): V3 {
+  let v: V3 = [0, 0, 0];
+  for (const m of s.moves[i]) v = add(v, m.by, Math.max(0, Math.min(1, (t - m.from) / (m.to - m.from))));
+  return v;
+}
+function drawSteel(g: THREE.Group, s: Steel, r: Result, setup: Setup, clip: THREE.Plane[]) {
+  s.blocks.forEach((b, i) => {
+    let o: THREE.Object3D;
+    if (b.kind === "part") {
+      // the part in the colours of the pieces that form it, at the mold's size
+      const m = colored(r, setup, "pieces", clip), p = Float32Array.from(r.pos);
+      for (let k = 0; k < p.length; k++) p[k] = s.center[k % 3] + (p[k] - s.center[k % 3]) * s.scale;
+      m.geometry.setAttribute("position", new THREE.BufferAttribute(p, 3));
+      o = m;
+    } else {
+      const c = colOf(r.pieces, b.index);
+      const geo = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(b.pos, 3)).setIndex(new THREE.BufferAttribute(b.idx, 1));
+      const flat = geo.toNonIndexed();
+      flat.computeVertexNormals();
+      o = new THREE.Mesh(flat, new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0.25, side: THREE.DoubleSide, clippingPlanes: clip }));
+      o.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: c, clippingPlanes: clip })));
+      o.renderOrder = b.kind === "cavity" || b.kind === "core" ? 8 : 7;
+    }
+    o.userData.block = i;
+    g.add(o);
+  });
+}
+/** moves the blocks to where they are at this opening */
+function place(g: THREE.Group, s: Steel | null, t: number, glass: boolean, off: Set<number>) {
+  if (!s) return;
+  for (const o of g.children) {
+    const i = o.userData.block;
+    if (i === undefined) continue;
+    o.position.set(...way(s, i, t));
+    o.visible = !off.has(i);
+    const k = s.blocks[i].kind;
+    if (k === "part") continue;
+    const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    const clear = glass ? (k === "cavity" || k === "core" ? 0.22 : 0.75) : 1;
+    m.transparent = clear < 1;
+    m.opacity = clear;
+    m.depthWrite = clear > 0.5;
+    m.needsUpdate = true;
+  }
+}
 
 function clear(g: THREE.Group) {
   for (const c of [...g.children]) {
@@ -601,11 +998,11 @@ function sheet(tris: number[], color: number, clip: THREE.Plane[]) {
   return o;
 }
 
-function draw(g: THREE.Group, T: Topo, r: Result, setup: Setup, show: Show, clip: THREE.Plane[]) {
+function colored(r: Result, setup: Setup, show: Show, clip: THREE.Plane[]) {
   const n = r.piece.length, L = setup.limits;
   const col = new Float32Array(n * 9), c = new THREE.Color(), bad = new THREE.Color(COL.bad), warn = new THREE.Color(COL.warn), ok = new THREE.Color(COL.ok), plain = new THREE.Color(COL.plain);
   const lo = new THREE.Color(0x1d4ed8), hi = new THREE.Color(0xa7f3d0);
-  const pc = r.pieces.map((_, i) => new THREE.Color(pieceCol(i)));
+  const pc = r.pieces.map((_, i) => new THREE.Color(colOf(r.pieces, i)));
   for (let i = 0; i < n; i++) {
     if (show === "pieces") c.copy(r.under[i] ? bad : pc[r.piece[i]]);
     else if (show === "under") c.copy(r.under[i] ? bad : plain);
@@ -622,7 +1019,10 @@ function draw(g: THREE.Group, T: Topo, r: Result, setup: Setup, show: Show, clip
   geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, clippingPlanes: clip }));
   m.renderOrder = 6;
-  g.add(m);
+  return m;
+}
+function draw(g: THREE.Group, T: Topo, r: Result, setup: Setup, show: Show, clip: THREE.Plane[], shapes: boolean) {
+  g.add(colored(r, setup, show, clip));
   const w = T.diag * 0.0028;
   if (r.line.length) g.add(tubes(r.line, w, COL.line, clip));
   if (r.sheet.length) g.add(sheet(r.sheet, COL.line, clip));
@@ -635,11 +1035,26 @@ function draw(g: THREE.Group, T: Topo, r: Result, setup: Setup, show: Show, clip
     const wl = r.slideWalls.find((x) => x.id === s.id);
     if (wl) g.add(sheet(wl.tris, slideCol(i), clip));
   });
+  if (shapes)
+    setup.lifters.forEach((l, i) => {
+      // the lifter's outline from its lower end up to the part's inside
+      const f = r.lifters[i];
+      if (!f || !(f.travel > 0)) return;
+      const c = colOf(r.pieces, 2 + setup.slides.length + i), at = (p: V3, h: number) => add(p, r.pull, h - dot(p, r.pull));
+      const tris: number[] = [], seg: number[] = [];
+      l.foot.forEach((p, k) => {
+        const q = l.foot[(k + 1) % l.foot.length], [a, b, d, e] = [at(p, f.low), at(q, f.low), at(q, f.low + f.size[2]), at(p, f.low + f.size[2])];
+        tris.push(...a, ...b, ...d, ...a, ...d, ...e);
+        seg.push(...a, ...b, ...a, ...e, ...e, ...d);
+      });
+      g.add(sheet(tris, c, clip), tubes(seg, w * 0.6, c, clip));
+    });
   // an arrow per piece, the way it leaves the part
   const cen: V3 = [(T.lo[0] + T.hi[0]) / 2, (T.lo[1] + T.hi[1]) / 2, (T.lo[2] + T.hi[2]) / 2];
   const half = (d: V3) => (Math.abs(d[0]) * (T.hi[0] - T.lo[0]) + Math.abs(d[1]) * (T.hi[1] - T.lo[1]) + Math.abs(d[2]) * (T.hi[2] - T.lo[2])) / 2;
   r.pieces.forEach((p, i) => {
+    if (p.kind === "lifter") return;
     const o = add(cen, p.dir, half(p.dir) + T.diag * 0.03);
-    g.add(new THREE.ArrowHelper(new THREE.Vector3(...p.dir), new THREE.Vector3(...o), T.diag * 0.14, pieceCol(i), T.diag * 0.045, T.diag * 0.025));
+    g.add(new THREE.ArrowHelper(new THREE.Vector3(...p.dir), new THREE.Vector3(...o), T.diag * 0.14, colOf(r.pieces, i), T.diag * 0.045, T.diag * 0.025));
   });
 }

@@ -191,7 +191,7 @@ export function ContextMenu() {
   return (
     <div className="menu ctx" style={{ left: m.x, top: m.y }} onPointerDown={(e) => e.stopPropagation()}>
       <div className="ctx-title">{m.name}</div>
-      <button onClick={() => open(true)}>Check molding (parting line, draft, walls)</button>
+      <button onClick={() => open(true)}>Tooling wizard (parting line, slides, lifters, draft, walls)</button>
       <button onClick={() => open(false)}>Open tool view (core, cavity, slides)</button>
     </div>
   );

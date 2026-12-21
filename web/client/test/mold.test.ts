@@ -2,7 +2,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { analyse, buildTopo, chainMid, closeLine, dirName, loopInfo, lineNormal, loopsThrough, meeting, nearestChain, prepare, type Setup, type V3 } from "../src/mold.ts";
+import { analyse, buildTopo, chainMid, closeLine, dirName, loopInfo, lineNormal, loopsThrough, meeting, nearestChain, prepare, suggestLifters, suggestSlides, type Setup, type V3 } from "../src/mold.ts";
+
+import Module from "manifold-3d";
+import earcut from "three/src/extras/lib/earcut.js";
+import { buildSteel, steelInput } from "../src/toolsteel.ts";
 
 const fix = JSON.parse(readFileSync(new URL("./mold_fixtures.json", import.meta.url), "utf8"));
 const I4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -10,7 +14,7 @@ const load = (k: string, m = I4) => {
   const T = buildTopo(fix[k], m);
   return { T, S: prepare(T) };
 };
-const setup = (u: Partial<Setup> = {}): Setup => ({ pull: null, flip: false, parting: { kind: "none" }, slides: [], limits: { draft: 1, wallMin: 1.2, wallMax: 3.5 }, ...u });
+const setup = (u: Partial<Setup> = {}): Setup => ({ pull: null, flip: false, parting: { kind: "none" }, slides: [], lifters: [], stroke: null, resin: { name: "", supplier: "", shrink: null }, limits: { draft: 1, wallMin: 1.2, wallMax: 3.5 }, ...u });
 const near = (a: number, b: number, tol: number, what = "") => assert.ok(Math.abs(a - b) <= tol, `${what} ${a} should be ${b} +- ${tol}`);
 const rim = (T: any, p: V3): V3[] => loopsThrough(T, nearestChain(T, p).id, [0, 0, 1])[0].map((i) => chainMid(T.chains[i]));
 
@@ -144,4 +148,67 @@ test("a step in a sketched line does not tilt the pull, a line that slopes all t
   near(Math.abs(step[2]), 1, 1e-9);
   const slope = lineNormal(T, { kind: "sketch", view: [1, 0, 0], pts: [[0, -20, 0], [0, 20, 8]] })!;
   near(Math.abs(slope[2]), Math.cos(Math.atan(0.2)), 1e-9);
+});
+
+test("slides are suggested where a window needs them, none for a plain cap", () => {
+  const c = load("cap"), w = load("both");
+  assert.equal(suggestSlides(c.T, c.S, setup()).length, 0);
+  const s = suggestSlides(w.T, w.S, setup()).map((x) => dirName(x.slide.dir)).sort();
+  assert.deepEqual(s, ["+Y", "-Y"]);
+});
+
+test("a flat parting surface: its normal is the pull, its height splits the walls", () => {
+  const { T, S } = load("cap");
+  const r = analyse(T, S, setup({ parting: { kind: "plane", at: [0, 0, 12], n: [0, 0, 1] } }));
+  assert.equal(dirName(r.pull), "+Z");
+  near(r.pieces[0].area, 60 * 40 + 200 * 8, 5, "cavity above the plane");
+});
+
+test("a catch inside gets one lifter: way, depth, travel and angle", () => {
+  const { T, S } = load("clip");
+  const s = setup();
+  assert.equal(suggestSlides(T, S, s).length, 0);
+  const l = suggestLifters(T, analyse(T, S, s)).lifters;
+  assert.equal(l.length, 1);
+  assert.equal(dirName(l[0].dir), "-X");
+  const r = analyse(T, S, { ...s, lifters: l }), f = r.lifters[0];
+  near(r.totals.undercut, 0, 0.1, "left");
+  assert.ok(f.depth >= 3 && f.depth <= 3.6, `depth ${f.depth}: 3 mm, and at most one bit of surface more`);
+  near(f.travel, f.depth + 2, 1e-6, "travel");
+  near(f.stroke, 30, 0.05, "stroke"); // the cap's 20 mm and 10 more
+  near(f.angle, (Math.atan(f.travel / 30) * 180) / Math.PI, 0.05, "angle");
+  const far = analyse(T, S, { ...s, lifters: l, stroke: 60 }).lifters[0];
+  near(far.angle, (Math.atan(f.travel / 60) * 180) / Math.PI, 0.05, "a longer stroke makes it more upright");
+});
+
+const M: any = await (Module as any)();
+M.setup();
+const volume = (k: string) => {
+  const p = fix[k].positions, t = fix[k].indices, q = (i: number) => p.slice(t[i] * 3, t[i] * 3 + 3);
+  let v = 0;
+  for (let i = 0; i < t.length; i += 3) {
+    const [a, b, c] = [q(i), q(i + 1), q(i + 2)];
+    v += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+  }
+  return Math.abs(v) / 1000;
+};
+for (const k of ["cap", "window", "both", "clip", "boss", "slot", "drafted"])
+  test(`mold blocks of "${k}": they fill the box, the part has its shrinkage, nothing catches`, () => {
+    const { T, S } = load(k);
+    const s = setup({ resin: { name: "", supplier: "", shrink: 0.5 } });
+    s.slides = suggestSlides(T, S, s).map((x) => x.slide);
+    s.lifters = suggestLifters(T, analyse(T, S, s)).lifters;
+    const b = buildSteel(M, earcut, steelInput(T, analyse(T, S, s), s));
+    near(b.blocks.reduce((n, x) => n + x.vol, 0), (b.box[0] * b.box[1] * b.box[2]) / 1000, 0.05, "all pieces together");
+    near(b.scale, 1 / 0.995, 1e-9, "scale");
+    near(b.blocks.at(-1)!.vol, volume(k) * b.scale ** 3, 0.01, "part");
+    assert.equal(b.blocks.length, 3 + s.slides.length + s.lifters.length);
+    assert.deepEqual(b.hits, []);
+  });
+
+test("a catch without its lifter is found when the blocks move", () => {
+  const { T, S } = load("clip");
+  const s = setup({ resin: { name: "", supplier: "", shrink: 0.5 } });
+  const b = buildSteel(M, earcut, steelInput(T, analyse(T, S, s), s));
+  assert.ok(b.hits.some((h) => h.name === "Core" && h.mm3 > 5), JSON.stringify(b.hits));
 });
