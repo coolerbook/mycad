@@ -8,6 +8,8 @@ blocks on that copy. When the part changes, MitCad follows what it can. This too
   linkcheck.py update  TOOLING.mitcad OUT.mitcad [--baseline FILE] [--json OUT.json]
                        the same, with every reference the tool can find again put right, saved as a NEW file in the same folder
   linkcheck.py convert TOOLING.mitcad OUT.mitcad   edges projected into sketches go through a linked curve, which follows the part
+  linkcheck.py resin   TOOLING.mitcad OUT.mitcad --name RESIN [--supplier WHO] --shrinkage PERCENT
+                       the molding resin and its shrinkage as parameters that drive the scale, with the part's own material beside them
   linkcheck.py accept  TOOLING.mitcad   keeps a copy (NAME.accepted.mitcad) as the state the next check compares with
 
 The baseline is the tooling as last accepted: --baseline, else NAME.accepted.mitcad, else the file as it was saved (MitCad's desktop
@@ -19,6 +21,13 @@ import argparse, json, math, os, re, shutil, subprocess, sys, tempfile
 CLI = os.environ.get("MITCAD_CLI", "mitcad-cli")
 NEAR = 0.01     # mm: the same place
 REACH = 2.0     # mm: an opening counts as covered when it lies in a slide's box grown by this
+
+
+# The resin's parameters in the tooling design (group "Resin"). The part's own material stays in the part; PART_MATERIAL is what it was
+# when the resin was chosen, so that a change there asks for a new look at the resin.
+RESIN, SUPPLIER, SHRINKAGE, PART_MATERIAL = "Resin_Name", "Resin_Supplier", "Shrinkage_pct", "Part_Material"
+# Shrinkage is given on the mold's size, so the mold is the part / (1 - s)
+FACTOR = f"1 / (1 - {SHRINKAGE} / 100)"
 
 
 class Failed(Exception):
@@ -290,7 +299,7 @@ def patches(body, chosen):
 
 class State:
     def __init__(self, design, keep=False, script=(), save=None):
-        self.error, report, a = cli(design, script, [{"query": "links"}], keep=keep, save=save)
+        self.error, report, a = cli(design, script, [{"query": "links"}, {"query": "parameters"}, {"query": "materials"}], keep=keep, save=save)
         if report is None:
             raise Failed(self.error or f"mitcad-cli could not open {design}")
         self.steps = {f["uid"]: f for f in report["timeline"]["features"]}
@@ -299,9 +308,20 @@ class State:
         self.linked = [b for b in report["bodies"] if b.get("component") in links]
         self.bodies = {b["uid"]: b for b in report["bodies"] if b.get("component") not in links}
         self.links = rows(a[0], "links")
+        self.params = {p["name"]: p for p in rows(a[1], "parameters")}
+        known = {m["id"]: m["name"] for m in rows(a[2], "materials")}
+        self.part_material = ", ".join(sorted({known.get(b["material"], b["material"]) for b in self.linked if b.get("material")}))
         self.theirs = {u for u, f in self.steps.items() if f.get("component") in links}    # the part's own geometry, sketches too
         self.script = script
         self.design, self.keep = design, keep
+
+    def value(self, name):
+        p = self.params.get(name)
+        return None if p is None else p.get("text", "") if p.get("unit") == "Text" else p["value"]
+
+    def scales(self):
+        """The uniform scales of the part's copy."""
+        return [u for u, f in self.steps.items() if f["type"] == "scale" and u not in self.theirs]
 
     def ask(self, queries):
         """Queries on this state (its script run again, as the design itself is not saved)."""
@@ -444,8 +464,66 @@ def compare(before, after, maps):
         r["gone_openings"] += [{"at": [round((a + b) / 2, 1) for a, b in zip(p["min"], p["max"])]}
                                for p in closed]
         r["faces"] = {"followed_by": how, "before": len(old.faces), "after": len(new.faces), "found": len(mapping)}
-    r["ok"] = not (r["broken"] or r["left_behind"] or r["flipped"] or r["gone_pieces"] or [o for o in r["new_openings"] if not o["covered"]])
+    r["resin"] = resin_report(before, after)
+    r["ok"] = not (r["resin"]["look"] or r["broken"] or r["left_behind"] or r["flipped"] or r["gone_pieces"] or [o for o in r["new_openings"] if not o["covered"]])
     return r
+
+
+def resin_of(s):
+    return {"resin": s.value(RESIN), "supplier": s.value(SUPPLIER), "shrinkage_pct": s.value(SHRINKAGE), "part_material": s.part_material or None}
+
+
+def resin_report(before, after):
+    """The resin and the part's material, what changed, and what needs a person."""
+    r, was, look, changed = resin_of(after), resin_of(before), [], []
+    if not r["resin"] or r["shrinkage_pct"] is None:
+        look.append("no resin and shrinkage given yet")
+    elif not any(p.get("owner") in after.scales() and SHRINKAGE in p.get("dependencies", []) for p in after.params.values()):
+        look.append(f"the scale does not use {SHRINKAGE}")
+    chosen_for = after.value(PART_MATERIAL)
+    if chosen_for is not None and chosen_for != (after.part_material or "not set"):
+        look.append(f"the part's material is now {after.part_material or 'not set'}; the resin was chosen for {chosen_for}")
+    elif r["resin"] and not r["part_material"]:
+        look.append("the part has no material in MitCad")
+    for k, label in (("resin", "resin"), ("supplier", "supplier"), ("shrinkage_pct", "shrinkage %")):
+        if was[k] is not None and was[k] != r[k]:
+            changed.append(f"{label} {was[k]} to {r[k]}")
+    return {**r, "look": look, "changed": changed}
+
+
+def set_resin(design, out, name, supplier, shrinkage):
+    """The resin's parameters written (or changed) in a new file, driving the scale of the part's copy."""
+    if not name or not name.strip():
+        raise Failed("give the resin's name")
+    if shrinkage is None or not 0 <= shrinkage < 10:
+        raise Failed("give the shrinkage in percent, from 0 up to 10 (0.5 for 0.5 %)")
+    s = State(design, keep=True).load()
+    scales = s.scales()
+    if len(scales) != 1 or s.defs[scales[0]]["scale"]["type"] != "uniform":
+        raise Failed("the tooling needs one uniform scale of the part's copy")
+    quote = lambda t: "'" + t.strip().replace("'", "''") + "'"
+    if supplier is None and s.value(RESIN) == name.strip():
+        supplier = s.value(SUPPLIER)
+    script = []
+    for p, label, text in ((RESIN, "Resin", quote(name)), (SUPPLIER, "Resin supplier", quote(supplier or "not given")),
+                           (PART_MATERIAL, "Part material when the resin was chosen", quote(s.part_material or "not set"))):
+        script.append({"cmd": "set_parameter", "name": p, "expression": text} if p in s.params else
+                      {"cmd": "add_parameter", "name": p, "expression": text, "unit": "Text", "group": "Resin", "label": label, "published": True})
+    script.append({"cmd": "set_parameter", "name": SHRINKAGE, "expression": f"{shrinkage:g}"} if SHRINKAGE in s.params else
+                  {"cmd": "add_parameter", "name": SHRINKAGE, "expression": f"{shrinkage:g}", "unit": "", "group": "Resin", "label": "Shrinkage (%)", "published": True,
+                   "min": 0, "max": 10, "help": "From the resin supplier's data sheet, in percent of the mold's size"})
+    d = json.loads(json.dumps(s.defs[scales[0]]))
+    d["scale"]["factor"] = FACTOR
+    script.append({"cmd": "edit_feature", "uid": scales[0], "def": d})
+    err = cli(design, script, keep=True, save=out)[0]
+    if err or not os.path.exists(out):
+        raise Failed(err or "the new file was not written")
+    after = State(out, keep=True)
+    r = resin_report(after, after)
+    r["scale"] = round(1 / (1 - shrinkage / 100), 6)
+    r["broken"] = [f["name"] for u, f in after.steps.items() if f["status"] == "error"]
+    r["ok"] = not r["look"] and not r["broken"]
+    return {"resin_set": r, "ok": r["ok"]}
 
 
 def plain(why):
@@ -592,8 +670,24 @@ def convert(design, out):
     return {"converted": done, "left": sorted(set(left)), "ok": not left}
 
 
+def say_resin(x):
+    print(f"  Resin: {x['resin'] or 'not given'}, supplier {x['supplier'] or 'not given'}, shrinkage "
+          + (f"{x['shrinkage_pct']:g} %" if x["shrinkage_pct"] is not None else "not given") + f"; part material in MitCad: {x['part_material'] or 'not set'}")
+    for t in x["changed"]:
+        print(f"  Changed: {t}")
+    for t in x["look"]:
+        print(f"  RESIN NEEDS A LOOK: {t}")
+
+
 def say(r):
     p = print
+    if "resin_set" in r:
+        x = r["resin_set"]
+        p(f"Scale {x['scale']} set from the shrinkage")
+        say_resin(x)
+        for f in x["broken"]:
+            p(f"  BROKEN {f}")
+        return
     if "converted" in r:
         p("Converted: " + (", ".join(r["converted"]) or "nothing to convert"))
         if r["left"]:
@@ -602,6 +696,7 @@ def say(r):
     p("RESULT: " + ("everything followed the part" if r["ok"] else "needs a look"))
     for x in r["link_problems"]:
         p(f"  link: {x}")
+    say_resin(r["resin"])
     if r["repaired"]:
         p("  Put right by the tool: " + ", ".join(r["repaired"]))
     for x in r["broken"]:
@@ -629,16 +724,19 @@ def say(r):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["check", "update", "convert", "accept"])
+    ap.add_argument("command", choices=["check", "update", "convert", "resin", "accept"])
     ap.add_argument("design")
     ap.add_argument("out", nargs="?")
     ap.add_argument("--baseline")
     ap.add_argument("--json")
+    ap.add_argument("--name", help="resin: its trade name and grade")
+    ap.add_argument("--supplier")
+    ap.add_argument("--shrinkage", type=float, help="percent, 0.5 for 0.5 %%")
     a = ap.parse_args()
     try:
         if not os.path.exists(a.design):
             raise Failed(f"{a.design} is not there")
-        if a.command in ("update", "convert"):
+        if a.command in ("update", "convert", "resin"):
             if not a.out:
                 raise Failed("name the new file to write")
             if os.path.exists(a.out):
@@ -652,6 +750,8 @@ def main():
             return 0
         if a.command == "convert":
             r = convert(a.design, a.out)
+        elif a.command == "resin":
+            r = set_resin(a.design, a.out, a.name, a.supplier, a.shrinkage)
         else:
             r = examine(a.design, baseline_of(a.design, a.baseline), repair=a.command == "update", save=a.out)
     except (Failed, subprocess.TimeoutExpired) as e:

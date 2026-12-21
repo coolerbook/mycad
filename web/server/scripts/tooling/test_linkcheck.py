@@ -25,6 +25,12 @@ def part(path, bore=(0, 0), extra=False):
         s += circle("F20", "F21", [25, 15], 6, "cut", 12, -1)
     s += circle("F10", "F11", list(bore), 20, "cut", 12, -1)
     run_new(s, path)
+    set_material(path, "abs")
+
+
+def set_material(path, material):
+    err = L.cli(path, [{"cmd": "set_body_material", "uid": "F2.b0", "material": material}], save=path)[0]
+    assert err is None, err
 
 
 def run_new(script, path):
@@ -61,8 +67,9 @@ class LinkCheck(unittest.TestCase):
             {"cmd": "add_feature", "component": "C0", "uid": "F62", "name": "PinSketch", "def": {"type": "sketch", "plane": {"body": "F60.b0", "face": names["top"]}}},
             {"cmd": "sketch.project", "sketch": "F62", "body": "F60.b0", "source": edge, "linked": True},
             {"cmd": "add_feature", "component": "C0", "uid": "F63", "name": "Pin", "def": {"type": "extrude", "profiles": [{"sketch": "F62", "region": "r{c1}"}],
-             "extent": {"type": "distance", "distance": 20}, "operation": "new_body"}}], keep=True, save=self.tool)[0]
+             "extent": {"type": "distance", "distance": 20}, "operation": "new_body"}}], keep=True, save=two + ".mitcad")[0]
         self.assertIsNone(err)
+        self.assertEqual(L.set_resin(two + ".mitcad", self.tool, "Maker's ABS 121", "Maker", 0.5)["resin_set"]["look"], [])
 
     def tearDown(self):
         shutil.rmtree(self.d)
@@ -70,11 +77,28 @@ class LinkCheck(unittest.TestCase):
     def test_same_part(self):
         self.assertTrue(L.examine(self.tool, self.tool)["ok"])
 
+    def test_resin_and_part_material(self):
+        s = L.State(self.tool, keep=True)
+        self.assertEqual(L.resin_of(s), {"resin": "Maker's ABS 121", "supplier": "Maker", "shrinkage_pct": 0.5, "part_material": "ABS Plastic"})
+        self.assertAlmostEqual(s.bodies["F60.b0"]["bbox"]["max"][0], 40 / 0.995, places=4)
+        out = os.path.join(self.d, "second.mitcad")
+        L.set_resin(self.tool, out, "Other ABS", "Other", 0.65)
+        r = L.examine(out, self.tool)
+        self.assertEqual((r["ok"], r["resin"]["shrinkage_pct"], len(r["resin"]["changed"])), (True, 0.65, 3))
+        self.assertAlmostEqual(L.State(out, keep=True).bodies["F60.b0"]["bbox"]["max"][0], 40 / 0.9935, places=4)
+        set_material(self.part, "polycarbonate")
+        r = L.examine(self.tool, self.tool)
+        self.assertFalse(r["ok"])
+        self.assertIn("Polycarbonate", r["resin"]["look"][0])
+        for bad in (None, 55):
+            with self.assertRaises(L.Failed):
+                L.set_resin(self.tool, out + ".x.mitcad", "ABS", None, bad)
+
     def test_moved_bore_is_followed(self):
         part(self.part, bore=(6, 0))
         r = L.examine(self.tool, self.tool, repair=True)
         self.assertTrue(r["ok"], r)
-        self.assertAlmostEqual(next(m for m in r["moved"] if m["name"] == "Pin")["by"][0], 6 * 1.005, places=2)
+        self.assertAlmostEqual(next(m for m in r["moved"] if m["name"] == "Pin")["by"][0], 6 / 0.995, places=2)
 
     def test_new_opening_is_reported(self):
         part(self.part, extra=True)

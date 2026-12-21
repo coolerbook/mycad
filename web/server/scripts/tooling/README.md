@@ -110,8 +110,14 @@ blocks. MitCad 0.93 follows most part changes by itself, but not all, and says l
 linkcheck.py check   TOOLING.mitcad              what moved, broke, stayed behind, turned round or is newly open; writes no design
 linkcheck.py update  TOOLING.mitcad NEW.mitcad   the same, references put right where the face is found again; NEW is in the same folder
 linkcheck.py convert TOOLING.mitcad NEW.mitcad   edges projected into sketches go through a linked curve, which MitCad follows
+linkcheck.py resin   TOOLING.mitcad NEW.mitcad --name "RESIN" --supplier "WHO" --shrinkage 0.5   the molding resin, in percent
 linkcheck.py accept  TOOLING.mitcad              the state the next check compares with; do it before the design is opened in the application
 ```
+
+Two materials are kept: the part's own MitCad material (in the part, for mass and the like) and the molding resin (in the tooling design). The resin is the
+parameters `Resin_Name`, `Resin_Supplier` and `Shrinkage_pct` (group Resin; change them in MitCad's Parameters as well); the copy's scale is
+`1 / (1 - Shrinkage_pct / 100)`, as shrinkage is given on the mold's size. `Part_Material` records what the part was made of when the resin was chosen, so a
+later change of the part's material is reported. One shrinkage for all directions. The value always comes from the user, never from a built-in table.
 
 Faces are matched by the part's own names, by their numbers within one imported body, or by shape, place and neighbours. What was edited in the tooling
 since the accepted copy is left alone. A cut parting line and a new opening are reported, never guessed. Exit code 0 all followed, 1 needs a look, 2 failed.
