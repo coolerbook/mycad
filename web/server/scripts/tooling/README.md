@@ -132,3 +132,17 @@ since the accepted copy is left alone. A cut parting line and a new opening are 
 
 Nothing in the engine depends on MyCAD (it is meant to become a stand-alone toolchain tool). Moving it = copy this folder,
 `npm ci` in `viewer/`, point `TOOLING_ENGINE` (and MyCAD's server) at the new place.
+
+## Mold blocks in a tooling master (MitCad features)
+
+```
+node web/client/tools/moldcheck.ts SERVER DESIGN BODY SETUP.json OUT.json   # the molding check (src/mold.ts) without the viewer
+python3 mold_blocks.py NAME_tooling.mitcad OUT.json [--body F8.b0] [--plane F11] [--margin 100]
+```
+
+`moldcheck.ts` asks a running MyCAD server to open the design (read only), runs the same engine as the viewer's molding steps and
+writes the pull, the tool pieces with their MitCad face names, how deep each slide or lifter reaches and its height, and the findings.
+`mold_blocks.py` drives `mitcad-cli mcp` and writes the blocks into the tooling master as live features (group "Mold blocks"): box
+round the shrunk part (parameter Mold_Margin), the part cut out, each slide as the box quarter on its side from its deepest face out,
+the rest split at the parting plane, steel standing alone on the cavity side joined to the core. It writes only `*_tooling.mitcad`
+and replaces its own group on a new run. First version: pull along Z, flat parting plane, slides along axes, no lifter solids.
