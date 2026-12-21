@@ -6,6 +6,7 @@ import { ViewCube } from "./viewcube";
 import { DrawingsPanel, SheetViewer, ShotViewer } from "./drawings";
 import type { DisplayMode } from "./scene";
 import { ContextMenu, ToolLinesLegend, ToolView, useToolLines, ViewTabs } from "./tooling";
+import { MoldView } from "./molding";
 import { MarkupOverlay, MarkupPanel, useMarkupSync } from "./markup";
 import { CreatePanel, ExportPanel, FilesPanel, HistoryPanel, MeasurePanel, ModelPanel, SectionPanel } from "./panels";
 
@@ -186,7 +187,7 @@ function DisplayMenu() {
             Orthographic view
           </button>
           <hr />
-          <button type="button" disabled={!s.session || tl.busy} onClick={() => { tl.toggle(); setOpen(false); }} title="Where the outside parts meet, and the mould parting and side-slide lines">
+          <button type="button" disabled={!s.session || tl.busy} onClick={() => { tl.toggle(); setOpen(false); }} title="Where the outside parts meet, and the mold parting and side-slide lines">
             <span className="tick">{tl.on && <Icon n="check" size={15} />}</span>
             {tl.busy ? "Split and tool lines… " + Math.round(tl.f * 100) + " %" : "Split and tool lines"}
           </button>
@@ -626,6 +627,7 @@ export function App() {
           <ToolLinesHost />
           <ContextMenu />
           <ToolView />
+          <MoldView />
           <MarkupOverlay />
           <SheetViewer />
           <ShotViewer />

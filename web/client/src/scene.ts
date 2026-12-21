@@ -1350,6 +1350,19 @@ export class Scene3D {
     const bb = i?.mesh.geometry.boundingBox;
     return i && bb ? bb.clone().applyMatrix4(i.group.matrix) : null;
   }
+  /** the mesh of one placed body and its matrix in the design as modelled (not exploded) */
+  instanceMesh(key: string): { body: BodyMesh; matrix: number[] } | null {
+    const i = this.insts.find((x) => x.key === key);
+    return i ? { body: i.body, matrix: i.base.toArray() } : null;
+  }
+  /** the section plane, for overlays that must be cut with the part (the plane object follows the section) */
+  clipPlanes(): THREE.Plane[] {
+    return [this.plane];
+  }
+  /** direction from the part towards the camera */
+  eyeDir(): number[] {
+    return this.camera.position.clone().sub(this.controls.target).normalize().toArray();
+  }
   /** the camera as it is now, to come back to later (in-app tool view tabs) */
   viewSnapshot() {
     return { p: this.camera.position.clone(), t: this.controls.target.clone(), u: this.camera.up.clone(), ortho: this.isOrtho, h: this.orthoBaseH, z: this.orthoCam.zoom };
@@ -1475,12 +1488,13 @@ export class Scene3D {
     this.lookFrom(dirs[name]);
   }
 
-  /** Turn the camera to look at the model from this direction (a short glide), fitted in view. */
-  lookFrom(dir: number[]) {
+  /** Turn the camera to look at the model (or at a box in it) from this direction (a short glide), fitted in view. */
+  lookFrom(dir: number[], box?: THREE.Box3) {
     const d = new THREE.Vector3().fromArray(dir).normalize();
     if (Math.abs(d.z) > 0.9999) d.set(0, -0.0001, Math.sign(d.z)).normalize(); // straight down or up: keep +Y (or -Y) at the top
-    const c = this.currentBounds.getCenter(new THREE.Vector3());
-    const r = Math.max(1, this.currentBounds.getSize(new THREE.Vector3()).length() / 2);
+    const b = box ?? this.currentBounds;
+    const c = b.getCenter(new THREE.Vector3());
+    const r = Math.max(1, b.getSize(new THREE.Vector3()).length() / 2);
     const fov = (this.persp.fov * Math.PI) / 180;
     const dist = Math.max(r / Math.sin(fov / 2), r / Math.sin(Math.atan(Math.tan(fov / 2) * Math.max(this.aspect, 0.1)))) * 1.05;
     const targetOrthoH = Math.max(2 * r, (2 * r) / Math.max(this.aspect, 0.1)) * 1.15;

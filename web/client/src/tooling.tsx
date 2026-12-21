@@ -1,4 +1,4 @@
-// Split lines, mould tool lines and the tool view of one body (blocks round the part).
+// Split lines, mold tool lines and the tool view of one body (blocks round the part).
 // The server exports the visible design as STEP and runs web/server/scripts/tooling/*.py in the background;
 // results are cached per design content, so a second look is instant.
 import { useEffect, useState } from "react";
@@ -182,16 +182,17 @@ export function ContextMenu() {
     return () => window.removeEventListener("pointerdown", close);
   }, [s.mesh]);
   if (!m || !s.session) return null;
-  const open = () => {
+  const open = (mold: boolean) => {
     const inst = getScene()?.instanceOf(m.body, m.point);
     const c = inst ? inst.box.getCenter(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)) : undefined;
-    openToolTab({ tool: m.name, at: c, inst: m.key });
+    openToolTab({ tool: m.name, at: c, inst: m.key, mold });
     setM(null);
   };
   return (
     <div className="menu ctx" style={{ left: m.x, top: m.y }} onPointerDown={(e) => e.stopPropagation()}>
       <div className="ctx-title">{m.name}</div>
-      <button onClick={open}>Open tool view (core, cavity, slides)</button>
+      <button onClick={() => open(true)}>Check molding (parting line, draft, walls)</button>
+      <button onClick={() => open(false)}>Open tool view (core, cavity, slides)</button>
     </div>
   );
 }
@@ -202,8 +203,10 @@ export function ContextMenu() {
 // model's hidden bodies and camera back as they were.
 const BLOCK_COL: Record<string, number> = { cavity: 0x38bdf8, core: 0xf97316, slider: 0x8b5cf6, lifter: 0x10b981, none: 0xef4444 };
 
-type ToolTab = {
+export type ToolTab = {
   id: string;
+  /** a molding check (molding.tsx) instead of the tool blocks */
+  mold?: boolean;
   tool: string;
   at?: number[];
   inst: string;
@@ -216,12 +219,12 @@ type ToolTab = {
   glass: boolean;
   faces: boolean;
 };
-type TT = { session: string; tabs: ToolTab[]; active: string };
+type TT = { session: string; path?: string; tabs: ToolTab[]; active: string };
 /** active "" = the Model tab */
 export const useToolTabs = create<TT>(() => ({ session: "", tabs: [], active: "" }));
 (window as any).__toolTabs = useToolTabs;
 type Grp = { g: THREE.Group; blocks: THREE.Mesh[]; faces: THREE.Group; size: number; box: THREE.Box3 };
-const groups = new Map<string, Grp>();
+export const groups = new Map<string, Grp>();
 const views = new Map<string, any>(); // camera per tab ("" = model)
 let modelHidden: Set<string> | null = null;
 let modelTitle = "";
@@ -230,17 +233,17 @@ let seq = 0;
 const patch = (id: string, u: Partial<ToolTab>) =>
   useToolTabs.setState((st) => ({ tabs: st.tabs.map((t) => (t.id === id ? { ...t, ...u } : t)) }));
 
-export function openToolTab(p: { tool: string; at?: number[]; inst: string }) {
+export function openToolTab(p: { tool: string; at?: number[]; inst: string; mold?: boolean }) {
   const s = useStore.getState();
   if (!s.session) return;
   const st = useToolTabs.getState();
-  const same = st.tabs.find((t) => t.inst === p.inst && t.tool === p.tool);
+  const same = st.tabs.find((t) => t.inst === p.inst && t.tool === p.tool && !t.mold === !p.mold);
   if (same) return switchTab(same.id);
   const id = "tool" + ++seq;
-  const tab: ToolTab = { id, ...p, busy: true, f: 0, stage: "Starting", err: "", data: null, open: 0.35, glass: true, faces: false };
-  useToolTabs.setState({ session: s.session.sessionId, tabs: [...st.tabs, tab] });
+  const tab: ToolTab = { id, ...p, busy: !p.mold, f: 0, stage: "Starting", err: "", data: null, open: 0.35, glass: true, faces: false };
+  useToolTabs.setState({ session: s.session.sessionId, path: s.session.path, tabs: [...st.tabs, tab] });
   switchTab(id);
-  buildBlocks(tab, s.session.sessionId);
+  if (!p.mold) buildBlocks(tab, s.session.sessionId);
 }
 
 function buildBlocks(tab: ToolTab, sessionId: string) {
@@ -314,7 +317,7 @@ export function switchTab(id: string) {
   // show only this body
   const all = (useStore.getState().mesh?.instances || []).map((i: any) => `${i.occurrence}|${i.bodyUid}`);
   useStore.setState({ hidden: new Set(all.filter((k: string) => k !== tab.inst)) });
-  document.title = "Tool view: " + tab.tool;
+  document.title = (tab.mold ? "Molding: " : "Tool view: ") + tab.tool;
   const G = groups.get(id);
   if (G) sc.addOverlay(G.g);
   const v = views.get(id);
@@ -353,7 +356,7 @@ function toolParams() {
   const u = new URL(location.href);
   const tool = u.searchParams.get("tool");
   const at = u.searchParams.get("at");
-  return tool ? { tool, at: at ? at.split(",").map(Number) : undefined, inst: u.searchParams.get("inst") || "" } : null;
+  return tool ? { tool, at: at ? at.split(",").map(Number) : undefined, inst: u.searchParams.get("inst") || "", mold: u.searchParams.has("mold") } : null;
 }
 
 /** the tab strip above the 3D view: Model, then one tab per tool view */
@@ -363,7 +366,10 @@ export function ViewTabs() {
   const tt = useToolTabs();
   // a different design (or none): the tool tabs belonged to the old one
   useEffect(() => {
-    if (tt.tabs.length && tt.session !== sid) clearToolTabs();
+    if (!tt.tabs.length || tt.session === sid) return;
+    // the server let go of the design and it was opened again: same file, so the tabs stay
+    if (sid && tt.path && tt.path === useStore.getState().session?.path) useToolTabs.setState({ session: sid });
+    else clearToolTabs();
   }, [sid]);
   useEffect(() => {
     const tp = toolParams();
@@ -371,7 +377,7 @@ export function ViewTabs() {
     // after the scene has drawn the new mesh, so the part's box is known
     const t = setTimeout(() => {
       const u = new URL(location.href);
-      ["tool", "at", "inst"].forEach((k) => u.searchParams.delete(k));
+      ["tool", "at", "inst", "mold"].forEach((k) => u.searchParams.delete(k));
       history.replaceState(null, "", u.pathname + u.search + u.hash);
       openToolTab(tp);
     }, 300);
@@ -384,14 +390,14 @@ export function ViewTabs() {
         Model
       </button>
       {tt.tabs.map((t) => (
-        <div key={t.id} role="tab" className={"vtab" + (tt.active === t.id ? " on" : "")} onClick={() => switchTab(t.id)} title={"Tool view: " + t.tool}>
+        <div key={t.id} role="tab" className={"vtab" + (tt.active === t.id ? " on" : "")} onClick={() => switchTab(t.id)} title={(t.mold ? "Molding check: " : "Tool view: ") + t.tool}>
           <span className="vtab-name">
-            Tool: {t.tool}
+            {t.mold ? "Molding" : "Tool"}: {t.tool}
             {t.busy && <span className="tool-sub"> {Math.round(t.f * 100)} %</span>}
           </span>
           <span
             className="vtab-x"
-            title="Close this tool view"
+            title="Close this tab"
             onClick={(e) => {
               e.stopPropagation();
               closeToolTab(t.id);
@@ -423,7 +429,7 @@ export function ToolView() {
     G.faces.children.forEach((c) => (c.visible = tab!.faces || c.userData.kind === "none"));
     getScene()?.invalidate();
   }, [tab?.id, tab?.open, tab?.glass, tab?.faces, tab?.data]);
-  if (!tab) return null;
+  if (!tab || tab.mold) return null;
   const d = tab.data;
   return (
     <div className="tool-legend tool-view">
@@ -449,7 +455,7 @@ export function ToolView() {
             {d.faces.some((f: any) => f.kind === "none") && (
               <div className="tool-row">
                 <span className="tool-sw" style={{ background: hex(BLOCK_COL.none) }} />
-                Faces not mouldable as drawn (on the part)
+                Faces not moldable as drawn (on the part)
               </div>
             )}
           </details>

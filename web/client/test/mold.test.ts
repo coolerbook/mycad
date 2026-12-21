@@ -1,0 +1,147 @@
+// node --test test/mold.test.ts   (parts: make_fixtures.py)
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { analyse, buildTopo, chainMid, closeLine, dirName, loopInfo, lineNormal, loopsThrough, meeting, nearestChain, prepare, type Setup, type V3 } from "../src/mold.ts";
+
+const fix = JSON.parse(readFileSync(new URL("./mold_fixtures.json", import.meta.url), "utf8"));
+const I4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+const load = (k: string, m = I4) => {
+  const T = buildTopo(fix[k], m);
+  return { T, S: prepare(T) };
+};
+const setup = (u: Partial<Setup> = {}): Setup => ({ pull: null, flip: false, parting: { kind: "none" }, slides: [], limits: { draft: 1, wallMin: 1.2, wallMax: 3.5 }, ...u });
+const near = (a: number, b: number, tol: number, what = "") => assert.ok(Math.abs(a - b) <= tol, `${what} ${a} should be ${b} +- ${tol}`);
+const rim = (T: any, p: V3): V3[] => loopsThrough(T, nearestChain(T, p).id, [0, 0, 1])[0].map((i) => chainMid(T.chains[i]));
+
+test("edges: a box cap has 24 edges and one click finds the whole bottom outline", () => {
+  const { T } = load("cap");
+  assert.equal(T.chains.length, 24);
+  const ids = loopsThrough(T, nearestChain(T, [0, -20, 0]).id, [0, 0, 1])[0];
+  const l = loopInfo(T, ids);
+  assert.ok(l.closed);
+  near(ids.reduce((s, i) => s + T.chains[i].len, 0), 200, 0.01, "length");
+  assert.equal(dirName(l.normal!).slice(1), "Z");
+});
+
+test("an open line is reported and can be closed along the edges", () => {
+  const { T } = load("cap");
+  const ids = ([[0, -20, 0], [30, 0, 0], [0, 20, 0]] as V3[]).map((p) => nearestChain(T, p).id);
+  const l = loopInfo(T, ids);
+  assert.ok(!l.closed);
+  near(l.gap, 40, 0.01, "gap");
+  assert.ok(loopInfo(T, closeLine(T, ids, [0, 0, 1])!).closed);
+});
+
+test("cap: line on the bottom outline gives +Z, cavity outside, core inside, zero draft on every wall", () => {
+  const { T, S } = load("cap");
+  const r = analyse(T, S, setup({ parting: { kind: "edges", edges: rim(T, [0, -20, 0]) } }));
+  assert.equal(r.from, "line");
+  assert.equal(dirName(r.pull), "+Z");
+  near(r.pieces[0].area, 60 * 40 + 200 * 20, 1, "cavity");
+  near(r.pieces[1].area, 56 * 36 + 184 * 18 + (2400 - 2016), 1, "core");
+  assert.equal(r.totals.undercut, 0);
+  near(r.totals.draft, 200 * 20 + 184 * 18, 1, "no-draft area");
+  near(r.nominal, 2, 0.01, "wall");
+  assert.equal(r.totals.thin, 0);
+  assert.equal(r.totals.thick, 0);
+});
+
+test("cap with 2 degrees draft passes at 1 degree and fails at 3", () => {
+  const { T, S } = load("drafted");
+  const p = setup({ parting: { kind: "edges", edges: rim(T, [0, -20, 0]) } });
+  assert.equal(analyse(T, S, p).findings.length, 0);
+  assert.ok(analyse(T, S, { ...p, limits: { ...p.limits, draft: 3 } }).totals.draft > 5000);
+});
+
+test("window: an undercut that a slide from the front frees, with or without a parting line", () => {
+  const { T, S } = load("window");
+  for (const parting of [{ kind: "none" }, { kind: "edges", edges: rim(T, [20, -20, 0]) }] as Setup["parting"][]) {
+    const r = analyse(T, S, setup({ parting }));
+    const u = r.findings.filter((f) => f.kind === "undercut");
+      near(r.totals.undercut, 2 * (10 + 6) * 2, 0.5, "undercut area");
+    assert.equal(u.length, 1);
+    assert.equal(dirName(u[0].slide!), "-Y");
+    const s = analyse(T, S, setup({ parting, slides: [{ id: "a", dir: [0, -1, 0], region: { kind: "auto" } }] }));
+    assert.equal(s.totals.undercut, 0);
+    near(s.pieces[2].area, 64, 0.5, "slide area");
+  }
+});
+
+test("windows in opposite walls go to the slide on their own side", () => {
+  const { T, S } = load("both");
+  const r = analyse(T, S, setup({ slides: [{ id: "a", dir: [0, -1, 0], region: { kind: "auto" } }, { id: "b", dir: [0, 1, 0], region: { kind: "auto" } }] }));
+  assert.equal(r.totals.undercut, 0);
+  near(r.pieces[2].area, 64, 0.5, "front");
+  near(r.pieces[3].area, 64, 0.5, "back");
+});
+
+test("a sketched outline makes the slide's own face: it cuts the wall exactly", () => {
+  const { T, S } = load("window");
+  const pts: V3[] = [[-10, -30, 4], [10, -30, 4], [10, -30, 16], [-10, -30, 16]];
+  const r = analyse(T, S, setup({ slides: [{ id: "a", dir: [0, -1, 0], region: { kind: "outline", pts } }] }));
+  assert.equal(r.totals.undercut, 0);
+  // wall inside the outline 20 x 12 less the 10 x 6 window, plus the window's own 4 sides; the far wall seen through it stays with the core
+  near(r.pieces[2].area, 240 - 60 + 64, 0.5, "slide area");
+  assert.equal(r.slideWalls[0].tris.length, 4 * 18);
+});
+
+test("boss is a thick section, plain walls are not", () => {
+  const { T, S } = load("boss");
+  const r = analyse(T, S, setup());
+  assert.ok(r.findings.some((f) => f.kind === "thick"));
+  const worst = Math.max(...r.wall);
+  assert.ok(worst > 8 && worst < 13, "boss " + worst);
+});
+
+test("round bar: a sketched line at mid height has no undercut, one 5 mm higher has", () => {
+  const { T, S } = load("rod");
+  const line = (z: number): Setup["parting"] => ({ kind: "sketch", view: [0, 1, 0], pts: [[-25, 0, z], [25, 0, z]] });
+  const r = analyse(T, S, setup({ parting: line(0) }));
+  assert.equal(dirName(r.pull).slice(1), "Z");
+  near(r.totals.undercut, 0, 0.5, "undercut");
+  near(r.pieces[0].area, r.pieces[1].area, 5, "halves");
+  const h = analyse(T, S, setup({ parting: line(5) }));
+  // the band between z 0 and 5 leans the wrong way: 2 sides x 50 long x 30 degrees of a 10 mm radius
+  near(h.totals.undercut, 2 * 50 * 10 * (Math.PI / 6), 25, "band");
+});
+
+test("a stepped sketched line follows its steps", () => {
+  const { T, S } = load("cap");
+  const r = analyse(T, S, setup({ pull: [0, 0, 1], parting: { kind: "sketch", view: [0, 1, 0], pts: [[-30, 0, 5], [0, 0, 5], [0, 0, 10], [30, 0, 10]] } }));
+  // outside below the line belongs to the core half: 60 x 5 + 60 x 10 on front and back... left 40 x 5, right 40 x 10
+  const outerBelow = 2 * (30 * 5 + 30 * 10) + 40 * 5 + 40 * 10;
+  near(r.pieces[0].area, 2400 + 4000 - outerBelow, 5, "cavity");
+});
+
+test("the same part turned on its side finds its own direction", () => {
+  // part Z -> design X
+  const m = [0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 5, 6, 7, 1];
+  const { T, S } = load("window", m);
+  const g = analyse(T, S, setup());
+  assert.equal(dirName(g.pull), "+X");
+});
+
+test("cap with a slot open below: one click on the outer edge follows the outside, over the slot", () => {
+  const { T, S } = load("slot");
+  const base = analyse(T, S, setup());
+  const ids = loopsThrough(T, nearestChain(T, [0, 20, 0]).id, [0, 0, 1], meeting(T, base))[0];
+  assert.ok(loopInfo(T, ids).closed);
+  const r = analyse(T, S, setup({ parting: { kind: "edges", edges: ids.map((i) => chainMid(T.chains[i])) } }));
+  assert.equal(r.from, "line");
+  assert.equal(dirName(r.pull), "+Z");
+  assert.equal(r.totals.undercut, 0);
+  // the outline of the rim alone (outside and inside edges) must not leave the inside stuck to the cavity
+  const rim = T.chains.filter((c) => c.pts.every((p) => Math.abs(p[2]) < 1e-6));
+  const q = analyse(T, S, setup({ parting: { kind: "edges", edges: rim.map(chainMid) } }));
+  assert.equal(q.totals.undercut, 0);
+  assert.ok(q.pieces[1].area > 4000);
+});
+
+test("a step in a sketched line does not tilt the pull, a line that slopes all the way does", () => {
+  const { T } = load("cap");
+  const step = lineNormal(T, { kind: "sketch", view: [1, 0, 0], pts: [[0, -6, 0], [0, 0, 8], [0, 20, 8]] })!;
+  near(Math.abs(step[2]), 1, 1e-9);
+  const slope = lineNormal(T, { kind: "sketch", view: [1, 0, 0], pts: [[0, -20, 0], [0, 20, 8]] })!;
+  near(Math.abs(slope[2]), Math.cos(Math.atan(0.2)), 1e-9);
+});
