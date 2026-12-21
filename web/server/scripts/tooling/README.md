@@ -94,6 +94,28 @@ Clicking one in the page moves the camera there, switches those sets on, hides t
 - `lines.py`: split and tool lines. `outer.py`: the optional outer-form judge. `blocks.py`: solid blocks of one part (also its own command). `analyze.py`: the MyCAD layer command.
 - `engine.py`: the command line above. `build_viewer.py` + `viewer/`: the standalone page.
 
+- `linkcheck.py`: tooling designs (`.mitcad`) kept in step with the part they link (below); needs only Python and `mitcad-cli`. `test_linkcheck.py`: its test.
+
+## A tooling design linked to its part
+
+The part stays as designed. A separate tooling design links it, copies it once, scales the copy for shrinkage and holds the parting line, slides and
+blocks. MitCad 0.93 follows most part changes by itself, but not all, and says little about some:
+
+- an edge projected into a sketch stays at its old place when the part's faces are numbered anew (a warning on the sketch only);
+- faces of a part that came from STEP are found by position only, also after the STEP was saved as `.mitcad`, so a moved face is lost;
+- an extrusion from picked edges can turn round;
+- a new opening is not shut off, and the core and cavity become one body.
+
+```
+linkcheck.py check   TOOLING.mitcad              what moved, broke, stayed behind, turned round or is newly open; writes no design
+linkcheck.py update  TOOLING.mitcad NEW.mitcad   the same, references put right where the face is found again; NEW is in the same folder
+linkcheck.py convert TOOLING.mitcad NEW.mitcad   edges projected into sketches go through a linked curve, which MitCad follows
+linkcheck.py accept  TOOLING.mitcad              the state the next check compares with; do it before the design is opened in the application
+```
+
+Faces are matched by the part's own names, by their numbers within one imported body, or by shape, place and neighbours. What was edited in the tooling
+since the accepted copy is left alone. A cut parting line and a new opening are reported, never guessed. Exit code 0 all followed, 1 needs a look, 2 failed.
+
 ## MyCAD server
 
 `POST /api/v1/sessions/:id/tooling {kind: lines|blocks}` exports the visible design as STEP (cached by STEP content and engine code) and runs
