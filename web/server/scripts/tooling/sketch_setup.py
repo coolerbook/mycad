@@ -4,7 +4,8 @@ The user decides: what they drew is used as drawn; the check only suggests what 
 
   sketch_setup.py NAME_tooling.mitcad SETUP.json [--body F2.b0] [--suggest]
 
-Sketch names (any plane, any case; a direction may follow the name, e.g. "Slide 2 -Y", "Lifter 1 +Y"):
+Sketch names (any plane, any case; words are enough: "main parting line", "Slider", "Slide 2 -Y", "Lifter 1 +Y"; the part's
+own edges MitCad shows in a sketch are left out; sketches of one slide name and direction are one slide, its largest outline used):
   Parting line   the line(s) where core and cavity meet, drawn where the part shows it (e.g. a side view at the rim's height).
                  Flat and square to the pull: a parting plane at that height; otherwise the line is used as drawn.
   Pull           optional: one line from the core side to the cavity side; else the check takes the pull it finds.
@@ -84,17 +85,23 @@ def main():
     for f in tl:
         if f.get("type") != "sketch" or f.get("suppressed"):
             continue
-        m = re.match(r"^\s*(parting line|pull|slide\s*(\d+)|lifter\s*(\d+))\s*([+-][xyz])?\s*$", f["name"], re.I)
-        if not m:
+        nm = f["name"].strip()
+        way = (re.search(r"([+-][xyz])\s*$", nm, re.I) or [None, ""])[1].upper()
+        low = nm.lower()
+        kind = "parting line" if "parting" in low else "pull" if re.match(r"^pull\b", low) else \
+            "slide" if re.search(r"\bslider?s?\b", low) else "lifter" if re.search(r"\blifters?\b", low) else None
+        if not kind:
             continue
         sk = Q({"query": "sketch", "uid": f["uid"]})
         fr = sk["frame"]
-        segs = [curve_pts(e) for e in sk["entities"] if e["type"] != "point" and not e.get("construction")]
-        kind, way = m.group(1).lower(), (m.group(4) or "").upper()
+        # the user's own curves: not construction, not the part's edges MitCad shows in the sketch (reference)
+        segs = [curve_pts(e) for e in sk["entities"] if e["type"] != "point" and not e.get("construction") and not e.get("reference")]
+        if not segs:
+            continue
         got.append(f["name"])
         if kind == "parting line":
             pts = [to3(fr, p) for s in segs for p in s]
-            setup["_parting_pts"] = pts
+            setup["_parting_pts"] = setup.get("_parting_pts", []) + pts
             setup["_parting_view"] = fr["normal"]
         elif kind == "pull":
             s = segs[0]
@@ -110,7 +117,16 @@ def main():
                 c = [sum(p[k] for p in pts) / len(pts) for k in range(3)]
                 n = fr["normal"]
                 d = n if sum((c[k] - mid[k]) * n[k] for k in range(3)) >= 0 else [-x for x in n]
-            setup["slides"].append({"id": f"sk{f['uid']}", "dir": [round(x, 6) for x in d], "region": {"kind": "outline", "pts": pts}, "own": True})
+            d = [round(x, 6) for x in d]
+            area = abs(sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(chain(segs), chain(segs)[1:] + chain(segs)[:1]))) / 2
+            same = next((x for x in setup["slides"] if x["_name"] == nm.lower() and x["dir"] == d), None)
+            if same:
+                same["_from"].append(f["uid"])
+                if area > same["_area"]:
+                    same.update(region={"kind": "outline", "pts": pts}, _area=area)
+            else:
+                setup["slides"].append({"id": f"sk{f['uid']}", "dir": d, "region": {"kind": "outline", "pts": pts}, "own": True,
+                                        "_name": nm.lower(), "_area": area, "_from": [f["uid"]]})
         else:
             pts = [to3(fr, p) for p in chain(segs)]
             if way:
@@ -121,6 +137,9 @@ def main():
                        [(bb["max"][k] - c[k], [-1 if j == k else 0 for j in range(3)]) for k in range(2)]
                 d = min(gaps)[1]
             setup["lifters"].append({"id": f"sk{f['uid']}", "dir": d, "foot": pts, "by": "sketch", "own": True})
+    used = [{"slide": n, "dir": x["dir"], "sketches": x.pop("_from")} for n, x in enumerate(setup["slides"], 1)]
+    for x in setup["slides"]:
+        x.pop("_name"), x.pop("_area")
     mc.tool("document_close", document=doc, discard=True)
     mc.close()
     pp = setup.pop("_parting_pts", None)
@@ -137,7 +156,7 @@ def main():
     setup["suggest"] = suggest or not (setup["slides"] and setup["lifters"])
     json.dump(setup, open(out, "w"), indent=1)
     print(json.dumps({"body": body, "sketches": got, "parting": setup.get("parting", {}).get("kind", "suggested"),
-                      "slides": len(setup["slides"]), "lifters": len(setup["lifters"]), "suggests_the_rest": setup["suggest"]}))
+                      "slides": used, "lifters": len(setup["lifters"]), "suggests_the_rest": setup["suggest"]}))
 
 
 if __name__ == "__main__":
