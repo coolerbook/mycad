@@ -136,6 +136,18 @@ fs::path MarkupStore::file_for(const std::string& design) const {
 }
 fs::path MarkupStore::img_for(const std::string& id) const { return dir_ / "img" / (id + ".png"); }
 
+bool MarkupStore::store_picture(const std::string& id, const json& body) const {
+  if (!body.contains("snapshot") || !body["snapshot"].is_string()) return false;
+  const std::string s = body["snapshot"].get<std::string>();
+  const std::string head = "data:image/png;base64,";
+  std::string png;
+  if (s.rfind(head, 0) != 0 || !b64decode(s.substr(head.size()), png)) return false;
+  if (png.size() <= 8 || png.size() >= 12 * 1024 * 1024 || png.compare(1, 3, "PNG") != 0) return false;
+  std::ofstream out(img_for(id), std::ios::binary | std::ios::trunc);
+  out.write(png.data(), static_cast<std::streamsize>(png.size()));
+  return static_cast<bool>(out);
+}
+
 json MarkupStore::load(const fs::path& p) const {
   std::ifstream in(p);
   if (!in) return json::object();
@@ -181,6 +193,11 @@ json MarkupStore::create(const std::string& file, const json& body, const std::s
   fs::path p = file_for(file);
   json d = load(p);
   if (!d.contains("markups")) d = {{"file", file}, {"next", 1}, {"markups", json::array()}};
+  // native: the comment of the design file itself (MitCad's "C1") that this markup carries to the reviewers
+  json native = clean(body.value("native", json()));
+  if (native.is_object())
+    for (auto& x : d["markups"])
+      if (x.contains("native") && x["native"] == native) return x; // one layer entry for each comment
   json m = {
       {"id", new_id()},
       {"n", d.value("next", 1)},
@@ -199,19 +216,8 @@ json MarkupStore::create(const std::string& file, const json& body, const std::s
       {"log", json::array({{{"at", now_ms()}, {"by", author}, {"what", "created"}}})},
       {"hasSnapshot", false},
   };
-  if (body.contains("snapshot") && body["snapshot"].is_string()) {
-    std::string s = body["snapshot"].get<std::string>();
-    auto comma = s.find(',');
-    if (s.rfind("data:image/png;base64,", 0) == 0 && comma != std::string::npos) {
-      std::string png;
-      if (b64decode(s.substr(comma + 1), png) && png.size() > 8 && png.size() < 12 * 1024 * 1024 &&
-          png.compare(1, 3, "PNG") == 0) {
-        std::ofstream out(img_for(m["id"].get<std::string>()), std::ios::binary | std::ios::trunc);
-        out.write(png.data(), static_cast<std::streamsize>(png.size()));
-        m["hasSnapshot"] = true;
-      }
-    }
-  }
+  if (native.is_object()) m["native"] = native;
+  if (store_picture(m["id"].get<std::string>(), body)) m["hasSnapshot"] = true;
   d["next"] = d.value("next", 1) + 1;
   d["markups"].push_back(m);
   save(p, d);
@@ -282,6 +288,7 @@ json MarkupStore::update(const std::string& id, const json& body, const std::str
     if (t != m.value("text", "")) log("edited");
     m["text"] = t;
   }
+  if (store_picture(id, body)) m["hasSnapshot"] = true;
   m["updated"] = now_ms();
   save(p, d);
   return m;

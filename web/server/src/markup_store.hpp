@@ -48,6 +48,7 @@ private:
 
   std::filesystem::path file_for(const std::string& design) const;
   std::filesystem::path img_for(const std::string& id) const;
+  bool store_picture(const std::string& id, const nlohmann::json& body) const; // body.snapshot: a PNG data URL
   nlohmann::json load(const std::filesystem::path& p) const;
   void save(const std::filesystem::path& p, const nlohmann::json& j) const;
   // finds the design file that holds markup id; returns the loaded document and the index

@@ -39,6 +39,7 @@ export interface Markup {
   hasSnapshot: boolean;
   older?: boolean;
   replies: { author: string; text: string; created: number; hubId?: number; files?: number }[];
+  native?: { id: string; created: string }; // carries this comment of the design file to the reviewers
   hub?: { project: string; space: string; version: number | string; comment: number; url: string; status: string };
   log: { at: number; by: string; what: string }[];
 }
@@ -108,6 +109,8 @@ interface MS {
   loadNative: (sessionId: string | null) => Promise<void>;
   send: (id: string, space: string, version: number | string) => Promise<boolean>;
   sync: (ids?: string[]) => Promise<void>;
+  /** the reviewer layer's entry for a comment of the design file, made on first use */
+  adopt: (c: FileComment, role: string) => Promise<Markup | null>;
   load: (file: string | null) => Promise<void>;
   loadAll: () => Promise<void>;
   startNew: () => void;
@@ -135,8 +138,8 @@ export const useMarkups = create<MS>((set, get) => ({
   native: [],
   nativeActive: null,
   async loadNative(sessionId) {
-    set({ native: [], nativeActive: null });
-    if (!sessionId) return;
+    set({ native: [] });
+    if (!sessionId) return set({ nativeActive: null });
     try {
       const d = await api.query(sessionId, { query: "comments" });
       const list = Array.isArray(d) ? d : d?.comments;
@@ -146,8 +149,33 @@ export const useMarkups = create<MS>((set, get) => ({
       /* a format without comments */
     }
   },
+  async adopt(c, role) {
+    const { file } = get();
+    if (!file) return null;
+    try {
+      const v = getScene()?.viewSnapshot();
+      const m = await call<Markup>("markups", "POST", {
+        file,
+        text: c.text,
+        role,
+        native: { id: c.id, created: c.created ?? "" },
+        target: c.label ? { bodyName: c.label } : null,
+        view: v ? { p: v.p, t: v.t, u: v.u, ortho: v.ortho, h: v.h, z: v.z } : null,
+        snapshot: await fileCommentPicture(c),
+      });
+      set({ list: [...get().list.filter((x) => x.id !== m.id), m], everywhere: null });
+      return m;
+    } catch (e: any) {
+      toast(e.message, true);
+      return null;
+    }
+  },
   async send(id, space, version) {
     try {
+      // a comment of the design file may have changed since it was passed on: the reviewers get it as it is now
+      const mine = get().list.find((x) => x.id === id);
+      const c = mine && get().native.find((x) => isFor(mine, x));
+      if (c) await call(`markups/${id}`, "POST", { text: c.text, snapshot: await fileCommentPicture(c) });
       const m = await call<Markup>(`markups/${id}/send`, "POST", { space, version });
       set({ list: get().list.map((x) => (x.id === id ? { ...m, older: x.older } : x)), everywhere: null });
       toast(`Sent to the review hub as C-${m.hub?.comment}`);
@@ -171,7 +199,7 @@ export const useMarkups = create<MS>((set, get) => ({
     if (why) toast(why, true);
   },
   async load(file) {
-    set({ file, list: file === get().file ? get().list : [], active: file === get().file ? get().active : null });
+    set({ file, nativeActive: file === get().file ? get().nativeActive : null, list: file === get().file ? get().list : [], active: file === get().file ? get().active : null });
     if (!file) return;
     try {
       const d = await call<{ me: string; markups: Markup[] }>("markups?file=" + encodeURIComponent(file));
@@ -184,6 +212,8 @@ export const useMarkups = create<MS>((set, get) => ({
         window.history.replaceState(null, "", url.pathname + url.search + url.hash);
         if (d.markups.some((m) => m.id === want)) {
           set({ active: want });
+          const m = d.markups.find((x) => x.id === want)!;
+          if (m.native) set({ nativeActive: m.native.id });
           window.dispatchEvent(new Event("mycad-show-markup"));
         } else toast("That markup is no longer there", true);
       }
@@ -293,6 +323,52 @@ export const useMarkups = create<MS>((set, get) => ({
   },
 }));
 
+const isFor = (m: Markup, c: FileComment) => m.native?.id === c.id && m.native.created === (c.created ?? "");
+const nativeOf = (m: Markup, native: FileComment[]) => native.find((c) => isFor(m, c));
+
+/** open a markup, or the comment of the design file it belongs to */
+function show(m: Markup, go: boolean) {
+  const c = nativeOf(m, useMarkups.getState().native);
+  if (!c) return useMarkups.getState().select(m.id, go);
+  useMarkups.setState({ nativeActive: c.id, active: null });
+  const w = go ? fileCommentPlace(c) : null;
+  if (w) getScene()?.centerOn(w);
+}
+
+/** what the reviewers see of a comment of the design file: its own pictures (MitCad's drawn captures), else the view with its pin */
+async function fileCommentPicture(c: FileComment): Promise<string | undefined> {
+  const sid = useStore.getState().session?.sessionId;
+  if (sid && c.attachments?.length) {
+    const imgs = await Promise.all(
+      c.attachments.map(async (a) => {
+        const d = await api.query(sid, { query: "comment_attachment", comment: c.id, id: a.id });
+        const img = new Image();
+        img.src = `data:${d.media_type};base64,${d.data}`;
+        await img.decode();
+        return img;
+      }),
+    );
+    const w = Math.max(...imgs.map((i) => i.width));
+    const h = imgs.reduce((t, i) => t + i.height, 0) + 8 * (imgs.length - 1);
+    const k = Math.min(1, 1600 / w, 4000 / h);
+    const cv = document.createElement("canvas");
+    cv.width = Math.round(w * k);
+    cv.height = Math.round(h * k);
+    const g = cv.getContext("2d")!;
+    g.scale(k, k);
+    let y = 0;
+    for (const i of imgs) {
+      g.drawImage(i, 0, y);
+      y += i.height + 8;
+    }
+    return cv.toDataURL("image/png");
+  }
+  const sc = getScene();
+  if (!sc) return undefined;
+  const at = fileCommentPlace(c);
+  return composite(sc.snapshotPNG(), [], at ? sc.toScreen(at) : null, sc.viewSize());
+}
+
 // The saved picture: the view, the strokes in red and the pin.
 async function composite(png: string, strokes: Stroke[], pin: { x: number; y: number } | null, size: [number, number]) {
   const img = new Image();
@@ -377,7 +453,7 @@ export function MarkupOverlay() {
   const mesh = useStore((s) => s.mesh);
   const refs = useRef(new Map<string, HTMLButtonElement>());
   const draftRef = useRef<HTMLDivElement>(null);
-  const shown = showPins ? list.filter((m) => m.target && (m.status !== "resolved" || m.id === active)) : [];
+  const shown = showPins ? list.filter((m) => m.target?.world && (m.status !== "resolved" || m.id === active)) : [];
   useEffect(() => {
     const sc = getScene();
     if (!sc) return;
@@ -629,6 +705,7 @@ function SendToHub({ m }: { m: Markup }) {
         <div className="dim">
           {s.version === "draft" ? "Only this space's contributors will see it, on the draft." : `Everyone who can open ${s.name} will see the note${m.hasSnapshot ? " and the picture" : ""}, on version ${s.version}.`}
           {m.replies.length > 0 && " Replies written here so far are not sent."}
+          {m.native && " Replies inside MitCad are not sent."}
         </div>
       )}
       <div className="row">
@@ -652,17 +729,22 @@ function SendToHub({ m }: { m: Markup }) {
 }
 
 // Comments kept in the .mitcad file by MitCad itself.
-function FileComments({ all }: { all: boolean }) {
-  const { native, nativeActive } = useMarkups();
-  const items = native.filter((c) => all || c.status !== "resolved" || c.id === nativeActive);
+function FileComments({ all, role }: { all: boolean; role: string }) {
+  const { native, nativeActive, list, adopt } = useMarkups();
+  const [busy, setBusy] = useState(false);
+  const layer = (c: FileComment) => list.find((m) => isFor(m, c));
+  const items = native
+    .filter((c) => all || c.status !== "resolved" || c.id === nativeActive || layer(c)?.status === "open")
+    .filter((c) => !role || layer(c)?.role === role);
   if (!items.length) return null;
   return (
     <>
-      <div className="mk-sub mk-file-head" title="Written in MitCad and saved in the design file. Change them in MitCad.">
-        In the design file (read only)
+      <div className="mk-sub mk-file-head" title="Written in MitCad and saved in the design file. Their text is changed in MitCad; owners and reviewers' answers are kept here.">
+        MitCad comments (in the design file)
       </div>
       {items.map((c) => {
         const on = c.id === nativeActive;
+        const m = layer(c);
         return (
           <div key={c.id} className={"mk-card s-" + c.status + (on ? " on" : "")}>
             <div
@@ -681,7 +763,9 @@ function FileComments({ all }: { all: boolean }) {
                   {c.created && " · " + when(Date.parse(c.created))}
                   {c.label && " · " + c.label}
                   {c.orphaned && <span className="mk-st">Target gone</span>}
-                  {c.status !== "open" && <span className="mk-st">{STATUS[c.status]}</span>}
+                  {c.status !== "open" && <span className="mk-st">{STATUS[c.status]} in MitCad</span>}
+                  {m?.role && <span className="mk-role">{m.role}</span>}
+                  {m?.hub && <span className="mk-st">Reviewers: {STATUS[m.status]}</span>}
                 </div>
               </div>
             </div>
@@ -696,6 +780,24 @@ function FileComments({ all }: { all: boolean }) {
                   </div>
                 ))}
                 {c.resolution && <div className="mk-reply">Done: {c.resolution}</div>}
+                <div className="mk-sub mk-file-head">Reviewers</div>
+                {m ? (
+                  <Thread m={m} />
+                ) : (
+                  <div className="row">
+                    <button
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        await adopt(c, "");
+                        setBusy(false);
+                      }}
+                    >
+                      <Icon n="plus" size={15} />
+                      Pass to someone or send for review
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -731,7 +833,7 @@ function Thread({ m }: { m: Markup }) {
   const [showLog, setShowLog] = useState(false);
   return (
     <div className="mk-thread">
-      {m.hasSnapshot && (
+      {m.hasSnapshot && !m.native && (
         <a href={`${API}markups/${m.id}/snapshot`} target="_blank" rel="noreferrer">
           <img className="mk-shot" src={`${API}markups/${m.id}/snapshot`} alt={`Markup ${m.n}`} />
         </a>
@@ -794,7 +896,8 @@ function Thread({ m }: { m: Markup }) {
           className="ghost"
           title="Delete this markup"
           onClick={() => {
-            if (confirm(`Delete markup ${m.n}? This cannot be undone.${m.hub ? " The comment on the review hub stays." : ""}`)) void st.remove(m.id);
+            const what = m.native ? `the reviewer notes on ${m.native.id}` : `markup ${m.n}`;
+            if (confirm(`Delete ${what}? This cannot be undone.${m.hub ? " The comment on the review hub stays." : ""}${m.native ? " The comment in the design file stays." : ""}`)) void st.remove(m.id);
           }}
         >
           <Icon n="close" size={15} />
@@ -824,6 +927,7 @@ export function MarkupPanel() {
   }, [scope, st.everywhere]);
   const src = scope === "all" ? st.everywhere ?? [] : st.list;
   const items = src
+    .filter((m) => scope === "all" || !nativeOf(m, st.native)) // shown with the comment it belongs to
     .filter((m) => (filter === "open" ? m.status !== "resolved" : true))
     .filter((m) => !role || m.role === role)
     .sort((a, b) => (scope === "all" ? b.updated - a.updated : a.n - b.n));
@@ -866,7 +970,7 @@ export function MarkupPanel() {
         </select>
         <RoleSelect value={role} onChange={setRole} none="Any owner" />
       </div>
-      {!items.length && <p className="dim">{scope === "design" ? "No markups on this design yet." : "No markups yet."}</p>}
+      {!items.length && <p className="dim">{scope === "design" ? (st.native.length ? "No MyCAD markups on this design." : "No markups on this design yet.") : "No markups yet."}</p>}
       {items.map((m) => {
         const on = st.active === m.id && scope === "design";
         return (
@@ -877,13 +981,13 @@ export function MarkupPanel() {
                 if (scope === "all") {
                   if (m.file !== session?.path) void useStore.getState().openFile(m.file);
                   setScope("design");
-                  setTimeout(() => useMarkups.getState().select(m.id, true), 50);
+                  setTimeout(() => show(m, true), 50);
                   return;
                 }
                 st.select(on ? null : m.id, !on);
               }}
             >
-              <span className={"mk-num s-" + m.status}>{m.n}</span>
+              <span className={"mk-num s-" + m.status + (m.native ? " infile" : "")}>{m.native ? m.native.id : m.n}</span>
               <div className="mk-body">
                 <div className="mk-text">{m.text || <i className="dim">(picture only)</i>}</div>
                 <div className="dim mk-meta">
@@ -899,7 +1003,7 @@ export function MarkupPanel() {
           </div>
         );
       })}
-      {scope === "design" && !role && <FileComments all={filter === "all"} />}
+      {scope === "design" && <FileComments all={filter === "all"} role={role} />}
     </div>
   );
 }

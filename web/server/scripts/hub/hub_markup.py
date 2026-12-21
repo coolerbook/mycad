@@ -123,7 +123,8 @@ def send(cfg, req):
         raise Refused("This design is in no review hub project")
     target = m.get("target") or {}
     link = cfg.get("viewer", "").rstrip("/") + "/?" + urllib.parse.urlencode({"file": req["file"], "markup": m["id"]}) if cfg.get("viewer") else ""
-    tail = "\n\nMarkup %d on %s%s" % (m["n"], os.path.basename(req["file"]), ", part " + target["bodyName"] if target.get("bodyName") else "")
+    name = "MitCad comment " + m["native"]["id"] if m.get("native") else "Markup %d" % m["n"]
+    tail = "\n\n%s on %s%s" % (name, os.path.basename(req["file"]), ", part " + target["bodyName"] if target.get("bodyName") else "")
     if link:
         tail += "\nOpen in MyCAD (needs MyCAD access): " + link
     text = m.get("text") or "See the picture."
