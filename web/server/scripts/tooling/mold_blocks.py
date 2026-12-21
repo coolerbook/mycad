@@ -90,7 +90,7 @@ def main():
     tl = Q({"query": "timeline"})
     feats = tl["features"] if isinstance(tl, dict) else tl
     groups = tl.get("groups", []) if isinstance(tl, dict) else []
-    ours = re.compile(r"^(MoldBox|Steel|CoreCavitySplit|Core inside|Slide \d+ (envelope|block|steel|out))$")
+    ours = re.compile(r"^(MoldBox|Steel|CoreCavitySplit|Core inside|(Slide|Lifter) \d+ (envelope|block|steel|out))$")
     old = [f["uid"] for f in feats if ours.match(f["name"])]
     before = {f["uid"] for f in feats} - set(old)
 
@@ -145,6 +145,27 @@ def main():
              "def": {"type": "extrude", "profiles": [{"sketch": sk, "point": inside}], "start": {"type": "offset", "offset": round(z0, 4)},
                      "extent": {"type": "distance", "distance": round(z1 - z0, 4)}, "operation": "new_body"}},
         ]
+    # lifters: the core's steel inside each lifter's outline (seen along the pull), from its lower end up; first version: straight up
+    info = {l["id"]: l for l in check.get("lifters", [])}
+    lifts = []
+    for n, l in enumerate(check["setup"].get("lifters", []), 1):
+        foot = [[round(q[0], 4), round(q[1], 4)] for q in l.get("foot", [])]
+        i = info.get(l["id"])
+        if len(foot) < 3 or not i:
+            continue
+        z0 = max(i["low"], lo[2])
+        nm = f"Lifter {n}"
+        lifts.append((nm, i))
+        sk = {"ref": f"lk{n}.uid"}
+        S.append({"cmd": "sketch.create", "name": f"{nm} envelope", "plane": "xy", "as": f"lk{n}"})
+        for j in range(len(foot)):
+            st = foot[0] if j == 0 else {"ref": f"l{n}_{j - 1}.end"}
+            en = {"ref": f"l{n}_0.start"} if j == len(foot) - 1 else foot[j + 1]
+            S.append({"cmd": "sketch.add_line", "sketch": sk, "start": st, "end": en, "as": f"l{n}_{j}"})
+        inside = [round(sum(q[0] for q in foot) / len(foot), 4), round(sum(q[1] for q in foot) / len(foot), 4)]
+        S.append({"cmd": "add_feature", "name": f"{nm} block",
+                  "def": {"type": "extrude", "profiles": [{"sketch": sk, "point": inside}], "start": {"type": "offset", "offset": round(z0, 4)},
+                          "extent": {"type": "distance", "distance": round(hi[2] - z0, 4)}, "operation": "new_body"}})
     if dry:
         print(json.dumps(S, indent=1))
         return
@@ -181,14 +202,23 @@ def main():
     S += [{"cmd": "rename_body", "uid": core, "name": "Core"}, {"cmd": "rename_body", "uid": cav[0]["uid"], "name": "Cavity"}]
     for nm, _ in names:
         S.append({"cmd": "rename_body", "uid": U[f"{nm} block"] + ".b0", "name": nm})
+    refs = [{"ref": "ci.uid"}] if loose else []
+    for k, (nm, _) in enumerate(lifts):
+        e = U[f"{nm} block"] + ".b0"
+        S += [
+            {"cmd": "add_feature", "name": f"{nm} steel", "def": {"type": "combine", "target": e, "tools": [core], "operation": "intersect", "keep_tools": True}, "as": f"ls{k}"},
+            {"cmd": "add_feature", "name": f"{nm} out", "def": {"type": "combine", "target": core, "tools": [e], "operation": "cut", "keep_tools": True}, "as": f"lo{k}"},
+            {"cmd": "rename_body", "uid": e, "name": nm},
+        ]
+        refs += [{"ref": f"ls{k}.uid"}, {"ref": f"lo{k}.uid"}]
     new = [x["uid"] for x in (r["q"][0]["features"] if isinstance(r["q"][0], dict) else r["q"][0]) if x["uid"] not in before]
-    S.append({"cmd": "group_features", "features": new + ([{"ref": "ci.uid"}] if loose else []), "name": "Mold blocks"})
+    S.append({"cmd": "group_features", "features": new + refs, "name": "Mold blocks"})
     C(S)
     out = [{"uid": b["uid"], "name": b["name"], "volume_cm3": round(b.get("volume", 0) / 1000, 1)} for b in bodies(Q({"query": "bodies", "properties": True}))]
     mc.tool("document_save", document=doc, path=os.path.basename(path), overwrite=True)
     mc.tool("document_close", document=doc)
     mc.close()
-    print(json.dumps({"slides": names, "bodies": out}, indent=1))
+    print(json.dumps({"slides": names, "lifters": [(nm, i["state"], i["note"]) for nm, i in lifts], "bodies": out}, indent=1))
 
 
 if __name__ == "__main__":
