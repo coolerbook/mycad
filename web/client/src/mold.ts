@@ -3,6 +3,7 @@
 // piece that forms each bit of surface, the draft against that piece's own direction, undercuts and wall thickness.
 // Pure calculation: no three.js, no DOM (test/mold.test.ts runs it in node). Lengths in mm, angles in degrees.
 
+import type { Saved } from "./sketch.ts";
 export type V3 = [number, number, number];
 export const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -42,17 +43,17 @@ export type Parting =
   | { kind: "none" }
   | { kind: "edges"; edges: V3[] } // a point on each picked edge (survives a new mesh of the same part)
   | { kind: "plane"; at: V3; n: V3 } // a flat parting surface: a picked face or a height
-  | { kind: "sketch"; view: V3; pts: V3[] }; // a line drawn looking along `view`; it runs on level past its ends
+  | { kind: "sketch"; view: V3; pts: V3[]; sk?: Saved }; // a line drawn looking along `view`; it runs on level past its ends
 export type Region =
   | { kind: "auto" } // every undercut this direction can free
   | { kind: "edges"; edges: V3[] }
-  | { kind: "outline"; pts: V3[] }; // closed outline drawn looking against the slide's direction
+  | { kind: "outline"; pts: V3[]; sk?: Saved }; // closed outline drawn looking against the slide's direction
 export type Slide = { id: string; dir: V3; region: Region; own?: boolean };
 /** a lifter: a piece of the core that rises with the part and slips sideways (`dir`) out of an undercut inside. foot: its outline
  *  seen along the pull; it reaches from just below the undercut up to the part's inside. inside: it does not lean, but rises straight with
  *  the part and is pulled sideways once both are off the core. own: the direction is the user's and is never changed by the program.
  *  travel, bottom: the user's own, else worked out from the undercut */
-export type Lifter = { id: string; dir: V3; foot: V3[]; by: "auto" | "edges" | "sketch"; edges?: V3[]; inside?: boolean; own?: boolean; travel?: number; bottom?: number };
+export type Lifter = { id: string; dir: V3; foot: V3[]; by: "auto" | "edges" | "sketch"; edges?: V3[]; inside?: boolean; own?: boolean; travel?: number; bottom?: number; sk?: Saved };
 export type Resin = { name: string; supplier: string; shrink: number | null };
 export type Limits = { draft: number; wallMin: number; wallMax: number };
 export type Setup = { pull: V3 | null; flip: boolean; parting: Parting; slides: Slide[]; lifters: Lifter[]; stroke: number | null; margin?: number; notches?: boolean; resin: Resin; limits: Limits; asked?: { slides?: boolean; lifters?: boolean } };

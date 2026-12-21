@@ -1,6 +1,9 @@
 // The 3D view: draws an MCG1 packet with three.js, picks faces/edges/vertices/bodies,
 // clips with a capped section plane, explodes instances and shows measure and sketch overlays.
 import * as THREE from "three";
+import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
+import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { BodyMesh, ExplodePlacementsData, InstanceInfo, MeshPacket } from "./api";
 
@@ -38,7 +41,11 @@ export interface SketchOverlay {
   y: number[];
   segments: number[][]; // [u0, v0, u1, v1] in sketch coordinates
   points: number[][];
+  more?: { color: number; segments: number[][]; points: number[][]; size?: number }[]; // the same in other colours
+  label?: { uv: [number, number]; text: string } | null;
 }
+/** the pointer on the sketch plane; mm: how much one pixel is there */
+export type SketchPointer = { k: "down" | "move" | "drag" | "up" | "click"; uv: [number, number]; mm: number; touch: boolean };
 
 interface Inst {
   key: string;
@@ -153,6 +160,7 @@ export class Scene3D {
   private measureGroup = new THREE.Group();
   private sectionGroup = new THREE.Group();
   private sketchGroup = new THREE.Group();
+  private sketchLabel = false;
   private explodeTrailGroup = new THREE.Group();
   private geoms = new Map<string, { geo: THREE.BufferGeometry; edge: THREE.BufferGeometry | null }>();
   private insts: Inst[] = [];
@@ -202,6 +210,8 @@ export class Scene3D {
   pickOverride: ((p: Pick | null) => void) | null = null;
   /** called after every frame is drawn (markup pins follow the camera) */
   afterRender = new Set<() => void>();
+  private onSketch: ((e: SketchPointer) => boolean) | null = null;
+  private sketchHold = false; // a point of the sketch is being dragged
   private sketchFrame: { o: THREE.Vector3; x: THREE.Vector3; y: THREE.Vector3 } | null = null;
 
   constructor(el: HTMLElement) {
@@ -1658,13 +1668,44 @@ export class Scene3D {
 
   private onDown = (e: PointerEvent) => {
     this.down = { x: e.clientX, y: e.clientY, t: performance.now() };
+    if (this.onSketch && e.button === 0 && e.isPrimary && this.sketchSend("down", e)) {
+      this.sketchHold = true;
+      this.controls.enabled = false;
+    }
   };
+
+  /** hands the pointer to the sketch; dragging the view then moves it sideways, so that it stays square to the sketch */
+  startSketchInput(f: ((e: SketchPointer) => boolean) | null) {
+    this.onSketch = f;
+    this.setHover(null);
+    this.sketchHold = false;
+    this.controls.enabled = true;
+    this.controls.mouseButtons = { LEFT: f ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: f ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN };
+    this.controls.touches = { ONE: f ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+    this.renderer.domElement.style.cursor = f ? "crosshair" : "";
+  }
+  private sketchSend(k: SketchPointer["k"], e: PointerEvent): boolean {
+    const f = this.sketchFrame;
+    if (!f || !this.onSketch) return false;
+    this.ray.setFromCamera(this.ndc(e), this.camera);
+    const hit = this.ray.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(f.x.clone().cross(f.y).normalize(), f.o), new THREE.Vector3());
+    if (!hit) return false;
+    const rel = hit.clone().sub(f.o);
+    return this.onSketch({ k, uv: [rel.dot(f.x), rel.dot(f.y)], mm: this.worldPerPixel(hit), touch: e.pointerType === "touch" });
+  }
 
   private onUp = (e: PointerEvent) => {
     const d = this.down;
     this.down = null;
+    if (this.sketchHold) {
+      this.sketchHold = false;
+      this.controls.enabled = true;
+      this.sketchSend("up", e);
+      return;
+    }
     if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6 || performance.now() - d.t > 700) return;
     if (e.button !== 0) return;
+    if (this.onSketch) return void this.sketchSend("click", e);
     if (this.onSketchPoint && this.sketchFrame) {
       this.ray.setFromCamera(this.ndc(e), this.camera);
       const f = this.sketchFrame;
@@ -1688,7 +1729,9 @@ export class Scene3D {
   };
 
   private onMove = (e: PointerEvent) => {
+    if (this.sketchHold) return void this.sketchSend("drag", e);
     if (e.pointerType === "touch" || this.down || e.buttons) return;
+    if (this.onSketch) return void this.sketchSend("move", e);
     if (this.onSketchPoint) return;
     this.setHover(this.pickAt(e, false));
   };
@@ -1789,12 +1832,35 @@ export class Scene3D {
   setSketch(s: SketchOverlay | null) {
     this.clearGroup(this.sketchGroup);
     this.sketchFrame = null;
+    if (this.sketchLabel) (this.labelAt = null), (this.label.style.display = "none"), (this.sketchLabel = false);
     if (s) {
       const o = new THREE.Vector3().fromArray(s.origin);
       const x = new THREE.Vector3().fromArray(s.x).normalize();
       const y = new THREE.Vector3().fromArray(s.y).normalize();
       this.sketchFrame = { o, x, y };
       const at = (u: number, v: number) => o.clone().addScaledVector(x, u).addScaledVector(y, v).toArray();
+      for (const m of s.more ?? []) {
+        const buf = (l: number[][]) => {
+          const g = new THREE.BufferGeometry();
+          g.userData.own = true;
+          return g.setAttribute("position", new THREE.Float32BufferAttribute(l.flatMap((q) => at(q[0], q[1])), 3));
+        };
+        const wide = new LineSegmentsGeometry();
+        wide.userData.own = true;
+        const l = new LineSegments2(wide, new LineMaterial({ color: m.color, linewidth: 2.5, depthTest: false }));
+        l.visible = m.segments.length > 0;
+        if (l.visible) wide.setPositions(m.segments.flatMap((q) => [...at(q[0], q[1]), ...at(q[2], q[3])]));
+        const p = new THREE.Points(buf(m.points), new THREE.PointsMaterial({ color: m.color, size: m.size ?? 6, sizeAttenuation: false, depthTest: false }));
+        l.renderOrder = 52;
+        p.renderOrder = 53;
+        this.sketchGroup.add(l, p);
+      }
+      if (s.label !== undefined) {
+        this.labelAt = s.label ? new THREE.Vector3(...at(s.label.uv[0], s.label.uv[1])) : null;
+        this.label.textContent = s.label?.text ?? "";
+        if (!s.label) this.label.style.display = "none";
+        this.sketchLabel = true;
+      }
       const pos: number[] = [];
       for (const sg of s.segments) pos.push(...at(sg[0], sg[1]), ...at(sg[2], sg[3]));
       const g = new THREE.BufferGeometry();

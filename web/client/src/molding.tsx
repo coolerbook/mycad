@@ -11,6 +11,8 @@ import {
   across, add, analyse, AXES, buildTopo, chainMid, chainsAt, closeLine, cross, dirName, dot, len, loopInfo, loopsThrough, meeting, nearestChain, prepare,
   flat, footRound, footSeen, fromAngles, lifterDir, toAngles, snapAxis, sub, suggestLifters, suggestSlides, unit, MARGIN, type Finding, type Lifter, type Limits, type Resin, type Result, type Setup, type Slide, type Surface, type Topo, type V3,
 } from "./mold";
+import { line, polyline, type P, type Path, type Saved } from "./sketch";
+import { Sketcher } from "./sketcher";
 import { steelInput, type Steel } from "./toolsteel";
 
 // draft, thinnest and thickest wall: usual guide values, to be set per project in the panel
@@ -95,7 +97,6 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
   const [tool, setTool] = useState<Tool>(null);
   const [folded, setFolded] = useState(false);
   const [whole, setWhole] = useState(true);
-  const [draft, setDraft] = useState<V3[]>([]); // points of the line being drawn
   const [pin, setPin] = useState<Finding | null>(null);
   const section = useStore((s) => s.section.on);
   const explode = useStore((s) => s.explode);
@@ -394,85 +395,78 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
     setLifter(target, { dir: d, own: true, foot });
   };
 
-  // --- drawing a line on a plane facing the viewer
-  const frame = useRef<{ o: V3; x: V3; y: V3; w: V3 } | null>(null);
-  const startSketch = (target: string, side = false) => {
+  // --- drawing on a plane facing the viewer (sketcher.tsx)
+  const [frame, setFrame] = useState<{ o: V3; x: V3; y: V3; w: V3; start: Path[]; n: number } | null>(null);
+  const sides = () => {
+    const [u, v] = across(D);
+    return [u, v, [-u[0], -u[1], -u[2]] as V3, [-v[0], -v[1], -v[2]] as V3];
+  };
+  const startSketch = (target: string, side = false, from?: V3) => {
     const sc = getScene();
     if (!sc || !geo) return;
-    const T = geo.T;
-    const slide = setup.slides.find((s) => s.id === target);
+    const slide = setup.slides.find((s) => s.id === target), lifter = setup.lifters.find((l) => l.id === target);
+    const old = from ? undefined : slide ? (slide.region.kind === "outline" ? slide.region : undefined) : lifter ? (!!lifter.sk?.side === side && lifter.by === "sketch" ? { sk: lifter.sk, pts: lifter.foot } : undefined) : setup.parting.kind === "sketch" ? setup.parting : undefined;
     let w: V3;
-    const lifter = setup.lifters.find((l) => l.id === target);
-    if (side && lifter?.foot.length) w = flat([-lifter.dir[0], -lifter.dir[1], -lifter.dir[2]], D); // from the side it faces
+    if (from) w = from;
+    else if (side && lifter?.foot.length) w = flat([-lifter.dir[0], -lifter.dir[1], -lifter.dir[2]], D); // from the side it faces
     else if (target && !slide && !side) w = [-D[0], -D[1], -D[2]]; // into the part from the core side
     else if (slide) w = unit(slide.dir);
+    else if (!target && old && "view" in old) w = unit(old.view as V3);
     else {
       // look square at the part from the side nearest to the present view
       const e = sc.eyeDir() as V3;
-      const [u, v] = across(D);
-      w = [u, v, [-u[0], -u[1], -u[2]] as V3, [-v[0], -v[1], -v[2]] as V3].reduce((a, b) => (dot(b, e) > dot(a, e) ? b : a));
+      w = sides().reduce((a, b) => (dot(b, e) > dot(a, e) ? b : a));
     }
-    const y = Math.abs(dot(w, D)) < 0.9 ? unit(add(D, w, -dot(D, w))) : across(w)[1];
-    const c: V3 = [(T.lo[0] + T.hi[0]) / 2, (T.lo[1] + T.hi[1]) / 2, (T.lo[2] + T.hi[2]) / 2];
-    frame.current = { o: add(c, w, T.diag * 0.6), x: cross(y, w), y, w };
-    setDraft([]);
+    const y = Math.abs(dot(w, D)) < 0.9 ? unit(add(D, w, -dot(D, w))) : across(w)[1], x = cross(y, w);
+    const far = Math.max(...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => dot([i & 1 ? geo.T.lo[0] : geo.T.hi[0], i & 2 ? geo.T.lo[1] : geo.T.hi[1], i & 4 ? geo.T.lo[2] : geo.T.hi[2]], w)));
+    const f = { o: [w[0] * (far + 1), w[1] * (far + 1), w[2] * (far + 1)] as V3, x, y, w };
+    // what was drawn before is opened again; an outline made another way is there to start from
+    const uv = (p: V3): P => [dot(p, x), dot(p, y)];
+    let start: Path[] = [];
+    const k = old?.sk;
+    if (k && dot(k.w, w) > 0.99999 && dot(k.x, x) > 0.99999) start = k.paths;
+    else if (old?.pts.length) start = [polyline(old.pts.map(uv), !!target)];
+    else if (lifter?.foot.length && !side && !from) start = [polyline(lifter.foot.map(uv), true)];
+    if (start.length === 1 && start[0].pts.length === 1) start = [line([start[0].pts[0][0] - geo.T.diag / 2, start[0].pts[0][1]], [start[0].pts[0][0] + geo.T.diag / 2, start[0].pts[0][1]])];
+    if (start.length === 1 && start[0].closed && start[0].pts.length === 4 && !start[0].kind) {
+      const q = start[0].pts, level = (a: P, b: P) => Math.abs(a[0] - b[0]) < 1e-3 || Math.abs(a[1] - b[1]) < 1e-3;
+      if (q.every((a, i) => level(a, q[(i + 1) % 4]) && !start[0].k[i])) start = [{ ...start[0], kind: "rect" }];
+    }
+    setFrame({ ...f, start, n: Date.now() });
     setTool({ k: "sketch", target, side });
     sc.setOrtho(true);
-    sc.lookFrom(w, sc.instanceBox(tab.inst) ?? undefined);
+    look0(w);
   };
-  useEffect(() => {
-    const sc = getScene(), f = frame.current;
-    if (!sc || !geo || tool?.k !== "sketch" || !f) return;
-    const o = add(f.o, shift());
-    const uv = (p: V3) => [dot(sub(p, f.o), f.x), dot(sub(p, f.o), f.y)];
-    const q = draft.map(uv);
-    const segments = q.slice(1).map((b, i) => [...q[i], ...b]);
-    if (tool.target && q.length > 2) segments.push([...q[q.length - 1], ...q[0]]);
-    if (!tool.target && q.length) {
-      // the line runs on level past both ends
-      const s = [...q].sort((a, b) => a[0] - b[0]), r = geo.T.diag;
-      segments.push([-r, s[0][1], ...s[0]], [...s[s.length - 1], r, s[s.length - 1][1]]);
-    }
-    sc.setSketch({ origin: o, x: f.x, y: f.y, segments, points: q });
-    sc.onSketchPoint = ([u, v]) => {
-      const tol = geo.T.diag * 0.012, l = q[q.length - 1];
-      if (tool.target && q.length > 2 && Math.hypot(u - q[0][0], v - q[0][1]) < tol * 1.5) return finish(draft);
-      if (l && Math.abs(v - l[1]) < tol) v = l[1]; // nearly level or upright: make it so
-      if (l && Math.abs(u - l[0]) < tol) u = l[0];
-      setDraft([...draft, add(add(f.o, f.x, u), f.y, v)]);
-    };
-  }, [tool, draft, geo]);
+  const look0 = (w: V3) => getScene()?.lookFrom(w, getScene()!.instanceBox(tab.inst) ?? undefined);
   useEffect(() => {
     if (tool?.k !== "sketch") return;
-    return () => {
-      const sc = getScene();
-      if (!sc) return;
-      sc.onSketchPoint = null;
-      sc.setSketch(null);
-      sc.setOrtho(useStore.getState().ortho);
-    };
+    return () => getScene()?.setOrtho(useStore.getState().ortho);
   }, [tool]);
-  const finish = (pts: V3[]) => {
-    const f = frame.current!;
+  const chains = useMemo(() => (geo ? geo.T.chains.map((c) => c.pts) : []), [geo]);
+  const finish = (q: P[], paths: Path[]): string | void => {
+    const f = frame!, pts = q.map((p) => add(add(add([0, 0, 0], f.w, dot(f.o, f.w)), f.x, p[0]), f.y, p[1]));
+    const sk: Saved = { o: f.o, x: f.x, y: f.y, w: f.w, paths, side: !!tool?.side };
     if (tool?.target) {
       const l = setup.lifters.find((x) => x.id === tool.target);
-      if (pts.length > 2 && l && tool.side) {
+      if (l && tool.side) {
         const back: V3 = [-f.w[0], -f.w[1], -f.w[2]], dir = l.foot.length ? l.dir : snapAxis(back, 0.01);
         const seen = res && footSeen(geo!.T, res, dir, pts);
-        if (!seen) return useStore.getState().say("Nothing of the core's side lies inside this outline", true);
-        setLifter(l.id, { ...seen, dir, by: "sketch", edges: undefined, own: true });
-      } else if (pts.length > 2 && l) {
-        const dir = l.own ? l.dir : lifterDir(geo!.T, geo!.S, { ...setup, lifters: setup.lifters.filter((x) => x.id !== tool.target) }, pts, D);
-        setLifter(tool.target, { foot: pts, dir, by: "sketch", edges: undefined, bottom: undefined });
-      } else if (pts.length > 2) setSlide(tool.target, { region: { kind: "outline", pts } });
-    } else if (pts.length) change({ parting: { kind: "sketch", view: f.w, pts }, pull: null, flip: false });
+        if (!seen) return "Nothing of the core's side lies inside this outline.";
+        setLifter(l.id, { ...seen, dir, by: "sketch", edges: undefined, own: true, sk });
+      } else if (l) {
+        // an outline adjusted where it is keeps its direction
+        const mid = (q: V3[]) => q.reduce((m, p) => add(m, p, 1 / q.length), [0, 0, 0] as V3), size = Math.max(0, ...l.foot.map((p) => Math.hypot(...add(p, mid(l.foot), -1))));
+        const same = l.foot.length > 0 && Math.hypot(...across(D).map((u) => dot(add(mid(pts), mid(l.foot), -1), u))) < size;
+        const dir = l.own || same ? l.dir : lifterDir(geo!.T, geo!.S, { ...setup, lifters: setup.lifters.filter((x) => x.id !== tool.target) }, pts, D);
+        setLifter(tool.target, { foot: pts, dir, by: "sketch", edges: undefined, bottom: undefined, sk });
+      } else setSlide(tool.target, { region: { kind: "outline", pts, sk } });
+    } else change({ parting: { kind: "sketch", view: f.w, pts, sk }, pull: null, flip: false });
     endTool();
   };
   /** leaves a drawing or picking tool; a lifter that got no outline goes again */
   const endTool = () => {
     if (tool?.target) change((s) => (s.lifters.some((l) => !l.foot.length) ? { lifters: s.lifters.filter((l) => l.foot.length) } : {}));
     setTool(null);
-    setDraft([]);
   };
 
   // --- the panel
@@ -529,6 +523,14 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
   if (tool) {
     const slideNo = setup.slides.findIndex((s) => s.id === tool.target) + 1, liftNo = setup.lifters.findIndex((s) => s.id === tool.target) + 1;
     const what = slideNo ? `slide ${slideNo}` : liftNo ? `${setup.lifters[liftNo - 1].inside ? "inside slide" : "lifter"} ${liftNo}` : "parting line";
+    if (tool.k === "sketch" && frame && geo) {
+      const free = !tool.target || (tool.side && !setup.lifters.find((l) => l.id === tool.target)?.foot.length);
+      return (
+        <Sketcher key={frame.n} frame={frame} shift={shift()} chains={chains} loop={(i) => loopsThrough(geo.T, i, frame.w)[0] ?? [i]} outline={!!tool.target} what={what} names={[dirName(frame.x).replace("+", ""), dirName(frame.y).replace("+", "")]}
+          start={frame.start} reach={geo.T.diag} touch={phone} onLook={() => look0(frame.w)} onDone={finish} onCancel={endTool}
+          views={free ? sides().map((w) => ({ name: dirName(w), on: dot(w, frame.w) > 0.99, go: () => startSketch(tool.target, !!tool.side, w) })) : undefined} />
+      );
+    }
     return (
       <div className="mk-hint mold-hint" style={{ borderLeftColor: hex(COL.line) }}>
         {tool.k === "edges" && (
@@ -548,14 +550,6 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
             )}
             <button onClick={() => setEdges(tool.target, [])}>Clear</button>
             <button className="primary" onClick={endTool}>Done</button>
-          </>
-        )}
-        {tool.k === "sketch" && (
-          <>
-            <span>{tool.target ? `Outline of ${what}: click its corners` : "Parting line: one point for a level line, more for steps"}</span>
-            <button disabled={!draft.length} onClick={() => setDraft(draft.slice(0, -1))}>Undo</button>
-            <button onClick={endTool}>Cancel</button>
-            <button className="primary" disabled={draft.length < (tool.target ? 3 : 1)} onClick={() => finish(draft)}>Done</button>
           </>
         )}
         {tool.k === "along" && (
@@ -695,7 +689,7 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
                   const by = +e.target.value - level;
                   if (isFinite(by))
                     change((s) =>
-                      s.parting.kind === "sketch" ? { parting: { ...s.parting, pts: s.parting.pts.map((p) => add(p, D, by)) } } : s.parting.kind === "plane" ? { parting: { ...s.parting, at: add(s.parting.at, D, by) } } : {},
+                      s.parting.kind === "sketch" ? { parting: { ...s.parting, pts: s.parting.pts.map((p) => add(p, D, by)), sk: undefined } } : s.parting.kind === "plane" ? { parting: { ...s.parting, at: add(s.parting.at, D, by) } } : {},
                     );
                 }}
               />

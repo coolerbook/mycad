@@ -7,7 +7,7 @@
     "dev": "vite --port 5173",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/mold.test.ts",
+    "test": "node --test test/mold.test.ts test/sketch.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -275,6 +275,28 @@ header { display: flex; align-items: center; gap: 8px; height: calc(46px + env(s
 .mold-ramp { width: 40px; height: 12px; border-radius: 2px; background: linear-gradient(90deg, #1d4ed8, #a7f3d0); }
 .mold-hint { max-width: calc(100% - 20px); white-space: normal; flex-wrap: wrap; border-left-color: #0891b2; }
 
+.mk-hint.sk-bar { flex-direction: column; align-items: stretch; gap: 6px; width: min(640px, calc(100% - 20px)); white-space: normal; border-left-color: #0891b2; }
+.sk-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.sk-bar button { padding: 4px 9px; min-height: 30px; }
+.sk-bar select { width: auto; min-height: 30px; }
+.sk-bar .grow { flex: 1; }
+.sk-tools button { display: inline-flex; align-items: center; gap: 5px; }
+.sk-tools button.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+.sk-size { background: var(--panel2); border-radius: 8px; padding: 5px 8px; }
+.sk-size input { width: 74px; }
+.mobile .mk-hint.sk-bar { top: auto; bottom: 8px; padding: 8px; }
+.mobile .sk-bar button { padding: 5px 8px; min-height: 34px; font-size: 13px; }
+.mobile .sk-row { flex-wrap: nowrap; }
+.mobile .sk-head { flex-wrap: wrap; row-gap: 0; }
+.mobile .sk-head b { flex: 1; }
+.mobile .sk-help { order: 9; flex: 1 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mobile .sk-bar .sk-tools button { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 1px; padding: 4px 0; font-size: 11px; white-space: nowrap; }
+.mobile .sk-size { overflow-x: auto; scrollbar-width: none; }
+.mobile .sk-tools { gap: 4px; }
+.mobile .sk-size > * { flex: none; white-space: nowrap; }
+.mobile .sk-bar input:not([type="checkbox"]), .mobile .sk-bar select { min-height: 34px; height: 34px; padding: 2px 6px; }
+.mobile .sk-size input { width: 66px; }
+
 /* Markups: pins over the view, the drawing layer and the panel */
 .mk-pin { position: absolute; left: 0; top: 0; z-index: 4; width: 24px; height: 24px; margin: -12px 0 0 -12px; padding: 0; border-radius: 50% 50% 50% 4px; background: #e11d48; border: 2px solid #fff; color: #fff; font: 600 12px/1 system-ui; box-shadow: 0 2px 6px #0006; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .mk-pin.s-addressed { background: #d97706; }
