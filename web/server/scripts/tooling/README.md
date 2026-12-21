@@ -144,8 +144,8 @@ python3 mold_blocks.py NAME_tooling.mitcad OUT.json [--body F8.b0] [--plane F11]
 writes the pull, the tool pieces with their MitCad face names, how deep each slide or lifter reaches and its height, and the findings.
 `mold_blocks.py` drives `mitcad-cli mcp` and writes the blocks into the tooling master as live features (group "Mold blocks"): box
 round the shrunk part (parameter Mold_Margin), the part cut out, each slide as the box quarter on its side from its deepest face out,
-the rest split at the parting plane, steel standing alone on the cavity side joined to the core, and each lifter as the core steel inside its outline (seen along the pull) from its lower end up (a head only, straight up: no rod or angle yet). It writes only `*_tooling.mitcad`
-and replaces its own group on a new run. First version: pull along Z, flat parting plane, slides along axes, lifter heads only.
+the rest split at the parting plane, steel standing alone on the cavity side joined to the core, and each lifter as the core steel inside its outline (seen along the pull) through the whole core from its bottom (the ejector side) up to the part (straight, no angle yet). It writes only `*_tooling.mitcad`
+and replaces its own group on a new run. First version: pull along Z, flat parting plane, slides along axes, straight lifters.
 
 ## From the user's own sketches (the skill's normal way)
 

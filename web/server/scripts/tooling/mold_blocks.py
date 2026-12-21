@@ -156,7 +156,8 @@ def main():
              "def": {"type": "extrude", "profiles": [{"sketch": sk, "point": inside}], "start": {"type": "offset", "offset": round(z0, 4)},
                      "extent": {"type": "distance", "distance": round(z1 - z0, 4)}, "operation": "new_body"}},
         ]
-    # lifters: the core's steel inside each lifter's outline (seen along the pull), from its lower end up; first version: straight up
+    # lifters: the core's steel inside each lifter's outline (seen along the pull), through the whole core from its bottom (the
+    # ejector side, where the rod is driven) up to the part (Raj 2026-12-21: drawn that way in the sample); straight, no angle yet
     info = {l["id"]: l for l in check.get("lifters", [])}
     lifts = []
     for n, l in enumerate(check["setup"].get("lifters", []), 1):
@@ -164,7 +165,7 @@ def main():
         i = info.get(l["id"])
         if len(foot) < 3 or not i:
             continue
-        z0 = max(i["low"], lo[2])
+        z0 = lo[2]
         nm = f"Lifter {n}"
         lifts.append((nm, i))
         sk = {"ref": f"lk{n}.uid"}
