@@ -2,7 +2,7 @@
 slides taken out where the molding check found them, the rest split at the parting plane into core and cavity, and steel the
 split leaves standing alone on the cavity side (inside a hollow part, once the slides are out) given to the core.
 
-    python3 mold_blocks.py TOOLING.mitcad CHECK.json [--body F8.b0] [--plane F11] [--margin 100] [--dry]
+    python3 mold_blocks.py TOOLING.mitcad CHECK.json [--body F8.b0] [--plane F11] [--scale 1.5] [--margin MM] [--dry]
 
 CHECK.json is the output of the molding check (web/client/tools/moldcheck.ts) for the same file and body: its pull and its slides
 (each with its direction, its faces' depth along it and their height along the pull). The features are grouped as "Mold blocks";
@@ -78,7 +78,11 @@ def main():
         raise SystemExit(__doc__)
     path, check = os.path.abspath(a[0]), json.load(open(a[1]))
     opt = lambda k, d: a[a.index(k) + 1] if k in a else d
-    body, plane, margin, dry = opt("--body", "F8.b0"), opt("--plane", None), float(opt("--margin", 100)), "--dry" in a
+    body, plane, dry = opt("--body", "F8.b0"), opt("--plane", None), "--dry" in a
+    # the mold box (Raj 2026-12-21): Mold_Scale times the part across the pull, centred on it; core and cavity each Mold_Scale times
+    # the part's height, below and above the parting plane (part 100 x 80 x 50: blocks 150 x 120 x 75 each). --margin MM instead gives
+    # the older box: the part plus MM on every side.
+    scale, margin = float(opt("--scale", 1.5)), opt("--margin", None)
     if not path.endswith("_tooling.mitcad"):
         raise SystemExit("writes only a tooling master, a file named *_tooling.mitcad")
 
@@ -102,8 +106,18 @@ def main():
     if pi != 2:
         raise SystemExit("this first version takes a pull along Z only")
     bb = B[body]["bbox"]
-    lo = [bb["min"][k] - margin for k in range(3)]
-    hi = [bb["max"][k] + margin for k in range(3)]
+    part_at = check.get("setup", {}).get("parting", {})
+    pz = part_at["at"][2] if part_at.get("kind") == "plane" else bb["min"][2]
+    size = [bb["max"][k] - bb["min"][k] for k in range(3)]
+    mid = [(bb["max"][k] + bb["min"][k]) / 2 for k in range(3)]
+    if margin is not None:
+        lo = [bb["min"][k] - float(margin) for k in range(3)]
+        hi = [bb["max"][k] + float(margin) for k in range(3)]
+    else:
+        lo = [mid[0] - scale * size[0] / 2, mid[1] - scale * size[1] / 2, pz - scale * size[2]]
+        hi = [mid[0] + scale * size[0] / 2, mid[1] + scale * size[1] / 2, pz + scale * size[2]]
+        if lo[2] > bb["min"][2] or hi[2] < bb["max"][2]:
+            raise SystemExit("the part reaches past the mold box's height: give a larger --scale")
     c = [(lo[k] + hi[k]) / 2 for k in range(3)]
 
     def by_name(tl):
@@ -112,8 +126,13 @@ def main():
 
     # --- 1: the box and each slide's envelope (the quarter of the box on its side), as new bodies
     S = [{"cmd": "delete_feature", "uid": u} for u in reversed(old)]
-    if "Mold_Margin" not in params:
-        S.append({"cmd": "add_parameter", "name": "Mold_Margin", "expression": f"{margin:g} mm", "comment": "steel round the shrunk part on every side"})
+    if margin is not None and "Mold_Margin" not in params:
+        S.append({"cmd": "add_parameter", "name": "Mold_Margin", "expression": f"{float(margin):g} mm", "comment": "steel round the shrunk part on every side"})
+    if margin is None:
+        if "Mold_Scale" not in params:
+            S.append({"cmd": "add_parameter", "name": "Mold_Scale", "expression": f"{scale:g}", "comment": "mold box: times the part across the pull; core and cavity each times its height"})
+        else:
+            S.append({"cmd": "set_parameter", "name": "Mold_Scale", "value": f"{scale:g}"})
     if plane is None:  # the parting plane: the tooling master's own PartingPlane, else one at the height of the user's flat parting line
         named = {f["name"]: f["uid"] for f in feats}
         part = check.get("setup", {}).get("parting", {})
@@ -125,7 +144,15 @@ def main():
             plane = "Parting plane from sketch"
         else:
             raise SystemExit("no flat parting plane: give --plane, name a construction plane PartingPlane, or draw a flat Parting line")
-    S.append({"cmd": "add_feature", "name": "MoldBox", "def": {"type": "bounding_solid", "bodies": [body], "margin": "Mold_Margin"}})
+    if margin is not None:
+        S.append({"cmd": "add_feature", "name": "MoldBox", "def": {"type": "bounding_solid", "bodies": [body], "margin": "Mold_Margin"}})
+    else:  # sizes written with Mold_Scale, so the box follows it; a part change is taken up by running this again
+        f = lambda v: f"{v:.4f}"
+        S.append({"cmd": "add_feature", "name": "MoldBox", "def": {
+            "type": "box", "plane": {"origin": [0, 0, round(pz, 4)], "normal": [0, 0, 1]}, "symmetric": True,
+            "corner": [f"{f(mid[0])} - {f(size[0])} * Mold_Scale / 2", f"{f(mid[1])} - {f(size[1])} * Mold_Scale / 2"],
+            "length": f"{f(size[0])} * Mold_Scale", "width": f"{f(size[1])} * Mold_Scale", "height": f"{f(size[2])} * Mold_Scale * 2",
+            "operation": "new_body"}})
     slides = [p for p in check["pieces"] if p["kind"] == "slide" and p["faces"]]
     names = []
     user_slides = [x for x in check.get("setup", {}).get("slides", []) if x.get("own") or x.get("region", {}).get("kind") == "outline"]
