@@ -128,6 +128,7 @@ def main():
     S.append({"cmd": "add_feature", "name": "MoldBox", "def": {"type": "bounding_solid", "bodies": [body], "margin": "Mold_Margin"}})
     slides = [p for p in check["pieces"] if p["kind"] == "slide" and p["faces"]]
     names = []
+    user_slides = [x for x in check.get("setup", {}).get("slides", []) if x.get("own") or x.get("region", {}).get("kind") == "outline"]
     for n, p in enumerate(slides, 1):
         si, ss = axis(p["dir"])
         if si == pi:
@@ -150,6 +151,23 @@ def main():
         nm = f"Slide {n}"
         names.append((nm, p["name"]))
         sk = {"ref": f"sk{n}.uid"}
+        own = user_slides[n - 1] if n - 1 < len(user_slides) else None
+        if own and own.get("region", {}).get("kind") == "outline" and axis(own["dir"]) == (si, ss):
+            # the user's own outline (Raj 2026-12-21): the slide is that shape, from its deepest face straight out to the box,
+            # never wider or higher than drawn (no box quarter, no diagonals)
+            skp, uv = ("yz", lambda q: [-q[2], q[1]]) if si == 0 else ("xz", lambda q: [q[0], -q[2]])
+            o = [[round(x, 4) for x in uv(q)] for q in own["region"]["pts"]]
+            a_, b_ = (s_in, hi[si]) if ss > 0 else (lo[si], -s_in)
+            S.append({"cmd": "sketch.create", "name": f"{nm} envelope", "plane": skp, "as": f"sk{n}"})
+            for j in range(len(o)):
+                st = o[0] if j == 0 else {"ref": f"o{n}_{j - 1}.end"}
+                en = {"ref": f"o{n}_0.start"} if j == len(o) - 1 else o[j + 1]
+                S.append({"cmd": "sketch.add_line", "sketch": sk, "start": st, "end": en, "as": f"o{n}_{j}"})
+            inside = [round(sum(q[0] for q in o) / len(o), 4), round(sum(q[1] for q in o) / len(o), 4)]
+            S.append({"cmd": "add_feature", "name": f"{nm} block",
+                      "def": {"type": "extrude", "profiles": [{"sketch": sk, "point": inside}], "start": {"type": "offset", "offset": round(a_, 4)},
+                              "extent": {"type": "distance", "distance": round(b_ - a_, 4)}, "operation": "new_body"}})
+            continue
         S += [
             {"cmd": "sketch.create", "name": f"{nm} envelope", "plane": "xy", "as": f"sk{n}"},
             {"cmd": "sketch.add_line", "sketch": sk, "start": pts[0], "end": pts[1], "as": f"a{n}"},
@@ -237,6 +255,7 @@ def main():
     for k, (nm, _) in enumerate(lifts):
         S += look(U[f"{nm} block"] + ".b0", LIFTER_LOOKS[k % len(LIFTER_LOOKS)])
     S += [{"cmd": "set_body_visible", "uid": u, "visible": False} for u, b in B.items() if b.get("component") not in (None, "C0") and u != body]
+    S += [{"cmd": "set_feature_visible", "uid": U[n], "visible": False} for n in ("Parting plane from sketch",) if n in U]
     S.append({"cmd": "group_features", "features": new + refs, "name": "Mold blocks"})
     C(S)
     out = [{"uid": b["uid"], "name": b["name"], "volume_cm3": round(b.get("volume", 0) / 1000, 1)} for b in bodies(Q({"query": "bodies", "properties": True}))]
