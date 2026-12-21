@@ -5,7 +5,7 @@ export type Path = { pts: P[]; k: number[]; closed: boolean; kind?: "rect" | "ci
 export type Sel = { path: number; at: "pt" | "seg" | "mid"; i: number } | null;
 export type V = [number, number, number];
 /** a sketch as it is kept with the setup, so that it can be opened again; o is on the plane, x and y are its axes, w looks at the viewer */
-export type Saved = { o: V; x: V; y: V; w: V; paths: Path[]; side?: boolean };
+export type Saved = { o: V; x: V; y: V; w: V; paths: Path[]; side?: boolean; mc?: string }; // mc: the MitCad sketch in the tooling file
 
 const TOL = 0.02; // points nearer than this are one
 export const dist = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]);

@@ -2,6 +2,7 @@
 // the sizes of what is picked, snapping and undo. Nothing here touches the design.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getScene } from "./App";
+import type { Native, View } from "./native";
 import {
   addPoint, along, angleOf, arcOf, centre, circle, dist, drag, fromEdge, has, hit, join, line, nearestEdge, rect, remove, result, round, segs, setAngle, setLength, setPoint, setRadius, snap, through,
   type Edges, type P, type Path, type Saved, type Sel, type Snap, type V,
@@ -35,6 +36,8 @@ export function Sketcher(props: {
   onLook: () => void;
   onDone: (pts: P[], paths: Path[]) => string | void; // a text when it cannot be used
   onCancel: () => void;
+  native?: Native; // a real MitCad sketch in the tooling file
+  edgeNames?: (chain: number) => { body: string; edges: string[] } | null; // MitCad's edges along one of the part's edges
 }) {
   const { frame: F, outline, reach } = props;
   const [S, setS] = useState<{ now: Path[]; back: Path[][]; fwd: Path[][] }>({ now: props.start, back: [], fwd: [] });
@@ -44,8 +47,42 @@ export function Sketcher(props: {
   const [at, setAt] = useState<Snap | null>(null);
   const [snapOn, setSnapOn] = useState(true), [grid, setGrid] = useState(0), [whole, setWhole] = useState(false);
   const [say, setSay] = useState("");
-  const held = useRef<{ s: NonNullable<Sel>; from: Path[]; grab: P; moved: boolean } | null>(null);
-  const paths = S.now;
+  const held = useRef<{ s: NonNullable<Sel>; from: Path[]; grab: P; moved: boolean; to?: P } | null>(null);
+  const N = props.native;
+  const [nat, setNat] = useState<View | null>(null);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const natRef = useRef<View | null>(null);
+  natRef.current = nat;
+  busyRef.current = busy;
+  useEffect(() => {
+    N?.load().then(setNat, (e) => setSay(e.message));
+  }, [N]);
+  const paths = N ? nat?.paths ?? [] : S.now;
+  /** one change of the MitCad sketch: it is read back afterwards, with the solver's result */
+  const act = async (f: (N: Native) => Promise<any>, pick: Sel = null) => {
+    if (!N) return;
+    setBusy(true);
+    setSay("");
+    try {
+      await f(N);
+    } catch (e: any) {
+      setSay(e.message || "MitCad refused this");
+      pick = null;
+    }
+    try {
+      const v = await N.load(), o = natRef.current;
+      // a selection by place holds only while the curves are the same
+      if (o && pick && (o.refs.length !== v.refs.length || o.refs[pick.path]?.curve !== v.refs[pick.path]?.curve || o.paths[pick.path]?.pts.length !== v.paths[pick.path]?.pts.length)) pick = null;
+      setNat(v);
+    } catch (e: any) {
+      setSay(e.message);
+    }
+    setSel(pick);
+    setBusy(false);
+  };
+  const pid = (p: P) => nat?.points.find((q) => dist(q.at, p) < 1e-4)?.id ?? null;
+  const pin = (p: P) => pid(p) ?? N!.them(p);
 
   const E = useMemo((): Edges & { from: number[] } => {
     const chains: P[][] = [], from: number[] = [], corners: P[] = [];
@@ -81,9 +118,51 @@ export function Sketcher(props: {
   };
   const ends = (l: Path[], p: P) => l.some((q) => !q.closed && (dist(q.pts[0], p) < 0.03 || dist(q.pts[q.pts.length - 1], p) < 0.03));
 
+  const nclick = (raw: P, r: number) => {
+    if (busy || !nat) return;
+    const from = pen.length ? pen[pen.length - 1] : null;
+    if (tool === "edge") {
+      const e = nearestEdge(E, raw, r * 1.6);
+      if (!e) return setSay("No edge of the part here");
+      const src = (whole ? props.loop(E.from[e.i]) : [E.from[e.i]]).map((i) => props.edgeNames?.(i)).filter((x) => x) as { body: string; edges: string[] }[];
+      const names = [...new Set(src.flatMap((x) => x.edges))];
+      if (!names.length) return setSay("MitCad has no edge there to link to");
+      return act((N) => N.run(names.map((source) => ({ cmd: "sketch.project", source, body: src[0].body, linked: true }))));
+    }
+    const s = snap(raw, r, paths, snapOn ? E : null, from, grid), p = s.p;
+    // a line drawn level or upright keeps it in the sketch
+    const keep = (N: Native, l: any) =>
+      s.on === "level" || s.on === "upright" ? N.run({ cmd: "sketch.add_constraint", auto: true, constraint: { type: N.hv(s.on === "level"), line: l.made[0] } }).catch(() => {}) : null;
+    if (tool === "level")
+      return act(async (N) => {
+        const own = nat.refs.filter((x) => !x.projected).map((x) => x.curve);
+        if (own.length) await N.run({ cmd: "sketch.remove", items: own });
+        const l = await N.run({ cmd: "sketch.add_line", start: N.them([p[0] - reach / 2, p[1]]), end: N.them([p[0] + reach / 2, p[1]]) });
+        await N.run({ cmd: "sketch.add_constraint", constraint: { type: N.hv(true), line: l.made[0] } });
+      });
+    if (from && dist(from, p) < 0.02) return;
+    const old = pid(p); // an existing point: the chain is closed there
+    if (tool === "line") {
+      if (!from) return setPen([p]);
+      act(async (N) => keep(N, await N.run({ cmd: "sketch.add_line", start: pin(from), end: pin(p) })));
+      return setPen(old ? [] : [p]);
+    }
+    if (tool === "arc") {
+      if (pen.length < 2) return setPen([...pen, p]);
+      act((N) => N.run({ cmd: "sketch.arc", mode: "three_point", start: pin(pen[0]), through: N.them(raw), end: pin(pen[1]) }));
+      return setPen(pid(pen[1]) ? [] : [pen[1]]);
+    }
+    if (!from) return setPen([p]);
+    if (tool === "rect") {
+      if (Math.abs(p[0] - from[0]) < 0.02 || Math.abs(p[1] - from[1]) < 0.02) return;
+      act((N) => N.run({ cmd: "sketch.rectangle", mode: "two_point", a: pin(from), b: pin(p) }));
+    } else act((N) => N.run({ cmd: "sketch.circle", mode: "center", center: pin(from), radius: +dist(from, p).toFixed(4) }));
+    setPen([]);
+  };
   const click = (raw: P, r: number) => {
     const from = pen.length ? pen[pen.length - 1] : null;
     if (tool === "select") return setSel(hit(paths, raw, r));
+    if (N) return nclick(raw, r);
     if (tool === "edge") {
       const e = nearestEdge(E, raw, r * 1.6);
       if (!e) return setSay("No edge of the part here");
@@ -117,8 +196,26 @@ export function Sketcher(props: {
   };
 
   // --- the view: what is drawn, and what the pointer does
-  const live = useRef({ click, paths, tool, pen, sel });
-  live.current = { click, paths, tool, pen, sel };
+  /** a native drag, sent when the pointer lets go: points, a line or arc, a circle's rim or center */
+  const ndrag = (s0: NonNullable<Sel>, from: Path[], grab: P, to: P) => {
+    const ref = nat?.refs[s0.path], p0 = from[s0.path];
+    if (!ref || !p0) return;
+    if (ref.projected) return setSay("A part edge follows the part: it cannot be moved here");
+    const d: P = [to[0] - grab[0], to[1] - grab[1]];
+    if (p0.kind === "circle")
+      return act((N) => (s0.at === "seg" ? N.run({ cmd: "sketch.drag", entity: ref.curve, radius: +dist(centre(p0), to).toFixed(4) }) : N.run({ cmd: "sketch.drag", entity: ref.center ?? ref.curve, to: N.them(to) })), s0);
+    if (s0.at === "pt" && ref.pts[s0.i]) return act((N) => N.run({ cmd: "sketch.drag", entity: ref.pts[s0.i], to: N.them(to) }), s0);
+    act((N) => N.run({ cmd: "sketch.drag", entity: ref.curve, by: N.themBy(d) }), s0);
+  };
+  /** the drag shown while the pointer moves: everything joined at the moved points goes along */
+  const npreview = (l: Path[], s0: NonNullable<Sel>, grab: P, to: P): Path[] => {
+    const p0 = l[s0.path], d: P = [to[0] - grab[0], to[1] - grab[1]];
+    if (p0.kind === "circle" || s0.at === "mid") return p0.kind === "circle" && s0.at === "seg" ? l.map((q, j) => (j === s0.path ? circle(centre(q), dist(centre(q), to)) : q)) : l.map((q, j) => (j === s0.path ? { ...q, pts: q.pts.map((x): P => [x[0] + d[0], x[1] + d[1]]) } : q));
+    const moving = s0.at === "pt" ? [p0.pts[s0.i]] : [p0.pts[s0.i], p0.pts[(s0.i + 1) % p0.pts.length]];
+    return l.map((q) => ({ ...q, pts: q.pts.map((x): P => (moving.some((m) => dist(m, x) < 1e-6) ? [x[0] + d[0], x[1] + d[1]] : x)) }));
+  };
+  const live = useRef({ click, paths, tool, pen, sel, N, ndrag, npreview });
+  live.current = { click, paths, tool, pen, sel, N, ndrag, npreview };
   const opts = useRef({ snapOn, grid });
   opts.current = { snapOn, grid };
   useEffect(() => {
@@ -127,7 +224,7 @@ export function Sketcher(props: {
     sc.startSketchInput((e) => {
       const L = live.current, r = e.mm * (e.touch ? 20 : 11);
       if (e.k === "down") {
-        const s = L.tool === "select" ? hit(L.paths, e.uv, r) : null;
+        const s = L.tool === "select" && !(L.N && busyRef.current) ? hit(L.paths, e.uv, r) : null;
         held.current = s && { s, from: L.paths, grab: e.uv, moved: false };
         if (s) setSel(s);
         return !!s;
@@ -138,13 +235,19 @@ export function Sketcher(props: {
         h.moved = true;
         const q = h.s.at === "seg" ? { p: opts.current.grid ? snap(e.uv, r, [], null, null, opts.current.grid).p : e.uv, on: "", lines: [] } : snap(e.uv, r, h.from, opts.current.snapOn ? E : null, null, opts.current.grid, h.s);
         setAt(h.s.at === "seg" ? null : q);
-        setS((s) => ({ ...s, now: drag(h.from, h.s, h.s.at === "pt" ? h.from[h.s.path].pts[h.s.i] : h.s.at === "mid" ? centre(h.from[h.s.path]) : h.grab, q.p) }));
+        const g = h.s.at === "pt" ? h.from[h.s.path].pts[h.s.i] : h.s.at === "mid" ? centre(h.from[h.s.path]) : h.grab;
+        h.to = q.p;
+        if (L.N) setNat((v) => v && { ...v, paths: L.npreview(h.from, h.s, h.s.at === "seg" && h.from[h.s.path].kind !== "circle" ? h.grab : g, q.p) });
+        else setS((s) => ({ ...s, now: drag(h.from, h.s, g, q.p) }));
         return true;
       }
       if (e.k === "up" && h) {
         held.current = null;
         setAt(null);
-        if (h.moved)
+        if (h.moved && L.N && h.to) {
+          const g = h.s.at === "pt" ? h.from[h.s.path].pts[h.s.i] : h.s.at === "mid" ? centre(h.from[h.s.path]) : h.grab;
+          L.ndrag(h.s, h.from, h.s.at === "seg" && h.from[h.s.path].kind !== "circle" ? h.grab : g, h.to);
+        } else if (h.moved)
           setS((s) => {
             const now = join(s.now);
             if (now.length !== h.from.length || now.some((p, i) => p.pts.length !== h.from[i].pts.length)) setSel(null);
@@ -175,7 +278,8 @@ export function Sketcher(props: {
     const all: number[][] = [], hot: number[][] = [], ghost: number[][] = [], dash: number[][] = [];
     const pts: number[][] = [], hotPts: number[][] = [], mids: number[][] = [];
     paths.forEach((p, j) => {
-      for (let i = 0; i < segs(p); i++) (sel?.path === j && (sel.at === "mid" || (sel.at === "seg" && (sel.i === i || p.kind === "circle"))) ? hot : all).push(...seg(p.pts[i], p.pts[(i + 1) % p.pts.length], p.k[i]));
+      const edge = !!nat?.refs[j]?.projected; // a linked part edge: it follows the part, drawn in blue
+      for (let i = 0; i < segs(p); i++) (sel?.path === j && (sel.at === "mid" || (sel.at === "seg" && (sel.i === i || p.kind === "circle"))) ? hot : edge ? ghost : all).push(...seg(p.pts[i], p.pts[(i + 1) % p.pts.length], p.k[i]));
       if (p.kind !== "circle") p.pts.forEach((q, i) => (sel?.path === j && sel.at === "pt" && sel.i === i ? hotPts : pts).push(q));
       if (p.closed) (sel?.path === j && sel.at === "mid" ? hotPts : mids).push(centre(p));
     });
@@ -225,12 +329,26 @@ export function Sketcher(props: {
     const t = props.onDone(res.pts, join(paths));
     if (t) setSay(t);
   };
-  const drop = () => sel && put(remove(paths, sel));
+  const ref = sel && nat ? nat.refs[sel.path] : null;
+  const drop = () => {
+    if (!sel) return;
+    if (!N) return put(remove(paths, sel));
+    if (ref) act((N) => N.run({ cmd: "sketch.remove", items: [sel.at === "pt" && ref.pts[sel.i] ? ref.pts[sel.i]! : ref.curve] }));
+  };
+  const nundo = () => (setPen([]), act((N) => N.undo()));
+  const nredo = () => (setPen([]), act((N) => N.redo()));
+  const cancel = async () => {
+    if (N) {
+      setBusy(true);
+      await N.revert().catch(() => {});
+    }
+    props.onCancel();
+  };
   keys.current = (e) => {
     const typing = /INPUT|SELECT|TEXTAREA/.test((e.target as HTMLElement)?.tagName);
     const z = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z";
     if (typing && e.key !== "Escape") return;
-    if (z) e.shiftKey ? redo() : undo();
+    if (z) N ? (e.shiftKey ? nredo() : nundo()) : e.shiftKey ? redo() : undo();
     else if (e.key === "Escape") pen.length ? setPen([]) : sel ? setSel(null) : setTool("select");
     else if (e.key === "Delete" || e.key === "Backspace") drop();
     else if (e.key === "Enter") pen.length ? setPen([]) : done();
@@ -255,6 +373,9 @@ export function Sketcher(props: {
       n ? put(n, sel) : setSay("Not possible at this size");
     }} />
   );
+  const nsize = (label: string, v: number, set: (N: Native, x: number) => Promise<any>) => (
+    <Num key={`${N?.n}|${sel?.path}|${sel?.at}|${sel?.i}|${label}`} label={label} v={v} onSet={(x) => act((N) => set(N, x), sel)} />
+  );
   const where = p && sel ? `${S.back.length}|${sel.path}|${sel.at}|${sel.i}` : "";
   const HELP: Record<ToolId, string> = {
     select: paths.length ? "Drag a point, a line or the center. Pick one to type its size." : "Nothing drawn yet: choose a tool",
@@ -275,8 +396,8 @@ export function Sketcher(props: {
             {props.views.map((v, i) => <option key={i} value={i}>From {v.name}</option>)}
           </select>
         )}
-        <button onClick={props.onCancel}>Cancel</button>
-        <button className="primary" title={"text" in res ? res.text : ""} onClick={done}>Done</button>
+        <button disabled={busy && !!N} onClick={cancel}>Cancel</button>
+        <button className="primary" disabled={busy && !!N} title={"text" in res ? res.text : ""} onClick={done}>Done</button>
       </div>
       <div className="sk-row sk-tools">
         {tools.map((t) => (
@@ -289,7 +410,27 @@ export function Sketcher(props: {
       {tool === "edge" && (
         <label className="mk-check"><input type="checkbox" checked={whole} onChange={(e) => setWhole(e.target.checked)} /> Whole closed line at once</label>
       )}
-      {p && sel && (
+      {p && sel && N && ref && (
+        <div className="sk-row sk-size">
+          {ref.projected && <span className="tool-sub">Part edge, linked</span>}
+          {!ref.projected && p.kind === "circle" && nsize("⌀", dist(p.pts[0], p.pts[1]), (N, x) => N.radius(ref.curve, x / 2))}
+          {!ref.projected && seg && !p.kind && Math.abs(seg.k) < 1e-6 && ref.pts[0] && ref.pts[1] && nsize("Length", dist(seg.a, seg.b), (N, x) => N.distance(ref.pts[0]!, ref.pts[1]!, x))}
+          {!ref.projected && seg && !p.kind && Math.abs(seg.k) < 1e-6 && ref.pts[1] && nsize("Angle", angleOf(seg.a, seg.b), (N, x) => {
+            const L = dist(seg.a, seg.b), t = (x * Math.PI) / 180;
+            return N.run({ cmd: "sketch.drag", entity: ref.pts[1], to: N.them([seg.a[0] + L * Math.cos(t), seg.a[1] + L * Math.sin(t)]) });
+          })}
+          {!ref.projected && seg && !p.kind && Math.abs(seg.k) > 1e-6 && nsize("Radius", arcOf(seg.a, seg.b, seg.k).r, (N, x) => N.radius(ref.curve, x))}
+          {!ref.projected && seg && !outline && Math.abs(seg.k) < 1e-6 && Math.abs(seg.a[1] - seg.b[1]) < 1e-6 && nsize(`Height ${props.names[1]}`, seg.a[1], (N, y) => N.run({ cmd: "sketch.drag", entity: ref.curve, by: N.themBy([0, y - seg.a[1]]) }))}
+          {!ref.projected && point && [0, 1].map((k) => nsize(props.names[k], point[k], (N, x) => {
+            const to: P = k ? [point[0], x] : [x, point[1]];
+            return N.run({ cmd: "sketch.drag", entity: p.kind === "circle" || sel.at === "mid" ? ref.center ?? ref.curve : ref.pts[sel.i], to: N.them(to) });
+          }))}
+          {!ref.projected && sel.at === "pt" && ref.pts[sel.i] && nat!.refs.filter((x) => x.pts.includes(ref.pts[sel.i]!)).length === 2 &&
+            nsize("Round", 0, (N, x) => N.run({ cmd: "sketch.fillet", points: [ref.pts[sel.i]], radius: x }))}
+          <button onClick={drop}>Delete</button>
+        </div>
+      )}
+      {p && sel && !N && (
         <div className="sk-row sk-size">
           {p.kind === "circle" && size("⌀", 2 * (dist(p.pts[0], p.pts[1]) / 2), (x) => setRadius(paths, sel, x / 2), where)}
           {p.kind === "rect" && sel.at !== "pt" && [0, 1].map((i) => size(Math.abs(p.pts[i][1] - p.pts[i + 1][1]) < 1e-6 ? "Width" : "Height", dist(p.pts[i], p.pts[i + 1]), (x) => setLength(paths, { ...sel, at: "seg", i }, x), where))}
@@ -316,9 +457,9 @@ export function Sketcher(props: {
         </select>
         <button title="Look square at the sketch" onClick={props.onLook}>{props.touch ? "Square" : "Square view"}</button>
         <span className="grow" />
-        <button disabled={!S.back.length} title="Undo (Cmd or Ctrl Z)" aria-label="Undo" onClick={undo}>{props.touch ? "↶" : "Undo"}</button>
-        <button disabled={!S.fwd.length} aria-label="Redo" onClick={redo}>{props.touch ? "↷" : "Redo"}</button>
-        <button disabled={!paths.length} onClick={() => (setPen([]), put([]))}>Clear</button>
+        <button disabled={N ? busy || (N.n <= 1 && !nat) : !S.back.length} title="Undo (Cmd or Ctrl Z)" aria-label="Undo" onClick={N ? nundo : undo}>{props.touch ? "↶" : "Undo"}</button>
+        <button disabled={N ? busy : !S.fwd.length} aria-label="Redo" onClick={N ? nredo : redo}>{props.touch ? "↷" : "Redo"}</button>
+        <button disabled={!paths.length || busy} onClick={() => (setPen([]), N ? act((N) => N.run({ cmd: "sketch.remove", items: nat!.refs.map((x) => x.curve) })) : put([]))}>Clear</button>
       </div>
     </div>
   );

@@ -13,6 +13,8 @@ import {
 } from "./mold";
 import { line, polyline, type P, type Path, type Saved } from "./sketch";
 import { Sketcher } from "./sketcher";
+import { Native } from "./native";
+import { api } from "./api";
 import { steelInput, type Steel } from "./toolsteel";
 
 // draft, thinnest and thickest wall: usual guide values, to be set per project in the panel
@@ -70,6 +72,8 @@ export function MoldView() {
 }
 
 function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
+  // a tooling file (NAME_tooling.mitcad with a derive of its part): sketches are MitCad's own and are saved in it
+  const tooling = useStore((s) => !!s.session?.path?.endsWith("_tooling.mitcad") && (s.state?.timeline as any)?.features?.some((f: any) => f.type === "derive"));
   const store = useMemo(() => keyOf(tab), [tab.id]);
   const [setup, setSetup] = useState<Setup>(() => loadSetup(store));
   const [geo, setGeo] = useState<{ T: Topo; S: Surface } | null>(null);
@@ -166,7 +170,7 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
     if (!early || !geo || !res || busy) return;
     const w = new Worker(new URL("./steel.worker.ts", import.meta.url), { type: "module" });
     w.onmessage = (e) => (e.data.ok && setSkirt(e.data.ok), w.terminate());
-    w.postMessage(steelInput(geo.T, res, setup, "skirt"));
+    w.postMessage(steelInput(geo.T, res, tooling ? { ...setup, resin: { ...setup.resin, shrink: 0 } } : setup, "skirt"));
     return () => w.terminate();
   }, [early, geo, res, busy, setup.margin, setup.notches]);
   const [seeSkirt, setSeeSkirt] = useState(false);
@@ -231,7 +235,7 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
       w.terminate();
     };
     w.onerror = () => (setCutting(false), setErr("The mold blocks could not be cut."), w.terminate());
-    w.postMessage(steelInput(geo.T, res, setup));
+    w.postMessage(steelInput(geo.T, res, tooling ? { ...setup, resin: { ...setup.resin, shrink: 0 } } : setup)); // a tooling file's part is scaled already
     return () => (w.terminate(), setCutting(false));
   }, [step, geo, res, busy]);
   const fitBox = (s: Steel) => {
@@ -396,14 +400,54 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
   };
 
   // --- drawing on a plane facing the viewer (sketcher.tsx)
-  const [frame, setFrame] = useState<{ o: V3; x: V3; y: V3; w: V3; start: Path[]; n: number } | null>(null);
+  const resinSave = useRef<any>(0);
+  // a tooling file holds the resin: read once
+  useEffect(() => {
+    const sid = useStore.getState().session?.sessionId;
+    if (!tooling || !sid) return;
+    api.query(sid, { query: "parameters" }).then((l: any[]) => {
+      const v = (n: string) => l.find((p) => p.name === n);
+      const txt = (n: string) => (v(n)?.expression ?? "").replace(/^'|'$/g, "");
+      const s = v("Shrinkage_pct");
+      if (s) change({ resin: { name: txt("Resin_Name"), supplier: txt("Resin_Supplier") === "not given" ? "" : txt("Resin_Supplier"), shrink: s.value } });
+    }, () => {});
+  }, [tooling]);
+  const [frame, setFrame] = useState<{ o: V3; x: V3; y: V3; w: V3; start: Path[]; n: number; native?: Native } | null>(null);
+  /** MitCad's edges of this body along one of the part's edges, for a linked projection */
+  const edgeNames = useMemo(() => {
+    const m = geo && tooling ? getScene()?.instanceMesh(tab.inst) : null;
+    if (!m) return undefined;
+    const M = m.matrix, E = m.body.edges.map((e) => {
+      const q: V3[] = [];
+      for (let i = 0; i < e.vertCount; i++) {
+        const j = 3 * (e.vertStart + i), x = m.body.edgePositions[j], y = m.body.edgePositions[j + 1], z = m.body.edgePositions[j + 2];
+        q.push([M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14]]);
+      }
+      return { name: e.topoName, q };
+    });
+    const off = (p: V3, c: V3[]) => {
+      let d = Infinity;
+      for (let i = 1; i < c.length; i++) {
+        const a = c[i - 1], ab = add(c[i], a, -1), t = Math.max(0, Math.min(1, dot(add(p, a, -1), ab) / (dot(ab, ab) || 1)));
+        d = Math.min(d, Math.hypot(...add(add(a, ab, t), p, -1)));
+      }
+      return d;
+    };
+    const tol = 0.02 + geo!.T.diag * 2e-4, body = tab.inst.split("|")[1];
+    return (i: number) => {
+      const c = geo!.T.chains[i].pts;
+      const edges = E.filter((e) => e.q.length > 1 && e.q.every((p) => off(p, c) < tol)).map((e) => e.name);
+      return edges.length ? { body, edges } : null;
+    };
+  }, [geo, tooling, tab.inst]);
   const sides = () => {
     const [u, v] = across(D);
     return [u, v, [-u[0], -u[1], -u[2]] as V3, [-v[0], -v[1], -v[2]] as V3];
   };
-  const startSketch = (target: string, side = false, from?: V3) => {
+  const startSketch = async (target: string, side = false, from?: V3) => {
     const sc = getScene();
     if (!sc || !geo) return;
+    if (frame?.native && tool?.k === "sketch") await frame.native.revert().catch(() => {}); // a view changed before anything was drawn
     const slide = setup.slides.find((s) => s.id === target), lifter = setup.lifters.find((l) => l.id === target);
     const old = from ? undefined : slide ? (slide.region.kind === "outline" ? slide.region : undefined) : lifter ? (!!lifter.sk?.side === side && lifter.by === "sketch" ? { sk: lifter.sk, pts: lifter.foot } : undefined) : setup.parting.kind === "sketch" ? setup.parting : undefined;
     let w: V3;
@@ -432,7 +476,19 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
       const q = start[0].pts, level = (a: P, b: P) => Math.abs(a[0] - b[0]) < 1e-3 || Math.abs(a[1] - b[1]) < 1e-3;
       if (q.every((a, i) => level(a, q[(i + 1) % 4]) && !start[0].k[i])) start = [{ ...start[0], kind: "rect" }];
     }
-    setFrame({ ...f, start, n: Date.now() });
+    let native: Native | undefined;
+    const sid = useStore.getState().session?.sessionId;
+    if (tooling && sid) {
+      const slideNo = setup.slides.findIndex((s) => s.id === target) + 1, liftNo = setup.lifters.findIndex((s) => s.id === target) + 1;
+      const name = slideNo ? `Slide ${slideNo} outline` : liftNo ? `Lifter ${liftNo} ${side ? "side" : "outline"}` : "Parting line sketch";
+      try {
+        native = await Native.open(sid, k?.mc, f, name);
+      } catch (e: any) {
+        useStore.getState().say(e.message || "MitCad could not start the sketch", true);
+        return;
+      }
+    }
+    setFrame({ ...f, start, n: Date.now(), native });
     setTool({ k: "sketch", target, side });
     sc.setOrtho(true);
     look0(w);
@@ -445,7 +501,14 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
   const chains = useMemo(() => (geo ? geo.T.chains.map((c) => c.pts) : []), [geo]);
   const finish = (q: P[], paths: Path[]): string | void => {
     const f = frame!, pts = q.map((p) => add(add(add([0, 0, 0], f.w, dot(f.o, f.w)), f.x, p[0]), f.y, p[1]));
-    const sk: Saved = { o: f.o, x: f.x, y: f.y, w: f.w, paths, side: !!tool?.side };
+    const sk: Saved = { o: f.o, x: f.x, y: f.y, w: f.w, paths, side: !!tool?.side, mc: f.native?.uid };
+    // the tooling file keeps the sketch: saved over itself (the server refuses any other file)
+    const sid = useStore.getState().session?.sessionId;
+    if (f.native && sid)
+      api.save(sid).then(
+        () => useStore.getState().say("Saved in the tooling file"),
+        (e) => useStore.getState().say(`Not saved: ${e.message}`, true),
+      );
     if (tool?.target) {
       const l = setup.lifters.find((x) => x.id === tool.target);
       if (l && tool.side) {
@@ -527,7 +590,7 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
       const free = !tool.target || (tool.side && !setup.lifters.find((l) => l.id === tool.target)?.foot.length);
       return (
         <Sketcher key={frame.n} frame={frame} shift={shift()} chains={chains} loop={(i) => loopsThrough(geo.T, i, frame.w)[0] ?? [i]} outline={!!tool.target} what={what} names={[dirName(frame.x).replace("+", ""), dirName(frame.y).replace("+", "")]}
-          start={frame.start} reach={geo.T.diag} touch={phone} onLook={() => look0(frame.w)} onDone={finish} onCancel={endTool}
+          start={frame.start} reach={geo.T.diag} touch={phone} onLook={() => look0(frame.w)} onDone={finish} onCancel={endTool} native={frame.native} edgeNames={edgeNames}
           views={free ? sides().map((w) => ({ name: dirName(w), on: dot(w, frame.w) > 0.99, go: () => startSketch(tool.target, !!tool.side, w) })) : undefined} />
       );
     }
@@ -567,7 +630,29 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
       </div>
     );
   }
-  const resin = (u: Partial<Resin>) => change((s) => ({ resin: { ...s.resin, ...u } }));
+  const resin = (u: Partial<Resin>) => {
+    change((s) => ({ resin: { ...s.resin, ...u } }));
+    // in a tooling file they are its parameters: Shrinkage_pct drives its scale
+    const sid = useStore.getState().session?.sessionId;
+    if (!tooling || !sid) return;
+    clearTimeout(resinSave.current);
+    resinSave.current = setTimeout(async () => {
+      const q = (t: string) => `'${t.replace(/'/g, "")}'`, c: any[] = [];
+      if (u.name !== undefined) c.push({ cmd: "set_parameter", name: "Resin_Name", value: q(u.name) });
+      if (u.supplier !== undefined) c.push({ cmd: "set_parameter", name: "Resin_Supplier", value: q(u.supplier || "not given") });
+      if (u.shrink != null) c.push({ cmd: "set_parameter", name: "Shrinkage_pct", value: u.shrink });
+      try {
+        for (const x of c) {
+          const r = await api.command(sid, x);
+          if (r.result?.error) throw new Error(r.result.error);
+        }
+        await api.save(sid);
+        if (u.shrink != null) useStore.getState().reloadMesh(true);
+      } catch (e: any) {
+        useStore.getState().say(`The tooling file was not changed: ${e.message}`, true);
+      }
+    }, 900);
+  };
   const at = STEPS.findIndex((x) => x.id === step);
   const noShrink = setup.resin.shrink === null;
   const look = (p: V3, d: V3, r: number) => getScene()?.lookFrom(d, new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(...add(p, shift())), new THREE.Vector3(r, r, r)));
@@ -637,7 +722,7 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
             %
           </label>
           <div className="tool-sub">
-            {noShrink ? "Take it from the supplier's data sheet. The mold is cut larger by it." : `The mold is cut ${(1 / (1 - setup.resin.shrink! / 100)).toFixed(5)} times the part's size.`}
+            {noShrink ? "Take it from the supplier's data sheet. The mold is cut larger by it." : tooling ? `Saved in the tooling file; its shrunk part is ${(1 / (1 - setup.resin.shrink! / 100)).toFixed(5)} times the part's size.` : `The mold is cut ${(1 / (1 - setup.resin.shrink! / 100)).toFixed(5)} times the part's size.`}
           </div>
           <h4>Limits for draft and walls</h4>
           <label className="tool-row">
@@ -864,7 +949,7 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
                 <input type="checkbox" checked={glass} onChange={(e) => setGlass(e.target.checked)} /> See-through blocks
               </label>
               <div className="tool-sub">
-                Box {steel.box.map((x) => x.toFixed(1)).join(" × ")} mm (the part and {setup.margin ?? MARGIN} on every side), cut at {steel.scale.toFixed(5)} for {setup.resin.shrink} % shrinkage{setup.resin.name ? ` (${setup.resin.name})` : ""}. A simple layout: no cooling, gate or ejector pins, no shut-off angles.
+                Box {steel.box.map((x) => x.toFixed(1)).join(" × ")} mm (the part and {setup.margin ?? MARGIN} on every side), {tooling ? <>the part as the tooling file scales it for {setup.resin.shrink} % shrinkage</> : <>cut at {steel.scale.toFixed(5)} for {setup.resin.shrink} % shrinkage</>}{setup.resin.name ? ` (${setup.resin.name})` : ""}. A simple layout: no cooling, gate or ejector pins, no shut-off angles.
               </div>
             </>
           )}
