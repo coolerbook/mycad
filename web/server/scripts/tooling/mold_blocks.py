@@ -17,6 +17,10 @@ import json, os, re, subprocess, sys, tempfile
 CLEAR = 2.0  # a slide reaches this much above its highest face
 
 
+SLIDE_LOOKS = ["paint_yellow", "filament_purple", "filament_pink", "filament_brown", "filament_light_blue"]
+LIFTER_LOOKS = ["plastic_orange", "filament_grey", "filament_beige"]
+
+
 class MitCad:
     """MitCad's own headless MCP server (mitcad-cli mcp) over stdio: one open document, command arrays with references."""
 
@@ -225,6 +229,14 @@ def main():
         ]
         refs += [{"ref": f"ls{k}.uid"}, {"ref": f"lo{k}.uid"}]
     new = [x["uid"] for x in (r["q"][0]["features"] if isinstance(r["q"][0], dict) else r["q"][0]) if x["uid"] not in before]
+    # colours and see-through steel, so the part and the moving pieces show inside the core and cavity (Raj 2026-12-21)
+    look = lambda u, ap, see=False: [{"cmd": "set_body_appearance", "uid": u, "appearance": ap}, {"cmd": "set_body_transparent", "uid": u, "transparent": see}]
+    S += look(core, "paint_blue", True) + look(cav[0]["uid"], "paint_green", True) + look(body, "plastic_red")
+    for k, (nm, _) in enumerate(names):
+        S += look(U[f"{nm} block"] + ".b0", SLIDE_LOOKS[k % len(SLIDE_LOOKS)])
+    for k, (nm, _) in enumerate(lifts):
+        S += look(U[f"{nm} block"] + ".b0", LIFTER_LOOKS[k % len(LIFTER_LOOKS)])
+    S += [{"cmd": "set_body_visible", "uid": u, "visible": False} for u, b in B.items() if b.get("component") not in (None, "C0") and u != body]
     S.append({"cmd": "group_features", "features": new + refs, "name": "Mold blocks"})
     C(S)
     out = [{"uid": b["uid"], "name": b["name"], "volume_cm3": round(b.get("volume", 0) / 1000, 1)} for b in bodies(Q({"query": "bodies", "properties": True}))]
