@@ -125,6 +125,11 @@ def send(cfg, req):
     link = cfg.get("viewer", "").rstrip("/") + "/?" + urllib.parse.urlencode({"file": req["file"], "markup": m["id"]}) if cfg.get("viewer") else ""
     name = "MitCad comment " + m["native"]["id"] if m.get("native") else "Markup %d" % m["n"]
     tail = "\n\n%s on %s%s" % (name, os.path.basename(req["file"]), ", part " + target["bodyName"] if target.get("bodyName") else "")
+    made = m.get("stamp", {}).get("mtimeMs")
+    if req.get("design_version"):
+        tail += "\nCAD version: " + req["design_version"]
+    elif made:
+        tail += "\nCAD file saved: " + datetime.datetime.fromtimestamp(made / 1000).strftime("%-d %b %Y")
     if link:
         tail += "\nOpen in MyCAD (needs MyCAD access): " + link
     text = m.get("text") or "See the picture."

@@ -2,6 +2,7 @@
 #include "markup_store.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdint>
 #include <fstream>
@@ -9,6 +10,7 @@
 #include <set>
 #include <sstream>
 #include <stdexcept>
+#include <vector>
 
 namespace fs = std::filesystem;
 using json = nlohmann::json;
@@ -105,6 +107,53 @@ json clean(const json& v, int depth = 0) {
 
 } // namespace
 
+DesignVersion version_of(const std::string& path) {
+  // Every "v<number><letter?>" standing on its own becomes "v#"; the last one in the file name, else in the folders, counts.
+  struct Hit { int n; std::string letter; };
+  auto alnum = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0; };
+  auto digit = [](char c) { return c >= '0' && c <= '9'; };
+  auto scan = [&](const std::string& s, std::string& out) {
+    std::vector<Hit> hits;
+    for (std::size_t i = 0; i < s.size();) {
+      std::size_t j = i + 1;
+      if ((s[i] == 'v' || s[i] == 'V') && (i == 0 || !alnum(s[i - 1]))) {
+        while (j < s.size() && digit(s[j]) && j - i <= 3) ++j;
+        std::size_t k = j;
+        if (k < s.size() && std::isalpha(static_cast<unsigned char>(s[k]))) ++k;
+        if (j > i + 1 && (k == s.size() || !alnum(s[k]))) {
+          std::string letter = s.substr(j, k - j);
+          for (char& c : letter) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+          hits.push_back({std::stoi(s.substr(i + 1, j - i - 1)), letter});
+          out += "v#";
+          i = k;
+          continue;
+        }
+      }
+      out += static_cast<char>(std::tolower(static_cast<unsigned char>(s[i++])));
+    }
+    return hits;
+  };
+  const fs::path p(path);
+  std::string name, folder;
+  auto in_name = scan(p.stem().string(), name), in_folder = scan(p.parent_path().string(), folder);
+  DesignVersion v;
+  if (in_name.empty() && in_folder.empty()) {
+    v.family = folder + "/" + name;
+    return v;
+  }
+  const Hit& h = in_name.empty() ? in_folder.back() : in_name.back();
+  v.number = h.n;
+  v.letter = h.letter;
+  // A telling name ("wall-clock_v3") is the same design wherever its versions are kept in the project; "v3" alone is not.
+  std::string bare = name;
+  for (std::size_t at; (at = bare.find("v#")) != std::string::npos;) bare.erase(at, 2);
+  const auto letters = std::count_if(bare.begin(), bare.end(), [](unsigned char c) { return std::isalpha(c) != 0; });
+  v.family = !in_name.empty() && letters >= 4 ? folder.substr(0, folder.find('/')) + "//" + name : folder + "/" + name;
+  return v;
+}
+
+std::string DesignVersion::label() const { return number || !letter.empty() ? "V" + std::to_string(number) + letter : ""; }
+
 MarkupStore::MarkupStore(fs::path dir, fs::path people_file) : dir_(std::move(dir)), people_file_(std::move(people_file)) {
   std::error_code ec;
   fs::create_directories(dir_ / "designs", ec);
@@ -179,8 +228,32 @@ json MarkupStore::list(const std::string& file, const json& stamp) const {
     // made on an older copy of the design: the file changed since
     const json& s = m.value("stamp", json::object());
     m["older"] = stamp.is_object() && s.is_object() && !s.empty() && s.value("mtimeMs", 0LL) != stamp.value("mtimeMs", 0LL);
+    m["version"] = version_of(file).label();
     out.push_back(m);
   }
+  return out;
+}
+
+json MarkupStore::earlier(const std::string& file) const {
+  const DesignVersion now = version_of(file);
+  json out = json::array();
+  if (now.label().empty()) return out;
+  std::lock_guard<std::mutex> lk(mu_);
+  std::error_code ec;
+  for (auto& e : fs::directory_iterator(dir_ / "designs", ec)) {
+    if (e.path().extension() != ".json") continue;
+    json d = load(e.path());
+    const std::string other = d.value("file", "");
+    if (other.empty() || other == file) continue;
+    const DesignVersion v = version_of(other);
+    if (v.family != now.family || now < v) continue;
+    for (auto m : d.value("markups", json::array())) {
+      if (m.value("status", "") == "resolved") continue;
+      m["version"] = v.label();
+      out.push_back(m);
+    }
+  }
+  std::sort(out.begin(), out.end(), [](const json& a, const json& b) { return a.value("created", 0LL) < b.value("created", 0LL); });
   return out;
 }
 
@@ -274,8 +347,15 @@ json MarkupStore::update(const std::string& id, const json& body, const std::str
   if (body.contains("status")) {
     std::string s = clip_text(body["status"], 12);
     if (!kStatus.count(s)) throw std::runtime_error("Unknown status " + s);
-    if (s != m.value("status", "")) log(s == "open" ? "reopened" : s);
+    const std::string in = version_of(clip_text(body.value("seenIn", json("")), 1000)).label(); // the version open when it was pressed
+    if (s != m.value("status", "")) log((s == "open" ? "reopened" : s) + (in.empty() ? "" : " in " + in));
     m["status"] = s;
+  }
+  if (body.contains("stillOpenIn")) { // looked at on a newer version: the point still stands there
+    const std::string in = version_of(clip_text(body["stillOpenIn"], 1000)).label();
+    if (in.empty()) throw std::runtime_error("That design has no version in its name");
+    if (m.value("checkedIn", "") != in) log("still open in " + in);
+    m["checkedIn"] = in;
   }
   if (body.contains("role")) {
     std::string r = clip_text(body["role"], 8);
@@ -397,6 +477,7 @@ json MarkupStore::all(std::size_t limit) const {
       json s = m;
       s.erase("strokes");
       s.erase("view");
+      s["version"] = version_of(m.value("file", "")).label();
       out.push_back(s);
     }
   }

@@ -281,7 +281,8 @@ int main(int argc, char** argv) {
     try {
       if (!req.has_param("file")) return send_json(res, {{"me", who(req)}, {"markups", markups.all()}});
       std::string rel = req.get_param_value("file");
-      send_json(res, {{"me", who(req)}, {"markups", markups.list(rel, stamp_of(rel))}});
+      send_json(res, {{"me", who(req)}, {"version", mycad::version_of(rel).label()},
+                      {"markups", markups.list(rel, stamp_of(rel))}, {"earlier", markups.earlier(rel)}});
     } catch (const std::exception& e) {
       markup_error(res, e);
     }
@@ -319,7 +320,8 @@ int main(int argc, char** argv) {
     try {
       json body = parse_body(req), m = markups.get(id);
       if (is_linked(m)) throw std::runtime_error("This markup is on the review hub already");
-      json hub = hub_call({{"op", "send"}, {"file", m["file"]}, {"space", body.at("space")}, {"version", body.at("version")},
+      json hub = hub_call({{"op", "send"}, {"file", m["file"]}, {"design_version", mycad::version_of(m["file"].get<std::string>()).label()},
+                           {"space", body.at("space")}, {"version", body.at("version")},
                            {"markup", m}, {"picture", markups.picture_path(id).string()}});
       send_json(res, markups.link_hub(id, hub, who(req)));
     } catch (const std::exception& e) {

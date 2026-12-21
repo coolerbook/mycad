@@ -14,6 +14,17 @@
 
 namespace mycad {
 
+// The CAD version a design path stands for, from its name ("lamp_v12.step") or else its nearest versioned folder
+// ("v12/base.step"). family is the same for every version of one design; empty number (0, "") = no version in the path.
+struct DesignVersion {
+  int number = 0;
+  std::string letter; // "b" of v14b
+  std::string family;
+  std::string label() const; // "V14b", or "" without a version
+  bool operator<(const DesignVersion& o) const { return number != o.number ? number < o.number : letter < o.letter; }
+};
+DesignVersion version_of(const std::string& path);
+
 class MarkupStore {
 public:
   // dir: where markups are kept; people_file: optional JSON {"default": "Name", "people": {"<sign-in id>": "Name"}}
@@ -24,6 +35,8 @@ public:
 
   // file: workspace-relative design path; stamp: {mtimeMs, size} of the design now (to mark older markups)
   nlohmann::json list(const std::string& file, const nlohmann::json& stamp) const;
+  // markups not yet resolved on earlier versions (or other copies of this version) of the same design
+  nlohmann::json earlier(const std::string& file) const;
   nlohmann::json create(const std::string& file, const nlohmann::json& body, const std::string& author,
                         const nlohmann::json& stamp);
   // hub_id: the reply's id on the review hub, when it was posted there too

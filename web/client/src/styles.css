@@ -281,3 +281,5 @@ button.mk-pin.infile.on { background: #2563eb; }
 .mk-file-head { margin-top: 14px; }
 .mk-send { border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; margin: 6px 0; }
 .mk-hub a { color: var(--acc); }
+.mk-ver { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; background: var(--line); font-size: 11px; color: var(--text); }
+.mk-pin.earlier { border-style: dashed; opacity: .85; }

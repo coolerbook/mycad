@@ -38,6 +38,9 @@ export interface Markup {
   strokes: Stroke[];
   hasSnapshot: boolean;
   older?: boolean;
+  version?: string; // CAD version its design file stands for ("V19"), "" when the path has none
+  checkedIn?: string; // newest version it was found to be still open in
+  stamp?: { mtimeMs?: number };
   replies: { author: string; text: string; created: number; hubId?: number; files?: number }[];
   native?: { id: string; created: string }; // carries this comment of the design file to the reviewers
   hub?: { project: string; space: string; version: number | string; comment: number; url: string; status: string };
@@ -98,6 +101,8 @@ interface MS {
   file: string | null;
   me: string;
   list: Markup[];
+  version: string; // of the open design
+  earlier: Markup[]; // not yet resolved on earlier versions of the open design
   everywhere: Markup[] | null; // all designs (inbox), loaded on demand
   active: string | null;
   showPins: boolean;
@@ -123,12 +128,20 @@ interface MS {
   remove: (id: string) => Promise<void>;
 }
 
+/** a markup as the server gave it back, put in place of the old one (the list fields the server adds are kept) */
+const replaced = (s: MS, m: Markup): Partial<MS> => {
+  const put = (l: Markup[]) => l.map((x) => (x.id === m.id ? { ...m, older: x.older, version: x.version } : x));
+  return { list: put(s.list), earlier: put(s.earlier), everywhere: null };
+};
+
 const toast = (t: string, bad = false) => useStore.getState().say(t, bad);
 
 export const useMarkups = create<MS>((set, get) => ({
   file: null,
   me: "",
   list: [],
+  version: "",
+  earlier: [],
   everywhere: null,
   active: null,
   showPins: true,
@@ -163,7 +176,7 @@ export const useMarkups = create<MS>((set, get) => ({
         view: v ? { p: v.p, t: v.t, u: v.u, ortho: v.ortho, h: v.h, z: v.z } : null,
         snapshot: await fileCommentPicture(c),
       });
-      set({ list: [...get().list.filter((x) => x.id !== m.id), m], everywhere: null });
+      set({ list: [...get().list.filter((x) => x.id !== m.id), { ...m, version: get().version }], everywhere: null });
       return m;
     } catch (e: any) {
       toast(e.message, true);
@@ -173,11 +186,11 @@ export const useMarkups = create<MS>((set, get) => ({
   async send(id, space, version) {
     try {
       // a comment of the design file may have changed since it was passed on: the reviewers get it as it is now
-      const mine = get().list.find((x) => x.id === id);
+      const mine = [...get().list, ...get().earlier].find((x) => x.id === id);
       const c = mine && get().native.find((x) => isFor(mine, x));
       if (c) await call(`markups/${id}`, "POST", { text: c.text, snapshot: await fileCommentPicture(c) });
       const m = await call<Markup>(`markups/${id}/send`, "POST", { space, version });
-      set({ list: get().list.map((x) => (x.id === id ? { ...m, older: x.older } : x)), everywhere: null });
+      set(replaced(get(), m));
       toast(`Sent to the review hub as C-${m.hub?.comment}`);
       return true;
     } catch (e: any) {
@@ -186,12 +199,12 @@ export const useMarkups = create<MS>((set, get) => ({
     }
   },
   async sync(ids) {
-    const todo = get().list.filter((m) => m.hub && (!ids || ids.includes(m.id)));
+    const todo = [...get().list, ...get().earlier].filter((m) => m.hub && (!ids || ids.includes(m.id)));
     let why = "";
     for (const m of todo) {
       try {
         const got = await call<Markup>(`markups/${m.id}/sync`, "POST", {});
-        set({ list: get().list.map((x) => (x.id === got.id ? { ...got, older: x.older } : x)), everywhere: null });
+        set(replaced(get(), got));
       } catch (e: any) {
         why = e.message;
       }
@@ -199,12 +212,14 @@ export const useMarkups = create<MS>((set, get) => ({
     if (why) toast(why, true);
   },
   async load(file) {
-    set({ file, nativeActive: file === get().file ? get().nativeActive : null, list: file === get().file ? get().list : [], active: file === get().file ? get().active : null });
+    set({ file, nativeActive: file === get().file ? get().nativeActive : null, list: file === get().file ? get().list : [], earlier: file === get().file ? get().earlier : [], active: file === get().file ? get().active : null });
     if (!file) return;
     try {
-      const d = await call<{ me: string; markups: Markup[] }>("markups?file=" + encodeURIComponent(file));
+      const d = await call<{ me: string; version: string; markups: Markup[]; earlier: Markup[] }>("markups?file=" + encodeURIComponent(file));
       if (get().file !== file) return;
-      set({ me: d.me, list: d.markups });
+      const fresh = !get().earlier.length;
+      set({ me: d.me, list: d.markups, version: d.version, earlier: d.earlier });
+      if (fresh && d.earlier.length) toast(`${d.earlier.length} markup${d.earlier.length > 1 ? "s" : ""} still open from earlier versions`);
       const url = new URL(window.location.href); // ?markup=<id>: the link a hub comment carries
       const want = url.searchParams.get("markup");
       if (want) {
@@ -281,7 +296,7 @@ export const useMarkups = create<MS>((set, get) => ({
         strokes: draft.strokes,
         snapshot,
       });
-      set({ list: [...get().list, m], draft: null, active: m.id, everywhere: null });
+      set({ list: [...get().list, { ...m, version: get().version }], draft: null, active: m.id, everywhere: null });
       toast(`Markup ${m.n} saved` + (m.role ? `, passed to ${m.role}` : ""));
     } catch (e: any) {
       toast("Could not save: " + e.message, true);
@@ -291,14 +306,14 @@ export const useMarkups = create<MS>((set, get) => ({
   },
   select(id, go = true) {
     set({ active: id });
-    const m = get().list.find((x) => x.id === id);
+    const m = [...get().list, ...get().earlier].find((x) => x.id === id);
     const sc = getScene();
     if (go && m?.view && sc) sc.restoreView(m.view);
   },
   async update(id, body) {
     try {
       const m = await call<Markup>("markups/" + id, "POST", body);
-      set({ list: get().list.map((x) => (x.id === id ? { ...m, older: x.older } : x)), everywhere: null });
+      set(replaced(get(), m));
     } catch (e: any) {
       toast(e.message, true);
     }
@@ -306,7 +321,7 @@ export const useMarkups = create<MS>((set, get) => ({
   async reply(id, text) {
     try {
       const m = await call<Markup>(`markups/${id}/reply`, "POST", { text });
-      set({ list: get().list.map((x) => (x.id === id ? { ...m, older: x.older } : x)), everywhere: null });
+      set(replaced(get(), m));
       return true;
     } catch (e: any) {
       toast(e.message, true);
@@ -316,7 +331,7 @@ export const useMarkups = create<MS>((set, get) => ({
   async remove(id) {
     try {
       await call("markups/" + id, "DELETE");
-      set({ list: get().list.filter((x) => x.id !== id), active: null, everywhere: null });
+      set({ list: get().list.filter((x) => x.id !== id), earlier: get().earlier.filter((x) => x.id !== id), active: null, everywhere: null });
     } catch (e: any) {
       toast(e.message, true);
     }
@@ -447,13 +462,13 @@ function fileCommentPlace(c: FileComment): number[] | null {
 
 // Numbered pins over the 3D view, and the drawing layer while a new markup is drawn.
 export function MarkupOverlay() {
-  const { list, showPins, active, draft, placing, native, nativeActive } = useMarkups();
+  const { list, earlier, showPins, active, draft, placing, native, nativeActive } = useMarkups();
   const fileRefs = useRef(new Map<string, HTMLButtonElement>());
   const own = showPins ? native.filter((c) => c.place && (c.status !== "resolved" || c.id === nativeActive)) : [];
   const mesh = useStore((s) => s.mesh);
   const refs = useRef(new Map<string, HTMLButtonElement>());
   const draftRef = useRef<HTMLDivElement>(null);
-  const shown = showPins ? list.filter((m) => m.target?.world && (m.status !== "resolved" || m.id === active)) : [];
+  const shown = showPins ? [...list, ...earlier].filter((m) => m.target?.world && (m.status !== "resolved" || m.id === active)) : [];
   useEffect(() => {
     const sc = getScene();
     if (!sc) return;
@@ -462,7 +477,8 @@ export function MarkupOverlay() {
         const el = refs.current.get(m.id);
         if (!el) continue;
         const t = m.target;
-        const w = (t.instKey && sc.instVisible(t.instKey) && sc.instToWorld(t.instKey, t.local)) || (t.instKey && !sc.instVisible(t.instKey) ? null : t.world);
+        // another version of the design names its parts anew: the pin stays at the place it was put
+        const w = m.file !== useMarkups.getState().file ? t.world : (t.instKey && sc.instVisible(t.instKey) && sc.instToWorld(t.instKey, t.local)) || (t.instKey && !sc.instVisible(t.instKey) ? null : t.world);
         const p = w ? sc.toScreen(w) : null;
         if (!p) {
           el.style.display = "none";
@@ -499,8 +515,8 @@ export function MarkupOverlay() {
         <button
           key={m.id}
           ref={(el) => void (el ? refs.current.set(m.id, el) : refs.current.delete(m.id))}
-          className={"mk-pin s-" + m.status + (m.id === active ? " on" : "")}
-          title={`${m.n}. ${m.text.slice(0, 80)}${m.role ? " (" + m.role + ")" : ""}`}
+          className={"mk-pin s-" + m.status + (earlier.includes(m) ? " earlier" : "") + (m.id === active ? " on" : "")}
+          title={`${m.version ? m.version + ", " : ""}${m.n}. ${m.text.slice(0, 80)}${m.role ? " (" + m.role + ")" : ""}`}
           onClick={() => {
             useMarkups.getState().select(m.id, false);
             window.dispatchEvent(new Event("mycad-show-markup"));
@@ -730,9 +746,9 @@ function SendToHub({ m }: { m: Markup }) {
 
 // Comments kept in the .mitcad file by MitCad itself.
 function FileComments({ all, role }: { all: boolean; role: string }) {
-  const { native, nativeActive, list, adopt } = useMarkups();
+  const { native, nativeActive, list, earlier, adopt } = useMarkups();
   const [busy, setBusy] = useState(false);
-  const layer = (c: FileComment) => list.find((m) => isFor(m, c));
+  const layer = (c: FileComment) => list.find((m) => isFor(m, c)) ?? earlier.find((m) => isFor(m, c)); // a comment copied into a newer version keeps its reviewers
   const items = native
     .filter((c) => all || c.status !== "resolved" || c.id === nativeActive || layer(c)?.status === "open")
     .filter((c) => !role || layer(c)?.role === role);
@@ -831,6 +847,7 @@ function Thread({ m }: { m: Markup }) {
   const st = useMarkups();
   const [reply, setReply] = useState("");
   const [showLog, setShowLog] = useState(false);
+  const earlier = m.status !== "resolved" && st.earlier.some((x) => x.id === m.id) && m.version !== st.version;
   return (
     <div className="mk-thread">
       {m.hasSnapshot && !m.native && (
@@ -838,14 +855,29 @@ function Thread({ m }: { m: Markup }) {
           <img className="mk-shot" src={`${API}markups/${m.id}/snapshot`} alt={`Markup ${m.n}`} />
         </a>
       )}
-      {m.older && <div className="mk-older">Made on an older copy of this design: the file has changed since.</div>}
+      {m.older && (
+        <div className="mk-older">
+          Made on the file as saved {m.stamp?.mtimeMs ? new Date(m.stamp.mtimeMs).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "earlier"}. It has changed since.
+        </div>
+      )}
+      {earlier && (
+        <div className="mk-older">
+          Made on {m.version}. Is it done in {st.version}?
+          <div className="row">
+            <button onClick={() => void st.update(m.id, { status: "resolved", seenIn: st.file })}>Done in {st.version}</button>
+            <button disabled={m.checkedIn === st.version} onClick={() => void st.update(m.id, { stillOpenIn: st.file })}>
+              {m.checkedIn === st.version ? `Still open in ${st.version}` : "Still open"}
+            </button>
+          </div>
+        </div>
+      )}
       <div className="row">
         <span className="mk-lbl">Owner</span>
         <RoleSelect value={m.role} onChange={(role) => void st.update(m.id, { role })} />
       </div>
       <div className="row mk-status">
         {Object.entries(STATUS).map(([k, v]) => (
-          <button key={k} className={m.status === k ? "on" : ""} onClick={() => void st.update(m.id, { status: k })}>
+          <button key={k} className={m.status === k ? "on" : ""} onClick={() => void st.update(m.id, { status: k, seenIn: st.file })}>
             {v}
           </button>
         ))}
@@ -931,6 +963,44 @@ export function MarkupPanel() {
     .filter((m) => (filter === "open" ? m.status !== "resolved" : true))
     .filter((m) => !role || m.role === role)
     .sort((a, b) => (scope === "all" ? b.updated - a.updated : a.n - b.n));
+  const old = st.earlier
+    .filter((m) => !nativeOf(m, st.native) && (filter === "all" || m.status !== "resolved" || m.id === st.active))
+    .filter((m) => !role || m.role === role);
+  const card = (m: Markup) => {
+        const on = st.active === m.id && scope === "design";
+        return (
+          <div key={m.id} className={"mk-card s-" + m.status + (on ? " on" : "")}>
+            <div
+              className="mk-head"
+              onClick={() => {
+                if (scope === "all") {
+                  if (m.file !== session?.path) void useStore.getState().openFile(m.file);
+                  setScope("design");
+                  setTimeout(() => show(m, true), 50);
+                  return;
+                }
+                st.select(on ? null : m.id, !on);
+              }}
+            >
+              <span className={"mk-num s-" + m.status + (m.native ? " infile" : "")}>{m.native ? m.native.id : m.n}</span>
+              <div className="mk-body">
+                <div className="mk-text">{m.text || <i className="dim">(picture only)</i>}</div>
+                <div className="dim mk-meta">
+                  {scope === "all" && <span>{m.file.split("/").pop()} · </span>}
+                  {m.author} · {when(m.created)}
+                  {m.version && <span className="mk-ver">{m.version}</span>}
+                  {!m.version && m.stamp?.mtimeMs && <span className="mk-ver">{when(m.stamp.mtimeMs)} file</span>}
+                  {m.checkedIn && m.status !== "resolved" && <span className="mk-st">Still open in {m.checkedIn}</span>}
+                  {m.role && <span className="mk-role">{m.role}</span>}
+                  {m.status !== "open" && <span className="mk-st">{STATUS[m.status]}</span>}
+                  {m.replies.length > 0 && <span> · {m.replies.length} repl{m.replies.length === 1 ? "y" : "ies"}</span>}
+                </div>
+              </div>
+            </div>
+            {on && <Thread m={m} />}
+          </div>
+        );
+  };
   const openCount = st.list.filter((m) => m.status !== "resolved").length;
   return (
     <div className="mk-panel">
@@ -971,38 +1041,15 @@ export function MarkupPanel() {
         <RoleSelect value={role} onChange={setRole} none="Any owner" />
       </div>
       {!items.length && <p className="dim">{scope === "design" ? (st.native.length ? "No MyCAD markups on this design." : "No markups on this design yet.") : "No markups yet."}</p>}
-      {items.map((m) => {
-        const on = st.active === m.id && scope === "design";
-        return (
-          <div key={m.id} className={"mk-card s-" + m.status + (on ? " on" : "")}>
-            <div
-              className="mk-head"
-              onClick={() => {
-                if (scope === "all") {
-                  if (m.file !== session?.path) void useStore.getState().openFile(m.file);
-                  setScope("design");
-                  setTimeout(() => show(m, true), 50);
-                  return;
-                }
-                st.select(on ? null : m.id, !on);
-              }}
-            >
-              <span className={"mk-num s-" + m.status + (m.native ? " infile" : "")}>{m.native ? m.native.id : m.n}</span>
-              <div className="mk-body">
-                <div className="mk-text">{m.text || <i className="dim">(picture only)</i>}</div>
-                <div className="dim mk-meta">
-                  {scope === "all" && <span>{m.file.split("/").pop()} · </span>}
-                  {m.author} · {when(m.created)}
-                  {m.role && <span className="mk-role">{m.role}</span>}
-                  {m.status !== "open" && <span className="mk-st">{STATUS[m.status]}</span>}
-                  {m.replies.length > 0 && <span> · {m.replies.length} repl{m.replies.length === 1 ? "y" : "ies"}</span>}
-                </div>
-              </div>
-            </div>
-            {on && <Thread m={m} />}
+      {items.map(card)}
+      {scope === "design" && old.length > 0 && (
+        <>
+          <div className="mk-sub mk-file-head">
+            Still open from earlier versions ({old.length})
           </div>
-        );
-      })}
+          {old.map(card)}
+        </>
+      )}
       {scope === "design" && <FileComments all={filter === "all"} role={role} />}
     </div>
   );
