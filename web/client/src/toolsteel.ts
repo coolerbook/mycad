@@ -1,7 +1,8 @@
-// The mold as solid blocks, cut in the browser: a plain box round the part, scaled for shrinkage, divided into cavity, core,
+// The mold as solid blocks, cut in the browser: a plain box round the part (its size plus a margin on every side), scaled for shrinkage.
+// A skirt runs from the parting line out to the box and splits it; from the two halves come cavity, core,
 // slides and lifters by what mold.ts found, and the motion that takes it apart. Every piece is then moved on its own way and
 // tested against the part, so a piece that cannot leave shows up as such. No DOM and no three.js: runs in a worker and in node.
-import { flat, add, across, cross, dirName, dot, len, sub, unit, type LifterInfo, type Result, type Setup, type V3 } from "./mold.ts";
+import { flat, MARGIN, add, across, cross, dirName, dot, len, sub, unit, type LifterInfo, type Result, type Setup, type V3 } from "./mold.ts";
 
 export type SteelIn = {
   pos: Float64Array; // the part's own mesh, closed
@@ -13,18 +14,22 @@ export type SteelIn = {
   pull: V3;
   shrink: number; // percent
   margin: number; // steel round the part, mm
-  round: number; // the box's sides are rounded up to this
+  profile: Result["profile"]; // a sketched parting line: its surface is the line carried straight through
+  notches: boolean; // the skirt follows small notches in the line too
+  only?: "skirt"; // the box and the parting surface alone
 };
 export type Block = { name: string; kind: "cavity" | "core" | "slide" | "lifter" | "part"; index: number; pos: Float32Array; idx: Uint32Array; vol: number; size: V3 };
 /** where each piece is, as a function of the opening 0..1: way = sum over its steps */
 export type Step = { from: number; to: number; by: V3 };
 export type Hit = { name: string; mm3: number; at: V3; text: string };
-export type Steel = { blocks: Block[]; moves: Step[][]; stages: { t: number; text: string }[]; box: V3; scale: number; center: V3; hits: Hit[]; notes: string[]; ms: number };
+/** the parting surface as triangles, on the part's own place at the mold's scale; flat: it is one plane */
+export type Skirt = { tris: Float32Array; flat: boolean };
+export type Steel = { skirt: Skirt | null; blocks: Block[]; moves: Step[][]; stages: { t: number; text: string }[]; box: V3; scale: number; center: V3; hits: Hit[]; notes: string[]; ms: number };
 
 type Tri = [number, number, number];
 export type EarcutFn = (flat: number[], holes?: number[], dim?: number) => number[];
 
-export function steelInput(T: { pos: V3[]; tri: Uint32Array }, r: Result, setup: Setup, margin = 25): SteelIn {
+export function steelInput(T: { pos: V3[]; tri: Uint32Array }, r: Result, setup: Setup, only?: "skirt"): SteelIn {
   return {
     pos: Float64Array.from(T.pos.flat()),
     tri: T.tri,
@@ -34,8 +39,10 @@ export function steelInput(T: { pos: V3[]; tri: Uint32Array }, r: Result, setup:
     feet: setup.lifters.map((l) => l.foot),
     pull: r.pull,
     shrink: setup.resin.shrink ?? 0,
-    margin,
-    round: 5,
+    margin: setup.margin ?? MARGIN,
+    profile: r.profile,
+    notches: !!setup.notches,
+    only,
   };
 }
 
@@ -64,8 +71,8 @@ export function buildSteel(M: any, earcut: EarcutFn, I: SteelIn): Steel {
   try {
     const part = solid(P, I.tri);
     if (part.volume() <= 0) throw new Error("The part's surface is not closed, so no solid blocks can be cut from it.");
-    // the box, a round size at the mold's scale
-    const half = [0, 1, 2].map((k) => (Math.ceil(((hi[k] - lo[k]) * scale + 2 * I.margin) / I.round) * I.round) / 2 / scale) as V3;
+    // the box: the part at the mold's scale and the margin on every side
+    const half = [0, 1, 2].map((k) => ((hi[k] - lo[k]) * scale + 2 * I.margin) / 2 / scale) as V3;
     const b0 = sub(c, half), b1 = add(c, half);
     const brick = (a: V3, b: V3) => keep(keep(M.Manifold.cube([b[0] - a[0], b[1] - a[1], b[2] - a[2]])).translate(a));
     const steel = keep(brick(b0, b1).subtract(part));
@@ -129,6 +136,19 @@ export function buildSteel(M: any, earcut: EarcutFn, I: SteelIn): Steel {
     const join = (l: any[]) => (l.length ? keep(M.Manifold.union(l)) : null);
     const cut = (a: any, l: any) => (l ? keep(a.subtract(l)) : a);
 
+    const cw = toW(c);
+    const place = (q: V3): V3 => {
+      const w = toW(q);
+      return [0, 1, 2].map((k) => cw[k] + (w[k] - cw[k]) * scale) as V3;
+    };
+    // --- the skirt: from the parting line out to the box, and all that lies below it
+    const sc = sweep(1, [0, 0, -1]);
+    const sk = makeSkirt(M, earcut, { rims: sc.rim, notches: I.notches, bits: I.bits, toL, b0, b1, mid: c[2], keep, solid, brick, profile: I.profile && { u: toL(I.profile.u), h: I.profile.h } });
+    notes.push(...sk.notes);
+    const skirt: Skirt = { tris: Float32Array.from(sk.tris.flatMap((q) => place([0, 1, 2].map((k) => Math.max(b0[k], Math.min(b1[k], q[k]))) as V3))), flat: sk.flat };
+    const box: V3 = [2 * half[0] * scale, 2 * half[1] * scale, 2 * half[2] * scale];
+    if (I.only) return { skirt, blocks: [], moves: [], stages: [], box, scale, center: cw, hits: [], notes: [...new Set(notes)], ms: Date.now() - t0 };
+
     const local = I.pieces.map((p) => toL(p.dir));
     const kinds = I.pieces.map((p) => p.kind);
     let rest = steel;
@@ -159,23 +179,7 @@ export function buildSteel(M: any, earcut: EarcutFn, I: SteelIn): Steel {
       rest = cut(rest, body);
     });
     // --- core: all that leaves downwards from its surface, and what lies below the parting surface outside
-    const sc = sweep(1, [0, 0, -1]);
-    let below: any = null;
-    if (sc.rim.length) {
-      const area = (l: V3[]) => Math.abs(l.reduce((s, p, i) => s + p[0] * l[(i + 1) % l.length][1] - l[(i + 1) % l.length][0] * p[1], 0) / 2);
-      const rim = sc.rim.reduce((x, y) => (area(y) > area(x) ? y : x));
-      const z = rim.map((p) => p[2]);
-      const level = zMode(rim);
-      if (Math.max(...z) - Math.min(...z) < 0.05 || level.share > 0.6) below = brick([b0[0] - 5, b0[1] - 5, b0[2] - 5], [b1[0] + 5, b1[1] + 5, level.z]);
-      else {
-        below = ring(rim, b0, b1, earcut, solid);
-        if (!below || !(below.volume() > 0)) {
-          notes.push("The parting line is not level; the blocks are parted at its usual height instead.");
-          below = brick([b0[0] - 5, b0[1] - 5, b0[2] - 5], [b1[0] + 5, b1[1] + 5, level.z]);
-        }
-      }
-    } else below = brick([b0[0] - 5, b0[1] - 5, b0[2] - 5], [b1[0] + 5, b1[1] + 5, c[2]]);
-    const down = join([...sc.bodies, below]);
+    const down = join([...sc.bodies, sk.below]);
     // --- lifters: the outline up to the part's inside, on a leaning rod down through the core. What a lifter's own surface frees on
     // the way sideways is its too, so that an opening it forms is filled up to the outer edge
     const lifters = new Map<number, any>(), tops = new Map<number, any>();
@@ -203,8 +207,8 @@ export function buildSteel(M: any, earcut: EarcutFn, I: SteelIn): Steel {
       lifters.set(i, main), tops.set(i, head);
       rest = cut(rest, main);
     });
-    let core = keep(rest.intersect(down));
-    let cavity = cut(rest, core);
+    // both halves from one cut: cutting the finished core out again makes millions of slivers along a surface that is not flat
+    let [core, cavity] = (rest.split(down) as [any, any]).map(keep);
     // steel that hangs loose belongs to the other half: what does not reach the top goes to the core, what does not reach the bottom to the cavity
     const sort = (x: any, reaches: (b: any) => boolean) => {
       const yes: any[] = [], no: any[] = [];
@@ -286,12 +290,10 @@ export function buildSteel(M: any, earcut: EarcutFn, I: SteelIn): Steel {
       }
 
     // --- out: back to the design's directions, at the mold's scale
-    const cw = toW(c);
     const give = (s: any, name: string, kind: Block["kind"], index: number): Block => {
       const m = s.getMesh(), np = m.numProp, nv = m.vertProperties.length / np, pos = new Float32Array(nv * 3);
       for (let i = 0; i < nv; i++) {
-        const q = toW([m.vertProperties[i * np], m.vertProperties[i * np + 1], m.vertProperties[i * np + 2]]);
-        for (let k = 0; k < 3; k++) pos[i * 3 + k] = cw[k] + (q[k] - cw[k]) * scale;
+        pos.set(place([m.vertProperties[i * np], m.vertProperties[i * np + 1], m.vertProperties[i * np + 2]]), i * 3);
       }
       const b = s.boundingBox();
       return { name, kind, index, pos, idx: Uint32Array.from(m.triVerts), vol: (s.volume() * scale ** 3) / 1000, size: [0, 1, 2].map((k) => (b.max[k] - b.min[k]) * scale) as V3 };
@@ -302,7 +304,7 @@ export function buildSteel(M: any, earcut: EarcutFn, I: SteelIn): Steel {
     for (const [i, s] of slides) put(s, i);
     for (const [i, s] of lifters) put(s, i);
     blocks.push(give(part, "Part", "part", -1)), moves.push(partMove);
-    return { blocks, moves, stages, box: [2 * half[0] * scale, 2 * half[1] * scale, 2 * half[2] * scale], scale, center: cw, hits, notes: [...new Set(notes)], ms: Date.now() - t0 };
+    return { skirt, blocks, moves, stages, box, scale, center: cw, hits, notes: [...new Set(notes)], ms: Date.now() - t0 };
   } finally {
     for (const x of new Set(all)) {
       try {
@@ -436,57 +438,207 @@ function cap(l: V3[], earcut: EarcutFn): Tri[] {
   }
   return out;
 }
-/** the height most of the line runs at */
-function zMode(l: V3[]): { z: number; share: number } {
+const zMode = (l: V3[]) => {
+  // the height most of the line runs at
   const w = new Map<number, number>();
-  let all = 0;
   for (let i = 0; i < l.length; i++) {
-    const a = l[i], b = l[(i + 1) % l.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    all += d;
-    if (Math.abs(a[2] - b[2]) < 0.02) w.set(Math.round(a[2] * 20), (w.get(Math.round(a[2] * 20)) || 0) + d);
+    const a = l[i], b = l[(i + 1) % l.length], k = Math.round(a[2] * 20);
+    if (Math.abs(a[2] - b[2]) < 0.02) w.set(k, (w.get(k) || 0) + Math.hypot(b[0] - a[0], b[1] - a[1]));
   }
-  let z = 0, m = -1;
+  let z = l.reduce((s, p) => s + p[2], 0) / l.length, m = 0;
   for (const [k, d] of w) if (d > m) (m = d), (z = k / 20);
-  if (m <= 0) z = l.reduce((s, p) => s + p[2], 0) / l.length;
-  return { z, share: all ? Math.max(0, m) / all : 0 };
-}
-/** all below a parting surface that runs from a line that is not level straight out to the box */
-function ring(rim: V3[], b0: V3, b1: V3, earcut: EarcutFn, solid: (v: Float32Array, t: Uint32Array) => any): any {
-  let l = rim;
-  if (l.reduce((s, p, i) => s + p[0] * l[(i + 1) % l.length][1] - l[(i + 1) % l.length][0] * p[1], 0) < 0) l = [...l].reverse();
-  const x0 = b0[0] - 5, y0 = b0[1] - 5, x1 = b1[0] + 5, y1 = b1[1] + 5, N = 24;
-  const outer: V3[] = [];
-  const side = (ax: number, ay: number, bx: number, by: number) => {
-    for (let i = 0; i < N; i++) {
-      const x = ax + ((bx - ax) * i) / N, y = ay + ((by - ay) * i) / N;
-      let best = Infinity, z = 0;
-      for (const p of l) {
-        const d = (p[0] - x) ** 2 + (p[1] - y) ** 2;
-        if (d < best) (best = d), (z = p[2]);
+  return z;
+};
+type XY = [number, number];
+const areaXY = (l: number[][]) => l.reduce((s, p, i) => s + p[0] * l[(i + 1) % l.length][1] - l[(i + 1) % l.length][0] * p[1], 0) / 2;
+
+type SkirtIn = {
+  rims: V3[][]; notches: boolean; bits: SteelIn["bits"]; toL: (p: V3) => V3; b0: V3; b1: V3; mid: number; profile: { u: V3; h: [number, number][] } | null;
+  keep: <T>(x: T) => T; solid: (v: Float32Array, t: Uint32Array) => any; brick: (a: V3, b: V3) => any;
+};
+/** The parting surface out to the box, and the solid below it that splits the box. It leaves the line square to it and square to the
+ *  pull, so a line that is not level gives a surface that is not level. A sketched line is carried straight through instead. */
+function makeSkirt(M: any, earcut: EarcutFn, I: SkirtIn): { below: any; tris: V3[]; flat: boolean; notes: string[] } {
+  const { b0, b1, keep } = I, out = 5, z0 = b0[2] - out;
+  const x0 = b0[0] - out, y0 = b0[1] - out, x1 = b1[0] + out, y1 = b1[1] + out;
+  const biggest = (l: XY[][]) => l.reduce((x, y) => (Math.abs(areaXY(y)) > Math.abs(areaXY(x)) ? y : x), [] as XY[]);
+  /** the line seen along the pull, without points that fall on each other */
+  const outline = (l: V3[]) => biggest(keep(keep(new M.CrossSection([l.map((p) => [p[0], p[1]])], "NonZero")).simplify(1e-3)).toPolygons());
+  const level = (z: number, hole: V3[] | null, notes: string[] = []) => {
+    const q: XY[] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], h = hole ? outline(hole) : [];
+    let all = [...q, ...h], t: Tri[];
+    try {
+      t = fill(all, h.length ? [4] : [], earcut);
+    } catch {
+      (all = q), (t = fill(q, [], earcut)); // for the picture only: the cut is the plane
+    }
+    return { below: I.brick([x0, y0, z0], [x1, y1, z]), tris: t.flat().map((i): V3 => [all[i][0], all[i][1], z]), flat: true, notes };
+  };
+  if (I.profile) {
+    const { u, h } = I.profile, w: V3 = cross(u, [0, 0, 1]), far = Math.hypot(x1 - x0, y1 - y0) + Math.hypot(b0[0] + b1[0], b0[1] + b1[1]);
+    const top: XY[] = [[-far, h[0][1]], ...h.filter((p) => Math.abs(p[0]) < far), [far, h[h.length - 1][1]]];
+    if (top.every((p) => Math.abs(p[1] - top[0][1]) < 1e-3)) return level(top[0][1], null);
+    const at = (p: XY, k: number): V3 => [u[0] * p[0] + w[0] * k, u[1] * p[0] + w[1] * k, p[1]];
+    // a prism: x along the line, z along the pull, carried through the box
+    const poly: XY[] = [[-far, z0], [far, z0], ...[...top].reverse()];
+    const n = poly.length, v: number[] = [], f: number[] = [], t = fill(poly, [], earcut);
+    for (const p of poly) v.push(...at(p, -far), ...at(p, far));
+    // u, pull and w = u x pull: seen from +w the outline runs the other way
+    for (const [a, b, c] of t) f.push(a * 2, c * 2, b * 2, a * 2 + 1, b * 2 + 1, c * 2 + 1);
+    for (let i = 0; i < n; i++) {
+      const a = i * 2, b = ((i + 1) % n) * 2;
+      f.push(a, b, b + 1, a, b + 1, a + 1);
+    }
+    let s = I.solid(Float32Array.from(v), Uint32Array.from(f));
+    if (s.volume() < 0) {
+      for (let i = 0; i < f.length; i += 3) [f[i + 1], f[i + 2]] = [f[i + 2], f[i + 1]];
+      s = I.solid(Float32Array.from(v), Uint32Array.from(f));
+    }
+    // the surface itself, cut off at the box
+    const tris: V3[] = [];
+    for (let i = 1; i < top.length; i++) {
+      let q = [at(top[i - 1], -far), at(top[i], -far), at(top[i], far), at(top[i - 1], far)];
+      for (const [k, lim, sg] of [[0, b0[0], 1], [0, b1[0], -1], [1, b0[1], 1], [1, b1[1], -1]] as [number, number, number][]) {
+        const r: V3[] = [];
+        q.forEach((a, j) => {
+          const b = q[(j + 1) % q.length], da = (a[k] - lim) * sg, db = (b[k] - lim) * sg;
+          if (da >= 0) r.push(a);
+          if (da >= 0 !== db >= 0) r.push(add(a, sub(b, a), da / (da - db)));
+        });
+        q = r;
       }
-      outer.push([x, y, z]);
+      for (let j = 2; j < q.length; j++) tris.push(q[0], q[j - 1], q[j]);
     }
-  };
-  side(x0, y0, x1, y0), side(x1, y0, x1, y1), side(x1, y1, x0, y1), side(x0, y1, x0, y0);
-  const all = [...outer, ...l], flat = all.flatMap((p) => [p[0], p[1]]);
-  const t = earcut(flat, [outer.length]), z = b0[2] - 5, v: number[] = [], f: number[] = [];
-  for (const p of all) v.push(...p, p[0], p[1], z);
-  for (let i = 0; i < t.length; i += 3) {
-    let [a, b, c] = [t[i], t[i + 1], t[i + 2]];
-    if ((flat[b * 2] - flat[a * 2]) * (flat[c * 2 + 1] - flat[a * 2 + 1]) - (flat[c * 2] - flat[a * 2]) * (flat[b * 2 + 1] - flat[a * 2 + 1]) < 0) [b, c] = [c, b];
-    f.push(a * 2, b * 2, c * 2, a * 2 + 1, c * 2 + 1, b * 2 + 1);
+    return { below: s, tris, flat: false, notes: [] };
   }
-  const wall = (s: number, m: number, turn: boolean) => {
-    for (let i = 0; i < m; i++) {
-      const a = (s + i) * 2, b = (s + ((i + 1) % m)) * 2;
-      if (turn) f.push(a, b + 1, b, a, a + 1, b + 1);
-      else f.push(a, b, b + 1, a, b + 1, a + 1);
+  if (!I.rims.length) return level(I.mid, null, ["No parting line was found on the part; the box is split at mid height."]);
+  let rim = I.rims.reduce((x, y) => (Math.abs(areaXY(y)) > Math.abs(areaXY(x)) ? y : x));
+  if (areaXY(rim) < 0) rim = [...rim].reverse();
+  rim = bridge(rim, I);
+  const zs = rim.map((p) => p[2]);
+  if (Math.max(...zs) - Math.min(...zs) < 0.05) return level(zMode(rim), rim);
+  // height of the line at the place on it nearest to (x, y)
+  const height = (x: number, y: number) => {
+    let best = Infinity, z = 0;
+    for (let i = 0; i < rim.length; i++) {
+      const a = rim[i], b = rim[(i + 1) % rim.length], ex = b[0] - a[0], ey = b[1] - a[1], l = ex * ex + ey * ey;
+      const t = l > 1e-12 ? Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / l)) : 0;
+      const d = (a[0] + t * ex - x) ** 2 + (a[1] + t * ey - y) ** 2;
+      if (d < best - 1e-12) (best = d), (z = a[2] + t * (b[2] - a[2]));
     }
+    return z;
   };
-  wall(0, outer.length, true), wall(outer.length, l.length, false);
+  const room = Math.min(b1[0] - Math.max(...rim.map((p) => p[0])), b1[1] - Math.max(...rim.map((p) => p[1])), Math.min(...rim.map((p) => p[0])) - b0[0], Math.min(...rim.map((p) => p[1])) - b0[1]);
+  const dense = (l: XY[], step: number): V3[] =>
+    l.flatMap((a, i) => {
+      const b = l[(i + 1) % l.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+      return Array.from({ length: n }, (_, k): V3 => {
+        const x = a[0] + ((b[0] - a[0]) * k) / n, y = a[1] + ((b[1] - a[1]) * k) / n;
+        return [x, y, height(x, y)];
+      });
+    });
+  const round = Math.hypot(x1 - x0, y1 - y0);
+  const build = (first: V3[]) => {
+    const rings: V3[][] = [first];
+    const cs = keep(new M.CrossSection([first.map((p) => [p[0], p[1]])], "Positive"));
+    for (const k of [0.04, 0.15, 0.4, 0.8]) {
+      const l = keep(cs.offset(room * k, "Round", 2, 48)).toPolygons() as XY[][];
+      rings.push(dense(biggest(l), round / 150));
+    }
+    rings.push(dense([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], round / 60));
+    const v: number[] = [], f: number[] = [], tris: V3[] = [], from: number[] = [];
+    for (const r of rings) {
+      from.push(v.length / 6);
+      for (const p of r) v.push(p[0], p[1], p[2], p[0], p[1], z0);
+    }
+    const all = rings.flat();
+    for (let r = 1; r < rings.length; r++) {
+      const O = rings[r], N = rings[r - 1], id = (i: number) => (i < O.length ? from[r] + i : from[r - 1] + i - O.length);
+      for (const q of fill([...O, ...N].map((p): XY => [p[0], p[1]]), [O.length], earcut)) {
+        const [a, b, c] = q.map(id);
+        f.push(a * 2, b * 2, c * 2, a * 2 + 1, c * 2 + 1, b * 2 + 1);
+        tris.push(all[a], all[b], all[c]);
+      }
+    }
+    const wall = (s: number, m: number, turn: boolean) => {
+      for (let i = 0; i < m; i++) {
+        const a = (s + i) * 2, b = (s + ((i + 1) % m)) * 2;
+        if (turn) f.push(a, b + 1, b, a, a + 1, b + 1);
+        else f.push(a, b, b + 1, a, b + 1, a + 1);
+      }
+    };
+    wall(from[rings.length - 1], rings[rings.length - 1].length, true), wall(0, first.length, false);
+    const below = I.solid(Float32Array.from(v), Uint32Array.from(f));
+    if (!(below.volume() > 0)) throw new Error("empty");
+    return { below, tris, flat: false, notes: [] };
+  };
   try {
-    return solid(Float32Array.from(v), Uint32Array.from(f));
+    return build(rim);
   } catch {
-    return null;
+    // a line that touches or crosses itself seen along the pull: its outer outline
+    try {
+      return build(dense(outline(rim), round / 150));
+    } catch {
+      return level(zMode(rim), null, ["No surface could be run out from this parting line; the box is split flat at the height most of it has. Sketch the line or pick other edges."]);
+    }
   }
+}
+/** Where a slide or lifter borders the core the line is not a parting line, and at a small notch in the edge the core shuts off against
+ *  the cavity: there it runs on straight in height from one side to the other. */
+function bridge(rim: V3[], I: SkirtIn): V3[] {
+  const key = (p: V3) => p.map((x) => Math.round(x * 50)).join(), own = new Set<string>(), B = I.bits, n = rim.length;
+  for (let i = 0; i < B.piece.length; i++)
+    if (B.piece[i] > 1) {
+      const q = [0, 3, 6].map((k) => key(I.toL([B.pos[i * 9 + k], B.pos[i * 9 + k + 1], B.pos[i * 9 + k + 2]])));
+      for (let k = 0; k < 3; k++) own.add(q[k] + "|" + q[(k + 1) % 3]).add(q[(k + 1) % 3] + "|" + q[k]);
+    }
+  const l = rim.map((p): V3 => [...p]);
+  const step = (i: number) => Math.hypot(l[(i + 1) % n][0] - l[i % n][0], l[(i + 1) % n][1] - l[i % n][1]);
+  /** levels the points between i and i + m */
+  const run = (i: number, m: number) => {
+    let all = 0, way = 0;
+    for (let j = 0; j < m; j++) all += step(i + j);
+    const a = l[i % n][2], b = l[(i + m) % n][2];
+    for (let j = 1; j < m; j++) (way += step(i + j - 1)), (l[(i + j) % n][2] = a + ((b - a) * way) / (all || 1));
+  };
+  const theirs = rim.map((p, i) => own.has(key(p) + "|" + key(rim[(i + 1) % n])));
+  const s = theirs.indexOf(false);
+  if (s >= 0)
+    for (let i = 0; i < n; ) {
+      let m = 0;
+      while (m < n && theirs[(s + i + m) % n]) m++;
+      if (m > 1) run(s + i, m);
+      i += m || 1;
+    }
+  if (I.notches) return l;
+  // a notch: straight up (or down) and back again within a small part of the way round
+  const total = l.reduce((x, _, i) => x + step(i), 0);
+  const steep = (i: number) => (step(i) < 0.3 * Math.abs(l[(i + 1) % n][2] - l[i % n][2]) ? l[(i + 1) % n][2] - l[i % n][2] : 0);
+  for (let i = 0; i < n; i++) {
+    const up = steep(i);
+    if (Math.abs(up) < 0.05) continue;
+    let way = 0;
+    for (let m = 1; m < n && way < NOTCH * total; m++) {
+      way += step(i + m - 1);
+      if (m > 1 && steep(i + m - 1) * up < 0 && Math.abs(l[(i + m) % n][2] - l[i][2]) < 0.5) {
+        run(i, m);
+        break;
+      }
+    }
+  }
+  return l;
+}
+const NOTCH = 0.2; // of the length of the line
+/** triangles of a flat outline with a hole, every one the same way round and every point used */
+function fill(p: XY[], holes: number[], earcut: EarcutFn): Tri[] {
+  // a hair of disorder, or points exactly in line would be left out
+  const big = Math.max(...p.map((q) => Math.abs(q[0]) + Math.abs(q[1]))) * 1e-8 + 1e-7;
+  const q = p.flatMap((x, i) => [x[0] + big * Math.sin(i * 12.9898), x[1] + big * Math.sin(i * 78.233)]);
+  const t = earcut(q, holes), out: Tri[] = [];
+  if (t.length !== 3 * (p.length + 2 * holes.length - 2)) throw new Error("The parting surface does not close.");
+  for (let i = 0; i < t.length; i += 3) {
+    const [x, y, z] = [t[i], t[i + 1], t[i + 2]];
+    out.push((q[y * 2] - q[x * 2]) * (q[z * 2 + 1] - q[x * 2 + 1]) - (q[z * 2] - q[x * 2]) * (q[y * 2 + 1] - q[x * 2 + 1]) >= 0 ? [x, y, z] : [x, z, y]);
+  }
+  return out;
 }

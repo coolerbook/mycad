@@ -9,7 +9,7 @@ import { getScene } from "./App";
 import { groups, hex, useToolTabs, type ToolTab } from "./tooling";
 import {
   across, add, analyse, AXES, buildTopo, chainMid, chainsAt, closeLine, cross, dirName, dot, len, loopInfo, loopsThrough, meeting, nearestChain, prepare,
-  flat, footRound, footSeen, fromAngles, lifterDir, toAngles, snapAxis, sub, suggestLifters, suggestSlides, unit, type Finding, type Lifter, type Limits, type Resin, type Result, type Setup, type Slide, type Surface, type Topo, type V3,
+  flat, footRound, footSeen, fromAngles, lifterDir, toAngles, snapAxis, sub, suggestLifters, suggestSlides, unit, MARGIN, type Finding, type Lifter, type Limits, type Resin, type Result, type Setup, type Slide, type Surface, type Topo, type V3,
 } from "./mold";
 import { steelInput, type Steel } from "./toolsteel";
 
@@ -157,6 +157,18 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
   }, [geo, setup]);
 
   // --- drawing in the view
+  // --- the box and the parting surface, before anything is cut
+  const [skirt, setSkirt] = useState<Steel | null>(null), [seeBox, setSeeBox] = useState(true);
+  const early = step === "parting" || step === "slides" || step === "lifters";
+  useEffect(() => {
+    setSkirt(null);
+    if (!early || !geo || !res || busy) return;
+    const w = new Worker(new URL("./steel.worker.ts", import.meta.url), { type: "module" });
+    w.onmessage = (e) => (e.data.ok && setSkirt(e.data.ok), w.terminate());
+    w.postMessage(steelInput(geo.T, res, setup, "skirt"));
+    return () => w.terminate();
+  }, [early, geo, res, busy, setup.margin, setup.notches]);
+  const [seeSkirt, setSeeSkirt] = useState(false);
   const G = useRef<THREE.Group | null>(null);
   useEffect(() => {
     const g = new THREE.Group();
@@ -182,10 +194,16 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
     if (step === "mold") {
       if (steel && res) drawSteel(g, steel, res, setup, section ? sc.clipPlanes() : []);
       place(g, steel, open, glass, off);
-    } else if (res) draw(g, geo.T, res, setup, show, section ? sc.clipPlanes() : [], step === "lifters" || step === "slides");
+    } else if (res) draw(g, geo.T, res, setup, show, section ? sc.clipPlanes() : [], step === "lifters" || step === "slides", !(early && seeBox && skirt));
+    const st = step === "mold" ? steel : early && seeBox ? skirt : null;
+    if (st?.skirt) {
+      const f = skirtView(st, D, section ? sc.clipPlanes() : []);
+      f.visible = step !== "mold" || seeSkirt;
+      g.add(f);
+    }
     if (pin) g.add(dots([pin.at], 0xffffff, 16), dots([pin.at], COL.bad, 10));
     sc.invalidate();
-  }, [res, show, section, pin, explode, geo, step, steel]);
+  }, [res, show, section, pin, explode, geo, step, steel, skirt, seeBox, seeSkirt]);
   useEffect(() => {
     if (step !== "mold" || !G.current) return;
     place(G.current, steel, open, glass, off);
@@ -194,7 +212,7 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
   // --- the blocks: cut again whenever something they depend on changed
   useEffect(() => {
     if (step !== "mold" || !geo || !res || setup.resin.shrink === null) return;
-    const k = JSON.stringify([revision, setup.pull, setup.flip, setup.parting, setup.slides, setup.lifters, setup.stroke, setup.resin.shrink]);
+    const k = JSON.stringify([revision, setup.pull, setup.flip, setup.parting, setup.slides, setup.lifters, setup.stroke, setup.margin, setup.notches, setup.resin.shrink]);
     const hit = steelCache.get(store);
     if (hit?.k === k) return setSteel(hit.steel);
     setSteel(null);
@@ -215,6 +233,11 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
     w.postMessage(steelInput(geo.T, res, setup));
     return () => (w.terminate(), setCutting(false));
   }, [step, geo, res, busy]);
+  const fitBox = (s: Steel) => {
+    const c = new THREE.Vector3(...add(s.center, shift())), [U, V] = across(D), b = new THREE.Box3();
+    for (let i = 0; i < 8; i++) b.expandByPoint(c.clone().add(new THREE.Vector3(...add(add([0, 0, 0], U, (i & 1 ? 0.5 : -0.5) * s.box[0]), add(add([0, 0, 0], V, (i & 2 ? 0.5 : -0.5) * s.box[1]), D, (i & 4 ? 0.5 : -0.5) * s.box[2])))));
+    fitFree(b, D);
+  };
   // the blocks bring their own copy of the part, which rises with the lifters
   useEffect(() => {
     if (step !== "mold" || !steel) return;
@@ -693,6 +716,29 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
         </>
       )}
 
+      {step === "parting" && (
+        <>
+          <h4>Mold box and parting surface</h4>
+          <label className="tool-row" title="The part's bounding box and this much on every side. All pieces are cut from it.">
+            <span className="grow">Added on every side</span>
+            <input type="number" min={1} step={10} placeholder={String(MARGIN)} value={setup.margin ?? ""} onChange={(e) => change({ margin: +e.target.value > 0 ? +e.target.value : undefined })} />
+            mm
+          </label>
+          <div className="tool-sub">
+            {skirt ? `${skirt.box.map((x) => x.toFixed(1)).join(" × ")} mm. ` : ""}
+            {skirt?.skirt ? (skirt.skirt.flat ? "The parting surface is flat out to the box." : "The parting surface follows the line out to the box.") : ""} It splits the box into cavity and core.
+          </div>
+          {skirt?.notes.map((n) => <div key={n} className="mold-note">{n}</div>)}
+          <label className="tool-row" title="Off: at a notch in the part's edge the surface goes straight past and the core shuts off against the cavity">
+            <input type="checkbox" checked={!!setup.notches} onChange={(e) => change({ notches: e.target.checked })} /> Surface follows notches in the line too
+          </label>
+          <div className="tool-row">
+            <label className="grow"><input type="checkbox" checked={seeBox} onChange={(e) => setSeeBox(e.target.checked)} /> Show box and surface</label>
+            <button disabled={!skirt} onClick={() => skirt && fitBox(skirt)}>Fit box</button>
+          </div>
+        </>
+      )}
+
       {step === "slides" && (
         <>
           <h4>Slides <span className="tool-sub">for undercuts seen from outside</span></h4>
@@ -818,10 +864,13 @@ function Panel({ tab, revision }: { tab: ToolTab; revision: number }) {
                 </label>
               ))}
               <label className="tool-row">
+                <input type="checkbox" checked={seeSkirt} onChange={(e) => setSeeSkirt(e.target.checked)} /> Parting surface
+              </label>
+              <label className="tool-row">
                 <input type="checkbox" checked={glass} onChange={(e) => setGlass(e.target.checked)} /> See-through blocks
               </label>
               <div className="tool-sub">
-                Box {steel.box.map((x) => x.toFixed(0)).join(" × ")} mm, cut at {steel.scale.toFixed(5)} for {setup.resin.shrink} % shrinkage{setup.resin.name ? ` (${setup.resin.name})` : ""}. A simple layout: no cooling, gate or ejector pins, no shut-off angles.
+                Box {steel.box.map((x) => x.toFixed(1)).join(" × ")} mm (the part and {setup.margin ?? MARGIN} on every side), cut at {steel.scale.toFixed(5)} for {setup.resin.shrink} % shrinkage{setup.resin.name ? ` (${setup.resin.name})` : ""}. A simple layout: no cooling, gate or ejector pins, no shut-off angles.
               </div>
             </>
           )}
@@ -1006,6 +1055,18 @@ function drawSteel(g: THREE.Group, s: Steel, r: Result, setup: Setup, clip: THRE
     g.add(o);
   });
 }
+/** the parting surface out to the box, with the box's edges */
+function skirtView(s: Steel, D: V3, clip: THREE.Plane[]) {
+  const g = new THREE.Group(), k = s.skirt!;
+  g.add(sheet([...k.tris], COL.line, clip));
+  const m = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(k.tris.slice(), 3));
+  if (!k.flat) g.add(new THREE.LineSegments(new THREE.EdgesGeometry(m, 20), new THREE.LineBasicMaterial({ color: COL.line, clippingPlanes: clip })));
+  const [U, V] = across(D), at = (i: number) => add(add(add(s.center, U, (i & 1 ? 0.5 : -0.5) * s.box[0]), V, (i & 2 ? 0.5 : -0.5) * s.box[1]), D, (i & 4 ? 0.5 : -0.5) * s.box[2]);
+  const e: number[] = [];
+  for (let i = 0; i < 8; i++) for (const b of [1, 2, 4]) if (!(i & b)) e.push(...at(i), ...at(i | b));
+  g.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(e, 3)), new THREE.LineBasicMaterial({ color: COL.line, transparent: true, opacity: 0.7, clippingPlanes: clip })));
+  return g;
+}
 /** moves the blocks to where they are at this opening */
 function place(g: THREE.Group, s: Steel | null, t: number, glass: boolean, off: Set<number>) {
   if (!s) return;
@@ -1085,11 +1146,11 @@ function colored(r: Result, setup: Setup, show: Show, clip: THREE.Plane[]) {
   m.renderOrder = 6;
   return m;
 }
-function draw(g: THREE.Group, T: Topo, r: Result, setup: Setup, show: Show, clip: THREE.Plane[], shapes: boolean) {
+function draw(g: THREE.Group, T: Topo, r: Result, setup: Setup, show: Show, clip: THREE.Plane[], shapes: boolean, ownSheet = true) {
   g.add(colored(r, setup, show, clip));
   const w = T.diag * 0.0028;
   if (r.line.length) g.add(tubes(r.line, w, COL.line, clip));
-  if (r.sheet.length) g.add(sheet(r.sheet, COL.line, clip));
+  if (r.sheet.length && ownSheet) g.add(sheet(r.sheet, COL.line, clip));
   setup.slides.forEach((s, i) => {
     if (s.region.kind === "edges") {
       const seg: number[] = [];

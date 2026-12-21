@@ -192,7 +192,7 @@ const volume = (k: string) => {
   }
   return Math.abs(v) / 1000;
 };
-for (const k of ["cap", "window", "both", "clip", "boss", "slot", "drafted"])
+for (const k of ["cap", "window", "both", "clip", "boss", "slot", "drafted", "arch", "step"])
   test(`mold blocks of "${k}": they fill the box, the part has its shrinkage, nothing catches`, () => {
     const { T, S } = load(k);
     const s = setup({ resin: { name: "", supplier: "", shrink: 0.5 } });
@@ -283,5 +283,57 @@ test("an insert outlined from the side it faces; one drawn where nothing hangs u
   assert.equal(analyse(p.T, p.S, plain).lifters[0].state, "check");
   const b = blocks(p.T, p.S, plain);
   assert.equal(b.blocks.length, 4);
+  assert.deepEqual(b.hits, []);
+});
+
+const heights = (b: ReturnType<typeof blocks>, f: (x: number, y: number) => boolean) => {
+  const z: number[] = [], t = b.skirt!.tris;
+  for (let i = 0; i < t.length; i += 3) if (f(t[i], t[i + 1])) z.push(t[i + 2]);
+  return [Math.min(...z), Math.max(...z)];
+};
+test("the box is the part and 100 mm on every side, or the user's margin", () => {
+  const { T, S } = load("cap");
+  const k = 1 / 0.995;
+  const b = blocks(T, S, shrunk());
+  [60, 40, 20].forEach((x, i) => near([...b.box].sort((p, q) => q - p)[i], x * k + 200, 1e-3, "side"));
+  near(Math.max(...blocks(T, S, shrunk({ margin: 30 })).box), 60 * k + 60, 1e-3, "own margin");
+});
+test("the skirt runs from the parting line to the box and is where cavity and core part", () => {
+  for (const [k, hi] of [["cap", 0], ["slot", 0], ["window", 0], ["arch", 6], ["step", 6]] as [string, number][]) {
+    const { T, S } = load(k), s = shrunk();
+    s.slides = suggestSlides(T, S, s).map((x) => x.slide);
+    const b = blocks(T, S, s), at = b.center[2], up = (z: number) => at + (z - at) * b.scale;
+    assert.deepEqual(b.notes, [], k);
+    assert.equal(b.skirt!.flat, hi === 0, k);
+    const [lo, top] = heights(b, () => true);
+    near(lo, up(0), 0.03, k + " lowest"), near(top, up(hi), 0.08, k + " highest");
+    const xs = [...b.skirt!.tris].filter((_, i) => i % 3 === 0);
+    near(Math.max(...xs), b.center[0] + b.box[0] / 2, 1e-3, k + " reaches the box");
+    const only = buildSteel(M, earcut, steelInput(T, analyse(T, S, s), s, "skirt"));
+    assert.equal(only.blocks.length, 0);
+    assert.deepEqual([...only.skirt!.tris], [...b.skirt!.tris]);
+  }
+});
+test("a stepped line gives a stepped skirt: low on its low side, high on its high side", () => {
+  const { T, S } = load("step");
+  const b = blocks(T, S, shrunk()), at = b.center[2];
+  const l = heights(b, (x) => x < -40), h = heights(b, (x) => x > 40);
+  near(l[1], at + (0 - at) * b.scale, 0.03, "low side"), near(h[0], at + (6 - at) * b.scale, 0.03, "high side");
+});
+test("a sketched stepped line is carried straight through the box", () => {
+  const { T, S } = load("rod");
+  const s = shrunk({ pull: [0, 0, 1], parting: { kind: "sketch", view: [0, 1, 0], pts: [[-25, 0, 0], [0, 0, 0], [0, 0, 3], [25, 0, 3]] } });
+  const b = blocks(T, S, s);
+  near(heights(b, (x) => x < -1)[1], b.center[2] + (0 - b.center[2]) * b.scale, 0.03), near(heights(b, (x) => x > 1)[0], b.center[2] + (3 - b.center[2]) * b.scale, 0.03);
+  near(b.blocks.reduce((n, x) => n + x.vol, 0), (b.box[0] * b.box[1] * b.box[2]) / 1000, 0.2, "all pieces together");
+});
+
+test("the skirt goes straight past a small notch, or follows it when asked", () => {
+  const { T, S } = load("slot");
+  assert.ok(blocks(T, S, shrunk()).skirt!.flat);
+  const b = blocks(T, S, shrunk({ notches: true }));
+  assert.deepEqual(b.notes, []);
+  assert.ok(!b.skirt!.flat);
+  near(heights(b, () => true)[1], b.center[2] + (10 - b.center[2]) * b.scale, 0.05, "over the notch");
   assert.deepEqual(b.hits, []);
 });

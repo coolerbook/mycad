@@ -55,7 +55,7 @@ export type Slide = { id: string; dir: V3; region: Region; own?: boolean };
 export type Lifter = { id: string; dir: V3; foot: V3[]; by: "auto" | "edges" | "sketch"; edges?: V3[]; inside?: boolean; own?: boolean; travel?: number; bottom?: number };
 export type Resin = { name: string; supplier: string; shrink: number | null };
 export type Limits = { draft: number; wallMin: number; wallMax: number };
-export type Setup = { pull: V3 | null; flip: boolean; parting: Parting; slides: Slide[]; lifters: Lifter[]; stroke: number | null; resin: Resin; limits: Limits; asked?: { slides?: boolean; lifters?: boolean } };
+export type Setup = { pull: V3 | null; flip: boolean; parting: Parting; slides: Slide[]; lifters: Lifter[]; stroke: number | null; margin?: number; notches?: boolean; resin: Resin; limits: Limits; asked?: { slides?: boolean; lifters?: boolean } };
 
 // ------------------------------------------------------------------ topology from the mesh
 export type Chain = { id: number; faces: [number, number]; pts: V3[]; ends: [number, number]; len: number };
@@ -700,12 +700,14 @@ export type Result = {
   line: number[]; // the parting line on the part, as segments
   slideWalls: { id: string; tris: number[] }[]; // the shut-off faces a sketched outline makes
   sheet: number[]; // the parting surface of a sketched line, as triangles
+  profile: { u: V3; h: [number, number][] } | null; // the same line: its height along the pull at each place along u
   notes: string[];
   lifters: LifterInfo[];
   findings: Finding[];
   totals: { undercut: number; draft: number; thin: number; thick: number };
 };
 
+export const MARGIN = 100; // the mold box stands out this much past the part on every side, unless the user says otherwise
 export const CLEAR = 2; // a lifter or slide goes this much further than the undercut is deep
 export const LIFTER_THICK = 8; // the least body of a lifter behind the undercut
 const REL = -Math.sin(0.5 / DEG); // a wall may lean back this much before it counts as an undercut (mesh accuracy)
@@ -755,12 +757,14 @@ export function analyse(T: Topo, S: Surface, setup: Setup): Result {
   let strict: Int8Array | null = null; // the line separates the faces cleanly: side per face
   const line: number[] = [];
   let sheet: number[] = [];
+  let profileOf: Result["profile"] = null;
   const [bu] = across(D);
   if (P.kind === "sketch" && P.pts.length) {
     const c0 = cross(D, P.view);
     const U = len(c0) > 0.05 ? unit(c0) : bu;
     const H = profile(P.pts, U, D);
     for (let i = 1; i < H.length; i++) if (H[i][0] - H[i - 1][0] < 1e-3) H[i][0] = H[i - 1][0] + 1e-3; // a step straight up
+    profileOf = { u: U, h: H };
     for (const [u] of H.slice(1, -1).length ? H : []) {
       const nx: Bit[] = [];
       for (const b of bits) cut(b, b.p.map((p) => dot(p, U) - u), nx);
@@ -1184,7 +1188,7 @@ export function analyse(T: Topo, S: Surface, setup: Setup): Result {
     totals.thick += area;
     findings.push({ kind: "thick", title: `Thick section ${quantile(v.map((i) => [wall[i], A[i]]), 0.9).toFixed(1)} mm`, detail: `Over ${lim.wallMax} mm (typical wall ${S.nominal.toFixed(1)} mm): sink marks and long cooling.`, area, ...spot(v, area), bits: v, piece: -1 });
   }
-  return { pull: D, from, pieces, pos, nrm, face, piece, draft, under, wall, nominal: S.nominal, line, slideWalls, sheet, notes, lifters, findings, totals };
+  return { pull: D, from, pieces, pos, nrm, face, piece, draft, under, wall, nominal: S.nominal, line, slideWalls, sheet, profile: profileOf, notes, lifters, findings, totals };
 }
 
 /** how far a point is above the nearest place (seen along d) of a set of lines */
