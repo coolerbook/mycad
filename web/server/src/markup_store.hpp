@@ -5,6 +5,7 @@
 // Stored as one JSON file per design under the markup folder (outside the workspace), pictures beside it.
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <mutex>
 #include <string>
@@ -25,7 +26,14 @@ public:
   nlohmann::json list(const std::string& file, const nlohmann::json& stamp) const;
   nlohmann::json create(const std::string& file, const nlohmann::json& body, const std::string& author,
                         const nlohmann::json& stamp);
-  nlohmann::json reply(const std::string& id, const std::string& text, const std::string& author);
+  // hub_id: the reply's id on the review hub, when it was posted there too
+  nlohmann::json reply(const std::string& id, const std::string& text, const std::string& author, std::int64_t hub_id = 0);
+  nlohmann::json get(const std::string& id) const;
+  // remembers the review hub comment this markup was sent as
+  nlohmann::json link_hub(const std::string& id, const nlohmann::json& hub, const std::string& author);
+  // takes over the replies and the open/closed state of the markup's thread on the review hub
+  nlohmann::json merge_hub(const std::string& id, const nlohmann::json& thread);
+  std::filesystem::path picture_path(const std::string& id) const; // empty when it has none
   nlohmann::json update(const std::string& id, const nlohmann::json& body, const std::string& author);
   void remove(const std::string& id);
   // the picture of a markup (PNG bytes); false when it has none

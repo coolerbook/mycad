@@ -237,7 +237,7 @@ bool MarkupStore::find(const std::string& id, fs::path& p, json& doc, std::size_
   return false;
 }
 
-json MarkupStore::reply(const std::string& id, const std::string& text_in, const std::string& author) {
+json MarkupStore::reply(const std::string& id, const std::string& text_in, const std::string& author, std::int64_t hub_id) {
   std::string text = clip_text(json(text_in), 4000);
   if (text.empty()) throw std::runtime_error("Empty reply");
   std::lock_guard<std::mutex> lk(mu_);
@@ -246,7 +246,12 @@ json MarkupStore::reply(const std::string& id, const std::string& text_in, const
   std::size_t i = 0;
   if (!find(id, p, d, i)) throw std::out_of_range("No such markup");
   auto& m = d["markups"][i];
-  m["replies"].push_back({{"author", author}, {"text", text}, {"created", now_ms()}});
+  if (hub_id)
+    for (auto& r : m["replies"])
+      if (r.value("hubId", 0LL) == hub_id) return m; // a refresh brought it in first
+  json r = {{"author", author}, {"text", text}, {"created", now_ms()}};
+  if (hub_id) r["hubId"] = hub_id;
+  m["replies"].push_back(r);
   m["updated"] = now_ms();
   save(p, d);
   return m;
@@ -277,7 +282,76 @@ json MarkupStore::update(const std::string& id, const json& body, const std::str
     if (t != m.value("text", "")) log("edited");
     m["text"] = t;
   }
-  if (body.contains("hub")) m["hub"] = clean(body["hub"]);
+  m["updated"] = now_ms();
+  save(p, d);
+  return m;
+}
+
+json MarkupStore::get(const std::string& id) const {
+  std::lock_guard<std::mutex> lk(mu_);
+  fs::path p;
+  json d;
+  std::size_t i = 0;
+  if (!find(id, p, d, i)) throw std::out_of_range("No such markup");
+  return d["markups"][i];
+}
+
+fs::path MarkupStore::picture_path(const std::string& id) const {
+  std::error_code ec;
+  return valid_id(id) && fs::exists(img_for(id), ec) ? img_for(id) : fs::path();
+}
+
+json MarkupStore::link_hub(const std::string& id, const json& hub, const std::string& author) {
+  std::lock_guard<std::mutex> lk(mu_);
+  fs::path p;
+  json d;
+  std::size_t i = 0;
+  if (!find(id, p, d, i)) throw std::out_of_range("No such markup");
+  auto& m = d["markups"][i];
+  m["hub"] = clean(hub);
+  m["hub"]["sent"] = now_ms();
+  m["log"].push_back({{"at", now_ms()}, {"by", author}, {"what", "sent to the review hub, " + hub.value("project", "") + " " + hub.value("space", "")}});
+  m["updated"] = now_ms();
+  save(p, d);
+  return m;
+}
+
+json MarkupStore::merge_hub(const std::string& id, const json& thread) {
+  std::lock_guard<std::mutex> lk(mu_);
+  fs::path p;
+  json d;
+  std::size_t i = 0;
+  if (!find(id, p, d, i)) throw std::out_of_range("No such markup");
+  auto& m = d["markups"][i];
+  const json before = m;
+  if (thread.contains("replies")) {
+    std::set<std::int64_t> have, there;
+    for (auto& r : thread["replies"]) there.insert(r.value("id", 0LL));
+    json keep = json::array();
+    for (auto& r : m["replies"]) {
+      auto h = r.value("hubId", 0LL);
+      if (h && !there.count(h)) continue; // taken back on the hub
+      if (h) have.insert(h);
+      keep.push_back(r);
+    }
+    for (auto& r : thread["replies"])
+      if (!have.count(r.value("id", 0LL)))
+        keep.push_back({{"author", clip_text(r.value("author", json()), 120)}, {"text", clip_text(r.value("text", json()), 4000)},
+                        {"created", r.value("created", 0LL)}, {"hubId", r.value("id", 0LL)}, {"files", r.value("files", 0)}, {"fromHub", true}});
+    std::stable_sort(keep.begin(), keep.end(), [](const json& a, const json& b) { return a.value("created", 0LL) < b.value("created", 0LL); });
+    m["replies"] = keep;
+  }
+  // Only a change on the hub moves the status here, so "addressed" (a state of this viewer) is not lost at each refresh.
+  auto closed = [](const std::string& s) { return s == "resolved" || s == "declined" || s == "duplicate"; };
+  const std::string was = m["hub"].value("status", "open"), now = clip_text(thread.value("status", json("open")), 20);
+  if (closed(was) != closed(now)) {
+    m["status"] = closed(now) ? "resolved" : "open";
+    std::string by = clip_text(thread.value("resolved_by", json("")), 120), why = clip_text(thread.value("reason", json("")), 500);
+    m["log"].push_back({{"at", now_ms()}, {"by", by.empty() ? "Review hub" : by},
+                        {"what", (closed(now) ? now : std::string("reopened")) + " on the review hub" + (why.empty() ? "" : ": " + why)}});
+  }
+  m["hub"]["status"] = now;
+  if (m == before) return m;
   m["updated"] = now_ms();
   save(p, d);
   return m;

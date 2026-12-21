@@ -2,11 +2,14 @@
 // picture of the view with drawn arrows, circles and strokes. Each one is a thread: replies, a status
 // (open, addressed, resolved) and a product-development role that owns it (PRD, ID, ME, EE, SW, SCM),
 // so it can be passed along the review flow. Stored by the server beside, never inside, the design.
+// A markup can be sent to a design review hub, where the project's people answer it; their replies and
+// resolves come back here. Comments MitCad itself keeps inside a .mitcad file are shown too, read only.
 import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { getScene } from "./App";
 import { Icon } from "./icons";
 import { useStore } from "./store";
+import { api } from "./api";
 import type { Pick } from "./scene";
 
 export const ROLES: { id: string; label: string }[] = [
@@ -35,8 +38,31 @@ export interface Markup {
   strokes: Stroke[];
   hasSnapshot: boolean;
   older?: boolean;
-  replies: { author: string; text: string; created: number }[];
+  replies: { author: string; text: string; created: number; hubId?: number; files?: number }[];
+  hub?: { project: string; space: string; version: number | string; comment: number; url: string; status: string };
   log: { at: number; by: string; what: string }[];
+}
+
+/** a comment MitCad keeps in the design file itself (its Comments panel) */
+interface FileComment {
+  id: string;
+  text: string;
+  author: string;
+  status: "open" | "addressed" | "resolved";
+  label?: string;
+  place?: [number, number, number] | null;
+  orphaned?: boolean;
+  target: any;
+  resolution?: string | null;
+  created?: string;
+  attachments?: { id: string }[];
+  replies: { author: string; text: string; created?: string; attachments?: { id: string }[] }[];
+}
+interface HubTargets {
+  setup: boolean;
+  project?: string | null;
+  spaces: { id: string; name: string; version: number | "draft" | null; restricted: boolean }[];
+  roles?: Record<string, string>;
 }
 
 const API = "api/v1/";
@@ -77,6 +103,11 @@ interface MS {
   placing: boolean;
   draft: Draft | null;
   busy: boolean;
+  native: FileComment[]; // in the design file, read only
+  nativeActive: string | null;
+  loadNative: (sessionId: string | null) => Promise<void>;
+  send: (id: string, space: string, version: number | string) => Promise<boolean>;
+  sync: (ids?: string[]) => Promise<void>;
   load: (file: string | null) => Promise<void>;
   loadAll: () => Promise<void>;
   startNew: () => void;
@@ -85,7 +116,7 @@ interface MS {
   save: () => Promise<void>;
   select: (id: string | null, go?: boolean) => void;
   update: (id: string, body: any) => Promise<void>;
-  reply: (id: string, text: string) => Promise<void>;
+  reply: (id: string, text: string) => Promise<boolean>;
   remove: (id: string) => Promise<void>;
 }
 
@@ -101,12 +132,62 @@ export const useMarkups = create<MS>((set, get) => ({
   placing: false,
   draft: null,
   busy: false,
+  native: [],
+  nativeActive: null,
+  async loadNative(sessionId) {
+    set({ native: [], nativeActive: null });
+    if (!sessionId) return;
+    try {
+      const d = await api.query(sessionId, { query: "comments" });
+      const list = Array.isArray(d) ? d : d?.comments;
+      const now = useStore.getState().session;
+      if (now?.sessionId === sessionId && Array.isArray(list)) set({ native: list });
+    } catch {
+      /* a format without comments */
+    }
+  },
+  async send(id, space, version) {
+    try {
+      const m = await call<Markup>(`markups/${id}/send`, "POST", { space, version });
+      set({ list: get().list.map((x) => (x.id === id ? { ...m, older: x.older } : x)), everywhere: null });
+      toast(`Sent to the review hub as C-${m.hub?.comment}`);
+      return true;
+    } catch (e: any) {
+      toast(e.message, true);
+      return false;
+    }
+  },
+  async sync(ids) {
+    const todo = get().list.filter((m) => m.hub && (!ids || ids.includes(m.id)));
+    let why = "";
+    for (const m of todo) {
+      try {
+        const got = await call<Markup>(`markups/${m.id}/sync`, "POST", {});
+        set({ list: get().list.map((x) => (x.id === got.id ? { ...got, older: x.older } : x)), everywhere: null });
+      } catch (e: any) {
+        why = e.message;
+      }
+    }
+    if (why) toast(why, true);
+  },
   async load(file) {
     set({ file, list: file === get().file ? get().list : [], active: file === get().file ? get().active : null });
     if (!file) return;
     try {
       const d = await call<{ me: string; markups: Markup[] }>("markups?file=" + encodeURIComponent(file));
-      if (get().file === file) set({ me: d.me, list: d.markups });
+      if (get().file !== file) return;
+      set({ me: d.me, list: d.markups });
+      const url = new URL(window.location.href); // ?markup=<id>: the link a hub comment carries
+      const want = url.searchParams.get("markup");
+      if (want) {
+        url.searchParams.delete("markup");
+        window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+        if (d.markups.some((m) => m.id === want)) {
+          set({ active: want });
+          window.dispatchEvent(new Event("mycad-show-markup"));
+        } else toast("That markup is no longer there", true);
+      }
+      void get().sync();
     } catch (e: any) {
       toast("Markups: " + e.message, true);
     }
@@ -196,8 +277,10 @@ export const useMarkups = create<MS>((set, get) => ({
     try {
       const m = await call<Markup>(`markups/${id}/reply`, "POST", { text });
       set({ list: get().list.map((x) => (x.id === id ? { ...m, older: x.older } : x)), everywhere: null });
+      return true;
     } catch (e: any) {
       toast(e.message, true);
+      return false;
     }
   },
   async remove(id) {
@@ -267,15 +350,30 @@ function drawStrokes(g: CanvasRenderingContext2D, strokes: Stroke[], w: number, 
 /** keeps the markup list in step with the open design */
 export function useMarkupSync() {
   const path = useStore((s) => s.session?.path ?? null);
+  const sid = useStore((s) => s.session?.sessionId ?? null);
+  useEffect(() => void useMarkups.getState().loadNative(sid), [sid]);
   useEffect(() => {
     useMarkups.getState().cancel();
     void useMarkups.getState().load(path);
   }, [path]);
 }
 
+/** where a comment of the design file is drawn now; null when its part is hidden or it has no place */
+function fileCommentPlace(c: FileComment): number[] | null {
+  const sc = getScene();
+  if (!sc || !c.place) return null;
+  if (!c.target?.body || c.orphaned) return c.place;
+  const occ = c.target.occurrence;
+  const key = sc.instanceKeys().find((k) => k.endsWith("|" + c.target.body) && (!occ || k.startsWith((Array.isArray(occ) ? occ.join("/") : occ) + "|")));
+  if (!key) return c.place;
+  return sc.instVisible(key) ? sc.designToWorld(key, c.place) : null;
+}
+
 // Numbered pins over the 3D view, and the drawing layer while a new markup is drawn.
 export function MarkupOverlay() {
-  const { list, showPins, active, draft, placing } = useMarkups();
+  const { list, showPins, active, draft, placing, native, nativeActive } = useMarkups();
+  const fileRefs = useRef(new Map<string, HTMLButtonElement>());
+  const own = showPins ? native.filter((c) => c.place && (c.status !== "resolved" || c.id === nativeActive)) : [];
   const mesh = useStore((s) => s.mesh);
   const refs = useRef(new Map<string, HTMLButtonElement>());
   const draftRef = useRef<HTMLDivElement>(null);
@@ -298,6 +396,16 @@ export function MarkupOverlay() {
         el.style.transform = `translate(${p.x}px, ${p.y}px)`;
         el.classList.toggle("behind", sc.occluded(w!));
       }
+      for (const c of own) {
+        const el = fileRefs.current.get(c.id);
+        if (!el) continue;
+        const w = fileCommentPlace(c);
+        const p = w ? sc.toScreen(w) : null;
+        el.style.display = p ? "" : "none";
+        if (!p) continue;
+        el.style.transform = `translate(${p.x}px, ${p.y}px)`;
+        el.classList.toggle("behind", sc.occluded(w!));
+      }
       const d = useMarkups.getState().draft;
       if (draftRef.current) {
         const p = d?.target ? sc.toScreen(sc.instToWorld(d.target.instKey, d.target.local) ?? d.target.world) : null;
@@ -308,7 +416,7 @@ export function MarkupOverlay() {
     sc.afterRender.add(place);
     sc.invalidate();
     return () => void sc.afterRender.delete(place);
-  }, [shown.map((m) => m.id + m.status).join(), mesh, draft?.target]);
+  }, [shown.map((m) => m.id + m.status).join(), own.map((c) => c.id + c.status).join(), mesh, draft?.target]);
   return (
     <>
       {shown.map((m) => (
@@ -317,9 +425,26 @@ export function MarkupOverlay() {
           ref={(el) => void (el ? refs.current.set(m.id, el) : refs.current.delete(m.id))}
           className={"mk-pin s-" + m.status + (m.id === active ? " on" : "")}
           title={`${m.n}. ${m.text.slice(0, 80)}${m.role ? " (" + m.role + ")" : ""}`}
-          onClick={() => useMarkups.getState().select(m.id, false)}
+          onClick={() => {
+            useMarkups.getState().select(m.id, false);
+            window.dispatchEvent(new Event("mycad-show-markup"));
+          }}
         >
           {m.n}
+        </button>
+      ))}
+      {own.map((c) => (
+        <button
+          key={c.id}
+          ref={(el) => void (el ? fileRefs.current.set(c.id, el) : fileRefs.current.delete(c.id))}
+          className={"mk-pin infile s-" + c.status + (c.id === nativeActive ? " on" : "")}
+          title={`${c.id} in the design file: ${c.text.slice(0, 80)}`}
+          onClick={() => {
+            useMarkups.setState({ nativeActive: c.id });
+            window.dispatchEvent(new Event("mycad-show-markup"));
+          }}
+        >
+          {c.id}
         </button>
       ))}
       {draft?.target && (
@@ -451,6 +576,155 @@ function DraftForm() {
   );
 }
 
+const SPACE_ROLE = (t: HubTargets, role: string) => t.spaces.find((s) => s.id === t.roles?.[role] && s.version)?.id ?? "";
+
+// Sending a markup to the review hub: which space, who will see it, then the press that posts it.
+function SendToHub({ m }: { m: Markup }) {
+  const st = useMarkups();
+  const [t, setT] = useState<HubTargets | null>(null);
+  const [space, setSpace] = useState("");
+  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<"" | "loading" | "sending">("");
+  const start = async () => {
+    setOpen(true);
+    setState("loading");
+    try {
+      const d = await call<HubTargets>("hub/targets?file=" + encodeURIComponent(m.file));
+      setT(d);
+      setSpace(SPACE_ROLE(d, m.role));
+    } catch (e: any) {
+      toast(e.message, true);
+      setOpen(false);
+    }
+    setState("");
+  };
+  if (!open)
+    return (
+      <div className="row">
+        <button onClick={() => void start()}>
+          <Icon n="upload" size={15} />
+          Send to review hub
+        </button>
+      </div>
+    );
+  if (state === "loading" || !t) return <p className="dim">Asking the review hub</p>;
+  if (!t.setup) return <p className="dim">The review hub is not connected to MyCAD yet.</p>;
+  if (!t.project) return <p className="dim">This design is not in a project on the review hub.</p>;
+  const s = t.spaces.find((x) => x.id === space);
+  return (
+    <div className="mk-send">
+      <label className="row">
+        <span className="mk-lbl">{t.project}</span>
+        <select value={space} onChange={(e) => setSpace(e.target.value)}>
+          <option value="">Choose a space</option>
+          {t.spaces.map((x) => (
+            <option key={x.id} value={x.id} disabled={!x.version}>
+              {x.name}
+              {x.version === "draft" ? " (draft)" : x.version ? ` (version ${x.version})` : " (nothing published yet)"}
+            </option>
+          ))}
+        </select>
+      </label>
+      {s && (
+        <div className="dim">
+          {s.version === "draft" ? "Only this space's contributors will see it, on the draft." : `Everyone who can open ${s.name} will see the note${m.hasSnapshot ? " and the picture" : ""}, on version ${s.version}.`}
+          {m.replies.length > 0 && " Replies written here so far are not sent."}
+        </div>
+      )}
+      <div className="row">
+        <button
+          className="primary"
+          disabled={!s || state === "sending"}
+          onClick={async () => {
+            setState("sending");
+            await st.send(m.id, s!.id, s!.version!);
+            setState("");
+          }}
+        >
+          {state === "sending" ? "Sending" : "Send"}
+        </button>
+        <button className="ghost" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Comments kept in the .mitcad file by MitCad itself.
+function FileComments({ all }: { all: boolean }) {
+  const { native, nativeActive } = useMarkups();
+  const items = native.filter((c) => all || c.status !== "resolved" || c.id === nativeActive);
+  if (!items.length) return null;
+  return (
+    <>
+      <div className="mk-sub mk-file-head" title="Written in MitCad and saved in the design file. Change them in MitCad.">
+        In the design file (read only)
+      </div>
+      {items.map((c) => {
+        const on = c.id === nativeActive;
+        return (
+          <div key={c.id} className={"mk-card s-" + c.status + (on ? " on" : "")}>
+            <div
+              className="mk-head"
+              onClick={() => {
+                useMarkups.setState({ nativeActive: on ? null : c.id });
+                const w = on ? null : fileCommentPlace(c);
+                if (w) getScene()?.centerOn(w);
+              }}
+            >
+              <span className={"mk-num infile s-" + c.status}>{c.id}</span>
+              <div className="mk-body">
+                <div className="mk-text">{c.text}</div>
+                <div className="dim mk-meta">
+                  {c.author === "user" ? "MitCad user" : c.author}
+                  {c.created && " · " + when(Date.parse(c.created))}
+                  {c.label && " · " + c.label}
+                  {c.orphaned && <span className="mk-st">Target gone</span>}
+                  {c.status !== "open" && <span className="mk-st">{STATUS[c.status]}</span>}
+                </div>
+              </div>
+            </div>
+            {on && (
+              <div className="mk-thread">
+                <FileImages c={c.id} list={c.attachments} />
+                {c.replies.map((r, i) => (
+                  <div key={i} className="mk-reply">
+                    <b>{r.author === "user" ? "MitCad user" : r.author}</b> <span className="dim">{r.created && when(Date.parse(r.created))}</span>
+                    <div>{r.text}</div>
+                    <FileImages c={c.id} list={r.attachments} />
+                  </div>
+                ))}
+                {c.resolution && <div className="mk-reply">Done: {c.resolution}</div>}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+function FileImages({ c, list }: { c: string; list?: { id: string }[] }) {
+  const sid = useStore((s) => s.session?.sessionId);
+  const [src, setSrc] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    if (sid && list?.length)
+      Promise.all(list.map((a) => api.query(sid, { query: "comment_attachment", comment: c, id: a.id })))
+        .then((d) => live && setSrc(d.map((x: any) => `data:${x.media_type};base64,${x.data}`)))
+        .catch((e) => toast("Picture: " + e.message, true));
+    return () => void (live = false);
+  }, [sid, c]);
+  return (
+    <>
+      {src.map((x, i) => (
+        <img key={i} className="mk-shot" src={x} alt={`Picture ${i + 1} of ${c}`} />
+      ))}
+    </>
+  );
+}
+
 function Thread({ m }: { m: Markup }) {
   const st = useMarkups();
   const [reply, setReply] = useState("");
@@ -474,23 +748,37 @@ function Thread({ m }: { m: Markup }) {
           </button>
         ))}
       </div>
+      {m.hub ? (
+        <div className="row mk-hub">
+          <a href={m.hub.url} target="_blank" rel="noreferrer">
+            {m.hub.project} {m.hub.space.toUpperCase()} {m.hub.version === "draft" ? "draft" : "V" + m.hub.version}, C-{m.hub.comment}
+          </a>
+          <span className="grow" />
+          <button className="ghost" onClick={() => void st.sync([m.id])} title="Fetch replies and resolves from the review hub">
+            <Icon n="redo" size={15} />
+            Refresh
+          </button>
+        </div>
+      ) : (
+        <SendToHub m={m} />
+      )}
       {m.replies.map((r, i) => (
         <div key={i} className="mk-reply">
           <b>{r.author}</b> <span className="dim">{when(r.created)}</span>
           <div>{r.text}</div>
+          {!!r.files && <div className="dim">{r.files} file{r.files > 1 ? "s" : ""} on the hub</div>}
         </div>
       ))}
-      <textarea rows={2} placeholder="Reply" value={reply} onChange={(e) => setReply(e.target.value)} />
+      <textarea rows={2} placeholder={m.hub ? "Reply (the hub's reviewers see it)" : "Reply"} value={reply} onChange={(e) => setReply(e.target.value)} />
       <div className="row">
         <button
           className="primary"
           disabled={!reply.trim()}
-          onClick={() => {
-            void st.reply(m.id, reply.trim());
-            setReply("");
+          onClick={async () => {
+            if (await st.reply(m.id, reply.trim())) setReply("");
           }}
         >
-          Reply
+          {m.hub ? "Reply on the hub" : "Reply"}
         </button>
         {m.view && (
           <button onClick={() => st.select(m.id, true)} title="Turn the camera back to where the markup was made">
@@ -506,7 +794,7 @@ function Thread({ m }: { m: Markup }) {
           className="ghost"
           title="Delete this markup"
           onClick={() => {
-            if (confirm(`Delete markup ${m.n}? This cannot be undone.`)) void st.remove(m.id);
+            if (confirm(`Delete markup ${m.n}? This cannot be undone.${m.hub ? " The comment on the review hub stays." : ""}`)) void st.remove(m.id);
           }}
         >
           <Icon n="close" size={15} />
@@ -611,6 +899,7 @@ export function MarkupPanel() {
           </div>
         );
       })}
+      {scope === "design" && !role && <FileComments all={filter === "all"} />}
     </div>
   );
 }

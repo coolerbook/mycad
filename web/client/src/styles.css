@@ -274,3 +274,10 @@ button.mk-pin.on.s-resolved { background: #16a34a; }
 .mk-reply { margin: 6px 0; padding: 6px 8px; border-radius: 7px; background: var(--bg); }
 .mk-reply .dim { font-size: 12px; }
 .mk-log { margin: 4px 0 0; padding-left: 16px; font-size: 12px; color: var(--dim); }
+.mk-pin.infile, .mk-num.infile { border-radius: 5px; width: auto; min-width: 24px; padding: 0 4px; background: #2563eb; }
+button.mk-pin.infile.on { background: #2563eb; }
+.mk-pin.infile.s-addressed, .mk-num.infile.s-addressed { background: #d97706; }
+.mk-pin.infile.s-resolved, .mk-num.infile.s-resolved { background: #16a34a; }
+.mk-file-head { margin-top: 14px; }
+.mk-send { border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; margin: 6px 0; }
+.mk-hub a { color: var(--acc); }

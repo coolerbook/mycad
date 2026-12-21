@@ -11,9 +11,13 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <mutex>
+#include <set>
 #include <sstream>
 #include <string>
 #include <thread>
+
+#include <unistd.h>
 
 #include <httplib.h>
 #include <nlohmann/json.hpp>
@@ -93,6 +97,8 @@ int main(int argc, char** argv) {
   double memory_limit_mib = 12288.0;
   bool read_only = false;       // --read-only: view, measure, section and export only
   double idle_exit_min = 0.0;
+  fs::path hub_config = home / ".config/mycad/hub.json"; // --hub-config: the design review hub markups can be sent to
+  const std::string hub_script = (home / "src/mycad/web/server/scripts/hub/hub_markup.py").string();
   fs::path markup_dir = home / "Library/Application Support/mycad/markups"; // --markup-dir: markups live here, never in the workspace   // --idle-exit N: after N idle minutes with designs open, exit so the memory goes back (launchd restarts it)
 
   for (int i = 1; i < argc; ++i) {
@@ -120,6 +126,8 @@ int main(int argc, char** argv) {
       memory_limit_mib = std::stod(next("--memory-limit"));
     } else if (arg == "--read-only") {
       read_only = true;
+    } else if (arg == "--hub-config") {
+      hub_config = next("--hub-config");
     } else if (arg == "--markup-dir") {
       markup_dir = next("--markup-dir");
     } else if (arg == "--idle-exit") {
@@ -230,6 +238,42 @@ int main(int argc, char** argv) {
     auto size = fs::is_regular_file(p, ec) ? static_cast<std::int64_t>(fs::file_size(p, ec)) : 0;
     return json{{"mtimeMs", mycad::WorkspaceFS::file_mtime_ms(p)}, {"size", size}};
   };
+  // The design review hub (optional, set up in a private file): a small script talks to it, one JSON request a call.
+  auto hub_call = [&](const json& request) {
+    static std::atomic<unsigned> seq{0};
+    fs::path in = fs::temp_directory_path() / ("mycad-hub-" + std::to_string(::getpid()) + "-" + std::to_string(++seq) + ".json");
+    {
+      std::ofstream f(in, std::ios::binary | std::ios::trunc);
+      f << request.dump();
+      if (!f) throw std::runtime_error("cannot write the review hub request");
+    }
+    auto q = [](const std::string& a) {
+      std::string o = "'";
+      for (char c : a) o += c == '\'' ? std::string("'\\''") : std::string(1, c);
+      return o + "'";
+    };
+    std::string out;
+    FILE* pipe = ::popen(("/usr/bin/python3 -I " + q(hub_script) + " " + q(hub_config.string()) + " " + q(in.string())).c_str(), "r");
+    if (pipe) {
+      char buf[4096];
+      std::size_t n = 0;
+      while ((n = std::fread(buf, 1, sizeof buf, pipe)) > 0) out.append(buf, n);
+      ::pclose(pipe);
+    }
+    std::error_code ec;
+    fs::remove(in, ec);
+    json d = json::parse(out, nullptr, false);
+    if (!d.is_object()) throw std::runtime_error("The review hub step failed");
+    if (d.contains("error")) throw std::runtime_error(d["error"].get<std::string>());
+    return d;
+  };
+  auto is_linked = [](const json& m) { return m.contains("hub") && m["hub"].is_object() && m["hub"].contains("comment"); };
+  // Requests that can post to other people must come from this page: another site cannot send this type without asking first.
+  auto from_page = [&](const httplib::Request& req, httplib::Response& res) {
+    if (req.get_header_value("Content-Type").rfind("application/json", 0) == 0) return true;
+    send_error(res, 415, "JSON only");
+    return false;
+  };
   auto markup_error = [&](httplib::Response& res, const std::exception& e) {
     send_error(res, dynamic_cast<const std::out_of_range*>(&e) ? 404 : 400, e.what());
   };
@@ -252,16 +296,73 @@ int main(int argc, char** argv) {
       markup_error(res, e);
     }
   });
-  svr.Post(R"(/api/v1/markups/(m[0-9a-f]+)/reply)", [&](const httplib::Request& req, httplib::Response& res) {
+  svr.Get("/api/v1/hub/targets", [&](const httplib::Request& req, httplib::Response& res) {
     try {
-      send_json(res, markups.reply(req.matches[1], parse_body(req).value("text", ""), who(req)));
+      if (!fs::exists(hub_config)) return send_json(res, {{"setup", false}, {"spaces", json::array()}});
+      json d = hub_call({{"op", "targets"}, {"file", req.get_param_value("file")}});
+      d["setup"] = true;
+      send_json(res, d);
+    } catch (const std::exception& e) {
+      markup_error(res, e);
+    }
+  });
+  // Sends a markup to a review hub space. One at a time for each markup, and once only: a second press must not post twice.
+  static std::mutex sending_mu;
+  static std::set<std::string> sending;
+  svr.Post(R"(/api/v1/markups/(m[0-9a-f]+)/send)", [&](const httplib::Request& req, httplib::Response& res) {
+    if (!from_page(req, res)) return;
+    const std::string id = req.matches[1];
+    {
+      std::lock_guard<std::mutex> lk(sending_mu);
+      if (!sending.insert(id).second) return send_error(res, 409, "This markup is being sent already");
+    }
+    try {
+      json body = parse_body(req), m = markups.get(id);
+      if (is_linked(m)) throw std::runtime_error("This markup is on the review hub already");
+      json hub = hub_call({{"op", "send"}, {"file", m["file"]}, {"space", body.at("space")}, {"version", body.at("version")},
+                           {"markup", m}, {"picture", markups.picture_path(id).string()}});
+      send_json(res, markups.link_hub(id, hub, who(req)));
+    } catch (const std::exception& e) {
+      markup_error(res, e);
+    }
+    std::lock_guard<std::mutex> lk(sending_mu);
+    sending.erase(id);
+  });
+  svr.Post(R"(/api/v1/markups/(m[0-9a-f]+)/sync)", [&](const httplib::Request& req, httplib::Response& res) {
+    if (!from_page(req, res)) return;
+    try {
+      json m = markups.get(req.matches[1]);
+      if (is_linked(m)) m = markups.merge_hub(req.matches[1], hub_call({{"op", "thread"}, {"hub", m["hub"]}}));
+      send_json(res, m);
+    } catch (const std::exception& e) {
+      markup_error(res, e);
+    }
+  });
+  svr.Post(R"(/api/v1/markups/(m[0-9a-f]+)/reply)", [&](const httplib::Request& req, httplib::Response& res) {
+    if (!from_page(req, res)) return;
+    try {
+      const std::string text = parse_body(req).value("text", "");
+      json m = markups.get(req.matches[1]);
+      std::int64_t hub_id = 0; // a markup on the hub is one thread: the reply goes there first
+      if (is_linked(m) && !text.empty()) hub_id = hub_call({{"op", "reply"}, {"hub", m["hub"]}, {"text", text}}).value("id", 0LL);
+      send_json(res, markups.reply(req.matches[1], text, who(req), hub_id));
     } catch (const std::exception& e) {
       markup_error(res, e);
     }
   });
   svr.Post(R"(/api/v1/markups/(m[0-9a-f]+))", [&](const httplib::Request& req, httplib::Response& res) {
+    if (!from_page(req, res)) return;
     try {
-      send_json(res, markups.update(req.matches[1], parse_body(req), who(req)));
+      json body = parse_body(req), m = markups.get(req.matches[1]);
+      if (is_linked(m) && body.contains("status")) {
+        const bool now = body["status"] == "resolved", was = m.value("status", "") == "resolved";
+        if (now != was) {
+          json t = hub_call({{"op", "resolve"}, {"hub", m["hub"]}, {"resolved", now}});
+          json unchanged = {{"status", t["status"]}, {"resolved_by", who(req)}};
+          markups.merge_hub(req.matches[1], unchanged);
+        }
+      }
+      send_json(res, markups.update(req.matches[1], body, who(req)));
     } catch (const std::exception& e) {
       markup_error(res, e);
     }

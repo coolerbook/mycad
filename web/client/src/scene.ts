@@ -1384,6 +1384,20 @@ export class Scene3D {
     const i = this.insts.find((x) => x.key === key);
     return i ? new THREE.Vector3().fromArray(local).applyMatrix4(i.group.matrix).toArray() : null;
   }
+  /** a point of the design as modelled -> where it is drawn now (its part may be exploded away) */
+  designToWorld(key: string, at: number[]): number[] | null {
+    const i = this.insts.find((x) => x.key === key);
+    return i ? new THREE.Vector3().fromArray(at).applyMatrix4(i.base.clone().invert()).applyMatrix4(i.group.matrix).toArray() : null;
+  }
+  /** turns no camera, only slides the view so that this point is in the middle */
+  centerOn(world: number[]) {
+    const d = new THREE.Vector3().fromArray(world).sub(this.controls.target);
+    this.controls.target.add(d);
+    this.camera.position.add(d);
+    this.controls.update();
+    this.invalidate();
+    this.onCamera?.();
+  }
   instVisible(key: string) {
     return !!this.insts.find((x) => x.key === key)?.group.visible;
   }

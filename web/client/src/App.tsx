@@ -104,6 +104,12 @@ function Dock({ tabs, side }: { tabs: string[]; side: string }) {
   tabs = tabs.filter((t) => !(ro && t === "create") && !(t === "drawings" && !hasDrawings));
   const [tab0, setTab] = useState(tabs[0]);
   const tab = tabs.includes(tab0) ? tab0 : tabs[0];
+  useEffect(() => {
+    if (!tabs.includes("markup")) return;
+    const f = () => setTab("markup"); // a pin was pressed, or a link to a markup opened
+    window.addEventListener("mycad-show-markup", f);
+    return () => window.removeEventListener("mycad-show-markup", f);
+  }, []);
   return (
     <div className={"dock dock-" + side}>
       <div className="tabs">
@@ -560,6 +566,12 @@ export function App() {
   useEffect(() => {
     if (mobile && s.sel.length && sheet === null) setSheet("measure");
   }, [s.sel.length]);
+  useEffect(() => {
+    if (!mobile) return;
+    const f = () => setSheet("markup");
+    window.addEventListener("mycad-show-markup", f);
+    return () => window.removeEventListener("mycad-show-markup", f);
+  }, [mobile]);
   const doc = s.state?.document;
   return (
     <div className={"app " + (mobile ? "mobile" : "desktop") + (mobile && sheet ? " sheet-open" : "")}>
