@@ -1,14 +1,91 @@
-# Split lines and tool view
+# Tooling engine: split lines, mould tool lines, tool blocks, standalone viewer
 
-Used by `POST /api/v1/sessions/:id/tooling` in mitcad-webd. The server exports the visible design as STEP
-(cached by content) and runs one of these with `cadpy` (build123d + numpy + scipy + trimesh):
+One copy of the split-line and mould-tooling code. Used by the MyCAD server (the "Split and tool lines" layer and the tool view)
+and by project scripts that publish a standalone viewer page from a STEP. Everything runs on `cadpy` (Python with build123d,
+numpy, scipy, trimesh). A sketch from the geometry: every part opens along Z, no draft, cooling, ejectors or gates.
 
-- `analyze.py DESIGN.step OUT.json`: split lines where outside parts meet (on a tangent/sharp edge, or across a face)
-  and mould tool lines (cavity/core parting, side slides) of the larger outside parts. Viewer: Display menu, "Split and tool lines".
-- `blocks.py DESIGN.step BODY OUT.json [x,y,z]`: solid cavity, core, slide and lifter blocks round one part, pulled along Z,
-  and the faces that cannot be moulded as drawn. Viewer: right-click a body, "Open tool view".
+## Finding the engine
 
-Both print `PROGRESS fraction stage` lines. A sketch from the geometry: no draft, cooling or ejectors.
+Callers find this folder through one setting: the environment variable `TOOLING_ENGINE` (path to this folder).
+The MyCAD server reads `MYCAD_TOOLING_SCRIPTS`, then `TOOLING_ENGINE`, then its own checkout's copy.
+Moving the engine = move the folder and change that one setting.
 
-Server settings (environment): `MYCAD_TOOLING_CACHE` (result cache), `MYCAD_TOOLING_SCRIPTS` (this folder),
-`MYCAD_CADPY` (interpreter), `MYCAD_JOB_WRAPPER` (optional command put in front, e.g. a load guard).
+## Command line
+
+```
+cadpy engine.py data   DESIGN.step OUT.json [--settings S.json] [--outer BLOCK.step] [--all-parts]
+python3 engine.py viewer DATA.json OUT.html [--settings S.json] [--findings F.json]
+cadpy engine.py all    DESIGN.step OUTDIR   [--settings S.json] [--findings F.json]   # OUTDIR/data.json, viewer.html, viewer.stats.json
+cadpy engine.py lines  DESIGN.step OUT.json                 # = analyze.py (MyCAD layer)
+cadpy engine.py blocks DESIGN.step BODY OUT.json [x,y,z]    # = blocks.py  (MyCAD tool view)
+```
+
+All print `PROGRESS fraction stage` lines on stdout and a timed log on stderr. Run the heavy ones through the machine's job guard.
+
+- `data`: part meshes (name, STEP path, group, colour, role), the four line kinds, tool pieces of every moulded shell, solid
+  blocks for the larger shells, and stats. Arrays are base64 (float32 xyz, uint32 triangles, int16 part index, int8 side).
+  - `lines.{split_ok, split_off, tool_parting, tool_slide}`: `segs` (6 floats per segment), `a` (part it belongs to),
+    `b` (the other part of a split, -1 for tool lines), `side` (slide: 1 +X, 2 -X, 3 +Y, 4 -Y, 0 between two slides).
+  - `tooling[]`: `part`, `pieces[]` (kind cavity/core/slider/lifter/none, name, pull dir, face count, area, `tris`), `blocks[]`
+    (kind, name, dir, `vol_cm3`, `V`, `T`), `partingZ`.
+  - `stats`: split length per part pair and the share on an edge of the outside, slide line length per part and side, block volumes.
+- `viewer`: one self-contained HTML page (`viewer/viewer.js` + three.js bundled by esbuild, data gzip-packed inline; keep it under
+  about 20 MB: raise `mesh_tol` or list fewer parts). Writes `OUT.stats.json` beside it with the numbers as the page shows them.
+  The first build runs `npm ci` in `viewer/` (esbuild 0.24, three 0.171).
+
+## Lines
+
+- Split line: an outside edge of one part that touches another part (within 0.6 mm). Judged by the outside faces on both sides:
+  a corner or a tangent edge is fine (`split_ok`), the same surface carried across is "across a face" (`split_off`).
+  The outside is found by a voxel flood fill of the air round the design (gaps under about 2.5 mm closed).
+- Tool lines, per moulded shell: `tool_parting` where the cavity meets the core on the outside, `tool_slide` where a side slide's
+  faces meet the cavity (two slides meet halfway round a curved corner).
+- Moulded shell = a part with more than 1500 mm² of outside skin, or role `shell` in the settings.
+- With an outer form (`--outer BLOCK.step` or setting `outer_form`: a solid of the design's outside, e.g. the ID block) the engine
+  judges by the form instead: a face is skin when it lies on the block (within 0.35 mm), a split point is on an edge when it is within
+  0.8 mm of a tangent or sharp edge of the block, and split points more than 0.6 mm off the block are dropped (`outer.py`).
+  The page then also offers the block's tangent and sharp edges (set ids `tangent`, `sharp`). Without it, the outside comes from the parts.
+
+## Project files (both optional, data only, never code)
+
+Settings JSON, all keys optional:
+
+| key | meaning |
+| --- | --- |
+| `title`, `subtitle` | page heading |
+| `skip` | parts whose STEP path contains one of these are left out of everything (fixtures, cases) |
+| `parts` | list of `{match, short, group, role, explode, color, hidden}`; `match` = start of the part name (case, spaces and punctuation ignored); role `shell`, `trim` or `hardware` |
+| `only_listed` | true: only parts in `parts` go into the page |
+| `all_parts` | true: also parts with no outside skin |
+| `outer_form` | path of the outer-form STEP (same as `--outer`) |
+| `mesh_tol` | mesh tolerance in mm (default 0.08) |
+| `shell_skin_mm2` | skin area that makes a part a moulded shell when no role is given (default 1500) |
+| `blocks` | parts that get solid tool blocks (default: the 6 largest shells; `max_blocks` changes 6); `blocks_timeout_s` (default 600) leaves out a part whose blocks take longer |
+| `slides` | `{part: [sides]}`: slide lines and faces to show for that part (`[]` = none); parts not listed show all |
+| `split_within_group`, `joined_groups` | only count splits between parts of one group (or of joined groups, e.g. `[["Base","Clips"]]`) |
+| `line_sets` | extra sets taken out of the others: `{id, label, color, width, on, dashed, from: [set ids], parts: [names], box: [[lo],[hi]]}` |
+| `set_style` | `{set id: {label, color, width, on, dashed}}` to relabel the standard sets |
+| `clear` | regular expression of part names drawn see-through (windows, lenses) |
+| `start_view`, `cover` | camera direction at start; the `#cover` view `{dir, dist}` for a cover picture |
+
+Set ids: `split_ok`, `split_off`, `trim` (splits where one part is not a shell), `tool_parting`, `tool_slide`, `slide_faces`, plus the `line_sets` ids.
+
+Findings JSON: list of `{title, text, tone (good|warn|bad|info), at [x,y,z], dir [x,y,z], dist, show [set ids], hide [part names], mold (part short name), open (0..1)}`.
+Clicking one in the page moves the camera there, switches those sets on, hides those parts, or opens that part's tool view.
+
+## Files
+
+- `tooling_lib.py`: reading the STEP, meshes, the outside, face classification by tool piece.
+- `lines.py`: split and tool lines. `outer.py`: the optional outer-form judge. `blocks.py`: solid blocks of one part (also its own command). `analyze.py`: the MyCAD layer command.
+- `engine.py`: the command line above. `build_viewer.py` + `viewer/`: the standalone page.
+
+## MyCAD server
+
+`POST /api/v1/sessions/:id/tooling {kind: lines|blocks}` exports the visible design as STEP (cached by content) and runs
+`analyze.py` or `blocks.py`. Server settings (environment): `MYCAD_TOOLING_CACHE` (result cache), `MYCAD_TOOLING_SCRIPTS` or
+`TOOLING_ENGINE` (this folder), `MYCAD_CADPY` (interpreter), `MYCAD_JOB_WRAPPER` (optional command put in front, e.g. a load guard).
+
+## Moving it
+
+Nothing in the engine depends on MyCAD (it is meant to become a stand-alone toolchain tool). Moving it = copy this folder,
+`npm ci` in `viewer/`, point `TOOLING_ENGINE` (and MyCAD's server) at the new place.

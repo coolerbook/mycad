@@ -39,6 +39,33 @@ def leaves(step_path):
     walk(root, [])
     return out
 
+def color_of(node):
+    """[r, g, b] 0..1 of a STEP leaf, grey when it has none"""
+    c = getattr(node, "color", None)
+    if c is None:
+        return [0.6, 0.6, 0.62]
+    try:
+        return [round(float(x), 3) for x in tuple(c)[:3]]
+    except Exception:
+        return [0.6, 0.6, 0.62]
+
+def load_bodies(step_path, tol=0.08, skip=(), p0=0.02, p1=0.22):
+    """Body for every solid leaf of a STEP (leaves whose path contains one of `skip` are left out)"""
+    progress("Reading the design", p0)
+    L = [x for x in leaves(step_path) if not any(k in x[0] for k in skip)]
+    bodies = []
+    for i, (path, lab, shape) in enumerate(L):
+        try:
+            bodies.append(Body(len(bodies), path, lab, shape, tol))
+        except Exception as e:
+            log("skip", path, e)
+        if i % 10 == 0:
+            progress("Meshing bodies", p0 + (p1 - p0) * i / max(1, len(L)))
+    bodies = [b for b in bodies if b.mesh is not None]
+    for i, b in enumerate(bodies):
+        b.idx = i
+    return bodies
+
 def face_mesh(f, tol=0.08, ang=0.3):
     v, t = f.tessellate(tol, ang)
     v = np.array([[p.X, p.Y, p.Z] for p in v], float); t = np.array(t, int)

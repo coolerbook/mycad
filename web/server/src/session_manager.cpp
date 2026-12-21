@@ -505,7 +505,8 @@ nlohmann::json SessionManager::start_tooling(const std::string& session_id, cons
   const char* home_c = std::getenv("HOME");
   fs::path home = home_c ? fs::path(home_c) : fs::temp_directory_path();
   fs::path cache_root = env_or("MYCAD_TOOLING_CACHE", (home / "Library/Caches/mycad/tooling").string());
-  fs::path scripts = env_or("MYCAD_TOOLING_SCRIPTS", (home / "src/mycad/web/server/scripts/tooling").string());
+  // the tooling engine folder: MYCAD_TOOLING_SCRIPTS, else TOOLING_ENGINE (the setting other projects use too), else this checkout's copy
+  fs::path scripts = env_or("MYCAD_TOOLING_SCRIPTS", env_or("TOOLING_ENGINE", (home / "src/mycad/web/server/scripts/tooling").string()));
   std::string cadpy = env_or("MYCAD_CADPY", "cadpy");
   std::string wrapper = env_or("MYCAD_JOB_WRAPPER", "");  // e.g. a guard that runs the job at low priority
 
