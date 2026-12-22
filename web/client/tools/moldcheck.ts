@@ -71,15 +71,16 @@ try {
   });
   // how far each slide or lifter reaches into the part along its own direction: the deepest point of the faces it forms
   const reach = r.pieces.map((p, k) => {
-    let lo = Infinity, hi = -Infinity, zlo = Infinity, zhi = -Infinity;
+    let lo = Infinity, hi = -Infinity, zlo = Infinity, zhi = -Infinity, must = Infinity;
     for (let t = 0; t < r.piece.length; t++)
       if (r.piece[t] === k)
         for (let j = 0; j < 3; j++) {
           const q: V3 = [r.pos[9 * t + 3 * j], r.pos[9 * t + 3 * j + 1], r.pos[9 * t + 3 * j + 2]], d = dot(q, p.dir);
           const z = dot(q, r.pull);
+          if (r.need[t]) must = Math.min(must, d);
           (lo = Math.min(lo, d)), (hi = Math.max(hi, d)), (zlo = Math.min(zlo, z)), (zhi = Math.max(zhi, z));
         }
-    return { ...p, faces: faces.filter((f) => f.piece === p.name).map((f) => f.name), deepest: lo, outermost: hi, alongPull: [zlo, zhi] };
+    return { ...p, faces: faces.filter((f) => f.piece === p.name).map((f) => f.name), deepest: lo, mustReach: isFinite(must) ? must : null, outermost: hi, alongPull: [zlo, zhi] };
   });
   const round = (x: number) => Math.round(x * 1000) / 1000;
   writeFileSync(
@@ -91,7 +92,7 @@ try {
         pull: r.pull,
         pullFrom: r.from,
         setup: { ...setup, slides: setup.slides.map(({ id, dir, region }) => ({ id, dir, region: region.kind === "outline" ? { kind: "outline", pts: region.pts } : region })) },
-        pieces: reach.map((p) => ({ ...p, area: round(p.area), deepest: round(p.deepest), outermost: round(p.outermost), alongPull: p.alongPull.map(round) })),
+        pieces: reach.map((p) => ({ ...p, area: round(p.area), deepest: round(p.deepest), mustReach: p.mustReach == null ? null : round(p.mustReach), outermost: round(p.outermost), alongPull: p.alongPull.map(round) })),
         faces,
         lifters: r.lifters,
         findings: r.findings.map(({ bits, faces: f, ...x }) => ({ ...x, faces: f.map((i) => b.faces[i]?.topoName) })),

@@ -696,6 +696,7 @@ export type Result = {
   piece: Int16Array; // index in pieces
   draft: Float32Array; // degrees against the piece's own direction
   under: Uint8Array;
+  need: Uint8Array; // the faces a marked slide must form: undercuts without it, or faces square to it (not a rim it merely can reach)
   wall: Float32Array;
   nominal: number;
   line: number[]; // the parting line on the part, as segments
@@ -940,6 +941,7 @@ export function analyse(T: Topo, S: Surface, setup: Setup): Result {
     if (l.bad <= as.bad + 0.02 * A.reduce((x, y) => x + y, 0)) as = l;
   }
   (piece = as.pc), (under = as.un);
+  const need = new Uint8Array(N);
 
   // --- slides: what the user marked first, then "auto" slides take the undercuts they can free
   setup.slides.forEach((s, si) => {
@@ -956,12 +958,14 @@ export function analyse(T: Topo, S: Surface, setup: Setup): Result {
     } else if (outline[si]) {
       const o = outline[si]!;
       // what the core already forms stays with it: a slide does not reach through a window to the far wall
-      take = (i) => (piece[i] !== 1 || !!under[i]) && o.inside(C[i]) && frees(i, d);
+      // and a face its half already frees stays with it unless it faces the slide more than the pull (a side wall square to the
+      // slide, or the top of a rounded rim, is not the slide's)
+      take = (i) => (piece[i] !== 1 || !!under[i]) && o.inside(C[i]) && frees(i, d) && (!!under[i] || dot(Nn[i], d) > Math.abs(dot(Nn[i], D)));
     }
     if (take) {
       let lo = Infinity;
       for (let i = 0; i < N; i++)
-        if (take(i)) (piece[i] = si + 2), (under[i] = frees(i, d) ? 0 : 1), (lo = Math.min(lo, ...bits[i].p.map((p) => dot(p, d))));
+        if (take(i)) (need[i] = +(!!under[i] || dot(Nn[i], d) > 0.95)), (piece[i] = si + 2), (under[i] = frees(i, d) ? 0 : 1), (lo = Math.min(lo, ...bits[i].p.map((p) => dot(p, d))));
       const o = outline[si];
       if (o && isFinite(lo)) {
         const top = Math.max(...[T.lo, T.hi].map((p) => dot(p, d)), dot([d[0] > 0 ? T.hi[0] : T.lo[0], d[1] > 0 ? T.hi[1] : T.lo[1], d[2] > 0 ? T.hi[2] : T.lo[2]], d)) + T.diag * 0.12;
@@ -1197,7 +1201,7 @@ export function analyse(T: Topo, S: Surface, setup: Setup): Result {
     totals.thick += area;
     findings.push({ kind: "thick", title: `Thick section ${quantile(v.map((i) => [wall[i], A[i]]), 0.9).toFixed(1)} mm`, detail: `Over ${lim.wallMax} mm (typical wall ${S.nominal.toFixed(1)} mm): sink marks and long cooling.`, area, ...spot(v, area), bits: v, piece: -1 });
   }
-  return { pull: D, from, pieces, pos, nrm, face, piece, draft, under, wall, nominal: S.nominal, line, slideWalls, sheet, profile: profileOf, notes, lifters, findings, totals };
+  return { pull: D, from, pieces, pos, nrm, face, piece, draft, under, need, wall, nominal: S.nominal, line, slideWalls, sheet, profile: profileOf, notes, lifters, findings, totals };
 }
 
 /** how far a point is above the nearest place (seen along d) of a set of lines */

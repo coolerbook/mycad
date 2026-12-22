@@ -98,7 +98,7 @@ def main():
     tl = Q({"query": "timeline"})
     feats = tl["features"] if isinstance(tl, dict) else tl
     groups = tl.get("groups", []) if isinstance(tl, dict) else []
-    ours = re.compile(r"^(MoldBox|Steel|CoreCavitySplit|Core inside|(Slide|Lifter) \d+ (envelope|block|steel|out)|Parting plane from sketch|Core under part (outline|block)|Core under part|Cavity less core|Core with plug|Skirt \d+|Skirt \d+ steel|Cavity less skirt \d+|Core with skirt \d+)$")
+    ours = re.compile(r"^(MoldBox|Steel|CoreCavitySplit|Core inside|(Slide|Lifter) \d+ (envelope|block|steel|out|crumbs|clearance \d+|cleared \d+)|Parting plane from sketch|Core under part (outline|block)|Core under part|Cavity less core|Core with plug|Skirt \d+|Skirt \d+ steel|Cavity less skirt \d+|Core with skirt \d+)$")
     old = [f["uid"] for f in feats if ours.match(f["name"])]
     before = {f["uid"] for f in feats} - set(old)
 
@@ -108,6 +108,36 @@ def main():
     bb = B[body]["bbox"]
     part_at = check.get("setup", {}).get("parting", {})
     pz = part_at["at"][2] if part_at.get("kind") == "plane" else bb["min"][2]
+    # the drafts say where the outside parts (Raj 2026-12-21: infer from the drafts as added): an outer wall the check gives to the
+    # core runs up to where an outer wall of the cavity starts (the widest line of a split draft); the split goes there, not at the sketch
+    pieceOf = {f["name"]: f["piece"] for f in check.get("faces", [])}
+    fq = Q({"query": "faces", "body": body, "geometry": True})
+    fq = fq.get("faces", fq) if isinstance(fq, dict) else fq
+    def outer(f):
+        n, fb = f.get("normal"), f.get("bbox")
+        if not n or not fb or abs(n[2]) > 0.5:
+            return False
+        k = 0 if abs(n[0]) >= abs(n[1]) else 1
+        return (fb["max"][k] >= bb["max"][k] - 1.0) if n[k] > 0 else (fb["min"][k] <= bb["min"][k] + 1.0)
+    walls = [(f, next((pieceOf[x] for x in f["names"] if x in pieceOf), None)) for f in fq if outer(f)]
+    cz = [f["bbox"]["max"][2] for f, pc in walls if pc == "Core"]
+    vz = [f["bbox"]["min"][2] for f, pc in walls if pc == "Cavity"]
+    if cz and vz:
+        h = max(cz)
+        if h > pz + 0.5 and any(abs(z - h) < 0.5 for z in vz):
+            print(f"parting moved up to {h:.2f} mm, where the drafts split the outside", file=sys.stderr)
+            # the exact height, not a rounded one: a plane a hair off the walls' own edge leaves slivers that cannot be drawn
+            near = [round(z, 9) for z in cz + vz if abs(z - h) < 1e-3]
+            pz = h = max(set(near), key=near.count)
+            # where fillets of the two halves meet, a corner blend a few hundredths high wanders across that height, and cutting through
+            # it leaves slivers MitCad cannot draw: the split goes just under such blends
+            thin = [f["bbox"]["min"][2] for f in fq if f.get("bbox") and f["bbox"]["min"][2] < h - 1e-4 and f["bbox"]["max"][2] > h + 1e-4
+                    and f["bbox"]["max"][2] - f["bbox"]["min"][2] < 0.3]
+            if thin:
+                pz = h = round(min(thin) - 0.005, 3)
+                print(f"split at {h} mm, just under the corner blends", file=sys.stderr)
+            if part_at.get("kind") == "plane":
+                check["setup"]["parting"]["at"] = [part_at["at"][0], part_at["at"][1], h]
     size = [bb["max"][k] - bb["min"][k] for k in range(3)]
     mid = [(bb["max"][k] + bb["min"][k]) / 2 for k in range(3)]
     if margin is not None:
@@ -140,7 +170,7 @@ def main():
             plane = named["PartingPlane"]
         elif part.get("kind") == "plane":
             S.append({"cmd": "add_feature", "name": "Parting plane from sketch",
-                      "def": {"type": "construction_plane", "definition": {"type": "offset", "plane": "xy", "distance": round(part["at"][2], 4)}}})
+                      "def": {"type": "construction_plane", "definition": {"type": "offset", "plane": "xy", "distance": round(part["at"][2], 9)}}})
             plane = "Parting plane from sketch"
         else:
             raise SystemExit("no flat parting plane: give --plane, name a construction plane PartingPlane, or draw a flat Parting line")
@@ -149,7 +179,7 @@ def main():
     else:  # sizes written with Mold_Scale, so the box follows it; a part change is taken up by running this again
         f = lambda v: f"{v:.4f}"
         S.append({"cmd": "add_feature", "name": "MoldBox", "def": {
-            "type": "box", "plane": {"origin": [0, 0, round(pz, 4)], "normal": [0, 0, 1]}, "symmetric": True,
+            "type": "box", "plane": {"origin": [0, 0, round(pz, 9)], "normal": [0, 0, 1]}, "symmetric": True,
             "corner": [f"{f(mid[0])} - {f(size[0])} * Mold_Scale / 2", f"{f(mid[1])} - {f(size[1])} * Mold_Scale / 2"],
             "length": f"{f(size[0])} * Mold_Scale", "width": f"{f(size[1])} * Mold_Scale", "height": f"{f(size[2])} * Mold_Scale * 2",
             "operation": "new_body"}})
@@ -162,7 +192,8 @@ def main():
             raise SystemExit(f"{p['name']} moves along the pull")
         wi = 3 - pi - si
         # in (s, w): s along the slide's way out, w across; from its deepest face out to the box, between the box's diagonals
-        s_in, s_out = p["deepest"], ss * (hi[si] if ss > 0 else lo[si])
+        # as deep as the faces it must form (a window's walls); the rounded rim it can merely reach stays with the core and cavity
+        s_in, s_out = p["mustReach"] if p.get("mustReach") is not None else p["deepest"], ss * (hi[si] if ss > 0 else lo[si])
         s_c = ss * c[si]
         if s_in <= s_c + 1:
             raise SystemExit(f"{p['name']} reaches past the middle of the box")
@@ -208,6 +239,9 @@ def main():
     # lifters: the core's steel inside each lifter's outline (seen along the pull), through the whole core from its bottom (the
     # ejector side, where the rod is driven) up to the part (Raj 2026-12-21: drawn that way in the sample); straight, no angle yet
     info = {l["id"]: l for l in check.get("lifters", [])}
+    # a lifter's head stops at the highest face it forms (never up into the cavity's steel round a rounded rim)
+    lpc = [p for p in check.get("pieces", []) if re.match(r"^(Lifter|Inside slide) \d+ ", p["name"])]
+    ltop = lambda n: min(bb["max"][2], lpc[n - 1]["alongPull"][1] + 0.01) if n - 1 < len(lpc) else bb["max"][2]
     lifts = []
     for n, l in enumerate(check["setup"].get("lifters", []), 1):
         foot = [[round(q[0], 4), round(q[1], 4)] for q in l.get("foot", [])]
@@ -226,7 +260,7 @@ def main():
         inside = [round(sum(q[0] for q in foot) / len(foot), 4), round(sum(q[1] for q in foot) / len(foot), 4)]
         S.append({"cmd": "add_feature", "name": f"{nm} block",
                   "def": {"type": "extrude", "profiles": [{"sketch": sk, "point": inside}], "start": {"type": "offset", "offset": round(z0, 4)},
-                          "extent": {"type": "distance", "distance": round(hi[2] - z0, 4)}, "operation": "new_body"}})
+                          "extent": {"type": "distance", "distance": round(ltop(n) - z0, 4)}, "operation": "new_body"}})
     if dry:
         print(json.dumps(S, indent=1))
         return
@@ -235,16 +269,42 @@ def main():
     box = U["MoldBox"] + ".b0"
     plane = U.get(plane, plane)
 
-    # --- 2: the part out of the box; each slide is its envelope's share of that steel, and leaves the rest
-    S = [{"cmd": "add_feature", "name": "Steel", "def": {"type": "combine", "target": box, "tools": [body], "operation": "cut", "keep_tools": True}}]
-    for nm, _ in names:
+    # --- 2: the part out of the box; each lifter, then each slide, takes its envelope's share of that steel and leaves the rest.
+    # Lifters first, so a window a lifter forms no longer joins the inside to the outside
+    C([{"cmd": "add_feature", "name": "Steel", "def": {"type": "combine", "target": box, "tools": [body], "operation": "cut", "keep_tools": True}}])
+
+    def clear(nm, e, d, reach):
+        """Steel of an envelope that would run into the part on its way out (outside a wall a lifter reaches through, or behind the
+        wall a slide forms) stays with the other blocks: the part, moved back along the way in steps thinner than a wall, is cut
+        out of it. Nothing is cut that can leave."""
+        k, s = 0, 0.5
+        while s <= reach + 1e-9:
+            m = f"{nm} clearance {k + 1}"
+            C([{"cmd": "add_feature", "name": m, "def": {"type": "move", "bodies": [body], "copy": True,
+                                                       "transform": {"type": "translate_xyz", "x": -d[0] * s, "y": -d[1] * s, "z": -d[2] * s}}}])
+            c = by_name(Q({"query": "timeline"}))[m] + ".b0"
+            if Q({"query": "interference", "bodies": [e, c], "min_volume": 0.05})["pairs"]:
+                C([{"cmd": "add_feature", "name": f"{nm} cleared {k + 1}", "def": {"type": "combine", "target": e, "tools": [c], "operation": "cut"}}])
+                k += 1
+            else:
+                C([{"cmd": "undo"}])
+            s += 0.5
+
+        # crumbs cut loose on the way are dropped too; the box still holds their steel, for the next block to take
+        ids = by_name(Q({"query": "timeline"}))
+        own = tuple(ids[f"{nm} cleared {j + 1}"] + "." for j in range(k))
+        crumbs = [b["uid"] for b in bodies(Q({"query": "bodies"})) if own and b["uid"].startswith(own)]
+        if crumbs:
+            C([{"cmd": "add_feature", "name": f"{nm} crumbs", "def": {"type": "combine", "target": e, "tools": crumbs, "operation": "cut"}}])
+
+    dirs = {f"Lifter {n}": l["dir"] for n, l in enumerate(check["setup"].get("lifters", []), 1)}
+    dirs.update({f"Slide {n}": p["dir"] for n, p in enumerate(slides, 1)})
+    for nm, i in lifts + names:
         e = U[f"{nm} block"] + ".b0"
-        S += [
-            {"cmd": "add_feature", "name": f"{nm} steel", "def": {"type": "combine", "target": e, "tools": [box], "operation": "intersect", "keep_tools": True}},
-            {"cmd": "add_feature", "name": f"{nm} out", "def": {"type": "combine", "target": box, "tools": [e], "operation": "cut", "keep_tools": True}},
-        ]
-    S.append({"cmd": "add_feature", "name": "CoreCavitySplit", "def": {"type": "split_body", "bodies": [box], "tool": plane}})
-    C(S)
+        C([{"cmd": "add_feature", "name": f"{nm} steel", "def": {"type": "combine", "target": e, "tools": [box], "operation": "intersect", "keep_tools": True}}])
+        clear(nm, e, dirs[nm], i.get("travel", 4) if isinstance(i, dict) else 5)
+        C([{"cmd": "add_feature", "name": f"{nm} out", "def": {"type": "combine", "target": box, "tools": [e], "operation": "cut", "keep_tools": True}}])
+    C([{"cmd": "add_feature", "name": "CoreCavitySplit", "def": {"type": "split_body", "bodies": [box], "tool": plane}}])
     r = {"q": [Q({"query": "timeline"}), Q({"query": "bodies", "properties": True})]}
     U.update(by_name(r["q"][0]))
 
@@ -303,12 +363,7 @@ def main():
     refs = ([{"ref": "ci.uid"}] if loose else []) + plug
     for k, (nm, _) in enumerate(lifts):
         e = U[f"{nm} block"] + ".b0"
-        S += [
-            {"cmd": "add_feature", "name": f"{nm} steel", "def": {"type": "combine", "target": e, "tools": [core], "operation": "intersect", "keep_tools": True}, "as": f"ls{k}"},
-            {"cmd": "add_feature", "name": f"{nm} out", "def": {"type": "combine", "target": core, "tools": [e], "operation": "cut", "keep_tools": True}, "as": f"lo{k}"},
-            {"cmd": "rename_body", "uid": e, "name": nm},
-        ]
-        refs += [{"ref": f"ls{k}.uid"}, {"ref": f"lo{k}.uid"}]
+        S.append({"cmd": "rename_body", "uid": e, "name": nm})
     new = [x["uid"] for x in (r["q"][0]["features"] if isinstance(r["q"][0], dict) else r["q"][0]) if x["uid"] not in before]
     # colours and see-through steel, so the part and the moving pieces show inside the core and cavity (Raj 2026-12-21)
     look = lambda u, ap, see=False: [{"cmd": "set_body_appearance", "uid": u, "appearance": ap}, {"cmd": "set_body_transparent", "uid": u, "transparent": see}]
