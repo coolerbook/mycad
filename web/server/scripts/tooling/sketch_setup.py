@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read the user's tooling sketches from a tooling master and write the molding check's setup (SETUP.json for tools/moldcheck.ts).
-The user decides: what they drew is used as drawn; the check only suggests what they did not draw.
+The user decides: what they drew is used as drawn, and the drafts as they are; the check infers the slides, lifters, core and
+cavity those drafts call for wherever the user drew nothing.
 
   sketch_setup.py NAME_tooling.mitcad SETUP.json [--body F2.b0] [--suggest]
 
@@ -161,7 +162,8 @@ def main():
             setup["parting"] = {"kind": "sketch", "view": view, "pts": pp}
     elif not suggest:
         raise SystemExit("no sketch named 'Parting line' in the tooling master: draw one, or run with --suggest to let the check look for one")
-    setup["suggest"] = suggest or not (setup["slides"] and setup["lifters"])
+    # always: what the user drew is kept, and what their drafts still leave locked is inferred (Raj 2026-12-21)
+    setup["suggest"] = True
     setup.pop("_parting_outline", None)
     json.dump(setup, open(out, "w"), indent=1)
     print(json.dumps({"body": body, "sketches": got, "parting": setup.get("parting", {}).get("kind", "suggested"),

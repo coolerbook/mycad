@@ -863,9 +863,17 @@ export function analyse(T: Topo, S: Surface, setup: Setup): Result {
   const frees = (i: number, d: V3) => dot(Nn[i], d) >= REL && openTo(T, C[i], Nn[i], d, eps);
   const pulls = (i: number, d: V3) => ownSide(T, C[i], d) && frees(i, d);
   const sd = new Int8Array(N);
+  const ol = (setup.parting as { outline?: V3[] }).outline;
+  const rim = setup.parting.kind === "plane" && ol && ol.length >= 3 ? (() => {
+    const [u, v] = across(D), poly = ol.map((p) => [dot(p, u), dot(p, v)] as [number, number]);
+    return (c: V3) => inPoly(poly, dot(c, u), dot(c, v));
+  })() : null;
   const grp = new Map<number, number[]>();
   for (let i = 0; i < N; i++) {
     sd[i] = side(bits[i], C[i], Nn[i]);
+    // a face above a flat parting line that faces down, inside the part's closed outline and open below (the roof of a notch in the
+    // rim): the core reaches up through the opening and forms it, as the mold blocks build it (the parting line steps up round it)
+    if (sd[i] > 0 && rim && dot(Nn[i], D) <= -REL && rim(C[i]) && openTo(T, C[i], Nn[i], neg(D), eps)) sd[i] = -1;
     const k = bits[i].face * 3 + sd[i] + 1;
     const g = grp.get(k);
     if (g) g.push(i);

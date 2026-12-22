@@ -48,10 +48,15 @@ try {
   if (given.suggest) {
     // what the engine would do by itself, for the user (or the agent) to accept or change
     const r0 = analyse(T, S, setup);
-    // the user's own slides and lifters (from their sketches) are kept; suggestions only where none were given
-    if (!setup.slides.length) setup.slides = suggestSlides(T, S, { ...setup, pull: r0.pull }).map((x) => x.slide);
+    // the user's own slides and lifters (from their sketches) are kept as drawn; what their drafts still leave locked is inferred
+    // (Raj 2026-12-21: always infer the slides, lifters, core and cavity from the drafts as they are, never ask to flip a draft):
+    // a slide for each direction of undercut that none of theirs takes, then lifters for what is left inside
+    const mine = new Set(setup.slides.map((s) => s.dir.map((x) => Math.round(x)).join()));
+    const more = suggestSlides(T, S, { ...setup, pull: r0.pull }).map((x) => x.slide).filter((s) => !mine.has(s.dir.map((x) => Math.round(x)).join()));
+    const left = new Set(r0.findings.filter((f) => f.kind === "undercut" && f.slide).map((f) => f.slide!.map((x) => Math.round(x)).join()));
+    setup.slides = [...setup.slides, ...more.filter((s) => left.has(s.dir.map((x) => Math.round(x)).join()))];
     const r1 = analyse(T, S, setup);
-    if (!setup.lifters.length) setup.lifters = suggestLifters(T, r1).lifters;
+    setup.lifters = [...setup.lifters, ...suggestLifters(T, r1).lifters];
   }
   const r = analyse(T, S, setup);
   // each face's piece: the one that forms most of its triangles
