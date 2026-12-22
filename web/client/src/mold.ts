@@ -640,7 +640,9 @@ function ownSide(T: Topo, c: V3, d: V3) {
   return far - dot(c, d) < 0.55 * (far - near);
 }
 // a little off the surface: on a curved wall the flat mesh pieces stand in each other's way by the accuracy of the mesh
-const openTo = (T: Topo, c: V3, n: V3, d: V3, eps: number) => T.bvh.cast(add(c, n, 3 * eps), d, true) === Infinity;
+// (0.1 mm on a wall that runs along the way, where a mesh step of a few hundredths would lock the whole wall below it)
+const openTo = (T: Topo, c: V3, n: V3, d: V3, eps: number) =>
+  T.bvh.cast(add(c, n, 3 * eps), d, true) === Infinity || (Math.abs(dot(n, d)) < 0.02 && T.bvh.cast(add(c, n, Math.max(0.1, 3 * eps)), d, true) === Infinity);
 
 /** main axis with the least surface that neither way frees, Z first when it is as good */
 export function guessPull(T: Topo, S: Surface): V3 {

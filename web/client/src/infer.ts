@@ -44,9 +44,11 @@ export function waist(T: Topo, D: V3): number | null {
 }
 
 /** the part's outline seen along D, when it has no hollows (else null: a hull would take in places outside the part) */
-export function silhouette(T: Topo, D: V3): V3[] | null {
+export function silhouette(T: Topo, D: V3, at?: number, inset = 0.1): V3[] | null {
   const [u, v] = across(D);
-  const P = T.pos.map((p) => [dot(p, u), dot(p, v)] as [number, number]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  // at the height where the part's outside parts (something that sticks out further up is not under the part)
+  const rim = at == null ? T.pos : T.pos.filter((p) => Math.abs(dot(p, D) - at) < 0.5);
+  const P = rim.map((p) => [dot(p, u), dot(p, v)] as [number, number]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const half = (Q: [number, number][]) => {
     const h: [number, number][] = [];
     for (const q of Q) {
@@ -71,7 +73,16 @@ export function silhouette(T: Topo, D: V3): V3[] | null {
       all++;
       if (isFinite(T.bvh.cast(add(add([u[0] * x, u[1] * x, u[2] * x], v, y), D, lo - 1), D))) hit++;
     }
-  return hit >= 0.97 * all ? H.map((q) => add(add([u[0] * q[0], u[1] * q[0], u[2] * q[0]], v, q[1]), D, lo)) : null;
+  // a little inside the outside, within the wall: run exactly along the walls, it would take a skin of steel off the cavity
+  const line = H.map((a, i) => {
+    const b = H[(i + 1) % H.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+    return { n, c: n[0] * a[0] + n[1] * a[1] + inset };
+  });
+  const In = H.map((q, i): [number, number] => {
+    const a = line[(i + H.length - 1) % H.length], b = line[i], det = a.n[0] * b.n[1] - a.n[1] * b.n[0];
+    return Math.abs(det) < 1e-6 ? [q[0] + inset * b.n[0], q[1] + inset * b.n[1]] : [(a.c * b.n[1] - b.c * a.n[1]) / det, (a.n[0] * b.c - b.n[0] * a.c) / det];
+  });
+  return hit >= 0.97 * all ? In.map((q) => add(add([u[0] * q[0], u[1] * q[0], u[2] * q[0]], v, q[1]), D, lo)) : null;
 }
 
 export function infer(T: Topo, S: Surface, given: Setup): Inferred {
@@ -105,11 +116,11 @@ export function infer(T: Topo, S: Surface, given: Setup): Inferred {
   }
   if (!why && drawn.kind !== "none") {
     // it lies on the part: does it trap more than the height the geometry asks for?
-    const b = analyse(T, S, bare({ ...setup, pull: D, flip: false, parting: atHeight(height, outline ?? silhouette(T, D)) }));
+    const b = analyse(T, S, bare({ ...setup, pull: D, flip: false, parting: atHeight(height, outline ?? silhouette(T, D, height, Math.min(0.8, 0.4 * S.nominal)) ?? silhouette(T, D)) }));
     if (score(base) > score(b) + Math.max(5, 0.1 * score(b))) why = `It traps ${mm2(score(base) - score(b))} more of the part than a line at ${height.toFixed(1)} mm.`;
   }
   if (why) {
-    setup = { ...setup, pull: D, flip: false, parting: atHeight(height, outline ?? silhouette(T, D)) };
+    setup = { ...setup, pull: D, flip: false, parting: atHeight(height, outline ?? silhouette(T, D, height, Math.min(0.8, 0.4 * S.nominal)) ?? silhouette(T, D)) };
     base = analyse(T, S, bare(setup));
     told.push({ what: "parting", name: name(drawn, "Parting line"), source: "geometry", older: drawn.older, why: `${why}${after(drawn.older)} The parting is at ${height.toFixed(1)} mm.` });
   } else {
