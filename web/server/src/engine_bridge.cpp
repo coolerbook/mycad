@@ -4,6 +4,13 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <chrono>
+#include <cstdint>
+#include <cstdlib>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <sstream>
 #include <stdexcept>
 #include <unordered_map>
 
@@ -14,6 +21,8 @@
 #include <TopoDS_Edge.hxx>
 
 #include "mitcad/geometry/persist.hpp"
+#include "mitcad/geometry/query.hpp"
+#include "mitcad/geometry/shape.hpp"
 
 namespace mycad {
 namespace fs = std::filesystem;
@@ -122,6 +131,43 @@ std::unordered_map<std::string, std::array<float, 4>> build_appearance_colors(
   return map;
 }
 
+// One line per stage of an opening in the server log, so that a slow one says where its time went.
+class StageLog {
+public:
+  explicit StageLog(std::string name) : name_(std::move(name)), last_(std::chrono::steady_clock::now()) {}
+  void stage(const char* what) {
+    const auto now = std::chrono::steady_clock::now();
+    std::cerr << "open " << name_ << ": " << what << " " << std::chrono::duration<double>(now - last_).count() << " s" << std::endl;
+    last_ = now;
+  }
+
+private:
+  std::string name_;
+  std::chrono::steady_clock::time_point last_;
+};
+
+// Results that took at least this long to compute are kept (quicker ones when small), as mitcad-cli does.
+constexpr double kStoreMinMs = 100.0;
+
+// Where finished shapes are kept between openings: MYCAD_RESULT_STORE ("off" for none), else the user's cache folder.
+std::string result_store_dir() {
+  if (const char* dir = std::getenv("MYCAD_RESULT_STORE")) {
+    const std::string set(dir);
+    return set == "off" ? std::string() : set;
+  }
+  const char* home = std::getenv("HOME");
+  return home != nullptr ? (fs::path(home) / "Library/Caches/mycad/results").string() : std::string();
+}
+
+// The most disk they may take (MYCAD_RESULT_STORE_MB); the ones used longest ago go first.
+std::uint64_t result_store_budget_mb() {
+  if (const char* mb = std::getenv("MYCAD_RESULT_STORE_MB")) {
+    const long value = std::strtol(mb, nullptr, 10);
+    if (value > 0) return static_cast<std::uint64_t>(value);
+  }
+  return 2048;
+}
+
 } // namespace
 
 void EngineBridge::init_memory_guard(double limit_mib) {
@@ -142,17 +188,29 @@ OpenResult EngineBridge::open_or_import(const fs::path& abs_path, const nlohmann
 
   if (ext == ".mitcad") {
     auto doc = mitcad::load_design(path_str);
+    // Finished shapes kept from earlier openings, also those of linked files (a cache, never the design file).
+    const std::string store = result_store_dir();
+    if (!store.empty()) {
+      doc->set_result_store(store, mitcad::geometry::kernel_build_id(), abs_path.filename().string());
+    }
+    StageLog log(abs_path.filename().string());
     std::string base = abs_path.parent_path().string();
     if (base.empty()) base = ".";
     try {
       doc->command(nlohmann::json({{"cmd", "update_links"}, {"base", base}}).dump());
     } catch (...) {
     }
+    log.stage("links");
     auto recomputed = parse_json_or_wrap(std::string(doc->command(R"({"cmd":"recompute"})")));
     try {
       doc->command(R"({"cmd":"build_upgrade"})");
     } catch (...) {
     }
+    if (!store.empty()) {
+      doc->persist_results(kStoreMinMs);
+      mitcad::result_store_gc(store, result_store_budget_mb());
+    }
+    log.stage("recompute and keep");
     return OpenResult{std::move(doc), recomputed, "mitcad"};
   }
 
@@ -236,7 +294,78 @@ nlohmann::json EngineBridge::run_analysis(const mitcad::Document& doc, const nlo
   return parse_json_or_wrap(out);
 }
 
-nlohmann::json EngineBridge::full_state(const mitcad::Document& doc) {
+namespace {
+
+// The bodies with their volume, area, centre, box and face and edge counts, as the `bodies` query with `properties`
+// gives them. Measuring a large assembly takes a minute, so what was measured is kept per body version (a version
+// changes with the shape) in one file per design beside the finished shapes; only new shapes are measured.
+nlohmann::json measured_bodies(const mitcad::Document& doc, const std::string& design) {
+  auto bodies = EngineBridge::run_query(doc, {{"query", "bodies"}, {"versions", true}});
+  if (!bodies.is_array()) return bodies;
+
+  const std::string build = mitcad::geometry::kernel_build_id();
+  const std::string store = design.empty() ? std::string() : result_store_dir();
+  fs::path file;
+  nlohmann::json known = nlohmann::json::object();
+  if (!store.empty()) {
+    std::ostringstream name;
+    name << std::hex << std::hash<std::string>{}(design) << ".json";
+    file = fs::path(store) / "properties" / name.str();
+    try {
+      std::ifstream in(file);
+      auto kept = in ? nlohmann::json::parse(in) : nlohmann::json::object();
+      if (kept.value("build", std::string()) == build && kept["bodies"].is_object()) known = std::move(kept["bodies"]);
+    } catch (...) {
+    }
+  }
+
+  nlohmann::json now = nlohmann::json::object();
+  bool measured = false;
+  for (auto& body : bodies) {
+    const std::string version = text_of(body, "version");
+    nlohmann::json props;
+    if (!version.empty() && known.contains(version)) {
+      props = known[version];
+    } else {
+      try {
+        auto shape = doc.body_shape(text_of(body, "uid"));
+        if (!shape) continue;
+        const auto mass = mitcad::geometry::mass_properties(*shape);
+        props = {{"volume", mass.volume},
+                 {"area", mass.area},
+                 {"center", {mass.center.X(), mass.center.Y(), mass.center.Z()}},
+                 {"faces", shape->face_count()},
+                 {"edges", shape->edge_count()}};
+        const auto box = mitcad::geometry::bounding_box(*shape);
+        if (!box.empty) {
+          props["bbox"] = {{"min", {box.min.X(), box.min.Y(), box.min.Z()}}, {"max", {box.max.X(), box.max.Y(), box.max.Z()}}};
+        }
+      } catch (...) {
+        continue; // listed without its measures
+      }
+      measured = true;
+    }
+    body.update(props);
+    if (!version.empty()) now[version] = std::move(props);
+  }
+
+  if (measured && !file.empty()) {
+    std::error_code ec;
+    fs::create_directories(file.parent_path(), ec);
+    const fs::path tmp = file.string() + ".tmp";
+    {
+      std::ofstream out(tmp);
+      out << nlohmann::json({{"build", build}, {"bodies", std::move(now)}}).dump();
+    }
+    fs::rename(tmp, file, ec);
+  }
+  return bodies;
+}
+
+} // namespace
+
+nlohmann::json EngineBridge::full_state(const mitcad::Document& doc, const std::string& design) {
+  StageLog log(design.empty() ? "design" : design);
   auto safe_q = [&](const nlohmann::json& q) -> nlohmann::json {
     try {
       return run_query(doc, q);
@@ -252,11 +381,19 @@ nlohmann::json EngineBridge::full_state(const mitcad::Document& doc) {
     }
   };
 
+  nlohmann::json bodies;
+  try {
+    bodies = measured_bodies(doc, design);
+  } catch (const std::exception& e) {
+    bodies = {{"error", e.what()}};
+  }
+  log.stage("measure bodies");
+
   return {
       {"document", safe_q({{"query", "document"}})},
       {"timeline", safe_q({{"query", "timeline"}})},
       {"parameters", safe_q({{"query", "parameters"}})},
-      {"bodies", safe_q({{"query", "bodies"}, {"properties", true}, {"versions", true}})},
+      {"bodies", bodies},
       {"components", safe_q({{"query", "components"}})},
       {"instances", safe_q({{"query", "instances"}, {"hidden", true}})},
       {"profiles", safe_q({{"query", "profiles"}})},

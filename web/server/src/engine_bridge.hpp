@@ -53,7 +53,7 @@ public:
   static nlohmann::json run_analysis(const mitcad::Document& doc, const nlohmann::json& query);
 
   // Assemble full document state snapshot for the web IDE UI.
-  static nlohmann::json full_state(const mitcad::Document& doc);
+  static nlohmann::json full_state(const mitcad::Document& doc, const std::string& design = {}); // design: its path, to keep what was measured
 
   // Build MCG1 binary mesh packet for all current bodies & instances (or preview bodies).
   static std::string build_mesh_packet(const mitcad::Document& doc, MeshTier tier,

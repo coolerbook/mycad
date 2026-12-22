@@ -580,13 +580,14 @@ impl<K: Kernel> Document<K> {
         top: Option<&LinkTop>,
     ) -> Result<(Vec<BaseBody>, f64), ModelError> {
         // At rest, as the tree is read (mitcad#2695, mitcad#2902).
-        let (posed, _, _) = super::link_tree::rest_pose(
+        let (posed, result, _) = super::link_tree::rest_pose(
             &self.kernel,
             source,
-            &mut crate::recompute::Cache::default(),
+            &mut self.linked_cache(),
             self.monitor.as_ref(),
             path,
         )?;
+        self.persist_linked(&posed, &result);
         let source = &posed;
         let Some(top) = top.filter(|t| !t.placement.is_identity()) else {
             let (bodies, _, used) = self.design_envelope_chosen(source, path, detail, parts)?;

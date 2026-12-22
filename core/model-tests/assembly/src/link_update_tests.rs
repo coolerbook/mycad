@@ -147,6 +147,66 @@ fn opening_the_holder_takes_a_linked_design_changed_since() {
     let _ = std::fs::remove_dir_all(&pair.dir);
 }
 
+/// A linked design's stored results are used: read as a link once, or
+/// opened itself, with the result store, its features are not evaluated
+/// when another holder reads it, and the bodies are those of a read
+/// without a store.
+#[test]
+fn a_linked_design_takes_its_stored_results() {
+    use mitcad_model::store::ResultStore;
+    use std::time::Duration;
+    let pair = pair("linked-store");
+    design(2)
+        .save_file(&pair.linked, FileFormat::Project)
+        .unwrap();
+    let text = std::fs::read_to_string(&pair.holder).unwrap();
+    let read = |store: Option<ResultStore>| {
+        let mut doc = Document::from_json_at(&text, &pair.holder, MockKernel::default()).unwrap();
+        doc.set_result_store(store);
+        doc.update_links(pair.holder.parent()).unwrap();
+        doc.recompute();
+        doc
+    };
+    let histories = |doc: &Document<MockKernel>| {
+        doc.bodies()
+            .iter()
+            .map(|b| format!("{} {}", b.uid, b.shape.history))
+            .collect::<Vec<_>>()
+    };
+    let plain = read(None);
+    assert_eq!(plain.kernel().count("extrude"), 2);
+
+    // Read as a link before.
+    // (The mock evaluates at once: every quick result is worth storing.)
+    let store =
+        ResultStore::new(pair.dir.join("store"), "test build").with_quick_results(Some(u64::MAX));
+    let first = read(Some(store.clone()));
+    assert_eq!(first.kernel().count("extrude"), 2);
+    let second = read(Some(store));
+    assert_eq!(second.kernel().count("extrude"), 0);
+    assert_eq!(second.component_bodies(pair.electronics).len(), 2);
+    assert_eq!(histories(&first), histories(&plain));
+    assert_eq!(histories(&second), histories(&plain));
+
+    // Opened itself before.
+    let store = ResultStore::new(pair.dir.join("own"), "test build");
+    let (mut own, _) = open(&pair.linked);
+    own.set_result_store(Some(store.clone()));
+    assert!(own.persist_results(Duration::ZERO).results > 0);
+    let linked = read(Some(store.clone()));
+    assert_eq!(linked.kernel().count("extrude"), 0);
+    assert_eq!(histories(&linked), histories(&plain));
+
+    // Changed again: what changed is evaluated, not taken from before.
+    design(3)
+        .save_file(&pair.linked, FileFormat::Project)
+        .unwrap();
+    let changed = read(Some(store));
+    assert!(changed.kernel().count("extrude") > 0);
+    assert_eq!(changed.component_bodies(pair.electronics).len(), 3);
+    let _ = std::fs::remove_dir_all(&pair.dir);
+}
+
 #[test]
 fn update_link_reads_a_changed_linked_design_as_one_undo_step() {
     let pair = pair("1416-update");

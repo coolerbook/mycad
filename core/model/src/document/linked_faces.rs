@@ -521,10 +521,21 @@ pub(super) fn linked_source<K: Kernel>(
     if kernel.body_kind(shape).ok() == Some(crate::exchange::BodyKind::Mesh) {
         return None;
     }
-    let faces = kernel.faces(shape).unwrap_or_default();
+    // The names from the faces' surfaces where the kernel describes them (the
+    // same names in the same order): `faces` integrates every face's area
+    // too, 23 of the 27 s of taking a large design's stored results.
+    let faces = match kernel.face_geometries(shape) {
+        Ok(faces) => faces.into_iter().map(|(names, _)| names).collect(),
+        Err(_) => kernel
+            .faces(shape)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|face| face.names)
+            .collect(),
+    };
     Some(LinkedSource {
         body,
-        faces: faces.into_iter().map(|face| face.names).collect(),
+        faces,
         proposed: BTreeSet::new(),
     })
 }

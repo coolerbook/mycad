@@ -1118,7 +1118,8 @@ impl<K: Kernel> Document<K> {
         // or dragged to moves nothing here; a mechanism that does not hold
         // at rest keeps its saved values (mitcad#2902).
         let (posed, result, rest_line) =
-            rest_pose(kernel, source, &mut Cache::default(), monitor, path)?;
+            rest_pose(kernel, source, &mut self.linked_cache(), monitor, path)?;
+        self.persist_linked(&posed, &result);
         let source = &posed;
         let mut mounts = super::mounts::evaluated_mounts(source, &result);
         super::mounts::measure_feet(kernel, source, &result, &mut mounts);

@@ -2508,6 +2508,11 @@ pub(crate) struct SketchAnswer {
 /// How many sketches' answers a document keeps.
 const SKETCH_ANSWERS: usize = 4;
 
+/// A linked design's results that took at least this long to evaluate go
+/// into the result store ([`Document::persist_linked`]), quicker ones as
+/// [`Document::persist_results`] takes them; the command line's default.
+const LINKED_MIN_TIME: Duration = Duration::from_millis(100);
+
 impl<K: Kernel> Document<K> {
     /// An empty document; it is not modified (there is nothing to save).
     pub fn new(kernel: K) -> Self {
@@ -3319,16 +3324,50 @@ impl<K: Kernel> Document<K> {
         self.take_results(store.clone(), min_time).write()
     }
 
+    /// The cache a linked design is evaluated with: empty, but with this
+    /// document's result store, so that a linked file whose results are
+    /// stored (it was opened itself, or read as a link before) is restored
+    /// instead of evaluated feature by feature.
+    pub(crate) fn linked_cache(&self) -> Cache<K::Shape> {
+        let mut cache = Cache::default();
+        cache.store = self.cache.store.clone();
+        cache
+    }
+
+    /// Writes to the result store what evaluating the linked design
+    /// `source` (with [`Document::linked_cache`]) made and the store does
+    /// not have yet, under the rules of [`Document::persist_results`].
+    /// Without a store, nothing; a result that cannot be written is
+    /// evaluated again next time.
+    pub(crate) fn persist_linked(&self, source: &DocState, result: &Recomputed<K::Shape>) {
+        if let Some(store) = self.cache.store.clone() {
+            self.take_results_of(source, result, store, Some(LINKED_MIN_TIME))
+                .write();
+        }
+    }
+
     /// The results [`Document::write_results`] writes, taken for
     /// [`ResultWrites::write`].
     fn take_results(&self, store: ResultStore, min_time: Option<Duration>) -> ResultWrites {
+        self.take_results_of(&self.state, &self.result, store, min_time)
+    }
+
+    /// [`Document::take_results`] of the evaluation `evaluated` of `state`:
+    /// this document's, or a linked design's.
+    fn take_results_of(
+        &self,
+        state: &DocState,
+        evaluated: &Recomputed<K::Shape>,
+        store: ResultStore,
+        min_time: Option<Duration>,
+    ) -> ResultWrites {
         let start = Instant::now();
         let mut writes = ResultWrites::default();
-        let params = &self.state.parameters;
+        let params = &state.parameters;
         // (By uid at once: a search per result was quadratic.)
         let entries: HashMap<FeatureUid, &FeatureEntry> =
-            self.state.features.iter().map(|f| (f.uid, &**f)).collect();
-        for result in &self.result.results {
+            state.features.iter().map(|f| (f.uid, &**f)).collect();
+        for result in &evaluated.results {
             let Some(output) = &result.output else {
                 continue;
             };

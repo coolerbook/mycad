@@ -21,7 +21,7 @@ use crate::features::{
 };
 use crate::ids::{BodyUid, ComponentUid, FeatureUid, OccurrenceUid};
 use crate::kernel::Kernel;
-use crate::recompute::{Cache, recompute};
+use crate::recompute::recompute;
 use crate::topo::{FaceName, RoleKey};
 use crate::transform::Transform;
 
@@ -2178,7 +2178,8 @@ impl<K: Kernel> Document<K> {
         let kernel = &self.kernel;
         // A cancel (P7) stops this too.
         let monitor = self.monitor.as_ref();
-        let result = recompute(kernel, source, &mut Cache::default(), monitor)?;
+        let result = recompute(kernel, source, &mut self.linked_cache(), monitor)?;
+        self.persist_linked(source, &result);
         let mut mounts = super::mounts::evaluated_mounts(source, &result);
         super::mounts::measure_feet(kernel, source, &result, &mut mounts);
         let names = super::display_names(source, &result);

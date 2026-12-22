@@ -461,7 +461,7 @@ int main(int argc, char** argv) {
       json state;
       {
         std::lock_guard<std::mutex> lock(sess->doc_mu);
-        state = mycad::EngineBridge::full_state(*sess->doc);
+        state = mycad::EngineBridge::full_state(*sess->doc, sess->source_rel_path);
       }
       send_json(res, {
           {"sessionId", sess->id},
@@ -489,7 +489,7 @@ int main(int argc, char** argv) {
             if (!sess) return send_error(res, 404, "Session not found");
             try {
               std::lock_guard<std::mutex> lock(sess->doc_mu);
-              send_json(res, mycad::EngineBridge::full_state(*sess->doc));
+              send_json(res, mycad::EngineBridge::full_state(*sess->doc, sess->source_rel_path));
             } catch (const std::exception& e) {
               send_error(res, 500, e.what());
             }
@@ -531,7 +531,7 @@ int main(int argc, char** argv) {
                  std::lock_guard<std::mutex> lock(sess->doc_mu);
                  result = mycad::EngineBridge::run_command(*sess->doc, cmd);
                  if (include_state) {
-                   state = mycad::EngineBridge::full_state(*sess->doc);
+                   state = mycad::EngineBridge::full_state(*sess->doc, sess->source_rel_path);
                  }
                }
                sess->emit("changed", {{"result", result}});

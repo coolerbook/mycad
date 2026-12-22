@@ -47,7 +47,7 @@ use crate::features::{BaseBody, FeatureDef, GeomRef};
 use crate::file::Sha256;
 use crate::ids::{BodyUid, ComponentUid, FeatureUid, OccurrenceUid};
 use crate::kernel::Kernel;
-use crate::recompute::{Cache, recompute};
+use crate::recompute::recompute;
 
 /// The parts of a design to link (`insert_component`'s and
 /// `set_link_parts`' `parts`): occurrence paths from the design's root
@@ -727,9 +727,10 @@ impl<K: Kernel> Document<K> {
         let result = recompute(
             &self.kernel,
             &source,
-            &mut Cache::default(),
+            &mut self.linked_cache(),
             self.monitor.as_ref(),
         )?;
+        self.persist_linked(&source, &result);
         let names = super::display_names(&source, &result);
         let bodies = result
             .owners
