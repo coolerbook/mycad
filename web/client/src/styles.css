@@ -238,65 +238,6 @@ header { display: flex; align-items: center; gap: 8px; height: calc(46px + env(s
 .ctx-title { font-weight: 600; padding: 6px 10px; font-size: 12px; opacity: 0.8; }
 .mobile .tool-legend.tool-view { top: auto; bottom: 10px; left: 10px; right: 10px; width: auto; max-height: 45%; }
 
-/* molding check */
-.tool-legend.mold-view { width: 300px; max-width: 300px; max-height: calc(100% - 162px); }
-.mobile .tool-legend.mold-view { width: auto; max-width: none; max-height: 45%; }
-.mold-view .mold-fold { float: right; margin-left: 8px; }
-.mold-view.folded { overflow: hidden; }
-.mold-view.folded > *:not(.mold-fold):not(b):not(.mold-steps):not(.mold-play) { display: none; }
-.mold-steps { display: flex; gap: 2px; margin: 7px 0 4px; clear: both; }
-.mold-steps button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px 0; font-size: 11px; border: 0; background: none; min-width: 0; }
-.mold-steps i { font-style: normal; font-size: 11px; width: 20px; height: 20px; line-height: 20px; border-radius: 50%; text-align: center; background: var(--panel2); border: 1px solid var(--line); box-sizing: content-box; }
-.mold-steps .on i { background: var(--acc); border-color: var(--acc); color: #fff; }
-.mold-steps .on { font-weight: 600; }
-.mold-steps .done i { border-color: var(--acc); }
-.mold-nav { display: flex; gap: 6px; margin-top: 10px; position: sticky; bottom: -8px; padding: 6px 0; background: var(--panel); }
-.mold-go { cursor: pointer; }
-.mold-ok { color: #15803d; font-weight: 600; font-size: 11px; }
-.mold-check { color: #b45309; font-weight: 600; font-size: 11px; }
-.mold-bad { color: #dc2626; font-weight: 600; font-size: 11px; }
-.mold-okay { border-left: 3px solid #16a34a; padding: 3px 8px; margin: 6px 0; font-size: 12px; }
-.mold-view input[type=text] { width: 130px; padding: 3px 6px; font-size: 12px; }
-.mold-view input[type=range] { min-width: 0; }
-.mold-view h4 { margin: 10px 0 2px; font-size: 12px; }
-.mold-view .grow { flex: 1; min-width: 0; }
-.mold-view .seg.wide { margin: 6px 0; }
-.mold-view .seg.wide button { flex: 1; justify-content: center; padding: 4px 4px; min-height: 28px; font-size: 12px; }
-.mold-view button { min-height: 26px; padding: 3px 8px; font-size: 12px; }
-.mold-view select { width: auto; max-width: 150px; padding: 3px 6px; font-size: 12px; }
-.mold-view input[type=number] { width: 68px; padding: 3px 6px; font-size: 12px; }
-.mold-btns { display: flex; gap: 5px; margin: 4px 0; flex-wrap: wrap; }
-.mold-btns button.on { background: var(--acc); border-color: var(--acc); color: #fff; }
-.mold-slide { border-left: 2px solid var(--line); padding-left: 7px; margin: 5px 0; }
-.mold-note { border-left: 3px solid #f59e0b; padding: 3px 8px; margin: 6px 0; font-size: 12px; }
-.mold-find { display: flex; gap: 7px; align-items: flex-start; padding: 5px 4px; border-top: 1px solid var(--line); cursor: pointer; }
-.mold-find:hover, .mold-find.on { background: var(--panel2); }
-.mold-find .tool-sw { margin-top: 3px; }
-.mold-ramp { width: 40px; height: 12px; border-radius: 2px; background: linear-gradient(90deg, #1d4ed8, #a7f3d0); }
-.mold-hint { max-width: calc(100% - 20px); white-space: normal; flex-wrap: wrap; border-left-color: #0891b2; }
-
-.mk-hint.sk-bar { flex-direction: column; align-items: stretch; gap: 6px; width: min(640px, calc(100% - 20px)); white-space: normal; border-left-color: #0891b2; }
-.sk-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.sk-bar button { padding: 4px 9px; min-height: 30px; }
-.sk-bar select { width: auto; min-height: 30px; }
-.sk-bar .grow { flex: 1; }
-.sk-tools button { display: inline-flex; align-items: center; gap: 5px; }
-.sk-tools button.on { background: var(--acc); border-color: var(--acc); color: #fff; }
-.sk-size { background: var(--panel2); border-radius: 8px; padding: 5px 8px; }
-.sk-size input { width: 74px; }
-.mobile .mk-hint.sk-bar { top: auto; bottom: 8px; padding: 8px; }
-.mobile .sk-bar button { padding: 5px 8px; min-height: 34px; font-size: 13px; }
-.mobile .sk-row { flex-wrap: nowrap; }
-.mobile .sk-head { flex-wrap: wrap; row-gap: 0; }
-.mobile .sk-head b { flex: 1; }
-.mobile .sk-help { order: 9; flex: 1 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mobile .sk-bar .sk-tools button { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 1px; padding: 4px 0; font-size: 11px; white-space: nowrap; }
-.mobile .sk-size { overflow-x: auto; scrollbar-width: none; }
-.mobile .sk-tools { gap: 4px; }
-.mobile .sk-size > * { flex: none; white-space: nowrap; }
-.mobile .sk-bar input:not([type="checkbox"]), .mobile .sk-bar select { min-height: 34px; height: 34px; padding: 2px 6px; }
-.mobile .sk-size input { width: 66px; }
-
 /* Markups: pins over the view, the drawing layer and the panel */
 .mk-pin { position: absolute; left: 0; top: 0; z-index: 4; width: 24px; height: 24px; margin: -12px 0 0 -12px; padding: 0; border-radius: 50% 50% 50% 4px; background: #e11d48; border: 2px solid #fff; color: #fff; font: 600 12px/1 system-ui; box-shadow: 0 2px 6px #0006; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .mk-pin.s-addressed { background: #d97706; }

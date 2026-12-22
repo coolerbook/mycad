@@ -7,7 +7,7 @@ import { analyse, buildTopo, chainMid, closeLine, dirName, loopInfo, lineNormal,
 import { infer, waist } from "../src/infer.ts";
 import Module from "manifold-3d";
 import earcut from "three/src/extras/lib/earcut.js";
-import { buildSteel, steelInput } from "../src/toolsteel.ts";
+import { buildSteel, steelInput } from "./toolsteel.ts";
 
 const fix = JSON.parse(readFileSync(new URL("./mold_fixtures.json", import.meta.url), "utf8"));
 const I4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];

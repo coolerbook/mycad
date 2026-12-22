@@ -6,7 +6,6 @@ import { ViewCube } from "./viewcube";
 import { DrawingsPanel, SheetViewer, ShotViewer } from "./drawings";
 import type { DisplayMode } from "./scene";
 import { ContextMenu, ToolLinesLegend, ToolView, useToolLines, ViewTabs } from "./tooling";
-import { MoldView } from "./molding";
 import { MarkupOverlay, MarkupPanel, useMarkupSync } from "./markup";
 import { CreatePanel, ExportPanel, FilesPanel, HistoryPanel, MeasurePanel, ModelPanel, SectionPanel } from "./panels";
 
@@ -627,7 +626,6 @@ export function App() {
           <ToolLinesHost />
           <ContextMenu />
           <ToolView />
-          <MoldView />
           <MarkupOverlay />
           <SheetViewer />
           <ShotViewer />

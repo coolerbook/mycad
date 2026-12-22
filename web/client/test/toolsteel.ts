@@ -1,8 +1,10 @@
+// Test helper only (the page no longer uses it): builds the mold pieces as solids and moves them, to prove that the slides and lifters of
+// src/mold.ts free the part. The real mold is built in MitCad by web/server/scripts/tooling/mold_blocks.py.
 // The mold as solid blocks, cut in the browser: a plain box round the part (its size plus a margin on every side), scaled for shrinkage.
 // A skirt runs from the parting line out to the box and splits it; from the two halves come cavity, core,
 // slides and lifters by what mold.ts found, and the motion that takes it apart. Every piece is then moved on its own way and
 // tested against the part, so a piece that cannot leave shows up as such. No DOM and no three.js: runs in a worker and in node.
-import { flat, MARGIN, add, across, cross, dirName, dot, len, sub, unit, type LifterInfo, type Result, type Setup, type V3 } from "./mold.ts";
+import { flat, MARGIN, add, across, cross, dirName, dot, len, sub, unit, type LifterInfo, type Result, type Setup, type V3 } from "../src/mold.ts";
 
 export type SteelIn = {
   pos: Float64Array; // the part's own mesh, closed

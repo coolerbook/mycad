@@ -111,6 +111,7 @@ let openSeq = 0;
 let toastTimer = 0;
 const explodeCache = new Map<string, ExplodePlacementsData>();
 let explodeInFlight = false;
+let asSaved = new Set<string>(); // see-through as saved in the open file
 let explodePending: { name: string; factor: number; fit: boolean } | null = null;
 
 const SW_CONVERT_EXTS = new Set([
@@ -330,6 +331,19 @@ export const useStore = create<S>((set, get) => ({
         api.close(s.sessionId).catch(() => {});
         return;
       }
+      // bodies MitCad shows see-through (the core and cavity of a tooling file) are see-through here too
+      asSaved = new Set();
+      try {
+        const q = await api.query(s.sessionId, { query: "bodies" });
+        const clear = new Set((Array.isArray(q) ? q : q?.bodies ?? []).filter((b: any) => b.transparent).map((b: any) => b.uid));
+        asSaved = new Set(mesh.instances.filter((i) => clear.has(i.bodyUid)).map((i) => `${i.occurrence}|${i.bodyUid}`));
+      } catch {
+        // shown solid
+      }
+      if (seq !== openSeq) {
+        api.close(s.sessionId).catch(() => {});
+        return;
+      }
       explodeCache.clear();
       explodePending = null;
       if (old) api.close(old.sessionId).catch(() => {});
@@ -348,7 +362,7 @@ export const useStore = create<S>((set, get) => ({
         measure: null,
         sectionExact: null,
         hidden: new Set(),
-        transparent: new Set(),
+        transparent: new Set(asSaved),
         explode: 0,
         explodeAxis: "auto",
         explodeView: null,
@@ -610,7 +624,7 @@ export const useStore = create<S>((set, get) => ({
     explodePending = null;
     set((st) => ({
       hidden: new Set(),
-      transparent: new Set(),
+      transparent: new Set(asSaved),
       sel: [],
       measure: null,
       measuring: false,

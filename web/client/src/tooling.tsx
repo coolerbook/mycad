@@ -182,17 +182,16 @@ export function ContextMenu() {
     return () => window.removeEventListener("pointerdown", close);
   }, [s.mesh]);
   if (!m || !s.session) return null;
-  const open = (mold: boolean) => {
+  const open = () => {
     const inst = getScene()?.instanceOf(m.body, m.point);
     const c = inst ? inst.box.getCenter(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)) : undefined;
-    openToolTab({ tool: m.name, at: c, inst: m.key, mold });
+    openToolTab({ tool: m.name, at: c, inst: m.key });
     setM(null);
   };
   return (
     <div className="menu ctx" style={{ left: m.x, top: m.y }} onPointerDown={(e) => e.stopPropagation()}>
       <div className="ctx-title">{m.name}</div>
-      <button onClick={() => open(true)}>Tooling wizard (parting line, slides, lifters, draft, walls)</button>
-      <button onClick={() => open(false)}>Open tool view (core, cavity, slides)</button>
+      <button onClick={open}>Open tool view (core, cavity, slides)</button>
     </div>
   );
 }
@@ -205,8 +204,6 @@ const BLOCK_COL: Record<string, number> = { cavity: 0x38bdf8, core: 0xf97316, sl
 
 export type ToolTab = {
   id: string;
-  /** a molding check (molding.tsx) instead of the tool blocks */
-  mold?: boolean;
   tool: string;
   at?: number[];
   inst: string;
@@ -233,17 +230,17 @@ let seq = 0;
 const patch = (id: string, u: Partial<ToolTab>) =>
   useToolTabs.setState((st) => ({ tabs: st.tabs.map((t) => (t.id === id ? { ...t, ...u } : t)) }));
 
-export function openToolTab(p: { tool: string; at?: number[]; inst: string; mold?: boolean }) {
+export function openToolTab(p: { tool: string; at?: number[]; inst: string }) {
   const s = useStore.getState();
   if (!s.session) return;
   const st = useToolTabs.getState();
-  const same = st.tabs.find((t) => t.inst === p.inst && t.tool === p.tool && !t.mold === !p.mold);
+  const same = st.tabs.find((t) => t.inst === p.inst && t.tool === p.tool);
   if (same) return switchTab(same.id);
   const id = "tool" + ++seq;
-  const tab: ToolTab = { id, ...p, busy: !p.mold, f: 0, stage: "Starting", err: "", data: null, open: 0.35, glass: true, faces: false };
+  const tab: ToolTab = { id, ...p, busy: true, f: 0, stage: "Starting", err: "", data: null, open: 0.35, glass: true, faces: false };
   useToolTabs.setState({ session: s.session.sessionId, path: s.session.path, tabs: [...st.tabs, tab] });
   switchTab(id);
-  if (!p.mold) buildBlocks(tab, s.session.sessionId);
+  buildBlocks(tab, s.session.sessionId);
 }
 
 function buildBlocks(tab: ToolTab, sessionId: string) {
@@ -317,7 +314,7 @@ export function switchTab(id: string) {
   // show only this body
   const all = (useStore.getState().mesh?.instances || []).map((i: any) => `${i.occurrence}|${i.bodyUid}`);
   useStore.setState({ hidden: new Set(all.filter((k: string) => k !== tab.inst)) });
-  document.title = (tab.mold ? "Molding: " : "Tool view: ") + tab.tool;
+  document.title = "Tool view: " + tab.tool;
   const G = groups.get(id);
   if (G) sc.addOverlay(G.g);
   const v = views.get(id);
@@ -356,7 +353,7 @@ function toolParams() {
   const u = new URL(location.href);
   const tool = u.searchParams.get("tool");
   const at = u.searchParams.get("at");
-  return tool ? { tool, at: at ? at.split(",").map(Number) : undefined, inst: u.searchParams.get("inst") || "", mold: u.searchParams.has("mold") } : null;
+  return tool ? { tool, at: at ? at.split(",").map(Number) : undefined, inst: u.searchParams.get("inst") || "" } : null;
 }
 
 /** the tab strip above the 3D view: Model, then one tab per tool view */
@@ -390,9 +387,9 @@ export function ViewTabs() {
         Model
       </button>
       {tt.tabs.map((t) => (
-        <div key={t.id} role="tab" className={"vtab" + (tt.active === t.id ? " on" : "")} onClick={() => switchTab(t.id)} title={(t.mold ? "Molding check: " : "Tool view: ") + t.tool}>
+        <div key={t.id} role="tab" className={"vtab" + (tt.active === t.id ? " on" : "")} onClick={() => switchTab(t.id)} title={"Tool view: " + t.tool}>
           <span className="vtab-name">
-            {t.mold ? "Molding" : "Tool"}: {t.tool}
+            Tool: {t.tool}
             {t.busy && <span className="tool-sub"> {Math.round(t.f * 100)} %</span>}
           </span>
           <span
@@ -429,7 +426,7 @@ export function ToolView() {
     G.faces.children.forEach((c) => (c.visible = tab!.faces || c.userData.kind === "none"));
     getScene()?.invalidate();
   }, [tab?.id, tab?.open, tab?.glass, tab?.faces, tab?.data]);
-  if (!tab || tab.mold) return null;
+  if (!tab) return null;
   const d = tab.data;
   return (
     <div className="tool-legend tool-view">
