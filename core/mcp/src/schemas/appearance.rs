@@ -36,6 +36,8 @@ pub(super) const COMMANDS: &[&str] = &[
     "create_dataset_materials",
     // A texture set fetched for a library appearance (mitcad#4092).
     "embed_library_texture",
+    // An appearance that follows a feature's faces (mitcad#5754).
+    "set_feature_appearance",
 ];
 
 /// A body, `F<n>.b<n>`.
@@ -174,7 +176,9 @@ fn shot_fields(id_description: &str) -> Value {
         "target": point("The point it looks at, mm"),
         "up": point("Upwards in the image, a vector not along the line of sight"),
         "perspective": flag(true, "A perspective projection; orthographic when false"),
-        "height": number("How much of the design the image shows: its height at the target, mm")
+        "height": number("How much of the design the image shows: its height at the target, mm"),
+        // A Display State chosen without applying it (mitcad#5538).
+        "display_state": {"type": ["string", "null"], "description": "The display state whose bodies the image shows, by name, without applying it; null or left out: the bodies the design shows"}
     })
 }
 
@@ -197,7 +201,7 @@ fn material_fields() -> Value {
         "slicer": object("A slicer's own keys by slicer id ({\"<slicer>\": {\"<key>\": value}}); a key's null removes it"),
         "variants": {"type": "array", "items": {"type": "object", "properties": {"printer": {"type": "string"}, "nozzle": {"type": "number"}, "filament": {"type": "object"}, "slicer": {"type": "object"}}, "required": ["printer"], "additionalProperties": false}, "description": "Every variant (values for one printer and nozzle), in the place of those it has"},
         "variant": {"type": "object", "properties": {"printer": {"type": "string"}, "nozzle": {"type": "number"}, "filament": {"type": "object"}, "remove": {"type": "boolean"}}, "required": ["printer"], "additionalProperties": false, "description": "One variant set (made when missing; a filament key's null removed) or removed (remove: true), after variants"},
-        "properties": {"type": "object", "properties": {"youngs_modulus": {"type": ["number", "null"]}, "poissons_ratio": {"type": ["number", "null"]}, "yield_strength": {"type": ["number", "null"]}, "tensile_strength": {"type": ["number", "null"]}, "max_service_temperature": {"type": ["number", "null"]}, "thermal_expansion": {"type": ["number", "null"]}, "thermal_conductivity": {"type": ["number", "null"]}, "stress_strain_curve": {"type": ["array", "null"], "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}, "description": "[strain, true stress in MPa] points from the yield point on; null or [] takes it away"}}, "additionalProperties": false, "description": "Mechanical and thermal properties given (a null takes one away; model_reference {\"section\": \"Material properties\"})"},
+        "properties": {"type": "object", "properties": {"youngs_modulus": {"type": ["number", "null"]}, "poissons_ratio": {"type": ["number", "null"]}, "yield_strength": {"type": ["number", "null"]}, "tensile_strength": {"type": ["number", "null"]}, "elongation": {"type": ["number", "null"], "description": "Elongation at break, %"}, "max_service_temperature": {"type": ["number", "null"]}, "thermal_expansion": {"type": ["number", "null"]}, "thermal_conductivity": {"type": ["number", "null"]}, "specific_heat": {"type": ["number", "null"], "description": "Specific heat capacity, J/(kg*K)"}, "stress_strain_curve": {"type": ["array", "null"], "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}, "description": "[strain, true stress in MPa] points from the yield point on; null or [] takes it away"}}, "additionalProperties": false, "description": "Mechanical and thermal properties given (a null takes one away; model_reference {\"section\": \"Material properties\"})"},
         "reference": {"type": ["object", "null"], "properties": {"source": {"type": "string"}, "material": {"type": "string"}, "grade": {"type": "string"}, "revision": {"type": "string"}}, "required": ["source"], "description": "Where its values came from (null takes it away)"},
         "dataset": text("create_material only: the bundled material dataset's entry it starts from (aluminum/6061/t6)")
     })
@@ -236,11 +240,15 @@ pub(super) fn spec(name: &str) -> Option<Value> {
             "properties": {
                 "uid": body("The body"),
                 "faces": ids("The faces' topological names at the marker (F2:side(c1[c4,c2]))"),
-                "appearance": {"type": ["string", "null"], "description": "An appearance's id; null or left out: the faces show the body's again"},
-                "expression": expression("appearance")
+                "appearance": {"type": ["string", "null"], "description": "An appearance's id; null or left out: the faces show the body's again (and lose their filament material)"},
+                "expression": expression("appearance"),
+                "filament_material": {"type": ["string", "null"], "description": "The material the faces print in, in their appearance's colour, in a slicer's project (a material id, given with appearance); null: the body's material again; left out: each face keeps its own. The bodies query lists it in face_appearances"}
             },
             "required": ["uid", "faces"],
-            "examples": [{"cmd": "set_face_appearance", "uid": "F2.b0", "faces": ["F2:top"], "appearance": "paint_red"}]
+            "examples": [
+                {"cmd": "set_face_appearance", "uid": "F2.b0", "faces": ["F2:top"], "appearance": "paint_red"},
+                {"cmd": "set_face_appearance", "uid": "F2.b0", "faces": ["F2:top"], "appearance": "pla_yellow", "filament_material": "pla_translucent"}
+            ]
         }),
         "clear_face_appearances" => json!({
             "description": "Takes every face appearance of a body away.",
@@ -426,6 +434,15 @@ pub(super) fn spec(name: &str) -> Option<Value> {
             },
             "required": ["appearance"],
             "examples": [{"cmd": "embed_library_texture", "appearance": "wood_walnut", "texture": null}]
+        }),
+        "set_feature_appearance" => json!({
+            "description": "Gives features an appearance that follows their faces: the faces each feature makes or changes at the timeline marker (as the feature_faces query lists them) show it, found again after every edit; a face's own appearance still comes first. One undo step.",
+            "properties": {
+                "features": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^F(0|[1-9][0-9]*)$"}, "description": "The features (F7)"},
+                "appearance": {"type": ["string", "null"], "description": "An appearance's id; null or left out: the features' faces no longer follow one (Default)"}
+            },
+            "required": ["features"],
+            "examples": [{"cmd": "set_feature_appearance", "features": ["F4"], "appearance": "paint_red"}]
         }),
         _ => return None,
     };

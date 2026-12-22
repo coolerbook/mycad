@@ -65,7 +65,7 @@ CONSTRUCT="$CONSTRUCT | Plane Through Edge and Point | Plane Normal to Path at P
 CONSTRUCT="$CONSTRUCT | Coordinate System"
 CONSTRUCT="$CONSTRUCT | - | Axis Through Cylinder/Cone/Torus | Axis Perpendicular at Point"
 CONSTRUCT="$CONSTRUCT | Axis Through Two Planes | Axis Through Two Points | Axis Through Edge"
-CONSTRUCT="$CONSTRUCT | Axis Perpendicular to Face at Point"
+CONSTRUCT="$CONSTRUCT | Axis Parallel Through Point | Axis Perpendicular to Face at Point"
 CONSTRUCT="$CONSTRUCT | - | Point at Vertex | Point Through Two Edges | Point Through Three Planes"
 CONSTRUCT="$CONSTRUCT | Point at Center of Circle/Sphere/Torus | Point at Edge and Plane | Point Along Path"
 # Points for cabling and piping (mitcad#3953).
@@ -86,7 +86,7 @@ SURFACE_CREATE="$SURFACE_CREATE | - | Patch | Ruled Surface | Boundary Surface |
 SURFACE_CREATE="$SURFACE_CREATE | - | Reference Geometry | Reference Edges"
 SURFACE_MODIFY="Trim | Untrim | Extend | - | Stitch | Unstitch | Reverse Normal | - | Match Surface | Fair Surface"
 SURFACE_MODIFY="$SURFACE_MODIFY | - | Thicken | Boundary Fill"
-SHEET_CREATE="Create Sketch | - | Face | Flange | Contour Flange | Hem | Convert to Sheet Metal | Lofted Flange | Contour Roll | - | Bend | Fold"
+SHEET_CREATE="Create Sketch | - | Face | Flange | Contour Flange | Hem | Convert to Sheet Metal | Lofted Flange | Contour Roll | - | Bend | Fold | Bump Bending"
 SHEET_MODIFY="Sheet Cut | Perforate | Bead | Extend | Punch"
 SHEET_MODIFY="$SHEET_MODIFY | - | Corner Relief | Corner Round | Corner Chamfer | Corner Seam | Rip"
 SHEET_MODIFY="$SHEET_MODIFY | - | Unfold | Refold | Flat Pattern | Show Flat Pattern | Bend Order"

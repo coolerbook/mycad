@@ -366,6 +366,10 @@ Controleer de internetverbinding en open de tutorial opnieuw.</translation>
         <translation>Assemblage</translation>
     </message>
     <message>
+        <source>Drawing Only</source>
+        <translation>Alleen tekeningen</translation>
+    </message>
+    <message>
         <source>Custom</source>
         <translation>Aangepast</translation>
     </message>
@@ -416,6 +420,10 @@ Controleer de internetverbinding en open de tutorial opnieuw.</translation>
     <message>
         <source>Design policy: Assembly. Components, no sketches or features.</source>
         <translation>Ontwerpbeleid: Assemblage. Componenten zijn toegestaan. Schetsen en bewerkingen zijn uitgesloten.</translation>
+    </message>
+    <message>
+        <source>Design policy: Drawing Only. Drawings and purchased items, no model geometry or components.</source>
+        <translation>Ontwerpbeleid: Alleen tekeningen. Tekeningen en gekochte artikelen, geen modelgeometrie of componenten.</translation>
     </message>
     <message>
         <source>Design policy: Custom.</source>
@@ -1071,6 +1079,14 @@ m/min</translation>
         <translation>Diepgaand boren met volledige gereedschapsintrekking</translation>
     </message>
     <message>
+        <source>By Count</source>
+        <translation>Op aantal</translation>
+    </message>
+    <message>
+        <source>By Spacing</source>
+        <translation>Op tussenruimte</translation>
+    </message>
+    <message>
         <source>From Tool Library…</source>
         <translation>Vanuit de gereedschapsbibliotheek…</translation>
     </message>
@@ -1603,6 +1619,14 @@ m/min</translation>
         <translation>Punten op vlakken</translation>
     </message>
     <message>
+        <source>Minimum</source>
+        <translation>Minimum</translation>
+    </message>
+    <message>
+        <source>Maximum</source>
+        <translation>Maximum</translation>
+    </message>
+    <message>
         <source>Fixed</source>
         <translation>Vast</translation>
     </message>
@@ -1725,6 +1749,10 @@ m/min</translation>
     <message>
         <source>Along an Edge or Axis</source>
         <translation>Langs een rand of as</translation>
+    </message>
+    <message>
+        <source>From Plane</source>
+        <translation>Vanaf vlak</translation>
     </message>
     <message>
         <source>Triangles</source>
@@ -2009,6 +2037,10 @@ m/min</translation>
     <message>
         <source>Flipped</source>
         <translation>Omgekeerd</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Handmatig</translation>
     </message>
     <message>
         <source>Fix Edges</source>
@@ -2301,6 +2333,38 @@ m/min</translation>
     <message>
         <source>Minimum distance</source>
         <translation>Minimumafstand</translation>
+    </message>
+    <message>
+        <source>Axis distance</source>
+        <translation>Asafstand</translation>
+    </message>
+    <message>
+        <source>Maximum distance</source>
+        <translation>Maximumafstand</translation>
+    </message>
+    <message>
+        <source>Boundary length</source>
+        <translation>Grenslengte</translation>
+    </message>
+    <message>
+        <source>Outer boundary</source>
+        <translation>Buitengrens</translation>
+    </message>
+    <message>
+        <source>Inner boundary</source>
+        <translation>Binnengrens</translation>
+    </message>
+    <message>
+        <source>Flat Pattern boundary</source>
+        <translation>Grens van de uitslag</translation>
+    </message>
+    <message>
+        <source>Flat Pattern outer</source>
+        <translation>Uitslag buiten</translation>
+    </message>
+    <message>
+        <source>Flat Pattern inner</source>
+        <translation>Uitslag binnen</translation>
     </message>
     <message>
         <source>Center</source>
@@ -4415,6 +4479,10 @@ m/min</translation>
         <translation>Gekruist, verzonken punten (RGV)</translation>
     </message>
     <message>
+        <source>Transform</source>
+        <translation>Transformeren</translation>
+    </message>
+    <message>
         <source>M3</source>
         <translation>M3</translation>
     </message>
@@ -4477,6 +4545,30 @@ m/min</translation>
     <message>
         <source>Axis Distance</source>
         <translation>Asafstand</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>Ja</translation>
+    </message>
+    <message>
+        <source>No</source>
+        <translation>Nee</translation>
+    </message>
+    <message>
+        <source>Selected plane</source>
+        <translation>Geselecteerd vlak</translation>
+    </message>
+    <message>
+        <source>XY plane</source>
+        <translation>XY-vlak</translation>
+    </message>
+    <message>
+        <source>XZ plane</source>
+        <translation>XZ-vlak</translation>
+    </message>
+    <message>
+        <source>YZ plane</source>
+        <translation>YZ-vlak</translation>
     </message>
 </context>
 <context>
@@ -5380,6 +5472,327 @@ m/min</translation>
     </message>
 </context>
 <context>
+    <name>DraftFonts</name>
+    <message>
+        <source>%1 (shapes of line types)</source>
+        <translation>%1 (vormen van lijntypen)</translation>
+    </message>
+    <message>
+        <source>%1 (text style %2)</source>
+        <translation>%1 (tekststijl %2)</translation>
+    </message>
+    <message>
+        <source>%1 (text styles %2)</source>
+        <translation>%1 (tekststijlen %2)</translation>
+    </message>
+    <message>
+        <source>%1: drawn with %2, as the font map says.</source>
+        <translation>%1: getekend met %2, zoals de lettertypetoewijzing aangeeft.</translation>
+    </message>
+    <message>
+        <source>%1: drawn with %2, a font of its family.</source>
+        <translation>%1: getekend met %2, een lettertype uit dezelfde familie.</translation>
+    </message>
+    <message>
+        <source>%1: drawn with %2, the default font.</source>
+        <translation>%1: getekend met %2, het standaardlettertype.</translation>
+    </message>
+    <message>
+        <source>%1: not found; its Asian characters are not drawn.</source>
+        <translation>%1: niet gevonden; de Aziatische tekens worden niet getekend.</translation>
+    </message>
+    <message>
+        <source>%1: not found; the shapes of its line types are not drawn.</source>
+        <translation>%1: niet gevonden; de vormen van de lijntypen worden niet getekend.</translation>
+    </message>
+    <message>
+        <source>Its file could not be read: %1.</source>
+        <translation>Het bestand kon niet worden gelezen: %1.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n font(s) of the drawing substituted.</source>
+        <translation>
+            <numerusform>%n lettertype van de tekening vervangen.</numerusform>
+            <numerusform>%n lettertypen van de tekening vervangen.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n font(s) of the drawing substituted or not found.</source>
+        <translation>
+            <numerusform>%n lettertype van de tekening vervangen of niet gevonden.</numerusform>
+            <numerusform>%n lettertypen van de tekening vervangen of niet gevonden.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Geen</translation>
+    </message>
+    <message>
+        <source>Font Substitutions</source>
+        <translation>Lettertypevervangingen</translation>
+    </message>
+    <message>
+        <source>Drawn with other fonts</source>
+        <translation>Met andere lettertypen getekend</translation>
+    </message>
+    <message>
+        <source>Not drawn</source>
+        <translation>Niet getekend</translation>
+    </message>
+    <message>
+        <source>Font folders</source>
+        <translation>Lettertypemappen</translation>
+    </message>
+</context>
+<context>
+    <name>DraftRecover</name>
+    <message numerus="yes">
+        <source>%n unreadable line(s) skipped</source>
+        <translation>
+            <numerusform>%n onleesbare regel overgeslagen</numerusform>
+            <numerusform>%n onleesbare regels overgeslagen</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n section(s) closed where they broke off</source>
+        <translation>
+            <numerusform>%n sectie afgesloten waar hij afbrak</numerusform>
+            <numerusform>%n secties afgesloten waar ze afbraken</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n table(s) closed where they broke off</source>
+        <translation>
+            <numerusform>%n tabel afgesloten waar hij afbrak</numerusform>
+            <numerusform>%n tabellen afgesloten waar ze afbraken</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n block definition(s) closed where they broke off</source>
+        <translation>
+            <numerusform>%n blokdefinitie afgesloten waar hij afbrak</numerusform>
+            <numerusform>%n blokdefinities afgesloten waar ze afbraken</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n entry(s) cut short by the end of the file left out</source>
+        <translation>
+            <numerusform>%n item dat door het einde van het bestand was afgekapt weggelaten</numerusform>
+            <numerusform>%n items die door het einde van het bestand waren afgekapt weggelaten</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n group(s) outside any section left out</source>
+        <translation>
+            <numerusform>%n groep buiten een sectie weggelaten</numerusform>
+            <numerusform>%n groepen buiten een sectie weggelaten</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n missing section(s) made</source>
+        <translation>
+            <numerusform>%n ontbrekende sectie aangemaakt</numerusform>
+            <numerusform>%n ontbrekende secties aangemaakt</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>the missing end of the file made</source>
+        <translation>het ontbrekende einde van het bestand aangemaakt</translation>
+    </message>
+    <message>
+        <source>the file is cut short: read up to its end</source>
+        <translation>het bestand is afgekapt: gelezen tot het einde</translation>
+    </message>
+    <message>
+        <source>the file&apos;s page maps were lost: its pages were found by a search</source>
+        <translation>de paginatabellen van het bestand waren verloren: de pagina&apos;s zijn gevonden door te zoeken</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n damaged page(s) skipped</source>
+        <translation>
+            <numerusform>%n beschadigde pagina overgeslagen</numerusform>
+            <numerusform>%n beschadigde pagina&apos;s overgeslagen</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n page(s) read only in part</source>
+        <translation>
+            <numerusform>%n pagina slechts gedeeltelijk gelezen</numerusform>
+            <numerusform>%n pagina&apos;s slechts gedeeltelijk gelezen</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n page(s) whose checksum fails read as far as they decode</source>
+        <translation>
+            <numerusform>%n pagina met een mislukte controlesom gelezen voor zover ze te decoderen is</numerusform>
+            <numerusform>%n pagina&apos;s met een mislukte controlesom gelezen voor zover ze te decoderen zijn</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n section(s) cut short read up to the end of the file</source>
+        <translation>
+            <numerusform>%n afgekapte sectie gelezen tot het einde van het bestand</numerusform>
+            <numerusform>%n afgekapte secties gelezen tot het einde van het bestand</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n section(s) not found</source>
+        <translation>
+            <numerusform>%n sectie niet gevonden</numerusform>
+            <numerusform>%n secties niet gevonden</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n damaged part(s) of the object map read up to the damage</source>
+        <translation>
+            <numerusform>%n beschadigd deel van de objecttabel gelezen tot aan de beschadiging</numerusform>
+            <numerusform>%n beschadigde delen van de objecttabel gelezen tot aan de beschadiging</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n entry(s) of the object map skipped</source>
+        <translation>
+            <numerusform>%n item van de objecttabel overgeslagen</numerusform>
+            <numerusform>%n items van de objecttabel overgeslagen</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n damaged object(s) left out</source>
+        <translation>
+            <numerusform>%n beschadigd object weggelaten</numerusform>
+            <numerusform>%n beschadigde objecten weggelaten</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n object(s) the object map lost found again</source>
+        <translation>
+            <numerusform>%n object dat de objecttabel kwijt was opnieuw gevonden</numerusform>
+            <numerusform>%n objecten die de objecttabel kwijt was opnieuw gevonden</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n object(s) that could not be read left out</source>
+        <translation>
+            <numerusform>%n object dat niet kon worden gelezen weggelaten</numerusform>
+            <numerusform>%n objecten die niet konden worden gelezen weggelaten</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Recovered %n entity(s) of %1</source>
+        <translation>
+            <numerusform>%n entiteit van %1 hersteld</numerusform>
+            <numerusform>%n entiteiten van %1 hersteld</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>nothing was found damaged</source>
+        <translation>er is niets beschadigd gevonden</translation>
+    </message>
+    <message>
+        <source>Audit found no defects.</source>
+        <translation>Audit vond geen defecten.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Audit found and fixed %n defect(s).</source>
+        <translation>
+            <numerusform>Audit vond %n defect en herstelde het.</numerusform>
+            <numerusform>Audit vond %n defecten en herstelde ze.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>DraftSnap</name>
+    <message>
+        <source>Endpoint</source>
+        <translation>Eindpunt</translation>
+    </message>
+    <message>
+        <source>Midpoint</source>
+        <translation>Middenpunt</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>Middelpunt</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>Knooppunt</translation>
+    </message>
+    <message>
+        <source>Quadrant</source>
+        <translation>Kwadrant</translation>
+    </message>
+    <message>
+        <source>Intersection</source>
+        <translation>Snijpunt</translation>
+    </message>
+    <message>
+        <source>Apparent intersection</source>
+        <translation>Schijnbaar snijpunt</translation>
+    </message>
+    <message>
+        <source>Extension</source>
+        <translation>Verlenging</translation>
+    </message>
+    <message>
+        <source>Insertion</source>
+        <translation>Invoegpunt</translation>
+    </message>
+    <message>
+        <source>Perpendicular</source>
+        <translation>Loodrecht</translation>
+    </message>
+    <message>
+        <source>Tangent</source>
+        <translation>Rakend</translation>
+    </message>
+    <message>
+        <source>Nearest</source>
+        <translation>Dichtstbij</translation>
+    </message>
+    <message>
+        <source>Parallel</source>
+        <translation>Parallel</translation>
+    </message>
+    <message>
+        <source>Polar</source>
+        <translation>Polair</translation>
+    </message>
+    <message>
+        <source>Ortho</source>
+        <translation>Ortho</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>Tracking</translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation>Raster</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+</context>
+<context>
+    <name>DraftXrefs</name>
+    <message numerus="yes">
+        <source>%n external reference(s) of the drawing not found.</source>
+        <translation>
+            <numerusform>%n externe referentie van de tekening niet gevonden.</numerusform>
+            <numerusform>%n externe referenties van de tekening niet gevonden.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n external reference(s) of the drawing not loaded: each refers back to a drawing that holds it.</source>
+        <translation>
+            <numerusform>%n externe referentie van de tekening niet geladen: ze verwijst terug naar een tekening die haar bevat.</numerusform>
+            <numerusform>%n externe referenties van de tekening niet geladen: elk verwijst terug naar een tekening die ze bevat.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>Drawing</name>
     <message>
         <source>PDF (*.pdf)</source>
@@ -5716,6 +6129,18 @@ m/min</translation>
         <translation>Klik waar de ballon gaat</translation>
     </message>
     <message>
+        <source>Custom Table</source>
+        <translation>Eigen tabel</translation>
+    </message>
+    <message>
+        <source>Places a table whose cells you fill in</source>
+        <translation>Plaatst een tabel met cellen om in te vullen</translation>
+    </message>
+    <message>
+        <source>Click where the table&apos;s upper left corner goes</source>
+        <translation>Klik waar de linkerbovenhoek van de tabel komt</translation>
+    </message>
+    <message>
         <source>Horizontal</source>
         <translation>Horizontaal</translation>
     </message>
@@ -5766,6 +6191,14 @@ m/min</translation>
     <message>
         <source>Perpendicular to Edge</source>
         <translation>Loodrecht op rand</translation>
+    </message>
+    <message>
+        <source>Tangent Near</source>
+        <translation>Rakend dichtbij</translation>
+    </message>
+    <message>
+        <source>Tangent Far</source>
+        <translation>Rakend veraf</translation>
     </message>
     <message>
         <source>Diameter</source>
@@ -5986,6 +6419,18 @@ m/min</translation>
     <message>
         <source>Click where the text goes</source>
         <translation>Klik waar de tekst gaat</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>Vet</translation>
+    </message>
+    <message>
+        <source>Italic</source>
+        <translation>Cursief</translation>
+    </message>
+    <message>
+        <source>Underline</source>
+        <translation>Onderstreept</translation>
     </message>
     <message>
         <source>Note</source>
@@ -6633,6 +7078,10 @@ m/min</translation>
         <translation>Grijs</translation>
     </message>
     <message>
+        <source>Same as Color</source>
+        <translation>Zelfde als kleur</translation>
+    </message>
+    <message>
         <source>Auto</source>
         <translation>Automatisch</translation>
     </message>
@@ -6647,6 +7096,442 @@ m/min</translation>
     <message>
         <source>Only a shaded view can leave out its edges</source>
         <translation>Alleen een weergave met schaduw kan zijn randen weglaten</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Start</translation>
+    </message>
+    <message>
+        <source>End</source>
+        <translation>Einde</translation>
+    </message>
+    <message>
+        <source>Length</source>
+        <translation>Lengte</translation>
+    </message>
+    <message>
+        <source>Angle</source>
+        <translation>Hoek</translation>
+    </message>
+    <message>
+        <source>Delta X</source>
+        <translation>Delta X</translation>
+    </message>
+    <message>
+        <source>Delta Y</source>
+        <translation>Delta Y</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>Middelpunt</translation>
+    </message>
+    <message>
+        <source>Radius</source>
+        <translation>Straal</translation>
+    </message>
+    <message>
+        <source>Diameter</source>
+        <translation>Diameter</translation>
+    </message>
+    <message>
+        <source>Circumference</source>
+        <translation>Omtrek</translation>
+    </message>
+    <message>
+        <source>Area</source>
+        <translation>Oppervlakte</translation>
+    </message>
+    <message>
+        <source>Start Angle</source>
+        <translation>Starthoek</translation>
+    </message>
+    <message>
+        <source>End Angle</source>
+        <translation>Eindhoek</translation>
+    </message>
+    <message>
+        <source>Total Angle</source>
+        <translation>Totale hoek</translation>
+    </message>
+    <message>
+        <source>Arc Length</source>
+        <translation>Booglengte</translation>
+    </message>
+    <message>
+        <source>Major Radius</source>
+        <translation>Grote straal</translation>
+    </message>
+    <message>
+        <source>Minor Radius</source>
+        <translation>Kleine straal</translation>
+    </message>
+    <message>
+        <source>Radius Ratio</source>
+        <translation>Stralenverhouding</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Positie</translation>
+    </message>
+    <message>
+        <source>Vertices</source>
+        <translation>Hoekpunten</translation>
+    </message>
+    <message>
+        <source>Global Width</source>
+        <translation>Globale breedte</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation>Breedte</translation>
+    </message>
+    <message>
+        <source>Base Point</source>
+        <translation>Basispunt</translation>
+    </message>
+    <message>
+        <source>Contents</source>
+        <translation>Inhoud</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Hoogte</translation>
+    </message>
+    <message>
+        <source>Rotation</source>
+        <translation>Rotatie</translation>
+    </message>
+    <message>
+        <source>Scale X</source>
+        <translation>Schaal X</translation>
+    </message>
+    <message>
+        <source>Scale Y</source>
+        <translation>Schaal Y</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Naam</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>Stijl</translation>
+    </message>
+    <message>
+        <source>Justify</source>
+        <translation>Uitlijning</translation>
+    </message>
+    <message>
+        <source>Width Factor</source>
+        <translation>Breedtefactor</translation>
+    </message>
+    <message>
+        <source>Obliquing</source>
+        <translation>Schuinte</translation>
+    </message>
+    <message>
+        <source>Annotative</source>
+        <translation>Annotatief</translation>
+    </message>
+    <message>
+        <source>Line Spacing Factor</source>
+        <translation>Regelafstandsfactor</translation>
+    </message>
+    <message>
+        <source>Line Spacing Style</source>
+        <translation>Regelafstandsstijl</translation>
+    </message>
+    <message>
+        <source>Background Mask</source>
+        <translation>Achtergrondmasker</translation>
+    </message>
+    <message>
+        <source>Mask Offset</source>
+        <translation>Maskerverschuiving</translation>
+    </message>
+    <message>
+        <source>Column Count</source>
+        <translation>Aantal kolommen</translation>
+    </message>
+    <message>
+        <source>Column Width</source>
+        <translation>Kolombreedte</translation>
+    </message>
+    <message>
+        <source>Gutter Width</source>
+        <translation>Breedte tussenruimte</translation>
+    </message>
+    <message>
+        <source>Column Height</source>
+        <translation>Kolomhoogte</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>Label</translation>
+    </message>
+    <message>
+        <source>Prompt</source>
+        <translation>Prompt</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Standaard</translation>
+    </message>
+    <message>
+        <source>Invisible</source>
+        <translation>Onzichtbaar</translation>
+    </message>
+    <message>
+        <source>Constant</source>
+        <translation>Constant</translation>
+    </message>
+    <message>
+        <source>Verify</source>
+        <translation>Controleren</translation>
+    </message>
+    <message>
+        <source>Preset</source>
+        <translation>Voorinstelling</translation>
+    </message>
+    <message>
+        <source>Degree</source>
+        <translation>Graad</translation>
+    </message>
+    <message>
+        <source>Control Points</source>
+        <translation>Controlepunten</translation>
+    </message>
+    <message>
+        <source>Fit Points</source>
+        <translation>Passpunten</translation>
+    </message>
+    <message>
+        <source>Fit Tolerance</source>
+        <translation>Pastolerantie</translation>
+    </message>
+    <message>
+        <source>Closed</source>
+        <translation>Gesloten</translation>
+    </message>
+    <message>
+        <source>Pattern Name</source>
+        <translation>Patroonnaam</translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation>Schaal</translation>
+    </message>
+    <message>
+        <source>Spacing</source>
+        <translation>Tussenruimte</translation>
+    </message>
+    <message>
+        <source>Double</source>
+        <translation>Dubbel</translation>
+    </message>
+    <message>
+        <source>Island Detection</source>
+        <translation>Eilanddetectie</translation>
+    </message>
+    <message>
+        <source>Associative</source>
+        <translation>Associatief</translation>
+    </message>
+    <message>
+        <source>Gradient</source>
+        <translation>Kleurverloop</translation>
+    </message>
+    <message>
+        <source>Gradient Angle</source>
+        <translation>Hoek van kleurverloop</translation>
+    </message>
+    <message>
+        <source>Color 1</source>
+        <translation>Kleur 1</translation>
+    </message>
+    <message>
+        <source>Color 2</source>
+        <translation>Kleur 2</translation>
+    </message>
+    <message>
+        <source>Dim Style</source>
+        <translation>Maatstijl</translation>
+    </message>
+    <message>
+        <source>Text Override</source>
+        <translation>Tekstoverschrijving</translation>
+    </message>
+    <message>
+        <source>Measurement</source>
+        <translation>Meting</translation>
+    </message>
+    <message>
+        <source>Text Height</source>
+        <translation>Teksthoogte</translation>
+    </message>
+    <message>
+        <source>Arrow Size</source>
+        <translation>Pijlgrootte</translation>
+    </message>
+    <message>
+        <source>Ext Line Ext</source>
+        <translation>Hulplijnverlenging</translation>
+    </message>
+    <message>
+        <source>Ext Line Offset</source>
+        <translation>Hulplijnverschuiving</translation>
+    </message>
+    <message>
+        <source>Precision</source>
+        <translation>Precisie</translation>
+    </message>
+    <message>
+        <source>Arrowhead</source>
+        <translation>Pijlpunt</translation>
+    </message>
+    <message>
+        <source>Leader Type</source>
+        <translation>Type leider</translation>
+    </message>
+    <message>
+        <source>Landing</source>
+        <translation>Landing</translation>
+    </message>
+    <message>
+        <source>Multileader Style</source>
+        <translation>Stijl meervoudige leider</translation>
+    </message>
+    <message>
+        <source>Arrowhead Size</source>
+        <translation>Pijlpuntgrootte</translation>
+    </message>
+    <message>
+        <source>Dogleg</source>
+        <translation>Knik</translation>
+    </message>
+    <message>
+        <source>Landing Gap</source>
+        <translation>Landingsafstand</translation>
+    </message>
+    <message>
+        <source>Overall Scale</source>
+        <translation>Totale schaal</translation>
+    </message>
+    <message>
+        <source>Table Style</source>
+        <translation>Tabelstijl</translation>
+    </message>
+    <message>
+        <source>Rows</source>
+        <translation>Rijen</translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <translation>Kolommen</translation>
+    </message>
+    <message>
+        <source>Fade</source>
+        <translation>Vervagen</translation>
+    </message>
+    <message>
+        <source>Brightness</source>
+        <translation>Helderheid</translation>
+    </message>
+    <message>
+        <source>Contrast</source>
+        <translation>Contrast</translation>
+    </message>
+    <message>
+        <source>Show Clipped</source>
+        <translation>Bijgesneden tonen</translation>
+    </message>
+    <message>
+        <source>Custom Scale</source>
+        <translation>Eigen schaal</translation>
+    </message>
+    <message>
+        <source>Display Locked</source>
+        <translation>Weergave vergrendeld</translation>
+    </message>
+    <message>
+        <source>Frozen Layers</source>
+        <translation>Bevroren lagen</translation>
+    </message>
+    <message>
+        <source>Justification</source>
+        <translation>Uitlijning</translation>
+    </message>
+    <message>
+        <source>Vertex 1</source>
+        <translation>Hoekpunt 1</translation>
+    </message>
+    <message>
+        <source>Vertex 2</source>
+        <translation>Hoekpunt 2</translation>
+    </message>
+    <message>
+        <source>Vertex 3</source>
+        <translation>Hoekpunt 3</translation>
+    </message>
+    <message>
+        <source>Vertex 4</source>
+        <translation>Hoekpunt 4</translation>
+    </message>
+    <message>
+        <source>Intersection on Sheet</source>
+        <translation>Snijpunt op het blad</translation>
+    </message>
+    <message>
+        <source>End of Arc on Sheet</source>
+        <translation>Eindpunt van de boog op het blad</translation>
+    </message>
+    <message>
+        <source>End of Line on Sheet</source>
+        <translation>Eindpunt van de lijn op het blad</translation>
+    </message>
+    <message>
+        <source>Midpoint of Line on Sheet</source>
+        <translation>Midden van de lijn op het blad</translation>
+    </message>
+    <message>
+        <source>Center of Arc on Sheet</source>
+        <translation>Middelpunt van de boog op het blad</translation>
+    </message>
+    <message>
+        <source>Center of Circle on Sheet</source>
+        <translation>Middelpunt van de cirkel op het blad</translation>
+    </message>
+    <message>
+        <source>Quadrant of Arc on Sheet</source>
+        <translation>Kwadrantpunt van de boog op het blad</translation>
+    </message>
+    <message>
+        <source>Quadrant of Circle on Sheet</source>
+        <translation>Kwadrantpunt van de cirkel op het blad</translation>
+    </message>
+    <message>
+        <source>Point on Arc on Sheet</source>
+        <translation>Punt op de boog op het blad</translation>
+    </message>
+    <message>
+        <source>Point on Circle on Sheet</source>
+        <translation>Punt op de cirkel op het blad</translation>
+    </message>
+    <message>
+        <source>Point on Line on Sheet</source>
+        <translation>Punt op de lijn op het blad</translation>
+    </message>
+    <message>
+        <source>Arc on Sheet</source>
+        <translation>Boog op het blad</translation>
+    </message>
+    <message>
+        <source>Circle on Sheet</source>
+        <translation>Cirkel op het blad</translation>
+    </message>
+    <message>
+        <source>Line on Sheet</source>
+        <translation>Lijn op het blad</translation>
     </message>
 </context>
 <context>
@@ -7020,6 +7905,41 @@ m/min</translation>
     <message>
         <source>The Assembly page of Tools › Preferences asks again</source>
         <translation>De Assembly-pagina van Gereedschappen › Voorkeuren vraagt opnieuw</translation>
+    </message>
+</context>
+<context>
+    <name>JointNaming</name>
+    <message>
+        <source>Name new &amp;joints after their type</source>
+        <translation>Nieuwe &amp;verbindingen naar hun type noemen</translation>
+    </message>
+    <message>
+        <source>A new joint is named after its type, such as Revolute1</source>
+        <translation>Een nieuwe verbinding krijgt de naam van haar type, zoals Revolute1</translation>
+    </message>
+    <message>
+        <source>Rename a joint when its t&amp;ype changes</source>
+        <translation>Een verbinding hernoemen als het t&amp;ype verandert</translation>
+    </message>
+    <message>
+        <source>Revolute1 made rigid becomes Rigid1; a name you gave stays</source>
+        <translation>Een Revolute1 die star wordt gemaakt, wordt Rigid1; een zelfgegeven naam blijft behouden</translation>
+    </message>
+    <message>
+        <source>Name new &amp;motion links after their type</source>
+        <translation>Nieuwe &amp;bewegingskoppelingen naar hun type noemen</translation>
+    </message>
+    <message>
+        <source>A new motion link is named after its type, such as Gears1</source>
+        <translation>Een nieuwe bewegingskoppeling krijgt de naam van haar type, zoals Gears1</translation>
+    </message>
+    <message>
+        <source>Rename a motion lin&amp;k when its type changes</source>
+        <translation>Een bewegingskoppeling hernoemen als het ty&amp;pe verandert</translation>
+    </message>
+    <message>
+        <source>Gears1 made a rack and pinion becomes RackPinion1; a name you gave stays</source>
+        <translation>Een Gears1 die een tandheugel met rondsel wordt, wordt RackPinion1; een zelfgegeven naam blijft behouden</translation>
     </message>
 </context>
 <context>
@@ -7973,6 +8893,18 @@ m/min</translation>
     <message>
         <source>%1 is not a valid name: use letters, digits and _, starting with a letter.</source>
         <translation>%1 is geen geldige naam: gebruik letters, cijfers en _, beginnend met een letter.</translation>
+    </message>
+    <message>
+        <source>from %1</source>
+        <translation>uit %1</translation>
+    </message>
+    <message>
+        <source>%1 measures %2 of a linked component</source>
+        <translation>%1 meet %2 van een gekoppelde component</translation>
+    </message>
+    <message>
+        <source>%1 measures %2 of the linked component %3</source>
+        <translation>%1 meet %2 van de gekoppelde component %3</translation>
     </message>
 </context>
 <context>
@@ -9468,6 +10400,10 @@ m/min</translation>
         <translation>Component</translation>
     </message>
     <message>
+        <source>Drawing Only</source>
+        <translation>Alleen tekeningen</translation>
+    </message>
+    <message>
         <source>Hybrid</source>
         <translation>Hybride</translation>
     </message>
@@ -10598,6 +11534,10 @@ m/min</translation>
         <translation>Haalt de gereedschapslichamen uit het ontwerp</translation>
     </message>
     <message>
+        <source>The faces the tools bound the cells with keep their appearances; off: the result&apos;s</source>
+        <translation>De vlakken waarmee de gereedschappen de cellen begrenzen, behouden hun uiterlijk; uit: dat van het resultaat</translation>
+    </message>
+    <message>
         <source>Select the solids, surfaces and planes that close off the space to fill.</source>
         <translation>Selecteer de lichamen, oppervlakken en vlakken die de te vullen ruimte afsluiten.</translation>
     </message>
@@ -10608,6 +11548,14 @@ m/min</translation>
     <message>
         <source>Click the dots of the closed regions to fill in the view.</source>
         <translation>Klik op de stippen van de gesloten gebieden om de weergave te vullen.</translation>
+    </message>
+    <message>
+        <source>Click a closed sketch region: the profile&apos;s section.</source>
+        <translation>Klik op een gesloten schetsgebied: de doorsnede van het profiel.</translation>
+    </message>
+    <message>
+        <source>Custom sketch profile</source>
+        <translation>Eigen schetsprofiel</translation>
     </message>
     <message>
         <source>Flush with end B</source>
@@ -10816,6 +11764,10 @@ m/min</translation>
     <message>
         <source>&gt; straight</source>
         <translation>&gt; rechte lijn</translation>
+    </message>
+    <message>
+        <source>Click a closed sketch region</source>
+        <translation>Klik op een gesloten schetsgebied</translation>
     </message>
     <message>
         <source>Adds to: %1</source>
@@ -11112,6 +12064,18 @@ m/min</translation>
     <message>
         <source>Place</source>
         <translation>Plaats</translation>
+    </message>
+    <message>
+        <source>Custom Sketch Profile</source>
+        <translation>Eigen schetsprofiel</translation>
+    </message>
+    <message>
+        <source>Uses a closed region of a sketch in this design as the section, instead of a library component</source>
+        <translation>Gebruikt een gesloten gebied van een schets in dit ontwerp als doorsnede, in plaats van een bibliotheekcomponent</translation>
+    </message>
+    <message>
+        <source>The closed sketch region, with its holes, that is the profile&apos;s section</source>
+        <translation>Het gesloten schetsgebied, met zijn gaten, dat de doorsnede van het profiel is</translation>
     </message>
     <message>
         <source>Method</source>
@@ -12015,6 +12979,42 @@ m/min</translation>
             <numerusform>%n element: %1</numerusform>
             <numerusform>%n elementen: %1</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Profile Frame</source>
+        <translation>Profielframe</translation>
+    </message>
+    <message>
+        <source>Changes the component, size and corners of every profile of a frame</source>
+        <translation>Wijzigt de component, grootte en hoeken van elk profiel van een frame</translation>
+    </message>
+    <message>
+        <source>The frame&apos;s profiles are of this component, size and corners: choose another.</source>
+        <translation>De profielen van het frame hebben al deze component, grootte en hoeken: kies iets anders.</translation>
+    </message>
+    <message>
+        <source>The component every profile of the frame is made of; a click (or Enter) opens the component picker</source>
+        <translation>Het component waarvan elk profiel van het frame is gemaakt; een klik (of Enter) opent de componentkiezer</translation>
+    </message>
+    <message>
+        <source>A profile of the frame along sketch lines</source>
+        <translation>Een profiel van het frame langs schetslijnen</translation>
+    </message>
+    <message>
+        <source>The profiles&apos; size: every profile of the frame is made in it</source>
+        <translation>De grootte van de profielen: elk profiel van het frame wordt in deze grootte gemaakt</translation>
+    </message>
+    <message>
+        <source>How the frame&apos;s profiles meet at its joints; none pressed while they differ</source>
+        <translation>Hoe de profielen van het frame elkaar in de verbindingen ontmoeten; geen ingedrukt zolang ze verschillen</translation>
+    </message>
+    <message>
+        <source>Pick a profile of a frame along sketch lines.</source>
+        <translation>Kies een profiel van een frame langs schetslijnen.</translation>
+    </message>
+    <message>
+        <source>Choose the component the frame&apos;s profiles are made of.</source>
+        <translation>Kies het component waarvan de profielen van het frame zijn gemaakt.</translation>
     </message>
     <message>
         <source>Fills a frame with a sheet, in its slots or on its face</source>
@@ -14066,6 +15066,14 @@ m/min</translation>
         <translation>Langs een rechte rand</translation>
     </message>
     <message>
+        <source>Axis Parallel Through Point</source>
+        <translation>Asparallel door punt</translation>
+    </message>
+    <message>
+        <source>Through a point, parallel to an axis or straight edge</source>
+        <translation>Door een punt, parallel aan een as of rechte rand</translation>
+    </message>
+    <message>
         <source>Axis Perpendicular to Face at Point</source>
         <translation>As loodrecht op vlak bij punt</translation>
     </message>
@@ -14160,6 +15168,22 @@ m/min</translation>
     <message>
         <source>A plane or a planar face</source>
         <translation>Een vlak of een vlak vlak</translation>
+    </message>
+    <message>
+        <source>An axis, a straight edge, a sketch line or a curve feature&apos;s straight curve</source>
+        <translation>Een as, een rechte rand, een schetslijn of de rechte kromme van een krommebewerking</translation>
+    </message>
+    <message>
+        <source>A vertex, a point, a sketch point, or the center of a circular edge or a sketch circle</source>
+        <translation>Een hoekpunt, een punt, een schetspunt of het middelpunt van een cirkelvormige rand of een schetscirkel</translation>
+    </message>
+    <message>
+        <source>An edge, axis, straight curve, circle, plane, cylinder or point; the component&apos;s Z when empty</source>
+        <translation>Een rand, as, rechte kromme, cirkel, vlak, cilinder of punt; de Z van de component als het leeg is</translation>
+    </message>
+    <message>
+        <source>As Z Axis takes, turned square to Z; the component&apos;s X when empty</source>
+        <translation>Zoals de Z-as, haaks op Z gedraaid; de X van de component als het leeg is</translation>
     </message>
     <message>
         <source>An axis, a straight edge or a sketch line</source>
@@ -14273,16 +15297,8 @@ m/min</translation>
         <translation>Oorsprong</translation>
     </message>
     <message>
-        <source>A vertex, a point, a circle&apos;s center or a sketch point</source>
-        <translation>Een hoekpunt, een punt, het midden van een cirkel of een schetspunt</translation>
-    </message>
-    <message>
         <source>Z Axis</source>
         <translation>Z-as</translation>
-    </message>
-    <message>
-        <source>An edge, an axis, a plane (its normal) or a cylinder (its axis); the component&apos;s Z when empty</source>
-        <translation>Een rand, een as, een vlak (zijn normale) of een cilinder (zijn as); de Z van het component wanneer leeg</translation>
     </message>
     <message>
         <source>Flip Z</source>
@@ -14297,10 +15313,6 @@ m/min</translation>
         <translation>X-as</translation>
     </message>
     <message>
-        <source>An edge, an axis, a plane or a cylinder, turned square to Z; the component&apos;s X when empty</source>
-        <translation>Een rand, een as, een vlak of een cilinder, rechthoekig gedraaid naar Z; de X van het component wanneer leeg</translation>
-    </message>
-    <message>
         <source>Flip X</source>
         <translation>X omdraaien</translation>
     </message>
@@ -14309,12 +15321,32 @@ m/min</translation>
         <translation>Draai de X-as rond</translation>
     </message>
     <message>
+        <source>Y Axis</source>
+        <translation>Y-as</translation>
+    </message>
+    <message>
+        <source>Instead of Z or X, as they take; the axis left empty follows from the other two</source>
+        <translation>In plaats van Z of X, met dezelfde keuzes; de as die leeg blijft volgt uit de andere twee</translation>
+    </message>
+    <message>
+        <source>Flip Y</source>
+        <translation>Y omkeren</translation>
+    </message>
+    <message>
+        <source>Turn the Y axis round</source>
+        <translation>De Y-as omkeren</translation>
+    </message>
+    <message>
         <source>Along the Z axis</source>
         <translation>Langs de Z-as</translation>
     </message>
     <message>
         <source>About the Z axis</source>
         <translation>Over de Z-as</translation>
+    </message>
+    <message>
+        <source>Pick two of Z Axis, X Axis and Y Axis.</source>
+        <translation>Kies twee van Z-as, X-as en Y-as.</translation>
     </message>
     <message>
         <source>Point Offset from Plane or Face</source>
@@ -15442,6 +16474,34 @@ m/min</translation>
         <translation>De profielverschuiving mag niet negatief zijn: kies Binnen bij Verschuivingsrichting om de profielen te verkleinen.</translation>
     </message>
     <message>
+        <source>Saved direction</source>
+        <translation>Opgeslagen richting</translation>
+    </message>
+    <message>
+        <source>Sketch normal</source>
+        <translation>Schetsnormaal</translation>
+    </message>
+    <message>
+        <source>The selected item gives no direction: select a straight edge, an axis, a sketch line or a plane.</source>
+        <translation>Het geselecteerde item geeft geen richting: selecteer een rechte rand, een as, een schetslijn of een vlak.</translation>
+    </message>
+    <message>
+        <source>The selected direction lies in the sketch plane, so the profiles would not leave it: select a line or a plane that points out of the plane.</source>
+        <translation>De geselecteerde richting ligt in het schetsvlak, dus de profielen zouden het niet verlaten: selecteer een lijn of een vlak dat uit het vlak wijst.</translation>
+    </message>
+    <message>
+        <source>An extrusion along its own direction starts at the profile plane or an offset from it: clear Along, or choose another Start.</source>
+        <translation>Een extrusie langs haar eigen richting begint bij het profielvlak of op een afstand ervan: maak Langs leeg of kies een andere Start.</translation>
+    </message>
+    <message>
+        <source>A wrapped extrusion goes along the face&apos;s normals: clear Along, or clear Wrap Onto.</source>
+        <translation>Een omwikkelde extrusie volgt de normalen van het vlak: maak Langs leeg of maak Omwikkelen op leeg.</translation>
+    </message>
+    <message>
+        <source>Profiles on a curved face rise along the face&apos;s normals: clear Along.</source>
+        <translation>Profielen op een gekromd vlak rijzen langs de normalen van het vlak: maak Langs leeg.</translation>
+    </message>
+    <message>
         <source>Extrude</source>
         <translation>Extruderen</translation>
     </message>
@@ -15552,6 +16612,18 @@ m/min</translation>
     <message>
         <source>Profiles holds edges of another body: select edges of one body.</source>
         <translation>Profielen bevat randen van een ander volume: selecteer randen van één volume.</translation>
+    </message>
+    <message>
+        <source>The way the profiles travel instead of the sketch normal: a line or a plane</source>
+        <translation>De richting waarin de profielen bewegen in plaats van de schetsnormaal: een lijn of een vlak</translation>
+    </message>
+    <message>
+        <source>Along takes a straight edge, an axis, a sketch line or a plane: the profiles travel along it.</source>
+        <translation>Langs neemt een rechte rand, een as, een schetslijn of een vlak: de profielen bewegen erlangs.</translation>
+    </message>
+    <message>
+        <source>The faces of the bodies joined into the first keep their appearances; off: the first&apos;s</source>
+        <translation>De vlakken van de volumes die met het eerste worden samengevoegd, behouden hun uiterlijk; uit: dat van het eerste</translation>
     </message>
     <message>
         <source>An extrusion of edges starts at the edges&apos; plane or an offset from it.</source>
@@ -15774,10 +16846,6 @@ m/min</translation>
         <translation>Draaien neemt een vlak vlak; het geselecteerde vlak is niet vlak.</translation>
     </message>
     <message>
-        <source>A revolution of a face turns by angles or a full turn.</source>
-        <translation>Een revolutie van een vlak draait door hoeken of een volledige draai.</translation>
-    </message>
-    <message>
         <source>A revolution of a face does not project its axis.</source>
         <translation>Een omwenteling van een vlak projecteert zijn as niet.</translation>
     </message>
@@ -15898,6 +16966,26 @@ m/min</translation>
         <translation>De normaal van een vlak, de richting van een rand of de as van een rond vlak; geen: de normaal van het vlak</translation>
     </message>
     <message>
+        <source>Optional: the faces to draft, one beside each edge; none: the side the pull gives</source>
+        <translation>Optioneel: de vlakken die een lossingshoek krijgen, één naast elke rand; geen: de kant die de lossingsrichting geeft</translation>
+    </message>
+    <message>
+        <source>Faces: pick faces of the body the parting line is on.</source>
+        <translation>Vlakken: kies vlakken van het volume waarop de scheidingslijn ligt.</translation>
+    </message>
+    <message>
+        <source>Faces: pick one face beside each edge of the parting line, not both.</source>
+        <translation>Vlakken: kies naast elke rand van de scheidingslijn één vlak, niet beide.</translation>
+    </message>
+    <message>
+        <source>Faces: pick a face beside each edge of the parting line.</source>
+        <translation>Vlakken: kies een vlak naast elke rand van de scheidingslijn.</translation>
+    </message>
+    <message>
+        <source>Faces: a face does not border the parting line.</source>
+        <translation>Vlakken: een vlak grenst niet aan de scheidingslijn.</translation>
+    </message>
+    <message>
         <source>The faces to tilt about where they meet the plane</source>
         <translation>De vlakken die kantelen om de lijn waar ze het vlak ontmoeten</translation>
     </message>
@@ -15940,10 +17028,6 @@ m/min</translation>
     <message>
         <source>Other Side</source>
         <translation>De andere kant</translation>
-    </message>
-    <message>
-        <source>Draft the faces on the other side of the parting line</source>
-        <translation>Geef de vlakken aan de andere kant van de scheidingslijn lossingshoek</translation>
     </message>
     <message>
         <source>Also take the faces or edges that continue the picked ones smoothly</source>
@@ -16022,6 +17106,10 @@ m/min</translation>
         <translation>Vervang ook de vlakken die de geselecteerde vlakken glad voortzetten</translation>
     </message>
     <message>
+        <source>The new face keeps the appearance of the target face or body; off: it takes the body&apos;s</source>
+        <translation>Het nieuwe vlak behoudt het uiterlijk van het doelvlak of -volume; uit: het krijgt dat van het volume</translation>
+    </message>
+    <message>
         <source>Split Face</source>
         <translation>Vlak splitsen</translation>
     </message>
@@ -16036,6 +17124,10 @@ m/min</translation>
     <message>
         <source>Faces to Split</source>
         <translation>Vlakken om te splitsen</translation>
+    </message>
+    <message>
+        <source>Draft the faces on the other side of the parting line, unless Faces names them</source>
+        <translation>Geeft de vlakken aan de andere kant van de scheidingslijn een lossingshoek, tenzij Vlakken ze noemt</translation>
     </message>
     <message>
         <source>Faces of one body the splitting tool cuts</source>
@@ -16100,6 +17192,10 @@ m/min</translation>
     <message>
         <source>A face of each solid or sheet to keep: the whole piece it is on stays</source>
         <translation>Een vlak van elk massief of blad te houden: het hele stuk dat het op blijft</translation>
+    </message>
+    <message>
+        <source>The faces a face or body tool cuts keep that tool&apos;s appearance; off: they take the split body&apos;s</source>
+        <translation>De vlakken die een vlak- of volumegereedschap snijdt, behouden het uiterlijk van dat gereedschap; uit: ze krijgen dat van het gesplitste volume</translation>
     </message>
     <message>
         <source>Pick a face of each solid or sheet to keep.</source>
@@ -17143,6 +18239,18 @@ m/min</translation>
         <translation>Hoe ver de keuzes langs Z bewegen</translation>
     </message>
     <message>
+        <source>How far the picks turn about X through their middle, before the Y and Z turns</source>
+        <translation>Hoever de selecties om X draaien, door hun midden, vóór de draaiingen om Y en Z</translation>
+    </message>
+    <message>
+        <source>How far the picks turn about Y through their middle, after the X turn</source>
+        <translation>Hoever de selecties om Y draaien, door hun midden, na de draaiing om X</translation>
+    </message>
+    <message>
+        <source>How far the picks turn about Z through their middle, after the X and Y turns</source>
+        <translation>Hoever de selecties om Z draaien, door hun midden, na de draaiingen om X en Y</translation>
+    </message>
+    <message>
         <source>The axis through the picks&apos; middle they turn about</source>
         <translation>De as door het midden van de picks draaien ze om</translation>
     </message>
@@ -17213,6 +18321,14 @@ m/min</translation>
     <message>
         <source>The plane the cage is mirrored about: the half on the side it faces is kept</source>
         <translation>Het vlak waarover de kooi wordt gespiegeld: de helft aan de zijde waarnaar het gericht is, blijft</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Weergave</translation>
+    </message>
+    <message>
+        <source>Box shows the cage&apos;s faces without the smooth body; Smooth shows the body</source>
+        <translation>Kader toont de vlakken van de kooi zonder het gladde volume; Glad toont het volume</translation>
     </message>
     <message numerus="yes">
         <source>%n edit(s) applied in this panel</source>
@@ -19314,12 +20430,24 @@ m/min</translation>
         <translation>Totale oppervlakte</translation>
     </message>
     <message>
+        <source>Maximum distance</source>
+        <translation>Maximale afstand</translation>
+    </message>
+    <message>
         <source>What a click picks: faces, edges and vertices, whole bodies, sketch geometry or points on faces</source>
         <translation>Wat een klik kiest: vlakken, randen en hoekpunten, hele volumes, schetsgeometrie of punten op vlakken</translation>
     </message>
     <message>
         <source>A second item: the distance and angle between the two; empty: the first alone</source>
         <translation>Een tweede item: de afstand en hoek tussen de twee; leeg: alleen het eerste</translation>
+    </message>
+    <message>
+        <source>Main Distance</source>
+        <translation>Hoofdafstand</translation>
+    </message>
+    <message>
+        <source>The distance shown first: between the closest points, the axes or the farthest points</source>
+        <translation>De afstand die eerst wordt getoond: tussen de dichtstbijzijnde punten, de assen of de verst verwijderde punten</translation>
     </message>
     <message>
         <source>A second body: the distance between the two; empty: the first alone</source>
@@ -19344,6 +20472,10 @@ m/min</translation>
     <message>
         <source>Design: positions and directions in the design&apos;s coordinates. Sketch: in the sketch&apos;s own</source>
         <translation>Ontwerp: posities en richtingen in de coördinaten van het ontwerp. Schets: in die van de schets zelf</translation>
+    </message>
+    <message>
+        <source>The farthest points of the two picks across their axes, from %1 to %2</source>
+        <translation>De verst verwijderde punten van de twee keuzes over hun assen heen, van %1 tot %2</translation>
     </message>
     <message>
         <source>Flat Pattern outer %1</source>
@@ -19683,6 +20815,10 @@ m/min</translation>
     <message>
         <source>Faces colored by their draft from a pull direction, before molding</source>
         <translation>Vlakken gekleurd naar hun lossingshoek vanuit een trekrichting, vóór het matrijsontwerp</translation>
+    </message>
+    <message>
+        <source>Decimals of masses, areas, volumes and of stored values on Automatic, saved with the design</source>
+        <translation>Decimalen van massa&apos;s, oppervlakten, volumes en opgeslagen waarden bij Automatisch, opgeslagen met het ontwerp</translation>
     </message>
     <message>
         <source>Pull Direction</source>
@@ -20065,10 +21201,6 @@ m/min</translation>
         <translation>Eenheden</translation>
     </message>
     <message>
-        <source>Decimals of masses, volumes and areas, saved with the design for its title blocks too</source>
-        <translation>Decimale waarden van massa&apos;s, volumes en oppervlakten, ook opgeslagen met het ontwerp voor de titelblokken</translation>
-    </message>
-    <message>
         <source>Thousands separator</source>
         <translation>Duizendtalscheidingsteken</translation>
     </message>
@@ -20317,10 +21449,6 @@ m/min</translation>
         <translation>Dat is op de component van geometrie 1: kies geometrie op een andere component.</translation>
     </message>
     <message>
-        <source>Pick an edge or an axis of the component the origin is on.</source>
-        <translation>Kies een rand of een as van de component waarop de oorsprong staat.</translation>
-    </message>
-    <message>
         <source>Points the Z axis the other way along the direction</source>
         <translation>Wijst de Z-as in de andere richting langs de richting</translation>
     </message>
@@ -20485,16 +21613,8 @@ m/min</translation>
         <translation>Richting A</translation>
     </message>
     <message>
-        <source>An edge or axis of origin A&apos;s component that its Z axis points along</source>
-        <translation>Een rand of as van oorsprong A&apos;s component die zijn Z-as langs wijst</translation>
-    </message>
-    <message>
         <source>Direction B</source>
         <translation>Richting B</translation>
-    </message>
-    <message>
-        <source>An edge or axis of origin B&apos;s component that its Z axis points along</source>
-        <translation>Een rand of as van oorsprong B&apos;s component die zijn Z-as langs wijst</translation>
     </message>
     <message>
         <source>X Offset</source>
@@ -20511,6 +21631,10 @@ m/min</translation>
     <message>
         <source>Along the joint&apos;s Y axis as Angle turns it</source>
         <translation>Langs de Y-as van de verbinding, zoals Hoek die draait</translation>
+    </message>
+    <message>
+        <source>Z Offset</source>
+        <translation>Z-offset</translation>
     </message>
     <message>
         <source>Along the joint&apos;s Z axis</source>
@@ -20609,6 +21733,10 @@ m/min</translation>
         <translation>Start de invoegsweep bij de as of aan de achterkant van het zitgedeelte</translation>
     </message>
     <message>
+        <source>The pocket&apos;s faces keep the part&apos;s appearance; off: they take the target&apos;s</source>
+        <translation>De vlakken van de uitsparing behouden het uiterlijk van het onderdeel; uit: ze krijgen dat van het doel</translation>
+    </message>
+    <message>
         <source>Slide Direction</source>
         <translation>Richting van schuif</translation>
     </message>
@@ -20667,6 +21795,10 @@ m/min</translation>
     <message>
         <source>Where the free motions turn and slide (B&apos;s coordinates when none)</source>
         <translation>Waar de vrije bewegingen draaien en glijden (B&apos;s coördinaten wanneer geen)</translation>
+    </message>
+    <message>
+        <source>An edge, axis or flat face of the Motion Origin&apos;s component that its Z axis points along</source>
+        <translation>Een rand, as of plat vlak van de component van de Oorsprong van beweging waarlangs de Z-as wijst</translation>
     </message>
     <message>
         <source>Select a component inside %1.</source>
@@ -20835,6 +21967,42 @@ m/min</translation>
     <message>
         <source>Systems</source>
         <translation>Systemen</translation>
+    </message>
+    <message>
+        <source>Pick an edge, an axis or a flat face of the component the origin is on.</source>
+        <translation>Kies een rand, een as of een plat vlak van de component waarop de oorsprong ligt.</translation>
+    </message>
+    <message>
+        <source>X Offset Reference</source>
+        <translation>Referentie X-offset</translation>
+    </message>
+    <message>
+        <source>Y Offset Reference</source>
+        <translation>Referentie Y-offset</translation>
+    </message>
+    <message>
+        <source>Z Offset Reference</source>
+        <translation>Referentie Z-offset</translation>
+    </message>
+    <message>
+        <source>A face of each component the offset is measured between; 0 keeps them flush</source>
+        <translation>Een vlak van elke component waartussen de offset wordt gemeten; 0 houdt ze in hetzelfde vlak</translation>
+    </message>
+    <message>
+        <source>Pick a flat face, an edge, a point or a plane of one of the two components.</source>
+        <translation>Kies een plat vlak, een rand, een punt of een werkvlak van een van de twee componenten.</translation>
+    </message>
+    <message>
+        <source>Plays %1 back and forth in the preview; nothing changes</source>
+        <translation>Speelt %1 heen en weer af in het voorbeeld; er verandert niets</translation>
+    </message>
+    <message>
+        <source>An edge, axis or flat face of origin A&apos;s component that its Z axis points along</source>
+        <translation>Een rand, as of plat vlak van de component van oorsprong A waarlangs de Z-as wijst</translation>
+    </message>
+    <message>
+        <source>An edge, axis or flat face of origin B&apos;s component that its Z axis points along</source>
+        <translation>Een rand, as of plat vlak van de component van oorsprong B waarlangs de Z-as wijst</translation>
     </message>
     <message>
         <source>Rigid Group</source>
@@ -21652,12 +22820,16 @@ m/min</translation>
         <translation>De volumes die het uiterlijk krijgen</translation>
     </message>
     <message>
-        <source>Single faces that take it over their body&apos;s; Default takes theirs away</source>
-        <translation>Afzonderlijke vlakken die het overnemen van hun volume; Standaard verwijdert dat van hen</translation>
+        <source>Faces, or Timeline features whose faces follow it; Default takes theirs away</source>
+        <translation>Vlakken, of bewerkingen in de tijdlijn waarvan de vlakken het uiterlijk volgen; Standaard verwijdert het weer</translation>
     </message>
     <message>
         <source>Select bodies or faces</source>
         <translation>Volumes of vlakken selecteren</translation>
+    </message>
+    <message>
+        <source>An appearance that varies with an option goes to bodies and single faces: remove the features from Faces, or choose one appearance.</source>
+        <translation>Een uiterlijk dat met een optie varieert, geldt alleen voor volumes en losse vlakken: verwijder de bewerkingen uit Vlakken, of kies één uiterlijk.</translation>
     </message>
     <message>
         <source>Choose an appearance for a value, or above.</source>
@@ -21904,12 +23076,16 @@ m/min</translation>
         <translation>Meshsectie</translation>
     </message>
     <message>
-        <source>Cuts a mesh body by a plane into a sketch of lines and arcs</source>
-        <translation>Snijdt een meshvolume met een vlak tot een schets van lijnen en bogen</translation>
+        <source>Cuts a mesh body by parallel planes into sketches of lines and arcs</source>
+        <translation>Snijdt een meshvolume met parallelle vlakken in schetsen van lijnen en bogen</translation>
     </message>
     <message>
-        <source>The plane of the first section: a plane or a planar face; a new sketch goes on it</source>
-        <translation>Het vlak van de eerste sectie: een vlak of een vlak oppervlak; er gaat een nieuwe schets op</translation>
+        <source>A plane or planar face the sections lie parallel to</source>
+        <translation>Een vlak of plat vlak waarmee de secties parallel liggen</translation>
+    </message>
+    <message>
+        <source>Whole Mesh: from the mesh&apos;s bottom to its top. From Plane: the first on the plane</source>
+        <translation>Het gehele Netwerk: van de onderkant van de mesh tot de bovenkant. Vanaf vlak: de eerste op het vlak</translation>
     </message>
     <message>
         <source>How far the lines and arcs may lie from the section&apos;s points</source>
@@ -21918,6 +23094,10 @@ m/min</translation>
     <message>
         <source>Sections</source>
         <translation>Secties</translation>
+    </message>
+    <message>
+        <source>The number of sections over the mesh&apos;s height, each in a sketch of its own</source>
+        <translation>Het aantal secties over de hoogte van de mesh, elk in een eigen schets</translation>
     </message>
     <message>
         <source>The number of parallel sections, each in a sketch of its own</source>
@@ -22311,10 +23491,6 @@ m/min</translation>
         <translation>Klik waar %1 wordt gemonteerd: een gat of een schacht; Enter laat het in de oorsprong vallen</translation>
     </message>
     <message>
-        <source>&lt;b&gt;%1&lt;/b&gt;&lt;br&gt;Shown where Enter drops it in, at the origin. Click where it mounts to place it there; dropped in, it is joined later with Joint.</source>
-        <translation>&lt;b&gt;%1&lt;/b&gt;&lt;br&gt;Getoond waar Enter het neerzet, bij de oorsprong. Klik op de plaats waar het wordt gemonteerd om het daar te plaatsen; neergezet, wordt het later samengevoegd met Joint.</translation>
-    </message>
-    <message>
         <source>By its frame %1, %2</source>
         <translation>Door zijn frame %1, %2</translation>
     </message>
@@ -22416,6 +23592,14 @@ m/min</translation>
         <translation>Plaatst een bibliotheekcomponent op een vlak, een werkvlak, een gat of een basisplaatraster</translation>
     </message>
     <message>
+        <source>Click a hole or a shaft for Place On, or press Enter to drop it in at the origin.</source>
+        <translation>Klik op een gat of een schacht voor Plaats op, of druk op Enter om het in de oorsprong neer te zetten.</translation>
+    </message>
+    <message>
+        <source>Click a face, a plane, a hole or a baseplate grid for Place On, or press Enter to drop it in at the origin.</source>
+        <translation>Klik op een zijvlak, een vlak, een gat of een basisplaatraster voor Plaats op, of druk op Enter om het in de oorsprong neer te zetten.</translation>
+    </message>
+    <message>
         <source>A face, a plane, a hole or a baseplate grid; none drops it in</source>
         <translation>Een vlak, een vlak, een gat of een basisplaat raster; geen druppelt het in</translation>
     </message>
@@ -22486,10 +23670,6 @@ m/min</translation>
     <message>
         <source>Select the target frame: a coordinate system or a point.</source>
         <translation>Selecteer het doelframe: een coördinatensysteem of een punt.</translation>
-    </message>
-    <message>
-        <source>Select the pivot point: a vertex, a point or a circle&apos;s center.</source>
-        <translation>Selecteer het draaipunt: een hoekpunt, een punt of het middelpunt van een cirkel.</translation>
     </message>
     <message>
         <source>Select what moves.</source>
@@ -22600,6 +23780,10 @@ m/min</translation>
         <translation>Een coördinatensysteem, of het punt waar het frame is: een hoekpunt, een punt of het centrum van een cirkel</translation>
     </message>
     <message>
+        <source>As the Z axis takes, turned square to Z; the component&apos;s X when empty</source>
+        <translation>Zoals de Z-as, haaks op Z gedraaid; de X van de component als het leeg is</translation>
+    </message>
+    <message>
         <source>Turn the frame&apos;s Z axis round</source>
         <translation>Draai de Z-as van het frame rond</translation>
     </message>
@@ -22700,8 +23884,28 @@ m/min</translation>
         <translation>Waaromheen de hoeken draaien en waarvandaan de afstanden worden gemeten</translation>
     </message>
     <message>
-        <source>A vertex, a point or a circle&apos;s center</source>
-        <translation>Een hoekpunt, een punt of het middelpunt van een cirkel</translation>
+        <source>Select the pivot point: a point, a vertex, a circle center, an edge midpoint or a planar face center.</source>
+        <translation>Selecteer het draaipunt: een punt, hoekpunt, cirkelmiddelpunt, ribbemidden of middelpunt van een vlak vlak.</translation>
+    </message>
+    <message>
+        <source>A point, vertex, circle center, edge midpoint or planar face center</source>
+        <translation>Een punt, hoekpunt, cirkelmiddelpunt, ribbemidden of middelpunt van een vlak vlak</translation>
+    </message>
+    <message>
+        <source>Point: from the Origin Point; Middle: from the middle of what moves</source>
+        <translation>Punt: vanaf het punt van oorsprong; Midden: vanaf het midden van wat verplaatst wordt</translation>
+    </message>
+    <message>
+        <source>The point that moves: a point, vertex, circle center, edge midpoint or planar face center</source>
+        <translation>Het punt dat verplaatst wordt: een punt, hoekpunt, cirkelmiddelpunt, ribbemidden of middelpunt van een vlak vlak</translation>
+    </message>
+    <message>
+        <source>Where the Origin Point goes: a point, vertex, circle center, edge midpoint or planar face center</source>
+        <translation>Waar het punt van oorsprong heen gaat: een punt, hoekpunt, cirkelmiddelpunt, ribbemidden of middelpunt van een vlak vlak</translation>
+    </message>
+    <message>
+        <source>Moves to the position: a point, vertex, circle center, edge midpoint or planar face center</source>
+        <translation>Verplaatst naar de positie: een punt, hoekpunt, cirkelmiddelpunt, ribbemidden of middelpunt van een vlak vlak</translation>
     </message>
     <message>
         <source>Create Copy</source>
@@ -22894,6 +24098,14 @@ m/min</translation>
     <message>
         <source>The tool bodies stay after the combine; off: they go</source>
         <translation>De gereedschapsvolumes blijven na het combineren; uit: ze verdwijnen</translation>
+    </message>
+    <message>
+        <source>Keep Appearances</source>
+        <translation>Uiterlijk behouden</translation>
+    </message>
+    <message>
+        <source>Faces the tools leave in the result keep the tools&apos; appearances; off: the target&apos;s</source>
+        <translation>Vlakken die de tools in het resultaat achterlaten, behouden het uiterlijk van de tools; uit: dat van het doel</translation>
     </message>
     <message>
         <source>The gap the cut leaves around the tool bodies on every side</source>
@@ -23144,6 +24356,10 @@ m/min</translation>
         <translation>Hoeveel langs Richting 1, het origineel meegeteld</translation>
     </message>
     <message>
+        <source>Copy to copy, or first to last; 0 with a Parameter Step and no Distance Step: the steps place them</source>
+        <translation>Van kopie tot kopie, of van eerste tot laatste; 0 met een parameterstap en geen afstandsstap: de stappen plaatsen ze</translation>
+    </message>
+    <message>
         <source>Copies against the direction</source>
         <translation>Kopieën tegen de richting</translation>
     </message>
@@ -23216,6 +24432,14 @@ m/min</translation>
         <translation>Incrementen</translation>
     </message>
     <message>
+        <source>Scale Across the Pattern Only</source>
+        <translation>Alleen over het patroon schalen</translation>
+    </message>
+    <message>
+        <source>Size per Step only across Directions 1 and 2: a cut keeps its depth</source>
+        <translation>Grootte per stap alleen over richting 1 en 2: een uitsnede behoudt zijn diepte</translation>
+    </message>
+    <message>
         <source>Boundary and overrides</source>
         <translation>Grens en overschrijvingen</translation>
     </message>
@@ -23280,10 +24504,6 @@ m/min</translation>
         <translation>Totale hoek</translation>
     </message>
     <message>
-        <source>The angle the copies spread over; a full turn spaces them evenly</source>
-        <translation>De hoek waarover de kopieën zich verspreiden; een volle draai verdeelt ze gelijkmatig</translation>
-    </message>
-    <message>
         <source>Symmetric</source>
         <translation>Symmetrisch</translation>
     </message>
@@ -23308,10 +24528,6 @@ m/min</translation>
         <translation>Totale hoek 2</translation>
     </message>
     <message>
-        <source>The angle the copies spread over about the second axis; a full turn: evenly</source>
-        <translation>De hoek waarover de kopieën zich verspreiden om de tweede as; een volle draai: gelijkmatig</translation>
-    </message>
-    <message>
         <source>Symmetric 2</source>
         <translation>Symmetrisch 2</translation>
     </message>
@@ -23322,6 +24538,14 @@ m/min</translation>
     <message>
         <source>Join the copies to their original body where they touch</source>
         <translation>Voeg de kopieën toe aan hun originele volume waar ze elkaar raken</translation>
+    </message>
+    <message>
+        <source>The angle the copies spread over; a full turn spaces them evenly; 0: Parameter Steps place them</source>
+        <translation>De hoek waarover de kopieën zich spreiden; een volle omwenteling verdeelt ze gelijkmatig; 0: parameterstappen plaatsen ze</translation>
+    </message>
+    <message>
+        <source>The angle the copies spread over about the second axis; a full turn: evenly; 0: steps place them</source>
+        <translation>De hoek waarover de kopieën zich rond de tweede as spreiden; een volle omwenteling: gelijkmatig; 0: stappen plaatsen ze</translation>
     </message>
     <message>
         <source>Turns the copy further about the axis from its even place</source>
@@ -24504,6 +25728,10 @@ m/min</translation>
         <translation>Kegel</translation>
     </message>
     <message>
+        <source>Tube</source>
+        <translation>Holle cilinder</translation>
+    </message>
+    <message>
         <source>Torus</source>
         <translation>Torus</translation>
     </message>
@@ -24590,6 +25818,22 @@ m/min</translation>
     <message>
         <source>0: a cone ending in an apex</source>
         <translation>0: een kegel die eindigt in een top</translation>
+    </message>
+    <message>
+        <source>A tube standing on a face, an axis or a point: a cylinder with a round bore</source>
+        <translation>Een buis op een vlak, een as of een punt: een cilinder met een ronde boring</translation>
+    </message>
+    <message>
+        <source>Outer Diameter</source>
+        <translation>Buitendiameter</translation>
+    </message>
+    <message>
+        <source>The outside&apos;s diameter, centered where the tube is placed</source>
+        <translation>De diameter van de buitenkant, gecentreerd waar de buis is geplaatst</translation>
+    </message>
+    <message>
+        <source>The bore&apos;s diameter: above 0 and below Outer Diameter</source>
+        <translation>De diameter van de boring: boven 0 en onder de buitendiameter</translation>
     </message>
     <message>
         <source>An empty component in the active one, or components made of bodies</source>
@@ -26127,12 +27371,16 @@ m/min</translation>
         <translation>Vast vlak</translation>
     </message>
     <message>
-        <source>The flat face that stays, or a curved face to lay flat</source>
-        <translation>Het vlakke vlak dat blijft, of een gebogen vlak om plat te liggen</translation>
+        <source>The flat face that stays, or a curved face or contour roll to lay flat</source>
+        <translation>Het vlakke vlak dat blijft staan, of een gebogen vlak of contourwalsing om uit te vouwen</translation>
     </message>
     <message>
         <source>Faces of the bends to open; none to lay a curved face flat</source>
         <translation>Vlakken van de bochten te openen; geen om een gebogen vlak plat te leggen</translation>
+    </message>
+    <message>
+        <source>A contour roll is unfolded whole: leave Bends empty, and pick the roll&apos;s face as the Fixed Face.</source>
+        <translation>Een contourwalsing wordt in zijn geheel uitgevouwen: laat Bochten leeg en kies een vlak van de walsing als Vast vlak.</translation>
     </message>
     <message>
         <source>Select bends of the same sheet.</source>
@@ -26835,8 +28083,8 @@ m/min</translation>
         <translation>Wanden en buigingen langs een geschetste doorsnede, op de rand van een plaat of als nieuwe plaat</translation>
     </message>
     <message>
-        <source>Lines of one sketch, in the order they run; without an edge, each chain apart makes a sheet</source>
-        <translation>Lijnen van een schets, in de volgorde waarin ze lopen; zonder rand maakt elke ketting apart een vel</translation>
+        <source>Lines of one sketch and arcs between them, in running order; without an edge, a sheet per chain</source>
+        <translation>Lijnen van één schets en bogen ertussen, in volgorde van verloop; zonder rand een plaat per keten</translation>
     </message>
     <message>
         <source>Straight edges of a sheet; the section starts on the first, at right angles to it</source>
@@ -27009,6 +28257,110 @@ m/min</translation>
     <message>
         <source>Select a sketch line on the face.</source>
         <translation>Selecteer een schetslijn op het vlak.</translation>
+    </message>
+    <message>
+        <source>Bump Bending</source>
+        <translation>Stapbuigen</translation>
+    </message>
+    <message>
+        <source>Makes a large-radius bend or sketched turn as small parallel bends</source>
+        <translation>Maakt een buiging met grote straal of een geschetste ombuiging als kleine evenwijdige buigingen</translation>
+    </message>
+    <message>
+        <source>A bend of a sheet to replace; or none, and a sketched section</source>
+        <translation>Een te vervangen buiging van een plaat; of geen, en een geschetste doorsnede</translation>
+    </message>
+    <message>
+        <source>Lines of one sketch with an arc or a curve between two of them, in running order</source>
+        <translation>Lijnen van één schets met een boog of een curve tussen telkens twee ervan, in volgorde van verloop</translation>
+    </message>
+    <message>
+        <source>How far the sheet runs along the sketch&apos;s normal: the length of every bend line</source>
+        <translation>Hoe ver de plaat langs de normaal van de schets loopt: de lengte van elke buiglijn</translation>
+    </message>
+    <message>
+        <source>Own Tooling Radius</source>
+        <translation>Eigen gereedschapsstraal</translation>
+    </message>
+    <message>
+        <source>Off: every bend takes the rules&apos; bend radius</source>
+        <translation>Uit: elke buiging krijgt de buigstraal van de regels</translation>
+    </message>
+    <message>
+        <source>Tooling Radius</source>
+        <translation>Gereedschapsstraal</translation>
+    </message>
+    <message>
+        <source>The inside radius each bend of the tooling makes</source>
+        <translation>De binnenstraal die elke buiging van het gereedschap maakt</translation>
+    </message>
+    <message>
+        <source>Tooling Limit</source>
+        <translation>Gereedschapslimiet</translation>
+    </message>
+    <message>
+        <source>On: a Tooling Radius below the Minimum Inside Radius is refused</source>
+        <translation>Aan: een gereedschapsstraal onder de minimale binnenstraal wordt geweigerd</translation>
+    </message>
+    <message>
+        <source>Minimum Inside Radius</source>
+        <translation>Minimale binnenstraal</translation>
+    </message>
+    <message>
+        <source>The smallest inside radius the tooling makes</source>
+        <translation>De kleinste binnenstraal die het gereedschap maakt</translation>
+    </message>
+    <message>
+        <source>Automatic: the fewest bends within the Maximum Deviation; Manual: a number of bends</source>
+        <translation>Automatisch: zo weinig mogelijk buigingen binnen de maximale afwijking; Handmatig: een aantal buigingen</translation>
+    </message>
+    <message>
+        <source>Number of Bends</source>
+        <translation>Aantal buigingen</translation>
+    </message>
+    <message>
+        <source>The bends of each turn; their angle, places and flats follow</source>
+        <translation>De buigingen van elke ombuiging; hun hoek, plaats en vlakke stukken volgen daaruit</translation>
+    </message>
+    <message>
+        <source>Limit Angle per Bend</source>
+        <translation>Hoek per buiging begrenzen</translation>
+    </message>
+    <message>
+        <source>On: no bend turns more than the Maximum Angle per Bend</source>
+        <translation>Aan: geen buiging draait verder dan de maximale hoek per buiging</translation>
+    </message>
+    <message>
+        <source>Maximum Angle per Bend</source>
+        <translation>Maximale hoek per buiging</translation>
+    </message>
+    <message>
+        <source>The largest angle one bend turns</source>
+        <translation>De grootste hoek die één buiging draait</translation>
+    </message>
+    <message>
+        <source>Maximum Deviation</source>
+        <translation>Maximale afwijking</translation>
+    </message>
+    <message>
+        <source>How far the formed inside may lie from the desired one; Manual warns past it</source>
+        <translation>Hoe ver de gevormde binnenkant van de gewenste mag afwijken; Handmatig waarschuwt daarboven</translation>
+    </message>
+    <message>
+        <source>Compare Sections</source>
+        <translation>Doorsneden vergelijken</translation>
+    </message>
+    <message>
+        <source>On: the desired and the formed inside sections show while the feature is selected</source>
+        <translation>Aan: de gewenste en de gevormde binnendoorsnede worden getoond zolang de bewerking geselecteerd is</translation>
+    </message>
+    <message>
+        <source>Select curves of one sketch: a section lies in its plane.</source>
+        <translation>Selecteer curven van één schets: een doorsnede ligt in haar vlak.</translation>
+    </message>
+    <message>
+        <source>Select a bend of a sheet, or the lines and curves of a section.</source>
+        <translation>Selecteer een buiging van een plaat, of de lijnen en curven van een doorsnede.</translation>
     </message>
     <message>
         <source>Finger Joint</source>
@@ -28659,6 +30011,38 @@ m/min</translation>
         <translation>Extra ruimte tussen de tekens, in procent van de hoogte; 0: die van het lettertype</translation>
     </message>
     <message>
+        <source>Line Spacing</source>
+        <translation>Regelafstand</translation>
+    </message>
+    <message>
+        <source>From one line&apos;s baseline to the next; 0 or empty: the font&apos;s</source>
+        <translation>Van de basislijn van de ene regel tot die van de volgende; 0 of leeg: die van het lettertype</translation>
+    </message>
+    <message>
+        <source>Width Scale (%)</source>
+        <translation>Breedteschaal (%)</translation>
+    </message>
+    <message>
+        <source>How wide the characters are, in percent of the font&apos;s width</source>
+        <translation>Hoe breed de tekens zijn, in procenten van de breedte van het lettertype</translation>
+    </message>
+    <message>
+        <source>Frame Margin</source>
+        <translation>Framemarge</translation>
+    </message>
+    <message>
+        <source>Space kept free inside each side of the frame</source>
+        <translation>Ruimte die binnen elke zijde van het frame vrij blijft</translation>
+    </message>
+    <message>
+        <source>Fit to Frame</source>
+        <translation>Aanpassen aan frame</translation>
+    </message>
+    <message>
+        <source>Makes the text smaller where it would not fit the frame, never larger than its height</source>
+        <translation>Maakt de tekst kleiner waar die niet in het frame past, maar nooit groter dan de ingestelde hoogte</translation>
+    </message>
+    <message>
         <source>Mirrors the text left to right; on a path, along the curve</source>
         <translation>Spiegelt de tekst van links naar rechts; op een pad, langs de curve</translation>
     </message>
@@ -28732,6 +30116,391 @@ m/min</translation>
             <numerusform>Volgt oorspronkelijke stukken: %n</numerusform>
             <numerusform>Volgt oorspronkelijke stukken: %n</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Points: %1 before, %2 after</source>
+        <translation>Punten: %1 ervoor, %2 erna</translation>
+    </message>
+    <message>
+        <source>Deviation %1 of tolerance %2</source>
+        <translation>Afwijking %1 van tolerantie %2</translation>
+    </message>
+    <message>
+        <source>Nothing to remove: the spline has the fewest points it can have.</source>
+        <translation>Niets te verwijderen: de spline heeft het minste aantal punten dat mogelijk is.</translation>
+    </message>
+    <message>
+        <source>Nothing to remove: every point of the spline is kept.</source>
+        <translation>Niets te verwijderen: elk punt van de spline blijft behouden.</translation>
+    </message>
+    <message>
+        <source>Nothing to remove: no point can go within the tolerance.</source>
+        <translation>Niets te verwijderen: geen enkel punt kan vervallen binnen de tolerantie.</translation>
+    </message>
+    <message>
+        <source>Removed with the points: %1</source>
+        <translation>Verwijderd met de punten: %1</translation>
+    </message>
+    <message>
+        <source>Simplify Spline…</source>
+        <translation>Spline vereenvoudigen…</translation>
+    </message>
+    <message>
+        <source>Removes the points a spline does not need to keep its shape</source>
+        <translation>Verwijdert de punten die een spline niet nodig heeft om zijn vorm te behouden</translation>
+    </message>
+    <message>
+        <source>Simplify Spline takes a spline of this sketch.</source>
+        <translation>Spline vereenvoudigen neemt een spline van deze schets.</translation>
+    </message>
+    <message>
+        <source>The spline to simplify</source>
+        <translation>De spline die vereenvoudigd wordt</translation>
+    </message>
+    <message>
+        <source>How far the simplified spline may be from the original</source>
+        <translation>Hoever de vereenvoudigde spline van het origineel mag afwijken</translation>
+    </message>
+    <message>
+        <source>Keep Constrained Points</source>
+        <translation>Vastgelegde punten behouden</translation>
+    </message>
+    <message>
+        <source>Keep points with constraints or dimensions, fixed points and own tangents</source>
+        <translation>Behoud punten met randvoorwaarden of maten, vaste punten en eigen raaklijnen</translation>
+    </message>
+    <message>
+        <source>Keep End Directions</source>
+        <translation>Eindrichtingen behouden</translation>
+    </message>
+    <message>
+        <source>Keep the directions at the ends of an open spline</source>
+        <translation>Behoud de richtingen aan de uiteinden van een open spline</translation>
+    </message>
+    <message>
+        <source>Draw the Curvature Comb of the previewed spline</source>
+        <translation>Teken de krommingskam van de spline in het voorbeeld</translation>
+    </message>
+    <message>
+        <source>Pick a spline.</source>
+        <translation>Kies een spline.</translation>
+    </message>
+    <message>
+        <source>Simplify Spline in %1</source>
+        <translation>Spline vereenvoudigen in %1</translation>
+    </message>
+    <message>
+        <source>The curves to repair; with none picked, all of the sketch&apos;s own profile curves</source>
+        <translation>De te herstellen curven; zonder selectie alle eigen profielcurven van de schets</translation>
+    </message>
+    <message>
+        <source>Open outlines: %1 before, %2 after. Closed outlines: %3 before, %4 after.</source>
+        <translation>Open omtrekken: %1 vooraf, %2 achteraf. Gesloten omtrekken: %3 vooraf, %4 achteraf.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Joins %n pair(s) of ends.</source>
+        <translation>
+            <numerusform>Verbindt %n paar uiteinden.</numerusform>
+            <numerusform>Verbindt %n paren uiteinden.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Closes %n wider gap(s) with lines.</source>
+        <translation>
+            <numerusform>Sluit %n bredere opening met lijnen.</numerusform>
+            <numerusform>Sluit %n bredere openingen met lijnen.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No two loose ends are within the tolerance of each other.</source>
+        <translation>Geen twee losse uiteinden liggen binnen de tolerantie van elkaar.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n gap(s) wider than the tolerance stay open, the widest %1: Bridge Larger Gaps closes them with lines.</source>
+        <translation>
+            <numerusform>%n opening breder dan de tolerantie blijft open, de breedste %1: Grotere openingen overbruggen sluit ze met lijnen.</numerusform>
+            <numerusform>%n openingen breder dan de tolerantie blijven open, de breedste %1: Grotere openingen overbruggen sluit ze met lijnen.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No curve repeats or overlaps another, and none has no length.</source>
+        <translation>Geen curve herhaalt of overlapt een andere, en geen enkele heeft lengte nul.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Removes %n repeated curve(s).</source>
+        <translation>
+            <numerusform>Verwijdert %n herhaalde curve.</numerusform>
+            <numerusform>Verwijdert %n herhaalde curven.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removes or joins %n overlapping line(s).</source>
+        <translation>
+            <numerusform>Verwijdert of verbindt %n overlappende lijn.</numerusform>
+            <numerusform>Verwijdert of verbindt %n overlappende lijnen.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removes %n piece(s) of no length.</source>
+        <translation>
+            <numerusform>Verwijdert %n stuk met lengte nul.</numerusform>
+            <numerusform>Verwijdert %n stukken met lengte nul.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No closed outlines cross each other.</source>
+        <translation>Geen gesloten omtrekken kruisen elkaar.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Welds %n overlapping outline(s) into the area they cover together.</source>
+        <translation>
+            <numerusform>Versmelt %n overlappende omtrek tot het gebied dat ze samen bedekken.</numerusform>
+            <numerusform>Versmelt %n overlappende omtrekken tot het gebied dat ze samen bedekken.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n outline(s) that branch stay as they are.</source>
+        <translation>
+            <numerusform>%n vertakte omtrek blijft zoals hij is.</numerusform>
+            <numerusform>%n vertakte omtrekken blijven zoals ze zijn.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Nothing to fit: no spline, conic, ellipse or polyline among the curves.</source>
+        <translation>Niets te benaderen: geen spline, kegelsnede, ellips of polylijn onder de curven.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Replaces %n curve(s) with lines, arcs and circles</source>
+        <translation>
+            <numerusform>Vervangt %n curve door lijnen, bogen en cirkels</numerusform>
+            <numerusform>Vervangt %n curven door lijnen, bogen en cirkels</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source> (lines: %1, arcs: %2, circles: %3; the largest deviation %4).</source>
+        <translation> (lijnen: %1, bogen: %2, cirkels: %3; grootste afwijking %4).</translation>
+    </message>
+    <message>
+        <source>No problems found.</source>
+        <translation>Geen problemen gevonden.</translation>
+    </message>
+    <message>
+        <source>Loose ends: %1. Crossings: %2. Self-intersections: %3. Duplicates: %4. Zero-length pieces: %5.</source>
+        <translation>Losse uiteinden: %1. Kruisingen: %2. Zelfdoorsnijdingen: %3. Duplicaten: %4. Stukken met lengte nul: %5.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n overlap(s) of closed outlines V-Carve takes.</source>
+        <translation>
+            <numerusform>%n overlapping van gesloten omtrekken die V-Carve toestaat.</numerusform>
+            <numerusform>%n overlappingen van gesloten omtrekken die V-Carve toestaat.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Overlap V-Carve takes</source>
+        <translation>Overlapping die V-Carve toestaat</translation>
+    </message>
+    <message>
+        <source>Loose end</source>
+        <translation>Los uiteinde</translation>
+    </message>
+    <message>
+        <source>Outlines cross</source>
+        <translation>Omtrekken kruisen</translation>
+    </message>
+    <message>
+        <source>Outline crosses itself</source>
+        <translation>Omtrek kruist zichzelf</translation>
+    </message>
+    <message>
+        <source>Curve on another</source>
+        <translation>Curve op een andere</translation>
+    </message>
+    <message>
+        <source>Piece of no length</source>
+        <translation>Stuk met lengte nul</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Tonen</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more place(s) not listed.</source>
+        <translation>
+            <numerusform>Nog %n plaats niet vermeld.</numerusform>
+            <numerusform>Nog %n plaatsen niet vermeld.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Join Open Ends…</source>
+        <translation>Open uiteinden verbinden…</translation>
+    </message>
+    <message>
+        <source>Joins curve ends that lie within a tolerance of each other into one point</source>
+        <translation>Verbindt curve-uiteinden die binnen een tolerantie van elkaar liggen tot één punt</translation>
+    </message>
+    <message>
+        <source>Ends at most this far apart are joined</source>
+        <translation>Uiteinden die hoogstens zo ver uit elkaar liggen, worden verbonden</translation>
+    </message>
+    <message>
+        <source>Bridge Larger Gaps</source>
+        <translation>Grotere openingen overbruggen</translation>
+    </message>
+    <message>
+        <source>Also closes wider gaps with lines, up to Bridge Up To</source>
+        <translation>Sluit ook bredere openingen met lijnen, tot Overbruggen tot</translation>
+    </message>
+    <message>
+        <source>Bridge Up To</source>
+        <translation>Overbruggen tot</translation>
+    </message>
+    <message>
+        <source>The widest gap closed with a line</source>
+        <translation>De breedste opening die met een lijn wordt gesloten</translation>
+    </message>
+    <message>
+        <source>Bridge Up To must be greater than the tolerance.</source>
+        <translation>Overbruggen tot moet groter zijn dan de tolerantie.</translation>
+    </message>
+    <message>
+        <source>Join Open Ends in %1</source>
+        <translation>Open uiteinden verbinden in %1</translation>
+    </message>
+    <message>
+        <source>Close with a Line</source>
+        <translation>Sluiten met een lijn</translation>
+    </message>
+    <message>
+        <source>Closes an open outline with a line between its two loose ends</source>
+        <translation>Sluit een open omtrek met een lijn tussen zijn twee losse uiteinden</translation>
+    </message>
+    <message>
+        <source>A curve of the open outline to close</source>
+        <translation>Een curve van de open omtrek die gesloten moet worden</translation>
+    </message>
+    <message>
+        <source>Pick a curve of the open outline.</source>
+        <translation>Selecteer een curve van de open omtrek.</translation>
+    </message>
+    <message>
+        <source>Closes the outline with a line %1 long.</source>
+        <translation>Sluit de omtrek met een lijn van %1 lang.</translation>
+    </message>
+    <message>
+        <source>Close with a Line in %1</source>
+        <translation>Sluiten met een lijn in %1</translation>
+    </message>
+    <message>
+        <source>Remove Duplicates</source>
+        <translation>Duplicaten verwijderen</translation>
+    </message>
+    <message>
+        <source>Removes repeated curves, lines lying on another and pieces of no length</source>
+        <translation>Verwijdert herhaalde curven, lijnen die op een andere liggen en stukken met lengte nul</translation>
+    </message>
+    <message>
+        <source>Remove Duplicates in %1</source>
+        <translation>Duplicaten verwijderen in %1</translation>
+    </message>
+    <message>
+        <source>Merge Regions</source>
+        <translation>Gebieden samenvoegen</translation>
+    </message>
+    <message>
+        <source>Welds overlapping closed outlines into one, keeping the counters</source>
+        <translation>Versmelt overlappende gesloten omtrekken tot één en behoudt de binnencontouren</translation>
+    </message>
+    <message>
+        <source>Merge Regions in %1</source>
+        <translation>Gebieden samenvoegen in %1</translation>
+    </message>
+    <message>
+        <source>Fit to Lines and Arcs…</source>
+        <translation>Benaderen met lijnen en bogen…</translation>
+    </message>
+    <message>
+        <source>Replaces splines and polylines with lines, arcs and circles within a tolerance</source>
+        <translation>Vervangt splines en polylijnen binnen een tolerantie door lijnen, bogen en cirkels</translation>
+    </message>
+    <message>
+        <source>How far the lines and arcs may be from the curves they replace</source>
+        <translation>Hoe ver de lijnen en bogen van de vervangen curven mogen afwijken</translation>
+    </message>
+    <message>
+        <source>Max Angle</source>
+        <translation>Max. hoek</translation>
+    </message>
+    <message>
+        <source>Where the curves turn by more than this, a corner is kept</source>
+        <translation>Waar de curven meer dan dit draaien, blijft een hoek behouden</translation>
+    </message>
+    <message>
+        <source>Keep the replaced curves as construction geometry</source>
+        <translation>Vervangen curven als constructiegeometrie behouden</translation>
+    </message>
+    <message>
+        <source>Max Angle must be more than 0 and at most 180 degrees.</source>
+        <translation>Max. hoek moet groter zijn dan 0 en ten hoogste 180 graden.</translation>
+    </message>
+    <message>
+        <source>Fit to Lines and Arcs in %1</source>
+        <translation>Benaderen met lijnen en bogen in %1</translation>
+    </message>
+    <message>
+        <source>Check Sketch</source>
+        <translation>Schets controleren</translation>
+    </message>
+    <message>
+        <source>Lists loose ends, crossings and duplicates that keep outlines open</source>
+        <translation>Somt losse uiteinden, kruisingen en duplicaten op die omtrekken open laten</translation>
+    </message>
+    <message>
+        <source>V-Carve Overlaps</source>
+        <translation>V-Carve-overlappingen</translation>
+    </message>
+    <message>
+        <source>Closed outlines may overlap, as V-Carve carves the area they cover together</source>
+        <translation>Gesloten omtrekken mogen overlappen, omdat V-Carve het gebied graveert dat ze samen bedekken</translation>
+    </message>
+    <message>
+        <source>Remove Exact Duplicates</source>
+        <translation>Exacte duplicaten verwijderen</translation>
+    </message>
+    <message>
+        <source>Removes repeated curves and pieces of no length, the only safe repairs</source>
+        <translation>Verwijdert herhaalde curven en stukken met lengte nul, de enige veilige reparaties</translation>
+    </message>
+    <message>
+        <source>Check Sketch in %1</source>
+        <translation>Schets %1 controleren</translation>
+    </message>
+    <message>
+        <source>Clean Up…</source>
+        <translation>Opschonen…</translation>
+    </message>
+    <message>
+        <source>Removes duplicates, joins open ends and checks the sketch in one step</source>
+        <translation>Verwijdert duplicaten, verbindt open uiteinden en controleert de schets in één stap</translation>
+    </message>
+    <message>
+        <source>Welds closed outlines that overlap, keeping the counters</source>
+        <translation>Versmelt gesloten omtrekken die overlappen en behoudt de binnencontouren</translation>
+    </message>
+    <message>
+        <source>Fit to Lines and Arcs</source>
+        <translation>Benaderen met lijnen en bogen</translation>
+    </message>
+    <message>
+        <source>Replaces splines and polylines with lines, arcs and circles</source>
+        <translation>Vervangt splines en polylijnen door lijnen, bogen en cirkels</translation>
+    </message>
+    <message>
+        <source>Fit Tolerance</source>
+        <translation>Benaderingstolerantie</translation>
+    </message>
+    <message>
+        <source>Clean Up in %1</source>
+        <translation>%1 opschonen</translation>
     </message>
     <message>
         <source>Lines end to end; drag from an end for an arc, tangent along the curve or normal across it</source>
@@ -29746,6 +31515,10 @@ m/min</translation>
     <message>
         <source>Edges this close are sewn; 0 for the kernel&apos;s own precision</source>
         <translation>Randen die zo dichtbij liggen worden genaaid; 0 voor de eigen precisie van de kernel</translation>
+    </message>
+    <message>
+        <source>The faces of the other bodies keep their appearances; off: they take the first body&apos;s</source>
+        <translation>De vlakken van de andere volumes behouden hun uiterlijk; uit: ze krijgen dat van het eerste volume</translation>
     </message>
     <message>
         <source>Thicken</source>
@@ -31228,8 +33001,16 @@ m/min</translation>
         <translation>Tabelpatroon</translation>
     </message>
     <message>
-        <source>Copies features to each row of a table, with the row&apos;s sizes</source>
-        <translation>Kopieert bewerkingen naar elke rij van een tabel, met de maten van die rij</translation>
+        <source>Copies features or bodies to each row of a table, features with the row&apos;s sizes</source>
+        <translation>Kopieert bewerkingen of volumes naar elke rij van een tabel, bewerkingen met de maten van de rij</translation>
+    </message>
+    <message>
+        <source>Features are built again with each row&apos;s values; bodies are copied as they are</source>
+        <translation>Bewerkingen worden opnieuw opgebouwd met de waarden van elke rij; volumes worden ongewijzigd gekopieerd</translation>
+    </message>
+    <message>
+        <source>The bodies to copy to each row&apos;s place</source>
+        <translation>De volumes die naar de plaats van elke rij worden gekopieerd</translation>
     </message>
     <message numerus="yes">
         <source>%1 (%n row(s))</source>
@@ -31917,6 +33698,10 @@ m/min</translation>
         <translation>Tekeningweergave invoegen</translation>
     </message>
     <message>
+        <source>%1 (uses this design)</source>
+        <translation>%1 (gebruikt dit ontwerp)</translation>
+    </message>
+    <message>
         <source>Base View</source>
         <translation>Basisweergave</translation>
     </message>
@@ -32242,6 +34027,10 @@ m/min</translation>
         <translation>Ontwerp van componenten</translation>
     </message>
     <message>
+        <source>Drawing Only design</source>
+        <translation>Ontwerp met alleen tekeningen</translation>
+    </message>
+    <message>
         <source>Custom design</source>
         <translation>Ontwerp op maat</translation>
     </message>
@@ -32449,6 +34238,28 @@ m/min</translation>
         <source>Bodies:</source>
         <translation>Organen:</translation>
     </message>
+    <message numerus="yes">
+        <source>The design&apos;s display (%n body(ies))</source>
+        <translation>
+            <numerusform>De weergave van het ontwerp (%n volume)</numerusform>
+            <numerusform>De weergave van het ontwerp (%n volumes)</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 (%n body(ies))</source>
+        <translation>
+            <numerusform>%1 (%n volume)</numerusform>
+            <numerusform>%1 (%n volumes)</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The bodies a Display State shows, exported without applying it</source>
+        <translation>De volumes die een weergavestatus toont, geëxporteerd zonder die toe te passen</translation>
+    </message>
+    <message>
+        <source>Display State:</source>
+        <translation>Weergavestatus:</translation>
+    </message>
     <message>
         <source>Where the design shows them</source>
         <translation>Waar het ontwerp ze laat zien</translation>
@@ -32598,6 +34409,10 @@ m/min</translation>
         <translation>Een USDZ-bestand bewaart de coördinaten van het ontwerp: kies deze of een ander type bestand.</translation>
     </message>
     <message>
+        <source>The Display State shows no bodies to export. Choose another, or All bodies.</source>
+        <translation>De weergavestatus toont geen volumes om te exporteren. Kies een andere, of Alle volumes.</translation>
+    </message>
+    <message>
         <source>There are no visible bodies to export. Show a body, or choose All bodies.</source>
         <translation>Er zijn geen zichtbare volumes om te exporteren. Toon een volume of kies Alle volumes.</translation>
     </message>
@@ -32666,6 +34481,18 @@ m/min</translation>
         <translation>Lagen:</translation>
     </message>
     <message>
+        <source>One sketch per layer</source>
+        <translation>Eén schets per laag</translation>
+    </message>
+    <message>
+        <source>Each checked layer goes into a new sketch of its own, named as the layer</source>
+        <translation>Elke aangevinkte laag gaat naar een eigen nieuwe schets, genoemd naar de laag</translation>
+    </message>
+    <message>
+        <source>%1 goes into a new sketch for each checked layer.</source>
+        <translation>%1 gaat voor elke aangevinkte laag naar een nieuwe schets.</translation>
+    </message>
+    <message>
         <source>Size:</source>
         <translation>Grootte:</translation>
     </message>
@@ -32682,44 +34509,8 @@ m/min</translation>
         <translation>Vink een laag aan om in te voegen.</translation>
     </message>
     <message>
-        <source>Insert SVG</source>
-        <translation>SVG invoegen</translation>
-    </message>
-    <message>
-        <source>Millimeters in the sketch per millimeter of the drawing</source>
-        <translation>Millimeters in de schets per millimeter van de tekening</translation>
-    </message>
-    <message>
         <source>Scale:</source>
         <translation>Schaal:</translation>
-    </message>
-    <message>
-        <source>Where the drawing&apos;s lower left corner goes in the sketch</source>
-        <translation>Waar de linkerbenedenhoek van de tekening in de schets komt</translation>
-    </message>
-    <message>
-        <source>Lower left at X:</source>
-        <translation>Linksonder bij X:</translation>
-    </message>
-    <message>
-        <source>Lower left at Y:</source>
-        <translation>Linksonder bij Y:</translation>
-    </message>
-    <message>
-        <source>Stroked paths as bands of their stroke width</source>
-        <translation>Lijmpaden als banden van hun lijndikte</translation>
-    </message>
-    <message>
-        <source>A stroked path becomes the outline of its stroke, a region to extrude; otherwise its middle line</source>
-        <translation>Een gestreken pad wordt de omtrek van zijn streek, een gebied dat moet worden uitgedrukt; anders wordt de middellijn</translation>
-    </message>
-    <message>
-        <source>Contents:</source>
-        <translation>Inhoud:</translation>
-    </message>
-    <message>
-        <source>%1 filled shapes, %2 stroked, %3 texts</source>
-        <translation>%1 gevulde vormen, %2 stroken, %3 teksten</translation>
     </message>
     <message>
         <source>Insert Points</source>
@@ -33886,8 +35677,8 @@ m/min</translation>
         <translation>Kies een ontwerpvoorinstelling.</translation>
     </message>
     <message>
-        <source>Hybrid allows every modeling operation. Assembly starts with a components-only root. Component keeps its sketches, features and bodies directly in Root, which takes no components, with outgoing links disabled.</source>
-        <translation>Assemblage begint met een root die alleen componenten bevat. Component houdt zijn schetsen, functies en volumes rechtstreeks in Root, die geen componenten neemt, waarbij uitgaande links uitgeschakeld zijn.</translation>
+        <source>Hybrid allows every modeling operation. Assembly starts with a components-only root. Component keeps its sketches, features and bodies directly in Root, which takes no components, with outgoing links disabled. Drawing Only holds drawings and purchased items, no model geometry, for schematics kept with an assembly.</source>
+        <translation>Hybride staat elke modelleerbewerking toe. Assemblage begint met een hoofdcomponent met alleen componenten. Component houdt zijn schetsen, bewerkingen en volumes direct in de hoofdcomponent, die geen componenten opneemt, met uitgaande koppelingen uitgeschakeld. Alleen tekeningen bevat tekeningen en gekochte artikelen, geen modelgeometrie, voor schema&apos;s die bij een assemblage horen.</translation>
     </message>
     <message>
         <source>&amp;Hybrid</source>
@@ -33900,6 +35691,10 @@ m/min</translation>
     <message>
         <source>&amp;Component</source>
         <translation>&amp;Component</translation>
+    </message>
+    <message>
+        <source>&amp;Drawing Only</source>
+        <translation>Alleen &amp;tekeningen</translation>
     </message>
     <message>
         <source>&amp;Remember my choice</source>
@@ -34502,6 +36297,10 @@ m/min</translation>
     <message>
         <source>DXF drawing in %1 (*.dxf)</source>
         <translation>DXF tekening in %1 (*.dxf)</translation>
+    </message>
+    <message>
+        <source>DXF %1 (*.dxf)</source>
+        <translation>DXF %1 (*.dxf)</translation>
     </message>
     <message>
         <source>Drag to share the height; double-click for the automatic split</source>
@@ -35774,12 +37573,12 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
         <translation>Tekst: Klik op de plaats waar de volgende tekst begint of sleep het kader.</translation>
     </message>
     <message>
-        <source>Printable Circle: click the center; the cap points along the sketch&apos;s +Y.</source>
-        <translation>Afdrukbare cirkel: klik op het midden; de kap wijst langs de +Y van de schets.</translation>
+        <source>Printable Circle: click the center; the cap points along the sketch&apos;s +Y unless a rotation is typed.</source>
+        <translation>Printbare cirkel: klik op het middelpunt; de kap wijst langs +Y van de schets, tenzij een rotatie wordt ingetypt.</translation>
     </message>
     <message>
-        <source>Printable Circle: click a point on the circle, or type the diameter (Tab: cap angle).</source>
-        <translation>Afdrukbare cirkel: klik op een punt op de cirkel, of typ de diameter (Tab: cap angle).</translation>
+        <source>Printable Circle: click a point on the circle, or type the diameter (Tab: cap angle, then rotation, counter-clockwise from the sketch&apos;s +Y).</source>
+        <translation>Printbare cirkel: klik op een punt op de cirkel of typ de diameter (Tab: kaphoek, dan rotatie, tegen de klok in vanaf +Y van de schets).</translation>
     </message>
     <message>
         <source>Cap Angle</source>
@@ -35792,10 +37591,6 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
     <message>
         <source>Break: click a curve to split it where the curves around the click cross it or points lie on it.</source>
         <translation>Breken: klik op een curve om deze te splitsen waar de curves rond de klik deze kruisen of punten erop liggen.</translation>
-    </message>
-    <message>
-        <source>Split at Point: click a curve where it is to be split.</source>
-        <translation>Splitsen op punt: klik op een curve waar deze gesplitst moet worden.</translation>
     </message>
     <message>
         <source>Trim: click the part of a curve to remove, or drag across the parts to remove.</source>
@@ -35974,12 +37769,12 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
         <translation>Kies een lijn of een boog</translation>
     </message>
     <message>
-        <source>a point and a line or arc, or two lines or arcs</source>
-        <translation>een punt en een lijn of boog, of twee lijnen of bogen</translation>
-    </message>
-    <message>
         <source>pick a line to mirror about or a point as the center</source>
         <translation>Kies een lijn om te spiegelen of een punt als het midden</translation>
+    </message>
+    <message>
+        <source>Split at Point: click a curve where it is to be split, or where curves meet to separate them.</source>
+        <translation>Splitsen op punt: klik op een kromme waar deze gesplitst moet worden, of waar krommen samenkomen om ze te scheiden.</translation>
     </message>
     <message>
         <source>Sketch Dimension: pick a line, circle, arc or point, of the sketch or a body edge or vertex (projected onto the sketch plane), a sketch axis or the origin, a Fit Point Spline&apos;s handle or a control polygon segment, then right-click for Driven.</source>
@@ -36006,12 +37801,24 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
         <translation>het punt is een uiteinde van de gekozen curve: kies een uiteinde van een andere curve</translation>
     </message>
     <message>
+        <source>pick a third point to hold at the middle of the two</source>
+        <translation>kies een derde punt dat in het midden van de twee wordt gehouden</translation>
+    </message>
+    <message>
+        <source>pick a line, an arc or a second point</source>
+        <translation>kies een lijn, een boog of een tweede punt</translation>
+    </message>
+    <message>
         <source>pick a curve of the first one&apos;s kind</source>
         <translation>Kies een curve van het eerste soort</translation>
     </message>
     <message>
         <source>it does not fit</source>
         <translation>Het past niet</translation>
+    </message>
+    <message>
+        <source>Midpoint added: the middle point is held halfway between the other two, kept as a Symmetry about it.</source>
+        <translation>Middenpunt toegevoegd: het middelste punt wordt halverwege de andere twee gehouden, als symmetrie daaromheen vastgelegd.</translation>
     </message>
     <message>
         <source>%1: %2 of %3 added; the others were refused: %4</source>
@@ -36060,6 +37867,14 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
     <message>
         <source>a line or a spline handle, or two points or midpoints</source>
         <translation>Een lijn of een spline-greep, of twee punten of middelpunten</translation>
+    </message>
+    <message>
+        <source>the point to hold at the middle of the two</source>
+        <translation>het punt dat in het midden van de twee wordt gehouden</translation>
+    </message>
+    <message>
+        <source>a point and a line or arc, two lines or arcs, or three points</source>
+        <translation>een punt en een lijn of boog, twee lijnen of bogen, of drie punten</translation>
     </message>
     <message>
         <source>a line to mirror about or a point as the center</source>
@@ -36216,6 +38031,13 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
     <message>
         <source>Could not paste: %1</source>
         <translation>Kan niet plakken: %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n drafting entities a sketch has no place for left out</source>
+        <translation>
+            <numerusform>%n tekenentiteit waarvoor een schets geen plaats heeft weggelaten</numerusform>
+            <numerusform>%n tekenentiteiten waarvoor een schets geen plaats heeft weggelaten</numerusform>
+        </translation>
     </message>
     <message>
         <source>Pasted: %1.</source>
@@ -37928,6 +39750,26 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
         <source>Roll: check the value.</source>
         <translation>Rol: controleer de waarde.</translation>
     </message>
+    <message>
+        <source>This feature makes no curve: pick a curve feature&apos;s curve, or geometry in the view.</source>
+        <translation>Deze bewerking maakt geen kromme: kies de kromme van een krommebewerking of geometrie in de weergave.</translation>
+    </message>
+    <message>
+        <source>Shows or hides %1</source>
+        <translation>Toont of verbergt %1</translation>
+    </message>
+    <message>
+        <source>The drawing&apos;s 2D content could not be read: %1</source>
+        <translation>De 2D-inhoud van de tekening kon niet worden gelezen: %1</translation>
+    </message>
+    <message>
+        <source>The drawing&apos;s 3D content could not be read: %1</source>
+        <translation>De 3D-inhoud van de tekening kon niet worden gelezen: %1</translation>
+    </message>
+    <message>
+        <source>Made smaller to fit the frame: %1 %2 high</source>
+        <translation>Kleiner gemaakt om in het frame te passen: %1 %2 hoog</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -37996,6 +39838,84 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
     </message>
 </context>
 <context>
+    <name>RecognizeThreads</name>
+    <message>
+        <source>%1 mm</source>
+        <translation>%1 mm</translation>
+    </message>
+    <message>
+        <source>Recognize Threads…</source>
+        <translation>Schroefdraad herkennen…</translation>
+    </message>
+    <message>
+        <source>%1 internal thread, %2 long</source>
+        <translation>Binnenschroefdraad %1, %2 lang</translation>
+    </message>
+    <message>
+        <source>%1 external thread, %2 long</source>
+        <translation>Buitenschroefdraad %1, %2 lang</translation>
+    </message>
+    <message>
+        <source>Internal thread of pitch %1, %2 long: choose its size</source>
+        <translation>Binnenschroefdraad met spoed %1, %2 lang: kies de grootte</translation>
+    </message>
+    <message>
+        <source>External thread of pitch %1, %2 long: choose its size</source>
+        <translation>Buitenschroefdraad met spoed %1, %2 lang: kies de grootte</translation>
+    </message>
+    <message>
+        <source>Internal thread of Ø%1 and pitch %2: no size of the thread table fits</source>
+        <translation>Binnenschroefdraad van Ø%1 en spoed %2: geen grootte uit de schroefdraadtabel past</translation>
+    </message>
+    <message>
+        <source>External thread of Ø%1 and pitch %2: no size of the thread table fits</source>
+        <translation>Buitenschroefdraad van Ø%1 en spoed %2: geen grootte uit de schroefdraadtabel past</translation>
+    </message>
+    <message>
+        <source>%1, left-hand</source>
+        <translation>%1, linksdraaiend</translation>
+    </message>
+    <message>
+        <source>%1 (cannot be converted: %2)</source>
+        <translation>%1 (kan niet worden omgezet: %2)</translation>
+    </message>
+    <message>
+        <source>Could not recognize threads in %1: %2</source>
+        <translation>Kan geen schroefdraad herkennen in %1: %2</translation>
+    </message>
+    <message>
+        <source>No modeled threads found in %1.</source>
+        <translation>Geen gemodelleerde schroefdraad gevonden in %1.</translation>
+    </message>
+    <message>
+        <source>Recognize Threads</source>
+        <translation>Schroefdraad herkennen</translation>
+    </message>
+    <message>
+        <source>Threads modeled as grooves in %1. Checked threads become cosmetic threads: the grooves are replaced by the plain hole or shaft, and the imported body stays as it was before the conversion.</source>
+        <translation>Schroefdraad gemodelleerd als groeven in %1. Aangevinkte schroefdraden worden cosmetische schroefdraden: de groeven worden vervangen door het gladde gat of de gladde as, en het geïmporteerde volume blijft zoals het vóór de omzetting was.</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Grootte</translation>
+    </message>
+    <message>
+        <source>Convert</source>
+        <translation>Omzetten</translation>
+    </message>
+    <message>
+        <source>Choose a size</source>
+        <translation>Kies een grootte</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n thread(s) converted to cosmetic threads.</source>
+        <translation>
+            <numerusform>%n schroefdraad omgezet naar cosmetische schroefdraad.</numerusform>
+            <numerusform>%n schroefdraden omgezet naar cosmetische schroefdraden.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>RemoteController</name>
     <message>
         <source>S&amp;ync Now</source>
@@ -38008,6 +39928,70 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
 </context>
 <context>
     <name>RenderDevice</name>
+    <message>
+        <source>CPU: %1</source>
+        <translation>CPU: %1</translation>
+    </message>
+    <message>
+        <source>Automatic (%1)</source>
+        <translation>Automatisch (%1)</translation>
+    </message>
+    <message>
+        <source>NVIDIA CUDA GPUs</source>
+        <translation>NVIDIA CUDA GPUs</translation>
+    </message>
+    <message>
+        <source>NVIDIA OptiX GPUs</source>
+        <translation>NVIDIA OptiX GPUs</translation>
+    </message>
+    <message>
+        <source>AMD HIP GPUs</source>
+        <translation>AMD HIP GPUs</translation>
+    </message>
+    <message>
+        <source>Apple Metal GPUs</source>
+        <translation>Apple Metal GPUs</translation>
+    </message>
+    <message>
+        <source>Intel oneAPI GPUs</source>
+        <translation>Intel oneAPI GPUs</translation>
+    </message>
+    <message>
+        <source>%1 GPUs</source>
+        <translation>%1 GPUs</translation>
+    </message>
+    <message>
+        <source>%1, but their driver was not found</source>
+        <translation>%1, maar hun stuurprogramma is niet gevonden</translation>
+    </message>
+    <message>
+        <source>%1, but this installation lacks the programs that render on them</source>
+        <translation>%1, maar deze installatie mist de programma&apos;s die erop renderen</translation>
+    </message>
+    <message>
+        <source>%1, and none was found</source>
+        <translation>%1, en er is geen gevonden</translation>
+    </message>
+    <message>
+        <source>Render devices not listed: %1</source>
+        <translation>Niet vermelde renderapparaten: %1</translation>
+    </message>
+    <message>
+        <source>No GPU for rendering was found</source>
+        <translation>Er is geen GPU voor renderen gevonden</translation>
+    </message>
+    <message>
+        <source>No GPU for rendering: this MitCad renders on the CPU only</source>
+        <translation>Geen GPU voor renderen: deze MitCad rendert alleen op de CPU</translation>
+    </message>
+    <message>
+        <source>No GPU for rendering: this MitCad renders on %1</source>
+        <translation>Geen GPU voor renderen: deze MitCad rendert op %1</translation>
+    </message>
+    <message>
+        <source>%1. Rendering uses the CPU.</source>
+        <translation>%1. Renderen gebruikt de CPU.</translation>
+    </message>
     <message>
         <source>there is no render worker</source>
         <translation>Er is geen render worker</translation>
@@ -38224,12 +40208,20 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
         <translation>Uiterlijken</translation>
     </message>
     <message>
+        <source>Filters</source>
+        <translation>Filters</translation>
+    </message>
+    <message>
         <source>New Setup</source>
         <translation>Opspanning</translation>
     </message>
     <message>
         <source>Auto Constrain</source>
         <translation>Auto beperken</translation>
+    </message>
+    <message>
+        <source>Profiles</source>
+        <translation>Profielen</translation>
     </message>
     <message>
         <source>Fasteners</source>
@@ -38266,6 +40258,10 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
     <message>
         <source>Insert</source>
         <translation>Invoegen</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Maken</translation>
     </message>
     <message>
         <source>Mesh</source>
@@ -38310,10 +40306,6 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
     <message>
         <source>BOM</source>
         <translation>Stuklijst</translation>
-    </message>
-    <message>
-        <source>Notes</source>
-        <translation>Opmerkingen</translation>
     </message>
     <message>
         <source>Analysis</source>
@@ -38376,8 +40368,56 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
         <translation>Maat</translation>
     </message>
     <message>
+        <source>Multiline</source>
+        <translation>Meerregelig</translation>
+    </message>
+    <message>
+        <source>Multileader</source>
+        <translation>Meerv. leider</translation>
+    </message>
+    <message>
+        <source>Leader</source>
+        <translation>Leider</translation>
+    </message>
+    <message>
         <source>Fillet</source>
         <translation>Afronden</translation>
+    </message>
+    <message>
+        <source>Layer Off</source>
+        <translation>Uitschakelen</translation>
+    </message>
+    <message>
+        <source>Freeze</source>
+        <translation>Bevriezen</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>Vergrendelen</translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation>Ontgrendelen</translation>
+    </message>
+    <message>
+        <source>Merge</source>
+        <translation>Samenvoegen</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Verwijderen</translation>
+    </message>
+    <message>
+        <source>Thaw All</source>
+        <translation>Alle ontdooien</translation>
+    </message>
+    <message>
+        <source>To Sheet</source>
+        <translation>Naar blad</translation>
+    </message>
+    <message>
+        <source>Current</source>
+        <translation>Huidig</translation>
     </message>
     <message>
         <source>Horiz/Vert</source>
@@ -38622,6 +40662,10 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
     <message>
         <source>Centerline</source>
         <translation>Middellijn</translation>
+    </message>
+    <message>
+        <source>Custom Table</source>
+        <translation>Eigen tabel</translation>
     </message>
     <message>
         <source>Circular Pattern</source>
@@ -39536,14 +41580,6 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
         <translation>Voork.: Git</translation>
     </message>
     <message>
-        <source>Selection Filters</source>
-        <translation>Selectiefilters</translation>
-    </message>
-    <message>
-        <source>Selection Filter</source>
-        <translation>Selectiefilter</translation>
-    </message>
-    <message>
         <source>Projected Curve</source>
         <translation>Proj. curve</translation>
     </message>
@@ -39574,6 +41610,58 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
     <message>
         <source>Joints</source>
         <translation>Verbindingen</translation>
+    </message>
+    <message>
+        <source>Simplify Spline</source>
+        <translation>Vereenvoudig</translation>
+    </message>
+    <message>
+        <source>2D Sketches</source>
+        <translation>2D-schetsen</translation>
+    </message>
+    <message>
+        <source>Surfaces</source>
+        <translation>Oppervlakken</translation>
+    </message>
+    <message>
+        <source>Meshes</source>
+        <translation>Meshes</translation>
+    </message>
+    <message>
+        <source>Annot.</source>
+        <translation>Annot.</translation>
+    </message>
+    <message>
+        <source>Sketch Line</source>
+        <translation>Schetslijn</translation>
+    </message>
+    <message>
+        <source>Sketch Circle</source>
+        <translation>Schetscirkel</translation>
+    </message>
+    <message>
+        <source>Hatch Fill</source>
+        <translation>Arceren</translation>
+    </message>
+    <message>
+        <source>Finish Sketch</source>
+        <translation>Voltooien</translation>
+    </message>
+    <message>
+        <source>Cancel Sketch</source>
+        <translation>Annuleren</translation>
+    </message>
+    <message>
+        <source>Join Open Ends</source>
+        <translation>Verbinden</translation>
+    </message>
+    <message>
+        <source>Merge Regions</source>
+        <translation>Samenvoegen</translation>
+    </message>
+    <message>
+        <source>Check Sketch</source>
+        <translation>Controleren</translation>
     </message>
     <message>
         <source>Capture Position</source>
@@ -39688,6 +41776,10 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
         <translation>Vlak langs pad</translation>
     </message>
     <message>
+        <source>Annotations</source>
+        <translation>Annotaties</translation>
+    </message>
+    <message>
         <source>Open Log Folder</source>
         <translation>Open logmap</translation>
     </message>
@@ -39710,6 +41802,14 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
     <message>
         <source>Center Point Slot</source>
         <translation>Sleuf middelpt.</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>Filter</translation>
+    </message>
+    <message>
+        <source>Close with a Line</source>
+        <translation>Sluiten met lijn</translation>
     </message>
 </context>
 <context>
@@ -40011,6 +42111,18 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
         <translation>Delen</translation>
     </message>
     <message>
+        <source>Drafting</source>
+        <translation>2D-tekenen</translation>
+    </message>
+    <message>
+        <source>Draw</source>
+        <translation>Tekenen</translation>
+    </message>
+    <message>
+        <source>Layers</source>
+        <translation>Lagen</translation>
+    </message>
+    <message>
         <source>Project / Intersect</source>
         <translation>Projecteren / snijden</translation>
     </message>
@@ -40111,6 +42223,10 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
     <message>
         <source>a plane that is gone</source>
         <translation>een vlak dat er niet meer is</translation>
+    </message>
+    <message>
+        <source>%1 plane of %2</source>
+        <translation>%1-vlak van %2</translation>
     </message>
     <message>
         <source>offset %1</source>
@@ -42800,6 +44916,10 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
         <translation>Ingesloten hoek</translation>
     </message>
     <message>
+        <source>Inner Diameter</source>
+        <translation>Binnendiameter</translation>
+    </message>
+    <message>
         <source>Inset</source>
         <translation>Inspringen</translation>
     </message>
@@ -43266,6 +45386,10 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
     <message>
         <source>Text</source>
         <translation>Tekst</translation>
+    </message>
+    <message>
+        <source>Z Offset</source>
+        <translation>Z-offset</translation>
     </message>
     <message>
         <source>%1 of Side 2</source>
@@ -43966,8 +46090,8 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
         <translation>Voeg een woning toe</translation>
     </message>
     <message>
-        <source>Automatic: masses, areas and volumes take the design&apos;s decimals, other values as many as they have</source>
-        <translation>Automatisch: massa&apos;s, oppervlakten en volumes gebruiken de decimalen van het ontwerp, andere waarden evenveel als ze hebben</translation>
+        <source>Automatic: the design&apos;s Decimals when it has them, else as many as the value has</source>
+        <translation>Automatisch: de decimalen van het ontwerp als het die heeft, anders zoveel als de waarde heeft</translation>
     </message>
     <message>
         <source>Level</source>
@@ -44190,6 +46314,10 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
     <message>
         <source>Auto</source>
         <translation>Automatisch</translation>
+    </message>
+    <message>
+        <source>Automatic: dark on a light background, light on a dark one</source>
+        <translation>Automatisch: donker op een lichte achtergrond, licht op een donkere</translation>
     </message>
     <message numerus="yes">
         <source>%n annotation(s)</source>
@@ -45011,6 +47139,10 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
         <translation>Laatste positie %1</translation>
     </message>
     <message>
+        <source>display state %1</source>
+        <translation>weergavestatus %1</translation>
+    </message>
+    <message>
         <source>purchased item %1</source>
         <translation>gekocht artikel %1</translation>
     </message>
@@ -45345,6 +47477,10 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
         <translation>Verwijderen uit de constructieset</translation>
     </message>
     <message>
+        <source>Dependencies…</source>
+        <translation>Afhankelijkheden…</translation>
+    </message>
+    <message>
         <source>Save as Holder…</source>
         <translation>Opslaan als houder…</translation>
     </message>
@@ -45463,6 +47599,11 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
         <translation>Animate %1</translation>
     </message>
     <message>
+        <source>Sketches</source>
+        <comment>a component&apos;s context menu: its sketches shown or hidden</comment>
+        <translation>Schetsen</translation>
+    </message>
+    <message>
         <source>Show in Timeline Only</source>
         <translation>Alleen weergeven in tijdlijn</translation>
     </message>
@@ -45515,6 +47656,11 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
         <translation>Printplaatopties…</translation>
     </message>
     <message>
+        <source>Link</source>
+        <comment>a linked design&apos;s context menu: its file, its parts and its envelope</comment>
+        <translation>Link</translation>
+    </message>
+    <message>
         <source>Locate Missing File…</source>
         <translation>Ontbrekend bestand zoeken…</translation>
     </message>
@@ -45550,6 +47696,23 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
     <message>
         <source>Reset Pose</source>
         <translation>Pose opnieuw instellen</translation>
+    </message>
+    <message>
+        <source>Pose</source>
+        <comment>a component&apos;s context menu: its assembly pose</comment>
+        <translation>Pose</translation>
+    </message>
+    <message>
+        <source>Show in Whole Design</source>
+        <translation>Tonen in hele ontwerp</translation>
+    </message>
+    <message>
+        <source>Show in Subassembly</source>
+        <translation>Tonen in subassemblage</translation>
+    </message>
+    <message>
+        <source>Save Display State</source>
+        <translation>Weergavestatus opslaan</translation>
     </message>
     <message>
         <source>Edit %1</source>
@@ -45662,6 +47825,10 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
     <message>
         <source>Edit Named View…</source>
         <translation>Benoemde weergave bewerken…</translation>
+    </message>
+    <message>
+        <source>Display State</source>
+        <translation>Weergavestatus</translation>
     </message>
     <message>
         <source>New Section Analysis</source>
@@ -45842,6 +48009,14 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
     <message>
         <source>Capture Again</source>
         <translation>Opnieuw vastleggen</translation>
+    </message>
+    <message>
+        <source>Apply Display State</source>
+        <translation>Weergavestatus toepassen</translation>
+    </message>
+    <message>
+        <source>Update with Current Display</source>
+        <translation>Bijwerken met huidige weergave</translation>
     </message>
     <message>
         <source>Add Purchased Item…</source>
@@ -46251,6 +48426,14 @@ Bij elkaar gehouden, de componenten krijgen: %2</translation>
         <translation>Naam van de groep:</translation>
     </message>
     <message>
+        <source>Edit Frame</source>
+        <translation>Frame bewerken</translation>
+    </message>
+    <message>
+        <source>Delete Frame</source>
+        <translation>Frame verwijderen</translation>
+    </message>
+    <message>
         <source>The fit changes the parameter %1, which other places use too.</source>
         <translation>De fit verandert de parameter %1, die andere plaatsen ook gebruiken.</translation>
     </message>
@@ -46527,6 +48710,10 @@ Ongedaan maken draait de bewerking en de scheiding samen terug.</translation>
         <translation>Dit ontwerp</translation>
     </message>
     <message>
+        <source>Clear Face Appearances</source>
+        <translation>Uiterlijk van vlakken wissen</translation>
+    </message>
+    <message>
         <source>Default Material…</source>
         <translation>Standaard materiaal…</translation>
     </message>
@@ -46565,6 +48752,58 @@ Ongedaan maken draait de bewerking en de scheiding samen terug.</translation>
     <message>
         <source>Some rows were left as they are: dimmed by Isolate, hidden with a component above them, or following a Show When condition.</source>
         <translation>Sommige rijen zijn ongewijzigd gelaten: gedimd door Isoleren, verborgen door een component erboven of volgend op een voorwaarde Tonen wanneer.</translation>
+    </message>
+    <message>
+        <source>Origins</source>
+        <translation>Oorsprongen</translation>
+    </message>
+    <message>
+        <source>Planes</source>
+        <translation>Vlakken</translation>
+    </message>
+    <message>
+        <source>Axes</source>
+        <translation>Assen</translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation>Punten</translation>
+    </message>
+    <message>
+        <source>Curves</source>
+        <translation>Krommen</translation>
+    </message>
+    <message>
+        <source>Planar Sketches</source>
+        <translation>Vlakke schetsen</translation>
+    </message>
+    <message>
+        <source>3D Sketches</source>
+        <translation>3D-schetsen</translation>
+    </message>
+    <message>
+        <source>Surface Bodies</source>
+        <translation>Oppervlaktevolumes</translation>
+    </message>
+    <message>
+        <source>Mesh Bodies</source>
+        <translation>Meshvolumes</translation>
+    </message>
+    <message>
+        <source>Joints</source>
+        <translation>Verbindingen</translation>
+    </message>
+    <message>
+        <source>Model Annotations</source>
+        <translation>Modelannotaties</translation>
+    </message>
+    <message>
+        <source>Hidden in the whole design or in a subassembly above; show it there</source>
+        <translation>Verborgen in het hele ontwerp of in een bovenliggende subassemblage; toon het daar</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Geen</translation>
     </message>
 </context>
 <context>
@@ -46986,8 +49225,20 @@ Ongedaan maken draait de bewerking en de scheiding samen terug.</translation>
         <translation>Rechts</translation>
     </message>
     <message>
-        <source>Double-click to look from here</source>
-        <translation>Dubbelklik om vanaf hier te kijken</translation>
+        <source>Click to look from here</source>
+        <translation>Klik om vanaf hier te kijken</translation>
+    </message>
+    <message>
+        <source>Click to look from here with the display state %1</source>
+        <translation>Klik om van hieruit te kijken met de weergavestatus %1</translation>
+    </message>
+    <message>
+        <source>Display States</source>
+        <translation>Weergavestatussen</translation>
+    </message>
+    <message>
+        <source>Double-click to apply this display state</source>
+        <translation>Dubbelklik om deze weergavestatus toe te passen</translation>
     </message>
     <message>
         <source>Selection Sets</source>
@@ -51892,8 +54143,32 @@ Ongedaan maken draait de bewerking en de scheiding samen terug.</translation>
         <translation>%1 geselecteerd, %2 ontbreekt</translation>
     </message>
     <message>
+        <source>%1 selected, 1 with an error</source>
+        <translation>%1 geselecteerd, 1 met een fout</translation>
+    </message>
+    <message>
+        <source>%1 selected, %2 with errors</source>
+        <translation>%1 geselecteerd, %2 met fouten</translation>
+    </message>
+    <message>
+        <source>%1 selected, 1 with a warning</source>
+        <translation>%1 geselecteerd, 1 met een waarschuwing</translation>
+    </message>
+    <message>
+        <source>%1 selected, %2 with warnings</source>
+        <translation>%1 geselecteerd, %2 met waarschuwingen</translation>
+    </message>
+    <message>
         <source>%1 (missing)</source>
         <translation>%1 (vermist)</translation>
+    </message>
+    <message>
+        <source>%1 (error)</source>
+        <translation>%1 (fout)</translation>
+    </message>
+    <message>
+        <source>%1 (warning)</source>
+        <translation>%1 (waarschuwing)</translation>
     </message>
     <message>
         <source>The operation acts on every eligible body while none is picked</source>
@@ -53550,6 +55825,10 @@ Click: %2</translation>
         <translation> (verborgen)</translation>
     </message>
     <message>
+        <source> — the cut failed here</source>
+        <translation> — het uitsnijden is hier mislukt</translation>
+    </message>
+    <message>
         <source> — outside current cut</source>
         <translation> — buitenstroomafsnijding</translation>
     </message>
@@ -53610,6 +55889,336 @@ Click: %2</translation>
     <message>
         <source>%1 cannot be written: %2</source>
         <translation>%1 kan niet worden geschreven: %2</translation>
+    </message>
+</context>
+<context>
+    <name>mitcad::DependenciesDialog</name>
+    <message>
+        <source>%1 in %2</source>
+        <translation>%1 in %2</translation>
+    </message>
+    <message>
+        <source>%1 (suppressed)</source>
+        <translation>%1 (onderdrukt)</translation>
+    </message>
+    <message>
+        <source>%1 = %2</source>
+        <translation>%1 = %2</translation>
+    </message>
+    <message>
+        <source>XZ Plane</source>
+        <translation>XZ-vlak</translation>
+    </message>
+    <message>
+        <source>YZ Plane</source>
+        <translation>YZ-vlak</translation>
+    </message>
+    <message>
+        <source>XY Plane</source>
+        <translation>XY-vlak</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 van %2</translation>
+    </message>
+    <message>
+        <source>Linked file %1</source>
+        <translation>Gekoppeld bestand %1</translation>
+    </message>
+    <message>
+        <source>Assembly around the design (%1)</source>
+        <translation>Assemblage rond het ontwerp (%1)</translation>
+    </message>
+    <message>
+        <source>A feature the design no longer has</source>
+        <translation>Een bewerking die het ontwerp niet meer heeft</translation>
+    </message>
+    <message>
+        <source>Sketch plane</source>
+        <translation>Schetsvlak</translation>
+    </message>
+    <message>
+        <source>Projection</source>
+        <translation>Projectie</translation>
+    </message>
+    <message>
+        <source>Projected sketch</source>
+        <translation>Geprojecteerde schets</translation>
+    </message>
+    <message>
+        <source>Profile</source>
+        <translation>Profiel</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>Pad</translation>
+    </message>
+    <message>
+        <source>Parameter</source>
+        <translation>Parameter</translation>
+    </message>
+    <message>
+        <source>Parameter %1</source>
+        <translation>Parameter %1</translation>
+    </message>
+    <message>
+        <source>Formula</source>
+        <translation>Formule</translation>
+    </message>
+    <message>
+        <source>Formula with %1</source>
+        <translation>Formule met %1</translation>
+    </message>
+    <message>
+        <source>Cut scope</source>
+        <translation>Snijbereik</translation>
+    </message>
+    <message>
+        <source>Geometry at a placement</source>
+        <translation>Geometrie op een plaatsing</translation>
+    </message>
+    <message>
+        <source>Positions it</source>
+        <translation>Positioneert het</translation>
+    </message>
+    <message>
+        <source>Pattern</source>
+        <translation>Patroon</translation>
+    </message>
+    <message>
+        <source>Placement</source>
+        <translation>Plaatsing</translation>
+    </message>
+    <message>
+        <source>Linked file</source>
+        <translation>Gekoppeld bestand</translation>
+    </message>
+    <message>
+        <source>Linked to the assembly</source>
+        <translation>Gekoppeld aan de assemblage</translation>
+    </message>
+    <message>
+        <source>Input</source>
+        <translation>Invoer</translation>
+    </message>
+    <message>
+        <source>%1 at %2</source>
+        <translation>%1 bij %2</translation>
+    </message>
+    <message>
+        <source>Source is gone</source>
+        <translation>Bron bestaat niet meer</translation>
+    </message>
+    <message>
+        <source>No longer matches its source</source>
+        <translation>Komt niet meer overeen met de bron</translation>
+    </message>
+    <message>
+        <source>Missing</source>
+        <translation>Ontbreekt</translation>
+    </message>
+    <message>
+        <source>Fails</source>
+        <translation>Mislukt</translation>
+    </message>
+    <message>
+        <source>Fails: %1</source>
+        <translation>Mislukt: %1</translation>
+    </message>
+    <message>
+        <source>External</source>
+        <translation>Extern</translation>
+    </message>
+    <message>
+        <source>Circular: leads back to an object above</source>
+        <translation>Circulair: leidt terug naar een object hierboven</translation>
+    </message>
+    <message>
+        <source>Also listed above</source>
+        <translation>Ook hierboven vermeld</translation>
+    </message>
+    <message>
+        <source>Fails with the change</source>
+        <translation>Mislukt met de wijziging</translation>
+    </message>
+    <message>
+        <source>Fails with the change: %1</source>
+        <translation>Mislukt met de wijziging: %1</translation>
+    </message>
+    <message>
+        <source>Loses an input</source>
+        <translation>Verliest een invoer</translation>
+    </message>
+    <message>
+        <source>Fails now</source>
+        <translation>Mislukt nu</translation>
+    </message>
+    <message>
+        <source>Built in the preview</source>
+        <translation>Berekend in het voorbeeld</translation>
+    </message>
+    <message>
+        <source>Not evaluated in the preview</source>
+        <translation>Niet geëvalueerd in het voorbeeld</translation>
+    </message>
+    <message>
+        <source>May change</source>
+        <translation>Kan veranderen</translation>
+    </message>
+    <message>
+        <source>Dependencies</source>
+        <translation>Afhankelijkheden</translation>
+    </message>
+    <message>
+        <source>Object</source>
+        <translation>Object</translation>
+    </message>
+    <message>
+        <source>Dependency</source>
+        <translation>Afhankelijkheid</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Status</translation>
+    </message>
+    <message>
+        <source>What If</source>
+        <translation>Wat als</translation>
+    </message>
+    <message>
+        <source>What a change of the object may affect, before it is made</source>
+        <translation>Wat een wijziging van het object kan beïnvloeden, voordat deze wordt aangebracht</translation>
+    </message>
+    <message>
+        <source>No Change</source>
+        <translation>Geen wijziging</translation>
+    </message>
+    <message>
+        <source>Edit It</source>
+        <translation>Bewerken</translation>
+    </message>
+    <message>
+        <source>Delete It</source>
+        <translation>Verwijderen</translation>
+    </message>
+    <message>
+        <source>Affected Objects</source>
+        <translation>Betrokken objecten</translation>
+    </message>
+    <message>
+        <source>Effect</source>
+        <translation>Effect</translation>
+    </message>
+    <message>
+        <source>Reached Through</source>
+        <translation>Bereikt via</translation>
+    </message>
+    <message>
+        <source>Show Dependencies</source>
+        <translation>Afhankelijkheden tonen</translation>
+    </message>
+    <message>
+        <source>Show what the chosen object is made from and what is made from it</source>
+        <translation>Toont waarvan het gekozen object is gemaakt en wat ervan is gemaakt</translation>
+    </message>
+    <message>
+        <source>Find in Browser</source>
+        <translation>Zoeken in Browser</translation>
+    </message>
+    <message>
+        <source>Find in Timeline</source>
+        <translation>Zoeken in Tijdlijn</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Bewerken</translation>
+    </message>
+    <message>
+        <source>Close this window and edit the chosen feature</source>
+        <translation>Sluit dit venster en bewerkt de gekozen bewerking</translation>
+    </message>
+    <message>
+        <source>Could not list the dependencies while the design is computing. Try again when it is done.</source>
+        <translation>Kan de afhankelijkheden niet weergeven terwijl het ontwerp wordt berekend. Probeer het opnieuw als het klaar is.</translation>
+    </message>
+    <message>
+        <source>Could not list the dependencies: %1</source>
+        <translation>Kan de afhankelijkheden niet weergeven: %1</translation>
+    </message>
+    <message>
+        <source>Made From (%1)</source>
+        <translation>Gemaakt van (%1)</translation>
+    </message>
+    <message>
+        <source>Used By (%1)</source>
+        <translation>Gebruikt door (%1)</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 is made from %n object(s)</source>
+        <translation>
+            <numerusform>%1 is gemaakt van %n object</numerusform>
+            <numerusform>%1 is gemaakt van %n objecten</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>and used by %n.</source>
+        <translation>
+            <numerusform>en wordt gebruikt door %n.</numerusform>
+            <numerusform>en wordt gebruikt door %n.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Not every path is listed: there are too many.</source>
+        <translation>Niet elk pad wordt vermeld: het zijn er te veel.</translation>
+    </message>
+    <message>
+        <source>Could not list what it affects while the design is computing.</source>
+        <translation>Kan niet weergeven wat het beïnvloedt terwijl het ontwerp wordt berekend.</translation>
+    </message>
+    <message>
+        <source>Could not list what it affects: %1</source>
+        <translation>Kan niet weergeven wat het beïnvloedt: %1</translation>
+    </message>
+    <message>
+        <source>Directly</source>
+        <translation>Direct</translation>
+    </message>
+    <message numerus="yes">
+        <source>Deleting it affects %n object(s)</source>
+        <translation>
+            <numerusform>Verwijderen beïnvloedt %n object</numerusform>
+            <numerusform>Verwijderen beïnvloedt %n objecten</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Editing it may change %n object(s)</source>
+        <translation>
+            <numerusform>Bewerken wijzigt mogelijk %n object</numerusform>
+            <numerusform>Bewerken wijzigt mogelijk %n objecten</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>in %1.</source>
+        <translation>in %1.</translation>
+    </message>
+    <message numerus="yes">
+        <source>The open preview fails %n of them that build now.</source>
+        <translation>
+            <numerusform>Van de objecten die nu worden berekend, mislukt er %n in het open voorbeeld.</numerusform>
+            <numerusform>Van de objecten die nu worden berekend, mislukken er %n in het open voorbeeld.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Whether they still build is known only once the change is made.</source>
+        <translation>Of ze daarna nog worden berekend, blijkt pas als de wijziging is aangebracht.</translation>
+    </message>
+    <message>
+        <source>%1 has nothing in the Browser.</source>
+        <translation>%1 heeft niets in de Browser.</translation>
+    </message>
+    <message>
+        <source>%1 has nothing in the Timeline.</source>
+        <translation>%1 heeft niets in de Tijdlijn.</translation>
     </message>
 </context>
 <context>
@@ -53833,6 +56442,184 @@ Click: %2</translation>
     <message>
         <source>A list needs at least one value.</source>
         <translation>Een lijst moet ten minste één waarde bevatten.</translation>
+    </message>
+</context>
+<context>
+    <name>mitcad::DraftLayerList</name>
+    <message>
+        <source>On: click to turn the layer off</source>
+        <translation>Aan: klik om de laag uit te schakelen</translation>
+    </message>
+    <message>
+        <source>Off: click to turn the layer on</source>
+        <translation>Uit: klik om de laag in te schakelen</translation>
+    </message>
+    <message>
+        <source>Frozen: click to thaw the layer</source>
+        <translation>Bevroren: klik om de laag te ontdooien</translation>
+    </message>
+    <message>
+        <source>Thawed: click to freeze the layer</source>
+        <translation>Ontdooid: klik om de laag te bevriezen</translation>
+    </message>
+    <message>
+        <source>Locked: click to unlock the layer</source>
+        <translation>Vergrendeld: klik om de laag te ontgrendelen</translation>
+    </message>
+    <message>
+        <source>Unlocked: click to lock the layer</source>
+        <translation>Ontgrendeld: klik om de laag te vergrendelen</translation>
+    </message>
+    <message>
+        <source>Frozen in this viewport: click to thaw it here</source>
+        <translation>Bevroren in deze viewport: klik om de laag hier te ontdooien</translation>
+    </message>
+    <message>
+        <source>Thawed in this viewport: click to freeze it here</source>
+        <translation>Ontdooid in deze viewport: klik om de laag hier te bevriezen</translation>
+    </message>
+    <message>
+        <source>The current layer: new entities are drawn on it</source>
+        <translation>De huidige laag: nieuwe entiteiten worden erop getekend</translation>
+    </message>
+    <message>
+        <source>Click to make the layer current</source>
+        <translation>Klik om de laag de huidige laag te maken</translation>
+    </message>
+    <message>
+        <source>ByLayer</source>
+        <translation>DoorLaag</translation>
+    </message>
+    <message>
+        <source>ByBlock</source>
+        <translation>DoorBlok</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>Rood</translation>
+    </message>
+    <message>
+        <source>Yellow</source>
+        <translation>Geel</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>Groen</translation>
+    </message>
+    <message>
+        <source>Cyan</source>
+        <translation>Cyaan</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>Blauw</translation>
+    </message>
+    <message>
+        <source>Magenta</source>
+        <translation>Magenta</translation>
+    </message>
+    <message>
+        <source>White</source>
+        <translation>Wit</translation>
+    </message>
+    <message>
+        <source>Gray</source>
+        <translation>Grijs</translation>
+    </message>
+    <message>
+        <source>Color %1</source>
+        <translation>Kleur %1</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Standaard</translation>
+    </message>
+    <message>
+        <source>%1 mm</source>
+        <translation>%1 mm</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Naam</translation>
+    </message>
+    <message>
+        <source>Current</source>
+        <translation>Huidig</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Aan</translation>
+    </message>
+    <message>
+        <source>Freeze</source>
+        <translation>Bevriezen</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>Vergrendelen</translation>
+    </message>
+    <message>
+        <source>Color</source>
+        <translation>Kleur</translation>
+    </message>
+    <message>
+        <source>Line Type</source>
+        <translation>Lijntype</translation>
+    </message>
+    <message>
+        <source>Line Weight</source>
+        <translation>Lijndikte</translation>
+    </message>
+    <message>
+        <source>Transparency</source>
+        <translation>Transparantie</translation>
+    </message>
+    <message>
+        <source>Plot</source>
+        <translation>Plotten</translation>
+    </message>
+    <message>
+        <source>Plot Style</source>
+        <translation>Plotstijl</translation>
+    </message>
+    <message>
+        <source>VP Freeze</source>
+        <translation>VP bevriezen</translation>
+    </message>
+</context>
+<context>
+    <name>mitcad::DraftSnapToggles</name>
+    <message>
+        <source>Snaps</source>
+        <translation>Snaps</translation>
+    </message>
+    <message>
+        <source>Ortho</source>
+        <translation>Ortho</translation>
+    </message>
+    <message>
+        <source>Polar</source>
+        <translation>Polair</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>Tracking</translation>
+    </message>
+    <message>
+        <source>Turns the running object snaps on or off (%1)</source>
+        <translation>Schakelt de lopende objectsnaps in of uit (%1)</translation>
+    </message>
+    <message>
+        <source>Turns ortho on or off (%1)</source>
+        <translation>Schakelt ortho in of uit (%1)</translation>
+    </message>
+    <message>
+        <source>Turns polar tracking on or off (%1)</source>
+        <translation>Schakelt polaire tracking in of uit (%1)</translation>
+    </message>
+    <message>
+        <source>Turns object snap tracking on or off (%1)</source>
+        <translation>Schakelt objectsnaptracking in of uit (%1)</translation>
     </message>
 </context>
 <context>
@@ -57108,6 +59895,10 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
         <translation>Toont de laatst gebruikte opdrachten, de recentste eerst</translation>
     </message>
     <message>
+        <source>Shows the Start page</source>
+        <translation>Toont de startpagina</translation>
+    </message>
+    <message>
         <source>finish the sketch first</source>
         <translation>Maak eerst de schets af</translation>
     </message>
@@ -57384,10 +60175,6 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
         <translation>Start</translation>
     </message>
     <message>
-        <source>Shows the Start page: recent designs, new designs and projects</source>
-        <translation>Toont de startpagina: recente ontwerpen, nieuwe ontwerpen en projecten</translation>
-    </message>
-    <message>
         <source>Toolbar</source>
         <translation>Werkbalk</translation>
     </message>
@@ -57609,6 +60396,10 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
     <message>
         <source>&lt;br&gt;&lt;br&gt;Showing the first 8 items.</source>
         <translation>&lt;br&gt;&lt;br&gt;De eerste 8 items worden weergegeven.</translation>
+    </message>
+    <message>
+        <source>Repair</source>
+        <translation>Repareren</translation>
     </message>
     <message>
         <source>Select Chain</source>
@@ -58024,6 +60815,10 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
         <translation>Edit %1: kies opnieuw een vlak, rand, bouwvlak of bouwas. Esc annuleert.</translation>
     </message>
     <message>
+        <source>Edit %1: pick a face, edge, vertex, datum or sketch geometry again. Esc cancels.</source>
+        <translation>%1 bewerken: kies opnieuw een vlak, rand, hoekpunt, referentie of schetsgeometrie. Esc annuleert.</translation>
+    </message>
+    <message>
         <source>Edit %1: pick a face, edge, vertex or datum again. Esc cancels.</source>
         <translation>Edit %1: kies opnieuw een vlak, rand, hoekpunt of datum. Esc annuleert.</translation>
     </message>
@@ -58345,6 +61140,14 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
     <message>
         <source>Look At</source>
         <translation>Kijken naar</translation>
+    </message>
+    <message>
+        <source>Dependencies…</source>
+        <translation>Afhankelijkheden…</translation>
+    </message>
+    <message>
+        <source>Inspect</source>
+        <translation>Inspecteren</translation>
     </message>
     <message>
         <source>Appearance</source>
@@ -59027,20 +61830,8 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
         <translation>De tweede keuze: de afstand, offset of hoek tussen de twee; leeg: alleen de eerste</translation>
     </message>
     <message>
-        <source>Note</source>
-        <translation>Notitie</translation>
-    </message>
-    <message>
-        <source>Adds a note with an arrow to the face, edge or vertex picked</source>
-        <translation>Voegt een notitie met een pijl toe aan het gekozen vlak, rand of hoekpunt</translation>
-    </message>
-    <message>
         <source>Pick</source>
         <translation>Pick</translation>
-    </message>
-    <message>
-        <source>The face, edge or vertex the note&apos;s arrow points at, or a body where clicked</source>
-        <translation>Het vlak, de rand of het hoekpunt waarop de pijl van de notitie wijst, of een volume waar geklikt is</translation>
     </message>
     <message>
         <source>Text</source>
@@ -59049,10 +61840,6 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
     <message>
         <source>What the note says, at the end of its leader</source>
         <translation>Wat de notitie zegt, aan het einde van zijn aanwijslijn</translation>
-    </message>
-    <message>
-        <source>Pick where the note points: a face, edge or vertex, or a body where clicked.</source>
-        <translation>Kies waar de noot naar wijst: een vlak, rand of hoekpunt, of een volume waarop is geklikt.</translation>
     </message>
     <message>
         <source>Type the note&apos;s text.</source>
@@ -59176,10 +61963,6 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
         <translation>Maat toevoegen</translation>
     </message>
     <message>
-        <source>Add Note</source>
-        <translation>Notitie toevoegen</translation>
-    </message>
-    <message>
         <source>Add Datum Label</source>
         <translation>Referentielabel toevoegen</translation>
     </message>
@@ -59230,6 +62013,26 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
     <message>
         <source>Export</source>
         <translation>Exporteren</translation>
+    </message>
+    <message>
+        <source>Add Annotation…</source>
+        <translation>Annotatie toevoegen…</translation>
+    </message>
+    <message>
+        <source>Adds a note with an arrow to the face, edge, vertex or sketch geometry picked</source>
+        <translation>Voegt een notitie met een pijl toe aan het gekozen vlak, de gekozen rand, het gekozen hoekpunt of de gekozen schetsgeometrie</translation>
+    </message>
+    <message>
+        <source>The face, edge, vertex or sketch curve or point the note&apos;s arrow points at, or a body where clicked</source>
+        <translation>Het vlak, de rand, het hoekpunt of de schetskromme of het schetspunt waar de pijl van de notitie naar wijst, of een volume waar geklikt is</translation>
+    </message>
+    <message>
+        <source>Pick where the note points: a face, edge or vertex, a sketch&apos;s curve or point, or a body where clicked.</source>
+        <translation>Kies waar de notitie naar wijst: een vlak, rand of hoekpunt, een kromme of punt van een schets, of een volume waar geklikt is.</translation>
+    </message>
+    <message>
+        <source>Add Annotation</source>
+        <translation>Annotatie toevoegen</translation>
     </message>
     <message>
         <source>A flat face: the body&apos;s outline along it or the face alone; a cylinder or cone: laid flat</source>
@@ -59337,6 +62140,10 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
         <translation>Het ontwerp analyseren</translation>
     </message>
     <message>
+        <source>Drawing a picture of the design</source>
+        <translation>Een afbeelding van het ontwerp tekenen</translation>
+    </message>
+    <message>
         <source>New Design</source>
         <translation>Nieuw ontwerp</translation>
     </message>
@@ -59357,8 +62164,12 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
         <translation>Kies wat je eerst wilt meten.</translation>
     </message>
     <message>
-        <source>Sketch geometry cannot be kept as an annotation: pick the body&apos;s corners or edges</source>
-        <translation>Schetsgeometrie kan niet als annotatie worden bewaard: kies de hoeken of randen van het volume</translation>
+        <source>Sketch geometry cannot be kept as a dimension: pick the body&apos;s corners or edges</source>
+        <translation>Schetsgeometrie kan niet als maat worden behouden: kies de hoeken of randen van het volume</translation>
+    </message>
+    <message>
+        <source>Pick one face, edge or vertex of a body, a datum, or a sketch&apos;s curve or point, or click a body where the leader points.</source>
+        <translation>Kies één vlak, rand of hoekpunt van een volume, een referentie, of een kromme of punt van een schets, of klik op een volume waar de verwijslijn naar wijst.</translation>
     </message>
     <message>
         <source>Pick one face, edge or vertex of a body or a datum, or click a body where the leader points.</source>
@@ -60086,16 +62897,92 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
         <translation>Constructie</translation>
     </message>
     <message>
-        <source>Shows or hides the construction planes, axes and points of every component</source>
-        <translation>Toont of verbergt de constructievlakken, assen en punten van elk component</translation>
-    </message>
-    <message>
         <source>Sketches</source>
         <translation>Schetsen</translation>
     </message>
     <message>
-        <source>Shows or hides the sketches of every component</source>
-        <translation>Toont of verbergt de schetsen van elke component</translation>
+        <source>Shows or hides the construction planes, axes, points and curves everywhere</source>
+        <translation>Toont of verbergt overal de constructievlakken, -assen, -punten en -krommen</translation>
+    </message>
+    <message>
+        <source>Shows or hides the planar and 3D sketches of every component</source>
+        <translation>Toont of verbergt de vlakke en 3D-schetsen van elke component</translation>
+    </message>
+    <message>
+        <source>Planes</source>
+        <translation>Vlakken</translation>
+    </message>
+    <message>
+        <source>Shows or hides the construction planes of every component</source>
+        <translation>Toont of verbergt de constructievlakken van elke component</translation>
+    </message>
+    <message>
+        <source>Axes</source>
+        <translation>Assen</translation>
+    </message>
+    <message>
+        <source>Shows or hides the construction axes and coordinate systems of every component</source>
+        <translation>Toont of verbergt de constructieassen en coördinatenstelsels van elke component</translation>
+    </message>
+    <message>
+        <source>Shows or hides the construction points of every component</source>
+        <translation>Toont of verbergt de constructiepunten van elke component</translation>
+    </message>
+    <message>
+        <source>Curves</source>
+        <translation>Krommen</translation>
+    </message>
+    <message>
+        <source>Shows or hides the intersection curves and other curve features everywhere</source>
+        <translation>Toont of verbergt overal de snijkrommen en andere krommebewerkingen</translation>
+    </message>
+    <message>
+        <source>Planar Sketches</source>
+        <translation>Vlakke schetsen</translation>
+    </message>
+    <message>
+        <source>Shows or hides the planar sketches of every component</source>
+        <translation>Toont of verbergt de vlakke schetsen van elke component</translation>
+    </message>
+    <message>
+        <source>3D Sketches</source>
+        <translation>3D-schetsen</translation>
+    </message>
+    <message>
+        <source>Shows or hides the 3D sketches of every component</source>
+        <translation>Toont of verbergt de 3D-schetsen van elke component</translation>
+    </message>
+    <message>
+        <source>Surface Bodies</source>
+        <translation>Oppervlaktevolumes</translation>
+    </message>
+    <message>
+        <source>Shows or hides the surface bodies of every component; the solids stay</source>
+        <translation>Toont of verbergt de oppervlaktevolumes van elke component; de vaste volumes blijven</translation>
+    </message>
+    <message>
+        <source>Mesh Bodies</source>
+        <translation>Meshvolumes</translation>
+    </message>
+    <message>
+        <source>Shows or hides the mesh bodies of every component</source>
+        <translation>Toont of verbergt de meshvolumes van elke component</translation>
+    </message>
+    <message>
+        <source>Joints</source>
+        <translation>Verbindingen</translation>
+    </message>
+    <message>
+        <source>Shows or hides the frames of the joints of every component</source>
+        <translation>Toont of verbergt de assenstelsels van de verbindingen van elke component</translation>
+    </message>
+    <message>
+        <source>Model Annotations</source>
+        <translation>Modelannotaties</translation>
+    </message>
+    <message>
+        <source>Shows or hides the design&apos;s annotations</source>
+        <translation>Toont of verbergt de annotaties van het ontwerp</translation>
     </message>
     <message>
         <source>Show All Sketches</source>
@@ -62039,6 +64926,10 @@ Naam:</translation>
         <translation>Deze opstelling kan nog niet worden bewerkt: %1</translation>
     </message>
     <message>
+        <source>Tab Spacing</source>
+        <translation>Tussenruimte lipjes</translation>
+    </message>
+    <message>
         <source>A pause of {seconds} or {milliseconds} for the spindle&apos;s spin-up; empty: no dwell</source>
         <translation>Een pauze van {seconds} of {milliseconds} voor het oplopen van de spindel; leeg: geen stilstand</translation>
     </message>
@@ -62719,6 +65610,18 @@ Naam:</translation>
         <translation>Laat bruggen staan die het onderdeel in het ruwe materiaal houden</translation>
     </message>
     <message>
+        <source>Tab Layout</source>
+        <translation>Indeling lipjes</translation>
+    </message>
+    <message>
+        <source>Gives each outline the same number of tabs, or tabs a set distance apart</source>
+        <translation>Geeft elke contour evenveel lipjes, of lipjes op een vaste afstand van elkaar</translation>
+    </message>
+    <message>
+        <source>About how far apart the tabs are along each outline; every outline gets at least one</source>
+        <translation>Ongeveer hoe ver de lipjes langs elke contour uit elkaar liggen; elke contour krijgt er minstens één</translation>
+    </message>
+    <message>
         <source>Multiple Finishing Passes</source>
         <translation>Meerdere nabewerkingsgangen</translation>
     </message>
@@ -62869,6 +65772,10 @@ Naam:</translation>
     <message>
         <source> (from the tool)</source>
         <translation> (van het gereedschap)</translation>
+    </message>
+    <message>
+        <source>Tabs every %1 %2 %3 × %4</source>
+        <translation>Lipjes om de %1 %2 %3 × %4</translation>
     </message>
     <message>
         <source>%1 tabs %2 %3 × %4</source>
@@ -64396,6 +67303,22 @@ Naam:</translation>
         <translation>Schrijft de tekening als een %1-bestand</translation>
     </message>
     <message>
+        <source>DXF with Model and Layouts…</source>
+        <translation>DXF met model en lay-outs…</translation>
+    </message>
+    <message>
+        <source>Writes the model space, and each sheet as a layout with its viewports, to edit on</source>
+        <translation>Schrijft de modelruimte en elk blad als lay-out met zijn viewports, om verder te bewerken</translation>
+    </message>
+    <message>
+        <source>Write Block…</source>
+        <translation>Blok schrijven…</translation>
+    </message>
+    <message>
+        <source>Writes a block, selected objects or the model space as a drawing file of its own</source>
+        <translation>Schrijft een blok, geselecteerde objecten of de modelruimte als een eigen tekenbestand</translation>
+    </message>
+    <message>
         <source>Include View Warnings</source>
         <translation>Weergavewaarschuwingen opnemen</translation>
     </message>
@@ -64484,8 +67407,8 @@ Naam:</translation>
         <translation>Tekening maken…</translation>
     </message>
     <message>
-        <source>Insert Drawing View: the design links no design. Insert a linked component first.</source>
-        <translation>Tekeningsweergave invoegen: het ontwerp koppelt geen ontwerp. Voeg eerst een gekoppeld component in.</translation>
+        <source>Insert Drawing View: the design links no design and no saved design uses it. Insert a linked component first.</source>
+        <translation>Tekeningweergave invoegen: het ontwerp koppelt geen ontwerp en geen opgeslagen ontwerp gebruikt het. Voeg eerst een gekoppelde component in.</translation>
     </message>
     <message>
         <source>the sketch</source>
@@ -65277,8 +68200,16 @@ Kies het bestand om de projecties te repareren?</translation>
         <translation>MitCad kan %1 bestanden niet openen.</translation>
     </message>
     <message>
+        <source>%1 cannot be opened in a tab of its own here.</source>
+        <translation>%1 kan hier niet in een eigen tabblad worden geopend.</translation>
+    </message>
+    <message>
         <source>Importing %1</source>
         <translation>Importeren van %1</translation>
+    </message>
+    <message>
+        <source>Recovering %1</source>
+        <translation>%1 herstellen</translation>
     </message>
     <message>
         <source>The imported geometry could not be computed.</source>
@@ -65326,6 +68257,13 @@ Kies het bestand om de projecties te repareren?</translation>
         <source>Inserted %1 as a solid; the mesh body is kept, hidden.</source>
         <translation>Ingevoerd %1 als een solide; de mesh body wordt bewaard, verborgen.</translation>
     </message>
+    <message numerus="yes">
+        <source>Inserted %1: %n of its outline(s) do not close. Clean Up… in the Modify group joins their ends and checks the sketch.</source>
+        <translation>
+            <numerusform>%1 ingevoegd: %n van zijn omtrekken sluit niet. Opschonen… in de groep Bewerken verbindt hun uiteinden en controleert de schets.</numerusform>
+            <numerusform>%1 ingevoegd: %n van zijn omtrekken sluiten niet. Opschonen… in de groep Bewerken verbindt hun uiteinden en controleert de schets.</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Selected: %1</source>
         <translation>Geselecteerd: %1 keer</translation>
@@ -65343,8 +68281,23 @@ Kies het bestand om de projecties te repareren?</translation>
         <translation>YZ-vlak</translation>
     </message>
     <message>
+        <source>Inserted %1 into a sketch of its layer. Extrude (E) a profile of it.</source>
+        <translation>%1 ingevoegd in een schets van zijn laag. Extrudeer (E) een profiel ervan.</translation>
+    </message>
+    <message>
+        <source>Inserted %1 into %2 sketches, one per layer. Extrude (E) a profile of them.</source>
+        <translation>%1 ingevoegd in %2 schetsen, één per laag. Extrudeer (E) een profiel ervan.</translation>
+    </message>
+    <message>
         <source>Inserted %1: its filled regions are selected. Extrude (E) them.</source>
         <translation>Ingevoegd %1: de gevulde regio&apos;s zijn geselecteerd. Extrudeer (E) ze.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Inserted %1: %n of its outline(s) do not close. Edit the sketch and use Clean Up… in its Modify group to join their ends.</source>
+        <translation>
+            <numerusform>%1 ingevoegd: %n van zijn omtrekken sluit niet. Bewerk de schets en gebruik Opschonen… in de groep Bewerken ervan om hun uiteinden te verbinden.</numerusform>
+            <numerusform>%1 ingevoegd: %n van zijn omtrekken sluiten niet. Bewerk de schets en gebruik Opschonen… in de groep Bewerken ervan om hun uiteinden te verbinden.</numerusform>
+        </translation>
     </message>
     <message>
         <source>SVG drawings (*.svg);;All files (*)</source>
@@ -65441,6 +68394,10 @@ Kies het bestand om de projecties te repareren?</translation>
     <message>
         <source>stopped early, the rest came in as the file&apos;s bodies</source>
         <translation>De rest kwam binnen als de volumes van het dossier</translation>
+    </message>
+    <message>
+        <source>Opened %1 as a drawing.</source>
+        <translation>%1 geopend als tekening.</translation>
     </message>
     <message>
         <source>No temporary directory for the import.</source>
@@ -66541,6 +69498,10 @@ Voegt het opgeslagen ontwerp in.</translation>
         <translation>Tekening als DWG (*.dwg)</translation>
     </message>
     <message>
+        <source>Drawing&apos;s model and layouts as DXF (*.dxf)</source>
+        <translation>Model en lay-outs van de tekening als DXF (*.dxf)</translation>
+    </message>
+    <message>
         <source>Snapshot of the view (*.png)</source>
         <translation>Momentopname van de weergave (*.png)</translation>
     </message>
@@ -66565,8 +69526,8 @@ Voegt het opgeslagen ontwerp in.</translation>
         <translation>Project openen…</translation>
     </message>
     <message>
-        <source>Opens a project&apos;s folder, or makes a folder of designs a project</source>
-        <translation>Opent de map van een project of maakt een map met ontwerpen tot een project</translation>
+        <source>Shows a project&apos;s designs, or makes a folder of designs a project</source>
+        <translation>Toont de ontwerpen van een project, of maakt van een map met ontwerpen een project</translation>
     </message>
     <message>
         <source>Open Read-Only…</source>
@@ -67250,8 +70211,19 @@ Voegt het opgeslagen ontwerp in.</translation>
         <translation>Er is niets om af te drukken: open een tekening, een schets met iets getekend, of de Cut List.</translation>
     </message>
     <message>
+        <source>Could not plot %1: %2</source>
+        <translation>%1 kon niet worden geplot: %2</translation>
+    </message>
+    <message>
         <source>Could not print %1: %2</source>
         <translation>Kan niet afdrukken %1: %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>Plotted %1 on %n page(s).</source>
+        <translation>
+            <numerusform>%1 geplot op %n pagina.</numerusform>
+            <numerusform>%1 geplot op %n pagina&apos;s.</numerusform>
+        </translation>
     </message>
     <message numerus="yes">
         <source>Printed %1 on %n page(s).</source>
@@ -67337,8 +70309,372 @@ Voegt het opgeslagen ontwerp in.</translation>
         <translation>Naam wijzigen</translation>
     </message>
     <message>
+        <source>Line</source>
+        <translation>Lijn</translation>
+    </message>
+    <message>
+        <source>Draws straight segments from point to point (alias L)</source>
+        <translation>Tekent rechte segmenten van punt tot punt (alias L)</translation>
+    </message>
+    <message>
+        <source>Polyline</source>
+        <translation>Polylijn</translation>
+    </message>
+    <message>
+        <source>Draws one entity of straight and arc segments (alias PL)</source>
+        <translation>Tekent één entiteit van rechte segmenten en boogsegmenten (alias PL)</translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation>Rechthoek</translation>
+    </message>
+    <message>
+        <source>Draws a rectangle by two corners (alias REC)</source>
+        <translation>Tekent een rechthoek met twee hoeken (alias REC)</translation>
+    </message>
+    <message>
+        <source>Circle</source>
+        <translation>Cirkel</translation>
+    </message>
+    <message>
+        <source>Draws a circle by its center and radius, or by points (alias C)</source>
+        <translation>Tekent een cirkel met middelpunt en straal, of met punten (alias C)</translation>
+    </message>
+    <message>
+        <source>Arc</source>
+        <translation>Boog</translation>
+    </message>
+    <message>
+        <source>Draws an arc through three points, or from its center (alias A)</source>
+        <translation>Tekent een boog door drie punten, of vanuit het middelpunt (alias A)</translation>
+    </message>
+    <message>
+        <source>Spline</source>
+        <translation>Spline</translation>
+    </message>
+    <message>
+        <source>Draws a smooth curve through points (alias SPL)</source>
+        <translation>Tekent een vloeiende kromme door punten (alias SPL)</translation>
+    </message>
+    <message>
+        <source>Hatch</source>
+        <translation>Arcering</translation>
+    </message>
+    <message>
+        <source>Fills closed areas with a pattern (alias H)</source>
+        <translation>Vult gesloten gebieden met een patroon (alias H)</translation>
+    </message>
+    <message>
+        <source>Writes texts of one line each (alias DT)</source>
+        <translation>Schrijft teksten van elk één regel (alias DT)</translation>
+    </message>
+    <message>
+        <source>Multiline Text</source>
+        <translation>Tekst met meerdere regels</translation>
+    </message>
+    <message>
+        <source>Writes a text of several lines in a frame (alias T)</source>
+        <translation>Schrijft een tekst van meerdere regels in een kader (alias T)</translation>
+    </message>
+    <message>
         <source>Move</source>
         <translation>Verplaatsen</translation>
+    </message>
+    <message>
+        <source>Moves entities from a base point to a second point (alias M)</source>
+        <translation>Verplaatst entiteiten van een basispunt naar een tweede punt (alias M)</translation>
+    </message>
+    <message>
+        <source>Copies entities from a base point to other points (alias CO)</source>
+        <translation>Kopieert entiteiten van een basispunt naar andere punten (alias CO)</translation>
+    </message>
+    <message>
+        <source>Rotate</source>
+        <translation>Draaien</translation>
+    </message>
+    <message>
+        <source>Turns entities about a base point (alias RO)</source>
+        <translation>Draait entiteiten om een basispunt (alias RO)</translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation>Schalen</translation>
+    </message>
+    <message>
+        <source>Scales entities about a base point (alias SC)</source>
+        <translation>Schaalt entiteiten ten opzichte van een basispunt (alias SC)</translation>
+    </message>
+    <message>
+        <source>Mirror</source>
+        <translation>Spiegelen</translation>
+    </message>
+    <message>
+        <source>Mirrors entities across a line (alias MI)</source>
+        <translation>Spiegelt entiteiten om een lijn (alias MI)</translation>
+    </message>
+    <message>
+        <source>Trim</source>
+        <translation>Trimmen</translation>
+    </message>
+    <message>
+        <source>Cuts an entity off where other entities cross it (alias TR)</source>
+        <translation>Snijdt een entiteit af waar andere entiteiten hem kruisen (alias TR)</translation>
+    </message>
+    <message>
+        <source>Extend</source>
+        <translation>Verlengen</translation>
+    </message>
+    <message>
+        <source>Lengthens an entity to meet another (alias EX)</source>
+        <translation>Verlengt een entiteit tot een andere (alias EX)</translation>
+    </message>
+    <message>
+        <source>Offset</source>
+        <translation>Offset</translation>
+    </message>
+    <message>
+        <source>Draws an entity again at a distance beside it (alias O)</source>
+        <translation>Tekent een entiteit opnieuw op een afstand ernaast (alias O)</translation>
+    </message>
+    <message>
+        <source>Fillet</source>
+        <translation>Afronden</translation>
+    </message>
+    <message>
+        <source>Rounds the corner between two entities (alias F)</source>
+        <translation>Rondt de hoek tussen twee entiteiten af (alias F)</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>Wissen</translation>
+    </message>
+    <message>
+        <source>Erases entities (alias E)</source>
+        <translation>Wist entiteiten (alias E)</translation>
+    </message>
+    <message>
+        <source>Linear Dimension</source>
+        <translation>Lineaire maat</translation>
+    </message>
+    <message>
+        <source>Dimensions a horizontal or vertical distance (alias DLI)</source>
+        <translation>Maatvoert een horizontale of verticale afstand (alias DLI)</translation>
+    </message>
+    <message>
+        <source>Aligned Dimension</source>
+        <translation>Uitgelijnde maat</translation>
+    </message>
+    <message>
+        <source>Dimensions a distance along the line it measures (alias DAL)</source>
+        <translation>Maatvoert een afstand langs de lijn die hij meet (alias DAL)</translation>
+    </message>
+    <message>
+        <source>Angular Dimension</source>
+        <translation>Hoekmaat</translation>
+    </message>
+    <message>
+        <source>Dimensions the angle between two lines or of an arc (alias DAN)</source>
+        <translation>Maatvoert de hoek tussen twee lijnen of van een boog (alias DAN)</translation>
+    </message>
+    <message>
+        <source>Radius Dimension</source>
+        <translation>Straalmaat</translation>
+    </message>
+    <message>
+        <source>Dimensions the radius of a circle or an arc (alias DRA)</source>
+        <translation>Maatvoert de straal van een cirkel of een boog (alias DRA)</translation>
+    </message>
+    <message>
+        <source>Diameter Dimension</source>
+        <translation>Diametermaat</translation>
+    </message>
+    <message>
+        <source>Dimensions the diameter of a circle or an arc (alias DDI)</source>
+        <translation>Maatvoert de diameter van een cirkel of een boog (alias DDI)</translation>
+    </message>
+    <message>
+        <source>Arc Length Dimension</source>
+        <translation>Booglengtemaat</translation>
+    </message>
+    <message>
+        <source>Dimensions the length along an arc (alias DAR)</source>
+        <translation>Maatvoert de lengte langs een boog (alias DAR)</translation>
+    </message>
+    <message>
+        <source>Ordinate Dimension</source>
+        <translation>Ordinaatmaat</translation>
+    </message>
+    <message>
+        <source>Dimensions a point&apos;s distance from the origin along an axis (alias DOR)</source>
+        <translation>Maatvoert de afstand van een punt tot de oorsprong langs een as (alias DOR)</translation>
+    </message>
+    <message>
+        <source>Baseline Dimension</source>
+        <translation>Basislijnmaat</translation>
+    </message>
+    <message>
+        <source>Dimensions further points from the last dimension&apos;s start (alias DBA)</source>
+        <translation>Maatvoert verdere punten vanaf het begin van de laatste maat (alias DBA)</translation>
+    </message>
+    <message>
+        <source>Continue Dimension</source>
+        <translation>Doorlopende maat</translation>
+    </message>
+    <message>
+        <source>Dimensions on from the last dimension&apos;s end (alias DCO)</source>
+        <translation>Maatvoert verder vanaf het einde van de laatste maat (alias DCO)</translation>
+    </message>
+    <message>
+        <source>Leader</source>
+        <translation>Leider</translation>
+    </message>
+    <message>
+        <source>Draws an arrow on a line to a text (alias LE)</source>
+        <translation>Tekent een pijl op een lijn naar een tekst (alias LE)</translation>
+    </message>
+    <message>
+        <source>Multileader</source>
+        <translation>Meervoudige leider</translation>
+    </message>
+    <message>
+        <source>Draws a leader of the multileader style, its text in place (alias MLD)</source>
+        <translation>Tekent een leider van de stijl voor meervoudige leiders, met de tekst ter plaatse (alias MLD)</translation>
+    </message>
+    <message>
+        <source>Table</source>
+        <translation>Tabel</translation>
+    </message>
+    <message>
+        <source>Draws a table of rows and columns and fills its cells (alias TB)</source>
+        <translation>Tekent een tabel met rijen en kolommen en vult de cellen (alias TB)</translation>
+    </message>
+    <message>
+        <source>Layer</source>
+        <translation>Laag</translation>
+    </message>
+    <message>
+        <source>Makes, sets and lists the drawing&apos;s layers by its options (alias LA)</source>
+        <translation>Maakt, stelt in en toont de lagen van de tekening via zijn opties (alias LA)</translation>
+    </message>
+    <message>
+        <source>Turn Layer Off</source>
+        <translation>Laag uitschakelen</translation>
+    </message>
+    <message>
+        <source>Turns off the layers of the entities picked</source>
+        <translation>Schakelt de lagen van de gekozen entiteiten uit</translation>
+    </message>
+    <message>
+        <source>Freeze Layer</source>
+        <translation>Laag bevriezen</translation>
+    </message>
+    <message>
+        <source>Freezes the layers of the entities picked</source>
+        <translation>Bevriest de lagen van de gekozen entiteiten</translation>
+    </message>
+    <message>
+        <source>Lock Layer</source>
+        <translation>Laag vergrendelen</translation>
+    </message>
+    <message>
+        <source>Locks the layers of the entities picked</source>
+        <translation>Vergrendelt de lagen van de gekozen entiteiten</translation>
+    </message>
+    <message>
+        <source>Unlock Layer</source>
+        <translation>Laag ontgrendelen</translation>
+    </message>
+    <message>
+        <source>Unlocks the layer of the entity picked</source>
+        <translation>Ontgrendelt de laag van de gekozen entiteit</translation>
+    </message>
+    <message>
+        <source>Change to Current Layer</source>
+        <translation>Wijzigen naar huidige laag</translation>
+    </message>
+    <message>
+        <source>Moves the entities picked to the current layer</source>
+        <translation>Verplaatst de gekozen entiteiten naar de huidige laag</translation>
+    </message>
+    <message>
+        <source>Merge Layers</source>
+        <translation>Lagen samenvoegen</translation>
+    </message>
+    <message>
+        <source>Moves the entities of picked layers to another layer</source>
+        <translation>Verplaatst de entiteiten van gekozen lagen naar een andere laag</translation>
+    </message>
+    <message>
+        <source>Delete Layer</source>
+        <translation>Laag verwijderen</translation>
+    </message>
+    <message>
+        <source>Deletes the layer of the entity picked with its entities</source>
+        <translation>Verwijdert de laag van de gekozen entiteit met haar entiteiten</translation>
+    </message>
+    <message>
+        <source>Thaw All Layers</source>
+        <translation>Alle lagen ontdooien</translation>
+    </message>
+    <message>
+        <source>Thaws every frozen layer</source>
+        <translation>Ontdooit elke bevroren laag</translation>
+    </message>
+    <message>
+        <source>Turn All Layers On</source>
+        <translation>Alle lagen inschakelen</translation>
+    </message>
+    <message>
+        <source>Turns on every layer that is off</source>
+        <translation>Schakelt elke uitgeschakelde laag in</translation>
+    </message>
+    <message>
+        <source>Insert Block</source>
+        <translation>Blok invoegen</translation>
+    </message>
+    <message>
+        <source>Places a block of the drawing or a drawing file (alias I)</source>
+        <translation>Plaatst een blok van de tekening of een tekenbestand (alias I)</translation>
+    </message>
+    <message>
+        <source>Create Block</source>
+        <translation>Blok maken</translation>
+    </message>
+    <message>
+        <source>Makes a block of entities by a name and a base point (alias B)</source>
+        <translation>Maakt een blok van entiteiten met een naam en een basispunt (alias B)</translation>
+    </message>
+    <message>
+        <source>Plot to Sheet</source>
+        <translation>Plotten naar blad</translation>
+    </message>
+    <message>
+        <source>Puts an area of the model space on a sheet as a model space view (alias PTS)</source>
+        <translation>Zet een gebied van de modelruimte als modelruimteweergave op een blad (alias PTS)</translation>
+    </message>
+    <message>
+        <source>it works on the Model tab</source>
+        <translation>het werkt op het tabblad Model</translation>
+    </message>
+    <message>
+        <source>Model Space View</source>
+        <translation>Modelruimteweergave</translation>
+    </message>
+    <message>
+        <source>Shows the drawing&apos;s model space in a frame drawn on the sheet (alias MSV)</source>
+        <translation>Toont de modelruimte van de tekening in een kader dat op het blad is getekend (alias MSV)</translation>
+    </message>
+    <message>
+        <source>it works on a sheet, not on the Model tab</source>
+        <translation>het werkt op een blad, niet op het tabblad Model</translation>
+    </message>
+    <message>
+        <source>Current Layer</source>
+        <translation>Huidige laag</translation>
+    </message>
+    <message>
+        <source>Current Layer: the layer new entities are drawn on</source>
+        <translation>Huidige laag: de laag waarop nieuwe entiteiten worden getekend</translation>
     </message>
     <message>
         <source>Renamed %1 to %2.</source>
@@ -68075,6 +71411,114 @@ Alles toch verwijderen? Die wijzigingen gaan verloren.</translation>
         <source>%1 is shown moved (Play): nothing is kept, and Measure and other picks use where the components are built. Reset Pose or leaving Play shows them there again.</source>
         <translation>%1 wordt verplaatst getoond (Test): niets wordt bewaard, en Meten en andere keuzes gebruiken de plaats waar de componenten zijn gebouwd. Pose opnieuw instellen of Test verlaten toont ze daar weer.</translation>
     </message>
+    <message>
+        <source>Recover</source>
+        <translation>Herstellen</translation>
+    </message>
+    <message>
+        <source>Could not open %1.</source>
+        <translation>%1 kon niet worden geopend.</translation>
+    </message>
+    <message>
+        <source>The file is damaged.</source>
+        <translation>Het bestand is beschadigd.</translation>
+    </message>
+    <message>
+        <source>The file is damaged: %1.</source>
+        <translation>Het bestand is beschadigd: %1.</translation>
+    </message>
+    <message>
+        <source>%1
+
+Recover reads what can be read of the file into a new design and fixes the defects Audit finds. The file itself is not changed.</source>
+        <translation>%1
+
+Herstellen leest wat van het bestand te lezen is in een nieuw ontwerp en herstelt de defecten die Audit vindt. Het bestand zelf wordt niet gewijzigd.</translation>
+    </message>
+    <message>
+        <source>Places the chosen SVG drawing by its corners, then inserts it</source>
+        <translation>Plaatst de gekozen SVG-tekening aan de hand van haar hoeken en voegt haar daarna in</translation>
+    </message>
+    <message>
+        <source>%1 goes into a new sketch.</source>
+        <translation>%1 gaat een nieuwe schets in.</translation>
+    </message>
+    <message>
+        <source>%1 goes into the edited sketch.</source>
+        <translation>%1 gaat in de bewerkte schets.</translation>
+    </message>
+    <message>
+        <source>The plane of the new sketch the drawing goes into</source>
+        <translation>Het vlak van de nieuwe schets waarin de tekening komt</translation>
+    </message>
+    <message>
+        <source>Millimeters in the sketch per millimeter of the drawing; a corner&apos;s handle drags it</source>
+        <translation>Millimeter in de schets per millimeter van de tekening; de greep van een hoek versleept de waarde</translation>
+    </message>
+    <message>
+        <source>Lower left at X</source>
+        <translation>Linksonder op X</translation>
+    </message>
+    <message>
+        <source>Lower left at Y</source>
+        <translation>Linksonder op Y</translation>
+    </message>
+    <message>
+        <source>The drawing&apos;s lower left corner along the sketch&apos;s x axis; the square at its middle drags it</source>
+        <translation>De linkeronderhoek van de tekening langs de x-as van de schets; het vierkantje in het midden versleept hem</translation>
+    </message>
+    <message>
+        <source>The drawing&apos;s lower left corner along the sketch&apos;s y axis; the square at its middle drags it</source>
+        <translation>De linkeronderhoek van de tekening langs de y-as van de schets; het vierkantje in het midden versleept hem</translation>
+    </message>
+    <message>
+        <source>Stroked paths as bands of their stroke width</source>
+        <translation>Paden met lijn als banden van hun lijndikte</translation>
+    </message>
+    <message>
+        <source>A stroked path becomes the outline of its stroke, a region to extrude; otherwise its middle line</source>
+        <translation>Een pad met lijn wordt de omtrek van zijn lijn, een gebied om te extruderen; anders zijn middellijn</translation>
+    </message>
+    <message>
+        <source>%1 × %2 mm</source>
+        <translation>%1 × %2 mm</translation>
+    </message>
+    <message>
+        <source>%1 filled shapes, %2 stroked, %3 texts</source>
+        <translation>%1 gevulde vormen, %2 met lijn, %3 teksten</translation>
+    </message>
+    <message>
+        <source>(too large to draw whole while it is placed)</source>
+        <translation>(te groot om in zijn geheel te tekenen tijdens het plaatsen)</translation>
+    </message>
+    <message>
+        <source>Contents</source>
+        <translation>Inhoud</translation>
+    </message>
+    <message>
+        <source>Choose the drawing again: it is not open any more.</source>
+        <translation>Kies de tekening opnieuw: ze is niet meer geopend.</translation>
+    </message>
+    <message>
+        <source>Scale: a number greater than zero.</source>
+        <translation>Schaal: een getal groter dan nul.</translation>
+    </message>
+    <message>
+        <source>Lower left: check the values.</source>
+        <translation>Linksonder: controleer de waarden.</translation>
+    </message>
+    <message>
+        <source>The chosen plane is not there: choose another one.</source>
+        <translation>Het gekozen vlak bestaat niet: kies een ander.</translation>
+    </message>
+    <message>
+        <source>Finish the open command first, then insert the drawing.</source>
+        <translation>Rond eerst de open opdracht af en voeg daarna de tekening in.</translation>
+    </message>
+    <message>
+        <source>The drawing cannot be placed here.</source>
+        <translation>De tekening kan hier niet worden geplaatst.</translation>
+    </message>
 </context>
 <context>
     <name>mitcad::MakeBodyCard</name>
@@ -68608,6 +72052,10 @@ Alles toch verwijderen? Die wijzigingen gaan verloren.</translation>
         <translation>De sterkte van de trek</translation>
     </message>
     <message>
+        <source>Elongation at break</source>
+        <translation>Rek bij breuk</translation>
+    </message>
+    <message>
         <source>Stress–strain curve</source>
         <translation>Stress-strain curve</translation>
     </message>
@@ -68622,6 +72070,10 @@ Alles toch verwijderen? Die wijzigingen gaan verloren.</translation>
     <message>
         <source>Thermal conductivity</source>
         <translation>Het thermische geleidbaarheid</translation>
+    </message>
+    <message>
+        <source>Specific heat capacity</source>
+        <translation>Soortelijke warmtecapaciteit</translation>
     </message>
     <message>
         <source>Extruder temperature</source>
@@ -68909,6 +72361,14 @@ Alles toch verwijderen? Die wijzigingen gaan verloren.</translation>
     <message>
         <source>Message history</source>
         <translation>Berichtgeschiedenis</translation>
+    </message>
+    <message>
+        <source>Dismiss message</source>
+        <translation>Bericht sluiten</translation>
+    </message>
+    <message>
+        <source>Removes this message from the band; View › Message History keeps it</source>
+        <translation>Verwijdert dit bericht uit de balk; Weergave › Berichtgeschiedenis bewaart het</translation>
     </message>
     <message>
         <source>%1
@@ -70731,16 +74191,8 @@ Klik om de berichten van deze sessie te bekijken.</translation>
         <translation>Schuivend</translation>
     </message>
     <message>
-        <source>Delete a user parameter (when nothing uses it)</source>
-        <translation>Een gebruikersparameter verwijderen (wanneer deze niet wordt gebruikt)</translation>
-    </message>
-    <message>
         <source>Number for a number without a unit; Text for a text</source>
         <translation>Getal voor een getal zonder eenheid; Tekst voor een tekst</translation>
-    </message>
-    <message>
-        <source>Published: on the design&apos;s form and listed first</source>
-        <translation>Gepubliceerd: op de vorm van het ontwerp en als eerste vermeld</translation>
     </message>
     <message>
         <source>Published</source>
@@ -70757,10 +74209,6 @@ Klik om de berichten van deze sessie te bekijken.</translation>
     <message>
         <source>Values are rounded to steps counted from the minimum</source>
         <translation>Waarden worden afgerond op stappen die vanaf het minimum worden geteld</translation>
-    </message>
-    <message>
-        <source>Refuse a value outside the limits instead of limiting it</source>
-        <translation>Een waarde buiten de limieten weigeren in plaats van deze te beperken</translation>
     </message>
     <message>
         <source>Between the minimum and the maximum</source>
@@ -70803,6 +74251,10 @@ Klik om de berichten van deze sessie te bekijken.</translation>
         <translation>Standaardweergave toont opgeslagen groepen en eigenaren; de andere twee tonen waar parameters worden gebruikt</translation>
     </message>
     <message>
+        <source>Delete a user parameter; dimmed while something uses it (its tooltip says what)</source>
+        <translation>Verwijdert een gebruikersparameter; gedimd zolang iets hem gebruikt (de knopinfo zegt wat)</translation>
+    </message>
+    <message>
         <source>&amp;Edit Formula…</source>
         <translation>Formule &amp;bewerken…</translation>
     </message>
@@ -70819,8 +74271,12 @@ Klik om de berichten van deze sessie te bekijken.</translation>
         <translation>Gemeten door een aangedreven dimensie; maak het rijden om het in te stellen</translation>
     </message>
     <message>
-        <source>Published: on the design&apos;s form</source>
-        <translation>Gepubliceerd: op het ontwerpformulier</translation>
+        <source>from %1</source>
+        <translation>uit %1</translation>
+    </message>
+    <message>
+        <source>%1 measures %2 of the linked component %3</source>
+        <translation>%1 meet %2 van de gekoppelde component %3</translation>
     </message>
     <message>
         <source>Only user parameters are published: move it to User Parameters first (its context menu)</source>
@@ -70837,10 +74293,6 @@ Klik om de berichten van deze sessie te bekijken.</translation>
     <message>
         <source>Fixed by %1 (%2): %3</source>
         <translation>Vastgesteld door %1 (%2): %3</translation>
-    </message>
-    <message>
-        <source>Strict: refuse a value outside the limits instead of limiting it</source>
-        <translation>Strict: een waarde buiten de limieten weigeren in plaats van deze te beperken</translation>
     </message>
     <message>
         <source>A text: %1</source>
@@ -71027,6 +74479,22 @@ Klik om de berichten van deze sessie te bekijken.</translation>
     <message>
         <source>Delete</source>
         <translation>Verwijderen</translation>
+    </message>
+    <message>
+        <source>Published: on the design&apos;s form and listed first. Other designs do not see it.</source>
+        <translation>Gepubliceerd: op het formulier van het ontwerp en als eerste vermeld. Andere ontwerpen zien het niet.</translation>
+    </message>
+    <message>
+        <source>Refuse a value below Min or above Max. Off: such a value is set to Min or Max.</source>
+        <translation>Weiger een waarde onder Min. of boven Max. Uit: zo&apos;n waarde wordt op Min. of Max. gezet.</translation>
+    </message>
+    <message>
+        <source>Published: on the design&apos;s form (Form tab, Published Parameters card). Other designs do not see it.</source>
+        <translation>Gepubliceerd: op het formulier van het ontwerp (tabblad Formulier, kaart Gepubliceerde parameters). Andere ontwerpen zien het niet.</translation>
+    </message>
+    <message>
+        <source>Strict: refuse a value below Min or above Max. Off: such a value is set to Min or Max.</source>
+        <translation>Strikt: weiger een waarde onder Min. of boven Max. Uit: zo&apos;n waarde wordt op Min. of Max. gezet.</translation>
     </message>
     <message>
         <source>Form Properties…</source>
@@ -71223,10 +74691,6 @@ Klik om de berichten van deze sessie te bekijken.</translation>
         <translation>Alle componenten bekijken</translation>
     </message>
     <message>
-        <source>Libraries to get</source>
-        <translation>Bibliotheken om te krijgen</translation>
-    </message>
-    <message>
         <source>Other</source>
         <translation>Overige</translation>
     </message>
@@ -71237,21 +74701,6 @@ Klik om de berichten van deze sessie te bekijken.</translation>
     <message>
         <source>All suppliers</source>
         <translation>Alle leveranciers bekijken</translation>
-    </message>
-</context>
-<context>
-    <name>mitcad::PartGridModel</name>
-    <message>
-        <source>In %1, to get</source>
-        <translation>In %1, om</translation>
-    </message>
-    <message>
-        <source>Library, no license</source>
-        <translation>Bibliotheek, geen licentie</translation>
-    </message>
-    <message>
-        <source>Library, %1</source>
-        <translation>Bibliotheek, %1</translation>
     </message>
 </context>
 <context>
@@ -71364,6 +74813,10 @@ Klik om de berichten van deze sessie te bekijken.</translation>
         <translation>Verg&amp;adering</translation>
     </message>
     <message>
+        <source>Drawing On&amp;ly</source>
+        <translation>A&amp;lleen tekeningen</translation>
+    </message>
+    <message>
         <source>Not available: the project&apos;s design policy does not allow it</source>
         <translation>Niet beschikbaar: het ontwerpbeleid van het project staat het niet toe</translation>
     </message>
@@ -71372,8 +74825,8 @@ Klik om de berichten van deze sessie te bekijken.</translation>
         <translation>Niet beschikbaar: het past niet bij de huidige inhoud</translation>
     </message>
     <message>
-        <source>Hybrid (the defaults): everything allowed. Component: sketches and features, no components, with outgoing references and first-sketch attachment disabled. Assembly: components, with construction geometry and patterns of components to lay them out; assembly-level modeling available on request.</source>
-        <translation>Hybride (standaard): alles is toegestaan. Component: schetsen en functies, geen componenten, met uitgaande referenties en bijvoegen van de eerste schets uitgeschakeld. Assemblage: componenten met constructiegeometrie en patronen van componenten om ze in te richten; modellering op assemblageniveau beschikbaar op aanvraag.</translation>
+        <source>Hybrid (the defaults): everything allowed. Component: sketches and features, no components, with outgoing references and first-sketch attachment disabled. Assembly: components, with construction geometry and patterns of components to lay them out; assembly-level modeling available on request. Drawing Only: drawings, 2D drafting and purchased items, no model geometry or components.</source>
+        <translation>Hybride (de standaard): alles toegestaan. Component: schetsen en bewerkingen, geen componenten, met uitgaande verwijzingen en koppeling van de eerste schets uitgeschakeld. Assemblage: componenten, met constructiegeometrie en patronen van componenten om ze te schikken; modelleren op assemblageniveau op verzoek beschikbaar. Alleen tekeningen: tekeningen, 2D-tekenwerk en gekochte artikelen, geen modelgeometrie of componenten.</translation>
     </message>
     <message>
         <source>Applies one of your own presets or one the project&apos;s design policy stores</source>
@@ -71434,6 +74887,14 @@ Klik om de berichten van deze sessie te bekijken.</translation>
     <message>
         <source>Components can be created, inserted, pasted or moved directly under %1.</source>
         <translation>Componenten kunnen direct onder %1 worden gemaakt, ingevoegd, geplakt of verplaatst.</translation>
+    </message>
+    <message>
+        <source>Drawin&amp;gs only</source>
+        <translation>Alleen tekenin&amp;gen</translation>
+    </message>
+    <message>
+        <source>%1 holds drawings, 2D drafting and purchased items only: no sketches, features, construction geometry or components, whatever the settings above say. What it holds already stays and is counted.</source>
+        <translation>%1 bevat alleen tekeningen, 2D-tekenwerk en gekochte artikelen: geen schetsen, bewerkingen, constructiegeometrie of componenten, wat de instellingen hierboven ook zeggen. Wat het al bevat, blijft en wordt meegeteld.</translation>
     </message>
     <message>
         <source>Sketch attachment</source>
@@ -72294,8 +75755,8 @@ Klik om de berichten van deze sessie te bekijken.</translation>
         <translation>Decimalen van %1</translation>
     </message>
     <message>
-        <source>Automatic: masses, areas and volumes take the design&apos;s decimals, other values as many as they have</source>
-        <translation>Automatisch: massa&apos;s, oppervlakten en volumes gebruiken de decimalen van het ontwerp, andere waarden evenveel als ze hebben</translation>
+        <source>Automatic: the design&apos;s Decimals when it has them, else as many as the value has</source>
+        <translation>Automatisch: de decimalen van het ontwerp als het die heeft, anders zoveel als de waarde heeft</translation>
     </message>
     <message>
         <source>Decimals</source>
@@ -72309,12 +75770,40 @@ Klik om de berichten van deze sessie te bekijken.</translation>
         <translation>Tekst</translation>
     </message>
     <message>
+        <source>Integer</source>
+        <translation>Geheel getal</translation>
+    </message>
+    <message>
         <source>Number</source>
         <translation>Nummer</translation>
     </message>
     <message>
+        <source>Length</source>
+        <translation>Lengte</translation>
+    </message>
+    <message>
+        <source>Area</source>
+        <translation>Oppervlakte</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Volume</translation>
+    </message>
+    <message>
+        <source>Mass</source>
+        <translation>Massa</translation>
+    </message>
+    <message>
+        <source>Angle</source>
+        <translation>Hoek</translation>
+    </message>
+    <message>
         <source>Yes/No</source>
         <translation>Ja/Nee</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Datum</translation>
     </message>
     <message>
         <source>Choice</source>
@@ -72373,8 +75862,8 @@ Klik om de berichten van deze sessie te bekijken.</translation>
         <translation>Vereist</translation>
     </message>
     <message>
-        <source>Choices are separated by commas. A yes/no default is yes or no.</source>
-        <translation>Keuzes worden gescheiden door komma&apos;s. Een ja/nee standaard is ja of nee.</translation>
+        <source>Choices are separated by commas. A yes/no default is yes or no; a length or another quantity may have its unit, a date is YYYY-MM-DD.</source>
+        <translation>Keuzes worden gescheiden door komma&apos;s. Een ja/nee-standaardwaarde is yes of no; een lengte of een andere grootheid kan zijn eenheid hebben, een datum is YYYY-MM-DD.</translation>
     </message>
     <message>
         <source>Add Field</source>
@@ -72504,6 +75993,18 @@ Klik om de berichten van deze sessie te bekijken.</translation>
         <translation>Een getal</translation>
     </message>
     <message>
+        <source>A whole number</source>
+        <translation>Een geheel getal</translation>
+    </message>
+    <message>
+        <source>A number, a value with its unit or {param:Name}</source>
+        <translation>Een getal, een waarde met zijn eenheid of {param:Name}</translation>
+    </message>
+    <message>
+        <source>YYYY-MM-DD</source>
+        <translation>YYYY-MM-DD</translation>
+    </message>
+    <message>
         <source>%1 (required)</source>
         <translation>%1 (verplicht)</translation>
     </message>
@@ -72557,10 +76058,6 @@ Klik om de berichten van deze sessie te bekijken.</translation>
     <message>
         <source>Decimals</source>
         <translation>Decimalen</translation>
-    </message>
-    <message>
-        <source>Decimals of masses, volumes and areas, saved with the design for its title blocks too</source>
-        <translation>Decimalen van massa&apos;s, volumes en oppervlakten, opgeslagen met het ontwerp, ook voor de titelblokken</translation>
     </message>
     <message>
         <source>Thousands separator</source>
@@ -72623,12 +76120,96 @@ Klik om de berichten van deze sessie te bekijken.</translation>
         <translation>Slicer standaard</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation>Tekst</translation>
+    </message>
+    <message>
+        <source>Integer</source>
+        <translation>Integer</translation>
+    </message>
+    <message>
+        <source>Number</source>
+        <translation>Getal</translation>
+    </message>
+    <message>
+        <source>Length</source>
+        <translation>Lengte</translation>
+    </message>
+    <message>
+        <source>Area</source>
+        <translation>Oppervlakte</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Volume</translation>
+    </message>
+    <message>
+        <source>Mass</source>
+        <translation>Massa</translation>
+    </message>
+    <message>
+        <source>Angle</source>
+        <translation>Hoek</translation>
+    </message>
+    <message>
+        <source>Yes/No</source>
+        <translation>Ja/Nee</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Datum</translation>
+    </message>
+    <message>
+        <source>Entered</source>
+        <translation>Ingetypt</translation>
+    </message>
+    <message>
+        <source>Computed</source>
+        <translation>Berekend</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Bibliotheek</translation>
+    </message>
+    <message>
+        <source>Imported (.rvt)</source>
+        <translation>Ingevoerd (.rvt)</translation>
+    </message>
+    <message>
+        <source>Imported (.ifc)</source>
+        <translation>Ingevoerd (.ifc)</translation>
+    </message>
+    <message>
+        <source>Imported (.ipt)</source>
+        <translation>Ingevoerd (.ipt)</translation>
+    </message>
+    <message>
+        <source>Imported (.f3d)</source>
+        <translation>Ingevoerd (.f3d)</translation>
+    </message>
+    <message>
+        <source>Imported (.3mf)</source>
+        <translation>Ingevoerd (.3mf)</translation>
+    </message>
+    <message>
+        <source>Circuit board</source>
+        <translation>Printplaat</translation>
+    </message>
+    <message>
+        <source>Linked design</source>
+        <translation>Gekoppeld ontwerp</translation>
+    </message>
+    <message>
         <source>Occurrence %1</source>
         <translation>Voorval %1</translation>
     </message>
     <message>
         <source>Component %1</source>
         <translation>Component %1</translation>
+    </message>
+    <message>
+        <source>Decimals of masses, areas, volumes and of stored values on Automatic, saved with the design</source>
+        <translation>Decimalen van massa&apos;s, oppervlakten, volumes en opgeslagen waarden bij Automatisch, opgeslagen met het ontwerp</translation>
     </message>
     <message>
         <source>No properties</source>
@@ -72727,8 +76308,8 @@ Klik om de berichten van deze sessie te bekijken.</translation>
         <translation>Decimalen…</translation>
     </message>
     <message>
-        <source>Only a number or quantity stored on this level has decimals of its own</source>
-        <translation>Alleen een getal of hoeveelheid die op dit niveau is opgeslagen heeft eigen decimalen</translation>
+        <source>Only a number, quantity or text stored on this level has decimals of its own</source>
+        <translation>Alleen een getal, grootheid of tekst die op dit niveau is opgeslagen heeft eigen decimalen</translation>
     </message>
 </context>
 <context>
@@ -74358,6 +77939,10 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
         <translation>Er wordt geen textuurafbeelding getekend (%1).</translation>
     </message>
     <message>
+        <source>The shot&apos;s Display State was deleted: the image shows what the design shows.</source>
+        <translation>De weergavestatus van de opname is verwijderd: de afbeelding toont wat het ontwerp toont.</translation>
+    </message>
+    <message>
         <source>%1: not rendered</source>
         <translation>%1: niet gerenderd</translation>
     </message>
@@ -74744,6 +78329,22 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
         <translation>Rendert elke aangevinkte opname of weergave na elkaar en slaat de afbeelding op in de map</translation>
     </message>
     <message>
+        <source>The bodies a render through the shot shows, without applying the state</source>
+        <translation>De volumes die een render via de opname toont, zonder de status toe te passen</translation>
+    </message>
+    <message>
+        <source>Display State</source>
+        <translation>Weergavestatus</translation>
+    </message>
+    <message>
+        <source>GPU where available (%1)</source>
+        <translation>GPU waar beschikbaar (%1)</translation>
+    </message>
+    <message>
+        <source>Its Display State was deleted: Render shows what the design shows</source>
+        <translation>De weergavestatus ervan is verwijderd: Renderen toont wat het ontwerp toont</translation>
+    </message>
+    <message>
         <source>Render renders this shot; Render All Shots renders it when checked</source>
         <translation>Renderen rendert deze opname; aangevinkt rendert Alle opnamen renderen haar ook</translation>
     </message>
@@ -74754,6 +78355,18 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
     <message>
         <source>Render All Shots renders this view, fitted to the shown bodies, when checked</source>
         <translation>Aangevinkt rendert Alle opnamen renderen deze weergave, passend gemaakt op de getoonde volumes</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Geen</translation>
+    </message>
+    <message>
+        <source>%1 (deleted)</source>
+        <translation>%1 (verwijderd)</translation>
+    </message>
+    <message>
+        <source>Its Display State was deleted: Render shows what the design shows; choose another or None</source>
+        <translation>De weergavestatus ervan is verwijderd: Renderen toont wat het ontwerp toont; kies een andere of Geen</translation>
     </message>
     <message>
         <source>Check</source>
@@ -75871,6 +79484,10 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
     <message>
         <source>Cut Sheet: the tools of the cut sheet open</source>
         <translation>Snijblad: de gereedschappen van het gesneden blad openen</translation>
+    </message>
+    <message>
+        <source>Drafting: the 2D drafting commands of the drawing&apos;s model space</source>
+        <translation>2D-tekenen: de 2D-tekenopdrachten van de modelruimte van de tekening</translation>
     </message>
     <message>
         <source>Drawing: the tools of the drawing open</source>
@@ -77157,24 +80774,12 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
         <translation>Nieuw ontwerp</translation>
     </message>
     <message>
-        <source>Open Design…</source>
-        <translation>Ontwerp openen…</translation>
-    </message>
-    <message>
         <source>Browse your files</source>
         <translation>Blader door uw bestanden</translation>
     </message>
     <message>
-        <source>Open Project…</source>
-        <translation>Project openen…</translation>
-    </message>
-    <message>
         <source>A project and its designs</source>
         <translation>Een project en zijn ontwerpen</translation>
-    </message>
-    <message>
-        <source>Import File…</source>
-        <translation>Bestand importeren…</translation>
     </message>
     <message>
         <source>STEP, IGES, DXF and more</source>
@@ -77225,6 +80830,14 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
         <translation>Toon het project één map tegelijk</translation>
     </message>
     <message>
+        <source>A new folder in this folder</source>
+        <translation>Een nieuwe map in deze map</translation>
+    </message>
+    <message>
+        <source>New Folder</source>
+        <translation>Nieuwe map</translation>
+    </message>
+    <message>
         <source>Project folders</source>
         <translation>Projectmappen</translation>
     </message>
@@ -77233,40 +80846,20 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
         <translation>Hulpbronnen</translation>
     </message>
     <message>
-        <source>Component Libraries</source>
-        <translation>Bibliotheken voor componenten</translation>
-    </message>
-    <message>
         <source>Standard components to place</source>
         <translation>Standaardcomponenten om te plaatsen</translation>
-    </message>
-    <message>
-        <source>User Guide</source>
-        <translation>Gebruikershandleiding</translation>
     </message>
     <message>
         <source>Tools and workflows</source>
         <translation>Hulpmiddelen en workflows</translation>
     </message>
     <message>
-        <source>Tutorials</source>
-        <translation>Tutorials</translation>
-    </message>
-    <message>
         <source>Learn step by step in a design</source>
         <translation>Leer stap voor stap in een ontwerp</translation>
     </message>
     <message>
-        <source>Keyboard Shortcuts</source>
-        <translation>Sneltoetsen voor Windows</translation>
-    </message>
-    <message>
         <source>Every key and the mouse</source>
         <translation>Elke toets en de muis</translation>
-    </message>
-    <message>
-        <source>Connect AI Assistant</source>
-        <translation>Connect AI Assistent</translation>
     </message>
     <message>
         <source>Set up your preferred agent</source>
@@ -77329,8 +80922,32 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
         <translation>Verwijderen uit lijst</translation>
     </message>
     <message>
+        <source>Rename…</source>
+        <translation>Naam wijzigen…</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Verwijderen</translation>
+    </message>
+    <message>
         <source>Tags…</source>
         <translation>Tags…</translation>
+    </message>
+    <message>
+        <source>Rename Design</source>
+        <translation>Naam van ontwerp wijzigen</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Naam:</translation>
+    </message>
+    <message>
+        <source>“%1” cannot be a name: it may not be empty, start or end with a dot, or hold / \ &lt; &gt; : &quot; | ? *.</source>
+        <translation>“%1” kan geen naam zijn: de naam mag niet leeg zijn, niet beginnen of eindigen met een punt en geen / \ &lt; &gt; : &quot; | ? * bevatten.</translation>
+    </message>
+    <message>
+        <source>New Folder…</source>
+        <translation>Nieuwe map…</translation>
     </message>
     <message>
         <source>MitCad Cloud</source>
@@ -79846,6 +83463,38 @@ Wat niet binnen %n seconden is verzonden, wordt bij het opnieuw openen van het p
         <translation>Toont elke component in een eigen kleur</translation>
     </message>
     <message>
+        <source>For Each Component</source>
+        <translation>Voor elk component</translation>
+    </message>
+    <message>
+        <source>Component Colors gives every occurrence of a component the component&apos;s color</source>
+        <translation>Kleuren van componenten geeft elk voorkomen van een component de kleur van het component</translation>
+    </message>
+    <message>
+        <source>For Each Occurrence</source>
+        <translation>Voor elk voorkomen</translation>
+    </message>
+    <message>
+        <source>Component Colors gives every occurrence a color of its own</source>
+        <translation>Kleuren van componenten geeft elk voorkomen een eigen kleur</translation>
+    </message>
+    <message>
+        <source>For Each Top-Level Component</source>
+        <translation>Voor elk component op het hoogste niveau</translation>
+    </message>
+    <message>
+        <source>Component Colors colors each body by its top-level component</source>
+        <translation>Kleuren van componenten kleurt elk volume naar zijn component op het hoogste niveau</translation>
+    </message>
+    <message>
+        <source>For Each Top-Level Occurrence</source>
+        <translation>Voor elk voorkomen op het hoogste niveau</translation>
+    </message>
+    <message>
+        <source>Component Colors colors each body by its top-level occurrence</source>
+        <translation>Kleuren van componenten kleurt elk volume naar zijn voorkomen op het hoogste niveau</translation>
+    </message>
+    <message>
         <source>Anaglyph 3D</source>
         <translation>Anaglyph 3D</translation>
     </message>
@@ -79999,6 +83648,42 @@ The height of the orientation cube&apos;s face names in percent, e.g. &quot;110 
     <message>
         <source>Reset Cube Position</source>
         <translation>Kubuspositie opnieuw instellen</translation>
+    </message>
+    <message>
+        <source>Use Body as Orientation Cube…</source>
+        <translation>Volume als oriëntatiekubus gebruiken…</translation>
+    </message>
+    <message>
+        <source>Restore Orientation Cube</source>
+        <translation>Oriëntatiekubus herstellen</translation>
+    </message>
+    <message>
+        <source>The design is still being computed. Choose the body for the orientation cube when it is done.</source>
+        <translation>Het ontwerp wordt nog berekend. Kies het volume voor de oriëntatiekubus als het klaar is.</translation>
+    </message>
+    <message>
+        <source>The design has no bodies to use as the orientation cube.</source>
+        <translation>Het ontwerp heeft geen volumes om als oriëntatiekubus te gebruiken.</translation>
+    </message>
+    <message>
+        <source>Use Body as Orientation Cube</source>
+        <translation>Volume als oriëntatiekubus gebruiken</translation>
+    </message>
+    <message>
+        <source>Body:</source>
+        <translation>Volume:</translation>
+    </message>
+    <message>
+        <source>The body stands for the orientation cube in this window while the design is open. Its edits show in the corner; the design itself does not change.</source>
+        <translation>Het volume vervangt de oriëntatiekubus in dit venster zolang het ontwerp open is. De bewerkingen ervan zijn in de hoek te zien; het ontwerp zelf verandert niet.</translation>
+    </message>
+    <message>
+        <source>The body shown as the orientation cube is no longer in the design, so the standard cube is back.</source>
+        <translation>Het volume dat als oriëntatiekubus werd getoond, staat niet meer in het ontwerp, dus de standaardkubus is terug.</translation>
+    </message>
+    <message>
+        <source>The chosen body has no faces to draw now, so the standard cube shows until it has.</source>
+        <translation>Het gekozen volume heeft nu geen vlakken om te tekenen, dus de standaardkubus wordt getoond tot het die heeft.</translation>
     </message>
     <message>
         <source>Grid Settings</source>
@@ -80614,6 +84299,14 @@ The height of the orientation cube&apos;s face names in percent, e.g. &quot;110 
         <translation>Kleur van de profielvulling</translation>
     </message>
     <message>
+        <source>Hide construction geometry of finished sketches</source>
+        <translation>Hulpgeometrie van voltooide schetsen verbergen</translation>
+    </message>
+    <message>
+        <source>Finished sketches hide their construction curves; a command that picks sketch curves shows them</source>
+        <translation>Voltooide schetsen verbergen hun hulpcurven; een opdracht die schetscurven kiest, toont ze</translation>
+    </message>
+    <message>
         <source>Look at the sketch plane when a sketch opens</source>
         <translation>Naar het schetsvlak kijken wanneer een schets opent</translation>
     </message>
@@ -80628,10 +84321,6 @@ The height of the orientation cube&apos;s face names in percent, e.g. &quot;110 
     <message>
         <source>Fit &amp;zoom:</source>
         <translation>Pasvorm &amp;zoom:</translation>
-    </message>
-    <message>
-        <source>Auto: diameter for circles, radius for arcs</source>
-        <translation>Auto: diameter voor cirkels, straal voor bogen</translation>
     </message>
     <message>
         <source>Radius</source>
@@ -80668,6 +84357,14 @@ The height of the orientation cube&apos;s face names in percent, e.g. &quot;110 
     <message>
         <source>Pause align&amp;ment hints with:</source>
         <translation>Uitlijnhints &amp;pauzeren met:</translation>
+    </message>
+    <message>
+        <source>Snap to alignment guides</source>
+        <translation>Vastklikken aan uitlijnhulplijnen</translation>
+    </message>
+    <message>
+        <source>Point alignment&apos;s guides move the cursor and add constraints; off, they are only shown</source>
+        <translation>De hulplijnen van de puntuitlijning verplaatsen de cursor en voegen beperkingen toe; uitgeschakeld worden ze alleen getoond</translation>
     </message>
     <message>
         <source>Custom style for fully &amp;constrained curves</source>
@@ -81199,6 +84896,14 @@ The height of the orientation cube&apos;s face names in percent, e.g. &quot;110 
         <translation>Hoe breed de randen van het volume in de weergave worden getekend; een schets houdt ze dun</translation>
     </message>
     <message>
+        <source>Ignore body appearances in wireframe styles</source>
+        <translation>Uiterlijk van volumes negeren in wireframestijlen</translation>
+    </message>
+    <message>
+        <source>Wireframe styles draw every body&apos;s edges in the body edge color; Component Colors still applies</source>
+        <translation>Wireframestijlen tekenen de randen van elk volume in de randkleur van volumes; Kleuren van componenten blijft gelden</translation>
+    </message>
+    <message>
         <source>Body Edge Color</source>
         <translation>Randkleur van volume</translation>
     </message>
@@ -81217,10 +84922,6 @@ The height of the orientation cube&apos;s face names in percent, e.g. &quot;110 
     <message>
         <source>Automatic (the best GPU, else the CPU)</source>
         <translation>Automatisch (de beste GPU, anders de CPU)</translation>
-    </message>
-    <message>
-        <source>CPU: %1</source>
-        <translation>CPU: %1</translation>
     </message>
     <message>
         <source>Supports rendering and denoising on this device</source>
@@ -81695,6 +85396,78 @@ The height of the orientation cube&apos;s face names in percent, e.g. &quot;110 
         <translation>&amp;De grootte van de hoekpunt:</translation>
     </message>
     <message>
+        <source>Classic drafting selection</source>
+        <translation>Klassieke selectie bij 2D-tekenen</translation>
+    </message>
+    <message>
+        <source>In 2D drafting a click adds to the selection, Shift+click removes, Esc clears</source>
+        <translation>Bij 2D-tekenen voegt een klik toe aan de selectie, Shift+klik verwijdert, Esc wist</translation>
+    </message>
+    <message>
+        <source>Model space background:</source>
+        <translation>Achtergrond van de modelruimte:</translation>
+    </message>
+    <message>
+        <source>Follow the theme</source>
+        <translation>Het thema volgen</translation>
+    </message>
+    <message>
+        <source>What the Model tab&apos;s drawing area is drawn on: the theme&apos;s background or a color of your own</source>
+        <translation>Waarop het tekengebied van het tabblad Model wordt getekend: de achtergrond van het thema of een eigen kleur</translation>
+    </message>
+    <message>
+        <source>The color of the Model tab&apos;s drawing area</source>
+        <translation>De kleur van het tekengebied van het tabblad Model</translation>
+    </message>
+    <message>
+        <source>Sheet paper:</source>
+        <translation>Papier van het blad:</translation>
+    </message>
+    <message>
+        <source>White</source>
+        <translation>Wit</translation>
+    </message>
+    <message>
+        <source>The color of a sheet&apos;s paper on the screen; plots are always on white paper</source>
+        <translation>De kleur van het papier van een blad op het scherm; plots staan altijd op wit papier</translation>
+    </message>
+    <message>
+        <source>The color of a sheet&apos;s paper on the screen</source>
+        <translation>De kleur van het papier van een blad op het scherm</translation>
+    </message>
+    <message>
+        <source>Around the sheet:</source>
+        <translation>Rond het blad:</translation>
+    </message>
+    <message>
+        <source>What a sheet lies on in the Drawing workspace: the theme&apos;s background or a color of your own</source>
+        <translation>Waarop een blad ligt in de werkruimte Tekening: de achtergrond van het thema of een eigen kleur</translation>
+    </message>
+    <message>
+        <source>The color around a sheet in the Drawing workspace</source>
+        <translation>De kleur rond een blad in de werkruimte Tekening</translation>
+    </message>
+    <message>
+        <source>Model Space Background</source>
+        <translation>Achtergrond van de modelruimte</translation>
+    </message>
+    <message>
+        <source>Sheet Paper</source>
+        <translation>Papier van het blad</translation>
+    </message>
+    <message>
+        <source>Around the Sheet</source>
+        <translation>Rond het blad</translation>
+    </message>
+    <message>
+        <source>Use drop-down lists for Extrude options</source>
+        <translation>Keuzelijsten gebruiken voor de opties van Extruderen</translation>
+    </message>
+    <message>
+        <source>Extrude&apos;s Start, Direction and Extent show their options&apos; names in lists instead of icon buttons</source>
+        <translation>Start, Richting en Omvang van het extruderen tonen de namen van hun opties in lijsten in plaats van pictogramknoppen</translation>
+    </message>
+    <message>
         <source>Warnings at cursor</source>
         <translation>Waarschuwingen bij de aanwijzer</translation>
     </message>
@@ -81722,6 +85495,10 @@ The height of the orientation cube&apos;s face names in percent, e.g. &quot;110 
         <source>Auto</source>
         <extracomment>The 3D view&apos;s anti-aliasing: the usual choice for this computer&apos;s graphics.</extracomment>
         <translation>Automatisch</translation>
+    </message>
+    <message>
+        <source>Auto: diameter for circles and slot ends, radius for arcs</source>
+        <translation>Auto: diameter voor cirkels en sleufeinden, straal voor bogen</translation>
     </message>
     <message>
         <source>As close to the pointer as it fits</source>
@@ -85022,6 +88799,28 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
     </message>
 </context>
 <context>
+    <name>mitcad::drawings::DraftTextEditor</name>
+    <message>
+        <source>Drafting text</source>
+        <translation>2D-tekst</translation>
+    </message>
+    <message>
+        <source>Enter starts a new line; %1 gives the text; Esc closes</source>
+        <translation>Enter begint een nieuwe regel; %1 plaatst de tekst; Esc sluit</translation>
+    </message>
+</context>
+<context>
+    <name>mitcad::drawings::DraftingCanvas</name>
+    <message>
+        <source>Model space</source>
+        <translation>Modelruimte</translation>
+    </message>
+    <message>
+        <source>Constraint expression</source>
+        <translation>Beperkingsuitdrukking</translation>
+    </message>
+</context>
+<context>
     <name>mitcad::drawings::DrawingBookDialog</name>
     <message>
         <source>Drawing Book</source>
@@ -85122,6 +88921,10 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
 </context>
 <context>
     <name>mitcad::drawings::DrawingSheetView</name>
+    <message>
+        <source>The cell&apos;s text: Enter keeps it, Esc leaves the cell as it was</source>
+        <translation>De tekst van de cel: Enter bewaart die, Esc laat de cel zoals die was</translation>
+    </message>
     <message>
         <source>View %1: %2</source>
         <translation>Bekijk %1: %2</translation>
@@ -85697,8 +89500,52 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
         <translation>De rasterstap van een tekening ligt tussen %1 en %2.</translation>
     </message>
     <message>
+        <source>Click on a view, or on a line or a circle drawn on the sheet.</source>
+        <translation>Klik op een weergave, of op een lijn of cirkel die op het blad is getekend.</translation>
+    </message>
+    <message>
+        <source>Hole Table</source>
+        <translation>Gatentabel</translation>
+    </message>
+    <message>
+        <source>Bend Table</source>
+        <translation>Buigtabel</translation>
+    </message>
+    <message>
+        <source>Bill of Materials</source>
+        <translation>Stuklijst</translation>
+    </message>
+    <message>
+        <source>This sheet&apos;s template keeps no format for a %1: use Save Format to Template on one first.</source>
+        <translation>Het sjabloon van het blad bewaart geen opmaak voor %1: gebruik eerst Opmaak opslaan in sjabloon op een opgemaakte tabel.</translation>
+    </message>
+    <message>
+        <source>The format of this %1 is kept in the sheet&apos;s template: new ones on the sheet start with it. Save as Template… keeps it for other drawings.</source>
+        <translation>De opmaak van deze %1 is bewaard in het sjabloon van het blad: nieuwe tabellen op het blad beginnen ermee. Opslaan als sjabloon… bewaart haar voor andere tekeningen.</translation>
+    </message>
+    <message>
+        <source>The %1 has the template&apos;s format.</source>
+        <translation>De %1 heeft de opmaak van het sjabloon.</translation>
+    </message>
+    <message>
+        <source>Re-attach %1 %2: click the edge that sets the direction (Enter: keep the marked one, Esc: cancel)</source>
+        <translation>%1 %2 opnieuw bevestigen: klik op de rand die de richting bepaalt (Enter: de gemarkeerde behouden, Esc: annuleren)</translation>
+    </message>
+    <message>
+        <source>Re-attach %1 %2: click the edge that sets the direction (Esc: cancel)</source>
+        <translation>%1 %2 opnieuw bevestigen: klik op de rand die de richting bepaalt (Esc: annuleren)</translation>
+    </message>
+    <message>
         <source>Click on the view its other picks are on.</source>
         <translation>Klik op de weergave waarin de andere keuzes ervan staan.</translation>
+    </message>
+    <message>
+        <source>Which ends have an arrow and an extension line</source>
+        <translation>Welke uiteinden een pijl en een maathulplijn hebben</translation>
+    </message>
+    <message>
+        <source>Ends</source>
+        <translation>Uiteinden</translation>
     </message>
     <message>
         <source>A text height is a size in millimeters, not %1.</source>
@@ -85711,6 +89558,58 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
     <message>
         <source>ISO</source>
         <translation>ISO</translation>
+    </message>
+    <message>
+        <source>Frame, upper left corner</source>
+        <translation>Kader, linkerbovenhoek</translation>
+    </message>
+    <message>
+        <source>Frame, upper right corner</source>
+        <translation>Kader, rechterbovenhoek</translation>
+    </message>
+    <message>
+        <source>Frame, lower left corner</source>
+        <translation>Kader, linkeronderhoek</translation>
+    </message>
+    <message>
+        <source>Frame, lower right corner</source>
+        <translation>Kader, rechteronderhoek</translation>
+    </message>
+    <message>
+        <source>Frame, top edge</source>
+        <translation>Kader, bovenrand</translation>
+    </message>
+    <message>
+        <source>Frame, bottom edge</source>
+        <translation>Kader, onderrand</translation>
+    </message>
+    <message>
+        <source>Frame, left edge</source>
+        <translation>Kader, linkerrand</translation>
+    </message>
+    <message>
+        <source>Frame, right edge</source>
+        <translation>Kader, rechterrand</translation>
+    </message>
+    <message>
+        <source>Title block, upper left corner</source>
+        <translation>Titelblok, linkerbovenhoek</translation>
+    </message>
+    <message>
+        <source>Title block, upper right corner</source>
+        <translation>Titelblok, rechterbovenhoek</translation>
+    </message>
+    <message>
+        <source>Title block, lower left corner</source>
+        <translation>Titelblok, linkeronderhoek</translation>
+    </message>
+    <message>
+        <source>Title block, top edge</source>
+        <translation>Titelblok, bovenrand</translation>
+    </message>
+    <message>
+        <source>Title block, left edge</source>
+        <translation>Titelblok, linkerrand</translation>
     </message>
     <message>
         <source>Intersection of two edges of %1</source>
@@ -85745,12 +89644,36 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
         <translation>Einde van lijn in weergave</translation>
     </message>
     <message>
+        <source>End Line of Thread %1 of %2</source>
+        <translation>Eindlijn van schroefdraad %1 van %2</translation>
+    </message>
+    <message>
         <source>Edge-on circle of %1</source>
         <translation>Van opzij geziene cirkel van %1</translation>
     </message>
     <message>
+        <source>DXF with Model and Layouts…</source>
+        <translation>DXF met model en lay-outs…</translation>
+    </message>
+    <message>
+        <source>Writes the model space, and each sheet as a layout with its viewports, to edit on</source>
+        <translation>Schrijft de modelruimte en elk blad als lay-out met zijn viewports, om verder te bewerken</translation>
+    </message>
+    <message>
+        <source>Write Block…</source>
+        <translation>Blok schrijven…</translation>
+    </message>
+    <message>
+        <source>Writes a block, selected objects or the model space as a drawing file of its own</source>
+        <translation>Schrijft een blok, geselecteerde objecten of de modelruimte als een eigen tekenbestand</translation>
+    </message>
+    <message>
         <source>Click a straight edge</source>
         <translation>Klik op een rechte rand</translation>
+    </message>
+    <message>
+        <source>%1 works on a sheet: choose a sheet&apos;s tab first.</source>
+        <translation>%1 werkt op een blad: kies eerst het tabblad van een blad.</translation>
     </message>
     <message>
         <source>Finding what can be picked on the views…</source>
@@ -85763,6 +89686,18 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
     <message>
         <source>Click the two edges, circles or corners to dimension, then the edge that sets the direction</source>
         <translation>Klik op de twee randen, cirkels of hoeken die u wilt bematen en daarna op de rand die de richting bepaalt</translation>
+    </message>
+    <message>
+        <source>Click a straight edge or a corner and a circle, an arc or a rounded face: to its near side</source>
+        <translation>Klik op een rechte rand of een hoekpunt en op een cirkel, een boog of een afgerond vlak: naar de nabije zijde</translation>
+    </message>
+    <message>
+        <source>Click a straight edge or a corner and a circle, an arc or a rounded face: to its far side</source>
+        <translation>Klik op een rechte rand of een hoekpunt en op een cirkel, een boog of een afgerond vlak: naar de verre zijde</translation>
+    </message>
+    <message>
+        <source>Model</source>
+        <translation>Model</translation>
     </message>
     <message>
         <source>ASME</source>
@@ -86015,6 +89950,26 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
     <message>
         <source>Orient In</source>
         <translation>Oriënteren in</translation>
+    </message>
+    <message>
+        <source>%1 (deleted)</source>
+        <translation>%1 (verwijderd)</translation>
+    </message>
+    <message>
+        <source>Its Display State was deleted: choose another or None</source>
+        <translation>De weergavestatus ervan is verwijderd: kies een andere of Geen</translation>
+    </message>
+    <message>
+        <source>Draws the bodies a Display State shows, without applying it</source>
+        <translation>Tekent de volumes die een weergavestatus toont, zonder die toe te passen</translation>
+    </message>
+    <message>
+        <source>Display State</source>
+        <translation>Weergavestatus</translation>
+    </message>
+    <message>
+        <source>It draws the bodies the Display State %1 shows. A change in Shows leaves the state.</source>
+        <translation>Het tekent de volumes die de weergavestatus %1 toont. Een wijziging in Toont maakt het aanzicht los van de status.</translation>
     </message>
     <message>
         <source>Update from Model</source>
@@ -86869,6 +90824,94 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
         <translation>Onderstreept</translation>
     </message>
     <message>
+        <source>Cell</source>
+        <translation>Cel</translation>
+    </message>
+    <message>
+        <source>Row %1, Column %2</source>
+        <translation>Rij %1, kolom %2</translation>
+    </message>
+    <message>
+        <source>A double-click on the cell types it there too</source>
+        <translation>Dubbelklikken op de cel typt de tekst daar ook</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>Stijl</translation>
+    </message>
+    <message>
+        <source>Column&apos;s</source>
+        <translation>Kolom</translation>
+    </message>
+    <message>
+        <source>Column Alignment</source>
+        <translation>Kolomuitlijning</translation>
+    </message>
+    <message>
+        <source>A column&apos;s width is a size in millimeters, not %1.</source>
+        <translation>De breedte van een kolom is een maat in millimeters, niet %1.</translation>
+    </message>
+    <message>
+        <source>A row&apos;s height is a size in millimeters, not %1.</source>
+        <translation>De hoogte van een rij is een maat in millimeters, niet %1.</translation>
+    </message>
+    <message>
+        <source>Insert Row Above</source>
+        <translation>Rij erboven invoegen</translation>
+    </message>
+    <message>
+        <source>Adds an empty row above the cell&apos;s</source>
+        <translation>Voegt een lege rij toe boven de cel</translation>
+    </message>
+    <message>
+        <source>Insert Row Below</source>
+        <translation>Rij eronder invoegen</translation>
+    </message>
+    <message>
+        <source>Adds an empty row below the cell&apos;s</source>
+        <translation>Voegt een lege rij toe onder de cel</translation>
+    </message>
+    <message>
+        <source>Insert Column Left</source>
+        <translation>Kolom links invoegen</translation>
+    </message>
+    <message>
+        <source>Adds an empty column left of the cell&apos;s</source>
+        <translation>Voegt een lege kolom toe links van de cel</translation>
+    </message>
+    <message>
+        <source>Insert Column Right</source>
+        <translation>Kolom rechts invoegen</translation>
+    </message>
+    <message>
+        <source>Adds an empty column right of the cell&apos;s</source>
+        <translation>Voegt een lege kolom toe rechts van de cel</translation>
+    </message>
+    <message>
+        <source>Delete Row</source>
+        <translation>Rij verwijderen</translation>
+    </message>
+    <message>
+        <source>Deletes the cell&apos;s row</source>
+        <translation>Verwijdert de rij van de cel</translation>
+    </message>
+    <message>
+        <source>Delete Column</source>
+        <translation>Kolom verwijderen</translation>
+    </message>
+    <message>
+        <source>Deletes the cell&apos;s column</source>
+        <translation>Verwijdert de kolom van de cel</translation>
+    </message>
+    <message>
+        <source>A table keeps one row at least</source>
+        <translation>Een tabel behoudt minstens één rij</translation>
+    </message>
+    <message>
+        <source>A table keeps one column at least</source>
+        <translation>Een tabel behoudt minstens één kolom</translation>
+    </message>
+    <message>
         <source>Header Style</source>
         <translation>Kopstijl</translation>
     </message>
@@ -86939,6 +90982,39 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
     <message>
         <source>Set the color of the selected annotations of %1</source>
         <translation>Stel de kleur in van de geselecteerde annotaties van %1</translation>
+    </message>
+    <message>
+        <source>Varies</source>
+        <translation>Varieert</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n selected item(s) not changed: %1</source>
+        <translation>
+            <numerusform>%n geselecteerd item niet gewijzigd: %1</numerusform>
+            <numerusform>%n geselecteerde items niet gewijzigd: %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Edit %n item(s) of %1</source>
+        <translation>
+            <numerusform>%n item van %1 bewerken</numerusform>
+            <numerusform>%n items van %1 bewerken</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>How far the views are turned on the sheet, degrees counter-clockwise</source>
+        <translation>Hoever de aanzichten op het blad zijn gedraaid, in graden tegen de klok in</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n selected item(s)</source>
+        <translation>
+            <numerusform>%n geselecteerd item</numerusform>
+            <numerusform>%n geselecteerde items</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>it has no weld on that side.</source>
+        <translation>er zit aan die kant geen las.</translation>
     </message>
     <message>
         <source>Delete %1 items of %2</source>
@@ -87203,6 +91279,78 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
     <message>
         <source>View Label Height (%1)</source>
         <translation>Hoogte van het aanzichtlabel (%1)</translation>
+    </message>
+    <message>
+        <source>Text Color</source>
+        <translation>Tekstkleur</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Geen</translation>
+    </message>
+    <message>
+        <source>Blank: one block; else a new block beside the last after that many rows</source>
+        <translation>Leeg: één blok; anders een nieuw blok naast het laatste na zoveel rijen</translation>
+    </message>
+    <message>
+        <source>Split After Rows is a whole number of rows, 1 or more, not %1.</source>
+        <translation>Splitsen na rijen is een geheel aantal rijen, 1 of meer, niet %1.</translation>
+    </message>
+    <message>
+        <source>Split After Rows</source>
+        <translation>Splitsen na rijen</translation>
+    </message>
+    <message>
+        <source>Off: only the first block has the header row</source>
+        <translation>Uit: alleen het eerste blok heeft de koprij</translation>
+    </message>
+    <message>
+        <source>Repeat Header</source>
+        <translation>Koprij herhalen</translation>
+    </message>
+    <message>
+        <source>The side each next block goes, from the block before it</source>
+        <translation>De zijde waar elk volgend blok komt, vanaf het voorgaande blok</translation>
+    </message>
+    <message>
+        <source>Split Direction</source>
+        <translation>Splitsrichting</translation>
+    </message>
+    <message>
+        <source>Blank or 0: the blocks share their border line</source>
+        <translation>Leeg of 0: de blokken delen hun randlijn</translation>
+    </message>
+    <message>
+        <source>A gap between blocks is a size in millimeters, not %1.</source>
+        <translation>Een afstand tussen blokken is een maat in millimeters, niet %1.</translation>
+    </message>
+    <message>
+        <source>Split Gap (mm)</source>
+        <translation>Splitsafstand (mm)</translation>
+    </message>
+    <message>
+        <source>Set the text color of the selected annotations of %1</source>
+        <translation>De tekstkleur van de geselecteerde annotaties van %1 instellen</translation>
+    </message>
+    <message>
+        <source>Second</source>
+        <translation>Tweede</translation>
+    </message>
+    <message>
+        <source>First</source>
+        <translation>Eerste</translation>
+    </message>
+    <message>
+        <source>Both</source>
+        <translation>Beide</translation>
+    </message>
+    <message>
+        <source>Save Format to Template</source>
+        <translation>Opmaak opslaan in sjabloon</translation>
+    </message>
+    <message>
+        <source>Apply Template Format</source>
+        <translation>Sjabloonopmaak toepassen</translation>
     </message>
     <message>
         <source>The design&apos;s name</source>
@@ -87584,6 +91732,14 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
         <translation>Uitlijnen</translation>
     </message>
     <message>
+        <source>Label Style</source>
+        <translation>Labelstijl</translation>
+    </message>
+    <message>
+        <source>Text Style</source>
+        <translation>Tekststijl</translation>
+    </message>
+    <message>
         <source>Deletes the selected line, field or image</source>
         <translation>De geselecteerde regel, het veld of de afbeelding verwijderen</translation>
     </message>
@@ -87660,6 +91816,10 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
         <translation>Annuleren</translation>
     </message>
     <message>
+        <source>Tangent Near and Tangent Far measure to a circle, an arc or a rounded face: click one.</source>
+        <translation>Rakend dichtbij en Rakend veraf meten naar een cirkel, een boog of een afgerond vlak: klik op een daarvan.</translation>
+    </message>
+    <message>
         <source>Leaves the title block as it was</source>
         <translation>Laat het titelblok zoals het was</translation>
     </message>
@@ -87690,6 +91850,31 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
     <message>
         <source>DWG (*.dwg)</source>
         <translation>DWG (*.dwg)</translation>
+    </message>
+    <message>
+        <source>Export DXF with Model and Layouts</source>
+        <translation>DXF met model en lay-outs exporteren</translation>
+    </message>
+    <message numerus="yes">
+        <source>Exported %1 (%n layout(s)).</source>
+        <translation>
+            <numerusform>%1 geëxporteerd (%n lay-out).</numerusform>
+            <numerusform>%1 geëxporteerd (%n lay-outs).</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n constraint(s) not written: an object they hold is gone.</source>
+        <translation>
+            <numerusform>%n beperking niet geschreven: een object dat ze bevat bestaat niet meer.</numerusform>
+            <numerusform>%n beperkingen niet geschreven: een object dat ze bevatten bestaat niet meer.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n object(s) left out: DXF %1 has none of their kind.</source>
+        <translation>
+            <numerusform>%n object weggelaten: DXF %1 kent geen objecten van die soort.</numerusform>
+            <numerusform>%n objecten weggelaten: DXF %1 kent geen objecten van die soort.</numerusform>
+        </translation>
     </message>
     <message numerus="yes">
         <source>Exported %1 (%n component(s)%2).</source>
@@ -87796,6 +91981,830 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
     <message>
         <source>Draws it on the sheet again, as it was</source>
         <translation>Tekent het weer op het vel, zoals het was</translation>
+    </message>
+    <message>
+        <source>A group of constraints does not hold: its constraints are marked as conflicting.</source>
+        <translation>Een groep beperkingen houdt geen stand: de beperkingen zijn gemarkeerd als conflicterend.</translation>
+    </message>
+    <message>
+        <source>%1 groups of constraints do not hold: their constraints are marked as conflicting.</source>
+        <translation>%1 groepen beperkingen houden geen stand: hun beperkingen zijn gemarkeerd als conflicterend.</translation>
+    </message>
+    <message>
+        <source>ByLayer</source>
+        <translation>DoorLaag</translation>
+    </message>
+    <message>
+        <source>ByBlock</source>
+        <translation>DoorBlok</translation>
+    </message>
+    <message>
+        <source>Layer Properties</source>
+        <translation>Laageigenschappen</translation>
+    </message>
+    <message>
+        <source>Quick Select</source>
+        <translation>Snel selecteren</translation>
+    </message>
+    <message>
+        <source>Selects the entities of a type whose property matches a value, on the command line</source>
+        <translation>Selecteert op de opdrachtregel de entiteiten van een type waarvan een eigenschap met een waarde overeenkomt</translation>
+    </message>
+    <message>
+        <source>Select Objects</source>
+        <translation>Objecten selecteren</translation>
+    </message>
+    <message>
+        <source>Makes the entities picked in the view the selection; Enter ends</source>
+        <translation>Maakt de in de weergave gekozen entiteiten de selectie; Enter beëindigt</translation>
+    </message>
+    <message>
+        <source>Narrows the selection to the entities of one type</source>
+        <translation>Beperkt de selectie tot de entiteiten van één type</translation>
+    </message>
+    <message>
+        <source>All (%1)</source>
+        <translation>Alle (%1)</translation>
+    </message>
+    <message>
+        <source>New Entities</source>
+        <translation>Nieuwe entiteiten</translation>
+    </message>
+    <message>
+        <source>Shows or hides what new entities are drawn with</source>
+        <translation>Toont of verbergt waarmee nieuwe entiteiten worden getekend</translation>
+    </message>
+    <message>
+        <source>Layer</source>
+        <translation>Laag</translation>
+    </message>
+    <message>
+        <source>Line Type</source>
+        <translation>Lijntype</translation>
+    </message>
+    <message>
+        <source>Scales the dashes of new entities&apos; line types</source>
+        <translation>Schaalt de streepjes van de lijntypen van nieuwe entiteiten</translation>
+    </message>
+    <message>
+        <source>Line Type Scale</source>
+        <translation>Lijntypeschaal</translation>
+    </message>
+    <message>
+        <source>Line Weight</source>
+        <translation>Lijndikte</translation>
+    </message>
+    <message>
+        <source>ByLayer, ByBlock or a percent from 0 (opaque) to 90</source>
+        <translation>DoorLaag, DoorBlok of een percentage van 0 (ondoorzichtig) tot 90</translation>
+    </message>
+    <message>
+        <source>Transparency</source>
+        <translation>Transparantie</translation>
+    </message>
+    <message>
+        <source>The height of new texts whose style has none of its own</source>
+        <translation>De hoogte van nieuwe teksten waarvan de stijl er geen eigen heeft</translation>
+    </message>
+    <message>
+        <source>Text Height</source>
+        <translation>Teksthoogte</translation>
+    </message>
+    <message>
+        <source>Dimension Style</source>
+        <translation>Maatstijl</translation>
+    </message>
+    <message>
+        <source>Plot Style</source>
+        <translation>Plotstijl</translation>
+    </message>
+    <message>
+        <source>Open a drawing to type drafting commands.</source>
+        <translation>Open een tekening om tekenopdrachten in te typen.</translation>
+    </message>
+    <message>
+        <source>Shows the drawing&apos;s model space</source>
+        <translation>Toont de modelruimte van de tekening</translation>
+    </message>
+    <message>
+        <source>The sheet of that view is not in the drawing.</source>
+        <translation>Het blad van die weergave staat niet in de tekening.</translation>
+    </message>
+    <message>
+        <source>Index Color…</source>
+        <translation>Indexkleur…</translation>
+    </message>
+    <message>
+        <source>True Color…</source>
+        <translation>Ware kleur…</translation>
+    </message>
+    <message>
+        <source>Index Color</source>
+        <translation>Indexkleur</translation>
+    </message>
+    <message>
+        <source>Color index (1 to 255):</source>
+        <translation>Kleurindex (1 tot 255):</translation>
+    </message>
+    <message>
+        <source>True Color</source>
+        <translation>Ware kleur</translation>
+    </message>
+    <message>
+        <source>Delete Layer</source>
+        <translation>Laag verwijderen</translation>
+    </message>
+    <message>
+        <source>Layer “%1” has 1 entity.</source>
+        <translation>Laag “%1” heeft 1 entiteit.</translation>
+    </message>
+    <message>
+        <source>Layer “%1” has %2 entities.</source>
+        <translation>Laag “%1” heeft %2 entiteiten.</translation>
+    </message>
+    <message>
+        <source>Move it to another layer, or erase it with the layer. Undo takes it back.</source>
+        <translation>Verplaats de entiteit naar een andere laag, of wis hem met de laag. Ongedaan maken haalt hem terug.</translation>
+    </message>
+    <message>
+        <source>Move them to another layer, or erase them with the layer. Undo takes it back.</source>
+        <translation>Verplaats de entiteiten naar een andere laag, of wis ze met de laag. Ongedaan maken haalt ze terug.</translation>
+    </message>
+    <message>
+        <source>Move To</source>
+        <translation>Verplaatsen naar</translation>
+    </message>
+    <message>
+        <source>Move and Delete</source>
+        <translation>Verplaatsen en verwijderen</translation>
+    </message>
+    <message>
+        <source>Erase and Delete</source>
+        <translation>Wissen en verwijderen</translation>
+    </message>
+    <message>
+        <source>Merge Layers</source>
+        <translation>Lagen samenvoegen</translation>
+    </message>
+    <message>
+        <source>Layers to merge</source>
+        <translation>Samen te voegen lagen</translation>
+    </message>
+    <message>
+        <source>Into</source>
+        <translation>In</translation>
+    </message>
+    <message>
+        <source>Merge</source>
+        <translation>Samenvoegen</translation>
+    </message>
+    <message>
+        <source>Layers</source>
+        <translation>Lagen</translation>
+    </message>
+    <message>
+        <source>Shows or hides the drawing&apos;s layers</source>
+        <translation>Toont of verbergt de lagen van de tekening</translation>
+    </message>
+    <message>
+        <source>Current Layer: the layer new entities are drawn on</source>
+        <translation>Huidige laag: de laag waarop nieuwe entiteiten worden getekend</translation>
+    </message>
+    <message>
+        <source>Current Layer</source>
+        <translation>Huidige laag</translation>
+    </message>
+    <message>
+        <source>New Layer</source>
+        <translation>Nieuwe laag</translation>
+    </message>
+    <message>
+        <source>Adds a layer with the next free name</source>
+        <translation>Voegt een laag toe met de volgende vrije naam</translation>
+    </message>
+    <message>
+        <source>Layer Properties…</source>
+        <translation>Laageigenschappen…</translation>
+    </message>
+    <message>
+        <source>Shows every layer with all its columns, to change any of them</source>
+        <translation>Toont elke laag met al zijn kolommen, om elk ervan te wijzigen</translation>
+    </message>
+    <message>
+        <source>Make Current</source>
+        <translation>Huidig maken</translation>
+    </message>
+    <message>
+        <source>Makes the selected layer the one new entities are drawn on</source>
+        <translation>Maakt van de geselecteerde laag de laag waarop nieuwe entiteiten worden getekend</translation>
+    </message>
+    <message>
+        <source>Deletes the selected layer, asking first what becomes of its entities</source>
+        <translation>Verwijdert de geselecteerde laag en vraagt eerst wat er met haar entiteiten gebeurt</translation>
+    </message>
+    <message>
+        <source>Merge Layers…</source>
+        <translation>Lagen samenvoegen…</translation>
+    </message>
+    <message>
+        <source>Moves the entities of chosen layers to another layer and deletes them</source>
+        <translation>Verplaatst de entiteiten van gekozen lagen naar een andere laag en verwijdert die lagen</translation>
+    </message>
+    <message>
+        <source>Isolate Layer</source>
+        <translation>Laag isoleren</translation>
+    </message>
+    <message>
+        <source>Turns every other layer off and locks it, keeping their states</source>
+        <translation>Schakelt alle andere lagen uit en vergrendelt ze, met behoud van hun standen</translation>
+    </message>
+    <message>
+        <source>Unisolate</source>
+        <translation>Isolatie opheffen</translation>
+    </message>
+    <message>
+        <source>Gives the layers back the states they had before Isolate Layer</source>
+        <translation>Geeft de lagen de standen terug die ze hadden voor Laag isoleren</translation>
+    </message>
+    <message>
+        <source>Thaw All</source>
+        <translation>Alles ontdooien</translation>
+    </message>
+    <message>
+        <source>Thaws every frozen layer</source>
+        <translation>Ontdooit elke bevroren laag</translation>
+    </message>
+    <message>
+        <source>Turn All On</source>
+        <translation>Alles inschakelen</translation>
+    </message>
+    <message>
+        <source>Turns every layer that is off on</source>
+        <translation>Schakelt elke uitgeschakelde laag in</translation>
+    </message>
+    <message>
+        <source>Unlock All</source>
+        <translation>Alles ontgrendelen</translation>
+    </message>
+    <message>
+        <source>Unlocks every locked layer</source>
+        <translation>Ontgrendelt elke vergrendelde laag</translation>
+    </message>
+    <message>
+        <source>Layer Previous</source>
+        <translation>Vorige laagstatus</translation>
+    </message>
+    <message>
+        <source>Gives the layers back their states before the last change</source>
+        <translation>Geeft de lagen hun standen van vóór de laatste wijziging terug</translation>
+    </message>
+    <message>
+        <source>A percent from 0 (opaque) to 90</source>
+        <translation>Een percentage van 0 (ondoorzichtig) tot 90</translation>
+    </message>
+    <message>
+        <source>Plot</source>
+        <translation>Plotten</translation>
+    </message>
+    <message>
+        <source>Prints the layer&apos;s entities; off, they are drawn but not printed</source>
+        <translation>Drukt de entiteiten van de laag af; uitgeschakeld worden ze wel getekend maar niet afgedrukt</translation>
+    </message>
+    <message>
+        <source>Insert Block</source>
+        <translation>Blok invoegen</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>Filter</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Beschrijving</translation>
+    </message>
+    <message>
+        <source>From File…</source>
+        <translation>Uit bestand…</translation>
+    </message>
+    <message>
+        <source>Lists the blocks of a DXF, DWG or MitCad file to insert one of them</source>
+        <translation>Toont de blokken van een DXF-, DWG- of MitCad-bestand om er een van in te voegen</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>Invoegen</translation>
+    </message>
+    <message>
+        <source>The drawing has no blocks yet: choose From File… to insert one of a file.</source>
+        <translation>De tekening heeft nog geen blokken: kies Uit bestand… om er een uit een bestand in te voegen.</translation>
+    </message>
+    <message>
+        <source>The drawing&apos;s blocks</source>
+        <translation>Blokken van de tekening</translation>
+    </message>
+    <message>
+        <source>%1 has no blocks to insert.</source>
+        <translation>%1 heeft geen blokken om in te voegen.</translation>
+    </message>
+    <message>
+        <source>The blocks of %1</source>
+        <translation>Blokken van %1</translation>
+    </message>
+    <message>
+        <source>Insert Block from File</source>
+        <translation>Blok invoegen uit bestand</translation>
+    </message>
+    <message>
+        <source>Drawings and designs (*.dxf *.dwg *.mitcad);;All files (*)</source>
+        <translation>Tekeningen en ontwerpen (*.dxf *.dwg *.mitcad);;Alle bestanden (*)</translation>
+    </message>
+    <message>
+        <source>The drawing has a block of that name already: its own block is placed.</source>
+        <translation>De tekening heeft al een blok met die naam: haar eigen blok wordt geplaatst.</translation>
+    </message>
+    <message>
+        <source>Type the transparency as a percent from 0 to 90.</source>
+        <translation>Typ de transparantie als een percentage van 0 tot 90.</translation>
+    </message>
+    <message>
+        <source>Loads a line type of the library into the drawing</source>
+        <translation>Laadt een lijntype uit de bibliotheek in de tekening</translation>
+    </message>
+    <message>
+        <source>Choose a line type</source>
+        <translation>Kies een lijntype</translation>
+    </message>
+    <message>
+        <source>Load Line Type</source>
+        <translation>Lijntype laden</translation>
+    </message>
+    <message>
+        <source>Scales the dashes of every line type of the drawing</source>
+        <translation>Schaalt de streepjes van elk lijntype van de tekening</translation>
+    </message>
+    <message>
+        <source>Type the line type scale as a number more than 0.</source>
+        <translation>Typ de lijntypeschaal als een getal groter dan 0.</translation>
+    </message>
+    <message>
+        <source>Show Line Weights</source>
+        <translation>Lijndiktes tonen</translation>
+    </message>
+    <message>
+        <source>Draws the lines in their weights on the screen; they are printed in them either way</source>
+        <translation>Tekent de lijnen op het scherm in hun dikte; ze worden hoe dan ook in die dikte afgedrukt</translation>
+    </message>
+    <message>
+        <source>1 Entity Selected</source>
+        <translation>1 entiteit geselecteerd</translation>
+    </message>
+    <message>
+        <source>%1 Entities Selected</source>
+        <translation>%1 entiteiten geselecteerd</translation>
+    </message>
+    <message>
+        <source>Shows or hides the selected entities&apos; properties</source>
+        <translation>Toont of verbergt de eigenschappen van de geselecteerde entiteiten</translation>
+    </message>
+    <message>
+        <source>On a locked layer: unlock the layer to change it.</source>
+        <translation>Op een vergrendelde laag: ontgrendel de laag om te wijzigen.</translation>
+    </message>
+    <message>
+        <source>Make Its Layer Current</source>
+        <translation>Laag ervan huidig maken</translation>
+    </message>
+    <message>
+        <source>Makes the layer of the selection the one new entities are drawn on</source>
+        <translation>Maakt van de laag van de selectie de laag waarop nieuwe entiteiten worden getekend</translation>
+    </message>
+    <message>
+        <source>Isolate Its Layers</source>
+        <translation>Lagen ervan isoleren</translation>
+    </message>
+    <message>
+        <source>Turns every layer but those of the selection off and locks it</source>
+        <translation>Schakelt elke laag behalve die van de selectie uit en vergrendelt ze</translation>
+    </message>
+    <message>
+        <source>Selected Entity %1</source>
+        <translation>Geselecteerde entiteit %1</translation>
+    </message>
+    <message>
+        <source>Item %1</source>
+        <translation>Item %1</translation>
+    </message>
+    <message>
+        <source>Choose the entity</source>
+        <translation>Kies de entiteit</translation>
+    </message>
+    <message>
+        <source>Gives the other selected entities this one&apos;s layer, color, line type and other properties</source>
+        <translation>Geeft de andere geselecteerde entiteiten de laag, kleur, het lijntype en andere eigenschappen van deze entiteit</translation>
+    </message>
+    <message>
+        <source>Match Properties From</source>
+        <translation>Eigenschappen overnemen van</translation>
+    </message>
+    <message>
+        <source>Moves the other selected entities to this one&apos;s layer</source>
+        <translation>Verplaatst de andere geselecteerde entiteiten naar de laag van deze entiteit</translation>
+    </message>
+    <message>
+        <source>Match Layer From</source>
+        <translation>Laag overnemen van</translation>
+    </message>
+    <message>
+        <source>The drawing has no sheet to plot: add a sheet first.</source>
+        <translation>De tekening heeft geen blad om te plotten: voeg eerst een blad toe.</translation>
+    </message>
+    <message>
+        <source>Takes the plot settings of a page setup of the drawing&apos;s file</source>
+        <translation>Neemt de plotinstellingen over van een pagina-instelling uit het bestand van de tekening</translation>
+    </message>
+    <message>
+        <source>Page Setup</source>
+        <translation>Pagina-instelling</translation>
+    </message>
+    <message>
+        <source>The plot style table the sheet plots with</source>
+        <translation>De plotstijltabel waarmee het blad wordt geplot</translation>
+    </message>
+    <message>
+        <source>Load…</source>
+        <translation>Laden…</translation>
+    </message>
+    <message>
+        <source>Load Plot Style Table</source>
+        <translation>Plotstijltabel laden</translation>
+    </message>
+    <message>
+        <source>Plot style tables (*.ctb *.stb);;All files (*)</source>
+        <translation>Plotstijltabellen (*.ctb *.stb);;Alle bestanden (*)</translation>
+    </message>
+    <message>
+        <source>Plot Style Table</source>
+        <translation>Plotstijltabel</translation>
+    </message>
+    <message>
+        <source>Plot with Plot Styles</source>
+        <translation>Plotten met plotstijlen</translation>
+    </message>
+    <message>
+        <source>Plots with the plot style table&apos;s colors and line weights</source>
+        <translation>Plot met de kleuren en lijndiktes van de plotstijltabel</translation>
+    </message>
+    <message>
+        <source>Plot Line Weights</source>
+        <translation>Lijndiktes plotten</translation>
+    </message>
+    <message>
+        <source>Plots the objects&apos; line weights; off, every line the thinnest</source>
+        <translation>Plot de lijndiktes van de objecten; uitgeschakeld is elke lijn het dunst</translation>
+    </message>
+    <message>
+        <source>Scale Line Weights</source>
+        <translation>Lijndiktes schalen</translation>
+    </message>
+    <message>
+        <source>Scales the line weights with a sheet fitted to its paper</source>
+        <translation>Schaalt de lijndiktes mee met een blad dat op zijn papier is aangepast</translation>
+    </message>
+    <message>
+        <source>Display Plot Styles</source>
+        <translation>Plotstijlen weergeven</translation>
+    </message>
+    <message>
+        <source>Shows the sheet as it plots, with its plot style table</source>
+        <translation>Toont het blad zoals het wordt geplot, met zijn plotstijltabel</translation>
+    </message>
+    <message>
+        <source>The plot style new entities take</source>
+        <translation>De plotstijl die nieuwe entiteiten krijgen</translation>
+    </message>
+    <message>
+        <source>Current Plot Style</source>
+        <translation>Huidige plotstijl</translation>
+    </message>
+    <message>
+        <source>The drawing&apos;s model space has nothing to put on a sheet.</source>
+        <translation>De modelruimte van de tekening heeft niets om op een blad te zetten.</translation>
+    </message>
+    <message>
+        <source>First corner of the area</source>
+        <translation>Eerste hoek van het gebied</translation>
+    </message>
+    <message>
+        <source>Extents</source>
+        <translation>Omvang</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Weergave</translation>
+    </message>
+    <message>
+        <source>Opposite corner of the area</source>
+        <translation>Tegenoverliggende hoek van het gebied</translation>
+    </message>
+    <message>
+        <source>Name of the view</source>
+        <translation>Naam van de weergave</translation>
+    </message>
+    <message>
+        <source>Sheet to put it on</source>
+        <translation>Blad om de weergave op te zetten</translation>
+    </message>
+    <message>
+        <source>New Sheet</source>
+        <translation>Nieuw blad</translation>
+    </message>
+    <message>
+        <source>Size of the new sheet</source>
+        <translation>Formaat van het nieuwe blad</translation>
+    </message>
+    <message>
+        <source>Scale, such as 1:10 or 2:1</source>
+        <translation>Schaal, zoals 1:10 of 2:1</translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation>Passend</translation>
+    </message>
+    <message>
+        <source>Center of the view at %1</source>
+        <translation>Middelpunt van de weergave op %1</translation>
+    </message>
+    <message>
+        <source>Center of the view, fitted at %1</source>
+        <translation>Middelpunt van de weergave, passend op %1</translation>
+    </message>
+    <message>
+        <source>Center of the view</source>
+        <translation>Middelpunt van de weergave</translation>
+    </message>
+    <message>
+        <source>First corner of the view&apos;s frame</source>
+        <translation>Eerste hoek van het kader van de weergave</translation>
+    </message>
+    <message>
+        <source>First corner of the view&apos;s frame at %1</source>
+        <translation>Eerste hoek van het kader van de weergave op %1</translation>
+    </message>
+    <message>
+        <source>Opposite corner of the frame</source>
+        <translation>Tegenoverliggende hoek van het kader</translation>
+    </message>
+    <message>
+        <source>Pick the area&apos;s corners on the Model tab.</source>
+        <translation>Kies de hoeken van het gebied op het tabblad Model.</translation>
+    </message>
+    <message>
+        <source>The area has no width or no height: pick another corner.</source>
+        <translation>Het gebied heeft geen breedte of geen hoogte: kies een andere hoek.</translation>
+    </message>
+    <message>
+        <source>Click on the sheet where the view goes.</source>
+        <translation>Klik op het blad waar de weergave komt.</translation>
+    </message>
+    <message>
+        <source>Pick the frame&apos;s corners on the sheet.</source>
+        <translation>Kies de hoeken van het kader op het blad.</translation>
+    </message>
+    <message>
+        <source>The frame has no width or no height: pick another corner.</source>
+        <translation>Het kader heeft geen breedte of geen hoogte: kies een andere hoek.</translation>
+    </message>
+    <message>
+        <source>Choose one of the options first.</source>
+        <translation>Kies eerst een van de opties.</translation>
+    </message>
+    <message>
+        <source>“%1” is not an answer to this step.</source>
+        <translation>“%1” is geen antwoord op deze stap.</translation>
+    </message>
+    <message>
+        <source>Click where the view&apos;s center goes, or type a scale such as 1:10.</source>
+        <translation>Klik waar het middelpunt van de weergave komt, of typ een schaal zoals 1:10.</translation>
+    </message>
+    <message>
+        <source>That view shows no area.</source>
+        <translation>Die weergave toont geen gebied.</translation>
+    </message>
+    <message>
+        <source>The drawing has no view of its model space by that name.</source>
+        <translation>De tekening heeft geen weergave van haar modelruimte met die naam.</translation>
+    </message>
+    <message>
+        <source>Choose one of the sizes.</source>
+        <translation>Kies een van de formaten.</translation>
+    </message>
+    <message>
+        <source>The drawing has no named views of its model space.</source>
+        <translation>De tekening heeft geen benoemde weergaven van haar modelruimte.</translation>
+    </message>
+    <message>
+        <source>The drawing has no such sheet.</source>
+        <translation>De tekening heeft zo&apos;n blad niet.</translation>
+    </message>
+    <message>
+        <source>Choose one of the options.</source>
+        <translation>Kies een van de opties.</translation>
+    </message>
+    <message>
+        <source>No area was picked: the whole drawing is taken. Click on the sheet to place it.</source>
+        <translation>Er is geen gebied gekozen: de hele tekening wordt genomen. Klik op het blad om haar te plaatsen.</translation>
+    </message>
+    <message>
+        <source>The area does not fit the sheet: type a scale such as 1:10.</source>
+        <translation>Het gebied past niet op het blad: typ een schaal zoals 1:10.</translation>
+    </message>
+    <message>
+        <source>Plot to Sheet</source>
+        <translation>Plotten naar blad</translation>
+    </message>
+    <message>
+        <source>Click the first corner of the view&apos;s frame on the sheet.</source>
+        <translation>Klik op het blad op de eerste hoek van het kader van de weergave.</translation>
+    </message>
+    <message>
+        <source>Click the first corner of the view&apos;s frame on the sheet. At %1 the frame takes the whole drawing&apos;s size.</source>
+        <translation>Klik op het blad op de eerste hoek van het kader van de weergave. Bij %1 krijgt het kader de grootte van de hele tekening.</translation>
+    </message>
+    <message>
+        <source>Click the opposite corner: the whole drawing is fitted into the frame.</source>
+        <translation>Klik op de tegenoverliggende hoek: de hele tekening wordt in het kader gepast.</translation>
+    </message>
+    <message>
+        <source>Click the opposite corner: the whole drawing at %1 goes between the two corners.</source>
+        <translation>Klik op de tegenoverliggende hoek: de hele tekening op %1 komt tussen de twee hoeken.</translation>
+    </message>
+    <message>
+        <source>Choose the scale, or Fit to the Frame.</source>
+        <translation>Kies de schaal, of Passend in het kader.</translation>
+    </message>
+    <message>
+        <source>Step 1 of 4, Area: press Enter or go to a sheet for the whole drawing, or click the area&apos;s first corner on the Model tab.</source>
+        <translation>Stap 1 van 4, Gebied: druk op Enter of ga naar een blad voor de hele tekening, of klik op het tabblad Model op de eerste hoek van het gebied.</translation>
+    </message>
+    <message>
+        <source>Step 1 of 4, Area: click the area&apos;s opposite corner on the Model tab.</source>
+        <translation>Stap 1 van 4, Gebied: klik op het tabblad Model op de tegenoverliggende hoek van het gebied.</translation>
+    </message>
+    <message>
+        <source>Step 1 of 4, Area: type the name of a view of the model space.</source>
+        <translation>Stap 1 van 4, Gebied: typ de naam van een weergave van de modelruimte.</translation>
+    </message>
+    <message>
+        <source>Step 2 of 4, Sheet: choose the sheet the view goes on, or press Enter for the sheet shown.</source>
+        <translation>Stap 2 van 4, Blad: kies het blad waarop de weergave komt, of druk op Enter voor het getoonde blad.</translation>
+    </message>
+    <message>
+        <source>Step 2 of 4, Sheet: choose the new sheet&apos;s size.</source>
+        <translation>Stap 2 van 4, Blad: kies het formaat van het nieuwe blad.</translation>
+    </message>
+    <message>
+        <source>Step 3 of 4, Scale: choose a scale, or Fit to the Sheet.</source>
+        <translation>Stap 3 van 4, Schaal: kies een schaal, of Passend op het blad.</translation>
+    </message>
+    <message>
+        <source>Step 4 of 4: click on the sheet to place it (Enter places it fitted to the sheet).</source>
+        <translation>Stap 4 van 4: klik op het blad om de weergave te plaatsen (Enter plaatst haar passend op het blad).</translation>
+    </message>
+    <message>
+        <source>Step 4 of 4: click on the sheet to place it at %1.</source>
+        <translation>Stap 4 van 4: klik op het blad om de weergave te plaatsen op %1.</translation>
+    </message>
+    <message>
+        <source>Model Space View</source>
+        <translation>Modelruimteweergave</translation>
+    </message>
+    <message>
+        <source>Whole Drawing (Extents)</source>
+        <translation>Hele tekening (omvang)</translation>
+    </message>
+    <message>
+        <source>Pick on the Model Tab</source>
+        <translation>Kiezen op het tabblad Model</translation>
+    </message>
+    <message>
+        <source>What of the model space the view shows</source>
+        <translation>Wat van de modelruimte de weergave toont</translation>
+    </message>
+    <message>
+        <source>Area</source>
+        <translation>Gebied</translation>
+    </message>
+    <message>
+        <source>%1 × %2</source>
+        <translation>%1 × %2</translation>
+    </message>
+    <message>
+        <source>Area size</source>
+        <translation>Gebiedsgrootte</translation>
+    </message>
+    <message>
+        <source>The sheet the view goes on; its tab opens when placing starts</source>
+        <translation>Het blad waarop de weergave komt; zijn tabblad opent zodra het plaatsen begint</translation>
+    </message>
+    <message>
+        <source>The new sheet&apos;s size</source>
+        <translation>Het formaat van het nieuwe blad</translation>
+    </message>
+    <message>
+        <source>Fit to the Frame</source>
+        <translation>Passend in het kader</translation>
+    </message>
+    <message>
+        <source>Fit to the Sheet</source>
+        <translation>Passend op het blad</translation>
+    </message>
+    <message>
+        <source>The whole drawing fitted into the frame, or the scale it is shown at whole</source>
+        <translation>De hele tekening passend in het kader, of de schaal waarop ze geheel wordt getoond</translation>
+    </message>
+    <message>
+        <source>Fitted into the sheet&apos;s free area, or the scale it is placed at</source>
+        <translation>Passend in het vrije gebied van het blad, of de schaal waarop ze wordt geplaatst</translation>
+    </message>
+    <message>
+        <source>Fitted</source>
+        <translation>Passend</translation>
+    </message>
+    <message>
+        <source>1. Scale: Fit to the Frame shows the whole drawing in the frame; a scale shows it whole at that scale.
+2. Click two corners of the view&apos;s frame on the sheet.
+Esc cancels.</source>
+        <translation>1. Schaal: Passend in het kader toont de hele tekening in het kader; een schaal toont haar geheel op die schaal.
+2. Klik op twee hoeken van het kader van de weergave op het blad.
+Esc annuleert.</translation>
+    </message>
+    <message>
+        <source>1. Area: the whole drawing, or two corners picked on the Model tab.
+2. Sheet: the sheet the view goes on.
+3. Scale: fitted to the sheet, or a scale from the list.
+4. Click on the sheet to place it.
+Esc cancels.</source>
+        <translation>1. Gebied: de hele tekening, of twee hoeken gekozen op het tabblad Model.
+2. Blad: het blad waarop de weergave komt.
+3. Schaal: passend op het blad, of een schaal uit de lijst.
+4. Klik op het blad om de weergave te plaatsen.
+Esc annuleert.</translation>
+    </message>
+    <message>
+        <source>Model Space View %1</source>
+        <translation>Modelruimteweergave %1</translation>
+    </message>
+    <message>
+        <source>The scale the model is shown at in the frame; the frame grows or shrinks with it</source>
+        <translation>De schaal waarop het model in het kader wordt getoond; het kader groeit of krimpt mee</translation>
+    </message>
+    <message>
+        <source>The drawing&apos;s model space has nothing to fit into the frame.</source>
+        <translation>De modelruimte van de tekening heeft niets om in het kader te passen.</translation>
+    </message>
+    <message>
+        <source>Draw the view&apos;s frame on the sheet, in prints and in exported files</source>
+        <translation>Het kader van het aanzicht op het blad, in afdrukken en in geëxporteerde bestanden tekenen</translation>
+    </message>
+    <message>
+        <source>Show Frame</source>
+        <translation>Kader tonen</translation>
+    </message>
+    <message>
+        <source>Display Locked: its scale and the model in it stay as they are.</source>
+        <translation>Weergave vergrendeld: zijn schaal en het model erin blijven zoals ze zijn.</translation>
+    </message>
+    <message>
+        <source>Drag its handles to resize the frame; double-click inside it to pan and zoom the model.</source>
+        <translation>Sleep de handgrepen om het kader van grootte te veranderen; dubbelklik erin om het model te pannen en te zoomen.</translation>
+    </message>
+    <message>
+        <source>Inside the view: the wheel zooms, a drag pans the model (Esc or a click outside ends)</source>
+        <translation>In de weergave: het wiel zoomt, slepen pant het model (Esc of een klik erbuiten beëindigt)</translation>
+    </message>
+    <message>
+        <source>Named views</source>
+        <translation>Benoemde weergaven</translation>
+    </message>
+    <message>
+        <source>Shows or hides the drawing&apos;s named views</source>
+        <translation>Toont of verbergt de benoemde weergaven van de tekening</translation>
+    </message>
+    <message>
+        <source>Shows a view on its Model tab or sheet</source>
+        <translation>Toont een weergave op haar tabblad Model of blad</translation>
+    </message>
+    <message>
+        <source>Write Block</source>
+        <translation>Blok schrijven</translation>
+    </message>
+    <message>
+        <source>Nothing drawn there: click a line, a circle or a corner drawn on the sheet.</source>
+        <translation>Daar is niets getekend: klik op een lijn, cirkel of hoek die op het blad is getekend.</translation>
+    </message>
+    <message>
+        <source>One annotation&apos;s picks are all on one view or all drawn on the sheet: click the view again, or press Esc and start on the sheet.</source>
+        <translation>De keuzes van één annotatie liggen allemaal in één weergave of zijn allemaal op het blad getekend: klik opnieuw op de weergave, of druk op Esc en begin op het blad.</translation>
     </message>
 </context>
 <context>
@@ -87905,6 +92914,10 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
     <message>
         <source>%1: out of date, as the view it is made from</source>
         <translation>%1: verouderd, zoals de weergave van waaruit het is gemaakt</translation>
+    </message>
+    <message>
+        <source>%1: its Display State was deleted, it shows what the 3D view shows</source>
+        <translation>%1: de weergavestatus ervan is verwijderd, het toont wat de 3D-weergave toont</translation>
     </message>
     <message>
         <source>Hide it on the sheet</source>
@@ -90862,6 +95875,10 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
         <translation>Verwijdert %1</translation>
     </message>
     <message>
+        <source>A source was not found: the sketch keeps its definition and nothing was detached. Replace or Detach the failed reference to recover, or put its source back.</source>
+        <translation>Een bron is niet gevonden: de schets behoudt zijn definitie en er is niets losgemaakt. Vervang of ontkoppel de mislukte verwijzing om deze te herstellen, of zet de bron terug.</translation>
+    </message>
+    <message>
         <source>&lt;b&gt;Linked references&lt;/b&gt;&lt;br&gt;A source was not found: the sketch keeps its definition and nothing was detached. Replace or Detach the failed reference to recover, or put its source back.</source>
         <translation>&lt;b&gt;Gekoppelde referenties&lt;/b&gt;&lt;br&gt;Een bron is niet gevonden: de schets behoudt zijn definitie en er is niets losgemaakt.Vervang of Ontkoppel de mislukte verwijzing om deze te herstellen, of zet de bron terug.</translation>
     </message>
@@ -90945,6 +95962,14 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
         <translation>Kon niet snijden: %1</translation>
     </message>
     <message>
+        <source>Could not paste: %1</source>
+        <translation>Plakken mislukt: %1</translation>
+    </message>
+    <message>
+        <source>The drafting entities on the clipboard have nothing a sketch can hold.</source>
+        <translation>De tekenentiteiten op het klembord bevatten niets wat een schets kan bevatten.</translation>
+    </message>
+    <message>
         <source>The clipboard holds no sketch geometry: copy some first (%1).</source>
         <translation>Het klembord bevat geen schetsgeometrie: kopieer eerst wat (%1).</translation>
     </message>
@@ -90979,6 +96004,10 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
     <message>
         <source>Could not delete: %1</source>
         <translation>Kan niet verwijderen: %1</translation>
+    </message>
+    <message>
+        <source>Delete: %1</source>
+        <translation>Verwijderen: %1</translation>
     </message>
     <message>
         <source>New geometry is construction geometry (X).</source>
@@ -91059,6 +96088,10 @@ Als u zich afmeldt, worden ook de andere Codex-programma&apos;s op deze computer
     <message>
         <source>Explode Text: %1</source>
         <translation>Explode tekst: %1</translation>
+    </message>
+    <message>
+        <source>Coincident: the curves share this point; Delete separates them</source>
+        <translation>Samenvallend: de krommen delen dit punt; Verwijderen scheidt ze</translation>
     </message>
     <message>
         <source>%1: %2 and %3 do not take it</source>
@@ -91545,6 +96578,42 @@ Accepteren houdt de %1 zonder hen; Annuleren neemt het terug.</translation>
         <translation>Converteren naar Curve</translation>
     </message>
     <message>
+        <source>Separate Joint</source>
+        <translation>Verbinding scheiden</translation>
+    </message>
+    <message>
+        <source>Simplify Spline</source>
+        <translation>Spline vereenvoudigen</translation>
+    </message>
+    <message>
+        <source>Join Open Ends</source>
+        <translation>Open uiteinden verbinden</translation>
+    </message>
+    <message>
+        <source>Close with a Line</source>
+        <translation>Sluiten met een lijn</translation>
+    </message>
+    <message>
+        <source>Remove Duplicates</source>
+        <translation>Duplicaten verwijderen</translation>
+    </message>
+    <message>
+        <source>Merge Regions</source>
+        <translation>Gebieden samenvoegen</translation>
+    </message>
+    <message>
+        <source>Fit to Lines and Arcs</source>
+        <translation>Benaderen met lijnen en bogen</translation>
+    </message>
+    <message>
+        <source>Check Sketch</source>
+        <translation>Schets controleren</translation>
+    </message>
+    <message>
+        <source>Clean Up</source>
+        <translation>Opschonen</translation>
+    </message>
+    <message>
         <source>Sketch Step</source>
         <translation>Stap van schets</translation>
     </message>
@@ -91738,16 +96807,16 @@ Accepteren houdt de %1 zonder hen; Annuleren neemt het terug.</translation>
         <translation>Lijnverlengingen</translation>
     </message>
     <message>
-        <source>Rest the pointer on a line to snap onto its extension and to where two such extensions meet</source>
-        <translation>Plaats de aanwijzer op een lijn om deze vast te klikken op de uitbreiding en op het punt waar twee dergelijke uitbreidingen samenkomen</translation>
-    </message>
-    <message>
         <source>Point alignment</source>
         <translation>Uitlijning van punten</translation>
     </message>
     <message>
-        <source>Hover over a point, then place a point on its guide to add a Horizontal or Vertical constraint</source>
-        <translation>Plaats de muisaanwijzer op een punt om het horizontaal of verticaal in lijn te plaatsen, waardoor een horizontale of verticale beperking tussen de punten wordt toegevoegd.</translation>
+        <source>Rest the pointer on a line to continue it along its slope beyond its ends</source>
+        <translation>Laat de aanwijzer op een lijn rusten om haar langs haar helling voorbij haar uiteinden voort te zetten</translation>
+    </message>
+    <message>
+        <source>Rest the pointer on a point or a line&apos;s or arc&apos;s midpoint to follow it horizontally or vertically</source>
+        <translation>Laat de aanwijzer op een punt of op het middelpunt van een lijn of boog rusten om het horizontaal of verticaal te volgen</translation>
     </message>
     <message>
         <source>Snap to grid</source>
@@ -91824,6 +96893,14 @@ Accepteren houdt de %1 zonder hen; Annuleren neemt het terug.</translation>
     <message>
         <source>Shade the closed regions, which Extrude and Revolve take</source>
         <translation>Schaduw de gesloten gebieden, die Extrude en Revolve nemen</translation>
+    </message>
+    <message>
+        <source>Show Open Ends</source>
+        <translation>Open uiteinden tonen</translation>
+    </message>
+    <message>
+        <source>Mark the ends of profile curves that meet no other curve, which keep a region from closing</source>
+        <translation>Markeer de uiteinden van profielkrommen die geen andere kromme raken en zo verhinderen dat een gebied sluit</translation>
     </message>
     <message>
         <source>Hide Above Sketch</source>
@@ -91910,6 +96987,18 @@ Accepteren houdt de %1 zonder hen; Annuleren neemt het terug.</translation>
         <translation>%1; zijn hoek opent %2</translation>
     </message>
     <message>
+        <source>More Modify commands</source>
+        <translation>Meer opdrachten voor Bewerken</translation>
+    </message>
+    <message>
+        <source>More constraints</source>
+        <translation>Meer beperkingen</translation>
+    </message>
+    <message>
+        <source>More Create commands</source>
+        <translation>Meer opdrachten voor Aanmaken</translation>
+    </message>
+    <message>
         <source>&lt;b&gt;Sketch Palette&lt;/b&gt; &lt;span style=&apos;color:%2&apos;&gt;%1&lt;/span&gt;</source>
         <translation>&lt;b&gt;Schetspalet&lt;/b&gt; &lt;span style=&apos;color:%2&apos;&gt;%1&lt;/span&gt;</translation>
     </message>
@@ -91935,6 +97024,10 @@ Accepteren houdt de %1 zonder hen; Annuleren neemt het terug.</translation>
             <numerusform>%n vrijheidsgraad</numerusform>
             <numerusform>%n vrijheidsgraden</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Open ends: %1</source>
+        <translation>Open uiteinden: %1</translation>
     </message>
     <message>
         <source>Finish or Escape the active tool first, then turn the sketch into a 3D sketch</source>
@@ -92207,6 +97300,10 @@ Accepteren houdt de %1 zonder hen; Annuleren neemt het terug.</translation>
     <message>
         <source>Only on this computer</source>
         <translation>Alleen op deze computer</translation>
+    </message>
+    <message>
+        <source>Remote: %1</source>
+        <translation>Op afstand: %1</translation>
     </message>
 </context>
 </TS>

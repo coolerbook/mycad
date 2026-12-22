@@ -33,10 +33,11 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
+use crate::crash;
 use crate::ctest;
 use crate::processor::{self, Processor};
 use crate::scratch::{self, Scratch};
@@ -369,7 +370,9 @@ impl Remote {
         if self.end.is_none() {
             match self.child.try_wait() {
                 Ok(Some(status)) => {
-                    let text = fs::read_to_string(&self.reply).unwrap_or_default();
+                    // Lossily: a byte that is not UTF-8 in ssh's output
+                    // must not hide the node's answer (mitcad#6023).
+                    let text = crate::ctest::read_log(&self.reply);
                     self.end = Some(parse_reply(&text, status.code()));
                 }
                 Ok(None) => {
@@ -500,7 +503,9 @@ fn run_job(job: &Job, ended: Arc<AtomicBool>) -> Answer {
     };
     let cgroup = job.cgroup && sys::cgroups_available();
     let mut spec = job.spec(cgroup);
-    spec.env.extend(scratch.vars());
+    // With the folder where its crashes' dumps may go (mitcad#5782), which
+    // replaces one the runner's side forwarded.
+    spec.env.extend(crash::scratch_vars(&scratch));
     // A ctest's `Testing/` in that folder too, not in the build tree on the
     // shared file system (mitcad#5011: each run replaced its files there,
     // and the server kept an open state of each for good).
@@ -514,6 +519,7 @@ fn run_job(job: &Job, ended: Arc<AtomicBool>) -> Answer {
             ));
         }
     }
+    let begun = SystemTime::now();
     let mut process = match sys::spawn(&spec) {
         Ok(process) => process,
         Err(e) => return Answer::error(format!("cannot start {}: {e}", job.program)),
@@ -530,6 +536,26 @@ fn run_job(job: &Job, ended: Arc<AtomicBool>) -> Answer {
         thread::sleep(POLL);
     };
     let usage = process.usage();
+    // A crash's backtrace beside the log, read here, where the core dump
+    // is (mitcad#5742): before the answer, so that the runner names it.
+    if !exit.success
+        && !stopped
+        && let Some(tag) = crash::tag_of(&spec.env)
+    {
+        let output = fs::read(&spec.log).unwrap_or_default();
+        let output = String::from_utf8_lossy(&output);
+        // A relative `core_pattern` (the nodes' `core`) writes the dump in
+        // the crashed process's folder: a ctest's own one too (mitcad#5782).
+        let mut dirs = vec![job.cwd.clone(), scratch.path().to_owned()];
+        dirs.extend(crash::working_dirs(&output));
+        crash::collect(
+            tag,
+            begun,
+            &dirs,
+            &crash::prefix_of(&spec.log),
+            crash::names_a_crash(&output),
+        );
+    }
     Answer {
         success: exit.success,
         code: exit.code,
@@ -668,14 +694,17 @@ pub fn on_node(address: &str, log: &Path, command: &[String]) -> u8 {
         }
     };
     let log = cwd.join(log);
+    // Tagged, so that the node's side reads a crash's core dump into the
+    // backtrace beside the log (mitcad#5742, `crash`).
+    let seq = u64::from(std::process::id());
     let spec = Spec {
         program: program.clone(),
         args: args.to_vec(),
         log: log.clone(),
         limit: None,
-        seq: u64::from(std::process::id()),
+        seq,
         cgroup: false,
-        env: Vec::new(),
+        env: vec![(crash::TAG.to_owned(), crash::new_tag(seq))],
         cwd: None,
     };
     let job = Job::of(&spec, cwd);
@@ -765,9 +794,9 @@ pub fn probe(
         .map(|remote| {
             let mut remote = remote?;
             match remote.poll().cloned() {
-                Some(End::Done { exit, .. }) if exit.success => Ok(reply_processor(
-                    &fs::read_to_string(&remote.reply).unwrap_or_default(),
-                )),
+                Some(End::Done { exit, .. }) if exit.success => {
+                    Ok(reply_processor(&crate::ctest::read_log(&remote.reply)))
+                }
                 Some(End::Done { exit, .. }) => Err(match exit.code {
                     Some(code) => format!("{program} --version failed on the node (exit {code})"),
                     None => format!("{program} --version was killed on the node"),
@@ -797,10 +826,22 @@ mod tests {
             ("SSH_AUTH_SOCK", "/tmp/agent"),
             ("HOME", "/home/someone"),
             ("CARGO_BUILD_JOBS", "8"),
+            // The check's log folder on the shared file system: a UI test on
+            // a node keeps its logs and its pictures of the screen at a
+            // failure there (mitcad#5742).
+            ("MITCAD_UI_LOG_DIR", "/work/tree/build/dev/check-logs"),
         ];
         let kept = forwarded(vars.iter().map(|(k, v)| (k.to_string(), v.to_string())));
         let names: Vec<&str> = kept.iter().map(|(k, _)| k.as_str()).collect();
-        assert_eq!(names, ["PATH", "MITCAD_F3D_CORPUS", "CARGO_BUILD_JOBS"]);
+        assert_eq!(
+            names,
+            [
+                "PATH",
+                "MITCAD_F3D_CORPUS",
+                "CARGO_BUILD_JOBS",
+                "MITCAD_UI_LOG_DIR"
+            ]
+        );
     }
 
     #[test]

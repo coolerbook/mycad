@@ -210,7 +210,13 @@ healed. A result with an edge whose range runs past the end of its curve
 is refused: "the shell produced an invalid shape: where the geometry kernel
 carried the offsets of the faces down to the removed face, it made an edge
 of the wall reach past the end of the curve it lies on", the edge's end
-painted; other invalid results keep the checker's words.
+painted. Another invalid inside wall (with no outward offset round it)
+whose checker's finding is a face, wire, edge or vertex of the wall says
+"the shell produced an invalid shape: the geometry kernel built the wall
+broken where the walls of the painted faces meet" ("... the wall of the
+painted face broken" for one), painting the kept faces no farther from
+that place than the wall (and a hundredth of it) and the place itself;
+other invalid results keep the checker's words.
 
 **The cavity.** Where the kernel's wall fails (or is refused as above), the
 wall is the body less a cavity: the body's inward offset by the wall with
@@ -515,7 +521,30 @@ Besides those above, the shell fails in these words, its places painted:
   painted faces, and as they are narrower than the wall, that rounding
   reaches past them and they vanish in it; a wall thinner than those faces
   are wide builds them", those faces its places (their names in the
-  detail).
+  detail). Where an inside wall with Rounded joins fails otherwise with
+  the kernel's words and no face or edge painted (the wall built invalid
+  with no place, the kernel's offset raising a text of its own or not
+  closing up, or the thickness too large) while such narrow faces meet an
+  inside edge, it says "shell failed; with Rounded joins the geometry
+  kernel cannot build the wall beside the painted faces: they are narrower
+  than the wall where they meet an inside edge, so the wall's rounding
+  there reaches past them and they vanish in it (such narrow strips are
+  often left where joined bodies do not quite line up)", those faces its
+  places, the kernel's words in the detail. Where no such face meets an
+  inside edge but kept faces are narrower than the wall elsewhere, or curve
+  away from the outside more tightly than the wall (a convex rounding of a
+  smaller radius), it says "shell failed; the geometry kernel cannot close
+  up the inside of the wall at the painted faces: each is narrower than the
+  wall or curves more tightly than it, so its offset vanishes in the wall;
+  a thinner wall, or those faces made wider or less tightly curved, builds
+  it", those faces its places (none where every kept face is so), the
+  kernel's words in the detail. Where no face is so either but the
+  cavity's inward offset of the same thickness came out broken, it says
+  "shell failed; the geometry kernel cannot close up the inside of the
+  wall at the painted place: the offsets of the painted faces come out
+  broken where they meet" (or "the offset of the painted face comes out
+  broken there"), its places the kept faces whose offsets reach the place
+  the checker finds broken and that place as a point.
 - With Rounded joins, where the cavity cannot be built either: "shell
   failed; with Rounded joins the geometry kernel cannot build the wall
   where a face narrower than the wall meets an edge the wall rounds (the
@@ -908,7 +937,15 @@ other side; the parting line and the faces beyond it stay where they are.
   imports name them), each face must border the parting line and each edge
   must border one of them; the faces may lie on either side of their edges.
   `other_side` without `parting_edges` is refused ("only a draft from a
-  parting line drafts the faces on the other side").
+  parting line drafts the faces on the other side"). Where both faces at an
+  edge run from it to the same side (a curved end wall and a sloping top
+  that both fall away from the rim between them), the side
+  cannot tell them apart: without `faces` the draft is refused, pointing
+  to the faces ("both faces beside an edge of the parting line lie on the
+  other side of it; pick the face to draft in Faces", or "… lie on the
+  drafted side of it; …"), and the face given alone is drafted. The Draft
+  command's Faces in the Parting Line type writes `faces` (app/COMMANDS.md,
+  "Draft: Faces of a Parting Line draft").
 - **Both sides.** With `angle2`, or with `symmetric` (`angle` on both
   sides), the faces on both sides of the line are drafted: those on its pull
   side by `angle` along the pull direction, those on its other side by
@@ -1328,7 +1365,9 @@ cone's seam below the rib's top before the move and only above it after.
 
 <!-- mcp: internal -->
 
-- `OffsetFaceDef` (`core/model/src/features/offset_face.rs`);
+- `OffsetFaceDef` (`core/model/src/features/offset_face.rs`, with
+  `GEOMETRY_REFUSALS`: the geometry's refusals below as whole message
+  templates, so that the interface shows each in one language);
   `offset_faces`, `offset_chosen`, `move_faces`, `thickening_failure`
   (`geometry/src/faceops.cpp`; with spheres turned off their poles and
   seams where the offset fails, `with_spheres_turned`);
@@ -1356,6 +1395,10 @@ cone's seam below the rib's top before the move and only above it after.
   `test_offset_split_mitre` (geometry tests), `test_end_offset_and_pulled_across_a_step`,
   `test_offset_loft_side_through_sections` (`geometry.suite.press_pull`),
   `geometry.offset_face_loft_slot_circle`, `geometry.offset_face_pad_past_narrowing_edge`,
+  `geometry.offset_face_wavy_band` (a band's wavy inner wall
+  of twelve smoothly joined faces, rings and beads fused round its outside,
+  moved -0.5, -0.1 and +0.5 from one pick with the chain on and as the
+  twelve faces listed, measured at every face; a fold refused in words),
   `geometry.port.*` of the patches; `cli.offset_split_reported`,
   `cli.offset_face_shell_roundings_reported`, `cli.offset_face_boss_ribs_reported`,
   `cli.offset_face_loft_slot_circle`, `cli.offset_face_loft_reported`
@@ -1424,9 +1467,37 @@ plate overhangs the plate's side, and a pocket moved over the side opens it
 as a notch. The moved faces and the faces around keep their names; a face
 of the moved region that is no face of the body (the underside of the part
 that overhangs) is `<feature>:step(<face>)` after the first moved face.
-Refused: a feature moved where it no longer meets the rest of the body (a
-boss slid wholly off its plate): "the moved faces would no longer meet the
-rest of the body: nothing would hold them at their new place"; one whose
+A moved region that no longer touches the body (a boss carried
+off the concave face it stood on, over the flat beside it, which lies
+lower) is continued along its own faces' surfaces up to the body, as an
+extrusion up to the next face ends there: its named faces, each continued
+past the old foot, divide the space around the body; the cells the region
+fills, outside the body, from the region down to the first faces they meet,
+are joined, and the faces where they meet are trimmed. The continued faces
+keep the names of the faces they continue. A moved pocket that would close
+inside the body (its opening below a surface that lies higher) is continued
+up to the surface the same way, so that it stays open. A region that still
+meets the body is joined as it is. A boss whose continued faces meet the
+body over part of its foot only (moved partly over the body's edge, its foot
+floating) is continued down to the faces they meet there; its part past the
+edge ends on those faces continued past the edge, and that underside is a
+`<feature>:step(<face>)` face. A floating boss with roundings is continued
+from its faces without them: its walls run on down to the body, a rounded
+foot is rounded again where they meet it (with the radius read from the
+rounding's face; the new rounding keeps the rounding's names), and roundings
+away from the foot (rounded top edges) stay as they are.
+Refused: a feature moved where it no longer meets the rest of the body, its
+continued faces meeting no face of it (a boss slid wholly off its
+plate): "the moved faces would no longer meet the rest of the body: nothing
+would hold them at their new place"; a floating boss whose roundings cannot
+be taken off it and whose rounding's faces, continued, bound no column down
+to the body: "the moved faces would no longer meet the rest of the body, and
+their rounded faces cannot be continued down to it"; a rounded foot that
+cannot be made again where the walls meet the body: "the moved faces'
+rounded foot could not be made again where they meet the rest of the body";
+a moved pocket that its continued faces cannot open to the surface (it
+would lie wholly inside the material, a closed void): "the moved pocket
+would close inside the body, leaving a sealed hollow there"; one whose
 moved face would end up inside the body: "a moved face would end up inside
 the body".
 
@@ -1568,8 +1639,18 @@ direction, which the app's Rotate ring turns about.
   `test_pocket_moved_over_the_side`, `test_arc_end_moved_out`, an arc end
   at an angle to its sides and a tangent one moved out 4.9 to 20,
   `test_single_wall_moved_off_its_plate`,
-  `test_rib_end_moved_into_a_curved_wall`); `geometry.move_faces_through_region`;
+  `test_rib_end_moved_into_a_curved_wall`, `test_boss_moved_off_a_curved_face`,
+  `test_pocket_moved_under_a_curved_face`, `test_pocket_sealed_inside_the_body`,
+  `test_boss_moved_half_past_an_edge`, `test_rounded_foot_floating`,
+  `test_rounded_top_floating`);
+  `geometry.move_faces_through_region`;
+  `cli.move_face_boss_over_edge` (`tools/cli/ctests/move-face-boss-over-edge.cmake`:
+  a boss lifted and moved half over its plate's edge);
   `cli.move_face_boss_slides` (`tools/cli/tests/move_face_boss_slides.json`);
+  `cli.move_face_boss_curved_face` and `cli.move_face_boss_curved_face_reported`
+  (`tools/cli/ctests/move-face-boss-curved-face.cmake`: a boss on a concave
+  face moved over the flat beside it; `continued_to_body` in
+  `geometry/src/replace.cpp`);
   `cli.f3d_reported_deleted_sketches`; `cli.move_face_reported`
   (`tools/cli/move-face-reported-test.cmake`: the reported designs are found
   under `MITCAD_MITCAD_REPORTED` in their `github-<n>/` folders by their
@@ -1820,6 +1901,10 @@ curves are refused ("the target must be a plane, a face or a body").
 - `tangent_chain` (default true) also replaces the faces tangent to the
   replaced ones, such as the straight sides of a slot with its round end;
   replacing only the round end needs `"tangent_chain": false`.
+- `keep_appearances` (default false, left out when false; the panel's
+  Keep Appearances): the new face keeps the look of the
+  target face or body it lies on ([Faces that keep their tools'
+  appearances](solid-features.md#faces-that-keep-their-tools-appearances)).
 - **`carry_tangent`** (default false, left out when false; the application's
   Replace Face leaves it off): with it and `tangent_chain` on, the faces the
   chain adds are not replaced by the target: they move with the faces
@@ -1879,6 +1964,7 @@ are refused.
 | `extend` | default true: a face tool grown along its surface, open sketch curves lengthened ([below](#split-body-the-extended-tool)) |
 | `tool_links` | where tool bodies of other components are seen ([below](#split-body-tools-of-other-components)) |
 | `keep` | the pieces to keep ([below](#split-body-keeping-only-some-pieces)) |
+| `keep_appearances` | default false (left out when false; the panel's Keep Appearances): the cut faces of a face or body tool keep the look of the tool face they are named after ([Faces that keep their tools' appearances](solid-features.md#faces-that-keep-their-tools-appearances)) |
 
 **Sketch curves** are swept along `direction`: curves that bound regions of
 the sketch as the edges of those regions; when a chosen curve bounds no
@@ -2178,7 +2264,14 @@ Code: `geometry/src/faceops.cpp` (`lasting_turned_edge`,
 Test: `geometry.shell_chamfered_notch_on_cone_rim`
 (`geometry/tests/test_shell_chamfered_notch_on_cone_rim.cpp`: the body made
 by booleans with the notch 0.5 rad from the seam, shelled 48: a valid
-hollow solid or the refusal in words, within a minute).
+hollow solid or the refusal in words, within a minute) and
+`cli.shell_chamfered_notch_on_cone_rim_stress_items`
+(`tools/cli/shell-chamfered-notch-on-cone-rim-stress-items-test.py`: the
+two stress corpus items of this kind, the large cone above with its notch
+beside the seam line and a thin cone 6 to 1 over 1000 with a notch 0.12
+across chamfered 0.1 by 0.05 and shelled 0.06, built with the model's
+commands: each a valid hollow solid or refused with a message in words,
+the shell within a minute; the shell trace printed on a failure).
 
 ## Offset Face lowering a face between walls
 
@@ -2383,4 +2476,32 @@ one face, which holds the target's name and the new face's
 by the B-spline side of the pin it sticks out of is one face with that
 side), `cli.extrude_replace_reported` (the replaced rib ends merged with
 the rounding).
+
+## Shell refused at a corner is not tried again with a seam moved
+
+A shell that fails is built again on the same body with a seam moved:
+first away from an edge running on along the seam's line, then a quarter
+turn away from the face's own edges that come within the wall of the
+seam. A Sharp shell refused at a corner where three faces or more meet,
+whose surfaces moved into the material by the wall have no point in common
+there ("the faces that meet at a corner have inside walls that do not
+meet there at this thickness, so the wall cannot keep that corner sharp"),
+is not built again so: moving a seam keeps every point and every surface
+of the body, and so every such corner, and the shell fails at it the same.
+The refusal stands at once. A refusal along an edge between two faces,
+or one that names the parts left solid, still gets the tries with the seam
+moved.
+
+The large cone with the chamfered notch beside its seam line (see
+[Shell where an edge turns back](#shell-where-an-edge-turns-back-and-nothing-can-follow-it))
+was refused so after about 15 s on the slower check host. Before, it
+was then shelled again with the seam turned, where the geometry kernel's
+offset and the cavity each ran about 25 s, and was refused the same
+after 66 s.
+
+Code: `geometry/src/faceops.cpp` (`shell`, `shell_built`'s
+`unmet_corner`, `unmet_corner_error`'s `at_corner`). Test:
+`cli.shell_chamfered_notch_on_cone_rim_stress_items` (a refusal at such a
+corner has no try with a seam moved in its shell trace, and the shell
+stays under 60 s).
 

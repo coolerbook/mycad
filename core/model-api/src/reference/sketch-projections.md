@@ -23,6 +23,14 @@ occurrence moves. The sources stay where they are.
   combine's `tool_links` ([Geometry of other
   components](#geometry-of-other-components)); a body without one is the
   derive's own component's.
+- `from_component`: the component every body is copied from, in its own
+  coordinates: no placement moves the copies, so they lie in the derive's
+  component as they lie in theirs (a Mirror of components' mirrored
+  component copies its source's bodies so, [Mirrored components of
+  asymmetric
+  components](solid-features.md#mirrored-components-of-asymmetric-components));
+  not with `links` (`bodies copied in their component's own coordinates
+  take no links`).
 - Refused: an empty list (`no bodies selected`), a body listed twice
   (`body F12.b0 is listed more than once`) and a link for a body that is
   not listed (`body F12.b0 is linked but not derived`).
@@ -483,9 +491,10 @@ renamed faces do ([Faces, edges and vertices a sketch change
 renamed](core.md#faces-edges-and-vertices-a-sketch-change-renamed)): `region
 r{c5[c11,c13],c11[c5,c12],…} found as r{c3[c11,c13],…} + r{c3[c11,c13],…}
 after a change in Sketch1` (the current keys, the main one first); its
-notice reads "a region found again after a change in Sketch1" ("a region
-found as 2 regions …" for a split one), the keys its places of kind
-`region` with the sketch's uid ([Notices](core.md#notices)). A loft
+notice reads "a region found again after a change in Sketch1. MitCad
+built from the profile it found in its place; …" ("a region found as 2
+regions …" for a split one), the keys its places of kind `region` with
+the sketch's uid and the stored key its `picks` ([Notices](core.md#notices)). A loft
 section, one region, lofts the main piece and warns that the section was
 split. Reverting the edit restores the keys and removes the warning.
 

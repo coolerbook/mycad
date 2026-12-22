@@ -210,8 +210,14 @@ impl DocState {
         let Some(wanted) = source.library_sources.get(id) else {
             return id;
         };
+        // A section of a sketch of the other design (mitcad#5762) comes as
+        // the shape it has there: its sketch is not in this design, and a
+        // sketch here that has the same uid is another one.
+        let mut wanted = wanted.clone();
+        wanted.section = None;
         let same = self.library_sources.iter().find(|s| {
-            s.library == wanted.library
+            s.section.is_none()
+                && s.library == wanted.library
                 && s.name == wanted.name
                 && s.standard == wanted.standard
                 && s.design == wanted.design
@@ -223,7 +229,7 @@ impl DocState {
         if let Some(same) = same {
             return same.id;
         }
-        let mut added = wanted.clone();
+        let mut added = wanted;
         added.id = self.library_sources.next_id();
         let new = added.id;
         self.library_sources.0.push(added);
@@ -377,6 +383,8 @@ impl DocState {
                 FeatureDef::SheetConvert(d) => Some(d.rules),
                 FeatureDef::SheetLoftedFlange(d) => Some(d.rules),
                 FeatureDef::SheetContourRoll(d) => Some(d.rules),
+                // A Bump Bending's profile (mitcad#5823).
+                FeatureDef::SheetBumpBend(d) => d.rules,
                 _ => None,
             })
             .collect();
@@ -624,7 +632,14 @@ impl DocState {
                 .body_attributes
                 .iter()
                 .filter(|(body, _)| uids.contains_key(&body.feature))
-                .filter_map(|(_, a)| a.material.clone())
+                .flat_map(|(_, a)| {
+                    // Its faces' filament materials too (mitcad#5758).
+                    a.material
+                        .iter()
+                        .chain(a.face_materials.values())
+                        .cloned()
+                        .collect::<Vec<_>>()
+                })
                 .chain(
                     inside
                         .iter()
@@ -678,6 +693,15 @@ impl DocState {
                         (remap_reference(&face, &text), mapped)
                     })
                     .collect();
+                // The faces' filament materials (mitcad#5758).
+                attributes.face_materials = attributes
+                    .face_materials
+                    .into_iter()
+                    .map(|(face, material)| {
+                        let mapped = materials.get(&material).cloned().unwrap_or(material);
+                        (remap_reference(&face, &text), mapped)
+                    })
+                    .collect();
                 for expression in [
                     &mut attributes.appearance_expr,
                     &mut attributes.material_expr,
@@ -705,6 +729,17 @@ impl DocState {
             })
             .collect();
         self.body_attributes.extend(attributes);
+        // Appearances that follow features' faces (mitcad#5754) follow the
+        // copied features.
+        for (feature, look) in &source.feature_appearances {
+            if let Some(copied) = uids.get(feature) {
+                let look = appearances
+                    .get(look)
+                    .cloned()
+                    .unwrap_or_else(|| look.clone());
+                self.feature_appearances.insert(*copied, look);
+            }
+        }
         // Flat Pattern items follow their sheet bodies, split pieces
         // (`F<cut>.b<k>`) included, with the fixed panel's feature mapped
         // (mitcad#125).
@@ -743,7 +778,7 @@ impl DocState {
         uids: &HashMap<FeatureUid, FeatureUid>,
         origin: &CopySource<'_>,
     ) -> Result<BTreeMap<String, String>, ModelError> {
-        let needed: BTreeSet<&str> = source
+        let mut needed: BTreeSet<&str> = source
             .body_attributes
             .iter()
             .filter(|(body, _)| uids.contains_key(&body.feature))
@@ -755,6 +790,14 @@ impl DocState {
                     .map(String::as_str)
             })
             .collect();
+        // And those of the copied features' faces (mitcad#5754).
+        needed.extend(
+            source
+                .feature_appearances
+                .iter()
+                .filter(|(feature, _)| uids.contains_key(feature))
+                .map(|(_, look)| look.as_str()),
+        );
         let mut ids: BTreeSet<String> = appearance::library()
             .iter()
             .chain(&self.appearances)
@@ -1579,6 +1622,13 @@ impl CopyReferences<'_> {
                     copy.links.insert(mapped, link);
                 }
                 self.datum_links(&mut copy.datum_links, &original.datum_links, component)?;
+                // Other components' origin datums (mitcad#5112): seen
+                // where the copy's component is.
+                copy.origin_links.clear();
+                for (origin, link) in &original.origin_links {
+                    let (link, _) = self.link(link, component)?;
+                    copy.origin_links.insert(*origin, link);
+                }
             }
             // Axes' and points' faces, edges and vertices on other
             // components' bodies (mitcad#1029): as a plane's.

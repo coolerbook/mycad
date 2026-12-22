@@ -385,6 +385,13 @@ pub struct ExtrudeDef<P = ParamId> {
     /// `cut_scope`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile_edges: Option<ProfileEdges>,
+    /// Keep Appearances of a join (mitcad#5763): where the join merges
+    /// several existing bodies into one, the faces of the bodies merged
+    /// into it keep their looks (as Combine's, mitcad#5759). Left out or
+    /// false: the joined body shows its own look alone. A cut, an
+    /// intersection or a new body brings no other body's faces.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub keep_appearances: bool,
 }
 
 /// The walls an ordinary cut leaves in a folded sheet's material
@@ -571,6 +578,7 @@ impl<P> ExtrudeDef<P> {
                 .map(|edges| edges.map_params(f))
                 .transpose()?,
             profile_edges: self.profile_edges.clone(),
+            keep_appearances: self.keep_appearances,
         })
     }
 
@@ -800,8 +808,10 @@ pub(crate) fn found_regions<'a>(
 ) -> Result<FoundRegionsOf<'a>, &'a ProfileRef> {
     let mut regions: Vec<ProfileRegion> = Vec::new();
     let mut warnings = Vec::new();
+    let mut exact = true;
     for p in profiles {
         let found = sketch.found(&p.region).ok_or(p)?;
+        exact &= found.exact;
         warnings.extend(found.warning(&p.region, name).map(|w| (w, p)));
         for region in found.profiles(&p.region) {
             if !regions.iter().any(|r| r.loops == region.loops) {
@@ -809,8 +819,65 @@ pub(crate) fn found_regions<'a>(
             }
         }
     }
+    if !exact {
+        add_found_together(sketch, profiles, &mut regions);
+    }
     without_pieces_within(sketch, &mut regions);
     Ok((regions, warnings))
+}
+
+/// Adds to `regions` (those `profiles` found one by one, each once) the
+/// regions that references picked together find together (mitcad#5891):
+/// the references whose regions bordered each other when they were picked
+/// (their keys share a segment), traced as the one outline they made
+/// ([`SketchOutput::found_together`]). A slot that a crossing curve cut in
+/// two, both pieces picked, keeps both when a change takes the curve
+/// across the slot the other way: the piece whose own key no longer
+/// traces an outline finds the other piece alone, and the slot's end
+/// would be lost. A reference picked alone (a part of an area on purpose)
+/// finds what it found before.
+fn add_found_together(
+    sketch: &SketchOutput,
+    profiles: &[ProfileRef],
+    regions: &mut Vec<ProfileRegion>,
+) {
+    fn root(group: &mut [usize], mut at: usize) -> usize {
+        while group[at] != at {
+            group[at] = group[group[at]];
+            at = group[at];
+        }
+        at
+    }
+    let keys: Vec<&RegionKey> = profiles
+        .iter()
+        .map(|p| &p.region)
+        .filter(|k| k.text().is_none())
+        .collect();
+    // The references that bordered each other, grouped (union-find).
+    let mut group: Vec<usize> = (0..keys.len()).collect();
+    for (i, first) in keys.iter().enumerate() {
+        for (j, second) in keys.iter().enumerate().skip(i + 1) {
+            if first.segments().any(|s| second.segments().any(|t| s == t)) {
+                let (a, b) = (root(&mut group, i), root(&mut group, j));
+                group[a] = b;
+            }
+        }
+    }
+    let mut groups: BTreeMap<usize, Vec<&RegionKey>> = BTreeMap::new();
+    for (i, key) in keys.iter().enumerate() {
+        let at = root(&mut group, i);
+        groups.entry(at).or_default().push(*key);
+    }
+    for members in groups.values().filter(|m| m.len() > 1) {
+        let Some(together) = sketch.found_together(members) else {
+            continue;
+        };
+        for region in together {
+            if !regions.iter().any(|r| r.loops == region.profile.loops) {
+                regions.push(region.profile.clone());
+            }
+        }
+    }
 }
 
 /// Leaves out of `regions` (the regions a feature's references found in
@@ -1287,8 +1354,12 @@ impl<'a> SideView<'a> {
     }
 }
 
-impl<K: Kernel> Evaluate<K> for ExtrudeDef {
-    fn evaluate(&self, ctx: &mut EvalContext<'_, K>) -> Result<FeatureOutput<K::Shape>, String> {
+impl ExtrudeDef {
+    /// The extrusion's bodies, before Keep Appearances (mitcad#5763).
+    fn evaluate_bodies<K: Kernel>(
+        &self,
+        ctx: &mut EvalContext<'_, K>,
+    ) -> Result<FeatureOutput<K::Shape>, String> {
         if self.surface {
             return self.surface_output(ctx);
         }
@@ -1405,6 +1476,18 @@ impl<K: Kernel> Evaluate<K> for ExtrudeDef {
             _ => apply_operation(ctx, self.operation, participants, tool, "extrusion"),
         }
     }
+}
+
+impl<K: Kernel> Evaluate<K> for ExtrudeDef {
+    fn evaluate(&self, ctx: &mut EvalContext<'_, K>) -> Result<FeatureOutput<K::Shape>, String> {
+        let mut output = self.evaluate_bodies(ctx)?;
+        // A join that merges several bodies into one keeps the looks of
+        // the faces of those merged into it (mitcad#5763).
+        if self.keep_appearances && self.operation == Operation::Join {
+            output.kept_faces = super::kept_faces::kept_merged(ctx, &output.changes);
+        }
+        Ok(output)
+    }
 
     /// The tool of an extrusion whose end depends on bodies (up to an
     /// object, through all bodies) rebuilt with the profile moved by
@@ -1497,6 +1580,60 @@ impl<K: Kernel> Evaluate<K> for ExtrudeDef {
         };
         ctx.objects_before = outer;
         Some(tool)
+    }
+
+    /// A sketch profile's extrusion meets its start plane (the sketch plane,
+    /// or that moved by the start's offset) at the tool's centre of mass
+    /// put on that plane (mitcad#5626): a Size per Step's smaller copy of a
+    /// cut started there still opens the face, a boss still stands on it.
+    /// Extrusions of faces or body edges, from an object, of a surface or
+    /// on a curved face scale about the centre of mass.
+    fn scale_anchor(
+        &self,
+        ctx: &mut EvalContext<'_, K>,
+        feature: FeatureUid,
+    ) -> Option<Result<[f64; 3], String>> {
+        if self.surface
+            || self.profile_face.is_some()
+            || self.wall_edges().is_some()
+            || self.profile_edges.is_some()
+        {
+            return None;
+        }
+        let offset = match &self.start {
+            Start::ProfilePlane => 0.0,
+            Start::Offset { offset } => match ctx.param(*offset) {
+                Ok(offset) => offset,
+                Err(e) => return Some(Err(e)),
+            },
+            Start::Object { .. } => return None,
+        };
+        let sketch = match self.sketch_regions(ctx) {
+            Ok((sketch, _)) => sketch,
+            Err(e) => return Some(Err(e)),
+        };
+        if sketch.developed.is_some() {
+            return None;
+        }
+        let normal = sketch.frame.normal();
+        let length = mitcad_vec3::norm(normal);
+        if length <= f64::EPSILON {
+            return None;
+        }
+        let normal = mitcad_vec3::scale(normal, 1.0 / length);
+        let start = mitcad_vec3::add(sketch.frame.origin, mitcad_vec3::scale(normal, offset));
+        let center = match ctx
+            .feature_tool(feature)
+            .and_then(|tool| ctx.kernel.mass_properties(&tool).map_err(|e| e.to_string()))
+        {
+            Ok(mass) => mass.center,
+            Err(e) => return Some(Err(e)),
+        };
+        let height = dot(mitcad_vec3::sub(center, start), normal);
+        Some(Ok(mitcad_vec3::sub(
+            center,
+            mitcad_vec3::scale(normal, height),
+        )))
     }
 }
 

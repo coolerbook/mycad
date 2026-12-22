@@ -1,16 +1,102 @@
 // SPDX-License-Identifier: MIT
 #include "InputPicks.hpp"
 
+#include "Command.hpp"
+#include "Theme.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <vector>
+
+#include <QJsonValue>
+
 #include <QCoreApplication>
 #include <QEvent>
 #include <QHash>
 #include <QListWidget>
 #include <QMouseEvent>
+#include <QSet>
 #include <QWidget>
 
 #include <utility>
 
 namespace mitcad {
+
+QHash<QString, QColor> commandInputColors(const QVector<InputDef>& inputs, const CommandState& state,
+                                          bool darkBackground) {
+  const auto shown = [](const InputDef& input, const CommandState& scope) {
+    return !input.windowPick && (!input.visible || input.visible(scope));
+  };
+  QHash<QString, QColor> colors;
+  QSet<QRgb> flatColors;
+  int nextFlat = 0;
+  for (const InputDef& input : inputs) {
+    if (input.type != InputDef::Type::Selection) {
+      continue;
+    }
+    const QColor color = input.color.isValid() ? input.color : commandInputColor(nextFlat, darkBackground);
+    colors.insert(input.id, color);
+    // Click-only fields follow the next pick's color and consume no slot.
+    if (shown(input, state)) {
+      flatColors.insert(color.rgba());
+      if (!input.chosenByClick) {
+        ++nextFlat;
+      }
+    }
+  }
+
+  QVector<QColor> rowPalette;
+  for (int i = 0; i < kCommandInputPaletteSize; ++i) {
+    const QColor color = commandInputColor(i, darkBackground);
+    if (!flatColors.contains(color.rgba())) {
+      rowPalette.append(color);
+    }
+  }
+  QSet<QRgb> used;
+  for (const InputDef& list : inputs) {
+    if (list.type != InputDef::Type::List || !shown(list, state) ||
+        std::none_of(list.children.cbegin(), list.children.cend(), [](const InputDef& child) {
+          return child.type == InputDef::Type::Selection;
+        })) {
+      continue;
+    }
+    QVector<QColor> earlierRows;
+    int repeated = 0;
+    for (int row = 0; row < state.rows(list.id); ++row) {
+      const CommandState scope = state.row(list.id, row);
+      QColor rowColor;
+      for (const InputDef& child : list.children) {
+        if (child.type != InputDef::Type::Selection || !shown(child, scope)) {
+          continue;
+        }
+        if (child.color.isValid()) {
+          colors.insert(CommandState::rowKey(list.id, row, child.id), child.color);
+          used.insert(child.color.rgba());
+          continue;
+        }
+        if (!rowColor.isValid()) {
+          const auto free = std::find_if(rowPalette.cbegin(), rowPalette.cend(),
+                                        [&used](const QColor& color) { return !used.contains(color.rgba()); });
+          if (free != rowPalette.cend()) {
+            rowColor = *free;
+            earlierRows.append(rowColor);
+            used.insert(rowColor.rgba());
+          } else if (!earlierRows.isEmpty()) {
+            rowColor = earlierRows.at(repeated++ % earlierRows.size());
+          } else {
+            // A later list can start after every free color has been used.
+            // Share a list color then, using neutral view ink if flat inputs
+            // have taken the entire palette.
+            rowColor = rowPalette.isEmpty() ? themeColor(ColorRole::Text, darkBackground) : rowPalette.front();
+            earlierRows.append(rowColor);
+          }
+        }
+        colors.insert(CommandState::rowKey(list.id, row, child.id), rowColor);
+      }
+    }
+  }
+  return colors;
+}
 
 QString targetScopeText(int count) {
   return count == 0 ? QObject::tr("All eligible bodies") : QObject::tr("%1 selected").arg(count);
@@ -168,6 +254,63 @@ Selection chainPicks(const Selection& own, const Selection& chains) {
     }
   }
   return picks;
+}
+
+bool placeNamesPick(const QJsonObject& place, const SelectionItem& item) {
+  const QString kind = place.value(QStringLiteral("kind")).toString();
+  const QString name = place.value(QStringLiteral("name")).toString();
+  if (name.isEmpty() || name != item.name) {
+    return false;
+  }
+  const auto owner = [&place, &item](const char* field) {
+    const QString value = place.value(QLatin1String(field)).toString();
+    return value.isEmpty() || value == item.owner;
+  };
+  switch (item.kind) {
+  case SelectKind::Face:
+    return kind == QStringLiteral("face") && owner("body");
+  case SelectKind::Edge:
+    return kind == QStringLiteral("edge") && owner("body");
+  case SelectKind::Vertex:
+    return kind == QStringLiteral("vertex") && owner("body");
+  case SelectKind::Profile:
+    return kind == QStringLiteral("region") && owner("sketch");
+  default:
+    return false;
+  }
+}
+
+QList<PickNotice> noticedPicks(const QJsonArray& notices, const Selection& items) {
+  std::vector<PickNotice> found(static_cast<std::size_t>(items.size()));
+  for (const QJsonValue& value : notices) {
+    const QJsonObject notice = value.toObject();
+    const QString level = notice.value(QStringLiteral("level")).toString();
+    const bool error = level == QStringLiteral("error");
+    if (!error && level != QStringLiteral("warning")) {
+      continue;
+    }
+    // The references it is about where it names them (a reference a sketch
+    // change renamed: never what was found in its place), else its places.
+    const QJsonArray picks = notice.value(QStringLiteral("picks")).toArray();
+    const QJsonArray places = picks.isEmpty() ? notice.value(QStringLiteral("places")).toArray() : picks;
+    for (int i = 0; i < items.size(); ++i) {
+      const bool named = std::any_of(places.begin(), places.end(), [&items, i](const QJsonValue& place) {
+        return placeNamesPick(place.toObject(), items[i]);
+      });
+      PickNotice& known = found[static_cast<std::size_t>(i)];
+      // The first notice of the worst level.
+      if (named && (known.index < 0 || (error && !known.error))) {
+        known = PickNotice{i, error, notice.value(QStringLiteral("message")).toString()};
+      }
+    }
+  }
+  QList<PickNotice> marked;
+  for (const PickNotice& pick : found) {
+    if (pick.index >= 0) {
+      marked << pick;
+    }
+  }
+  return marked;
 }
 
 } // namespace mitcad

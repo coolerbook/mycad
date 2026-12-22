@@ -18,7 +18,12 @@
 //! outlines and texts on layers of their own in that color's index,
 //! `<category>_<color>_<pen's layer>` and `<category>_<color>_TEXT`
 //! (`DIMENSION_RED_THIN`, `HOLE_CALLOUT_BLUE_TEXT`); one in Auto stays on
-//! the pens' layers and `TEXT`.
+//! the pens' layers and `TEXT`. Its texts follow its text color
+//! (mitcad#5680): on `<category>_<text color>_TEXT`, or on `TEXT` when it is
+//! Auto, its lines staying on their color's layers (`NOTE_RED_THIN` with
+//! the note's text on `TEXT`); a text, a symbol, a balloon or a table names
+//! its own category (`NOTE`, `SURFACE_FINISH`, `BALLOON`, `PARTS_LIST`,
+//! `CUSTOM_TABLE`).
 //! `export_drawing` writes it in the file's length unit
 //! (`mitcad_model::exchange::dxf_in_unit`, mitcad#1408): the sheet in
 //! inches of paper for an inch design, its texts and dashes scaled with it.
@@ -175,7 +180,13 @@ fn colour(pen: Pen) -> i16 {
 /// the pen's own layer and `TEXT`, or a colored annotation's layer
 /// ([`annotation_layer`], mitcad#3188).
 fn layer_for(out: &mut Drawing, widths: &LineWidths, group: &Group, pen: Option<Pen>) -> String {
-    match group.color {
+    // Texts in their own ink (mitcad#5680).
+    let ink = if pen.is_some() {
+        group.color
+    } else {
+        group.text_color
+    };
+    match ink {
         Some(color) => annotation_layer(out, widths, group.class, color, pen),
         None => pen.map_or("TEXT", Pen::layer).to_owned(),
     }
@@ -233,8 +244,11 @@ pub fn drawing(sheet: &Sheet) -> Drawing {
         layer.color = colour(pen);
         layer.linetype = pen.line_type().to_owned();
         // Hundredths of a millimetre: ISO 128's 13, 18, 35, 50, 70 and
-        // ASME Y14.2's 30, 60, 120 are standard weights; a Custom width
-        // takes the nearest one (mitcad#4683).
+        // the ASME Y14.2 preset's 30, 60, 120 are standard weights (30 and
+        // 60 are the standard's thin and thick lines; 120, the extra thick
+        // one, is MitCad's own, twice the thick line, as ASME Y14.2 has no
+        // extra-thick width); a Custom width takes the nearest one
+        // (mitcad#4683, mitcad#5914).
         layer.lineweight = Some(line_weight(pen.width_in(&sheet.widths)));
         out.layers.push(layer);
         if !pen.dashes().is_empty() && !out.linetypes.iter().any(|l| l.name == pen.line_type()) {

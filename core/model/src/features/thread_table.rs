@@ -8,7 +8,9 @@
 //! profile, in millimetres: the 60-degree profile of ISO 68-1 (ISO metric
 //! and Unified), the 55-degree Whitworth profile (BSW, BSF and the parallel
 //! pipe threads G of ISO 228-1, with G 1 3/8, G 3 1/4 and G 3 3/4 of the
-//! older British Standard Pipe series, mitcad#3569), the taper pipe
+//! older British Standard Pipe series, mitcad#3569, and G 2 3/8, which no
+//! standard defines, derived from a pipe fitting supplier's chart by the
+//! Whitworth profile, mitcad#3676), the taper pipe
 //! threads tapered 1:16 on the diameter (mitcad#733): NPT's 60-degree
 //! profile (ASME B1.20.1, its size at the pipe's outside diameter) and
 //! the 55-degree one of ISO 7-1 (`R 1/2` external, `Rc 1/2` internal), the
@@ -1099,6 +1101,79 @@ pub fn classes(standard: ThreadStandard) -> (&'static [String], &'static [String
     }
 }
 
+/// The size a smaller or larger copy of a thread takes (a Size per Step's
+/// copy of a tapped hole, mitcad#5645): of `data`'s standard, the largest
+/// size whose major diameter is at most `major` (the copy's, the thread's
+/// times the copy's factor), in the same series: UNC stays UNC, BSW BSW,
+/// a pipe thread a pipe thread, `Rc` `Rc`; a metric, trapezoidal or
+/// forming screw thread at its size's first (coarse) pitch takes the new
+/// size's first pitch, one at a fine pitch the new size's fine pitch
+/// nearest its own. None when no size of the series is that small (and
+/// for a custom thread, which is not in the table).
+pub fn size_at_most(data: &ThreadData, major: f64) -> Option<ThreadData> {
+    let standard = data.standard;
+    let key = series(&data.designation);
+    let entries = sizes(standard);
+    let pitched = matches!(
+        standard,
+        ThreadStandard::IsoMetric | ThreadStandard::Trapezoidal | ThreadStandard::FormingScrew
+    );
+    // Whether the thread is its size's first designation (the coarse pitch).
+    let first = entries.iter().any(|entry| {
+        entry.designations.first().is_some_and(|d| {
+            lookup(standard, d).is_ok_and(|own| own.designation == data.designation)
+        })
+    });
+    let mut best: Option<ThreadData> = None;
+    // (A factor's rounding does not drop a size the copy is exactly.)
+    let at_most = major + 1e-9 * major.abs().max(1.0);
+    for entry in entries.iter().filter(|e| e.major <= at_most) {
+        let candidates: Vec<ThreadData> = entry
+            .designations
+            .iter()
+            .filter(|d| series(d) == key)
+            .filter_map(|d| lookup(standard, d).ok())
+            .collect();
+        let pick = if pitched && !first {
+            let fine = if candidates.len() > 1 {
+                &candidates[1..]
+            } else {
+                &candidates[..]
+            };
+            fine.iter().min_by(|a, b| {
+                (a.pitch - data.pitch)
+                    .abs()
+                    .total_cmp(&(b.pitch - data.pitch).abs())
+            })
+        } else {
+            candidates.first()
+        };
+        if let Some(pick) = pick
+            && best.as_ref().is_none_or(|b| pick.major > b.major)
+        {
+            best = Some(pick.clone());
+        }
+    }
+    best
+}
+
+/// A designation's series (for [`size_at_most`]): its last word where that
+/// is letters (`UNC`, `BSW`, `NPT`), else its first where it has more than
+/// one (`G`, `R`, `Rc`), else none (`M10x1.5`, `8V1`).
+fn series(designation: &str) -> &str {
+    let words: Vec<&str> = designation.split_whitespace().collect();
+    match words.as_slice() {
+        [] | [_] => "",
+        [first, .., last] => {
+            if last.chars().all(|c| c.is_ascii_alphabetic()) {
+                last
+            } else {
+                first
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1712,6 +1787,35 @@ mod tests {
             assert_eq!(pipes[at].designations, [size]);
         }
         assert!(pipes.windows(2).all(|w| w[0].major < w[1].major));
+        // G 2 3/8 (mitcad#3676), which no standard defines: a supplier's
+        // chart gives it 11 threads per inch and the internal thread's
+        // largest minor diameter 67.080 mm, as it gives every ISO 228-1
+        // size its basic minor diameter plus 0.640 mm (G 2: 56.656 +
+        // 0.640 = 57.296; G 2 1/4: 62.752 + 0.640 = 63.392). So its basic
+        // minor diameter is 66.440 mm, its major diameter 69.397 mm and its
+        // pitch diameter 67.918 mm, between G 2 1/4 and G 2 1/2.
+        let g = lookup(ThreadStandard::Whitworth, "G2 3/8").unwrap();
+        assert_eq!(g.designation, "G 2 3/8");
+        assert!(close(g.major, 69.397) && close(g.pitch, 25.4 / 11.0));
+        assert!((g.minor - 66.440).abs() < 1e-3, "{}", g.minor);
+        assert!((g.minor + 0.640 - 67.080).abs() < 1e-3, "{}", g.minor);
+        assert!(
+            (g.pitch_diameter - 67.918).abs() < 1e-3,
+            "{}",
+            g.pitch_diameter
+        );
+        assert!(close(g.depth, 0.640327 * 25.4 / 11.0));
+        for (size, chart_minor) in [("G 2", 57.296), ("G 2 1/4", 63.392), ("G 2 1/2", 72.866)] {
+            let standard = lookup(ThreadStandard::Whitworth, size).unwrap();
+            assert!(
+                (standard.minor + 0.640 - chart_minor).abs() < 2e-3,
+                "{size}: {}",
+                standard.minor
+            );
+        }
+        let at = names.iter().position(|n| *n == "G 2 3/8").unwrap();
+        assert_eq!((names[at - 1], names[at + 1]), ("G 2 1/4", "G 2 1/2"));
+        assert_eq!(pipes[at].designations, ["G 2 3/8"]);
         // NPT at the pipe's outside diameter, h = 0.8 P.
         let npt = lookup(ThreadStandard::Npt, "1 1/4-11.5 NPT").unwrap();
         assert!(close(npt.major, 1.66 * 25.4) && close(npt.depth, 0.8 * 25.4 / 11.5));

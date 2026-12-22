@@ -34,6 +34,7 @@
 #include "commands/Commands.hpp"
 #include "commands/SheetProcess.hpp"
 #include "drawings/DrawingTools.hpp"
+#include "files/Print3d.hpp"
 #include "framework/CommandRegistry.hpp"
 #include "framework/CommandSession.hpp"
 #include "framework/Dialogs.hpp"
@@ -216,7 +217,10 @@ void MainWindow::registerSheetActions() {
     }
     const QString body = sheet.value(QStringLiteral("body")).toString();
     const QString name = bodyName(body);
-    const QString suggested = QDir(dialogFolder(DialogGroup::Export)).filePath(name + QStringLiteral(".dxf"));
+    // "<design> - <body>" as a Flat Pattern's DXF (mitcad#5790).
+    const QString suggested =
+        QDir(dialogFolder(DialogGroup::Export)).filePath(designBodyFileBase(m_filePath, name) + QStringLiteral(".dxf"));
+    qInfo().noquote() << QStringLiteral("Export Die Line suggests %1").arg(QFileInfo(suggested).fileName());
     const QString path = dialogSaveFileName(this, tr("Export Die Line"), suggested,
                                             tr("Die line for cutting tables (*.dxf);;Die line as PDF (*.pdf)"));
     if (path.isEmpty()) {
@@ -269,14 +273,6 @@ void MainWindow::toggleFlatPattern(const QString& body) {
 
 void MainWindow::exportFlatPattern(const QString& body) {
   const QString name = bodyName(body);
-  const QString suggested = QDir(dialogFolder(DialogGroup::Export)).filePath(name + QStringLiteral(".dxf"));
-  // In the design's length unit unless another is chosen (mitcad#1408).
-  QString unit = lengthUnit();
-  const QString path = dialogSaveDxf(this, tr("Export Flat Pattern"), suggested, unit);
-  if (path.isEmpty()) {
-    return;
-  }
-  rememberDialogFolder(DialogGroup::Export, path);
   // A pattern laid flat by triangulation (mitcad#2442): its fold lines on
   // the bend layers too, when asked for.
   bool approximate = false;
@@ -292,6 +288,19 @@ void MainWindow::exportFlatPattern(const QString& body) {
     }
   } catch (const std::exception&) {
   }
+  // "<design> - <body>" (mitcad#5484, mitcad#5790), the design's name once
+  // for a body named as the design; the body's name while the design has no
+  // file.
+  const QString suggested =
+      QDir(dialogFolder(DialogGroup::Export)).filePath(designBodyFileBase(m_filePath, name) + QStringLiteral(".dxf"));
+  qInfo().noquote() << QStringLiteral("Export Flat Pattern suggests %1").arg(QFileInfo(suggested).fileName());
+  // In the design's length unit unless another is chosen (mitcad#1408).
+  QString unit = lengthUnit();
+  const QString path = dialogSaveDxf(this, tr("Export Flat Pattern"), suggested, unit);
+  if (path.isEmpty()) {
+    return;
+  }
+  rememberDialogFolder(DialogGroup::Export, path);
   const bool folds =
       approximate && sheetQuestion(this, tr("Export Flat Pattern"),
                                    tr("The flat pattern of %1 is laid flat by triangulation. Write the lines it "

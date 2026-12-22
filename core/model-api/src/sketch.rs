@@ -62,7 +62,8 @@ named_enum! {
             /// Without `frame`: the sketch gets the own frame that shows
             /// the design upright when it opens, the design's +Z up (+Y on
             /// a horizontal plane; mitcad#692, `FrameDef::upright`). Create
-            /// Sketch in the application asks for it.
+            /// Sketch in the application asks for it. A coordinate system
+            /// and a joint origin keep their own X and Y (mitcad#5469).
             #[serde(default)]
             upright: bool,
             /// On a planar face of a body: the face's outline projected
@@ -280,7 +281,7 @@ named_enum! {
             #[serde(default)]
             wrap: bool,
             #[serde(default)]
-            line_spacing: f64,
+            line_spacing: Option<ValueInput>,
             #[serde(default)]
             pen_align: bool,
             #[serde(default)]
@@ -296,6 +297,15 @@ named_enum! {
             /// (mitcad#664).
             #[serde(default)]
             value: Option<ValueInput>,
+            /// The characters' width, percent (default 100), and a text in
+            /// a frame's margin, mm, each a number or a parameter or
+            /// expression; Fit to Frame (mitcad#5708).
+            #[serde(default)]
+            width_scale: Option<ValueInput>,
+            #[serde(default)]
+            frame_margin: Option<ValueInput>,
+            #[serde(default)]
+            fit_frame: bool,
         },
         // Sketch text edited afterwards (P3).
         "sketch.edit_text" => EditText {
@@ -335,7 +345,7 @@ named_enum! {
             #[serde(default)]
             wrap: Option<bool>,
             #[serde(default)]
-            line_spacing: Option<f64>,
+            line_spacing: Option<ValueInput>,
             #[serde(default)]
             pen_align: Option<bool>,
             #[serde(default)]
@@ -349,6 +359,15 @@ named_enum! {
             /// (mitcad#664); "" stops it following one.
             #[serde(default)]
             value: Option<ValueInput>,
+            /// Width Scale (%), Frame Margin and Fit to Frame
+            /// (mitcad#5708); the line spacing, width scale and margin each
+            /// a number or a parameter or expression the text follows.
+            #[serde(default)]
+            width_scale: Option<ValueInput>,
+            #[serde(default)]
+            frame_margin: Option<ValueInput>,
+            #[serde(default)]
+            fit_frame: Option<bool>,
         },
         "sketch.add_constraint" => AddConstraint {
             sketch: FeatureUid,
@@ -1198,7 +1217,8 @@ named_enum! {
         // sketch crate): a major arc around `center` (a point input) and
         // two flanks tangent to it meeting at a tip along +Y; `diameter`
         // and `cap_angle` (90 degrees by default) become its driving
-        // dimensions.
+        // dimensions. `rotation` (mitcad#5821) turns it about the centre,
+        // counter-clockwise from +Y.
         "sketch.printable_circle" => PrintableCircle {
             sketch: FeatureUid,
             center: Value,
@@ -1207,6 +1227,8 @@ named_enum! {
             cap_angle: Option<ValueInput>,
             #[serde(default)]
             construction: bool,
+            #[serde(default)]
+            rotation: Option<ValueInput>,
         },
         // Projection Link (mitcad#3836, `projection_link.rs` of the sketch
         // crate and of the document): the Project results that list any of
@@ -1248,6 +1270,131 @@ named_enum! {
             start: Option<String>,
             #[serde(default)]
             end: Option<String>,
+        },
+        // A joint separated again (mitcad#5551, `separate.rs` of the
+        // sketch crate): the curves ending at `point` get ends of their own
+        // there (all but the first, or the `curves` named), and the
+        // Coincident constraints that hold other curves' ends at it go.
+        "sketch.separate_point" => SeparatePoint {
+            sketch: FeatureUid,
+            #[serde(with = "mitcad_model::sketch::internal::point_serde")]
+            point: EntityUid,
+            #[serde(default)]
+            curves: Option<Vec<String>>,
+        },
+        // Simplify Spline (mitcad#5550, `sketch_simplify_spline.rs`): the
+        // spline's points its shape does not need removed within
+        // `tolerance` (mm, 0.01 when left out); one undo step, none when no
+        // point goes.
+        "sketch.simplify_spline" => SimplifySpline {
+            sketch: FeatureUid,
+            #[serde(with = "mitcad_model::internal::ids::curve_serde")]
+            curve: EntityUid,
+            #[serde(default)]
+            tolerance: Option<f64>,
+            #[serde(default = "yes")]
+            keep_constrained: bool,
+            #[serde(default = "yes")]
+            keep_end_directions: bool,
+        },
+        // Insert DXF's one sketch per layer (mitcad#5748,
+        // `sketch_dxf_layers.rs`): a new sketch for each of `layers`, named
+        // as the layer, on one plane, as one undo step; a layer that fails
+        // takes all of them back.
+        "sketch.import_dxf_layers" => ImportDxfLayers {
+            /// The plane of every new sketch, as `sketch.create`'s.
+            #[serde(default)]
+            plane: SketchPlane,
+            #[serde(default)]
+            occurrence: Option<OccurrencePath>,
+            #[serde(default)]
+            context: Option<OccurrencePath>,
+            path: String,
+            /// The unit of a drawing that names none (`mm` by default).
+            #[serde(default)]
+            unit: Option<String>,
+            /// Where the drawing's origin goes, in sketch coordinates; the
+            /// same for every sketch.
+            #[serde(default)]
+            at: Option<[f64; 2]>,
+            /// The layers, a sketch each, in this order.
+            layers: Vec<String>,
+        },
+        // Sketch repair for imported outlines (mitcad#5835,
+        // `sketch_repair.rs`): each worked out on a copy first, one undo
+        // step when it changes something, none otherwise. `curves` limits
+        // a repair to those curves (all the sketch's own profile curves
+        // when left out).
+        "sketch.join_open_ends" => JoinOpenEnds {
+            sketch: FeatureUid,
+            #[serde(default, with = "curves_opt")]
+            curves: Option<Vec<EntityUid>>,
+            /// Ends at most this far apart are joined, mm (0.05).
+            #[serde(default)]
+            tolerance: Option<f64>,
+            /// Wider gaps up to this, mm, bridged with lines; none when
+            /// left out.
+            #[serde(default)]
+            bridge: Option<f64>,
+        },
+        "sketch.close_with_line" => CloseWithLine {
+            sketch: FeatureUid,
+            #[serde(with = "mitcad_model::internal::ids::curve_serde")]
+            curve: EntityUid,
+        },
+        "sketch.remove_duplicates" => RemoveDuplicates {
+            sketch: FeatureUid,
+            #[serde(default, with = "curves_opt")]
+            curves: Option<Vec<EntityUid>>,
+        },
+        "sketch.merge_regions" => MergeRegions {
+            sketch: FeatureUid,
+            #[serde(default, with = "curves_opt")]
+            curves: Option<Vec<EntityUid>>,
+        },
+        "sketch.fit_lines_and_arcs" => FitLinesAndArcs {
+            sketch: FeatureUid,
+            #[serde(default, with = "curves_opt")]
+            curves: Option<Vec<EntityUid>>,
+            /// mm (0.01).
+            #[serde(default)]
+            tolerance: Option<f64>,
+            /// Degrees (30).
+            #[serde(default)]
+            max_angle: Option<f64>,
+            #[serde(default)]
+            keep_originals: bool,
+        },
+        "sketch.check" => CheckSketch {
+            sketch: FeatureUid,
+            #[serde(default, with = "curves_opt")]
+            curves: Option<Vec<EntityUid>>,
+            #[serde(default)]
+            v_carve: bool,
+            /// The safe repairs: exact duplicates and pieces of no length.
+            #[serde(default)]
+            repair: bool,
+        },
+        "sketch.clean_up" => CleanUp {
+            sketch: FeatureUid,
+            #[serde(default, with = "curves_opt")]
+            curves: Option<Vec<EntityUid>>,
+            #[serde(default)]
+            tolerance: Option<f64>,
+            #[serde(default)]
+            bridge: Option<f64>,
+            #[serde(default)]
+            merge_regions: bool,
+            #[serde(default)]
+            fit: bool,
+            #[serde(default)]
+            fit_tolerance: Option<f64>,
+            #[serde(default)]
+            max_angle: Option<f64>,
+            #[serde(default)]
+            keep_originals: bool,
+            #[serde(default)]
+            v_carve: bool,
         },
     }
 }
@@ -1341,7 +1488,7 @@ fn read_svg(
 
 /// A DXF file read (P9); a panic of the reader is its error (mitcad#922:
 /// it runs in the application's process).
-fn read_dxf(path: &str) -> Result<mitcad_dxf::Drawing, ApiError> {
+pub(super) fn read_dxf(path: &str) -> Result<mitcad_dxf::Drawing, ApiError> {
     mitcad_model::reader_guard::catch_panic(
         path,
         || mitcad_dxf::read_file(path).map_err(|e| ApiError(format!("{path}: {e}"))),
@@ -1349,11 +1496,18 @@ fn read_dxf(path: &str) -> Result<mitcad_dxf::Drawing, ApiError> {
     )
 }
 
-/// The `svg_info` query (mitcad#473): what the Insert SVG dialog shows, the
-/// drawing's size in millimetres and what it holds.
+/// The most points of the `svg_info` query's `preview` (mitcad#5709).
+const SVG_PREVIEW_POINTS: usize = 50_000;
+
+/// The `svg_info` query (mitcad#473): what Insert SVG's panel shows, the
+/// drawing's size in millimetres and what it holds, and (mitcad#5709) its
+/// box and its preview lines at scale 1 with its lower left at the origin,
+/// which the panel scales and moves as its corner handles are dragged.
 pub(super) fn svg_info_json(path: &str) -> Result<Value, ApiError> {
-    let drawing = read_svg(path, &mitcad_model::sketch::svg::SvgOptions::default())?;
+    use mitcad_model::sketch::svg;
+    let drawing = read_svg(path, &svg::SvgOptions::default())?;
     let paths: usize = drawing.shapes.iter().map(|s| s.paths.len()).sum();
+    let (preview, complete) = svg::preview_lines(&drawing, SVG_PREVIEW_POINTS);
     Ok(json!({
         "size": drawing.size,
         "shapes": drawing.shapes.len(),
@@ -1362,6 +1516,9 @@ pub(super) fn svg_info_json(path: &str) -> Result<Value, ApiError> {
         "stroked": drawing.shapes.iter().filter(|s| s.stroke.is_some()).count(),
         "texts": drawing.texts.len(),
         "warnings": drawing.warnings,
+        "box": drawing.frame,
+        "preview": preview,
+        "preview_complete": complete,
     }))
 }
 
@@ -1484,7 +1641,7 @@ fn dxf_unit_name(units: mitcad_dxf::Units) -> String {
 }
 
 /// A unit for a DXF drawing that names none.
-fn dxf_unit(unit: Option<&str>) -> Result<mitcad_dxf::Units, ApiError> {
+pub(super) fn dxf_unit(unit: Option<&str>) -> Result<mitcad_dxf::Units, ApiError> {
     use mitcad_dxf::Units;
     Ok(match unit.unwrap_or("mm") {
         "mm" => Units::Millimeters,
@@ -1938,6 +2095,26 @@ fn equation_made_json(made: &EquationMade) -> Value {
     })
 }
 
+/// What a separated joint is (mitcad#5551), the answer's `separated`: the
+/// point, the curves freed with their new points, the Coincident
+/// constraints removed, and the constraints and dimensions that went with
+/// a freed curve's end or stayed on the point.
+fn separation_json(s: &mitcad_model::sketch::separate::Separation) -> Value {
+    let ids =
+        |ids: &[ConstraintUid]| -> Vec<String> { ids.iter().map(ToString::to_string).collect() };
+    json!({
+        "point": Ref::Point(s.point),
+        "freed": s
+            .freed
+            .iter()
+            .map(|(c, p)| json!({"curve": Ref::Curve(*c), "point": Ref::Point(*p)}))
+            .collect::<Vec<_>>(),
+        "released": ids(&s.released),
+        "moved": ids(&s.moved),
+        "stayed": ids(&s.stayed),
+    })
+}
+
 /// The change a sketch edit makes, as its refusal for conflicting
 /// constraints names it ("the fillet can't hold with other constraints of
 /// the sketch (in conflict: 1)", mitcad#1566, #3159).
@@ -2129,6 +2306,7 @@ pub(super) fn step_changes(command: &Value) -> Vec<EntityUid> {
         && name != "sketch.edit_equation_curve"
         && name != "sketch.remove_spline_point"
         && name != "sketch.set_spline_tangent"
+        && name != "sketch.simplify_spline"
     {
         return Vec::new();
     }
@@ -2194,7 +2372,7 @@ pub(super) fn report_json(report: &EditReport, def: Option<&SketchDef>) -> Value
     value
 }
 
-fn curve_json(curve: &Curve2) -> Value {
+pub(super) fn curve_json(curve: &Curve2) -> Value {
     match curve {
         Curve2::Line { a, b } => json!({"start": a, "end": b}),
         Curve2::Circle { center, radius, .. } => json!({"center": center, "radius": radius}),
@@ -2290,7 +2468,12 @@ impl<K: Kernel> SketchOps<K> for Document<K> {
                 };
                 // A sketch on a curved face lies in its developed
                 // coordinates, upright on the face already (mitcad#1768).
-                let upright = upright && frame.is_none() && !plane.is_developed();
+                // A coordinate system or a joint origin keeps its own X and
+                // Y (mitcad#5469).
+                let upright = upright
+                    && frame.is_none()
+                    && !plane.is_developed()
+                    && !keeps_its_frame(self, &plane);
                 let def = SketchDef {
                     plane_link,
                     frame: frame.map(Box::new),
@@ -2613,6 +2796,9 @@ impl<K: Kernel> SketchOps<K> for Document<K> {
                     self.sketch_output(sketch)
                         .map_or(0, |o| o.region_info.len())
                 );
+                // The open and closed outlines, for the offer of Clean Up
+                // (mitcad#5835).
+                value["outlines"] = super::sketch_repair::outlines_json(self.sketch_def(sketch));
                 value
             }
             SketchCommand::CleanUpProjections { sketch, merge } => {
@@ -2853,6 +3039,108 @@ impl<K: Kernel> SketchOps<K> for Document<K> {
                     corner_angle,
                     start,
                     end,
+                },
+            )?,
+            // Simplify Spline (mitcad#5550): one undo step, none when no
+            // point goes.
+            SketchCommand::SimplifySpline {
+                sketch,
+                curve,
+                tolerance,
+                keep_constrained,
+                keep_end_directions,
+            } => super::sketch_simplify_spline::simplify_spline(
+                self,
+                sketch,
+                curve,
+                super::sketch_simplify_spline::options(
+                    tolerance,
+                    keep_constrained,
+                    keep_end_directions,
+                )?,
+            )?,
+            // One sketch per layer (mitcad#5748): one undo step, nothing
+            // left when a layer fails.
+            SketchCommand::ImportDxfLayers {
+                plane,
+                occurrence,
+                context,
+                path,
+                unit,
+                at,
+                layers,
+            } => super::sketch_dxf_layers::import_dxf_layers(
+                self,
+                super::sketch_dxf_layers::LayerImport {
+                    plane,
+                    occurrence,
+                    context,
+                    path,
+                    unit,
+                    at: at.unwrap_or_default(),
+                    layers,
+                },
+            )?,
+            // Sketch repair for imported outlines (mitcad#5835).
+            SketchCommand::JoinOpenEnds {
+                sketch,
+                curves,
+                tolerance,
+                bridge,
+            } => super::sketch_repair::join_open_ends(self, sketch, curves, tolerance, bridge)?,
+            SketchCommand::CloseWithLine { sketch, curve } => {
+                super::sketch_repair::close_with_line(self, sketch, curve)?
+            }
+            SketchCommand::RemoveDuplicates { sketch, curves } => {
+                super::sketch_repair::remove_duplicates(self, sketch, curves)?
+            }
+            SketchCommand::MergeRegions { sketch, curves } => {
+                super::sketch_repair::merge_regions(self, sketch, curves)?
+            }
+            SketchCommand::FitLinesAndArcs {
+                sketch,
+                curves,
+                tolerance,
+                max_angle,
+                keep_originals,
+            } => super::sketch_repair::fit_lines_and_arcs(
+                self,
+                sketch,
+                curves,
+                tolerance,
+                max_angle,
+                keep_originals,
+            )?,
+            SketchCommand::CheckSketch {
+                sketch,
+                curves,
+                v_carve,
+                repair,
+            } => super::sketch_repair::check(self, sketch, curves, v_carve, repair)?,
+            SketchCommand::CleanUp {
+                sketch,
+                curves,
+                tolerance,
+                bridge,
+                merge_regions,
+                fit,
+                fit_tolerance,
+                max_angle,
+                keep_originals,
+                v_carve,
+            } => super::sketch_repair::clean_up(
+                self,
+                sketch,
+                curves,
+                super::sketch_repair::CleanUpFields {
+                    tolerance,
+                    bridge,
+                    merge_regions,
+                    fit,
+                    fit_tolerance,
+                    max_angle,
+                    keep_originals,
+                    v_carve,
                 },
             )?,
             command => self.edit_command(command)?,
@@ -3320,6 +3608,11 @@ impl<K: Kernel> SketchApi<K> for Document<K> {
                     if o.lines > 0 {
                         value["lines"] = json!(o.lines);
                     }
+                    // The height Fit to Frame laid it out at, smaller than
+                    // its own (mitcad#5708).
+                    if let Some(h) = o.fitted {
+                        value["height_used"] = json!(h);
+                    }
                     if o.stored {
                         value["stored_outlines"] = json!(true);
                     }
@@ -3606,6 +3899,32 @@ impl<K: Kernel> SketchApi<K> for Document<K> {
         }
         // Drawn as in conflict by the application (mitcad#1774).
         result["not_parallel"] = not_parallel_ids(&status);
+        // The points where the ends of two or more curves meet that
+        // `sketch.separate_point` separates (mitcad#5551): sketch mode marks
+        // each with a Coincident symbol, whose Delete separates it.
+        let joints: Vec<Value> = mitcad_model::sketch::separate::joints(def)
+            .iter()
+            .map(|j| {
+                json!({
+                    "point": Ref::Point(j.point),
+                    "curves": j.curves.iter().map(|c| Ref::Curve(*c)).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        result["joints"] = json!(joints);
+        // The ends of the profile curves that meet nothing (mitcad#5753),
+        // as the regions found them: sketch mode's Show Open Ends marks
+        // each and counts them, without finding any intersection again.
+        let open_ends: Vec<Value> = output
+            .map(|o| {
+                o.layout
+                    .open_ends()
+                    .iter()
+                    .map(|end| json!({"point": end.point, "curve": end.curve.to_string()}))
+                    .collect()
+            })
+            .unwrap_or_default();
+        result["open_ends"] = json!(open_ends);
         // The points, curves, constraints and dimensions in the order they
         // were made (mitcad#1492): sketch mode's list of them.
         let order: Vec<String> = def
@@ -4262,6 +4581,9 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
             self.sketch_output(sketch)
                 .map_or(0, |o| o.region_info.len())
         );
+        // The open and closed outlines, for the offer of Clean Up
+        // (mitcad#5835).
+        value["outlines"] = super::sketch_repair::outlines_json(self.sketch_def(sketch));
         Ok(value)
     }
 
@@ -4419,6 +4741,7 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
             C::SetProfileBoundary { sketch, .. } => (*sketch, "Profile Boundary in {sketch}"),
             C::SetSplineTangent { sketch, .. } => (*sketch, "Change Spline Tangent in {sketch}"),
             C::PrintableCircle { sketch, .. } => (*sketch, "Add Printable Circle to {sketch}"),
+            C::SeparatePoint { sketch, .. } => (*sketch, "Separate Joint in {sketch}"),
             C::Create { .. }
             | C::AddRectangle { .. }
             | C::AddCircle { .. }
@@ -4441,7 +4764,16 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
             | C::ConvertToCurve { .. }
             | C::SetProjectionLink { .. }
             | C::EditConvertToCurve { .. }
-            | C::ProjectSketchAgain { .. } => {
+            | C::SimplifySpline { .. }
+            | C::ProjectSketchAgain { .. }
+            | C::ImportDxfLayers { .. }
+            | C::JoinOpenEnds { .. }
+            | C::CloseWithLine { .. }
+            | C::RemoveDuplicates { .. }
+            | C::MergeRegions { .. }
+            | C::FitLinesAndArcs { .. }
+            | C::CheckSketch { .. }
+            | C::CleanUp { .. } => {
                 unreachable!("handled above")
             }
         };
@@ -4814,6 +5146,9 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                     glyphs,
                     font_file,
                     value,
+                    width_scale,
+                    frame_margin,
+                    fit_frame,
                     ..
                 } => {
                     // Numbers as they are given; a parameter or an expression
@@ -4828,6 +5163,10 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                         (TextNumberKind::Y, at.as_ref().map(|a| a[1].clone())),
                         (TextNumberKind::Angle, angle.clone()),
                         (TextNumberKind::Spacing, spacing.clone()),
+                        // mitcad#5708.
+                        (TextNumberKind::LineSpacing, line_spacing.clone()),
+                        (TextNumberKind::WidthScale, width_scale.clone()),
+                        (TextNumberKind::FrameMargin, frame_margin.clone()),
                     ];
                     let at_given = at.is_some();
                     let mut t = SketchText {
@@ -4844,7 +5183,10 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                         flip_y,
                         cap_height,
                         wrap,
-                        line_spacing,
+                        line_spacing: given(&line_spacing, 0.0),
+                        width_scale: given(&width_scale, 100.0),
+                        frame_margin: given(&frame_margin, 0.0),
+                        fit_frame,
                         pen_align,
                         ink_top,
                         no_kerning,
@@ -4922,6 +5264,9 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                     no_kerning,
                     font_file,
                     value,
+                    width_scale,
+                    frame_margin,
+                    fit_frame,
                     ..
                 } => {
                     let uid = mitcad_model::internal::ids::parse_number(&id, "t")
@@ -4971,8 +5316,11 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                     if let Some(v) = wrap {
                         t.wrap = v;
                     }
-                    if let Some(v) = line_spacing {
-                        t.line_spacing = v;
+                    // The line spacing, the width scale and the frame margin
+                    // are set below as numbers or parameters; Fit to Frame
+                    // (mitcad#5708).
+                    if let Some(v) = fit_frame {
+                        t.fit_frame = v;
                     }
                     if let Some(v) = pen_align {
                         t.pen_align = v;
@@ -5018,6 +5366,10 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                         (TextNumberKind::Y, at.as_ref().map(|a| a[1].clone())),
                         (TextNumberKind::Angle, angle),
                         (TextNumberKind::Spacing, spacing),
+                        // mitcad#5708.
+                        (TextNumberKind::LineSpacing, line_spacing),
+                        (TextNumberKind::WidthScale, width_scale),
+                        (TextNumberKind::FrameMargin, frame_margin),
                     ];
                     for (of, v) in &numbers {
                         if let Some(v) = v {
@@ -5043,6 +5395,12 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                     scale_sketch,
                     ..
                 } => {
+                    // A driving angle on a side of a text's frame turns the
+                    // frame and its text (mitcad#5708): the frame's
+                    // Horizontal and Vertical become square corners first.
+                    if let (DimensionKind::Angle { a, b, .. }, false) = (&dimension, driven) {
+                        edit.free_text_frame_turn(&[*a, *b]);
+                    }
                     let before = edit.redundancy().ok();
                     // The first driving dimension of a sketch drawn out of
                     // proportion scales it to itself (mitcad#860): measured
@@ -5303,7 +5661,17 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                             )?)
                         }
                     };
-                    *made_ref = curve_list(edit.break_curve(curve, at, mode)?);
+                    use mitcad_model::sketch::modify::BreakOutcome;
+                    match edit.break_or_separate(curve, at, mode)? {
+                        BreakOutcome::Pieces(pieces) => *made_ref = curve_list(pieces),
+                        // Split at Point at a joint separates it
+                        // (mitcad#5551): `made` the curve, `separated` what
+                        // was done.
+                        BreakOutcome::Separated(separated) => {
+                            *made_ref = curve_list(vec![curve]);
+                            *joined_ref = Some(json!({"separated": separation_json(&separated)}));
+                        }
+                    }
                 }
                 C::Fillet {
                     a,
@@ -5928,12 +6296,33 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                     diameter,
                     cap_angle,
                     construction,
+                    rotation,
                     ..
                 } => {
                     let center = drawn.read(edit, "center", &center)?;
-                    let made =
-                        edit.printable_circle(center, &diameter, cap_angle.as_ref(), construction)?;
+                    let made = edit.printable_circle(
+                        center,
+                        &diameter,
+                        cap_angle.as_ref(),
+                        rotation.as_ref(),
+                        construction,
+                    )?;
                     *made_ref = curve_list(made.outline());
+                }
+                C::SeparatePoint { point, curves, .. } => {
+                    let curves = curves
+                        .unwrap_or_default()
+                        .iter()
+                        .map(|c| EntityUid::parse_curve(c).map_err(|e| e.to_string()))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    let separated = edit.separate_point(point, &curves)?;
+                    // `made` the new points; `separated` what was done.
+                    *made_ref = separated
+                        .freed
+                        .iter()
+                        .map(|(_, p)| Ref::Point(*p).to_string())
+                        .collect();
+                    *joined_ref = Some(json!({"separated": separation_json(&separated)}));
                 }
                 C::Create { .. }
                 | C::AddRectangle { .. }
@@ -5957,7 +6346,16 @@ impl<K: Kernel> SketchLocal<K> for Document<K> {
                 | C::ConvertToCurve { .. }
                 | C::SetProjectionLink { .. }
                 | C::EditConvertToCurve { .. }
-                | C::ProjectSketchAgain { .. } => {
+                | C::SimplifySpline { .. }
+                | C::ProjectSketchAgain { .. }
+                | C::ImportDxfLayers { .. }
+                | C::JoinOpenEnds { .. }
+                | C::CloseWithLine { .. }
+                | C::RemoveDuplicates { .. }
+                | C::MergeRegions { .. }
+                | C::FitLinesAndArcs { .. }
+                | C::CheckSketch { .. }
+                | C::CleanUp { .. } => {
                     unreachable!("handled above")
                 }
             }
@@ -6631,6 +7029,23 @@ pub(crate) fn seen_from(
     matches!(plane, SketchPlane::Xz).then(|| axis([0.0, -1.0, 0.0]))
 }
 
+/// Whether `plane` is a datum whose frame says its own in-plane X and Y: a
+/// coordinate system or a joint origin (mitcad#5469). A sketch on it keeps
+/// the frame's X and Y as its x and y, and Create Sketch's `upright` turn
+/// is not applied; the origin planes, construction planes and faces get
+/// it as before (mitcad#692).
+pub(crate) fn keeps_its_frame<K: Kernel>(doc: &Document<K>, plane: &SketchPlane) -> bool {
+    let SketchPlane::Construction(uid) = plane else {
+        return false;
+    };
+    doc.feature(*uid).is_some_and(|entry| {
+        matches!(
+            entry.def,
+            FeatureDef::CoordinateSystem(_) | FeatureDef::JointOrigin(_)
+        )
+    })
+}
+
 /// An edge that could have taken a lost projection's source's place, as
 /// the sketch query describes it (`candidate_curves`, mitcad#1794): the
 /// kind of its first line, arc or circle as projected onto the sketch's
@@ -6762,7 +7177,7 @@ pub(super) fn parse_sketch_command(value: Value) -> Result<SketchCommand, ApiErr
 // Body edges and vertices in a sketch's plane (mitcad#256, mitcad#258).
 
 /// The type a curve gets as a sketch entity (the `sketch` query's `type`).
-fn curve_type(curve: &Curve2) -> &'static str {
+pub(super) fn curve_type(curve: &Curve2) -> &'static str {
     match curve {
         Curve2::Line { .. } => "line",
         Curve2::Circle { .. } => "circle",

@@ -126,26 +126,51 @@ Code: `DocState::follow_sketch_use` and `DocState::sketch_uses`
 
 | Command | Fields | Result |
 |---|---|---|
-| `set_view_show` | `origins`, `construction`, `sketches` (each optional: true shows that kind, false hides it, left out keeps it; at least one) | undo step `Hide All Construction` / `Show All Sketches` (several joined by `, `) |
+| `set_view_show` | the kinds `origins`, `planes`, `axes`, `points`, `curves`, `planar_sketches`, `sketches_3d`, `surface_bodies`, `mesh_bodies`, `joints`, `annotations` and the groups `construction` (planes, axes, points and curves) and `sketches` (planar and 3D) (each optional: true shows that kind, false hides it, left out keeps it; at least one); `occurrence` (optional: an occurrence by its path from the root `O1/O4`, by a path of names, or by its uid or name while it is placed in one place only: the kinds in that occurrence and everything below it; the whole design when left out or empty) | undo step `Hide All Construction` / `Show All Sketches`, with an occurrence `Hide Planes in Arm:1` (several joined by `, `) |
 
 - Display state as the Origin folder's light bulb is (`document/display.rs`):
   kept in the design file as `"display": {"hidden": {"origins": true,
   "construction": true, "sketches": true}}` (each left out while shown,
-  the whole object while nothing is hidden). The application allows it
-  in read-only documents, as the Origin folder's light bulb.
+  the whole object while nothing is hidden); `construction` while all four
+  construction kinds are hidden, else those of them hidden by their keys
+  (`"planes": true`), and `sketches` the same for the two sketch kinds, so
+  that designs saved before read as they were. An occurrence's kinds are
+  kept as `"display": {"scoped": {"O1/O4": {"planes": true}}}`. The
+  application allows it in read-only documents, as the Origin folder's
+  light bulb.
 - A hidden kind is left out of the view in every component, linked ones
   included: `origins` the design's origin planes, axes and point and the
-  joint origins, `construction` the construction planes, axes and points,
-  `sketches` the sketches. No feature's own light bulb
-  (`set_feature_visible`, `set_origin_visible`) changes: showing the kind
+  joint origins, `planes` the construction planes, `axes` the construction
+  axes and coordinate systems, `points` the construction points, `curves`
+  the Intersection Curves and the other curve features drawn with the
+  construction geometry, `planar_sketches` and `sketches_3d` the sketches,
+  `surface_bodies` and `mesh_bodies` the bodies of those kinds (by the
+  kernel's kind, the `bodies` query's `kind`: `sheet` and `mesh`), `joints`
+  the frames of joints and as-built joints, `annotations` the design's
+  annotations. A hidden surface or mesh body is not `visible` in the
+  `instances` query and not `shown`: File › Export's Visible bodies leaves
+  it out. No light bulb (`set_feature_visible`, `set_body_visible`,
+  `set_occurrence_visible`, `set_origin_visible`) changes: showing the kind
   again shows what the light bulbs show.
-- The `document` query's `display` has `"show": {"origins": bool,
-  "construction": bool, "sketches": bool}` while a kind is hidden (left
-  out while everything is shown).
+- With `occurrence` the kinds are hidden in that occurrence and in every
+  occurrence below it, those of linked components too; other occurrences
+  of the same components stay as they are. What an occurrence's kinds
+  hide adds to what the whole design's hide: showing a kind in an
+  occurrence shows nothing the whole design or an occurrence above it
+  hides. `annotations` belong to the whole design and are refused with an
+  occurrence. An occurrence placed in more than one place (its component
+  placed several times) is refused by its uid or name alone: give its path.
+- The `document` query's `display` has `"show"` with every kind and group
+  by its key (true: shown; a group is shown while every kind of it is)
+  while a kind is hidden in the whole design (left out while everything
+  is shown), and `"scoped"`, the same by occurrence path, while a kind is
+  hidden in an occurrence that is there.
 
 Tests: `core.model.api` (`view_show_tests.rs`: the undo steps and their
 labels, the light bulbs unchanged, saved and read back, the document
-query).
+query; `view_show_5530_tests.rs`: the finer kinds, old files and scripts
+with `construction`, surface and mesh bodies left out of the shown
+instances, the occurrence's subtree only).
 
 ### The eyes of a component's folders
 
@@ -487,7 +512,7 @@ Code: `document/acknowledged_warnings.rs`. Tests:
 
 | Command | Fields | Result |
 |---|---|---|
-| `add_named_view` | `name` (the next free `NamedView<n>` when left out), `eye`, `target` (points, mm), `up`, `perspective` (default false), `orthographic_faces` (default false: Perspective with Orthographic Faces, perspective but orthographic while the view looks along one of the six face directions; `perspective` then says what the view was saved in), `height` (mm of the model the view shows at the target), `replace` (default false: a name in use is refused) | `name`; undo step `Add Named View Detail` (`Change Named View Detail` when replaced) unless nothing changes |
+| `add_named_view` | `name` (the next free `NamedView<n>` when left out), `eye`, `target` (points, mm), `up`, `perspective` (default false), `orthographic_faces` (default false: Perspective with Orthographic Faces, perspective but orthographic while the view looks along one of the six face directions; `perspective` then says what the view was saved in), `height` (mm of the model the view shows at the target), `replace` (default false: a name in use is refused), `display_state` (optional: a [Display State](#display-states) by its name that the view brings with its camera; one that is not there is refused) | `name`; undo step `Add Named View Detail` (`Change Named View Detail` when replaced) unless nothing changes |
 | `rename_named_view` | `name`, `new_name` | undo step |
 | `delete_named_view` | `name` | undo step |
 
@@ -641,7 +666,7 @@ face, a rubber pad.
 
 | Command | Fields | Result |
 |---|---|---|
-| `set_face_appearance` | `uid` (body), `faces` (topological names of faces of the body at the marker, `F2:side(c1[c4,c2])`), `appearance` (an id, or null: the faces show the body's again), or `expression` (as `set_body_appearance`'s, for the faces given; [Bindings](core.md#bindings-values-from-expressions)) | undo step `Set Appearance of Face of Body1` / `Set Appearance of 2 Faces of Body1` / `Clear Appearance of Face of Body1` unless nothing changes; faces that are not there and names that are no face names are refused |
+| `set_face_appearance` | `uid` (body), `faces` (topological names of faces of the body at the marker, `F2:side(c1[c4,c2])`), `appearance` (an id, or null: the faces show the body's again), or `expression` (as `set_body_appearance`'s, for the faces given; [Bindings](core.md#bindings-values-from-expressions)); `filament_material` (with `appearance`: the material the faces print in, or null for the body's again; [Filament materials of single faces](#filament-materials-of-single-faces)) | undo step `Set Appearance of Face of Body1` / `Set Appearance of 2 Faces of Body1` / `Clear Appearance of Face of Body1` unless nothing changes; faces that are not there and names that are no face names are refused |
 | `clear_face_appearances` | `uid` | undo step `Clear Face Appearances of Body1` unless the body has none |
 
 - A face appearance names its face as assigned (the canonical text of
@@ -657,7 +682,12 @@ face, a rubber pad.
 - The `bodies` query lists them per body as `face_appearances`:
   `[{"face" (as assigned), "appearance", "faces" (a name of each face it
   finds at the marker; empty when the face is gone)}]`, left out when
-  there are none.
+  there are none. Before them it lists the faces that keep the look of the
+  body they came from (a Combine's `keep_appearances`, [Faces that keep
+  their tools' appearances](solid-features.md#faces-that-keep-their-tools-appearances)),
+  one entry per face with `"kept": true` and `from` (that body): no
+  command sets or clears those, and a face with an appearance of its own
+  is not among them.
 - They recompute nothing. The design file keeps them with the body's
   other attributes: `"face_appearances": {"F2:side(c1[c4,c2])":
   "paint_red"}` (left out when there are none); copied designs rename the
@@ -916,8 +946,10 @@ prints in several filaments without being split
 [Print Regions](printing.md#print-regions-print_regions)):
 
 - **Slots.** Each distinct face colour (to the byte, in the order the
-  body's triangles first use them) gets a filament slot: the body's
-  material in the face's colour (its `filament_colour`; the appearance
+  body's triangles first use them; with a face's own filament material,
+  each colour and material, [Filament materials of single faces](#filament-materials-of-single-faces))
+  gets a filament slot: the body's (or the face's own) material in the
+  face's colour (its `filament_colour`; the appearance
   the face has), as a body of that material and appearance prints, so the
   project's filament lists and the purge table take it as any slot. A
   slot of the same material in the same colour is shared (another body's
@@ -1047,7 +1079,7 @@ the comparison), `material::tests`, `tools/ui-material-test.sh`
 | `aluminum` | | | `aluminum_anodized` |
 | `copper` | | | `copper` |
 | `brass` | | | `brass_polished` |
-| `titanium` | | | `steel_satin` |
+| `titanium` | | 4.43 | `steel_satin` |
 | `abs` | | | `plastic_black` |
 | `pla` | PLA Plastic | | `plastic_white` |
 | `nylon` | | | `plastic_white` |
@@ -1056,7 +1088,18 @@ the comparison), `material::tests`, `tools/ui-material-test.sh`
 | `water` | | | none |
 | `resin_standard` | Resin - Standard | 1.15 | `resin_grey` |
 
-(`core/model-base/src/analysis.rs`, `core/model/src/material.rs`). The
+(`core/model-base/src/analysis.rs`, `core/model/src/material.rs`). Each
+has the `properties` and the `reference` of an entry
+(`material::BUILT_IN_DATASET`): `steel` ASTM A36's
+(`carbonsteel/astm_a36/default`), `stainless_steel` AISI 304's,
+`cast_iron` gray iron G2500's, `aluminum` 6061-T6's, `titanium`
+Ti-6Al-4V's (its density too) and the plastics the dataset's printing
+materials'; `copper`, `brass`, `glass`, `water` and `resin_standard`
+MitCad's own entries of their ids
+(`core/model/data/built_in_materials.json`, values from public sources).
+A value no source gives is not given
+([material-files.md](../../../../docs/material-files.md), "The built-in
+materials' values"). The
 plastics have a `filament_type` (`ABS`, `PLA`, `PA`, `PC`), which makes
 them FDM plastics. After them come common woods and panels of the bundled
 dataset ([Material properties](#material-properties)), of the class `wood`, each with the dataset entry's density, a
@@ -1262,11 +1305,13 @@ libraries and the files below.
 - **Properties:** a material's `properties` holds the values given, in
   the model's units: `youngs_modulus` (MPa, above 0), `poissons_ratio`
   (above -1, at most 0.5), `yield_strength` (MPa, above 0),
-  `tensile_strength` (MPa, above 0, the ultimate one),
-  `max_service_temperature` (°C, above absolute zero),
-  `thermal_expansion` (the coefficient, µm/(m·°C)) and
-  `thermal_conductivity` (W/(m·K), above 0); Mechanical the first four,
-  Thermal the last three; and `stress_strain_curve` (Mechanical), the
+  `tensile_strength` (MPa, above 0, the ultimate one), `elongation`
+  (the elongation at break of a tensile test, % of the gauge length, 0
+  or more), `max_service_temperature` (°C, above absolute
+  zero), `thermal_expansion` (the coefficient, µm/(m·°C)),
+  `thermal_conductivity` (W/(m·K), above 0) and `specific_heat` (the
+  specific heat capacity, J/(kg·K), above 0); Mechanical the
+  first five, Thermal the last four; and `stress_strain_curve` (Mechanical), the
   curve of a tensile test as `[strain, true stress in MPa]` points from
   the yield point on: the strain the total strain without a unit, the
   strains growing from point to point, the stress never falling, the
@@ -1285,7 +1330,8 @@ libraries and the files below.
   unit's: a metric design (mm, cm, m, km, µm) MPa, g/cm³ and µm/(m·°C), an
   inch design (in, ft, yd, mi, mil) psi, lb/in³ and µin/(in·°F) (the
   expansion coefficient's degree follows the system), the conductivity
-  W/(m·K) and BTU/(h·ft·°F); temperatures in °C or °F as the user
+  W/(m·K) and BTU/(h·ft·°F), the specific heat J/(kg·K) and BTU/(lb·°F),
+  the elongation % in both; temperatures in °C or °F as the user
   prefers, everywhere (the material card, Physical Properties, parts
   lists and bills of materials): the application gives the model its
   setting at start and when it changes (the bridge's
@@ -1311,7 +1357,14 @@ libraries and the files below.
   `core/model/data/thermal_conductivity.json`), by entry id, each from a
   public source; an entry no public source gives one for has none
   ([material-files.md](../../../../docs/material-files.md), "Thermal
-  conductivities").
+  conductivities"). So are, by entry id, the values of the other
+  properties a public source gives where the dataset gives none
+  (`core/model/data/<property>.json`: thermal expansion,
+  specific heat, maximum service temperature, Young's modulus, Poisson's
+  ratio, yield strength, elongation, tensile strength), each value with
+  its source and an entry without one listed as missing
+  ([material-files.md](../../../../docs/material-files.md), "MitCad's own
+  values"); the elongation of 108 entries is the dataset's own.
 - **A material from the dataset:** `create_material` with `dataset` (an
   entry's id, `aluminum/6061/t6`) makes a material of the entry's values,
   converted from the dataset's units, its class, an appearance of its
@@ -1340,7 +1393,7 @@ design shows in any case (`steel` beside the built-in `Steel` is `steel
 
 | Query | Fields | Result |
 |---|---|---|
-| `material_units` | `units` (`metric` or `imperial`: the design's when left out), `temperature` (`C` or `F`, the preferred unit when left out) | `units`, `temperature`, `quantities` (`density`, `stress`, `temperature`, `expansion`, `ratio`: each `{symbol, scale, offset}`, a value in the model's unit shown as `value * scale + offset`: psi's scale is 145.0377), `properties` (`{key, name, group, group_title, quantity, unit}` in their order), `curves` (the stress–strain curve, `{key, name, group, group_title, strain_name, stress_name, strain_quantity, stress_quantity, unit, max_points}`, `unit` its stresses'), `printing` (the print settings' `temperature` and `bed_temperature`: `{key, name, quantity, unit}`) |
+| `material_units` | `units` (`metric` or `imperial`: the design's when left out), `temperature` (`C` or `F`, the preferred unit when left out) | `units`, `temperature`, `quantities` (`density`, `stress`, `temperature`, `expansion`, `conductivity`, `strain` (the elongation, %), `specific_heat`, `ratio`: each `{symbol, scale, offset}`, a value in the model's unit shown as `value * scale + offset`: psi's scale is 145.0377), `properties` (`{key, name, group, group_title, quantity, unit}` in their order), `curves` (the stress–strain curve, `{key, name, group, group_title, strain_name, stress_name, strain_quantity, stress_quantity, unit, max_points}`, `unit` its stresses'), `printing` (the print settings' `temperature` and `bed_temperature`: `{key, name, quantity, unit}`) |
 | `material_dataset` | `search` (words each found material's name, material, grade or id holds, any case; all when left out) | `name`, `license` (the third-party dataset's), `caution` (that the values are typical), `sources` (`{name, license}` of each part: `material-properties dataset`, `Apache-2.0`; `MitCad wood and panel materials`, `MIT`), `count` (all its materials), `materials`: `{id, name, class, density, properties, filament, reference}` in the model's units |
 | `export_materials` | `format` (`json` or `csv`), `ids` (the design's and built-in materials; the design's own when left out and no `materials` are given), `materials` (materials given whole, as `materials` or `library_items` list them: a library's items), `units` (the design's when left out), `temperature` (the preferred unit when left out) | `text` (the file), `count`, `format`, `units`, `temperature` |
 
@@ -1530,6 +1583,7 @@ any), changed by commands of their own. Lengths in mm, Z up.
 | `up` | [x, y, z], not zero | [0, 0, 1] | upwards in the image; not along the line of sight |
 | `perspective` | bool | true | a perspective projection; orthographic when false |
 | `height` | more than 0, within 10⁷ mm | 200 | how much of the design the image shows: its height at the target |
+| `display_state` | a Display State's name, or null | null | the bodies the image shows: those the state shows, without applying it; null, the design's ([Display States in renders, drawing views and exports](#display-states-in-renders-drawing-views-and-exports)) |
 
 | Command | Fields | Result |
 |---|---|---|
@@ -2288,9 +2342,21 @@ Design…").
   a user parameter by their name as a word of an expression; a CAM post
   as its controller `my:<id>`; a holder by its name, case and spaces
   free. When unsure, an item counts as used: a text that only happens to
-  match keeps it. A copy's `based_on` is no use. The default material
-  (`steel`), whose look a body without a material shows, is always used:
-  the design's own copy of it and its library look's set.
+  match keeps it. A copy's `based_on` is no use. The design's own copy of
+  the default material (`steel`) is always used. The set of the default
+  material's library look (the built-in one's, or the one the design's
+  copy names) is used while a body shows that look: a body
+  made of the default material (no material of its own or from a
+  component up its path, or one that names it) without an appearance of
+  its own or its component's covering it (a body whose every face has an
+  appearance of its own shows none of it), read from the evaluated design.
+  A suppressed feature makes no body and a failed one leaves the bodies it
+  was given, so neither keeps the look. A feature after the timeline
+  marker counts when it may make bodies (a new body, pieces, copies, a new
+  component): what it would make is not known, and the look counts as
+  shown; a sketch, a construction feature or a feature that cannot make
+  bodies (a fillet, a move without copies) does not. While the design is
+  not evaluated or is edited in place, the look counts as shown too.
 - `freed_by` (only when not empty): the listed items that alone use this
   one (an appearance that only an unused material lists, a parameter
   only an unused parameter's formula refers to); it can be removed only
@@ -2688,3 +2754,213 @@ no other copy; a project moved from a local one makes none),
 `core/vcs/src/tests/conversation_3289.rs` (a restore over a design with a
 conversation keeps it and the file is the restored version; without a
 writable folder nothing is restored).
+
+## Display States
+
+A Display State is the display saved under a name in the design file
+(`document/display_states.rs`), so that everyone who opens the design can
+bring it back in one undo step: View › Show's kinds of the whole design and
+of each occurrence ([View › Show of the whole
+design](#view--show-of-the-whole-design)), the folders' eyes, Isolate, the
+root's Origin folder and the light bulbs of every feature that has one,
+every body and every occurrence. The display itself stays per user in a
+project (`.mitcad/local/display/`); the states go with the design and are
+versioned with it.
+
+| Command | Fields | Result |
+|---|---|---|
+| `add_display_state` | `name` (the next free `DisplayState<n>` when left out), `replace` (default false: a name in use is refused) | `name`; undo step `Add Display State Review` (`Change Display State Review` when replaced) unless nothing changes |
+| `apply_display_state` | `name` | undo step `Apply Display State Review` unless the display is already so |
+| `rename_display_state` | `name`, `new_name` | undo step `Rename Display State Review`; the named views that bring it, and the render shots and drawing views that show by it, follow |
+| `delete_display_state` | `name` | undo step `Delete Display State Review`; the named views that brought it keep their cameras alone; with `shots` and `drawing_views` (`{"drawing", "view"}`) and a warning when render shots or drawing views show by it: they keep its name and show the design's display ([Display States in renders, drawing views and exports](#display-states-in-renders-drawing-views-and-exports)) |
+
+| Query | Fields | Result |
+|---|---|---|
+| `display_states` | | in the order saved: `name`, `origin`, `isolated`, `show` (every kind and group by its key, as the `document` query's), `scoped` (by occurrence path, while any), `folders` (by component, the folders hidden, while any), `features`, `bodies`, `occurrences` (each light bulb by uid: true shown), `named_views` (the named views that bring it, while any), `shots` (the render shots that show by it, by name, while any), `drawing_views` (`{"drawing", "view"}` of the drawing views that show by it, while any) |
+
+- Applying a state puts back the display as saved and the light bulbs of
+  the features, bodies and occurrences that are still there; what was
+  added after the state was saved keeps its own light bulb. A body or an
+  occurrence whose light bulb changes stops following its Show When, as
+  when its light bulb is clicked. Nothing is recomputed.
+- A named view with `display_state` ([Named views](#named-views)) brings
+  the state with its camera: the application applies it when the view is
+  shown.
+- Kept in the design file as `"display_states": [{"name": "Review",
+  "hidden": {"planes": true}, "features": {"F1": false}, ...}]` (left out
+  when there are none); `hidden` and `scoped` as `display` keeps them.
+  Designs saved before have none and read as they were.
+
+Tests: `core.model.api` (`display_states_5530_tests.rs`: saved, applied in
+one undo step, renamed and deleted with their named views, saved and read
+back, the light bulbs of items added later kept, designs saved before).
+
+### Display States in renders, drawing views and exports
+
+A Display State can be chosen where a picture or a drawing is made,
+without applying it: the model works out the bodies the
+state shows on copies of the display and the light bulbs
+(`Document::display_state_instances`, `document/display_states.rs`), the
+state put in as `apply_display_state` would put it: View › Show's kinds of
+the design and of each occurrence, the folders' eyes, Isolate and the
+light bulbs of the bodies and occurrences. The design's own display stays
+as it is and no undo step is made. One function serves all of these:
+
+| Where | How | |
+|---|---|---|
+| `instances` query | `"display_state": "Review"` | the placements the state shows, as `"shown": true` lists them once the state is applied; not with `hidden`. What `mitcad-cli render --display-state` renders (`docs/rendering.md`, "Final render") |
+| render shot | the shot's `display_state` ([Render shots](#render-shots)) | the bodies a render through the shot shows (`mitcad-cli render --shot`); a state that is not there is refused when it is set |
+| drawing view | a base view's `"subject": {"type": "display_state", "name": "Review"}` (`drawing-views.md`, "Base views") | the state's bodies in the drawing's component, worked out each time the view is drawn; its projected, section and detail views show them too |
+| `export` | `"display_state": "Review"` (`import-export.md`, "Export of the visible bodies") | the visible bodies as the state shows them; stands for `visible` |
+
+- **Renaming** a state renames it in the named views, the render shots
+  and the drawing views that name it, in the same undo step.
+- **Saving a state again** (`add_display_state` with `replace`) changes
+  what the shots and views that name it show; nothing of theirs changes.
+- **Deleting** a state is not refused: the named views drop it (they
+  keep their cameras), while the render shots and drawing views keep its
+  name and show the design's display. The `delete_display_state` answer
+  lists them (`shots`, `drawing_views`) with a warning, each drawing view
+  says in its `warnings` that its display state is gone, and
+  `mitcad-cli render --shot` warns on stderr. Saving a state of that name
+  again, or choosing another state or none (`edit_render_shot` with
+  `display_state` null, `edit_drawing_view` with another `subject`), ends
+  it. A shot whose state is gone still takes other edits (its camera).
+- The `display_states` query lists with each state the shots
+  (`shots`) and drawing views (`drawing_views`) that show by it.
+- The design file keeps a shot's `display_state` and a view's subject
+  with the rest of them; a design without them reads as before.
+- The `drawings` query's sheet `contents` give a base view of a state
+  its `display_state` and, once the state is deleted,
+  `"display_state_gone": true`: the application's Drawings
+  card marks such a view. The application chooses the states in the
+  Render workspace's Frame stage, a base view's panel and File › Export
+  (`app/COMMANDS.md`, "Display States for shots, drawing views and
+  Export").
+
+Tests: `core.model.api` (`display_state_uses_5538_tests.rs`: the
+`instances` query and `export` by a state that hides the surface body
+and an occurrence, exactly what applying it shows, the design's display
+and undo depth unchanged, a state saved again, the refusals; a render
+shot's state through a rename, the design file and a delete) and
+`core.model.drawing` (`display_state_view_5538_tests.rs`: a base view of
+the state projects its bodies alone, follows the state saved again and
+renamed, the design file, a deleted state's warning and undo).
+
+## Appearances that follow a feature's faces
+
+An appearance can follow the faces a feature makes or changes, instead of
+faces picked one by one ([Appearances of faces](#appearances-of-faces)):
+the lettering of an Emboss, the rounds of a Fillet, the faces a Move Face
+moved (`core/model/src/document/feature_appearances.rs`). The design
+keeps the feature and the appearance; the faces are found again at the
+timeline marker whenever they are read, so after an edit the faces the
+feature makes now show it and the faces it no longer makes show what
+they would without it, also when the number of faces stays the same.
+
+| Command | Fields | Result |
+|---|---|---|
+| `set_feature_appearance` | `features` (feature uids), `appearance` (an id, or null: the link goes, Default) | undo step `Set Appearance of Emboss1` / `Set Appearance of 2 Features` / `Clear Appearance of Emboss1` unless nothing changes; a feature that is not there, or with an appearance one without faces at the marker, is refused |
+
+| Query | Fields | Result |
+|---|---|---|
+| `feature_faces` | `uid` (a feature) | `uid`, `name`, `bodies`: `[{"body", "faces" (indices in the body's face order), "names" (a name of each face: the feature's own where it has one)}]`, empty when the feature has no faces at the marker; `appearance` when one follows its faces |
+
+```json
+{"cmd": "set_feature_appearance", "features": ["F4"], "appearance": "paint_red"}
+{"query": "feature_faces", "uid": "F4"}
+{"cmd": "set_feature_appearance", "features": ["F4"], "appearance": null}
+```
+
+- **The faces of a feature** are those the Timeline's hover highlights,
+  which reads this query: the faces of the bodies at the marker one of
+  whose names is the feature's (`F7:…`), on every body it made or changed.
+  A Move Face's are the faces it moved, which keep their names, found as
+  a face appearance finds its face. The edges a Fillet or a Chamfer was
+  given and the faces next to them are not its faces, nor is a body as a
+  whole. A feature that is suppressed, failed or after the marker has
+  none until it is restored or the marker passes it again.
+- **Which appearance a face shows:** its own face appearance first, then
+  that of the last feature in the timeline whose faces it is among and
+  that has one, then its body's. The `bodies` query lists a feature's at
+  the start of the body's `face_appearances` as `{"feature",
+  "appearance", "faces"}` (no `face`), with only the faces of the body it
+  paints, and leaves it out of a body where it paints none; the view, the
+  rendered preview, the faces' colours in STEP, IGES and 3MF files, USDZ
+  and the filament painting of a slicer's 3MF read the same result.
+- The `appearances` query lists the features of each appearance as
+  `features` (when there are any); `delete_appearance` takes the links
+  away and answers their features as `features`. Deleting a feature takes
+  its link away; undo brings both back. Discard History, which removes
+  the features, first gives the faces each link paints its appearance as
+  per-face appearances, in the same undo step, so they look the same.
+  Optimize Design keeps an appearance a link names.
+- Only a body the linked feature or a later one set has its face names
+  read for a link (a body's shape at the marker is its last setter's):
+  the `bodies` query and `feature_faces` leave the other bodies' faces
+  unread.
+- They recompute nothing. The design file keeps them as
+  `"feature_appearances": {"F4": "paint_red"}` (left out when there are
+  none); designs saved before have none and read as they were. Copies of
+  features take their links with them.
+- The application's Appearance (Solid › Modify) takes a Timeline feature
+  in its Faces (app/COMMANDS.md, "Appearance of a feature's faces").
+
+Tests: `core.model.appearance` (`feature_appearance_5754_tests.rs`,
+`feature_appearance_discard_5800_tests.rs`).
+
+### Filament materials of single faces
+
+A face with an appearance of its own can also have a filament material of
+its own: a slicer's project then prints that face in that
+material, in the face's colour, instead of in the body's material. A design
+can so print faces of one body in several filament presets, each with its
+own values, and the design file holds which face prints in which preset.
+An appearance that follows a feature's faces has no material of its own:
+its faces print in the body's material, in their colour.
+
+- **Set and clear.** `set_face_appearance` takes `filament_material`
+  beside `appearance`: a material id (the design's or a built-in one) sets
+  it for the faces given, `null` takes it away (the faces print in the
+  body's material again, their appearance stays), and left out each face
+  keeps the material it has. It is part of the same undo step as the
+  appearance (`Set Appearance of Face of Body1`). A material goes with the
+  face's appearance: `appearance` null (or left out) takes the faces'
+  materials away too, and so does `clear_face_appearances`; a
+  `filament_material` without `appearance`, or beside `expression`, and a
+  material the design does not have are refused.
+- **Listed.** The `bodies` query's `face_appearances` entries have
+  `filament_material` when the face has one.
+- **Kept.** The design file keeps them by face name beside the face
+  appearances: `"face_materials": {"F2:side(c1[c4,c2])": "pla_translucent"}`
+  (left out when there are none; a file naming a material it does not have
+  is refused). They follow the faces as the face appearances do, and copied
+  designs map them with the feature ids and the materials. Deleting a
+  material takes it from the faces, which keep their appearances; deleting
+  an appearance takes the materials of the faces that had it.
+- **Printed.** In a print project
+  ([Faces coloured on their own as a slicer's filament painting](#faces-coloured-on-their-own-as-a-slicers-filament-painting))
+  each painted filament is a colour and a material: the face's material
+  when it has one, with that material's variant for the printer, filament
+  values and slicers' own keys (the printer and process stay the body's),
+  else the body's. The slots are shared by material and colour across the
+  bodies and faces of the export: a face in the colour and material of
+  another body prints on that body's slot, two faces of one colour in two
+  materials are two slots, and a face in the body's own colour in another
+  material is painted on a slot of that material (its triangles carry its
+  colour). A face whose material and colour are the body's adds none. The
+  same holds for Export, `export` (`model_export`) and Send to Slicer, and
+  for print plates: they share the 3MF writer. Faces with an appearance
+  only print as before, in the body's material in their colour.
+
+Code: `BodyAttributes::face_materials`, `FaceMaterial`,
+`Document::set_face_appearance_with` and
+`Document::face_material_indices` in
+`core/model/src/document/bodies.rs`; `colored_3mf_mesh`,
+`paint_filaments` and `write_3mf` in `core/model/src/exchange.rs`. Tests:
+`core/model-tests/print/src/painted_faces_tests.rs` (mock kernel: the five
+presets of the reported design, saved and opened again, each written once
+with its preset name, nozzle temperature and colour, the yellow faces on the
+separate body's slot; two faces of one colour in two materials and a face of
+the body's colour in another material; appearance-only faces unchanged; set,
+listed, kept, cleared, undone and refused through the model commands).

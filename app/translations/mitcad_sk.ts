@@ -366,6 +366,10 @@ Skontrolujte internetové pripojenie a znova otvorte návod.</translation>
         <translation>Zostava</translation>
     </message>
     <message>
+        <source>Drawing Only</source>
+        <translation>Len výkresy</translation>
+    </message>
+    <message>
         <source>Custom</source>
         <translation>Vlastné</translation>
     </message>
@@ -416,6 +420,10 @@ Skontrolujte internetové pripojenie a znova otvorte návod.</translation>
     <message>
         <source>Design policy: Assembly. Components, no sketches or features.</source>
         <translation>Pravidlá modelu: zostava. Povolené sú komponenty. Skice a prvky sú zakázané.</translation>
+    </message>
+    <message>
+        <source>Design policy: Drawing Only. Drawings and purchased items, no model geometry or components.</source>
+        <translation>Pravidlá modelu: len výkresy. Výkresy a zakúpené položky, bez geometrie modelu a komponentov.</translation>
     </message>
     <message>
         <source>Design policy: Custom.</source>
@@ -1074,6 +1082,14 @@ m/min</translation>
         <translation>Vŕtanie hlbokých otvorov s úplným vrátením nástroja</translation>
     </message>
     <message>
+        <source>By Count</source>
+        <translation>Podľa počtu</translation>
+    </message>
+    <message>
+        <source>By Spacing</source>
+        <translation>Podľa rozstupu</translation>
+    </message>
+    <message>
         <source>From Tool Library…</source>
         <translation>Z knižnice nástrojov…</translation>
     </message>
@@ -1606,6 +1622,14 @@ m/min</translation>
         <translation>Body na stenách</translation>
     </message>
     <message>
+        <source>Minimum</source>
+        <translation>Minimum</translation>
+    </message>
+    <message>
+        <source>Maximum</source>
+        <translation>Maximum</translation>
+    </message>
+    <message>
         <source>Fixed</source>
         <translation>Pevné</translation>
     </message>
@@ -1728,6 +1752,10 @@ m/min</translation>
     <message>
         <source>Along an Edge or Axis</source>
         <translation>Pozdĺž hrany alebo osi</translation>
+    </message>
+    <message>
+        <source>From Plane</source>
+        <translation>Od roviny</translation>
     </message>
     <message>
         <source>Triangles</source>
@@ -2012,6 +2040,10 @@ m/min</translation>
     <message>
         <source>Flipped</source>
         <translation>Obrátené</translation>
+    </message>
+    <message>
+        <source>Manual</source>
+        <translation>Ručne</translation>
     </message>
     <message>
         <source>Fix Edges</source>
@@ -2304,6 +2336,38 @@ m/min</translation>
     <message>
         <source>Minimum distance</source>
         <translation>Minimálna vzdialenosť</translation>
+    </message>
+    <message>
+        <source>Axis distance</source>
+        <translation>Vzdialenosť osi</translation>
+    </message>
+    <message>
+        <source>Maximum distance</source>
+        <translation>Maximálna vzdialenosť</translation>
+    </message>
+    <message>
+        <source>Boundary length</source>
+        <translation>Dĺžka hranice</translation>
+    </message>
+    <message>
+        <source>Outer boundary</source>
+        <translation>Vonkajšia hranica</translation>
+    </message>
+    <message>
+        <source>Inner boundary</source>
+        <translation>Vnútorná hranica</translation>
+    </message>
+    <message>
+        <source>Flat Pattern boundary</source>
+        <translation>Hranica rozvinu</translation>
+    </message>
+    <message>
+        <source>Flat Pattern outer</source>
+        <translation>Rozvin vonkajšia</translation>
+    </message>
+    <message>
+        <source>Flat Pattern inner</source>
+        <translation>Rozvin vnútorná</translation>
     </message>
     <message>
         <source>Center</source>
@@ -4418,6 +4482,10 @@ m/min</translation>
         <translation>Krížový, zapustené body (RGV)</translation>
     </message>
     <message>
+        <source>Transform</source>
+        <translation>Transformovať</translation>
+    </message>
+    <message>
         <source>M3</source>
         <translation>M3</translation>
     </message>
@@ -4480,6 +4548,30 @@ m/min</translation>
     <message>
         <source>Axis Distance</source>
         <translation>Vzdialenosť osi</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>Áno</translation>
+    </message>
+    <message>
+        <source>No</source>
+        <translation>Nie</translation>
+    </message>
+    <message>
+        <source>Selected plane</source>
+        <translation>Vybraná rovina</translation>
+    </message>
+    <message>
+        <source>XY plane</source>
+        <translation>Rovina XY</translation>
+    </message>
+    <message>
+        <source>XZ plane</source>
+        <translation>Rovina XZ</translation>
+    </message>
+    <message>
+        <source>YZ plane</source>
+        <translation>Rovina YZ</translation>
     </message>
 </context>
 <context>
@@ -5396,6 +5488,350 @@ m/min</translation>
     </message>
 </context>
 <context>
+    <name>DraftFonts</name>
+    <message>
+        <source>%1 (shapes of line types)</source>
+        <translation>%1 (tvary typov čiary)</translation>
+    </message>
+    <message>
+        <source>%1 (text style %2)</source>
+        <translation>%1 (štýl textu %2)</translation>
+    </message>
+    <message>
+        <source>%1 (text styles %2)</source>
+        <translation>%1 (štýly textu %2)</translation>
+    </message>
+    <message>
+        <source>%1: drawn with %2, as the font map says.</source>
+        <translation>%1: vykreslené písmom %2, podľa mapy písiem.</translation>
+    </message>
+    <message>
+        <source>%1: drawn with %2, a font of its family.</source>
+        <translation>%1: vykreslené písmom %2 z tej istej rodiny.</translation>
+    </message>
+    <message>
+        <source>%1: drawn with %2, the default font.</source>
+        <translation>%1: vykreslené písmom %2, predvoleným písmom.</translation>
+    </message>
+    <message>
+        <source>%1: not found; its Asian characters are not drawn.</source>
+        <translation>%1: nenájdené; jeho ázijské znaky sa nevykreslia.</translation>
+    </message>
+    <message>
+        <source>%1: not found; the shapes of its line types are not drawn.</source>
+        <translation>%1: nenájdené; tvary jeho typov čiary sa nevykreslia.</translation>
+    </message>
+    <message>
+        <source>Its file could not be read: %1.</source>
+        <translation>Jeho súbor sa nepodarilo prečítať: %1.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n font(s) of the drawing substituted.</source>
+        <translation>
+            <numerusform>%n písmo výkresu bolo nahradené.</numerusform>
+            <numerusform>%n písma výkresu boli nahradené.</numerusform>
+            <numerusform>%n písiem výkresu bolo nahradených.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n font(s) of the drawing substituted or not found.</source>
+        <translation>
+            <numerusform>%n písmo výkresu bolo nahradené alebo nenájdené.</numerusform>
+            <numerusform>%n písma výkresu boli nahradené alebo nenájdené.</numerusform>
+            <numerusform>%n písiem výkresu bolo nahradených alebo nenájdených.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Žiadne</translation>
+    </message>
+    <message>
+        <source>Font Substitutions</source>
+        <translation>Náhrady písiem</translation>
+    </message>
+    <message>
+        <source>Drawn with other fonts</source>
+        <translation>Vykreslené inými písmami</translation>
+    </message>
+    <message>
+        <source>Not drawn</source>
+        <translation>Nevykreslené</translation>
+    </message>
+    <message>
+        <source>Font folders</source>
+        <translation>Priečinky s písmami</translation>
+    </message>
+</context>
+<context>
+    <name>DraftRecover</name>
+    <message numerus="yes">
+        <source>%n unreadable line(s) skipped</source>
+        <translation>
+            <numerusform>%n nečitateľný riadok vynechaný</numerusform>
+            <numerusform>%n nečitateľné riadky vynechané</numerusform>
+            <numerusform>%n nečitateľných riadkov vynechaných</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n section(s) closed where they broke off</source>
+        <translation>
+            <numerusform>%n sekcia uzavretá tam, kde sa prerušila</numerusform>
+            <numerusform>%n sekcie uzavreté tam, kde sa prerušili</numerusform>
+            <numerusform>%n sekcií uzavretých tam, kde sa prerušili</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n table(s) closed where they broke off</source>
+        <translation>
+            <numerusform>%n tabuľka uzavretá tam, kde sa prerušila</numerusform>
+            <numerusform>%n tabuľky uzavreté tam, kde sa prerušili</numerusform>
+            <numerusform>%n tabuliek uzavretých tam, kde sa prerušili</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n block definition(s) closed where they broke off</source>
+        <translation>
+            <numerusform>%n definícia bloku uzavretá tam, kde sa prerušila</numerusform>
+            <numerusform>%n definície blokov uzavreté tam, kde sa prerušili</numerusform>
+            <numerusform>%n definícií blokov uzavretých tam, kde sa prerušili</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n entry(s) cut short by the end of the file left out</source>
+        <translation>
+            <numerusform>%n záznam odrezaný koncom súboru vynechaný</numerusform>
+            <numerusform>%n záznamy odrezané koncom súboru vynechané</numerusform>
+            <numerusform>%n záznamov odrezaných koncom súboru vynechaných</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n group(s) outside any section left out</source>
+        <translation>
+            <numerusform>%n skupina mimo akejkoľvek sekcie vynechaná</numerusform>
+            <numerusform>%n skupiny mimo akejkoľvek sekcie vynechané</numerusform>
+            <numerusform>%n skupín mimo akejkoľvek sekcie vynechaných</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n missing section(s) made</source>
+        <translation>
+            <numerusform>%n chýbajúca sekcia vytvorená</numerusform>
+            <numerusform>%n chýbajúce sekcie vytvorené</numerusform>
+            <numerusform>%n chýbajúcich sekcií vytvorených</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>the missing end of the file made</source>
+        <translation>chýbajúci koniec súboru bol vytvorený</translation>
+    </message>
+    <message>
+        <source>the file is cut short: read up to its end</source>
+        <translation>súbor je skrátený: prečítaný po svoj koniec</translation>
+    </message>
+    <message>
+        <source>the file&apos;s page maps were lost: its pages were found by a search</source>
+        <translation>mapy stránok súboru sa stratili: jeho stránky sa našli vyhľadávaním</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n damaged page(s) skipped</source>
+        <translation>
+            <numerusform>%n poškodená stránka vynechaná</numerusform>
+            <numerusform>%n poškodené stránky vynechané</numerusform>
+            <numerusform>%n poškodených stránok vynechaných</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n page(s) read only in part</source>
+        <translation>
+            <numerusform>%n stránka prečítaná iba sčasti</numerusform>
+            <numerusform>%n stránky prečítané iba sčasti</numerusform>
+            <numerusform>%n stránok prečítaných iba sčasti</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n page(s) whose checksum fails read as far as they decode</source>
+        <translation>
+            <numerusform>%n stránka s neplatným kontrolným súčtom prečítaná, pokiaľ sa dala dekódovať</numerusform>
+            <numerusform>%n stránky s neplatným kontrolným súčtom prečítané, pokiaľ sa dali dekódovať</numerusform>
+            <numerusform>%n stránok s neplatným kontrolným súčtom prečítaných, pokiaľ sa dali dekódovať</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n section(s) cut short read up to the end of the file</source>
+        <translation>
+            <numerusform>%n skrátená sekcia prečítaná po koniec súboru</numerusform>
+            <numerusform>%n skrátené sekcie prečítané po koniec súboru</numerusform>
+            <numerusform>%n skrátených sekcií prečítaných po koniec súboru</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n section(s) not found</source>
+        <translation>
+            <numerusform>%n sekcia nenájdená</numerusform>
+            <numerusform>%n sekcie nenájdené</numerusform>
+            <numerusform>%n sekcií nenájdených</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n damaged part(s) of the object map read up to the damage</source>
+        <translation>
+            <numerusform>%n poškodená časť mapy objektov prečítaná po poškodenie</numerusform>
+            <numerusform>%n poškodené časti mapy objektov prečítané po poškodenie</numerusform>
+            <numerusform>%n poškodených častí mapy objektov prečítaných po poškodenie</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n entry(s) of the object map skipped</source>
+        <translation>
+            <numerusform>%n záznam mapy objektov vynechaný</numerusform>
+            <numerusform>%n záznamy mapy objektov vynechané</numerusform>
+            <numerusform>%n záznamov mapy objektov vynechaných</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n damaged object(s) left out</source>
+        <translation>
+            <numerusform>%n poškodený objekt vynechaný</numerusform>
+            <numerusform>%n poškodené objekty vynechané</numerusform>
+            <numerusform>%n poškodených objektov vynechaných</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n object(s) the object map lost found again</source>
+        <translation>
+            <numerusform>%n objekt, ktorý mapa objektov stratila, nájdený znova</numerusform>
+            <numerusform>%n objekty, ktoré mapa objektov stratila, nájdené znova</numerusform>
+            <numerusform>%n objektov, ktoré mapa objektov stratila, nájdených znova</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n object(s) that could not be read left out</source>
+        <translation>
+            <numerusform>%n nečitateľný objekt vynechaný</numerusform>
+            <numerusform>%n nečitateľné objekty vynechané</numerusform>
+            <numerusform>%n nečitateľných objektov vynechaných</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Recovered %n entity(s) of %1</source>
+        <translation>
+            <numerusform>Obnovená %n entita z %1</numerusform>
+            <numerusform>Obnovené %n entity z %1</numerusform>
+            <numerusform>Obnovených %n entít z %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>nothing was found damaged</source>
+        <translation>nič poškodené sa nenašlo</translation>
+    </message>
+    <message>
+        <source>Audit found no defects.</source>
+        <translation>Kontrola nenašla žiadne chyby.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Audit found and fixed %n defect(s).</source>
+        <translation>
+            <numerusform>Kontrola našla a opravila %n chybu.</numerusform>
+            <numerusform>Kontrola našla a opravila %n chyby.</numerusform>
+            <numerusform>Kontrola našla a opravila %n chýb.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>DraftSnap</name>
+    <message>
+        <source>Endpoint</source>
+        <translation>Koncový bod</translation>
+    </message>
+    <message>
+        <source>Midpoint</source>
+        <translation>Stredný bod</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>Stred</translation>
+    </message>
+    <message>
+        <source>Node</source>
+        <translation>Uzol</translation>
+    </message>
+    <message>
+        <source>Quadrant</source>
+        <translation>Kvadrant</translation>
+    </message>
+    <message>
+        <source>Intersection</source>
+        <translation>Priesečník</translation>
+    </message>
+    <message>
+        <source>Apparent intersection</source>
+        <translation>Zdanlivý priesečník</translation>
+    </message>
+    <message>
+        <source>Extension</source>
+        <translation>Predĺženie</translation>
+    </message>
+    <message>
+        <source>Insertion</source>
+        <translation>Vloženie</translation>
+    </message>
+    <message>
+        <source>Perpendicular</source>
+        <translation>Kolmo</translation>
+    </message>
+    <message>
+        <source>Tangent</source>
+        <translation>Tangenta</translation>
+    </message>
+    <message>
+        <source>Nearest</source>
+        <translation>Najbližší bod</translation>
+    </message>
+    <message>
+        <source>Parallel</source>
+        <translation>Paralelné</translation>
+    </message>
+    <message>
+        <source>Polar</source>
+        <translation>Polárne</translation>
+    </message>
+    <message>
+        <source>Ortho</source>
+        <translation>Ortho</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>Sledovanie</translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation>Mriežka</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+</context>
+<context>
+    <name>DraftXrefs</name>
+    <message numerus="yes">
+        <source>%n external reference(s) of the drawing not found.</source>
+        <translation>
+            <numerusform>%n externá referencia výkresu sa nenašla.</numerusform>
+            <numerusform>%n externé referencie výkresu sa nenašli.</numerusform>
+            <numerusform>%n externých referencií výkresu sa nenašlo.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n external reference(s) of the drawing not loaded: each refers back to a drawing that holds it.</source>
+        <translation>
+            <numerusform>%n externá referencia výkresu sa nenačítala: odkazuje späť na výkres, ktorý ju obsahuje.</numerusform>
+            <numerusform>%n externé referencie výkresu sa nenačítali: každá odkazuje späť na výkres, ktorý ju obsahuje.</numerusform>
+            <numerusform>%n externých referencií výkresu sa nenačítalo: každá odkazuje späť na výkres, ktorý ju obsahuje.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>Drawing</name>
     <message>
         <source>PDF (*.pdf)</source>
@@ -5734,6 +6170,18 @@ m/min</translation>
         <translation>Kliknite na miesto, kam ide balónik</translation>
     </message>
     <message>
+        <source>Custom Table</source>
+        <translation>Vlastná tabuľka</translation>
+    </message>
+    <message>
+        <source>Places a table whose cells you fill in</source>
+        <translation>Umiestni tabuľku, ktorej bunky vyplníte</translation>
+    </message>
+    <message>
+        <source>Click where the table&apos;s upper left corner goes</source>
+        <translation>Kliknite na miesto, kde bude ľavý horný roh tabuľky</translation>
+    </message>
+    <message>
         <source>Horizontal</source>
         <translation>Horizontálne</translation>
     </message>
@@ -5784,6 +6232,14 @@ m/min</translation>
     <message>
         <source>Perpendicular to Edge</source>
         <translation>Kolmo na hranu</translation>
+    </message>
+    <message>
+        <source>Tangent Near</source>
+        <translation>Tangenta blízko</translation>
+    </message>
+    <message>
+        <source>Tangent Far</source>
+        <translation>Tangenta ďaleko</translation>
     </message>
     <message>
         <source>Diameter</source>
@@ -6004,6 +6460,18 @@ m/min</translation>
     <message>
         <source>Click where the text goes</source>
         <translation>Kliknite na miesto, kam sa text dostane</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>Tučné</translation>
+    </message>
+    <message>
+        <source>Italic</source>
+        <translation>Kurzíva</translation>
+    </message>
+    <message>
+        <source>Underline</source>
+        <translation>Podčiarknuté</translation>
     </message>
     <message>
         <source>Note</source>
@@ -6653,6 +7121,10 @@ m/min</translation>
         <translation>Šedá</translation>
     </message>
     <message>
+        <source>Same as Color</source>
+        <translation>Rovnaká ako farba</translation>
+    </message>
+    <message>
         <source>Auto</source>
         <translation>Auto</translation>
     </message>
@@ -6667,6 +7139,442 @@ m/min</translation>
     <message>
         <source>Only a shaded view can leave out its edges</source>
         <translation>Iba tieňovaný pohľad môže vynechať svoje hrany</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Začiatok</translation>
+    </message>
+    <message>
+        <source>End</source>
+        <translation>Koniec</translation>
+    </message>
+    <message>
+        <source>Length</source>
+        <translation>Dĺžka</translation>
+    </message>
+    <message>
+        <source>Angle</source>
+        <translation>Uhol</translation>
+    </message>
+    <message>
+        <source>Delta X</source>
+        <translation>Delta X</translation>
+    </message>
+    <message>
+        <source>Delta Y</source>
+        <translation>Delta Y</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>Stred</translation>
+    </message>
+    <message>
+        <source>Radius</source>
+        <translation>Polomer</translation>
+    </message>
+    <message>
+        <source>Diameter</source>
+        <translation>Priemer</translation>
+    </message>
+    <message>
+        <source>Circumference</source>
+        <translation>Obvod</translation>
+    </message>
+    <message>
+        <source>Area</source>
+        <translation>Plocha</translation>
+    </message>
+    <message>
+        <source>Start Angle</source>
+        <translation>Počiatočný uhol</translation>
+    </message>
+    <message>
+        <source>End Angle</source>
+        <translation>Koncový uhol</translation>
+    </message>
+    <message>
+        <source>Total Angle</source>
+        <translation>Celkový uhol</translation>
+    </message>
+    <message>
+        <source>Arc Length</source>
+        <translation>Dĺžka oblúka</translation>
+    </message>
+    <message>
+        <source>Major Radius</source>
+        <translation>Hlavný polomer</translation>
+    </message>
+    <message>
+        <source>Minor Radius</source>
+        <translation>Vedľajší polomer</translation>
+    </message>
+    <message>
+        <source>Radius Ratio</source>
+        <translation>Pomer polomerov</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Poloha</translation>
+    </message>
+    <message>
+        <source>Vertices</source>
+        <translation>Vrcholy</translation>
+    </message>
+    <message>
+        <source>Global Width</source>
+        <translation>Celková šírka</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation>Šírka</translation>
+    </message>
+    <message>
+        <source>Base Point</source>
+        <translation>Základný bod</translation>
+    </message>
+    <message>
+        <source>Contents</source>
+        <translation>Obsah</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Výška</translation>
+    </message>
+    <message>
+        <source>Rotation</source>
+        <translation>Rotácia</translation>
+    </message>
+    <message>
+        <source>Scale X</source>
+        <translation>Mierka X</translation>
+    </message>
+    <message>
+        <source>Scale Y</source>
+        <translation>Mierka Y</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Názov</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>Štýl</translation>
+    </message>
+    <message>
+        <source>Justify</source>
+        <translation>Zarovnanie</translation>
+    </message>
+    <message>
+        <source>Width Factor</source>
+        <translation>Faktor šírky</translation>
+    </message>
+    <message>
+        <source>Obliquing</source>
+        <translation>Sklon</translation>
+    </message>
+    <message>
+        <source>Annotative</source>
+        <translation>Anotatívne</translation>
+    </message>
+    <message>
+        <source>Line Spacing Factor</source>
+        <translation>Faktor riadkovania</translation>
+    </message>
+    <message>
+        <source>Line Spacing Style</source>
+        <translation>Štýl riadkovania</translation>
+    </message>
+    <message>
+        <source>Background Mask</source>
+        <translation>Maska pozadia</translation>
+    </message>
+    <message>
+        <source>Mask Offset</source>
+        <translation>Odsadenie masky</translation>
+    </message>
+    <message>
+        <source>Column Count</source>
+        <translation>Počet stĺpcov</translation>
+    </message>
+    <message>
+        <source>Column Width</source>
+        <translation>Šírka stĺpca</translation>
+    </message>
+    <message>
+        <source>Gutter Width</source>
+        <translation>Šírka medzery</translation>
+    </message>
+    <message>
+        <source>Column Height</source>
+        <translation>Výška stĺpca</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>Značka</translation>
+    </message>
+    <message>
+        <source>Prompt</source>
+        <translation>Výzva</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Predvolené</translation>
+    </message>
+    <message>
+        <source>Invisible</source>
+        <translation>Neviditeľné</translation>
+    </message>
+    <message>
+        <source>Constant</source>
+        <translation>Konštantné</translation>
+    </message>
+    <message>
+        <source>Verify</source>
+        <translation>Overiť</translation>
+    </message>
+    <message>
+        <source>Preset</source>
+        <translation>Prednastavenie</translation>
+    </message>
+    <message>
+        <source>Degree</source>
+        <translation>Stupeň</translation>
+    </message>
+    <message>
+        <source>Control Points</source>
+        <translation>Riadiace body</translation>
+    </message>
+    <message>
+        <source>Fit Points</source>
+        <translation>Body preloženia</translation>
+    </message>
+    <message>
+        <source>Fit Tolerance</source>
+        <translation>Tolerancia preloženia</translation>
+    </message>
+    <message>
+        <source>Closed</source>
+        <translation>Uzavreté</translation>
+    </message>
+    <message>
+        <source>Pattern Name</source>
+        <translation>Názov vzoru</translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation>Mierka</translation>
+    </message>
+    <message>
+        <source>Spacing</source>
+        <translation>Rozstup</translation>
+    </message>
+    <message>
+        <source>Double</source>
+        <translation>Dvojité</translation>
+    </message>
+    <message>
+        <source>Island Detection</source>
+        <translation>Rozpoznanie ostrovov</translation>
+    </message>
+    <message>
+        <source>Associative</source>
+        <translation>Asociatívne</translation>
+    </message>
+    <message>
+        <source>Gradient</source>
+        <translation>Prechod</translation>
+    </message>
+    <message>
+        <source>Gradient Angle</source>
+        <translation>Uhol prechodu</translation>
+    </message>
+    <message>
+        <source>Color 1</source>
+        <translation>Farba 1</translation>
+    </message>
+    <message>
+        <source>Color 2</source>
+        <translation>Farba 2</translation>
+    </message>
+    <message>
+        <source>Dim Style</source>
+        <translation>Štýl kót</translation>
+    </message>
+    <message>
+        <source>Text Override</source>
+        <translation>Prepísanie textu</translation>
+    </message>
+    <message>
+        <source>Measurement</source>
+        <translation>Meranie</translation>
+    </message>
+    <message>
+        <source>Text Height</source>
+        <translation>Výška textu</translation>
+    </message>
+    <message>
+        <source>Arrow Size</source>
+        <translation>Veľkosť šípky</translation>
+    </message>
+    <message>
+        <source>Ext Line Ext</source>
+        <translation>Presah vynášacej čiary</translation>
+    </message>
+    <message>
+        <source>Ext Line Offset</source>
+        <translation>Odsadenie vynášacej čiary</translation>
+    </message>
+    <message>
+        <source>Precision</source>
+        <translation>Presnosť</translation>
+    </message>
+    <message>
+        <source>Arrowhead</source>
+        <translation>Hrot šípky</translation>
+    </message>
+    <message>
+        <source>Leader Type</source>
+        <translation>Typ odkazovej čiary</translation>
+    </message>
+    <message>
+        <source>Landing</source>
+        <translation>Polica</translation>
+    </message>
+    <message>
+        <source>Multileader Style</source>
+        <translation>Štýl viacnásobnej odkazovej čiary</translation>
+    </message>
+    <message>
+        <source>Arrowhead Size</source>
+        <translation>Veľkosť hrotu šípky</translation>
+    </message>
+    <message>
+        <source>Dogleg</source>
+        <translation>Zlom</translation>
+    </message>
+    <message>
+        <source>Landing Gap</source>
+        <translation>Medzera police</translation>
+    </message>
+    <message>
+        <source>Overall Scale</source>
+        <translation>Celková mierka</translation>
+    </message>
+    <message>
+        <source>Table Style</source>
+        <translation>Štýl tabuľky</translation>
+    </message>
+    <message>
+        <source>Rows</source>
+        <translation>Riadky</translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <translation>Stĺpce</translation>
+    </message>
+    <message>
+        <source>Fade</source>
+        <translation>Stlmenie</translation>
+    </message>
+    <message>
+        <source>Brightness</source>
+        <translation>Jas</translation>
+    </message>
+    <message>
+        <source>Contrast</source>
+        <translation>Kontrast</translation>
+    </message>
+    <message>
+        <source>Show Clipped</source>
+        <translation>Zobraziť orezané</translation>
+    </message>
+    <message>
+        <source>Custom Scale</source>
+        <translation>Vlastná mierka</translation>
+    </message>
+    <message>
+        <source>Display Locked</source>
+        <translation>Zobrazenie zamknuté</translation>
+    </message>
+    <message>
+        <source>Frozen Layers</source>
+        <translation>Zmrazené vrstvy</translation>
+    </message>
+    <message>
+        <source>Justification</source>
+        <translation>Zarovnanie</translation>
+    </message>
+    <message>
+        <source>Vertex 1</source>
+        <translation>Vrchol 1</translation>
+    </message>
+    <message>
+        <source>Vertex 2</source>
+        <translation>Vrchol 2</translation>
+    </message>
+    <message>
+        <source>Vertex 3</source>
+        <translation>Vrchol 3</translation>
+    </message>
+    <message>
+        <source>Vertex 4</source>
+        <translation>Vrchol 4</translation>
+    </message>
+    <message>
+        <source>Intersection on Sheet</source>
+        <translation>Priesečník na hárku</translation>
+    </message>
+    <message>
+        <source>End of Arc on Sheet</source>
+        <translation>Koniec oblúka na hárku</translation>
+    </message>
+    <message>
+        <source>End of Line on Sheet</source>
+        <translation>Koniec čiary na hárku</translation>
+    </message>
+    <message>
+        <source>Midpoint of Line on Sheet</source>
+        <translation>Stredný bod čiary na hárku</translation>
+    </message>
+    <message>
+        <source>Center of Arc on Sheet</source>
+        <translation>Stred oblúka na hárku</translation>
+    </message>
+    <message>
+        <source>Center of Circle on Sheet</source>
+        <translation>Stred kruhu na hárku</translation>
+    </message>
+    <message>
+        <source>Quadrant of Arc on Sheet</source>
+        <translation>Kvadrant oblúka na hárku</translation>
+    </message>
+    <message>
+        <source>Quadrant of Circle on Sheet</source>
+        <translation>Kvadrant kruhu na hárku</translation>
+    </message>
+    <message>
+        <source>Point on Arc on Sheet</source>
+        <translation>Bod na oblúku na hárku</translation>
+    </message>
+    <message>
+        <source>Point on Circle on Sheet</source>
+        <translation>Bod na kruhu na hárku</translation>
+    </message>
+    <message>
+        <source>Point on Line on Sheet</source>
+        <translation>Bod na čiare na hárku</translation>
+    </message>
+    <message>
+        <source>Arc on Sheet</source>
+        <translation>Oblúk na hárku</translation>
+    </message>
+    <message>
+        <source>Circle on Sheet</source>
+        <translation>Kruh na hárku</translation>
+    </message>
+    <message>
+        <source>Line on Sheet</source>
+        <translation>Čiara na hárku</translation>
     </message>
 </context>
 <context>
@@ -7040,6 +7948,41 @@ m/min</translation>
     <message>
         <source>The Assembly page of Tools › Preferences asks again</source>
         <translation>Stránka zhromaždenia Nástroje › Predvoľby sa pýta znova</translation>
+    </message>
+</context>
+<context>
+    <name>JointNaming</name>
+    <message>
+        <source>Name new &amp;joints after their type</source>
+        <translation>Pomenovať nové &amp;spoje podľa ich typu</translation>
+    </message>
+    <message>
+        <source>A new joint is named after its type, such as Revolute1</source>
+        <translation>Nový spoj sa pomenuje podľa svojho typu, napríklad Revolute1</translation>
+    </message>
+    <message>
+        <source>Rename a joint when its t&amp;ype changes</source>
+        <translation>Premenovať spoj, keď sa zmení jeho t&amp;yp</translation>
+    </message>
+    <message>
+        <source>Revolute1 made rigid becomes Rigid1; a name you gave stays</source>
+        <translation>Revolute1 zmenený na pevný sa stane Rigid1; vami zadaný názov zostane</translation>
+    </message>
+    <message>
+        <source>Name new &amp;motion links after their type</source>
+        <translation>Pomenovať nové &amp;väzby pohybu podľa ich typu</translation>
+    </message>
+    <message>
+        <source>A new motion link is named after its type, such as Gears1</source>
+        <translation>Nová väzba pohybu sa pomenuje podľa svojho typu, napríklad Gears1</translation>
+    </message>
+    <message>
+        <source>Rename a motion lin&amp;k when its type changes</source>
+        <translation>Premenovať väzbu pohybu, keď sa zmení jej t&amp;yp</translation>
+    </message>
+    <message>
+        <source>Gears1 made a rack and pinion becomes RackPinion1; a name you gave stays</source>
+        <translation>Gears1 zmenený na ozubenú tyč s pastorkom sa stane RackPinion1; vami zadaný názov zostane</translation>
     </message>
 </context>
 <context>
@@ -7993,6 +8936,18 @@ m/min</translation>
     <message>
         <source>%1 is not a valid name: use letters, digits and _, starting with a letter.</source>
         <translation>%1 nie je platný názov: použite písmená, číslice a _ začínajúce písmenom.</translation>
+    </message>
+    <message>
+        <source>from %1</source>
+        <translation>z %1</translation>
+    </message>
+    <message>
+        <source>%1 measures %2 of a linked component</source>
+        <translation>%1 meria %2 prepojeného komponentu</translation>
+    </message>
+    <message>
+        <source>%1 measures %2 of the linked component %3</source>
+        <translation>%1 meria %2 prepojeného komponentu %3</translation>
     </message>
 </context>
 <context>
@@ -9496,6 +10451,10 @@ m/min</translation>
         <translation>Komponent</translation>
     </message>
     <message>
+        <source>Drawing Only</source>
+        <translation>Len výkresy</translation>
+    </message>
+    <message>
         <source>Hybrid</source>
         <translation>Hybrid</translation>
     </message>
@@ -10629,6 +11588,10 @@ m/min</translation>
         <translation>Odstránenie telies nástrojov z konštrukcie</translation>
     </message>
     <message>
+        <source>The faces the tools bound the cells with keep their appearances; off: the result&apos;s</source>
+        <translation>Steny, ktorými nástroje ohraničujú bunky, si ponechajú svoje vzhľady; vypnuté: prevezmú vzhľad výsledku</translation>
+    </message>
+    <message>
         <source>Select the solids, surfaces and planes that close off the space to fill.</source>
         <translation>Vyberte telesá, plochy a roviny, ktoré uzatvárajú priestor na vyplnenie.</translation>
     </message>
@@ -10639,6 +11602,14 @@ m/min</translation>
     <message>
         <source>Click the dots of the closed regions to fill in the view.</source>
         <translation>Kliknutím na bodky uzavretých oblastí vyplňte zobrazenie.</translation>
+    </message>
+    <message>
+        <source>Click a closed sketch region: the profile&apos;s section.</source>
+        <translation>Kliknite na uzavretú oblasť skice: prierez profilu.</translation>
+    </message>
+    <message>
+        <source>Custom sketch profile</source>
+        <translation>Vlastný profil zo skice</translation>
     </message>
     <message>
         <source>Flush with end B</source>
@@ -10847,6 +11818,10 @@ m/min</translation>
     <message>
         <source>&gt; straight</source>
         <translation>&gt; rovné nohavice</translation>
+    </message>
+    <message>
+        <source>Click a closed sketch region</source>
+        <translation>Kliknite na uzavretú oblasť skice</translation>
     </message>
     <message>
         <source>Adds to: %1</source>
@@ -11143,6 +12118,18 @@ m/min</translation>
     <message>
         <source>Place</source>
         <translation>Umiestnenie</translation>
+    </message>
+    <message>
+        <source>Custom Sketch Profile</source>
+        <translation>Vlastný profil zo skice</translation>
+    </message>
+    <message>
+        <source>Uses a closed region of a sketch in this design as the section, instead of a library component</source>
+        <translation>Ako prierez použije uzavretú oblasť skice v tomto modeli namiesto komponentu z knižnice</translation>
+    </message>
+    <message>
+        <source>The closed sketch region, with its holes, that is the profile&apos;s section</source>
+        <translation>Uzavretá oblasť skice aj s otvormi, ktorá tvorí prierez profilu</translation>
     </message>
     <message>
         <source>Method</source>
@@ -12053,6 +13040,42 @@ m/min</translation>
             <numerusform>Počet členov: %n (%1)</numerusform>
             <numerusform>Počet členov: %n (%1)</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Profile Frame</source>
+        <translation>Rám z profilov</translation>
+    </message>
+    <message>
+        <source>Changes the component, size and corners of every profile of a frame</source>
+        <translation>Zmení komponent, veľkosť a rohy každého profilu rámu</translation>
+    </message>
+    <message>
+        <source>The frame&apos;s profiles are of this component, size and corners: choose another.</source>
+        <translation>Profily rámu už majú tento komponent, veľkosť a rohy: vyberte iné.</translation>
+    </message>
+    <message>
+        <source>The component every profile of the frame is made of; a click (or Enter) opens the component picker</source>
+        <translation>Komponent, z ktorého je vyrobený každý profil rámu; kliknutie (alebo Enter) otvorí výber komponentu</translation>
+    </message>
+    <message>
+        <source>A profile of the frame along sketch lines</source>
+        <translation>Profil rámu pozdĺž čiar skice</translation>
+    </message>
+    <message>
+        <source>The profiles&apos; size: every profile of the frame is made in it</source>
+        <translation>Veľkosť profilov: každý profil rámu je vyrobený v tejto veľkosti</translation>
+    </message>
+    <message>
+        <source>How the frame&apos;s profiles meet at its joints; none pressed while they differ</source>
+        <translation>Ako sa profily rámu stretávajú v spojoch; keď sa líšia, nie je stlačené žiadne</translation>
+    </message>
+    <message>
+        <source>Pick a profile of a frame along sketch lines.</source>
+        <translation>Vyberte profil rámu pozdĺž čiar skice.</translation>
+    </message>
+    <message>
+        <source>Choose the component the frame&apos;s profiles are made of.</source>
+        <translation>Vyberte komponent, z ktorého sú vyrobené profily rámu.</translation>
     </message>
     <message>
         <source>Fills a frame with a sheet, in its slots or on its face</source>
@@ -14116,6 +15139,14 @@ m/min</translation>
         <translation>Pozdĺž rovnej hrany</translation>
     </message>
     <message>
+        <source>Axis Parallel Through Point</source>
+        <translation>Os rovnobežná cez bod</translation>
+    </message>
+    <message>
+        <source>Through a point, parallel to an axis or straight edge</source>
+        <translation>Cez bod, rovnobežne s osou alebo priamou hranou</translation>
+    </message>
+    <message>
         <source>Axis Perpendicular to Face at Point</source>
         <translation>Os kolmá na stenu v bode</translation>
     </message>
@@ -14210,6 +15241,22 @@ m/min</translation>
     <message>
         <source>A plane or a planar face</source>
         <translation>Rovina alebo rovinná plocha</translation>
+    </message>
+    <message>
+        <source>An axis, a straight edge, a sketch line or a curve feature&apos;s straight curve</source>
+        <translation>Os, rovná hrana, čiara skice alebo rovná krivka prvku krivky</translation>
+    </message>
+    <message>
+        <source>A vertex, a point, a sketch point, or the center of a circular edge or a sketch circle</source>
+        <translation>Vrchol, bod, bod skice alebo stred kruhovej hrany či kružnice skice</translation>
+    </message>
+    <message>
+        <source>An edge, axis, straight curve, circle, plane, cylinder or point; the component&apos;s Z when empty</source>
+        <translation>Hrana, os, rovná krivka, kružnica, rovina, valec alebo bod; ak je prázdne, Z komponentu</translation>
+    </message>
+    <message>
+        <source>As Z Axis takes, turned square to Z; the component&apos;s X when empty</source>
+        <translation>Ako berie os Z, otočené kolmo na Z; ak je prázdne, X komponentu</translation>
     </message>
     <message>
         <source>An axis, a straight edge or a sketch line</source>
@@ -14324,16 +15371,8 @@ m/min</translation>
         <translation>Počiatok</translation>
     </message>
     <message>
-        <source>A vertex, a point, a circle&apos;s center or a sketch point</source>
-        <translation>Vrchol, bod, stred kružnice alebo bod skice</translation>
-    </message>
-    <message>
         <source>Z Axis</source>
         <translation>Os Z</translation>
-    </message>
-    <message>
-        <source>An edge, an axis, a plane (its normal) or a cylinder (its axis); the component&apos;s Z when empty</source>
-        <translation>Hrana, os, rovina (jej normál) alebo valec (jeho os); Z komponentu keď je prázdny</translation>
     </message>
     <message>
         <source>Flip Z</source>
@@ -14348,10 +15387,6 @@ m/min</translation>
         <translation>Os X</translation>
     </message>
     <message>
-        <source>An edge, an axis, a plane or a cylinder, turned square to Z; the component&apos;s X when empty</source>
-        <translation>Hrana, os, rovina alebo valec otočený pravouhle na Z; X komponentu, keď je prázdny</translation>
-    </message>
-    <message>
         <source>Flip X</source>
         <translation>Preklopiť X</translation>
     </message>
@@ -14360,12 +15395,32 @@ m/min</translation>
         <translation>Otočenie osi X okolo</translation>
     </message>
     <message>
+        <source>Y Axis</source>
+        <translation>Os Y</translation>
+    </message>
+    <message>
+        <source>Instead of Z or X, as they take; the axis left empty follows from the other two</source>
+        <translation>Namiesto Z alebo X, ako ich berú; os ponechaná prázdna vyplýva z ostatných dvoch</translation>
+    </message>
+    <message>
+        <source>Flip Y</source>
+        <translation>Preklopiť Y</translation>
+    </message>
+    <message>
+        <source>Turn the Y axis round</source>
+        <translation>Otočiť os Y</translation>
+    </message>
+    <message>
         <source>Along the Z axis</source>
         <translation>Pozdĺž osi Z</translation>
     </message>
     <message>
         <source>About the Z axis</source>
         <translation>O osi Z</translation>
+    </message>
+    <message>
+        <source>Pick two of Z Axis, X Axis and Y Axis.</source>
+        <translation>Vyberte dve z osí Z, X a Y.</translation>
     </message>
     <message>
         <source>Point Offset from Plane or Face</source>
@@ -15496,6 +16551,34 @@ m/min</translation>
         <translation>Posun profilu nesmie byť záporný: ak chcete zmenšiť profily, vyberte v časti Smer posunu položku Vnútorne.</translation>
     </message>
     <message>
+        <source>Saved direction</source>
+        <translation>Uložený smer</translation>
+    </message>
+    <message>
+        <source>Sketch normal</source>
+        <translation>Normála skice</translation>
+    </message>
+    <message>
+        <source>The selected item gives no direction: select a straight edge, an axis, a sketch line or a plane.</source>
+        <translation>Vybraná položka neurčuje smer: vyberte priamu hranu, os, čiaru skice alebo rovinu.</translation>
+    </message>
+    <message>
+        <source>The selected direction lies in the sketch plane, so the profiles would not leave it: select a line or a plane that points out of the plane.</source>
+        <translation>Vybraný smer leží v rovine skice, takže profily by ju neopustili: vyberte čiaru alebo rovinu, ktorá smeruje von z tejto roviny.</translation>
+    </message>
+    <message>
+        <source>An extrusion along its own direction starts at the profile plane or an offset from it: clear Along, or choose another Start.</source>
+        <translation>Vysunutie pozdĺž vlastného smeru začína v rovine profilu alebo v posune od nej: zrušte Pozdĺž alebo zvoľte iný Začiatok.</translation>
+    </message>
+    <message>
+        <source>A wrapped extrusion goes along the face&apos;s normals: clear Along, or clear Wrap Onto.</source>
+        <translation>Ovinuté vysunutie ide pozdĺž normál steny: zrušte Pozdĺž alebo zrušte Ovinúť na.</translation>
+    </message>
+    <message>
+        <source>Profiles on a curved face rise along the face&apos;s normals: clear Along.</source>
+        <translation>Profily na zakrivenej stene stúpajú pozdĺž normál steny: zrušte Pozdĺž.</translation>
+    </message>
+    <message>
         <source>Extrude</source>
         <translation>Vysunúť</translation>
     </message>
@@ -15606,6 +16689,18 @@ m/min</translation>
     <message>
         <source>Profiles holds edges of another body: select edges of one body.</source>
         <translation>Profily obsahuje hrany iného telesa: vyberte hrany jedného telesa.</translation>
+    </message>
+    <message>
+        <source>The way the profiles travel instead of the sketch normal: a line or a plane</source>
+        <translation>Smer, ktorým sa profily posúvajú namiesto normály skice: čiara alebo rovina</translation>
+    </message>
+    <message>
+        <source>Along takes a straight edge, an axis, a sketch line or a plane: the profiles travel along it.</source>
+        <translation>Pozdĺž prijíma priamu hranu, os, čiaru skice alebo rovinu: profily sa posúvajú pozdĺž nej.</translation>
+    </message>
+    <message>
+        <source>The faces of the bodies joined into the first keep their appearances; off: the first&apos;s</source>
+        <translation>Steny telies spojených s prvým si ponechajú svoje vzhľady; vypnuté: prevezmú vzhľad prvého</translation>
     </message>
     <message>
         <source>An extrusion of edges starts at the edges&apos; plane or an offset from it.</source>
@@ -15828,10 +16923,6 @@ m/min</translation>
         <translation>Funkcia Otáčanie sa vzťahuje na rovinnú plochu; vybratá plocha nie je rovinná.</translation>
     </message>
     <message>
-        <source>A revolution of a face turns by angles or a full turn.</source>
-        <translation>Revolúcia steny sa otáča podľa uhlov alebo úplného otočenia.</translation>
-    </message>
-    <message>
         <source>A revolution of a face does not project its axis.</source>
         <translation>Otáčanie steny neprojektuje jej os.</translation>
     </message>
@@ -15952,6 +17043,26 @@ m/min</translation>
         <translation>Normála roviny, smer hrany alebo os okrúhlej steny; žiadne: normála roviny</translation>
     </message>
     <message>
+        <source>Optional: the faces to draft, one beside each edge; none: the side the pull gives</source>
+        <translation>Voliteľné: steny, ktoré dostanú úkos, jedna pri každej hrane; žiadne: strana daná smerom vytiahnutia</translation>
+    </message>
+    <message>
+        <source>Faces: pick faces of the body the parting line is on.</source>
+        <translation>Steny: vyberte steny telesa, na ktorom leží deliaca čiara.</translation>
+    </message>
+    <message>
+        <source>Faces: pick one face beside each edge of the parting line, not both.</source>
+        <translation>Steny: vyberte pri každej hrane deliacej čiary jednu stenu, nie obe.</translation>
+    </message>
+    <message>
+        <source>Faces: pick a face beside each edge of the parting line.</source>
+        <translation>Steny: vyberte stenu pri každej hrane deliacej čiary.</translation>
+    </message>
+    <message>
+        <source>Faces: a face does not border the parting line.</source>
+        <translation>Steny: jedna stena nesusedí s deliacou čiarou.</translation>
+    </message>
+    <message>
         <source>The faces to tilt about where they meet the plane</source>
         <translation>Steny, ktoré sa naklonia okolo miesta, kde sa stretávajú s rovinou</translation>
     </message>
@@ -15994,10 +17105,6 @@ m/min</translation>
     <message>
         <source>Other Side</source>
         <translation>Druhá strana</translation>
-    </message>
-    <message>
-        <source>Draft the faces on the other side of the parting line</source>
-        <translation>Dať úkos plochám na druhej strane deliacej čiary</translation>
     </message>
     <message>
         <source>Also take the faces or edges that continue the picked ones smoothly</source>
@@ -16076,6 +17183,10 @@ m/min</translation>
         <translation>Nahradiť aj steny, ktoré vybrané plynulo predlžujú</translation>
     </message>
     <message>
+        <source>The new face keeps the appearance of the target face or body; off: it takes the body&apos;s</source>
+        <translation>Nová stena si ponechá vzhľad cieľovej steny alebo telesa; vypnuté: prevezme vzhľad telesa</translation>
+    </message>
+    <message>
         <source>Split Face</source>
         <translation>Rozdeliť stenu</translation>
     </message>
@@ -16090,6 +17201,10 @@ m/min</translation>
     <message>
         <source>Faces to Split</source>
         <translation>Steny na rozdelenie</translation>
+    </message>
+    <message>
+        <source>Draft the faces on the other side of the parting line, unless Faces names them</source>
+        <translation>Dá úkos stenám na druhej strane deliacej čiary, ak ich neurčuje pole Steny</translation>
     </message>
     <message>
         <source>Faces of one body the splitting tool cuts</source>
@@ -16154,6 +17269,10 @@ m/min</translation>
     <message>
         <source>A face of each solid or sheet to keep: the whole piece it is on stays</source>
         <translation>Stena každého telesa alebo plechu, ktorý sa má ponechať: zostane celý kus, na ktorom je</translation>
+    </message>
+    <message>
+        <source>The faces a face or body tool cuts keep that tool&apos;s appearance; off: they take the split body&apos;s</source>
+        <translation>Steny, ktoré reže nástroj typu stena alebo teleso, si ponechajú vzhľad tohto nástroja; vypnuté: prevezmú vzhľad rozdeleného telesa</translation>
     </message>
     <message>
         <source>Pick a face of each solid or sheet to keep.</source>
@@ -17200,6 +18319,18 @@ m/min</translation>
         <translation>Ako ďaleko sa výbery posunú pozdĺž Z</translation>
     </message>
     <message>
+        <source>How far the picks turn about X through their middle, before the Y and Z turns</source>
+        <translation>Ako ďaleko sa výbery otočia okolo osi X cez svoj stred, pred otočeniami okolo Y a Z</translation>
+    </message>
+    <message>
+        <source>How far the picks turn about Y through their middle, after the X turn</source>
+        <translation>Ako ďaleko sa výbery otočia okolo osi Y cez svoj stred, po otočení okolo X</translation>
+    </message>
+    <message>
+        <source>How far the picks turn about Z through their middle, after the X and Y turns</source>
+        <translation>Ako ďaleko sa výbery otočia okolo osi Z cez svoj stred, po otočeniach okolo X a Y</translation>
+    </message>
+    <message>
         <source>The axis through the picks&apos; middle they turn about</source>
         <translation>Os cez stred trsátok sa otáča okolo</translation>
     </message>
@@ -17270,6 +18401,14 @@ m/min</translation>
     <message>
         <source>The plane the cage is mirrored about: the half on the side it faces is kept</source>
         <translation>Rovina, o ktorej je klietka zrkadlená: polovica na strane, ktorej čelí, sa udržiava</translation>
+    </message>
+    <message>
+        <source>Display</source>
+        <translation>Zobrazenie</translation>
+    </message>
+    <message>
+        <source>Box shows the cage&apos;s faces without the smooth body; Smooth shows the body</source>
+        <translation>Kváder zobrazí steny klietky bez hladkého telesa; Hladko zobrazí teleso</translation>
     </message>
     <message numerus="yes">
         <source>%n edit(s) applied in this panel</source>
@@ -19376,12 +20515,24 @@ m/min</translation>
         <translation>Celková plocha</translation>
     </message>
     <message>
+        <source>Maximum distance</source>
+        <translation>Maximálna vzdialenosť</translation>
+    </message>
+    <message>
         <source>What a click picks: faces, edges and vertices, whole bodies, sketch geometry or points on faces</source>
         <translation>Čo vyberie kliknutie: steny, hrany a vrcholy, celé telesá, geometria skice alebo body na stenách</translation>
     </message>
     <message>
         <source>A second item: the distance and angle between the two; empty: the first alone</source>
         <translation>Druhá položka: vzdialenosť a uhol medzi dvoma; prázdne: prvá samotná</translation>
+    </message>
+    <message>
+        <source>Main Distance</source>
+        <translation>Hlavná vzdialenosť</translation>
+    </message>
+    <message>
+        <source>The distance shown first: between the closest points, the axes or the farthest points</source>
+        <translation>Vzdialenosť zobrazená ako prvá: medzi najbližšími bodmi, osami alebo najvzdialenejšími bodmi</translation>
     </message>
     <message>
         <source>A second body: the distance between the two; empty: the first alone</source>
@@ -19406,6 +20557,10 @@ m/min</translation>
     <message>
         <source>Design: positions and directions in the design&apos;s coordinates. Sketch: in the sketch&apos;s own</source>
         <translation>Model: polohy a smery v súradniciach modelu. Skica: vo vlastných súradniciach skice</translation>
+    </message>
+    <message>
+        <source>The farthest points of the two picks across their axes, from %1 to %2</source>
+        <translation>Najvzdialenejšie body dvoch výberov naprieč ich osami, od %1 do %2</translation>
     </message>
     <message>
         <source>Flat Pattern outer %1</source>
@@ -19746,6 +20901,10 @@ m/min</translation>
     <message>
         <source>Faces colored by their draft from a pull direction, before molding</source>
         <translation>Steny zafarbené podľa úkosu voči smeru vyberania z formy, pred výrobou formy</translation>
+    </message>
+    <message>
+        <source>Decimals of masses, areas, volumes and of stored values on Automatic, saved with the design</source>
+        <translation>Desatinné miesta hmotností, plôch, objemov a uložených hodnôt pri nastavení Automaticky, uložené s modelom</translation>
     </message>
     <message>
         <source>Pull Direction</source>
@@ -20128,10 +21287,6 @@ m/min</translation>
         <translation>Jednotky</translation>
     </message>
     <message>
-        <source>Decimals of masses, volumes and areas, saved with the design for its title blocks too</source>
-        <translation>Desatinné čísla hmotností, objemov a plôch, uložené s modelom aj pre jeho titulné bloky</translation>
-    </message>
-    <message>
         <source>Thousands separator</source>
         <translation>Oddeľovač tisícov</translation>
     </message>
@@ -20380,10 +21535,6 @@ m/min</translation>
         <translation>To je na komponente geometrie 1: vybrať geometriu na inej zložke.</translation>
     </message>
     <message>
-        <source>Pick an edge or an axis of the component the origin is on.</source>
-        <translation>Vyberte okraj alebo os komponentu, na ktorom sa originál nachádza.</translation>
-    </message>
-    <message>
         <source>Points the Z axis the other way along the direction</source>
         <translation>Nasmeruje os Z opačným smerom pozdĺž smeru</translation>
     </message>
@@ -20548,16 +21699,8 @@ m/min</translation>
         <translation>Smer A</translation>
     </message>
     <message>
-        <source>An edge or axis of origin A&apos;s component that its Z axis points along</source>
-        <translation>Hrana alebo os pôvodnej zložky A, pozdĺž ktorej smeruje jej os Z</translation>
-    </message>
-    <message>
         <source>Direction B</source>
         <translation>Smer B</translation>
-    </message>
-    <message>
-        <source>An edge or axis of origin B&apos;s component that its Z axis points along</source>
-        <translation>Hrana alebo os pôvodnej zložky B, na ktorú smeruje jej os Z</translation>
     </message>
     <message>
         <source>X Offset</source>
@@ -20574,6 +21717,10 @@ m/min</translation>
     <message>
         <source>Along the joint&apos;s Y axis as Angle turns it</source>
         <translation>Pozdĺž osi Y spoja, ako ju natáča Uhol</translation>
+    </message>
+    <message>
+        <source>Z Offset</source>
+        <translation>Posun Z</translation>
     </message>
     <message>
         <source>Along the joint&apos;s Z axis</source>
@@ -20672,6 +21819,10 @@ m/min</translation>
         <translation>Začnite s vkladaním na osi alebo na zadnej strane sedacej časti</translation>
     </message>
     <message>
+        <source>The pocket&apos;s faces keep the part&apos;s appearance; off: they take the target&apos;s</source>
+        <translation>Steny kapsy si ponechajú vzhľad dielu; vypnuté: prevezmú vzhľad cieľa</translation>
+    </message>
+    <message>
         <source>Slide Direction</source>
         <translation>Smer posunu</translation>
     </message>
@@ -20730,6 +21881,10 @@ m/min</translation>
     <message>
         <source>Where the free motions turn and slide (B&apos;s coordinates when none)</source>
         <translation>Kde sa voľné pohyby otáčajú a kĺžu (súradnice B, ak žiadne)</translation>
+    </message>
+    <message>
+        <source>An edge, axis or flat face of the Motion Origin&apos;s component that its Z axis points along</source>
+        <translation>Hrana, os alebo rovinná stena komponentu počiatku pohybu, pozdĺž ktorej smeruje jeho os Z</translation>
     </message>
     <message>
         <source>Select a component inside %1.</source>
@@ -20898,6 +22053,42 @@ m/min</translation>
     <message>
         <source>Systems</source>
         <translation>Systémy</translation>
+    </message>
+    <message>
+        <source>Pick an edge, an axis or a flat face of the component the origin is on.</source>
+        <translation>Vyberte hranu, os alebo rovinnú stenu komponentu, na ktorom je počiatok.</translation>
+    </message>
+    <message>
+        <source>X Offset Reference</source>
+        <translation>Referencia posunu X</translation>
+    </message>
+    <message>
+        <source>Y Offset Reference</source>
+        <translation>Referencia posunu Y</translation>
+    </message>
+    <message>
+        <source>Z Offset Reference</source>
+        <translation>Referencia posunu Z</translation>
+    </message>
+    <message>
+        <source>A face of each component the offset is measured between; 0 keeps them flush</source>
+        <translation>Stena každého z komponentov, medzi ktorými sa meria posun; 0 ich ponechá v jednej rovine</translation>
+    </message>
+    <message>
+        <source>Pick a flat face, an edge, a point or a plane of one of the two components.</source>
+        <translation>Vyberte rovinnú stenu, hranu, bod alebo rovinu jedného z dvoch komponentov.</translation>
+    </message>
+    <message>
+        <source>Plays %1 back and forth in the preview; nothing changes</source>
+        <translation>Prehrá %1 tam a späť v ukážke; nič sa nemení</translation>
+    </message>
+    <message>
+        <source>An edge, axis or flat face of origin A&apos;s component that its Z axis points along</source>
+        <translation>Hrana, os alebo rovinná stena komponentu počiatku A, pozdĺž ktorej smeruje jeho os Z</translation>
+    </message>
+    <message>
+        <source>An edge, axis or flat face of origin B&apos;s component that its Z axis points along</source>
+        <translation>Hrana, os alebo rovinná stena komponentu počiatku B, pozdĺž ktorej smeruje jeho os Z</translation>
     </message>
     <message>
         <source>Rigid Group</source>
@@ -21716,12 +22907,16 @@ m/min</translation>
         <translation>Telesá, ktoré preberú vzhľad</translation>
     </message>
     <message>
-        <source>Single faces that take it over their body&apos;s; Default takes theirs away</source>
-        <translation>Jednotlivé steny, ktoré ho preberú namiesto vzhľadu svojho telesa; Predvolené ho odoberie</translation>
+        <source>Faces, or Timeline features whose faces follow it; Default takes theirs away</source>
+        <translation>Steny alebo prvky časovej osi, ktorých steny ho preberajú; Predvolené ho z nich odstráni</translation>
     </message>
     <message>
         <source>Select bodies or faces</source>
         <translation>Výber tiel alebo stien</translation>
+    </message>
+    <message>
+        <source>An appearance that varies with an option goes to bodies and single faces: remove the features from Faces, or choose one appearance.</source>
+        <translation>Vzhľad, ktorý sa mení podľa voľby, sa dá priradiť len telesám a jednotlivým stenám: odstráňte prvky zo zoznamu Steny alebo vyberte jeden vzhľad.</translation>
     </message>
     <message>
         <source>Choose an appearance for a value, or above.</source>
@@ -21968,12 +23163,16 @@ m/min</translation>
         <translation>Rez siete</translation>
     </message>
     <message>
-        <source>Cuts a mesh body by a plane into a sketch of lines and arcs</source>
-        <translation>Rozreže sieťové teleso rovinou na skicu z úsečiek a oblúkov</translation>
+        <source>Cuts a mesh body by parallel planes into sketches of lines and arcs</source>
+        <translation>Rozreže sieťové teleso rovnobežnými rovinami do skíc z úsečiek a oblúkov</translation>
     </message>
     <message>
-        <source>The plane of the first section: a plane or a planar face; a new sketch goes on it</source>
-        <translation>Rovina prvej časti: rovina alebo rovinná plocha; na ňu ide nová skica</translation>
+        <source>A plane or planar face the sections lie parallel to</source>
+        <translation>Rovina alebo rovinná plocha, s ktorou sú rezy rovnobežné</translation>
+    </message>
+    <message>
+        <source>Whole Mesh: from the mesh&apos;s bottom to its top. From Plane: the first on the plane</source>
+        <translation>Celá sieť: od spodku siete po jej vrch. Od roviny: prvý na rovine</translation>
     </message>
     <message>
         <source>How far the lines and arcs may lie from the section&apos;s points</source>
@@ -21982,6 +23181,10 @@ m/min</translation>
     <message>
         <source>Sections</source>
         <translation>Prierezy</translation>
+    </message>
+    <message>
+        <source>The number of sections over the mesh&apos;s height, each in a sketch of its own</source>
+        <translation>Počet rezov po výške siete, každý vo vlastnej skice</translation>
     </message>
     <message>
         <source>The number of parallel sections, each in a sketch of its own</source>
@@ -22376,10 +23579,6 @@ m/min</translation>
         <translation>Kliknite na miesto, kde sa %1 pripája: diera alebo hriadeľ; Enter ho spustí v počiatku</translation>
     </message>
     <message>
-        <source>&lt;b&gt;%1&lt;/b&gt;&lt;br&gt;Shown where Enter drops it in, at the origin. Click where it mounts to place it there; dropped in, it is joined later with Joint.</source>
-        <translation>&lt;b&gt;%1&lt;/b&gt;&lt;br&gt;Stlačením Enter vložíte komponent na zobrazenom počiatku. Kliknutím na miesto uchytenia ho umiestnite tam. Po vložení ho môžete pripojiť príkazom „Spoj“.</translation>
-    </message>
-    <message>
         <source>By its frame %1, %2</source>
         <translation>Podľa jeho rámu %1, %2</translation>
     </message>
@@ -22484,6 +23683,14 @@ m/min</translation>
         <translation>Umiestni komponent knižnice na plochu, rovinu, otvor alebo mriežku základnej dosky</translation>
     </message>
     <message>
+        <source>Click a hole or a shaft for Place On, or press Enter to drop it in at the origin.</source>
+        <translation>Kliknutím na otvor alebo hriadeľ použijete Umiestniť na, alebo stlačením Enter ho vložíte do počiatku.</translation>
+    </message>
+    <message>
+        <source>Click a face, a plane, a hole or a baseplate grid for Place On, or press Enter to drop it in at the origin.</source>
+        <translation>Kliknutím na stenu, rovinu, otvor alebo mriežku základnej dosky použijete Umiestniť na, alebo stlačením Enter ho vložíte do počiatku.</translation>
+    </message>
+    <message>
         <source>A face, a plane, a hole or a baseplate grid; none drops it in</source>
         <translation>Plocha, rovina, otvor alebo mriežka základnej dosky; žiadny z nich ho nepustí</translation>
     </message>
@@ -22554,10 +23761,6 @@ m/min</translation>
     <message>
         <source>Select the target frame: a coordinate system or a point.</source>
         <translation>Vyberte cieľový rámček: súradnicový systém alebo bod.</translation>
-    </message>
-    <message>
-        <source>Select the pivot point: a vertex, a point or a circle&apos;s center.</source>
-        <translation>Vyberte bod pivotu: vrchol, bod alebo stred kruhu.</translation>
     </message>
     <message>
         <source>Select what moves.</source>
@@ -22668,6 +23871,10 @@ m/min</translation>
         <translation>Súradnicový systém alebo bod, v ktorom je rám: vrchol, bod alebo stred kruhu</translation>
     </message>
     <message>
+        <source>As the Z axis takes, turned square to Z; the component&apos;s X when empty</source>
+        <translation>Ako berie os Z, otočené kolmo na Z; ak je prázdne, X komponentu</translation>
+    </message>
+    <message>
         <source>Turn the frame&apos;s Z axis round</source>
         <translation>Zaokrúhlenie osi Z rámu</translation>
     </message>
@@ -22768,8 +23975,28 @@ m/min</translation>
         <translation>Okolo čoho sa otáčajú uhly a od čoho sa posúvajú vzdialenosti</translation>
     </message>
     <message>
-        <source>A vertex, a point or a circle&apos;s center</source>
-        <translation>Vrchol, bod alebo stred kruhu</translation>
+        <source>Select the pivot point: a point, a vertex, a circle center, an edge midpoint or a planar face center.</source>
+        <translation>Vyberte bod otáčania: bod, vrchol, stred kružnice, stred hrany alebo stred rovinnej steny.</translation>
+    </message>
+    <message>
+        <source>A point, vertex, circle center, edge midpoint or planar face center</source>
+        <translation>Bod, vrchol, stred kružnice, stred hrany alebo stred rovinnej steny</translation>
+    </message>
+    <message>
+        <source>Point: from the Origin Point; Middle: from the middle of what moves</source>
+        <translation>Bod: od počiatočného bodu; Stredná: od stredu presúvaného</translation>
+    </message>
+    <message>
+        <source>The point that moves: a point, vertex, circle center, edge midpoint or planar face center</source>
+        <translation>Bod, ktorý sa presúva: bod, vrchol, stred kružnice, stred hrany alebo stred rovinnej steny</translation>
+    </message>
+    <message>
+        <source>Where the Origin Point goes: a point, vertex, circle center, edge midpoint or planar face center</source>
+        <translation>Kam sa dostane počiatočný bod: bod, vrchol, stred kružnice, stred hrany alebo stred rovinnej steny</translation>
+    </message>
+    <message>
+        <source>Moves to the position: a point, vertex, circle center, edge midpoint or planar face center</source>
+        <translation>Presunie sa na polohu: bod, vrchol, stred kružnice, stred hrany alebo stred rovinnej steny</translation>
     </message>
     <message>
         <source>Create Copy</source>
@@ -22962,6 +24189,14 @@ m/min</translation>
     <message>
         <source>The tool bodies stay after the combine; off: they go</source>
         <translation>Nástrojové telesá po kombinácii zostanú; vypnuté: odstránia sa</translation>
+    </message>
+    <message>
+        <source>Keep Appearances</source>
+        <translation>Zachovať vzhľady</translation>
+    </message>
+    <message>
+        <source>Faces the tools leave in the result keep the tools&apos; appearances; off: the target&apos;s</source>
+        <translation>Steny, ktoré nástroje nechajú vo výsledku, si ponechajú vzhľad nástrojov; vypnuté: vzhľad cieľa</translation>
     </message>
     <message>
         <source>The gap the cut leaves around the tool bodies on every side</source>
@@ -23212,6 +24447,10 @@ m/min</translation>
         <translation>Koľko pozdĺž Smer 1, vrátane originálu</translation>
     </message>
     <message>
+        <source>Copy to copy, or first to last; 0 with a Parameter Step and no Distance Step: the steps place them</source>
+        <translation>Od kópie ku kópii, alebo od prvej po poslednú; 0 s krokom parametra a bez kroku vzdialenosti: kópie rozmiestnia kroky</translation>
+    </message>
+    <message>
         <source>Copies against the direction</source>
         <translation>Kópie proti smeru</translation>
     </message>
@@ -23284,6 +24523,14 @@ m/min</translation>
         <translation>Prírastky</translation>
     </message>
     <message>
+        <source>Scale Across the Pattern Only</source>
+        <translation>Meniť mierku len pozdĺž vzoru</translation>
+    </message>
+    <message>
+        <source>Size per Step only across Directions 1 and 2: a cut keeps its depth</source>
+        <translation>Veľkosť na krok len pozdĺž smerov 1 a 2: rez si zachová svoju hĺbku</translation>
+    </message>
+    <message>
         <source>Boundary and overrides</source>
         <translation>Hranica a prepísania</translation>
     </message>
@@ -23348,10 +24595,6 @@ m/min</translation>
         <translation>Celkový uhol</translation>
     </message>
     <message>
-        <source>The angle the copies spread over; a full turn spaces them evenly</source>
-        <translation>Uhol, na ktorý sa kópie rozložia; celá otáčka ich rozloží rovnomerne</translation>
-    </message>
-    <message>
         <source>Symmetric</source>
         <translation>Symetrické</translation>
     </message>
@@ -23376,10 +24619,6 @@ m/min</translation>
         <translation>Celkový uhol 2</translation>
     </message>
     <message>
-        <source>The angle the copies spread over about the second axis; a full turn: evenly</source>
-        <translation>Uhol, na ktorý sa kópie rozložia okolo druhej osi; celá otáčka: rovnomerne</translation>
-    </message>
-    <message>
         <source>Symmetric 2</source>
         <translation>Symetrické 2</translation>
     </message>
@@ -23390,6 +24629,14 @@ m/min</translation>
     <message>
         <source>Join the copies to their original body where they touch</source>
         <translation>Pripojte kópie k ich pôvodnému telu tam, kde sa dotýkajú</translation>
+    </message>
+    <message>
+        <source>The angle the copies spread over; a full turn spaces them evenly; 0: Parameter Steps place them</source>
+        <translation>Uhol, cez ktorý sa kópie rozložia; celá otáčka ich rozmiestni rovnomerne; 0: kópie rozmiestnia kroky parametrov</translation>
+    </message>
+    <message>
+        <source>The angle the copies spread over about the second axis; a full turn: evenly; 0: steps place them</source>
+        <translation>Uhol, cez ktorý sa kópie rozložia okolo druhej osi; celá otáčka: rovnomerne; 0: kópie rozmiestnia kroky</translation>
     </message>
     <message>
         <source>Turns the copy further about the axis from its even place</source>
@@ -24576,6 +25823,10 @@ m/min</translation>
         <translation>Kužeľ</translation>
     </message>
     <message>
+        <source>Tube</source>
+        <translation>Rúrka</translation>
+    </message>
+    <message>
         <source>Torus</source>
         <translation>Torus</translation>
     </message>
@@ -24662,6 +25913,22 @@ m/min</translation>
     <message>
         <source>0: a cone ending in an apex</source>
         <translation>0: kužeľ končiaci v vrchole</translation>
+    </message>
+    <message>
+        <source>A tube standing on a face, an axis or a point: a cylinder with a round bore</source>
+        <translation>Rúrka stojaca na stene, osi alebo bode: valec s okrúhlym otvorom</translation>
+    </message>
+    <message>
+        <source>Outer Diameter</source>
+        <translation>Vonkajší priemer</translation>
+    </message>
+    <message>
+        <source>The outside&apos;s diameter, centered where the tube is placed</source>
+        <translation>Vonkajší priemer so stredom v mieste, kde je rúrka umiestnená</translation>
+    </message>
+    <message>
+        <source>The bore&apos;s diameter: above 0 and below Outer Diameter</source>
+        <translation>Priemer otvoru: väčší ako 0 a menší ako Vonkajší priemer</translation>
     </message>
     <message>
         <source>An empty component in the active one, or components made of bodies</source>
@@ -26200,12 +27467,16 @@ m/min</translation>
         <translation>Pevná stena</translation>
     </message>
     <message>
-        <source>The flat face that stays, or a curved face to lay flat</source>
-        <translation>Plochá stena, ktorá zostane, alebo zakrivená stena, aby ležala naplocho</translation>
+        <source>The flat face that stays, or a curved face or contour roll to lay flat</source>
+        <translation>Rovinná stena, ktorá zostane na mieste, alebo zakrivená stena či valcovanie obrysu na rozvinutie</translation>
     </message>
     <message>
         <source>Faces of the bends to open; none to lay a curved face flat</source>
         <translation>Steny ohybov, ktoré sa majú otvoriť; žiadny z nich nesmie položiť zakrivenú stenu naplocho</translation>
+    </message>
+    <message>
+        <source>A contour roll is unfolded whole: leave Bends empty, and pick the roll&apos;s face as the Fixed Face.</source>
+        <translation>Valcovanie obrysu sa rozbalí celé: nechajte Ohyby prázdne a ako Pevnú stenu vyberte stenu valcovania.</translation>
     </message>
     <message>
         <source>Select bends of the same sheet.</source>
@@ -26908,8 +28179,8 @@ m/min</translation>
         <translation>Steny a ohyby pozdĺž skicovaného prierezu, na hrane plechu alebo ako nový plech</translation>
     </message>
     <message>
-        <source>Lines of one sketch, in the order they run; without an edge, each chain apart makes a sheet</source>
-        <translation>Čiary jednej skici, v poradí, v akom bežia; bez okraja, každá reťaz samostatne robí list</translation>
+        <source>Lines of one sketch and arcs between them, in running order; without an edge, a sheet per chain</source>
+        <translation>Čiary jednej skice a oblúky medzi nimi v poradí, v akom idú za sebou; bez hrany jeden plech na každú reťaz</translation>
     </message>
     <message>
         <source>Straight edges of a sheet; the section starts on the first, at right angles to it</source>
@@ -27082,6 +28353,110 @@ m/min</translation>
     <message>
         <source>Select a sketch line on the face.</source>
         <translation>Vyberte čiaru skice na ploche.</translation>
+    </message>
+    <message>
+        <source>Bump Bending</source>
+        <translation>Krok. ohýbanie</translation>
+    </message>
+    <message>
+        <source>Makes a large-radius bend or sketched turn as small parallel bends</source>
+        <translation>Vytvorí ohyb s veľkým polomerom alebo naskicované zakrivenie ako rad malých rovnobežných ohybov</translation>
+    </message>
+    <message>
+        <source>A bend of a sheet to replace; or none, and a sketched section</source>
+        <translation>Ohyb plechu, ktorý sa nahradí; alebo žiadny a naskicovaný prierez</translation>
+    </message>
+    <message>
+        <source>Lines of one sketch with an arc or a curve between two of them, in running order</source>
+        <translation>Čiary jednej skice s oblúkom alebo krivkou medzi dvoma z nich, v poradí, ako idú za sebou</translation>
+    </message>
+    <message>
+        <source>How far the sheet runs along the sketch&apos;s normal: the length of every bend line</source>
+        <translation>Ako ďaleko plech siaha pozdĺž normály skice: dĺžka každej čiary ohybu</translation>
+    </message>
+    <message>
+        <source>Own Tooling Radius</source>
+        <translation>Vlastný polomer nástroja</translation>
+    </message>
+    <message>
+        <source>Off: every bend takes the rules&apos; bend radius</source>
+        <translation>Vypnuté: každý ohyb má polomer ohybu podľa pravidiel</translation>
+    </message>
+    <message>
+        <source>Tooling Radius</source>
+        <translation>Polomer nástroja</translation>
+    </message>
+    <message>
+        <source>The inside radius each bend of the tooling makes</source>
+        <translation>Vnútorný polomer každého ohybu, ktorý nástroj vytvorí</translation>
+    </message>
+    <message>
+        <source>Tooling Limit</source>
+        <translation>Obmedzenie nástroja</translation>
+    </message>
+    <message>
+        <source>On: a Tooling Radius below the Minimum Inside Radius is refused</source>
+        <translation>Zapnuté: polomer nástroja menší ako minimálny vnútorný polomer sa odmietne</translation>
+    </message>
+    <message>
+        <source>Minimum Inside Radius</source>
+        <translation>Minimálny vnútorný polomer</translation>
+    </message>
+    <message>
+        <source>The smallest inside radius the tooling makes</source>
+        <translation>Najmenší vnútorný polomer, ktorý nástroj vytvorí</translation>
+    </message>
+    <message>
+        <source>Automatic: the fewest bends within the Maximum Deviation; Manual: a number of bends</source>
+        <translation>Automaticky: najmenej ohybov v rámci maximálnej odchýlky; Ručne: zadaný počet ohybov</translation>
+    </message>
+    <message>
+        <source>Number of Bends</source>
+        <translation>Počet ohybov</translation>
+    </message>
+    <message>
+        <source>The bends of each turn; their angle, places and flats follow</source>
+        <translation>Ohyby každého zakrivenia; ich uhol, poloha a rovné úseky z toho vyplývajú</translation>
+    </message>
+    <message>
+        <source>Limit Angle per Bend</source>
+        <translation>Obmedziť uhol na ohyb</translation>
+    </message>
+    <message>
+        <source>On: no bend turns more than the Maximum Angle per Bend</source>
+        <translation>Zapnuté: žiadny ohyb neprekročí maximálny uhol na ohyb</translation>
+    </message>
+    <message>
+        <source>Maximum Angle per Bend</source>
+        <translation>Maximálny uhol na ohyb</translation>
+    </message>
+    <message>
+        <source>The largest angle one bend turns</source>
+        <translation>Najväčší uhol jedného ohybu</translation>
+    </message>
+    <message>
+        <source>Maximum Deviation</source>
+        <translation>Maximálna odchýlka</translation>
+    </message>
+    <message>
+        <source>How far the formed inside may lie from the desired one; Manual warns past it</source>
+        <translation>Ako ďaleko smie vytvarovaná vnútorná strana ležať od požadovanej; Ručne pri prekročení varuje</translation>
+    </message>
+    <message>
+        <source>Compare Sections</source>
+        <translation>Porovnať prierezy</translation>
+    </message>
+    <message>
+        <source>On: the desired and the formed inside sections show while the feature is selected</source>
+        <translation>Zapnuté: požadovaný a vytvarovaný vnútorný prierez sa zobrazia, keď je prvok vybraný</translation>
+    </message>
+    <message>
+        <source>Select curves of one sketch: a section lies in its plane.</source>
+        <translation>Vyberte krivky jednej skice: prierez leží v jej rovine.</translation>
+    </message>
+    <message>
+        <source>Select a bend of a sheet, or the lines and curves of a section.</source>
+        <translation>Vyberte ohyb plechu, alebo čiary a krivky prierezu.</translation>
     </message>
     <message>
         <source>Finger Joint</source>
@@ -28732,6 +30107,38 @@ m/min</translation>
         <translation>Extra medzera medzi znakmi, v percentách výšky; 0: z písma</translation>
     </message>
     <message>
+        <source>Line Spacing</source>
+        <translation>Riadkovanie</translation>
+    </message>
+    <message>
+        <source>From one line&apos;s baseline to the next; 0 or empty: the font&apos;s</source>
+        <translation>Od základnej čiary jedného riadka k ďalšiemu; 0 alebo prázdne: podľa písma</translation>
+    </message>
+    <message>
+        <source>Width Scale (%)</source>
+        <translation>Škála šírky (%)</translation>
+    </message>
+    <message>
+        <source>How wide the characters are, in percent of the font&apos;s width</source>
+        <translation>Aké široké sú znaky, v percentách šírky písma</translation>
+    </message>
+    <message>
+        <source>Frame Margin</source>
+        <translation>Okraj rámčeka</translation>
+    </message>
+    <message>
+        <source>Space kept free inside each side of the frame</source>
+        <translation>Voľné miesto ponechané vo vnútri každej strany rámčeka</translation>
+    </message>
+    <message>
+        <source>Fit to Frame</source>
+        <translation>Prispôsobiť rámčeku</translation>
+    </message>
+    <message>
+        <source>Makes the text smaller where it would not fit the frame, never larger than its height</source>
+        <translation>Zmenší text tam, kde by sa nezmestil do rámčeka, nikdy však nad jeho výšku</translation>
+    </message>
+    <message>
         <source>Mirrors the text left to right; on a path, along the curve</source>
         <translation>Zrkadlí text zľava doprava; na dráhe pozdĺž krivky</translation>
     </message>
@@ -28806,6 +30213,402 @@ m/min</translation>
             <numerusform>Sleduje pôvodné časti: %n</numerusform>
             <numerusform>Sleduje pôvodné časti: %n</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Points: %1 before, %2 after</source>
+        <translation>Body: %1 pred, %2 po</translation>
+    </message>
+    <message>
+        <source>Deviation %1 of tolerance %2</source>
+        <translation>Odchýlka %1 z tolerancie %2</translation>
+    </message>
+    <message>
+        <source>Nothing to remove: the spline has the fewest points it can have.</source>
+        <translation>Nie je čo odstrániť: splajn má najmenší možný počet bodov.</translation>
+    </message>
+    <message>
+        <source>Nothing to remove: every point of the spline is kept.</source>
+        <translation>Nie je čo odstrániť: všetky body splajnu sa zachovajú.</translation>
+    </message>
+    <message>
+        <source>Nothing to remove: no point can go within the tolerance.</source>
+        <translation>Nie je čo odstrániť: žiadny bod sa nedá odstrániť v rámci tolerancie.</translation>
+    </message>
+    <message>
+        <source>Removed with the points: %1</source>
+        <translation>Odstránené spolu s bodmi: %1</translation>
+    </message>
+    <message>
+        <source>Simplify Spline…</source>
+        <translation>Zjednodušiť splajn…</translation>
+    </message>
+    <message>
+        <source>Removes the points a spline does not need to keep its shape</source>
+        <translation>Odstráni body, ktoré splajn nepotrebuje na zachovanie svojho tvaru</translation>
+    </message>
+    <message>
+        <source>Simplify Spline takes a spline of this sketch.</source>
+        <translation>Zjednodušiť splajn berie splajn tejto skice.</translation>
+    </message>
+    <message>
+        <source>The spline to simplify</source>
+        <translation>Splajn na zjednodušenie</translation>
+    </message>
+    <message>
+        <source>How far the simplified spline may be from the original</source>
+        <translation>Ako ďaleko môže byť zjednodušený splajn od pôvodného</translation>
+    </message>
+    <message>
+        <source>Keep Constrained Points</source>
+        <translation>Zachovať body s väzbami</translation>
+    </message>
+    <message>
+        <source>Keep points with constraints or dimensions, fixed points and own tangents</source>
+        <translation>Zachová body s väzbami alebo kótami, fixované body a vlastné dotyčnice</translation>
+    </message>
+    <message>
+        <source>Keep End Directions</source>
+        <translation>Zachovať smery na koncoch</translation>
+    </message>
+    <message>
+        <source>Keep the directions at the ends of an open spline</source>
+        <translation>Zachová smery na koncoch otvoreného splajnu</translation>
+    </message>
+    <message>
+        <source>Draw the Curvature Comb of the previewed spline</source>
+        <translation>Nakreslí hrebeň zakrivenia splajnu v náhľade</translation>
+    </message>
+    <message>
+        <source>Pick a spline.</source>
+        <translation>Vyberte splajn.</translation>
+    </message>
+    <message>
+        <source>Simplify Spline in %1</source>
+        <translation>Zjednodušiť splajn v %1</translation>
+    </message>
+    <message>
+        <source>The curves to repair; with none picked, all of the sketch&apos;s own profile curves</source>
+        <translation>Krivky na opravu; ak nie je vybraná žiadna, všetky vlastné krivky profilu skice</translation>
+    </message>
+    <message>
+        <source>Open outlines: %1 before, %2 after. Closed outlines: %3 before, %4 after.</source>
+        <translation>Otvorené obrysy: pred %1, po %2. Uzavreté obrysy: pred %3, po %4.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Joins %n pair(s) of ends.</source>
+        <translation>
+            <numerusform>Spojí %n pár koncov.</numerusform>
+            <numerusform>Spojí %n páry koncov.</numerusform>
+            <numerusform>Spojí %n párov koncov.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Closes %n wider gap(s) with lines.</source>
+        <translation>
+            <numerusform>Uzavrie čiarami %n širšiu medzeru.</numerusform>
+            <numerusform>Uzavrie čiarami %n širšie medzery.</numerusform>
+            <numerusform>Uzavrie čiarami %n širších medzier.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No two loose ends are within the tolerance of each other.</source>
+        <translation>Žiadne dva voľné konce nie sú od seba v rámci tolerancie.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n gap(s) wider than the tolerance stay open, the widest %1: Bridge Larger Gaps closes them with lines.</source>
+        <translation>
+            <numerusform>%n medzera širšia ako tolerancia zostáva otvorená, najširšia %1: Premostiť väčšie medzery ich uzavrie čiarami.</numerusform>
+            <numerusform>%n medzery širšie ako tolerancia zostávajú otvorené, najširšia %1: Premostiť väčšie medzery ich uzavrie čiarami.</numerusform>
+            <numerusform>%n medzier širších ako tolerancia zostáva otvorených, najširšia %1: Premostiť väčšie medzery ich uzavrie čiarami.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No curve repeats or overlaps another, and none has no length.</source>
+        <translation>Žiadna krivka sa neopakuje ani neprekrýva inú a každá má nenulovú dĺžku.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Removes %n repeated curve(s).</source>
+        <translation>
+            <numerusform>Odstráni %n opakovanú krivku.</numerusform>
+            <numerusform>Odstráni %n opakované krivky.</numerusform>
+            <numerusform>Odstráni %n opakovaných kriviek.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removes or joins %n overlapping line(s).</source>
+        <translation>
+            <numerusform>Odstráni alebo spojí %n prekrývajúcu sa čiaru.</numerusform>
+            <numerusform>Odstráni alebo spojí %n prekrývajúce sa čiary.</numerusform>
+            <numerusform>Odstráni alebo spojí %n prekrývajúcich sa čiar.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removes %n piece(s) of no length.</source>
+        <translation>
+            <numerusform>Odstráni %n úsek nulovej dĺžky.</numerusform>
+            <numerusform>Odstráni %n úseky nulovej dĺžky.</numerusform>
+            <numerusform>Odstráni %n úsekov nulovej dĺžky.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No closed outlines cross each other.</source>
+        <translation>Žiadne uzavreté obrysy sa nepretínajú.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Welds %n overlapping outline(s) into the area they cover together.</source>
+        <translation>
+            <numerusform>Zlúči %n prekrývajúci sa obrys do oblasti, ktorú spolu pokrývajú.</numerusform>
+            <numerusform>Zlúči %n prekrývajúce sa obrysy do oblasti, ktorú spolu pokrývajú.</numerusform>
+            <numerusform>Zlúči %n prekrývajúcich sa obrysov do oblasti, ktorú spolu pokrývajú.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n outline(s) that branch stay as they are.</source>
+        <translation>
+            <numerusform>%n rozvetvený obrys zostáva bez zmeny.</numerusform>
+            <numerusform>%n rozvetvené obrysy zostávajú bez zmeny.</numerusform>
+            <numerusform>%n rozvetvených obrysov zostáva bez zmeny.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Nothing to fit: no spline, conic, ellipse or polyline among the curves.</source>
+        <translation>Nie je čo preložiť: medzi krivkami nie je splajn, kužeľosečka, elipsa ani polylínia.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Replaces %n curve(s) with lines, arcs and circles</source>
+        <translation>
+            <numerusform>Nahradí %n krivku čiarami, oblúkmi a kružnicami</numerusform>
+            <numerusform>Nahradí %n krivky čiarami, oblúkmi a kružnicami</numerusform>
+            <numerusform>Nahradí %n kriviek čiarami, oblúkmi a kružnicami</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source> (lines: %1, arcs: %2, circles: %3; the largest deviation %4).</source>
+        <translation> (čiary: %1, oblúky: %2, kružnice: %3; najväčšia odchýlka %4).</translation>
+    </message>
+    <message>
+        <source>No problems found.</source>
+        <translation>Nenašli sa žiadne problémy.</translation>
+    </message>
+    <message>
+        <source>Loose ends: %1. Crossings: %2. Self-intersections: %3. Duplicates: %4. Zero-length pieces: %5.</source>
+        <translation>Voľné konce: %1. Pretnutia: %2. Samopretnutia: %3. Duplikáty: %4. Úseky nulovej dĺžky: %5.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n overlap(s) of closed outlines V-Carve takes.</source>
+        <translation>
+            <numerusform>%n prekrytie uzavretých obrysov, ktoré V-gravírovanie prijíma.</numerusform>
+            <numerusform>%n prekrytia uzavretých obrysov, ktoré V-gravírovanie prijíma.</numerusform>
+            <numerusform>%n prekrytí uzavretých obrysov, ktoré V-gravírovanie prijíma.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Overlap V-Carve takes</source>
+        <translation>Prekrytie prijaté V-gravírovaním</translation>
+    </message>
+    <message>
+        <source>Loose end</source>
+        <translation>Voľný koniec</translation>
+    </message>
+    <message>
+        <source>Outlines cross</source>
+        <translation>Obrysy sa pretínajú</translation>
+    </message>
+    <message>
+        <source>Outline crosses itself</source>
+        <translation>Obrys pretína sám seba</translation>
+    </message>
+    <message>
+        <source>Curve on another</source>
+        <translation>Krivka na inej</translation>
+    </message>
+    <message>
+        <source>Piece of no length</source>
+        <translation>Úsek nulovej dĺžky</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Zobraziť</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more place(s) not listed.</source>
+        <translation>
+            <numerusform>Ďalšie %n miesto nie je uvedené.</numerusform>
+            <numerusform>Ďalšie %n miesta nie sú uvedené.</numerusform>
+            <numerusform>Ďalších %n miest nie je uvedených.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Join Open Ends…</source>
+        <translation>Spojiť otvorené konce…</translation>
+    </message>
+    <message>
+        <source>Joins curve ends that lie within a tolerance of each other into one point</source>
+        <translation>Spojí do jedného bodu konce kriviek, ktoré sú od seba v rámci tolerancie</translation>
+    </message>
+    <message>
+        <source>Ends at most this far apart are joined</source>
+        <translation>Spoja sa konce vzdialené najviac takto</translation>
+    </message>
+    <message>
+        <source>Bridge Larger Gaps</source>
+        <translation>Premostiť väčšie medzery</translation>
+    </message>
+    <message>
+        <source>Also closes wider gaps with lines, up to Bridge Up To</source>
+        <translation>Uzavrie čiarami aj širšie medzery, až do hodnoty Premostiť do</translation>
+    </message>
+    <message>
+        <source>Bridge Up To</source>
+        <translation>Premostiť do</translation>
+    </message>
+    <message>
+        <source>The widest gap closed with a line</source>
+        <translation>Najširšia medzera uzavretá čiarou</translation>
+    </message>
+    <message>
+        <source>Bridge Up To must be greater than the tolerance.</source>
+        <translation>Premostiť do musí byť väčšie ako tolerancia.</translation>
+    </message>
+    <message>
+        <source>Join Open Ends in %1</source>
+        <translation>Spojiť otvorené konce v %1</translation>
+    </message>
+    <message>
+        <source>Close with a Line</source>
+        <translation>Uzavrieť čiarou</translation>
+    </message>
+    <message>
+        <source>Closes an open outline with a line between its two loose ends</source>
+        <translation>Uzavrie otvorený obrys čiarou medzi jeho dvoma voľnými koncami</translation>
+    </message>
+    <message>
+        <source>A curve of the open outline to close</source>
+        <translation>Krivka otvoreného obrysu na uzavretie</translation>
+    </message>
+    <message>
+        <source>Pick a curve of the open outline.</source>
+        <translation>Vyberte krivku otvoreného obrysu.</translation>
+    </message>
+    <message>
+        <source>Closes the outline with a line %1 long.</source>
+        <translation>Uzavrie obrys čiarou dlhou %1.</translation>
+    </message>
+    <message>
+        <source>Close with a Line in %1</source>
+        <translation>Uzavrieť čiarou v %1</translation>
+    </message>
+    <message>
+        <source>Remove Duplicates</source>
+        <translation>Odstrániť duplikáty</translation>
+    </message>
+    <message>
+        <source>Removes repeated curves, lines lying on another and pieces of no length</source>
+        <translation>Odstráni opakované krivky, čiary ležiace na iných a úseky nulovej dĺžky</translation>
+    </message>
+    <message>
+        <source>Remove Duplicates in %1</source>
+        <translation>Odstrániť duplikáty v %1</translation>
+    </message>
+    <message>
+        <source>Merge Regions</source>
+        <translation>Zlúčiť oblasti</translation>
+    </message>
+    <message>
+        <source>Welds overlapping closed outlines into one, keeping the counters</source>
+        <translation>Zlúči prekrývajúce sa uzavreté obrysy do jedného a zachová vnútorné otvory</translation>
+    </message>
+    <message>
+        <source>Merge Regions in %1</source>
+        <translation>Zlúčiť oblasti v %1</translation>
+    </message>
+    <message>
+        <source>Fit to Lines and Arcs…</source>
+        <translation>Preložiť čiarami a oblúkmi…</translation>
+    </message>
+    <message>
+        <source>Replaces splines and polylines with lines, arcs and circles within a tolerance</source>
+        <translation>Nahradí splajny a polylínie čiarami, oblúkmi a kružnicami v rámci tolerancie</translation>
+    </message>
+    <message>
+        <source>How far the lines and arcs may be from the curves they replace</source>
+        <translation>Ako ďaleko môžu byť čiary a oblúky od kriviek, ktoré nahrádzajú</translation>
+    </message>
+    <message>
+        <source>Max Angle</source>
+        <translation>Max. uhol</translation>
+    </message>
+    <message>
+        <source>Where the curves turn by more than this, a corner is kept</source>
+        <translation>Kde sa krivky stáčajú o viac, zostane roh</translation>
+    </message>
+    <message>
+        <source>Keep the replaced curves as construction geometry</source>
+        <translation>Ponechať nahradené krivky ako pomocnú geometriu</translation>
+    </message>
+    <message>
+        <source>Max Angle must be more than 0 and at most 180 degrees.</source>
+        <translation>Max. uhol musí byť väčší ako 0 a najviac 180 stupňov.</translation>
+    </message>
+    <message>
+        <source>Fit to Lines and Arcs in %1</source>
+        <translation>Preložiť čiarami a oblúkmi v %1</translation>
+    </message>
+    <message>
+        <source>Check Sketch</source>
+        <translation>Skontrolovať skicu</translation>
+    </message>
+    <message>
+        <source>Lists loose ends, crossings and duplicates that keep outlines open</source>
+        <translation>Vypíše voľné konce, pretnutia a duplikáty, kvôli ktorým zostávajú obrysy otvorené</translation>
+    </message>
+    <message>
+        <source>V-Carve Overlaps</source>
+        <translation>Prekrytia pre V-gravírovanie</translation>
+    </message>
+    <message>
+        <source>Closed outlines may overlap, as V-Carve carves the area they cover together</source>
+        <translation>Uzavreté obrysy sa môžu prekrývať, lebo V-gravírovanie obrába oblasť, ktorú spolu pokrývajú</translation>
+    </message>
+    <message>
+        <source>Remove Exact Duplicates</source>
+        <translation>Odstrániť presné duplikáty</translation>
+    </message>
+    <message>
+        <source>Removes repeated curves and pieces of no length, the only safe repairs</source>
+        <translation>Odstráni opakované krivky a úseky nulovej dĺžky, jediné bezpečné opravy</translation>
+    </message>
+    <message>
+        <source>Check Sketch in %1</source>
+        <translation>Skontrolovať skicu v %1</translation>
+    </message>
+    <message>
+        <source>Clean Up…</source>
+        <translation>Vyčistiť…</translation>
+    </message>
+    <message>
+        <source>Removes duplicates, joins open ends and checks the sketch in one step</source>
+        <translation>Odstráni duplikáty, spojí otvorené konce a skontroluje skicu v jednom kroku</translation>
+    </message>
+    <message>
+        <source>Welds closed outlines that overlap, keeping the counters</source>
+        <translation>Zlúči prekrývajúce sa uzavreté obrysy a zachová vnútorné otvory</translation>
+    </message>
+    <message>
+        <source>Fit to Lines and Arcs</source>
+        <translation>Preložiť čiarami a oblúkmi</translation>
+    </message>
+    <message>
+        <source>Replaces splines and polylines with lines, arcs and circles</source>
+        <translation>Nahradí splajny a polylínie čiarami, oblúkmi a kružnicami</translation>
+    </message>
+    <message>
+        <source>Fit Tolerance</source>
+        <translation>Tolerancia preloženia</translation>
+    </message>
+    <message>
+        <source>Clean Up in %1</source>
+        <translation>Vyčistiť v %1</translation>
     </message>
     <message>
         <source>Lines end to end; drag from an end for an arc, tangent along the curve or normal across it</source>
@@ -29822,6 +31625,10 @@ m/min</translation>
     <message>
         <source>Edges this close are sewn; 0 for the kernel&apos;s own precision</source>
         <translation>Hrany v tejto blízkosti sú šité; 0 pre vlastnú presnosť jadra</translation>
+    </message>
+    <message>
+        <source>The faces of the other bodies keep their appearances; off: they take the first body&apos;s</source>
+        <translation>Steny ostatných telies si ponechajú svoje vzhľady; vypnuté: prevezmú vzhľad prvého telesa</translation>
     </message>
     <message>
         <source>Thicken</source>
@@ -31304,8 +33111,16 @@ m/min</translation>
         <translation>Vzor tabuľky</translation>
     </message>
     <message>
-        <source>Copies features to each row of a table, with the row&apos;s sizes</source>
-        <translation>Skopíruje prvky do každého riadka tabuľky s rozmermi daného riadka</translation>
+        <source>Copies features or bodies to each row of a table, features with the row&apos;s sizes</source>
+        <translation>Kopíruje prvky alebo telesá do každého riadka tabuľky, prvky s rozmermi riadka</translation>
+    </message>
+    <message>
+        <source>Features are built again with each row&apos;s values; bodies are copied as they are</source>
+        <translation>Prvky sa znova zostavia s hodnotami každého riadka; telesá sa kopírujú tak, ako sú</translation>
+    </message>
+    <message>
+        <source>The bodies to copy to each row&apos;s place</source>
+        <translation>Telesá, ktoré sa skopírujú na miesto každého riadka</translation>
     </message>
     <message numerus="yes">
         <source>%1 (%n row(s))</source>
@@ -32001,6 +33816,10 @@ m/min</translation>
         <translation>Vložiť pohľad výkresu</translation>
     </message>
     <message>
+        <source>%1 (uses this design)</source>
+        <translation>%1 (používa tento model)</translation>
+    </message>
+    <message>
         <source>Base View</source>
         <translation>Základný pohľad</translation>
     </message>
@@ -32329,6 +34148,10 @@ m/min</translation>
         <translation>Model komponentov</translation>
     </message>
     <message>
+        <source>Drawing Only design</source>
+        <translation>Model len s výkresmi</translation>
+    </message>
+    <message>
         <source>Custom design</source>
         <translation>Model na mieru</translation>
     </message>
@@ -32536,6 +34359,30 @@ m/min</translation>
         <source>Bodies:</source>
         <translation>Orgány:</translation>
     </message>
+    <message numerus="yes">
+        <source>The design&apos;s display (%n body(ies))</source>
+        <translation>
+            <numerusform>Zobrazenie modelu (%n teleso)</numerusform>
+            <numerusform>Zobrazenie modelu (%n telesá)</numerusform>
+            <numerusform>Zobrazenie modelu (%n telies)</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 (%n body(ies))</source>
+        <translation>
+            <numerusform>%1 (%n teleso)</numerusform>
+            <numerusform>%1 (%n telesá)</numerusform>
+            <numerusform>%1 (%n telies)</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The bodies a Display State shows, exported without applying it</source>
+        <translation>Telesá, ktoré zobrazuje stav zobrazenia, exportované bez jeho použitia</translation>
+    </message>
+    <message>
+        <source>Display State:</source>
+        <translation>Stav zobrazenia:</translation>
+    </message>
     <message>
         <source>Where the design shows them</source>
         <translation>Tam, kde ich model ukazuje</translation>
@@ -32685,6 +34532,10 @@ m/min</translation>
         <translation>Súbor USDZ uchováva súradnice modelu: vyberte ich alebo iný typ súboru.</translation>
     </message>
     <message>
+        <source>The Display State shows no bodies to export. Choose another, or All bodies.</source>
+        <translation>Stav zobrazenia nezobrazuje žiadne telesá na export. Vyberte iný alebo Všetky telá.</translation>
+    </message>
+    <message>
         <source>There are no visible bodies to export. Show a body, or choose All bodies.</source>
         <translation>Na exportovanie nie sú viditeľné žiadne telá. Zobrazte telo alebo vyberte položku Všetky telá.</translation>
     </message>
@@ -32753,6 +34604,18 @@ m/min</translation>
         <translation>Vrstvy:</translation>
     </message>
     <message>
+        <source>One sketch per layer</source>
+        <translation>Jedna skica na vrstvu</translation>
+    </message>
+    <message>
+        <source>Each checked layer goes into a new sketch of its own, named as the layer</source>
+        <translation>Každá začiarknutá vrstva sa vloží do vlastnej novej skice pomenovanej podľa vrstvy</translation>
+    </message>
+    <message>
+        <source>%1 goes into a new sketch for each checked layer.</source>
+        <translation>%1 sa vloží do novej skice pre každú začiarknutú vrstvu.</translation>
+    </message>
+    <message>
         <source>Size:</source>
         <translation>Veľkosť:</translation>
     </message>
@@ -32769,44 +34632,8 @@ m/min</translation>
         <translation>Začiarknite vrstvu, ktorú chcete vložiť.</translation>
     </message>
     <message>
-        <source>Insert SVG</source>
-        <translation>Vložiť SVG</translation>
-    </message>
-    <message>
-        <source>Millimeters in the sketch per millimeter of the drawing</source>
-        <translation>Milimetre v skici na milimeter výkresu</translation>
-    </message>
-    <message>
         <source>Scale:</source>
         <translation>Škála:</translation>
-    </message>
-    <message>
-        <source>Where the drawing&apos;s lower left corner goes in the sketch</source>
-        <translation>Kde sa nachádza ľavý dolný roh kresby v skici</translation>
-    </message>
-    <message>
-        <source>Lower left at X:</source>
-        <translation>Vľavo dole na X:</translation>
-    </message>
-    <message>
-        <source>Lower left at Y:</source>
-        <translation>Vľavo dole pri Y:</translation>
-    </message>
-    <message>
-        <source>Stroked paths as bands of their stroke width</source>
-        <translation>Cestné ťahy ako pásy ich šírky</translation>
-    </message>
-    <message>
-        <source>A stroked path becomes the outline of its stroke, a region to extrude; otherwise its middle line</source>
-        <translation>Cesta s ťahom sa stane obrysom svojho ťahu, oblasťou na vytlačenie; inak jej stredná čiara</translation>
-    </message>
-    <message>
-        <source>Contents:</source>
-        <translation>Obsah balenia:</translation>
-    </message>
-    <message>
-        <source>%1 filled shapes, %2 stroked, %3 texts</source>
-        <translation>%1 vyplnených tvarov, %2 ťahov, %3 textov</translation>
     </message>
     <message>
         <source>Insert Points</source>
@@ -33981,8 +35808,8 @@ m/min</translation>
         <translation>Vyberte prednastavenie modelu.</translation>
     </message>
     <message>
-        <source>Hybrid allows every modeling operation. Assembly starts with a components-only root. Component keeps its sketches, features and bodies directly in Root, which takes no components, with outgoing links disabled.</source>
-        <translation>Hybrid umožňuje všetky modelovacie operácie. Zostava začína koreňom, ktorý obsahuje len komponenty. Komponent si ponecháva svoje skice, prvky a telesá priamo v koreni, ktorý neobsahuje žiadne komponenty, s vypnutými odchádzajúcimi prepojeniami.</translation>
+        <source>Hybrid allows every modeling operation. Assembly starts with a components-only root. Component keeps its sketches, features and bodies directly in Root, which takes no components, with outgoing links disabled. Drawing Only holds drawings and purchased items, no model geometry, for schematics kept with an assembly.</source>
+        <translation>Hybrid povoľuje všetky modelovacie operácie. Zostava začína koreňom len s komponentmi. Komponent má skice, prvky a telesá priamo v koreni, ktorý neprijíma komponenty a má vypnuté odchádzajúce prepojenia. Len výkresy obsahuje výkresy a zakúpené položky bez geometrie modelu, pre schémy uchovávané so zostavou.</translation>
     </message>
     <message>
         <source>&amp;Hybrid</source>
@@ -33995,6 +35822,10 @@ m/min</translation>
     <message>
         <source>&amp;Component</source>
         <translation>&amp;Zložka</translation>
+    </message>
+    <message>
+        <source>&amp;Drawing Only</source>
+        <translation>&amp;Len výkresy</translation>
     </message>
     <message>
         <source>&amp;Remember my choice</source>
@@ -34599,6 +36430,10 @@ m/min</translation>
     <message>
         <source>DXF drawing in %1 (*.dxf)</source>
         <translation>DXF kresba v %1 (*.dxf)</translation>
+    </message>
+    <message>
+        <source>DXF %1 (*.dxf)</source>
+        <translation>DXF %1 (*.dxf)</translation>
     </message>
     <message>
         <source>Drag to share the height; double-click for the automatic split</source>
@@ -35877,12 +37712,12 @@ Udržané spolu, komponenty získajú: %2</translation>
         <translation>Text: Kliknite na miesto, kde začína ďalší text, alebo potiahnite jeho rámček.</translation>
     </message>
     <message>
-        <source>Printable Circle: click the center; the cap points along the sketch&apos;s +Y.</source>
-        <translation>Tlačiteľný kruh: kliknite na stred; čiapka ukazuje pozdĺž +Y skice.</translation>
+        <source>Printable Circle: click the center; the cap points along the sketch&apos;s +Y unless a rotation is typed.</source>
+        <translation>Kruh pre tlač: kliknite na stred; hrot smeruje pozdĺž +Y skice, ak nezadáte otočenie.</translation>
     </message>
     <message>
-        <source>Printable Circle: click a point on the circle, or type the diameter (Tab: cap angle).</source>
-        <translation>Tlačiteľný kruh: kliknite na bod na kružnici alebo zadajte priemer (Tab: uhol krytu).</translation>
+        <source>Printable Circle: click a point on the circle, or type the diameter (Tab: cap angle, then rotation, counter-clockwise from the sketch&apos;s +Y).</source>
+        <translation>Kruh pre tlač: kliknite na bod kružnice alebo zadajte priemer (Tab: uhol hrotu, potom otočenie proti smeru hodinových ručičiek od +Y skice).</translation>
     </message>
     <message>
         <source>Cap Angle</source>
@@ -35895,10 +37730,6 @@ Udržané spolu, komponenty získajú: %2</translation>
     <message>
         <source>Break: click a curve to split it where the curves around the click cross it or points lie on it.</source>
         <translation>Zlomiť: Kliknutím na krivku ju rozdelíte tam, kde sa krivky okolo kliknutia pretínajú alebo kde ležia body na nej.</translation>
-    </message>
-    <message>
-        <source>Split at Point: click a curve where it is to be split.</source>
-        <translation>Rozdeliť v bode: kliknite na krivku tam, kde sa má rozdeliť.</translation>
     </message>
     <message>
         <source>Trim: click the part of a curve to remove, or drag across the parts to remove.</source>
@@ -36077,12 +37908,12 @@ Udržané spolu, komponenty získajú: %2</translation>
         <translation>Vybrať priamku alebo oblúk</translation>
     </message>
     <message>
-        <source>a point and a line or arc, or two lines or arcs</source>
-        <translation>bod a priamka alebo oblúk, alebo dve priamky alebo oblúky</translation>
-    </message>
-    <message>
         <source>pick a line to mirror about or a point as the center</source>
         <translation>Vyberte si čiaru, okolo ktorej sa bude zrkadliť alebo bod ako stred</translation>
+    </message>
+    <message>
+        <source>Split at Point: click a curve where it is to be split, or where curves meet to separate them.</source>
+        <translation>Rozdeliť v bode: kliknite na krivku v mieste rozdelenia alebo tam, kde sa krivky stretávajú, a oddelíte ich.</translation>
     </message>
     <message>
         <source>Sketch Dimension: pick a line, circle, arc or point, of the sketch or a body edge or vertex (projected onto the sketch plane), a sketch axis or the origin, a Fit Point Spline&apos;s handle or a control polygon segment, then right-click for Driven.</source>
@@ -36109,12 +37940,24 @@ Udržané spolu, komponenty získajú: %2</translation>
         <translation>bod je koncom vybranej krivky: vyberte koniec inej krivky</translation>
     </message>
     <message>
+        <source>pick a third point to hold at the middle of the two</source>
+        <translation>vyberte tretí bod, ktorý sa drží v strede medzi dvoma</translation>
+    </message>
+    <message>
+        <source>pick a line, an arc or a second point</source>
+        <translation>vyberte čiaru, oblúk alebo druhý bod</translation>
+    </message>
+    <message>
         <source>pick a curve of the first one&apos;s kind</source>
         <translation>Vyberte krivku prvého druhu</translation>
     </message>
     <message>
         <source>it does not fit</source>
         <translation>To sa nezmestí</translation>
+    </message>
+    <message>
+        <source>Midpoint added: the middle point is held halfway between the other two, kept as a Symmetry about it.</source>
+        <translation>Stredný bod pridaný: stredný bod sa drží v polovici medzi ostatnými dvoma a zachová sa ako Symetria podľa neho.</translation>
     </message>
     <message>
         <source>%1: %2 of %3 added; the others were refused: %4</source>
@@ -36163,6 +38006,14 @@ Udržané spolu, komponenty získajú: %2</translation>
     <message>
         <source>a line or a spline handle, or two points or midpoints</source>
         <translation>Čiara alebo rukoväť spline, alebo dva body alebo stredové body</translation>
+    </message>
+    <message>
+        <source>the point to hold at the middle of the two</source>
+        <translation>bod, ktorý sa drží v strede medzi dvoma</translation>
+    </message>
+    <message>
+        <source>a point and a line or arc, two lines or arcs, or three points</source>
+        <translation>bod a čiara alebo oblúk, dve čiary alebo oblúky, alebo tri body</translation>
     </message>
     <message>
         <source>a line to mirror about or a point as the center</source>
@@ -36323,6 +38174,14 @@ Udržané spolu, komponenty získajú: %2</translation>
     <message>
         <source>Could not paste: %1</source>
         <translation>Nepodarilo sa vložiť: %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n drafting entities a sketch has no place for left out</source>
+        <translation>
+            <numerusform>%n kresliaca entita, pre ktorú nemá skica miesto, bola vynechaná</numerusform>
+            <numerusform>%n kresliace entity, pre ktoré nemá skica miesto, boli vynechané</numerusform>
+            <numerusform>%n kresliacich entít, pre ktoré nemá skica miesto, bolo vynechaných</numerusform>
+        </translation>
     </message>
     <message>
         <source>Pasted: %1.</source>
@@ -38036,6 +39895,26 @@ Udržané spolu, komponenty získajú: %2</translation>
         <source>Roll: check the value.</source>
         <translation>Klonenie: skontrolujte hodnotu.</translation>
     </message>
+    <message>
+        <source>This feature makes no curve: pick a curve feature&apos;s curve, or geometry in the view.</source>
+        <translation>Tento prvok nevytvára krivku: vyberte krivku prvku krivky alebo geometriu v zobrazení.</translation>
+    </message>
+    <message>
+        <source>Shows or hides %1</source>
+        <translation>Zobrazí alebo skryje %1</translation>
+    </message>
+    <message>
+        <source>The drawing&apos;s 2D content could not be read: %1</source>
+        <translation>2D obsah výkresu sa nepodarilo prečítať: %1</translation>
+    </message>
+    <message>
+        <source>The drawing&apos;s 3D content could not be read: %1</source>
+        <translation>3D obsah výkresu sa nepodarilo prečítať: %1</translation>
+    </message>
+    <message>
+        <source>Made smaller to fit the frame: %1 %2 high</source>
+        <translation>Zmenšené, aby sa zmestilo do rámčeka: výška %1 %2</translation>
+    </message>
 </context>
 <context>
     <name>QPlatformTheme</name>
@@ -38104,6 +39983,85 @@ Udržané spolu, komponenty získajú: %2</translation>
     </message>
 </context>
 <context>
+    <name>RecognizeThreads</name>
+    <message>
+        <source>%1 mm</source>
+        <translation>%1 mm</translation>
+    </message>
+    <message>
+        <source>Recognize Threads…</source>
+        <translation>Rozpoznať závity…</translation>
+    </message>
+    <message>
+        <source>%1 internal thread, %2 long</source>
+        <translation>Vnútorný závit %1, dĺžka %2</translation>
+    </message>
+    <message>
+        <source>%1 external thread, %2 long</source>
+        <translation>Vonkajší závit %1, dĺžka %2</translation>
+    </message>
+    <message>
+        <source>Internal thread of pitch %1, %2 long: choose its size</source>
+        <translation>Vnútorný závit s roztečou %1, dĺžka %2: vyberte jeho veľkosť</translation>
+    </message>
+    <message>
+        <source>External thread of pitch %1, %2 long: choose its size</source>
+        <translation>Vonkajší závit s roztečou %1, dĺžka %2: vyberte jeho veľkosť</translation>
+    </message>
+    <message>
+        <source>Internal thread of Ø%1 and pitch %2: no size of the thread table fits</source>
+        <translation>Vnútorný závit Ø%1 s roztečou %2: žiadna veľkosť z tabuľky závitov nevyhovuje</translation>
+    </message>
+    <message>
+        <source>External thread of Ø%1 and pitch %2: no size of the thread table fits</source>
+        <translation>Vonkajší závit Ø%1 s roztečou %2: žiadna veľkosť z tabuľky závitov nevyhovuje</translation>
+    </message>
+    <message>
+        <source>%1, left-hand</source>
+        <translation>%1, ľavotočivý</translation>
+    </message>
+    <message>
+        <source>%1 (cannot be converted: %2)</source>
+        <translation>%1 (nedá sa konvertovať: %2)</translation>
+    </message>
+    <message>
+        <source>Could not recognize threads in %1: %2</source>
+        <translation>Závity v objekte %1 sa nepodarilo rozpoznať: %2</translation>
+    </message>
+    <message>
+        <source>No modeled threads found in %1.</source>
+        <translation>V objekte %1 sa nenašli žiadne modelované závity.</translation>
+    </message>
+    <message>
+        <source>Recognize Threads</source>
+        <translation>Rozpoznať závity</translation>
+    </message>
+    <message>
+        <source>Threads modeled as grooves in %1. Checked threads become cosmetic threads: the grooves are replaced by the plain hole or shaft, and the imported body stays as it was before the conversion.</source>
+        <translation>Závity modelované ako drážky v objekte %1. Označené závity sa zmenia na kozmetické závity: drážky sa nahradia hladkým otvorom alebo hriadeľom a importované teleso zostane také, aké bolo pred konverziou.</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Veľkosť</translation>
+    </message>
+    <message>
+        <source>Convert</source>
+        <translation>Konvertovať</translation>
+    </message>
+    <message>
+        <source>Choose a size</source>
+        <translation>Vyberte veľkosť</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n thread(s) converted to cosmetic threads.</source>
+        <translation>
+            <numerusform>%n závit bol konvertovaný na kozmetický závit.</numerusform>
+            <numerusform>%n závity boli konvertované na kozmetické závity.</numerusform>
+            <numerusform>%n závitov bolo konvertovaných na kozmetické závity.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>RemoteController</name>
     <message>
         <source>S&amp;ync Now</source>
@@ -38116,6 +40074,70 @@ Udržané spolu, komponenty získajú: %2</translation>
 </context>
 <context>
     <name>RenderDevice</name>
+    <message>
+        <source>CPU: %1</source>
+        <translation>CPU: %1</translation>
+    </message>
+    <message>
+        <source>Automatic (%1)</source>
+        <translation>Automaticky (%1)</translation>
+    </message>
+    <message>
+        <source>NVIDIA CUDA GPUs</source>
+        <translation>GPU NVIDIA CUDA</translation>
+    </message>
+    <message>
+        <source>NVIDIA OptiX GPUs</source>
+        <translation>GPU NVIDIA OptiX</translation>
+    </message>
+    <message>
+        <source>AMD HIP GPUs</source>
+        <translation>GPU AMD HIP</translation>
+    </message>
+    <message>
+        <source>Apple Metal GPUs</source>
+        <translation>GPU Apple Metal</translation>
+    </message>
+    <message>
+        <source>Intel oneAPI GPUs</source>
+        <translation>GPU Intel oneAPI</translation>
+    </message>
+    <message>
+        <source>%1 GPUs</source>
+        <translation>GPU %1</translation>
+    </message>
+    <message>
+        <source>%1, but their driver was not found</source>
+        <translation>%1, ale ich ovládač sa nenašiel</translation>
+    </message>
+    <message>
+        <source>%1, but this installation lacks the programs that render on them</source>
+        <translation>%1, ale v tejto inštalácii chýbajú programy, ktoré na nich vykresľujú</translation>
+    </message>
+    <message>
+        <source>%1, and none was found</source>
+        <translation>%1, a žiadna sa nenašla</translation>
+    </message>
+    <message>
+        <source>Render devices not listed: %1</source>
+        <translation>Zariadenia na vykresľovanie, ktoré nie sú uvedené: %1</translation>
+    </message>
+    <message>
+        <source>No GPU for rendering was found</source>
+        <translation>Nenašlo sa žiadne GPU na vykresľovanie</translation>
+    </message>
+    <message>
+        <source>No GPU for rendering: this MitCad renders on the CPU only</source>
+        <translation>Žiadne GPU na vykresľovanie: tento MitCad vykresľuje iba na CPU</translation>
+    </message>
+    <message>
+        <source>No GPU for rendering: this MitCad renders on %1</source>
+        <translation>Žiadne GPU na vykresľovanie: tento MitCad vykresľuje na %1</translation>
+    </message>
+    <message>
+        <source>%1. Rendering uses the CPU.</source>
+        <translation>%1. Vykresľovanie prebieha na CPU.</translation>
+    </message>
     <message>
         <source>there is no render worker</source>
         <translation>Neexistuje žiadny renderovací pracovník</translation>
@@ -38334,12 +40356,20 @@ Udržané spolu, komponenty získajú: %2</translation>
         <translation>Vzhľad</translation>
     </message>
     <message>
+        <source>Filters</source>
+        <translation>Filtre</translation>
+    </message>
+    <message>
         <source>New Setup</source>
         <translation>Nastavenie</translation>
     </message>
     <message>
         <source>Auto Constrain</source>
         <translation>Auto väzby</translation>
+    </message>
+    <message>
+        <source>Profiles</source>
+        <translation>Profily</translation>
     </message>
     <message>
         <source>Fasteners</source>
@@ -38376,6 +40406,10 @@ Udržané spolu, komponenty získajú: %2</translation>
     <message>
         <source>Insert</source>
         <translation>Vložiť</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Vytvoriť</translation>
     </message>
     <message>
         <source>Mesh</source>
@@ -38420,10 +40454,6 @@ Udržané spolu, komponenty získajú: %2</translation>
     <message>
         <source>BOM</source>
         <translation>BOM</translation>
-    </message>
-    <message>
-        <source>Notes</source>
-        <translation>Poznámky</translation>
     </message>
     <message>
         <source>Analysis</source>
@@ -38486,8 +40516,56 @@ Udržané spolu, komponenty získajú: %2</translation>
         <translation>Kóta</translation>
     </message>
     <message>
+        <source>Multiline</source>
+        <translation>Viacriadkový</translation>
+    </message>
+    <message>
+        <source>Multileader</source>
+        <translation>Viac. čiara</translation>
+    </message>
+    <message>
+        <source>Leader</source>
+        <translation>Vodiaca čiara</translation>
+    </message>
+    <message>
         <source>Fillet</source>
         <translation>Zaoblenie</translation>
+    </message>
+    <message>
+        <source>Layer Off</source>
+        <translation>Vypnúť</translation>
+    </message>
+    <message>
+        <source>Freeze</source>
+        <translation>Zmraziť</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>Zamknúť</translation>
+    </message>
+    <message>
+        <source>Unlock</source>
+        <translation>Odomknúť</translation>
+    </message>
+    <message>
+        <source>Merge</source>
+        <translation>Zlúčiť</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Odstrániť</translation>
+    </message>
+    <message>
+        <source>Thaw All</source>
+        <translation>Rozmraziť vš.</translation>
+    </message>
+    <message>
+        <source>To Sheet</source>
+        <translation>Na hárok</translation>
+    </message>
+    <message>
+        <source>Current</source>
+        <translation>Aktuálna</translation>
     </message>
     <message>
         <source>Horiz/Vert</source>
@@ -38732,6 +40810,10 @@ Udržané spolu, komponenty získajú: %2</translation>
     <message>
         <source>Centerline</source>
         <translation>Stredová čiara</translation>
+    </message>
+    <message>
+        <source>Custom Table</source>
+        <translation>Vlastná tabuľka</translation>
     </message>
     <message>
         <source>Circular Pattern</source>
@@ -39646,14 +41728,6 @@ Udržané spolu, komponenty získajú: %2</translation>
         <translation>Nastav.: Git</translation>
     </message>
     <message>
-        <source>Selection Filters</source>
-        <translation>Filtre výberu</translation>
-    </message>
-    <message>
-        <source>Selection Filter</source>
-        <translation>Filter výberu</translation>
-    </message>
-    <message>
         <source>Projected Curve</source>
         <translation>Premiet. krivka</translation>
     </message>
@@ -39684,6 +41758,58 @@ Udržané spolu, komponenty získajú: %2</translation>
     <message>
         <source>Joints</source>
         <translation>Spoje</translation>
+    </message>
+    <message>
+        <source>Simplify Spline</source>
+        <translation>Zjednodušiť</translation>
+    </message>
+    <message>
+        <source>2D Sketches</source>
+        <translation>2D skice</translation>
+    </message>
+    <message>
+        <source>Surfaces</source>
+        <translation>Plochy</translation>
+    </message>
+    <message>
+        <source>Meshes</source>
+        <translation>Siete</translation>
+    </message>
+    <message>
+        <source>Annot.</source>
+        <translation>Pozn.</translation>
+    </message>
+    <message>
+        <source>Sketch Line</source>
+        <translation>Čiara skice</translation>
+    </message>
+    <message>
+        <source>Sketch Circle</source>
+        <translation>Kruh skice</translation>
+    </message>
+    <message>
+        <source>Hatch Fill</source>
+        <translation>Šrafovanie</translation>
+    </message>
+    <message>
+        <source>Finish Sketch</source>
+        <translation>Dokončiť skicu</translation>
+    </message>
+    <message>
+        <source>Cancel Sketch</source>
+        <translation>Zrušiť skicu</translation>
+    </message>
+    <message>
+        <source>Join Open Ends</source>
+        <translation>Spojiť konce</translation>
+    </message>
+    <message>
+        <source>Merge Regions</source>
+        <translation>Zlúčiť oblasti</translation>
+    </message>
+    <message>
+        <source>Check Sketch</source>
+        <translation>Skontrolovať</translation>
     </message>
     <message>
         <source>Capture Position</source>
@@ -39798,6 +41924,10 @@ Udržané spolu, komponenty získajú: %2</translation>
         <translation>Rovina dráhy</translation>
     </message>
     <message>
+        <source>Annotations</source>
+        <translation>Poznámky</translation>
+    </message>
+    <message>
         <source>Open Log Folder</source>
         <translation>Priečinok denn.</translation>
     </message>
@@ -39820,6 +41950,14 @@ Udržané spolu, komponenty získajú: %2</translation>
     <message>
         <source>Center Point Slot</source>
         <translation>Drážka stredom</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>Filter</translation>
+    </message>
+    <message>
+        <source>Close with a Line</source>
+        <translation>Uzavrieť čiarou</translation>
     </message>
 </context>
 <context>
@@ -40121,6 +42259,18 @@ Udržané spolu, komponenty získajú: %2</translation>
         <translation>Zdieľať</translation>
     </message>
     <message>
+        <source>Drafting</source>
+        <translation>Kreslenie</translation>
+    </message>
+    <message>
+        <source>Draw</source>
+        <translation>Kresliť</translation>
+    </message>
+    <message>
+        <source>Layers</source>
+        <translation>Vrstvy</translation>
+    </message>
+    <message>
         <source>Project / Intersect</source>
         <translation>Premietnuť / pretnúť</translation>
     </message>
@@ -40221,6 +42371,10 @@ Udržané spolu, komponenty získajú: %2</translation>
     <message>
         <source>a plane that is gone</source>
         <translation>rovina, ktorá zanikla</translation>
+    </message>
+    <message>
+        <source>%1 plane of %2</source>
+        <translation>Rovina %1 z %2</translation>
     </message>
     <message>
         <source>offset %1</source>
@@ -42925,6 +45079,10 @@ Udržané spolu, komponenty získajú: %2</translation>
         <translation>Vrcholový uhol</translation>
     </message>
     <message>
+        <source>Inner Diameter</source>
+        <translation>Vnútorný priemer</translation>
+    </message>
+    <message>
         <source>Inset</source>
         <translation>Odsadenie</translation>
     </message>
@@ -43391,6 +45549,10 @@ Udržané spolu, komponenty získajú: %2</translation>
     <message>
         <source>Text</source>
         <translation>Text</translation>
+    </message>
+    <message>
+        <source>Z Offset</source>
+        <translation>Posun Z</translation>
     </message>
     <message>
         <source>%1 of Side 2</source>
@@ -44091,8 +46253,8 @@ Udržané spolu, komponenty získajú: %2</translation>
         <translation>Pridať nehnuteľnosť</translation>
     </message>
     <message>
-        <source>Automatic: masses, areas and volumes take the design&apos;s decimals, other values as many as they have</source>
-        <translation>Automaticky: hmotnosti, plochy a objemy preberajú desatinné miesta modelu, ostatné hodnoty toľko, koľko majú</translation>
+        <source>Automatic: the design&apos;s Decimals when it has them, else as many as the value has</source>
+        <translation>Automaticky: desatinné miesta modelu, ak ich má, inak toľko, koľko má hodnota</translation>
     </message>
     <message>
         <source>Level</source>
@@ -44315,6 +46477,10 @@ Udržané spolu, komponenty získajú: %2</translation>
     <message>
         <source>Auto</source>
         <translation>Auto</translation>
+    </message>
+    <message>
+        <source>Automatic: dark on a light background, light on a dark one</source>
+        <translation>Automaticky: tmavé na svetlom pozadí, svetlé na tmavom</translation>
     </message>
     <message numerus="yes">
         <source>%n annotation(s)</source>
@@ -45142,6 +47308,10 @@ Udržané spolu, komponenty získajú: %2</translation>
         <translation>Pozícia %1</translation>
     </message>
     <message>
+        <source>display state %1</source>
+        <translation>stav zobrazenia %1</translation>
+    </message>
+    <message>
         <source>purchased item %1</source>
         <translation>zakúpená položka %1</translation>
     </message>
@@ -45486,6 +47656,10 @@ Udržané spolu, komponenty získajú: %2</translation>
         <translation>Odstrániť z konštrukčnej sady</translation>
     </message>
     <message>
+        <source>Dependencies…</source>
+        <translation>Závislosti…</translation>
+    </message>
+    <message>
         <source>Save as Holder…</source>
         <translation>Uložiť ako držiak…</translation>
     </message>
@@ -45604,6 +47778,11 @@ Udržané spolu, komponenty získajú: %2</translation>
         <translation>Animácia %1</translation>
     </message>
     <message>
+        <source>Sketches</source>
+        <comment>a component&apos;s context menu: its sketches shown or hidden</comment>
+        <translation>Skice</translation>
+    </message>
+    <message>
         <source>Show in Timeline Only</source>
         <translation>Zobraziť len na časovej osi</translation>
     </message>
@@ -45656,6 +47835,11 @@ Udržané spolu, komponenty získajú: %2</translation>
         <translation>Možnosti dosky…</translation>
     </message>
     <message>
+        <source>Link</source>
+        <comment>a linked design&apos;s context menu: its file, its parts and its envelope</comment>
+        <translation>Odkaz</translation>
+    </message>
+    <message>
         <source>Locate Missing File…</source>
         <translation>Vyhľadať chýbajúci súbor…</translation>
     </message>
@@ -45691,6 +47875,23 @@ Udržané spolu, komponenty získajú: %2</translation>
     <message>
         <source>Reset Pose</source>
         <translation>Resetovať pózu</translation>
+    </message>
+    <message>
+        <source>Pose</source>
+        <comment>a component&apos;s context menu: its assembly pose</comment>
+        <translation>Poloha</translation>
+    </message>
+    <message>
+        <source>Show in Whole Design</source>
+        <translation>Zobraziť v celom modeli</translation>
+    </message>
+    <message>
+        <source>Show in Subassembly</source>
+        <translation>Zobraziť v podzostave</translation>
+    </message>
+    <message>
+        <source>Save Display State</source>
+        <translation>Uložiť stav zobrazenia</translation>
     </message>
     <message>
         <source>Edit %1</source>
@@ -45803,6 +48004,10 @@ Udržané spolu, komponenty získajú: %2</translation>
     <message>
         <source>Edit Named View…</source>
         <translation>Upraviť pomenované zobrazenie…</translation>
+    </message>
+    <message>
+        <source>Display State</source>
+        <translation>Stav zobrazenia</translation>
     </message>
     <message>
         <source>New Section Analysis</source>
@@ -45983,6 +48188,14 @@ Udržané spolu, komponenty získajú: %2</translation>
     <message>
         <source>Capture Again</source>
         <translation>Zachytiť znova</translation>
+    </message>
+    <message>
+        <source>Apply Display State</source>
+        <translation>Použiť stav zobrazenia</translation>
+    </message>
+    <message>
+        <source>Update with Current Display</source>
+        <translation>Aktualizovať podľa aktuálneho zobrazenia</translation>
     </message>
     <message>
         <source>Add Purchased Item…</source>
@@ -46393,6 +48606,14 @@ Udržané spolu, komponenty získajú: %2</translation>
         <translation>Názov skupiny:</translation>
     </message>
     <message>
+        <source>Edit Frame</source>
+        <translation>Upraviť rám</translation>
+    </message>
+    <message>
+        <source>Delete Frame</source>
+        <translation>Odstrániť rám</translation>
+    </message>
+    <message>
         <source>The fit changes the parameter %1, which other places use too.</source>
         <translation>Fit mení parameter %1, ktorý používajú aj iné miesta.</translation>
     </message>
@@ -46673,6 +48894,10 @@ Späť vráti úpravu aj rozdelenie naraz.</translation>
         <translation>Tento model</translation>
     </message>
     <message>
+        <source>Clear Face Appearances</source>
+        <translation>Vymazať vzhľady stien</translation>
+    </message>
+    <message>
         <source>Default Material…</source>
         <translation>Predvolený materiál…</translation>
     </message>
@@ -46711,6 +48936,58 @@ Späť vráti úpravu aj rozdelenie naraz.</translation>
     <message>
         <source>Some rows were left as they are: dimmed by Isolate, hidden with a component above them, or following a Show When condition.</source>
         <translation>Niektoré riadky zostali nezmenené: stlmené funkciou Izolovať, skryté komponentom nad nimi alebo riadiace sa podmienkou Zobraziť, keď.</translation>
+    </message>
+    <message>
+        <source>Origins</source>
+        <translation>Počiatky</translation>
+    </message>
+    <message>
+        <source>Planes</source>
+        <translation>Roviny</translation>
+    </message>
+    <message>
+        <source>Axes</source>
+        <translation>Osi</translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation>Body</translation>
+    </message>
+    <message>
+        <source>Curves</source>
+        <translation>Krivky</translation>
+    </message>
+    <message>
+        <source>Planar Sketches</source>
+        <translation>Rovinné skice</translation>
+    </message>
+    <message>
+        <source>3D Sketches</source>
+        <translation>3D skice</translation>
+    </message>
+    <message>
+        <source>Surface Bodies</source>
+        <translation>Plošné telesá</translation>
+    </message>
+    <message>
+        <source>Mesh Bodies</source>
+        <translation>Sieťové telesá</translation>
+    </message>
+    <message>
+        <source>Joints</source>
+        <translation>Spoje</translation>
+    </message>
+    <message>
+        <source>Model Annotations</source>
+        <translation>Poznámky modelu</translation>
+    </message>
+    <message>
+        <source>Hidden in the whole design or in a subassembly above; show it there</source>
+        <translation>Skryté v celom modeli alebo v nadradenej podzostave; zobrazte ho tam</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Žiadny</translation>
     </message>
 </context>
 <context>
@@ -47140,8 +49417,20 @@ Späť vráti úpravu aj rozdelenie naraz.</translation>
         <translation>Vpravo</translation>
     </message>
     <message>
-        <source>Double-click to look from here</source>
-        <translation>Dvojklik pre zobrazenie odtiaľto</translation>
+        <source>Click to look from here</source>
+        <translation>Kliknutím zobrazíte odtiaľto</translation>
+    </message>
+    <message>
+        <source>Click to look from here with the display state %1</source>
+        <translation>Kliknutím sa pozriete odtiaľto so stavom zobrazenia %1</translation>
+    </message>
+    <message>
+        <source>Display States</source>
+        <translation>Stavy zobrazenia</translation>
+    </message>
+    <message>
+        <source>Double-click to apply this display state</source>
+        <translation>Dvojitým kliknutím použijete tento stav zobrazenia</translation>
     </message>
     <message>
         <source>Selection Sets</source>
@@ -52097,8 +54386,32 @@ Späť vráti úpravu aj rozdelenie naraz.</translation>
         <translation>%1 vybraných, %2 chýba</translation>
     </message>
     <message>
+        <source>%1 selected, 1 with an error</source>
+        <translation>%1 vybraných, s chybou: 1</translation>
+    </message>
+    <message>
+        <source>%1 selected, %2 with errors</source>
+        <translation>%1 vybraných, s chybami: %2</translation>
+    </message>
+    <message>
+        <source>%1 selected, 1 with a warning</source>
+        <translation>%1 vybraných, s varovaním: 1</translation>
+    </message>
+    <message>
+        <source>%1 selected, %2 with warnings</source>
+        <translation>%1 vybraných, s varovaniami: %2</translation>
+    </message>
+    <message>
         <source>%1 (missing)</source>
         <translation>%1 (chýba)</translation>
+    </message>
+    <message>
+        <source>%1 (error)</source>
+        <translation>%1 (chyba)</translation>
+    </message>
+    <message>
+        <source>%1 (warning)</source>
+        <translation>%1 (varovanie)</translation>
     </message>
     <message>
         <source>The operation acts on every eligible body while none is picked</source>
@@ -53760,6 +56073,10 @@ Click: %2</translation>
         <translation> (skryté)</translation>
     </message>
     <message>
+        <source> — the cut failed here</source>
+        <translation> — tu rez zlyhal</translation>
+    </message>
+    <message>
         <source> — outside current cut</source>
         <translation> — vonkajší prúdový rez</translation>
     </message>
@@ -53820,6 +56137,341 @@ Click: %2</translation>
     <message>
         <source>%1 cannot be written: %2</source>
         <translation>%1 nie je možné napísať: %2</translation>
+    </message>
+</context>
+<context>
+    <name>mitcad::DependenciesDialog</name>
+    <message>
+        <source>%1 in %2</source>
+        <translation>%1 v %2</translation>
+    </message>
+    <message>
+        <source>%1 (suppressed)</source>
+        <translation>%1 (potlačené)</translation>
+    </message>
+    <message>
+        <source>%1 = %2</source>
+        <translation>%1 = %2</translation>
+    </message>
+    <message>
+        <source>XZ Plane</source>
+        <translation>Rovina XZ</translation>
+    </message>
+    <message>
+        <source>YZ Plane</source>
+        <translation>Rovina YZ</translation>
+    </message>
+    <message>
+        <source>XY Plane</source>
+        <translation>Rovina XY</translation>
+    </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 z %2</translation>
+    </message>
+    <message>
+        <source>Linked file %1</source>
+        <translation>Prepojený súbor %1</translation>
+    </message>
+    <message>
+        <source>Assembly around the design (%1)</source>
+        <translation>Zostava okolo modelu (%1)</translation>
+    </message>
+    <message>
+        <source>A feature the design no longer has</source>
+        <translation>Prvok, ktorý už model nemá</translation>
+    </message>
+    <message>
+        <source>Sketch plane</source>
+        <translation>Rovina skice</translation>
+    </message>
+    <message>
+        <source>Projection</source>
+        <translation>Projekcia</translation>
+    </message>
+    <message>
+        <source>Projected sketch</source>
+        <translation>Premietnutá skica</translation>
+    </message>
+    <message>
+        <source>Profile</source>
+        <translation>Profil</translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <translation>Dráha</translation>
+    </message>
+    <message>
+        <source>Parameter</source>
+        <translation>Parameter</translation>
+    </message>
+    <message>
+        <source>Parameter %1</source>
+        <translation>Parameter %1</translation>
+    </message>
+    <message>
+        <source>Formula</source>
+        <translation>Vzorec</translation>
+    </message>
+    <message>
+        <source>Formula with %1</source>
+        <translation>Vzorec s %1</translation>
+    </message>
+    <message>
+        <source>Cut scope</source>
+        <translation>Rozsah rezu</translation>
+    </message>
+    <message>
+        <source>Geometry at a placement</source>
+        <translation>Geometria v umiestnení</translation>
+    </message>
+    <message>
+        <source>Positions it</source>
+        <translation>Určuje jeho polohu</translation>
+    </message>
+    <message>
+        <source>Pattern</source>
+        <translation>Vzor</translation>
+    </message>
+    <message>
+        <source>Placement</source>
+        <translation>Umiestnenie</translation>
+    </message>
+    <message>
+        <source>Linked file</source>
+        <translation>Prepojený súbor</translation>
+    </message>
+    <message>
+        <source>Linked to the assembly</source>
+        <translation>Prepojené so zostavou</translation>
+    </message>
+    <message>
+        <source>Input</source>
+        <translation>Vstup</translation>
+    </message>
+    <message>
+        <source>%1 at %2</source>
+        <translation>%1 pri %2</translation>
+    </message>
+    <message>
+        <source>Source is gone</source>
+        <translation>Zdroj už neexistuje</translation>
+    </message>
+    <message>
+        <source>No longer matches its source</source>
+        <translation>Už nezodpovedá svojmu zdroju</translation>
+    </message>
+    <message>
+        <source>Missing</source>
+        <translation>Chýba</translation>
+    </message>
+    <message>
+        <source>Fails</source>
+        <translation>Zlyháva</translation>
+    </message>
+    <message>
+        <source>Fails: %1</source>
+        <translation>Zlyháva: %1</translation>
+    </message>
+    <message>
+        <source>External</source>
+        <translation>Externé</translation>
+    </message>
+    <message>
+        <source>Circular: leads back to an object above</source>
+        <translation>Kruhová závislosť: vedie späť k objektu vyššie</translation>
+    </message>
+    <message>
+        <source>Also listed above</source>
+        <translation>Uvedené aj vyššie</translation>
+    </message>
+    <message>
+        <source>Fails with the change</source>
+        <translation>Zlyhá po zmene</translation>
+    </message>
+    <message>
+        <source>Fails with the change: %1</source>
+        <translation>Zlyhá po zmene: %1</translation>
+    </message>
+    <message>
+        <source>Loses an input</source>
+        <translation>Stratí vstup</translation>
+    </message>
+    <message>
+        <source>Fails now</source>
+        <translation>Zlyháva už teraz</translation>
+    </message>
+    <message>
+        <source>Built in the preview</source>
+        <translation>Vytvorené v náhľade</translation>
+    </message>
+    <message>
+        <source>Not evaluated in the preview</source>
+        <translation>Nevyhodnotené v náhľade</translation>
+    </message>
+    <message>
+        <source>May change</source>
+        <translation>Môže sa zmeniť</translation>
+    </message>
+    <message>
+        <source>Dependencies</source>
+        <translation>Závislosti</translation>
+    </message>
+    <message>
+        <source>Object</source>
+        <translation>Objekt</translation>
+    </message>
+    <message>
+        <source>Dependency</source>
+        <translation>Závislosť</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>Stav</translation>
+    </message>
+    <message>
+        <source>What If</source>
+        <translation>Čo ak</translation>
+    </message>
+    <message>
+        <source>What a change of the object may affect, before it is made</source>
+        <translation>Čo môže zmena objektu ovplyvniť, ešte predtým, ako sa vykoná</translation>
+    </message>
+    <message>
+        <source>No Change</source>
+        <translation>Bez zmeny</translation>
+    </message>
+    <message>
+        <source>Edit It</source>
+        <translation>Upraviť objekt</translation>
+    </message>
+    <message>
+        <source>Delete It</source>
+        <translation>Odstrániť objekt</translation>
+    </message>
+    <message>
+        <source>Affected Objects</source>
+        <translation>Ovplyvnené objekty</translation>
+    </message>
+    <message>
+        <source>Effect</source>
+        <translation>Účinok</translation>
+    </message>
+    <message>
+        <source>Reached Through</source>
+        <translation>Prostredníctvom</translation>
+    </message>
+    <message>
+        <source>Show Dependencies</source>
+        <translation>Zobraziť závislosti</translation>
+    </message>
+    <message>
+        <source>Show what the chosen object is made from and what is made from it</source>
+        <translation>Zobraziť, z čoho vzniká vybraný objekt a čo vzniká z neho</translation>
+    </message>
+    <message>
+        <source>Find in Browser</source>
+        <translation>Nájsť v prehliadači</translation>
+    </message>
+    <message>
+        <source>Find in Timeline</source>
+        <translation>Nájsť v časovej osi</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Upraviť</translation>
+    </message>
+    <message>
+        <source>Close this window and edit the chosen feature</source>
+        <translation>Zavrieť toto okno a upraviť vybraný prvok</translation>
+    </message>
+    <message>
+        <source>Could not list the dependencies while the design is computing. Try again when it is done.</source>
+        <translation>Závislosti sa nedajú zobraziť, kým sa model prepočítava. Skúste to znova, keď sa výpočet dokončí.</translation>
+    </message>
+    <message>
+        <source>Could not list the dependencies: %1</source>
+        <translation>Závislosti sa nepodarilo zobraziť: %1</translation>
+    </message>
+    <message>
+        <source>Made From (%1)</source>
+        <translation>Vzniká z (%1)</translation>
+    </message>
+    <message>
+        <source>Used By (%1)</source>
+        <translation>Použité v (%1)</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 is made from %n object(s)</source>
+        <translation>
+            <numerusform>%1 vzniká z %n objektu</numerusform>
+            <numerusform>%1 vzniká z %n objektov</numerusform>
+            <numerusform>%1 vzniká z %n objektov</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>and used by %n.</source>
+        <translation>
+            <numerusform>a používa ho %n objekt.</numerusform>
+            <numerusform>a používajú ho %n objekty.</numerusform>
+            <numerusform>a používa ho %n objektov.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Not every path is listed: there are too many.</source>
+        <translation>Nie sú uvedené všetky cesty: je ich príliš veľa.</translation>
+    </message>
+    <message>
+        <source>Could not list what it affects while the design is computing.</source>
+        <translation>Nedá sa zistiť, čo ovplyvní, kým sa model prepočítava.</translation>
+    </message>
+    <message>
+        <source>Could not list what it affects: %1</source>
+        <translation>Nepodarilo sa zistiť, čo ovplyvní: %1</translation>
+    </message>
+    <message>
+        <source>Directly</source>
+        <translation>Priamo</translation>
+    </message>
+    <message numerus="yes">
+        <source>Deleting it affects %n object(s)</source>
+        <translation>
+            <numerusform>Odstránenie ovplyvní %n objekt</numerusform>
+            <numerusform>Odstránenie ovplyvní %n objekty</numerusform>
+            <numerusform>Odstránenie ovplyvní %n objektov</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Editing it may change %n object(s)</source>
+        <translation>
+            <numerusform>Úprava môže zmeniť %n objekt</numerusform>
+            <numerusform>Úprava môže zmeniť %n objekty</numerusform>
+            <numerusform>Úprava môže zmeniť %n objektov</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>in %1.</source>
+        <translation>v %1.</translation>
+    </message>
+    <message numerus="yes">
+        <source>The open preview fails %n of them that build now.</source>
+        <translation>
+            <numerusform>Otvorený náhľad spôsobí zlyhanie %n z nich, ktoré sa teraz vytvárajú.</numerusform>
+            <numerusform>Otvorený náhľad spôsobí zlyhanie %n z nich, ktoré sa teraz vytvárajú.</numerusform>
+            <numerusform>Otvorený náhľad spôsobí zlyhanie %n z nich, ktoré sa teraz vytvárajú.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Whether they still build is known only once the change is made.</source>
+        <translation>Či sa ešte vytvoria, bude známe až po vykonaní zmeny.</translation>
+    </message>
+    <message>
+        <source>%1 has nothing in the Browser.</source>
+        <translation>%1 nemá nič v prehliadači.</translation>
+    </message>
+    <message>
+        <source>%1 has nothing in the Timeline.</source>
+        <translation>%1 nemá nič na časovej osi.</translation>
     </message>
 </context>
 <context>
@@ -54043,6 +56695,184 @@ Click: %2</translation>
     <message>
         <source>A list needs at least one value.</source>
         <translation>Zoznam musí obsahovať aspoň jednu hodnotu.</translation>
+    </message>
+</context>
+<context>
+    <name>mitcad::DraftLayerList</name>
+    <message>
+        <source>On: click to turn the layer off</source>
+        <translation>Zapnutá: kliknutím vrstvu vypnete</translation>
+    </message>
+    <message>
+        <source>Off: click to turn the layer on</source>
+        <translation>Vypnutá: kliknutím vrstvu zapnete</translation>
+    </message>
+    <message>
+        <source>Frozen: click to thaw the layer</source>
+        <translation>Zmrazená: kliknutím vrstvu rozmrazíte</translation>
+    </message>
+    <message>
+        <source>Thawed: click to freeze the layer</source>
+        <translation>Rozmrazená: kliknutím vrstvu zmrazíte</translation>
+    </message>
+    <message>
+        <source>Locked: click to unlock the layer</source>
+        <translation>Zamknutá: kliknutím vrstvu odomknete</translation>
+    </message>
+    <message>
+        <source>Unlocked: click to lock the layer</source>
+        <translation>Odomknutá: kliknutím vrstvu zamknete</translation>
+    </message>
+    <message>
+        <source>Frozen in this viewport: click to thaw it here</source>
+        <translation>Zmrazená v tomto výreze: kliknutím ju tu rozmrazíte</translation>
+    </message>
+    <message>
+        <source>Thawed in this viewport: click to freeze it here</source>
+        <translation>Rozmrazená v tomto výreze: kliknutím ju tu zmrazíte</translation>
+    </message>
+    <message>
+        <source>The current layer: new entities are drawn on it</source>
+        <translation>Aktuálna vrstva: kreslia sa na nej nové entity</translation>
+    </message>
+    <message>
+        <source>Click to make the layer current</source>
+        <translation>Kliknutím nastavíte vrstvu ako aktuálnu</translation>
+    </message>
+    <message>
+        <source>ByLayer</source>
+        <translation>Podľa vrstvy</translation>
+    </message>
+    <message>
+        <source>ByBlock</source>
+        <translation>Podľa bloku</translation>
+    </message>
+    <message>
+        <source>Red</source>
+        <translation>Červená</translation>
+    </message>
+    <message>
+        <source>Yellow</source>
+        <translation>Žltá</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>Zelená</translation>
+    </message>
+    <message>
+        <source>Cyan</source>
+        <translation>Azúrová</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>Modrá</translation>
+    </message>
+    <message>
+        <source>Magenta</source>
+        <translation>Purpurová</translation>
+    </message>
+    <message>
+        <source>White</source>
+        <translation>Biela</translation>
+    </message>
+    <message>
+        <source>Gray</source>
+        <translation>Sivá</translation>
+    </message>
+    <message>
+        <source>Color %1</source>
+        <translation>Farba %1</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Predvolené</translation>
+    </message>
+    <message>
+        <source>%1 mm</source>
+        <translation>%1 mm</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Názov</translation>
+    </message>
+    <message>
+        <source>Current</source>
+        <translation>Aktuálne</translation>
+    </message>
+    <message>
+        <source>On</source>
+        <translation>Zapnuté</translation>
+    </message>
+    <message>
+        <source>Freeze</source>
+        <translation>Zmraziť</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>Zamknúť</translation>
+    </message>
+    <message>
+        <source>Color</source>
+        <translation>Farba</translation>
+    </message>
+    <message>
+        <source>Line Type</source>
+        <translation>Typ čiary</translation>
+    </message>
+    <message>
+        <source>Line Weight</source>
+        <translation>Hrúbka čiary</translation>
+    </message>
+    <message>
+        <source>Transparency</source>
+        <translation>Priehľadnosť</translation>
+    </message>
+    <message>
+        <source>Plot</source>
+        <translation>Tlač</translation>
+    </message>
+    <message>
+        <source>Plot Style</source>
+        <translation>Štýl tlače</translation>
+    </message>
+    <message>
+        <source>VP Freeze</source>
+        <translation>Zmrazenie vo výreze</translation>
+    </message>
+</context>
+<context>
+    <name>mitcad::DraftSnapToggles</name>
+    <message>
+        <source>Snaps</source>
+        <translation>Uchopenie</translation>
+    </message>
+    <message>
+        <source>Ortho</source>
+        <translation>Ortho</translation>
+    </message>
+    <message>
+        <source>Polar</source>
+        <translation>Polárne</translation>
+    </message>
+    <message>
+        <source>Tracking</source>
+        <translation>Sledovanie</translation>
+    </message>
+    <message>
+        <source>Turns the running object snaps on or off (%1)</source>
+        <translation>Zapína alebo vypína priebežné uchopenie objektov (%1)</translation>
+    </message>
+    <message>
+        <source>Turns ortho on or off (%1)</source>
+        <translation>Zapína alebo vypína režim ortho (%1)</translation>
+    </message>
+    <message>
+        <source>Turns polar tracking on or off (%1)</source>
+        <translation>Zapína alebo vypína polárne sledovanie (%1)</translation>
+    </message>
+    <message>
+        <source>Turns object snap tracking on or off (%1)</source>
+        <translation>Zapína alebo vypína sledovanie uchopenia objektov (%1)</translation>
     </message>
 </context>
 <context>
@@ -57328,6 +60158,10 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
         <translation>Zobrazí príkazy, ktoré ste použili naposledy, najnovšie ako prvé</translation>
     </message>
     <message>
+        <source>Shows the Start page</source>
+        <translation>Zobrazí úvodnú stránku</translation>
+    </message>
+    <message>
         <source>finish the sketch first</source>
         <translation>Najprv dokončiť skicu</translation>
     </message>
@@ -57604,10 +60438,6 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
         <translation>Domov</translation>
     </message>
     <message>
-        <source>Shows the Start page: recent designs, new designs and projects</source>
-        <translation>Zobrazuje úvodnú stránku: najnovšie modely, nové modely a projekty</translation>
-    </message>
-    <message>
         <source>Toolbar</source>
         <translation>Panel nástrojov</translation>
     </message>
@@ -57831,6 +60661,10 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
     <message>
         <source>&lt;br&gt;&lt;br&gt;Showing the first 8 items.</source>
         <translation>&lt;br&gt;&lt;br&gt;Zobrazuje sa prvých 8 položiek.</translation>
+    </message>
+    <message>
+        <source>Repair</source>
+        <translation>Opraviť</translation>
     </message>
     <message>
         <source>Select Chain</source>
@@ -58247,6 +61081,10 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
         <translation>Edit %1: znovu vyberte plochu, hranu, konštrukčnú rovinu alebo konštrukčné osi. Esc zruší.</translation>
     </message>
     <message>
+        <source>Edit %1: pick a face, edge, vertex, datum or sketch geometry again. Esc cancels.</source>
+        <translation>Upraviť %1: znova vyberte stenu, hranu, vrchol, základňu alebo geometriu skice. Esc zruší.</translation>
+    </message>
+    <message>
         <source>Edit %1: pick a face, edge, vertex or datum again. Esc cancels.</source>
         <translation>Edit %1: znovu vyberte plochu, hranu, vrchol alebo dátum. Esc zruší.</translation>
     </message>
@@ -58569,6 +61407,14 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
     <message>
         <source>Look At</source>
         <translation>Pohľad na</translation>
+    </message>
+    <message>
+        <source>Dependencies…</source>
+        <translation>Závislosti…</translation>
+    </message>
+    <message>
+        <source>Inspect</source>
+        <translation>Kontrola</translation>
     </message>
     <message>
         <source>Appearance</source>
@@ -59251,20 +62097,8 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
         <translation>Druhý výber: vzdialenosť, odsadenie alebo uhol medzi dvoma; prázdne: prvý samotný</translation>
     </message>
     <message>
-        <source>Note</source>
-        <translation>Poznámka</translation>
-    </message>
-    <message>
-        <source>Adds a note with an arrow to the face, edge or vertex picked</source>
-        <translation>Pridá poznámku so šípkou na vybranú plochu, hranu alebo vrchol</translation>
-    </message>
-    <message>
         <source>Pick</source>
         <translation>Vybrať</translation>
-    </message>
-    <message>
-        <source>The face, edge or vertex the note&apos;s arrow points at, or a body where clicked</source>
-        <translation>Stena, hrana alebo vrchol, na ktorý šípka poznámky ukazuje, alebo teleso tam, kde sa kliklo</translation>
     </message>
     <message>
         <source>Text</source>
@@ -59273,10 +62107,6 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
     <message>
         <source>What the note says, at the end of its leader</source>
         <translation>Čo poznámka hovorí, na konci svojej odkazovej čiary</translation>
-    </message>
-    <message>
-        <source>Pick where the note points: a face, edge or vertex, or a body where clicked.</source>
-        <translation>Vyberte miesto, na ktoré poznámka ukazuje: plochu, hranu alebo vrchol, alebo telo, na ktoré kliknete.</translation>
     </message>
     <message>
         <source>Type the note&apos;s text.</source>
@@ -59400,10 +62230,6 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
         <translation>Pridať kótu</translation>
     </message>
     <message>
-        <source>Add Note</source>
-        <translation>Pridať poznámku</translation>
-    </message>
-    <message>
         <source>Add Datum Label</source>
         <translation>Pridať označenie základne</translation>
     </message>
@@ -59454,6 +62280,26 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
     <message>
         <source>Export</source>
         <translation>Export</translation>
+    </message>
+    <message>
+        <source>Add Annotation…</source>
+        <translation>Pridať poznámku…</translation>
+    </message>
+    <message>
+        <source>Adds a note with an arrow to the face, edge, vertex or sketch geometry picked</source>
+        <translation>Pridá poznámku so šípkou k vybranej stene, hrane, vrcholu alebo geometrii skice</translation>
+    </message>
+    <message>
+        <source>The face, edge, vertex or sketch curve or point the note&apos;s arrow points at, or a body where clicked</source>
+        <translation>Stena, hrana, vrchol alebo krivka či bod skice, na ktoré ukazuje šípka poznámky, alebo teleso v mieste kliknutia</translation>
+    </message>
+    <message>
+        <source>Pick where the note points: a face, edge or vertex, a sketch&apos;s curve or point, or a body where clicked.</source>
+        <translation>Vyberte, kam poznámka ukazuje: stenu, hranu alebo vrchol, krivku alebo bod skice, alebo teleso v mieste kliknutia.</translation>
+    </message>
+    <message>
+        <source>Add Annotation</source>
+        <translation>Pridať poznámku</translation>
     </message>
     <message>
         <source>A flat face: the body&apos;s outline along it or the face alone; a cylinder or cone: laid flat</source>
@@ -59562,6 +62408,10 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
         <translation>Analýza modelu</translation>
     </message>
     <message>
+        <source>Drawing a picture of the design</source>
+        <translation>Kreslenie obrázka návrhu</translation>
+    </message>
+    <message>
         <source>New Design</source>
         <translation>Nový model</translation>
     </message>
@@ -59582,8 +62432,12 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
         <translation>Vyberte, čo chcete merať ako prvé.</translation>
     </message>
     <message>
-        <source>Sketch geometry cannot be kept as an annotation: pick the body&apos;s corners or edges</source>
-        <translation>Geometria skice nemôže byť ponechaná ako poznámka: vyberte rohy alebo hrany tela</translation>
+        <source>Sketch geometry cannot be kept as a dimension: pick the body&apos;s corners or edges</source>
+        <translation>Geometriu skice nemožno zachovať ako kótu: vyberte rohy alebo hrany telesa</translation>
+    </message>
+    <message>
+        <source>Pick one face, edge or vertex of a body, a datum, or a sketch&apos;s curve or point, or click a body where the leader points.</source>
+        <translation>Vyberte jednu stenu, hranu alebo vrchol telesa, základňu alebo krivku či bod skice, alebo kliknite na teleso tam, kam ukazuje odkazová čiara.</translation>
     </message>
     <message>
         <source>Pick one face, edge or vertex of a body or a datum, or click a body where the leader points.</source>
@@ -60314,16 +63168,92 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
         <translation>Pomocná</translation>
     </message>
     <message>
-        <source>Shows or hides the construction planes, axes and points of every component</source>
-        <translation>Zobrazí alebo skryje konštrukčné roviny, osi a body každého komponentu</translation>
-    </message>
-    <message>
         <source>Sketches</source>
         <translation>Skice</translation>
     </message>
     <message>
-        <source>Shows or hides the sketches of every component</source>
-        <translation>Zobrazí alebo skryje skice každého komponentu</translation>
+        <source>Shows or hides the construction planes, axes, points and curves everywhere</source>
+        <translation>Zobrazí alebo skryje pomocné roviny, osi, body a krivky všade</translation>
+    </message>
+    <message>
+        <source>Shows or hides the planar and 3D sketches of every component</source>
+        <translation>Zobrazí alebo skryje rovinné a 3D skice všetkých komponentov</translation>
+    </message>
+    <message>
+        <source>Planes</source>
+        <translation>Roviny</translation>
+    </message>
+    <message>
+        <source>Shows or hides the construction planes of every component</source>
+        <translation>Zobrazí alebo skryje pomocné roviny všetkých komponentov</translation>
+    </message>
+    <message>
+        <source>Axes</source>
+        <translation>Osi</translation>
+    </message>
+    <message>
+        <source>Shows or hides the construction axes and coordinate systems of every component</source>
+        <translation>Zobrazí alebo skryje pomocné osi a súradnicové systémy všetkých komponentov</translation>
+    </message>
+    <message>
+        <source>Shows or hides the construction points of every component</source>
+        <translation>Zobrazí alebo skryje pomocné body všetkých komponentov</translation>
+    </message>
+    <message>
+        <source>Curves</source>
+        <translation>Krivky</translation>
+    </message>
+    <message>
+        <source>Shows or hides the intersection curves and other curve features everywhere</source>
+        <translation>Zobrazí alebo skryje prienikové krivky a ďalšie krivkové prvky všade</translation>
+    </message>
+    <message>
+        <source>Planar Sketches</source>
+        <translation>Rovinné skice</translation>
+    </message>
+    <message>
+        <source>Shows or hides the planar sketches of every component</source>
+        <translation>Zobrazí alebo skryje rovinné skice všetkých komponentov</translation>
+    </message>
+    <message>
+        <source>3D Sketches</source>
+        <translation>3D skice</translation>
+    </message>
+    <message>
+        <source>Shows or hides the 3D sketches of every component</source>
+        <translation>Zobrazí alebo skryje 3D skice všetkých komponentov</translation>
+    </message>
+    <message>
+        <source>Surface Bodies</source>
+        <translation>Plošné telesá</translation>
+    </message>
+    <message>
+        <source>Shows or hides the surface bodies of every component; the solids stay</source>
+        <translation>Zobrazí alebo skryje plošné telesá všetkých komponentov; objemové telesá zostávajú</translation>
+    </message>
+    <message>
+        <source>Mesh Bodies</source>
+        <translation>Sieťové telesá</translation>
+    </message>
+    <message>
+        <source>Shows or hides the mesh bodies of every component</source>
+        <translation>Zobrazí alebo skryje sieťové telesá všetkých komponentov</translation>
+    </message>
+    <message>
+        <source>Joints</source>
+        <translation>Spoje</translation>
+    </message>
+    <message>
+        <source>Shows or hides the frames of the joints of every component</source>
+        <translation>Zobrazí alebo skryje rámce spojov všetkých komponentov</translation>
+    </message>
+    <message>
+        <source>Model Annotations</source>
+        <translation>Poznámky modelu</translation>
+    </message>
+    <message>
+        <source>Shows or hides the design&apos;s annotations</source>
+        <translation>Zobrazí alebo skryje poznámky modelu</translation>
     </message>
     <message>
         <source>Show All Sketches</source>
@@ -62268,6 +65198,10 @@ Názov:</translation>
         <translation>Túto konfiguráciu ešte nie je možné obrábať: %1</translation>
     </message>
     <message>
+        <source>Tab Spacing</source>
+        <translation>Rozstup mostíkov</translation>
+    </message>
+    <message>
         <source>A pause of {seconds} or {milliseconds} for the spindle&apos;s spin-up; empty: no dwell</source>
         <translation>Pauza {seconds} alebo {milliseconds} na roztočenie vretena; prázdne: bez prestoja</translation>
     </message>
@@ -62952,6 +65886,18 @@ Názov:</translation>
         <translation>Ponechá mostíky, ktoré držia diel v polotovare</translation>
     </message>
     <message>
+        <source>Tab Layout</source>
+        <translation>Rozloženie mostíkov</translation>
+    </message>
+    <message>
+        <source>Gives each outline the same number of tabs, or tabs a set distance apart</source>
+        <translation>Dá každému obrysu rovnaký počet mostíkov alebo mostíky v pevnej vzdialenosti od seba</translation>
+    </message>
+    <message>
+        <source>About how far apart the tabs are along each outline; every outline gets at least one</source>
+        <translation>Približná vzdialenosť mostíkov pozdĺž každého obrysu; každý obrys dostane aspoň jeden</translation>
+    </message>
+    <message>
         <source>Multiple Finishing Passes</source>
         <translation>Viacnásobné dokončovacie priechody</translation>
     </message>
@@ -63102,6 +66048,10 @@ Názov:</translation>
     <message>
         <source> (from the tool)</source>
         <translation> (z nástroja)</translation>
+    </message>
+    <message>
+        <source>Tabs every %1 %2 %3 × %4</source>
+        <translation>Mostíky každých %1 %2 %3 × %4</translation>
     </message>
     <message>
         <source>%1 tabs %2 %3 × %4</source>
@@ -64648,6 +67598,22 @@ Názov:</translation>
         <translation>Zapíše výkres ako súbor %1</translation>
     </message>
     <message>
+        <source>DXF with Model and Layouts…</source>
+        <translation>DXF s modelom a rozloženiami…</translation>
+    </message>
+    <message>
+        <source>Writes the model space, and each sheet as a layout with its viewports, to edit on</source>
+        <translation>Zapíše modelový priestor a každý hárok ako rozloženie s jeho výrezmi na ďalšie úpravy</translation>
+    </message>
+    <message>
+        <source>Write Block…</source>
+        <translation>Zapísať blok…</translation>
+    </message>
+    <message>
+        <source>Writes a block, selected objects or the model space as a drawing file of its own</source>
+        <translation>Zapíše blok, vybrané objekty alebo modelový priestor ako samostatný súbor výkresu</translation>
+    </message>
+    <message>
         <source>Include View Warnings</source>
         <translation>Zahrnúť upozornenia pohľadov</translation>
     </message>
@@ -64736,8 +67702,8 @@ Názov:</translation>
         <translation>Vytvoriť výkres…</translation>
     </message>
     <message>
-        <source>Insert Drawing View: the design links no design. Insert a linked component first.</source>
-        <translation>Vložiť zobrazenie výkresu: model neodkazuje na žiadny model. Najprv vložte prepojenú súčasť.</translation>
+        <source>Insert Drawing View: the design links no design and no saved design uses it. Insert a linked component first.</source>
+        <translation>Vložiť pohľad výkresu: model neodkazuje na žiadny model a žiadny uložený model ho nepoužíva. Najprv vložte prepojený komponent.</translation>
     </message>
     <message>
         <source>the sketch</source>
@@ -65532,8 +68498,16 @@ Vyberte jej súbor na opravu projekcií?</translation>
         <translation>MitCad nemôže otvoriť súbory %1.</translation>
     </message>
     <message>
+        <source>%1 cannot be opened in a tab of its own here.</source>
+        <translation>%1 sa tu nedá otvoriť na samostatnej karte.</translation>
+    </message>
+    <message>
         <source>Importing %1</source>
         <translation>Dovoz %1</translation>
+    </message>
+    <message>
+        <source>Recovering %1</source>
+        <translation>Obnovuje sa %1</translation>
     </message>
     <message>
         <source>The imported geometry could not be computed.</source>
@@ -65581,6 +68555,14 @@ Vyberte jej súbor na opravu projekcií?</translation>
         <source>Inserted %1 as a solid; the mesh body is kept, hidden.</source>
         <translation>Vložený %1 ako pevná látka; telo siete je ponechané, skryté.</translation>
     </message>
+    <message numerus="yes">
+        <source>Inserted %1: %n of its outline(s) do not close. Clean Up… in the Modify group joins their ends and checks the sketch.</source>
+        <translation>
+            <numerusform>Vložené %1: %n z jeho obrysov sa neuzatvára. Vyčistiť… v skupine Upraviť spojí ich konce a skontroluje skicu.</numerusform>
+            <numerusform>Vložené %1: %n z jeho obrysov sa neuzatvárajú. Vyčistiť… v skupine Upraviť spojí ich konce a skontroluje skicu.</numerusform>
+            <numerusform>Vložené %1: %n z jeho obrysov sa neuzatvára. Vyčistiť… v skupine Upraviť spojí ich konce a skontroluje skicu.</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Selected: %1</source>
         <translation>Počet zobrazení: %1</translation>
@@ -65598,8 +68580,24 @@ Vyberte jej súbor na opravu projekcií?</translation>
         <translation>Rovina YZ</translation>
     </message>
     <message>
+        <source>Inserted %1 into a sketch of its layer. Extrude (E) a profile of it.</source>
+        <translation>%1 bol vložený do skice svojej vrstvy. Vysuňte (E) jeho profil.</translation>
+    </message>
+    <message>
+        <source>Inserted %1 into %2 sketches, one per layer. Extrude (E) a profile of them.</source>
+        <translation>%1 bol vložený do skíc (%2), jednej na každú vrstvu. Vysuňte (E) ich profil.</translation>
+    </message>
+    <message>
         <source>Inserted %1: its filled regions are selected. Extrude (E) them.</source>
         <translation>Vložený %1: jeho vyplnené oblasti sú vybraté. Vytlačte ich (E).</translation>
+    </message>
+    <message numerus="yes">
+        <source>Inserted %1: %n of its outline(s) do not close. Edit the sketch and use Clean Up… in its Modify group to join their ends.</source>
+        <translation>
+            <numerusform>Vložené %1: %n z jeho obrysov sa neuzatvára. Upravte skicu a ich konce spojte príkazom Vyčistiť… v jej skupine Upraviť.</numerusform>
+            <numerusform>Vložené %1: %n z jeho obrysov sa neuzatvárajú. Upravte skicu a ich konce spojte príkazom Vyčistiť… v jej skupine Upraviť.</numerusform>
+            <numerusform>Vložené %1: %n z jeho obrysov sa neuzatvára. Upravte skicu a ich konce spojte príkazom Vyčistiť… v jej skupine Upraviť.</numerusform>
+        </translation>
     </message>
     <message>
         <source>SVG drawings (*.svg);;All files (*)</source>
@@ -65698,6 +68696,10 @@ Vyberte jej súbor na opravu projekcií?</translation>
     <message>
         <source>stopped early, the rest came in as the file&apos;s bodies</source>
         <translation>Zastavil som sa skoro, zvyšok prišiel ako súbor tiel</translation>
+    </message>
+    <message>
+        <source>Opened %1 as a drawing.</source>
+        <translation>%1 sa otvoril ako výkres.</translation>
     </message>
     <message>
         <source>No temporary directory for the import.</source>
@@ -66814,6 +69816,10 @@ Vloží uložený model.</translation>
         <translation>Výkres ako DWG (*.dwg)</translation>
     </message>
     <message>
+        <source>Drawing&apos;s model and layouts as DXF (*.dxf)</source>
+        <translation>Model a rozloženia výkresu ako DXF (*.dxf)</translation>
+    </message>
+    <message>
         <source>Snapshot of the view (*.png)</source>
         <translation>Zobraziť všetky (*.png)</translation>
     </message>
@@ -66838,8 +69844,8 @@ Vloží uložený model.</translation>
         <translation>Otvoriť projekt…</translation>
     </message>
     <message>
-        <source>Opens a project&apos;s folder, or makes a folder of designs a project</source>
-        <translation>Otvorí priečinok projektu alebo vytvorí projekt z priečinka modelov</translation>
+        <source>Shows a project&apos;s designs, or makes a folder of designs a project</source>
+        <translation>Zobrazí modely projektu alebo z priečinka modelov vytvorí projekt</translation>
     </message>
     <message>
         <source>Open Read-Only…</source>
@@ -67526,8 +70532,20 @@ Vloží uložený model.</translation>
         <translation>Nie je nič na tlač: otvorte kresbu, skicu s niečím nakresleným alebo zoznam výrezov.</translation>
     </message>
     <message>
+        <source>Could not plot %1: %2</source>
+        <translation>%1 sa nepodarilo vytlačiť: %2</translation>
+    </message>
+    <message>
         <source>Could not print %1: %2</source>
         <translation>Nepodarilo sa vytlačiť %1: %2</translation>
+    </message>
+    <message numerus="yes">
+        <source>Plotted %1 on %n page(s).</source>
+        <translation>
+            <numerusform>Vytlačené %1 na %n strane.</numerusform>
+            <numerusform>Vytlačené %1 na %n stranách.</numerusform>
+            <numerusform>Vytlačené %1 na %n stranách.</numerusform>
+        </translation>
     </message>
     <message numerus="yes">
         <source>Printed %1 on %n page(s).</source>
@@ -67614,8 +70632,372 @@ Vloží uložený model.</translation>
         <translation>Premenovať</translation>
     </message>
     <message>
+        <source>Line</source>
+        <translation>Čiara</translation>
+    </message>
+    <message>
+        <source>Draws straight segments from point to point (alias L)</source>
+        <translation>Kreslí rovné úseky z bodu do bodu (alias L)</translation>
+    </message>
+    <message>
+        <source>Polyline</source>
+        <translation>Polylínia</translation>
+    </message>
+    <message>
+        <source>Draws one entity of straight and arc segments (alias PL)</source>
+        <translation>Kreslí jednu entitu z rovných a oblúkových úsekov (alias PL)</translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation>Obdĺžnik</translation>
+    </message>
+    <message>
+        <source>Draws a rectangle by two corners (alias REC)</source>
+        <translation>Kreslí obdĺžnik podľa dvoch rohov (alias REC)</translation>
+    </message>
+    <message>
+        <source>Circle</source>
+        <translation>Kruh</translation>
+    </message>
+    <message>
+        <source>Draws a circle by its center and radius, or by points (alias C)</source>
+        <translation>Kreslí kruh podľa jeho stredu a polomeru alebo podľa bodov (alias C)</translation>
+    </message>
+    <message>
+        <source>Arc</source>
+        <translation>Oblúk</translation>
+    </message>
+    <message>
+        <source>Draws an arc through three points, or from its center (alias A)</source>
+        <translation>Kreslí oblúk cez tri body alebo od jeho stredu (alias A)</translation>
+    </message>
+    <message>
+        <source>Spline</source>
+        <translation>Splajn</translation>
+    </message>
+    <message>
+        <source>Draws a smooth curve through points (alias SPL)</source>
+        <translation>Kreslí hladkú krivku cez body (alias SPL)</translation>
+    </message>
+    <message>
+        <source>Hatch</source>
+        <translation>Šrafa</translation>
+    </message>
+    <message>
+        <source>Fills closed areas with a pattern (alias H)</source>
+        <translation>Vypĺňa uzavreté oblasti vzorom (alias H)</translation>
+    </message>
+    <message>
+        <source>Writes texts of one line each (alias DT)</source>
+        <translation>Zapisuje texty po jednom riadku (alias DT)</translation>
+    </message>
+    <message>
+        <source>Multiline Text</source>
+        <translation>Viacriadkový text</translation>
+    </message>
+    <message>
+        <source>Writes a text of several lines in a frame (alias T)</source>
+        <translation>Zapíše text z viacerých riadkov do rámu (alias T)</translation>
+    </message>
+    <message>
         <source>Move</source>
         <translation>Pohyb</translation>
+    </message>
+    <message>
+        <source>Moves entities from a base point to a second point (alias M)</source>
+        <translation>Presúva entity od základného bodu do druhého bodu (alias M)</translation>
+    </message>
+    <message>
+        <source>Copies entities from a base point to other points (alias CO)</source>
+        <translation>Kopíruje entity od základného bodu do ďalších bodov (alias CO)</translation>
+    </message>
+    <message>
+        <source>Rotate</source>
+        <translation>Otočiť</translation>
+    </message>
+    <message>
+        <source>Turns entities about a base point (alias RO)</source>
+        <translation>Otáča entity okolo základného bodu (alias RO)</translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation>Mierka</translation>
+    </message>
+    <message>
+        <source>Scales entities about a base point (alias SC)</source>
+        <translation>Mení mierku entít vzhľadom na základný bod (alias SC)</translation>
+    </message>
+    <message>
+        <source>Mirror</source>
+        <translation>Zrkadliť</translation>
+    </message>
+    <message>
+        <source>Mirrors entities across a line (alias MI)</source>
+        <translation>Zrkadlí entity podľa čiary (alias MI)</translation>
+    </message>
+    <message>
+        <source>Trim</source>
+        <translation>Orezať</translation>
+    </message>
+    <message>
+        <source>Cuts an entity off where other entities cross it (alias TR)</source>
+        <translation>Odreže entitu tam, kde ju pretínajú iné entity (alias TR)</translation>
+    </message>
+    <message>
+        <source>Extend</source>
+        <translation>Predĺžiť</translation>
+    </message>
+    <message>
+        <source>Lengthens an entity to meet another (alias EX)</source>
+        <translation>Predĺži entitu, aby sa stretla s inou (alias EX)</translation>
+    </message>
+    <message>
+        <source>Offset</source>
+        <translation>Odsadiť</translation>
+    </message>
+    <message>
+        <source>Draws an entity again at a distance beside it (alias O)</source>
+        <translation>Nakreslí entitu znova vo vzdialenosti vedľa nej (alias O)</translation>
+    </message>
+    <message>
+        <source>Fillet</source>
+        <translation>Zaoblenie</translation>
+    </message>
+    <message>
+        <source>Rounds the corner between two entities (alias F)</source>
+        <translation>Zaoblí roh medzi dvoma entitami (alias F)</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>Vymazať</translation>
+    </message>
+    <message>
+        <source>Erases entities (alias E)</source>
+        <translation>Vymaže entity (alias E)</translation>
+    </message>
+    <message>
+        <source>Linear Dimension</source>
+        <translation>Lineárna kóta</translation>
+    </message>
+    <message>
+        <source>Dimensions a horizontal or vertical distance (alias DLI)</source>
+        <translation>Okótuje vodorovnú alebo zvislú vzdialenosť (alias DLI)</translation>
+    </message>
+    <message>
+        <source>Aligned Dimension</source>
+        <translation>Zarovnaná kóta</translation>
+    </message>
+    <message>
+        <source>Dimensions a distance along the line it measures (alias DAL)</source>
+        <translation>Okótuje vzdialenosť pozdĺž čiary, ktorú meria (alias DAL)</translation>
+    </message>
+    <message>
+        <source>Angular Dimension</source>
+        <translation>Uhlová kóta</translation>
+    </message>
+    <message>
+        <source>Dimensions the angle between two lines or of an arc (alias DAN)</source>
+        <translation>Okótuje uhol medzi dvoma čiarami alebo uhol oblúka (alias DAN)</translation>
+    </message>
+    <message>
+        <source>Radius Dimension</source>
+        <translation>Kóta polomeru</translation>
+    </message>
+    <message>
+        <source>Dimensions the radius of a circle or an arc (alias DRA)</source>
+        <translation>Okótuje polomer kruhu alebo oblúka (alias DRA)</translation>
+    </message>
+    <message>
+        <source>Diameter Dimension</source>
+        <translation>Kóta priemeru</translation>
+    </message>
+    <message>
+        <source>Dimensions the diameter of a circle or an arc (alias DDI)</source>
+        <translation>Okótuje priemer kruhu alebo oblúka (alias DDI)</translation>
+    </message>
+    <message>
+        <source>Arc Length Dimension</source>
+        <translation>Kóta dĺžky oblúka</translation>
+    </message>
+    <message>
+        <source>Dimensions the length along an arc (alias DAR)</source>
+        <translation>Okótuje dĺžku pozdĺž oblúka (alias DAR)</translation>
+    </message>
+    <message>
+        <source>Ordinate Dimension</source>
+        <translation>Súradnicová kóta</translation>
+    </message>
+    <message>
+        <source>Dimensions a point&apos;s distance from the origin along an axis (alias DOR)</source>
+        <translation>Okótuje vzdialenosť bodu od počiatku pozdĺž osi (alias DOR)</translation>
+    </message>
+    <message>
+        <source>Baseline Dimension</source>
+        <translation>Základňová kóta</translation>
+    </message>
+    <message>
+        <source>Dimensions further points from the last dimension&apos;s start (alias DBA)</source>
+        <translation>Okótuje ďalšie body od začiatku poslednej kóty (alias DBA)</translation>
+    </message>
+    <message>
+        <source>Continue Dimension</source>
+        <translation>Reťazová kóta</translation>
+    </message>
+    <message>
+        <source>Dimensions on from the last dimension&apos;s end (alias DCO)</source>
+        <translation>Kóty nadväzujúce na koniec poslednej kóty (alias DCO)</translation>
+    </message>
+    <message>
+        <source>Leader</source>
+        <translation>Vodiaca čiara</translation>
+    </message>
+    <message>
+        <source>Draws an arrow on a line to a text (alias LE)</source>
+        <translation>Nakreslí šípku na čiare k textu (alias LE)</translation>
+    </message>
+    <message>
+        <source>Multileader</source>
+        <translation>Viacnásobná vodiaca čiara</translation>
+    </message>
+    <message>
+        <source>Draws a leader of the multileader style, its text in place (alias MLD)</source>
+        <translation>Nakreslí vodiacu čiaru štýlu viacnásobnej vodiacej čiary s textom na mieste (alias MLD)</translation>
+    </message>
+    <message>
+        <source>Table</source>
+        <translation>Tabuľka</translation>
+    </message>
+    <message>
+        <source>Draws a table of rows and columns and fills its cells (alias TB)</source>
+        <translation>Nakreslí tabuľku z riadkov a stĺpcov a vyplní jej bunky (alias TB)</translation>
+    </message>
+    <message>
+        <source>Layer</source>
+        <translation>Vrstva</translation>
+    </message>
+    <message>
+        <source>Makes, sets and lists the drawing&apos;s layers by its options (alias LA)</source>
+        <translation>Vytvára, nastavuje a vypisuje vrstvy výkresu podľa volieb (alias LA)</translation>
+    </message>
+    <message>
+        <source>Turn Layer Off</source>
+        <translation>Vypnúť vrstvu</translation>
+    </message>
+    <message>
+        <source>Turns off the layers of the entities picked</source>
+        <translation>Vypne vrstvy vybraných entít</translation>
+    </message>
+    <message>
+        <source>Freeze Layer</source>
+        <translation>Zmraziť vrstvu</translation>
+    </message>
+    <message>
+        <source>Freezes the layers of the entities picked</source>
+        <translation>Zmrazí vrstvy vybraných entít</translation>
+    </message>
+    <message>
+        <source>Lock Layer</source>
+        <translation>Zamknúť vrstvu</translation>
+    </message>
+    <message>
+        <source>Locks the layers of the entities picked</source>
+        <translation>Zamkne vrstvy vybraných entít</translation>
+    </message>
+    <message>
+        <source>Unlock Layer</source>
+        <translation>Odomknúť vrstvu</translation>
+    </message>
+    <message>
+        <source>Unlocks the layer of the entity picked</source>
+        <translation>Odomkne vrstvu vybranej entity</translation>
+    </message>
+    <message>
+        <source>Change to Current Layer</source>
+        <translation>Zmeniť na aktuálnu vrstvu</translation>
+    </message>
+    <message>
+        <source>Moves the entities picked to the current layer</source>
+        <translation>Presunie vybrané entity na aktuálnu vrstvu</translation>
+    </message>
+    <message>
+        <source>Merge Layers</source>
+        <translation>Zlúčiť vrstvy</translation>
+    </message>
+    <message>
+        <source>Moves the entities of picked layers to another layer</source>
+        <translation>Presunie entity vybraných vrstiev na inú vrstvu</translation>
+    </message>
+    <message>
+        <source>Delete Layer</source>
+        <translation>Odstrániť vrstvu</translation>
+    </message>
+    <message>
+        <source>Deletes the layer of the entity picked with its entities</source>
+        <translation>Odstráni vrstvu vybranej entity spolu s jej entitami</translation>
+    </message>
+    <message>
+        <source>Thaw All Layers</source>
+        <translation>Rozmraziť všetky vrstvy</translation>
+    </message>
+    <message>
+        <source>Thaws every frozen layer</source>
+        <translation>Rozmrazí každú zmrazenú vrstvu</translation>
+    </message>
+    <message>
+        <source>Turn All Layers On</source>
+        <translation>Zapnúť všetky vrstvy</translation>
+    </message>
+    <message>
+        <source>Turns on every layer that is off</source>
+        <translation>Zapne každú vrstvu, ktorá je vypnutá</translation>
+    </message>
+    <message>
+        <source>Insert Block</source>
+        <translation>Vložiť blok</translation>
+    </message>
+    <message>
+        <source>Places a block of the drawing or a drawing file (alias I)</source>
+        <translation>Umiestni blok výkresu alebo súbor výkresu (alias I)</translation>
+    </message>
+    <message>
+        <source>Create Block</source>
+        <translation>Vytvoriť blok</translation>
+    </message>
+    <message>
+        <source>Makes a block of entities by a name and a base point (alias B)</source>
+        <translation>Vytvorí blok z entít podľa názvu a základného bodu (alias B)</translation>
+    </message>
+    <message>
+        <source>Plot to Sheet</source>
+        <translation>Umiestniť na hárok</translation>
+    </message>
+    <message>
+        <source>Puts an area of the model space on a sheet as a model space view (alias PTS)</source>
+        <translation>Umiestni oblasť priestoru modelu na hárok ako pohľad priestoru modelu (alias PTS)</translation>
+    </message>
+    <message>
+        <source>it works on the Model tab</source>
+        <translation>funguje na karte Model</translation>
+    </message>
+    <message>
+        <source>Model Space View</source>
+        <translation>Pohľad priestoru modelu</translation>
+    </message>
+    <message>
+        <source>Shows the drawing&apos;s model space in a frame drawn on the sheet (alias MSV)</source>
+        <translation>Zobrazí priestor modelu výkresu v ráme nakreslenom na hárku (alias MSV)</translation>
+    </message>
+    <message>
+        <source>it works on a sheet, not on the Model tab</source>
+        <translation>funguje na hárku, nie na karte Model</translation>
+    </message>
+    <message>
+        <source>Current Layer</source>
+        <translation>Aktuálna vrstva</translation>
+    </message>
+    <message>
+        <source>Current Layer: the layer new entities are drawn on</source>
+        <translation>Aktuálna vrstva: vrstva, na ktorú sa kreslia nové entity</translation>
     </message>
     <message>
         <source>Renamed %1 to %2.</source>
@@ -68360,6 +71742,114 @@ Vymazať všetko napriek tomu? Tieto zmeny sa stratia.</translation>
         <source>%1 is shown moved (Play): nothing is kept, and Measure and other picks use where the components are built. Reset Pose or leaving Play shows them there again.</source>
         <translation>%1 sa zobrazuje v posunutej polohe (Skúška): nič sa nezachováva a Merať a ďalšie výbery používajú polohu, v ktorej sú komponenty vytvorené. Príkaz Resetovať pózu alebo opustenie režimu Skúška ich tam zobrazí znova.</translation>
     </message>
+    <message>
+        <source>Recover</source>
+        <translation>Obnoviť</translation>
+    </message>
+    <message>
+        <source>Could not open %1.</source>
+        <translation>Nepodarilo sa otvoriť %1.</translation>
+    </message>
+    <message>
+        <source>The file is damaged.</source>
+        <translation>Súbor je poškodený.</translation>
+    </message>
+    <message>
+        <source>The file is damaged: %1.</source>
+        <translation>Súbor je poškodený: %1.</translation>
+    </message>
+    <message>
+        <source>%1
+
+Recover reads what can be read of the file into a new design and fixes the defects Audit finds. The file itself is not changed.</source>
+        <translation>%1
+
+Obnovenie prečíta z poškodeného súboru všetko, čo sa dá, do nového modelu a opraví chyby, ktoré nájde Audit. Samotný súbor sa nezmení.</translation>
+    </message>
+    <message>
+        <source>Places the chosen SVG drawing by its corners, then inserts it</source>
+        <translation>Umiestni zvolený výkres SVG podľa jeho rohov a potom ho vloží</translation>
+    </message>
+    <message>
+        <source>%1 goes into a new sketch.</source>
+        <translation>%1 ide do novej skice.</translation>
+    </message>
+    <message>
+        <source>%1 goes into the edited sketch.</source>
+        <translation>%1 ide do upravenej skice.</translation>
+    </message>
+    <message>
+        <source>The plane of the new sketch the drawing goes into</source>
+        <translation>Rovina novej skice, do ktorej sa výkres vloží</translation>
+    </message>
+    <message>
+        <source>Millimeters in the sketch per millimeter of the drawing; a corner&apos;s handle drags it</source>
+        <translation>Milimetre v skici na milimeter výkresu; mení sa ťahaním úchytu rohu</translation>
+    </message>
+    <message>
+        <source>Lower left at X</source>
+        <translation>Ľavý dolný roh v X</translation>
+    </message>
+    <message>
+        <source>Lower left at Y</source>
+        <translation>Ľavý dolný roh v Y</translation>
+    </message>
+    <message>
+        <source>The drawing&apos;s lower left corner along the sketch&apos;s x axis; the square at its middle drags it</source>
+        <translation>Ľavý dolný roh výkresu pozdĺž osi x skice; ťahaním štvorca v strede ho posuniete</translation>
+    </message>
+    <message>
+        <source>The drawing&apos;s lower left corner along the sketch&apos;s y axis; the square at its middle drags it</source>
+        <translation>Ľavý dolný roh výkresu pozdĺž osi y skice; ťahaním štvorca v strede ho posuniete</translation>
+    </message>
+    <message>
+        <source>Stroked paths as bands of their stroke width</source>
+        <translation>Cesty s ťahom ako pásy so šírkou ťahu</translation>
+    </message>
+    <message>
+        <source>A stroked path becomes the outline of its stroke, a region to extrude; otherwise its middle line</source>
+        <translation>Cesta s ťahom sa stane obrysom svojho ťahu, teda oblasťou na vysunutie; inak jej strednou čiarou</translation>
+    </message>
+    <message>
+        <source>%1 × %2 mm</source>
+        <translation>%1 × %2 mm</translation>
+    </message>
+    <message>
+        <source>%1 filled shapes, %2 stroked, %3 texts</source>
+        <translation>Vyplnené tvary: %1, s ťahom: %2, texty: %3</translation>
+    </message>
+    <message>
+        <source>(too large to draw whole while it is placed)</source>
+        <translation>(počas umiestňovania je príliš veľký na vykreslenie celý)</translation>
+    </message>
+    <message>
+        <source>Contents</source>
+        <translation>Obsah</translation>
+    </message>
+    <message>
+        <source>Choose the drawing again: it is not open any more.</source>
+        <translation>Zvoľte výkres znova: už nie je otvorený.</translation>
+    </message>
+    <message>
+        <source>Scale: a number greater than zero.</source>
+        <translation>Mierka: číslo väčšie ako nula.</translation>
+    </message>
+    <message>
+        <source>Lower left: check the values.</source>
+        <translation>Ľavý dolný roh: skontrolujte hodnoty.</translation>
+    </message>
+    <message>
+        <source>The chosen plane is not there: choose another one.</source>
+        <translation>Zvolená rovina už neexistuje: zvoľte inú.</translation>
+    </message>
+    <message>
+        <source>Finish the open command first, then insert the drawing.</source>
+        <translation>Najprv dokončite otvorený príkaz a potom vložte výkres.</translation>
+    </message>
+    <message>
+        <source>The drawing cannot be placed here.</source>
+        <translation>Výkres sem nemožno umiestniť.</translation>
+    </message>
 </context>
 <context>
     <name>mitcad::MakeBodyCard</name>
@@ -68893,6 +72383,10 @@ Vymazať všetko napriek tomu? Tieto zmeny sa stratia.</translation>
         <translation>Pevnosť v ťahu</translation>
     </message>
     <message>
+        <source>Elongation at break</source>
+        <translation>Ťažnosť</translation>
+    </message>
+    <message>
         <source>Stress–strain curve</source>
         <translation>Krivka napätia a deformácie</translation>
     </message>
@@ -68907,6 +72401,10 @@ Vymazať všetko napriek tomu? Tieto zmeny sa stratia.</translation>
     <message>
         <source>Thermal conductivity</source>
         <translation>Tepelná vodivosť</translation>
+    </message>
+    <message>
+        <source>Specific heat capacity</source>
+        <translation>Merná tepelná kapacita</translation>
     </message>
     <message>
         <source>Extruder temperature</source>
@@ -69196,6 +72694,14 @@ Vymazať všetko napriek tomu? Tieto zmeny sa stratia.</translation>
     <message>
         <source>Message history</source>
         <translation>História správ</translation>
+    </message>
+    <message>
+        <source>Dismiss message</source>
+        <translation>Zavrieť správu</translation>
+    </message>
+    <message>
+        <source>Removes this message from the band; View › Message History keeps it</source>
+        <translation>Odstráni túto správu z panela; Zobraziť › História správ ju uchová</translation>
     </message>
     <message>
         <source>%1
@@ -71019,16 +74525,8 @@ Kliknite pre správy tejto relácie.</translation>
         <translation>Posuvník</translation>
     </message>
     <message>
-        <source>Delete a user parameter (when nothing uses it)</source>
-        <translation>Odstránenie užívateľského parametra (keď ho nič nepoužíva)</translation>
-    </message>
-    <message>
         <source>Number for a number without a unit; Text for a text</source>
         <translation>Číslo pre číslo bez jednotky; Text pre text</translation>
-    </message>
-    <message>
-        <source>Published: on the design&apos;s form and listed first</source>
-        <translation>Zverejnené: na formulári modelu a uvedené ako prvé</translation>
     </message>
     <message>
         <source>Published</source>
@@ -71045,10 +74543,6 @@ Kliknite pre správy tejto relácie.</translation>
     <message>
         <source>Values are rounded to steps counted from the minimum</source>
         <translation>Hodnoty sú zaokrúhlené na kroky počítané od minimálnej hodnoty</translation>
-    </message>
-    <message>
-        <source>Refuse a value outside the limits instead of limiting it</source>
-        <translation>Odmietnutie hodnoty mimo limitov namiesto jej obmedzenia</translation>
     </message>
     <message>
         <source>Between the minimum and the maximum</source>
@@ -71091,6 +74585,10 @@ Kliknite pre správy tejto relácie.</translation>
         <translation>Štandardné zobrazenie ukazuje uložené skupiny a vlastníkov; ďalšie dve ukazujú, kde sa parametre používajú</translation>
     </message>
     <message>
+        <source>Delete a user parameter; dimmed while something uses it (its tooltip says what)</source>
+        <translation>Odstráni používateľský parameter; je zatienené, kým ho niečo používa (popis hovorí, čo)</translation>
+    </message>
+    <message>
         <source>&amp;Edit Formula…</source>
         <translation>&amp;Upraviť vzorec…</translation>
     </message>
@@ -71107,8 +74605,12 @@ Kliknite pre správy tejto relácie.</translation>
         <translation>Merané poháňanou dimenziou; urobte to tak, aby ste ho nastavili</translation>
     </message>
     <message>
-        <source>Published: on the design&apos;s form</source>
-        <translation>Zverejnené: na formulári modelu</translation>
+        <source>from %1</source>
+        <translation>z %1</translation>
+    </message>
+    <message>
+        <source>%1 measures %2 of the linked component %3</source>
+        <translation>%1 meria %2 prepojeného komponentu %3</translation>
     </message>
     <message>
         <source>Only user parameters are published: move it to User Parameters first (its context menu)</source>
@@ -71125,10 +74627,6 @@ Kliknite pre správy tejto relácie.</translation>
     <message>
         <source>Fixed by %1 (%2): %3</source>
         <translation>Opravené %1 (%2): %3</translation>
-    </message>
-    <message>
-        <source>Strict: refuse a value outside the limits instead of limiting it</source>
-        <translation>Strict: odmietnuť hodnotu mimo limitov namiesto jej obmedzenia</translation>
     </message>
     <message>
         <source>A text: %1</source>
@@ -71317,6 +74815,22 @@ Kliknite pre správy tejto relácie.</translation>
     <message>
         <source>Delete</source>
         <translation>Vymazať</translation>
+    </message>
+    <message>
+        <source>Published: on the design&apos;s form and listed first. Other designs do not see it.</source>
+        <translation>Zverejnené: vo formulári modelu a uvedené ako prvé. Iné modely ho nevidia.</translation>
+    </message>
+    <message>
+        <source>Refuse a value below Min or above Max. Off: such a value is set to Min or Max.</source>
+        <translation>Odmietne hodnotu pod Min. alebo nad Max. Vypnuté: takáto hodnota sa nastaví na Min. alebo Max.</translation>
+    </message>
+    <message>
+        <source>Published: on the design&apos;s form (Form tab, Published Parameters card). Other designs do not see it.</source>
+        <translation>Zverejnené: vo formulári modelu (karta Formulár, karta Zverejnené parametre). Iné modely ho nevidia.</translation>
+    </message>
+    <message>
+        <source>Strict: refuse a value below Min or above Max. Off: such a value is set to Min or Max.</source>
+        <translation>Prísne: odmietne hodnotu pod Min. alebo nad Max. Vypnuté: takáto hodnota sa nastaví na Min. alebo Max.</translation>
     </message>
     <message>
         <source>Form Properties…</source>
@@ -71514,10 +75028,6 @@ Kliknite pre správy tejto relácie.</translation>
         <translation>Všetky komponenty</translation>
     </message>
     <message>
-        <source>Libraries to get</source>
-        <translation>Knižnice na stiahnutie</translation>
-    </message>
-    <message>
         <source>Other</source>
         <translation>Ostatné</translation>
     </message>
@@ -71528,21 +75038,6 @@ Kliknite pre správy tejto relácie.</translation>
     <message>
         <source>All suppliers</source>
         <translation>Všetci dodávatelia</translation>
-    </message>
-</context>
-<context>
-    <name>mitcad::PartGridModel</name>
-    <message>
-        <source>In %1, to get</source>
-        <translation>V roku %1, dostať</translation>
-    </message>
-    <message>
-        <source>Library, no license</source>
-        <translation>Knižnica, bez licencie</translation>
-    </message>
-    <message>
-        <source>Library, %1</source>
-        <translation>Knižnica, %1</translation>
     </message>
 </context>
 <context>
@@ -71662,6 +75157,10 @@ Kliknite pre správy tejto relácie.</translation>
         <translation>&amp;Zostava</translation>
     </message>
     <message>
+        <source>Drawing On&amp;ly</source>
+        <translation>&amp;Len výkresy</translation>
+    </message>
+    <message>
         <source>Not available: the project&apos;s design policy does not allow it</source>
         <translation>Nie je k dispozícii: pravidlá modelu projektu to nepovoľujú</translation>
     </message>
@@ -71670,8 +75169,8 @@ Kliknite pre správy tejto relácie.</translation>
         <translation>Nedostupné: predvoľba nezodpovedá aktuálnemu obsahu</translation>
     </message>
     <message>
-        <source>Hybrid (the defaults): everything allowed. Component: sketches and features, no components, with outgoing references and first-sketch attachment disabled. Assembly: components, with construction geometry and patterns of components to lay them out; assembly-level modeling available on request.</source>
-        <translation>Hybrid (predvolené): všetko je povolené. Komponent: povoľuje skice a prvky, ale nepovoľuje komponenty, odkazy na iné komponenty ani pripojenie prvej skice. Zostava: povoľuje komponenty a ich rozmiestnenie pomocou konštrukčnej geometrie a polí komponentov. Modelovanie na úrovni zostavy možno povoliť podľa potreby.</translation>
+        <source>Hybrid (the defaults): everything allowed. Component: sketches and features, no components, with outgoing references and first-sketch attachment disabled. Assembly: components, with construction geometry and patterns of components to lay them out; assembly-level modeling available on request. Drawing Only: drawings, 2D drafting and purchased items, no model geometry or components.</source>
+        <translation>Hybrid (predvolené): povolené je všetko. Komponent: skice a prvky, bez komponentov, s vypnutými odchádzajúcimi odkazmi a pripojením prvej skice. Zostava: komponenty s konštrukčnou geometriou a vzormi komponentov na ich rozmiestnenie; modelovanie na úrovni zostavy na požiadanie. Len výkresy: výkresy, 2D kreslenie a zakúpené položky, bez geometrie modelu a komponentov.</translation>
     </message>
     <message>
         <source>Applies one of your own presets or one the project&apos;s design policy stores</source>
@@ -71732,6 +75231,14 @@ Kliknite pre správy tejto relácie.</translation>
     <message>
         <source>Components can be created, inserted, pasted or moved directly under %1.</source>
         <translation>Komponenty možno vytvárať, vkladať alebo presúvať priamo pod objekt %1.</translation>
+    </message>
+    <message>
+        <source>Drawin&amp;gs only</source>
+        <translation>Iba výk&amp;resy</translation>
+    </message>
+    <message>
+        <source>%1 holds drawings, 2D drafting and purchased items only: no sketches, features, construction geometry or components, whatever the settings above say. What it holds already stays and is counted.</source>
+        <translation>%1 obsahuje iba výkresy, 2D kreslenie a zakúpené položky: žiadne skice, prvky, konštrukčnú geometriu ani komponenty, bez ohľadu na nastavenia vyššie. To, čo už obsahuje, zostáva a započítava sa.</translation>
     </message>
     <message>
         <source>Sketch attachment</source>
@@ -72594,8 +76101,8 @@ Kliknite pre správy tejto relácie.</translation>
         <translation>Desatinné miesta pre %1</translation>
     </message>
     <message>
-        <source>Automatic: masses, areas and volumes take the design&apos;s decimals, other values as many as they have</source>
-        <translation>Automaticky: hmotnosti, plochy a objemy preberajú desatinné miesta modelu, ostatné hodnoty toľko, koľko majú</translation>
+        <source>Automatic: the design&apos;s Decimals when it has them, else as many as the value has</source>
+        <translation>Automaticky: desatinné miesta modelu, ak ich má, inak toľko, koľko má hodnota</translation>
     </message>
     <message>
         <source>Decimals</source>
@@ -72609,12 +76116,40 @@ Kliknite pre správy tejto relácie.</translation>
         <translation>Text</translation>
     </message>
     <message>
+        <source>Integer</source>
+        <translation>Celé číslo</translation>
+    </message>
+    <message>
         <source>Number</source>
         <translation>Číslo</translation>
     </message>
     <message>
+        <source>Length</source>
+        <translation>Dĺžka</translation>
+    </message>
+    <message>
+        <source>Area</source>
+        <translation>Plocha</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Objem</translation>
+    </message>
+    <message>
+        <source>Mass</source>
+        <translation>Hmotnosť</translation>
+    </message>
+    <message>
+        <source>Angle</source>
+        <translation>Uhol</translation>
+    </message>
+    <message>
         <source>Yes/No</source>
         <translation>Áno/nie</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Dátum</translation>
     </message>
     <message>
         <source>Choice</source>
@@ -72673,8 +76208,8 @@ Kliknite pre správy tejto relácie.</translation>
         <translation>Povinné</translation>
     </message>
     <message>
-        <source>Choices are separated by commas. A yes/no default is yes or no.</source>
-        <translation>Voľby sú oddelené čiarkami. Predvolené hodnoty pre Áno/Nie sú áno alebo nie.</translation>
+        <source>Choices are separated by commas. A yes/no default is yes or no; a length or another quantity may have its unit, a date is YYYY-MM-DD.</source>
+        <translation>Voľby sa oddeľujú čiarkami. Predvolená hodnota áno/nie je yes alebo no; dĺžka alebo iná veličina môže mať svoju jednotku, dátum je YYYY-MM-DD.</translation>
     </message>
     <message>
         <source>Add Field</source>
@@ -72804,6 +76339,18 @@ Kliknite pre správy tejto relácie.</translation>
         <translation>Číslo</translation>
     </message>
     <message>
+        <source>A whole number</source>
+        <translation>Celé číslo</translation>
+    </message>
+    <message>
+        <source>A number, a value with its unit or {param:Name}</source>
+        <translation>Číslo, hodnota s jednotkou alebo {param:Name}</translation>
+    </message>
+    <message>
+        <source>YYYY-MM-DD</source>
+        <translation>YYYY-MM-DD</translation>
+    </message>
+    <message>
         <source>%1 (required)</source>
         <translation>%1 (povinné)</translation>
     </message>
@@ -72857,10 +76404,6 @@ Kliknite pre správy tejto relácie.</translation>
     <message>
         <source>Decimals</source>
         <translation>Desatinné miesta</translation>
-    </message>
-    <message>
-        <source>Decimals of masses, volumes and areas, saved with the design for its title blocks too</source>
-        <translation>Desatinné miesta hmotností, objemov a plôch, uložené s modelom aj pre jeho bloky názvu</translation>
     </message>
     <message>
         <source>Thousands separator</source>
@@ -72923,12 +76466,96 @@ Kliknite pre správy tejto relácie.</translation>
         <translation>Predvolené nastavenie rýchleho filtra</translation>
     </message>
     <message>
+        <source>Text</source>
+        <translation>Text</translation>
+    </message>
+    <message>
+        <source>Integer</source>
+        <translation>Celé číslo</translation>
+    </message>
+    <message>
+        <source>Number</source>
+        <translation>Číslo</translation>
+    </message>
+    <message>
+        <source>Length</source>
+        <translation>Dĺžka</translation>
+    </message>
+    <message>
+        <source>Area</source>
+        <translation>Plocha</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Objem</translation>
+    </message>
+    <message>
+        <source>Mass</source>
+        <translation>Hmotnosť</translation>
+    </message>
+    <message>
+        <source>Angle</source>
+        <translation>Uhol</translation>
+    </message>
+    <message>
+        <source>Yes/No</source>
+        <translation>Áno/nie</translation>
+    </message>
+    <message>
+        <source>Date</source>
+        <translation>Dátum</translation>
+    </message>
+    <message>
+        <source>Entered</source>
+        <translation>Zadané</translation>
+    </message>
+    <message>
+        <source>Computed</source>
+        <translation>Vypočítané</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Knižnica</translation>
+    </message>
+    <message>
+        <source>Imported (.rvt)</source>
+        <translation>Importované (.rvt)</translation>
+    </message>
+    <message>
+        <source>Imported (.ifc)</source>
+        <translation>Importované (.ifc)</translation>
+    </message>
+    <message>
+        <source>Imported (.ipt)</source>
+        <translation>Importované (.ipt)</translation>
+    </message>
+    <message>
+        <source>Imported (.f3d)</source>
+        <translation>Importované (.f3d)</translation>
+    </message>
+    <message>
+        <source>Imported (.3mf)</source>
+        <translation>Importované (.3mf)</translation>
+    </message>
+    <message>
+        <source>Circuit board</source>
+        <translation>Doska s plošnými spojmi</translation>
+    </message>
+    <message>
+        <source>Linked design</source>
+        <translation>Prepojený model</translation>
+    </message>
+    <message>
         <source>Occurrence %1</source>
         <translation>Výskyt %1</translation>
     </message>
     <message>
         <source>Component %1</source>
         <translation>Komponent %1</translation>
+    </message>
+    <message>
+        <source>Decimals of masses, areas, volumes and of stored values on Automatic, saved with the design</source>
+        <translation>Desatinné miesta hmotností, plôch, objemov a uložených hodnôt pri nastavení Automaticky, uložené s modelom</translation>
     </message>
     <message>
         <source>No properties</source>
@@ -73027,8 +76654,8 @@ Kliknite pre správy tejto relácie.</translation>
         <translation>Desatinné miesta…</translation>
     </message>
     <message>
-        <source>Only a number or quantity stored on this level has decimals of its own</source>
-        <translation>Vlastné desatinné miesta má iba číslo alebo veličina uložená na tejto úrovni</translation>
+        <source>Only a number, quantity or text stored on this level has decimals of its own</source>
+        <translation>Vlastné desatinné miesta má iba číslo, veličina alebo text uložený na tejto úrovni</translation>
     </message>
 </context>
 <context>
@@ -74669,6 +78296,10 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
         <translation>Obrázok textúry nie je vykreslený (%1).</translation>
     </message>
     <message>
+        <source>The shot&apos;s Display State was deleted: the image shows what the design shows.</source>
+        <translation>Stav zobrazenia záberu bol odstránený: obrázok ukazuje to, čo zobrazuje model.</translation>
+    </message>
+    <message>
         <source>%1: not rendered</source>
         <translation>%1: nie je vykreslený</translation>
     </message>
@@ -75055,6 +78686,22 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
         <translation>Postupne renderuje každý zaškrtnutý záber alebo pohľad a uloží jeho obrázok do priečinka</translation>
     </message>
     <message>
+        <source>The bodies a render through the shot shows, without applying the state</source>
+        <translation>Telesá, ktoré ukazuje renderovanie cez záber, bez použitia stavu</translation>
+    </message>
+    <message>
+        <source>Display State</source>
+        <translation>Stav zobrazenia</translation>
+    </message>
+    <message>
+        <source>GPU where available (%1)</source>
+        <translation>GPU, ak je k dispozícii (%1)</translation>
+    </message>
+    <message>
+        <source>Its Display State was deleted: Render shows what the design shows</source>
+        <translation>Jeho stav zobrazenia bol odstránený: Renderovanie ukazuje to, čo zobrazuje model</translation>
+    </message>
+    <message>
         <source>Render renders this shot; Render All Shots renders it when checked</source>
         <translation>Renderovanie renderuje tento záber; ak je zaškrtnutý, renderuje ho aj Renderovať všetky zábery</translation>
     </message>
@@ -75065,6 +78712,18 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
     <message>
         <source>Render All Shots renders this view, fitted to the shown bodies, when checked</source>
         <translation>Ak je zaškrtnuté, Renderovať všetky zábery renderuje tento pohľad prispôsobený zobrazeným telesám</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Žiadne</translation>
+    </message>
+    <message>
+        <source>%1 (deleted)</source>
+        <translation>%1 (odstránené)</translation>
+    </message>
+    <message>
+        <source>Its Display State was deleted: Render shows what the design shows; choose another or None</source>
+        <translation>Jeho stav zobrazenia bol odstránený: Renderovanie ukazuje to, čo zobrazuje model; vyberte iný alebo Žiadny</translation>
     </message>
     <message>
         <source>Check</source>
@@ -76191,6 +79850,10 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
     <message>
         <source>Cut Sheet: the tools of the cut sheet open</source>
         <translation>Vystrihnutý list: nástroje na otvorenie vystrihnutého listu</translation>
+    </message>
+    <message>
+        <source>Drafting: the 2D drafting commands of the drawing&apos;s model space</source>
+        <translation>Kreslenie: príkazy 2D kreslenia v priestore modelu výkresu</translation>
     </message>
     <message>
         <source>Drawing: the tools of the drawing open</source>
@@ -77479,24 +81142,12 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
         <translation>Nový model</translation>
     </message>
     <message>
-        <source>Open Design…</source>
-        <translation>Otvoriť model…</translation>
-    </message>
-    <message>
         <source>Browse your files</source>
         <translation>Prehľadávanie vašich súborov</translation>
     </message>
     <message>
-        <source>Open Project…</source>
-        <translation>Otvoriť projekt…</translation>
-    </message>
-    <message>
         <source>A project and its designs</source>
         <translation>Projekt a jeho modely</translation>
-    </message>
-    <message>
-        <source>Import File…</source>
-        <translation>Importovať súbor…</translation>
     </message>
     <message>
         <source>STEP, IGES, DXF and more</source>
@@ -77547,6 +81198,14 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
         <translation>Zobrazenie projektu po jednom priečinku naraz</translation>
     </message>
     <message>
+        <source>A new folder in this folder</source>
+        <translation>Nový priečinok v tomto priečinku</translation>
+    </message>
+    <message>
+        <source>New Folder</source>
+        <translation>Nový priečinok</translation>
+    </message>
+    <message>
         <source>Project folders</source>
         <translation>Priečinky projektu</translation>
     </message>
@@ -77555,40 +81214,20 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
         <translation>Zdroje</translation>
     </message>
     <message>
-        <source>Component Libraries</source>
-        <translation>Knižnice komponentov</translation>
-    </message>
-    <message>
         <source>Standard components to place</source>
         <translation>Štandardné komponenty na umiestnenie</translation>
-    </message>
-    <message>
-        <source>User Guide</source>
-        <translation>Používateľská príručka</translation>
     </message>
     <message>
         <source>Tools and workflows</source>
         <translation>Nástroje a pracovný postup</translation>
     </message>
     <message>
-        <source>Tutorials</source>
-        <translation>Návody</translation>
-    </message>
-    <message>
         <source>Learn step by step in a design</source>
         <translation>Naučte sa krok za krokom v modeli</translation>
     </message>
     <message>
-        <source>Keyboard Shortcuts</source>
-        <translation>Klávesové skratky</translation>
-    </message>
-    <message>
         <source>Every key and the mouse</source>
         <translation>Každá klávesa a myš</translation>
-    </message>
-    <message>
-        <source>Connect AI Assistant</source>
-        <translation>Pripojte AI Assistant</translation>
     </message>
     <message>
         <source>Set up your preferred agent</source>
@@ -77651,8 +81290,32 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
         <translation>Odstrániť zo zoznamu</translation>
     </message>
     <message>
+        <source>Rename…</source>
+        <translation>Premenovať…</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Odstrániť</translation>
+    </message>
+    <message>
         <source>Tags…</source>
         <translation>Tagy…</translation>
+    </message>
+    <message>
+        <source>Rename Design</source>
+        <translation>Premenovať model</translation>
+    </message>
+    <message>
+        <source>Name:</source>
+        <translation>Meno:</translation>
+    </message>
+    <message>
+        <source>“%1” cannot be a name: it may not be empty, start or end with a dot, or hold / \ &lt; &gt; : &quot; | ? *.</source>
+        <translation>„%1“ nemôže byť názvom: nesmie byť prázdny, začínať alebo končiť bodkou ani obsahovať / \ &lt; &gt; : &quot; | ? *.</translation>
+    </message>
+    <message>
+        <source>New Folder…</source>
+        <translation>Nový priečinok…</translation>
     </message>
     <message>
         <source>MitCad Cloud</source>
@@ -80183,6 +83846,38 @@ Neodoslané verzie (čas čakania v sekundách: %n) sa odošlú pri ďalšom otv
         <translation>Zobrazuje každý komponent v odlišnej farbe</translation>
     </message>
     <message>
+        <source>For Each Component</source>
+        <translation>Pre každý komponent</translation>
+    </message>
+    <message>
+        <source>Component Colors gives every occurrence of a component the component&apos;s color</source>
+        <translation>Farby komponentov dáva každému výskytu komponentu farbu komponentu</translation>
+    </message>
+    <message>
+        <source>For Each Occurrence</source>
+        <translation>Pre každý výskyt</translation>
+    </message>
+    <message>
+        <source>Component Colors gives every occurrence a color of its own</source>
+        <translation>Farby komponentov dáva každému výskytu vlastnú farbu</translation>
+    </message>
+    <message>
+        <source>For Each Top-Level Component</source>
+        <translation>Pre každý komponent najvyššej úrovne</translation>
+    </message>
+    <message>
+        <source>Component Colors colors each body by its top-level component</source>
+        <translation>Farby komponentov farbí každé teleso podľa jeho komponentu najvyššej úrovne</translation>
+    </message>
+    <message>
+        <source>For Each Top-Level Occurrence</source>
+        <translation>Pre každý výskyt najvyššej úrovne</translation>
+    </message>
+    <message>
+        <source>Component Colors colors each body by its top-level occurrence</source>
+        <translation>Farby komponentov farbí každé teleso podľa jeho výskytu najvyššej úrovne</translation>
+    </message>
+    <message>
         <source>Anaglyph 3D</source>
         <translation>Anaglyph 3D</translation>
     </message>
@@ -80336,6 +84031,42 @@ The height of the orientation cube&apos;s face names in percent, e.g. &quot;110 
     <message>
         <source>Reset Cube Position</source>
         <translation>Resetovať pozíciu kocky</translation>
+    </message>
+    <message>
+        <source>Use Body as Orientation Cube…</source>
+        <translation>Použiť teleso ako orientačnú kocku…</translation>
+    </message>
+    <message>
+        <source>Restore Orientation Cube</source>
+        <translation>Obnoviť orientačnú kocku</translation>
+    </message>
+    <message>
+        <source>The design is still being computed. Choose the body for the orientation cube when it is done.</source>
+        <translation>Model sa ešte počíta. Teleso pre orientačnú kocku vyberte po skončení výpočtu.</translation>
+    </message>
+    <message>
+        <source>The design has no bodies to use as the orientation cube.</source>
+        <translation>Model nemá žiadne telesá, ktoré by sa dali použiť ako orientačná kocka.</translation>
+    </message>
+    <message>
+        <source>Use Body as Orientation Cube</source>
+        <translation>Použiť teleso ako orientačnú kocku</translation>
+    </message>
+    <message>
+        <source>Body:</source>
+        <translation>Teleso:</translation>
+    </message>
+    <message>
+        <source>The body stands for the orientation cube in this window while the design is open. Its edits show in the corner; the design itself does not change.</source>
+        <translation>Teleso nahrádza orientačnú kocku v tomto okne, kým je model otvorený. Jeho úpravy sa zobrazujú v rohu; samotný model sa nemení.</translation>
+    </message>
+    <message>
+        <source>The body shown as the orientation cube is no longer in the design, so the standard cube is back.</source>
+        <translation>Teleso zobrazené ako orientačná kocka už v modeli nie je, preto sa vrátila štandardná kocka.</translation>
+    </message>
+    <message>
+        <source>The chosen body has no faces to draw now, so the standard cube shows until it has.</source>
+        <translation>Vybrané teleso teraz nemá žiadne steny na vykreslenie, preto sa dovtedy zobrazuje štandardná kocka.</translation>
     </message>
     <message>
         <source>Grid Settings</source>
@@ -80951,6 +84682,14 @@ The height of the orientation cube&apos;s face names in percent, e.g. &quot;110 
         <translation>Farba výplne profilu</translation>
     </message>
     <message>
+        <source>Hide construction geometry of finished sketches</source>
+        <translation>Skryť konštrukčnú geometriu dokončených skíc</translation>
+    </message>
+    <message>
+        <source>Finished sketches hide their construction curves; a command that picks sketch curves shows them</source>
+        <translation>Dokončené skice skryjú svoje konštrukčné krivky; príkaz, ktorý vyberá krivky skice, ich zobrazí</translation>
+    </message>
+    <message>
         <source>Look at the sketch plane when a sketch opens</source>
         <translation>Pri otvorení skice sa pozrieť na jej rovinu</translation>
     </message>
@@ -80965,10 +84704,6 @@ The height of the orientation cube&apos;s face names in percent, e.g. &quot;110 
     <message>
         <source>Fit &amp;zoom:</source>
         <translation>Prispôsobiť &amp;zoom:</translation>
-    </message>
-    <message>
-        <source>Auto: diameter for circles, radius for arcs</source>
-        <translation>Auto: priemer pre kruhy, polomer pre oblúky</translation>
     </message>
     <message>
         <source>Radius</source>
@@ -81005,6 +84740,14 @@ The height of the orientation cube&apos;s face names in percent, e.g. &quot;110 
     <message>
         <source>Pause align&amp;ment hints with:</source>
         <translation>Pozastaviť &amp;nápovedy zarovnania pomocou:</translation>
+    </message>
+    <message>
+        <source>Snap to alignment guides</source>
+        <translation>Prichytiť na vodiace čiary zarovnania</translation>
+    </message>
+    <message>
+        <source>Point alignment&apos;s guides move the cursor and add constraints; off, they are only shown</source>
+        <translation>Vodiace čiary Zarovnania bodov posúvajú kurzor a pridávajú väzby; keď je voľba vypnutá, sú len zobrazené</translation>
     </message>
     <message>
         <source>Custom style for fully &amp;constrained curves</source>
@@ -81536,6 +85279,14 @@ The height of the orientation cube&apos;s face names in percent, e.g. &quot;110 
         <translation>Ako široké sú okraje telies nakreslené v pohľade; skica ich udrží tenké</translation>
     </message>
     <message>
+        <source>Ignore body appearances in wireframe styles</source>
+        <translation>Ignorovať vzhľady telies v štýloch drôtového modelu</translation>
+    </message>
+    <message>
+        <source>Wireframe styles draw every body&apos;s edges in the body edge color; Component Colors still applies</source>
+        <translation>Štýly drôtového modelu kreslia hrany všetkých telies farbou hrán telesa; Farby komponentov platia aj naďalej</translation>
+    </message>
+    <message>
         <source>Body Edge Color</source>
         <translation>Farba hrán telesa</translation>
     </message>
@@ -81554,10 +85305,6 @@ The height of the orientation cube&apos;s face names in percent, e.g. &quot;110 
     <message>
         <source>Automatic (the best GPU, else the CPU)</source>
         <translation>Automaticky (najlepšie GPU, inak CPU)</translation>
-    </message>
-    <message>
-        <source>CPU: %1</source>
-        <translation>CPU: %1</translation>
     </message>
     <message>
         <source>Supports rendering and denoising on this device</source>
@@ -82032,6 +85779,78 @@ The height of the orientation cube&apos;s face names in percent, e.g. &quot;110 
         <translation>&amp;Veľkosť bodu:</translation>
     </message>
     <message>
+        <source>Classic drafting selection</source>
+        <translation>Klasický výber pri kreslení</translation>
+    </message>
+    <message>
+        <source>In 2D drafting a click adds to the selection, Shift+click removes, Esc clears</source>
+        <translation>Pri 2D kreslení kliknutie pridá do výberu, Shift+kliknutie odoberie, Esc výber zruší</translation>
+    </message>
+    <message>
+        <source>Model space background:</source>
+        <translation>Pozadie priestoru modelu:</translation>
+    </message>
+    <message>
+        <source>Follow the theme</source>
+        <translation>Podľa témy</translation>
+    </message>
+    <message>
+        <source>What the Model tab&apos;s drawing area is drawn on: the theme&apos;s background or a color of your own</source>
+        <translation>Na čom je vykreslená kresliaca plocha karty Model: pozadie témy alebo vlastná farba</translation>
+    </message>
+    <message>
+        <source>The color of the Model tab&apos;s drawing area</source>
+        <translation>Farba kresliacej plochy karty Model</translation>
+    </message>
+    <message>
+        <source>Sheet paper:</source>
+        <translation>Papier hárka:</translation>
+    </message>
+    <message>
+        <source>White</source>
+        <translation>Biela</translation>
+    </message>
+    <message>
+        <source>The color of a sheet&apos;s paper on the screen; plots are always on white paper</source>
+        <translation>Farba papiera hárka na obrazovke; výtlačky sú vždy na bielom papieri</translation>
+    </message>
+    <message>
+        <source>The color of a sheet&apos;s paper on the screen</source>
+        <translation>Farba papiera hárka na obrazovke</translation>
+    </message>
+    <message>
+        <source>Around the sheet:</source>
+        <translation>Okolo hárka:</translation>
+    </message>
+    <message>
+        <source>What a sheet lies on in the Drawing workspace: the theme&apos;s background or a color of your own</source>
+        <translation>Na čom leží hárok v pracovnom priestore Výkres: pozadie témy alebo vlastná farba</translation>
+    </message>
+    <message>
+        <source>The color around a sheet in the Drawing workspace</source>
+        <translation>Farba okolo hárka v pracovnom priestore Výkres</translation>
+    </message>
+    <message>
+        <source>Model Space Background</source>
+        <translation>Pozadie priestoru modelu</translation>
+    </message>
+    <message>
+        <source>Sheet Paper</source>
+        <translation>Papier hárka</translation>
+    </message>
+    <message>
+        <source>Around the Sheet</source>
+        <translation>Okolo hárka</translation>
+    </message>
+    <message>
+        <source>Use drop-down lists for Extrude options</source>
+        <translation>Použiť rozbaľovacie zoznamy pre voľby Vysunutia</translation>
+    </message>
+    <message>
+        <source>Extrude&apos;s Start, Direction and Extent show their options&apos; names in lists instead of icon buttons</source>
+        <translation>Začiatok, Smer a Rozsah vysunutia ukazujú názvy svojich volieb v zoznamoch namiesto tlačidiel s ikonami</translation>
+    </message>
+    <message>
         <source>Warnings at cursor</source>
         <translation>Varovania pri kurzore</translation>
     </message>
@@ -82059,6 +85878,10 @@ The height of the orientation cube&apos;s face names in percent, e.g. &quot;110 
         <source>Auto</source>
         <extracomment>The 3D view&apos;s anti-aliasing: the usual choice for this computer&apos;s graphics.</extracomment>
         <translation>Auto</translation>
+    </message>
+    <message>
+        <source>Auto: diameter for circles and slot ends, radius for arcs</source>
+        <translation>Auto: priemer pre kružnice a konce drážok, polomer pre oblúky</translation>
     </message>
     <message>
         <source>As close to the pointer as it fits</source>
@@ -85381,6 +89204,28 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
     </message>
 </context>
 <context>
+    <name>mitcad::drawings::DraftTextEditor</name>
+    <message>
+        <source>Drafting text</source>
+        <translation>Text výkresu</translation>
+    </message>
+    <message>
+        <source>Enter starts a new line; %1 gives the text; Esc closes</source>
+        <translation>Enter začne nový riadok; %1 odovzdá text; Esc zatvorí</translation>
+    </message>
+</context>
+<context>
+    <name>mitcad::drawings::DraftingCanvas</name>
+    <message>
+        <source>Model space</source>
+        <translation>Priestor modelu</translation>
+    </message>
+    <message>
+        <source>Constraint expression</source>
+        <translation>Výraz väzby</translation>
+    </message>
+</context>
+<context>
     <name>mitcad::drawings::DrawingBookDialog</name>
     <message>
         <source>Drawing Book</source>
@@ -85481,6 +89326,10 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
 </context>
 <context>
     <name>mitcad::drawings::DrawingSheetView</name>
+    <message>
+        <source>The cell&apos;s text: Enter keeps it, Esc leaves the cell as it was</source>
+        <translation>Text bunky: Enter ho zachová, Esc nechá bunku, ako bola</translation>
+    </message>
     <message>
         <source>View %1: %2</source>
         <translation>Zobraziť %1: %2</translation>
@@ -86061,8 +89910,52 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
         <translation>Krok mriežky výkresu je od %1 do %2.</translation>
     </message>
     <message>
+        <source>Click on a view, or on a line or a circle drawn on the sheet.</source>
+        <translation>Kliknite na pohľad alebo na čiaru či kruh nakreslený na hárku.</translation>
+    </message>
+    <message>
+        <source>Hole Table</source>
+        <translation>Tabuľka otvorov</translation>
+    </message>
+    <message>
+        <source>Bend Table</source>
+        <translation>Tabuľka ohybov</translation>
+    </message>
+    <message>
+        <source>Bill of Materials</source>
+        <translation>Zoznam materiálov</translation>
+    </message>
+    <message>
+        <source>This sheet&apos;s template keeps no format for a %1: use Save Format to Template on one first.</source>
+        <translation>Šablóna listu neobsahuje formát pre %1: najprv použite Uložiť formát do šablóny na naformátovanej tabuľke.</translation>
+    </message>
+    <message>
+        <source>The format of this %1 is kept in the sheet&apos;s template: new ones on the sheet start with it. Save as Template… keeps it for other drawings.</source>
+        <translation>Formát tejto tabuľky (%1) je uložený v šablóne listu: nové tabuľky na liste s ním začínajú. Uložiť ako šablónu… ho zachová pre iné výkresy.</translation>
+    </message>
+    <message>
+        <source>The %1 has the template&apos;s format.</source>
+        <translation>Tabuľka (%1) má formát šablóny.</translation>
+    </message>
+    <message>
+        <source>Re-attach %1 %2: click the edge that sets the direction (Enter: keep the marked one, Esc: cancel)</source>
+        <translation>Znovu pripojiť %1 %2: kliknite na hranu, ktorá určuje smer (Enter: ponechať označenú, Esc: zrušiť)</translation>
+    </message>
+    <message>
+        <source>Re-attach %1 %2: click the edge that sets the direction (Esc: cancel)</source>
+        <translation>Znovu pripojiť %1 %2: kliknite na hranu, ktorá určuje smer (Esc: zrušiť)</translation>
+    </message>
+    <message>
         <source>Click on the view its other picks are on.</source>
         <translation>Kliknite na pohľad, v ktorom sú jeho ďalšie výbery.</translation>
+    </message>
+    <message>
+        <source>Which ends have an arrow and an extension line</source>
+        <translation>Ktoré konce majú šípku a pomocnú čiaru</translation>
+    </message>
+    <message>
+        <source>Ends</source>
+        <translation>Konce</translation>
     </message>
     <message>
         <source>A text height is a size in millimeters, not %1.</source>
@@ -86075,6 +89968,58 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
     <message>
         <source>ISO</source>
         <translation>ISO</translation>
+    </message>
+    <message>
+        <source>Frame, upper left corner</source>
+        <translation>Rámček, ľavý horný roh</translation>
+    </message>
+    <message>
+        <source>Frame, upper right corner</source>
+        <translation>Rámček, pravý horný roh</translation>
+    </message>
+    <message>
+        <source>Frame, lower left corner</source>
+        <translation>Rámček, ľavý dolný roh</translation>
+    </message>
+    <message>
+        <source>Frame, lower right corner</source>
+        <translation>Rámček, pravý dolný roh</translation>
+    </message>
+    <message>
+        <source>Frame, top edge</source>
+        <translation>Rámček, horná hrana</translation>
+    </message>
+    <message>
+        <source>Frame, bottom edge</source>
+        <translation>Rámček, dolná hrana</translation>
+    </message>
+    <message>
+        <source>Frame, left edge</source>
+        <translation>Rámček, ľavá hrana</translation>
+    </message>
+    <message>
+        <source>Frame, right edge</source>
+        <translation>Rámček, pravá hrana</translation>
+    </message>
+    <message>
+        <source>Title block, upper left corner</source>
+        <translation>Popisové pole, ľavý horný roh</translation>
+    </message>
+    <message>
+        <source>Title block, upper right corner</source>
+        <translation>Popisové pole, pravý horný roh</translation>
+    </message>
+    <message>
+        <source>Title block, lower left corner</source>
+        <translation>Popisové pole, ľavý dolný roh</translation>
+    </message>
+    <message>
+        <source>Title block, top edge</source>
+        <translation>Popisové pole, horná hrana</translation>
+    </message>
+    <message>
+        <source>Title block, left edge</source>
+        <translation>Popisové pole, ľavá hrana</translation>
     </message>
     <message>
         <source>Intersection of two edges of %1</source>
@@ -86109,12 +90054,36 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
         <translation>Koniec čiary v pohľade</translation>
     </message>
     <message>
+        <source>End Line of Thread %1 of %2</source>
+        <translation>Koncová čiara závitu %1 telesa %2</translation>
+    </message>
+    <message>
         <source>Edge-on circle of %1</source>
         <translation>Kruh %1 videný zboku</translation>
     </message>
     <message>
+        <source>DXF with Model and Layouts…</source>
+        <translation>DXF s modelom a rozloženiami…</translation>
+    </message>
+    <message>
+        <source>Writes the model space, and each sheet as a layout with its viewports, to edit on</source>
+        <translation>Zapíše priestor modelu a každý hárok ako rozloženie s jeho výrezmi na ďalšiu úpravu</translation>
+    </message>
+    <message>
+        <source>Write Block…</source>
+        <translation>Zapísať blok…</translation>
+    </message>
+    <message>
+        <source>Writes a block, selected objects or the model space as a drawing file of its own</source>
+        <translation>Zapíše blok, vybrané objekty alebo priestor modelu ako samostatný súbor výkresu</translation>
+    </message>
+    <message>
         <source>Click a straight edge</source>
         <translation>Kliknite na rovnú hranu</translation>
+    </message>
+    <message>
+        <source>%1 works on a sheet: choose a sheet&apos;s tab first.</source>
+        <translation>%1 funguje na hárku: najprv vyberte kartu hárka.</translation>
     </message>
     <message>
         <source>Finding what can be picked on the views…</source>
@@ -86127,6 +90096,18 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
     <message>
         <source>Click the two edges, circles or corners to dimension, then the edge that sets the direction</source>
         <translation>Kliknite na dve hrany, kruhy alebo rohy, ktoré sa majú okótovať, potom na hranu, ktorá určuje smer</translation>
+    </message>
+    <message>
+        <source>Click a straight edge or a corner and a circle, an arc or a rounded face: to its near side</source>
+        <translation>Kliknite na priamu hranu alebo roh a na kruh, oblúk alebo zaoblenú plochu: k jej bližšej strane</translation>
+    </message>
+    <message>
+        <source>Click a straight edge or a corner and a circle, an arc or a rounded face: to its far side</source>
+        <translation>Kliknite na priamu hranu alebo roh a na kruh, oblúk alebo zaoblenú plochu: k jej vzdialenejšej strane</translation>
+    </message>
+    <message>
+        <source>Model</source>
+        <translation>Model</translation>
     </message>
     <message>
         <source>ASME</source>
@@ -86379,6 +90360,26 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
     <message>
         <source>Orient In</source>
         <translation>Orientovať v</translation>
+    </message>
+    <message>
+        <source>%1 (deleted)</source>
+        <translation>%1 (odstránené)</translation>
+    </message>
+    <message>
+        <source>Its Display State was deleted: choose another or None</source>
+        <translation>Jeho stav zobrazenia bol odstránený: vyberte iný alebo Žiadny</translation>
+    </message>
+    <message>
+        <source>Draws the bodies a Display State shows, without applying it</source>
+        <translation>Kreslí telesá, ktoré zobrazuje stav zobrazenia, bez jeho použitia</translation>
+    </message>
+    <message>
+        <source>Display State</source>
+        <translation>Stav zobrazenia</translation>
+    </message>
+    <message>
+        <source>It draws the bodies the Display State %1 shows. A change in Shows leaves the state.</source>
+        <translation>Kreslí telesá, ktoré zobrazuje stav zobrazenia %1. Zmena v poli Zobrazuje odpojí pohľad od stavu.</translation>
     </message>
     <message>
         <source>Update from Model</source>
@@ -87237,6 +91238,94 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
         <translation>Podčiarknuté</translation>
     </message>
     <message>
+        <source>Cell</source>
+        <translation>Bunka</translation>
+    </message>
+    <message>
+        <source>Row %1, Column %2</source>
+        <translation>Riadok %1, stĺpec %2</translation>
+    </message>
+    <message>
+        <source>A double-click on the cell types it there too</source>
+        <translation>Text sa dá písať aj dvojitým kliknutím na bunku</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>Štýl</translation>
+    </message>
+    <message>
+        <source>Column&apos;s</source>
+        <translation>Stĺpca</translation>
+    </message>
+    <message>
+        <source>Column Alignment</source>
+        <translation>Zarovnanie stĺpca</translation>
+    </message>
+    <message>
+        <source>A column&apos;s width is a size in millimeters, not %1.</source>
+        <translation>Šírka stĺpca je rozmer v milimetroch, nie %1.</translation>
+    </message>
+    <message>
+        <source>A row&apos;s height is a size in millimeters, not %1.</source>
+        <translation>Výška riadka je rozmer v milimetroch, nie %1.</translation>
+    </message>
+    <message>
+        <source>Insert Row Above</source>
+        <translation>Vložiť riadok nad</translation>
+    </message>
+    <message>
+        <source>Adds an empty row above the cell&apos;s</source>
+        <translation>Pridá prázdny riadok nad bunku</translation>
+    </message>
+    <message>
+        <source>Insert Row Below</source>
+        <translation>Vložiť riadok pod</translation>
+    </message>
+    <message>
+        <source>Adds an empty row below the cell&apos;s</source>
+        <translation>Pridá prázdny riadok pod bunku</translation>
+    </message>
+    <message>
+        <source>Insert Column Left</source>
+        <translation>Vložiť stĺpec vľavo</translation>
+    </message>
+    <message>
+        <source>Adds an empty column left of the cell&apos;s</source>
+        <translation>Pridá prázdny stĺpec vľavo od bunky</translation>
+    </message>
+    <message>
+        <source>Insert Column Right</source>
+        <translation>Vložiť stĺpec vpravo</translation>
+    </message>
+    <message>
+        <source>Adds an empty column right of the cell&apos;s</source>
+        <translation>Pridá prázdny stĺpec vpravo od bunky</translation>
+    </message>
+    <message>
+        <source>Delete Row</source>
+        <translation>Odstrániť riadok</translation>
+    </message>
+    <message>
+        <source>Deletes the cell&apos;s row</source>
+        <translation>Odstráni riadok bunky</translation>
+    </message>
+    <message>
+        <source>Delete Column</source>
+        <translation>Odstrániť stĺpec</translation>
+    </message>
+    <message>
+        <source>Deletes the cell&apos;s column</source>
+        <translation>Odstráni stĺpec bunky</translation>
+    </message>
+    <message>
+        <source>A table keeps one row at least</source>
+        <translation>Tabuľka musí mať aspoň jeden riadok</translation>
+    </message>
+    <message>
+        <source>A table keeps one column at least</source>
+        <translation>Tabuľka musí mať aspoň jeden stĺpec</translation>
+    </message>
+    <message>
         <source>Header Style</source>
         <translation>Štýl hlavičky</translation>
     </message>
@@ -87307,6 +91396,42 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
     <message>
         <source>Set the color of the selected annotations of %1</source>
         <translation>Nastaviť farbu vybraných anotácií %1</translation>
+    </message>
+    <message>
+        <source>Varies</source>
+        <translation>Rôzne</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n selected item(s) not changed: %1</source>
+        <translation>
+            <numerusform>%n vybraná položka nebola zmenená: %1</numerusform>
+            <numerusform>%n vybrané položky neboli zmenené: %1</numerusform>
+            <numerusform>%n vybraných položiek nebolo zmenených: %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Edit %n item(s) of %1</source>
+        <translation>
+            <numerusform>Upraviť %n položku z %1</numerusform>
+            <numerusform>Upraviť %n položky z %1</numerusform>
+            <numerusform>Upraviť %n položiek z %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>How far the views are turned on the sheet, degrees counter-clockwise</source>
+        <translation>O koľko sú pohľady na liste otočené, v stupňoch proti smeru hodinových ručičiek</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n selected item(s)</source>
+        <translation>
+            <numerusform>%n vybraná položka</numerusform>
+            <numerusform>%n vybrané položky</numerusform>
+            <numerusform>%n vybraných položiek</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>it has no weld on that side.</source>
+        <translation>na tejto strane nemá zvar.</translation>
     </message>
     <message>
         <source>Delete %1 items of %2</source>
@@ -87571,6 +91696,78 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
     <message>
         <source>View Label Height (%1)</source>
         <translation>Výška popisu pohľadu (%1)</translation>
+    </message>
+    <message>
+        <source>Text Color</source>
+        <translation>Farba textu</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Žiadne</translation>
+    </message>
+    <message>
+        <source>Blank: one block; else a new block beside the last after that many rows</source>
+        <translation>Prázdne: jeden blok, inak nový blok vedľa posledného po toľkých riadkoch</translation>
+    </message>
+    <message>
+        <source>Split After Rows is a whole number of rows, 1 or more, not %1.</source>
+        <translation>Rozdeliť po riadkoch je celé číslo riadkov, 1 alebo viac, nie %1.</translation>
+    </message>
+    <message>
+        <source>Split After Rows</source>
+        <translation>Rozdeliť po riadkoch</translation>
+    </message>
+    <message>
+        <source>Off: only the first block has the header row</source>
+        <translation>Vypnuté: riadok hlavičky má len prvý blok</translation>
+    </message>
+    <message>
+        <source>Repeat Header</source>
+        <translation>Opakovať hlavičku</translation>
+    </message>
+    <message>
+        <source>The side each next block goes, from the block before it</source>
+        <translation>Strana, na ktorú príde každý ďalší blok, od predchádzajúceho bloku</translation>
+    </message>
+    <message>
+        <source>Split Direction</source>
+        <translation>Smer rozdelenia</translation>
+    </message>
+    <message>
+        <source>Blank or 0: the blocks share their border line</source>
+        <translation>Prázdne alebo 0: bloky zdieľajú svoju hraničnú čiaru</translation>
+    </message>
+    <message>
+        <source>A gap between blocks is a size in millimeters, not %1.</source>
+        <translation>Medzera medzi blokmi je rozmer v milimetroch, nie %1.</translation>
+    </message>
+    <message>
+        <source>Split Gap (mm)</source>
+        <translation>Medzera rozdelenia (mm)</translation>
+    </message>
+    <message>
+        <source>Set the text color of the selected annotations of %1</source>
+        <translation>Nastaviť farbu textu vybraných poznámok %1</translation>
+    </message>
+    <message>
+        <source>Second</source>
+        <translation>Druhý</translation>
+    </message>
+    <message>
+        <source>First</source>
+        <translation>Prvý</translation>
+    </message>
+    <message>
+        <source>Both</source>
+        <translation>Oba</translation>
+    </message>
+    <message>
+        <source>Save Format to Template</source>
+        <translation>Uložiť formát do šablóny</translation>
+    </message>
+    <message>
+        <source>Apply Template Format</source>
+        <translation>Použiť formát šablóny</translation>
     </message>
     <message>
         <source>The design&apos;s name</source>
@@ -87953,6 +92150,14 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
         <translation>Zarovnať</translation>
     </message>
     <message>
+        <source>Label Style</source>
+        <translation>Štýl popisku</translation>
+    </message>
+    <message>
+        <source>Text Style</source>
+        <translation>Štýl textu</translation>
+    </message>
+    <message>
         <source>Deletes the selected line, field or image</source>
         <translation>Odstráni vybratý riadok, pole alebo obrázok</translation>
     </message>
@@ -88029,6 +92234,10 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
         <translation>Zrušiť</translation>
     </message>
     <message>
+        <source>Tangent Near and Tangent Far measure to a circle, an arc or a rounded face: click one.</source>
+        <translation>Tangenta blízko a Tangenta ďaleko merajú ku kruhu, oblúku alebo zaoblenej ploche: kliknite na jednu z nich.</translation>
+    </message>
+    <message>
         <source>Leaves the title block as it was</source>
         <translation>Zanecháva blok názvu tak, ako bol</translation>
     </message>
@@ -88059,6 +92268,34 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
     <message>
         <source>DWG (*.dwg)</source>
         <translation>DWG (*.dwg)</translation>
+    </message>
+    <message>
+        <source>Export DXF with Model and Layouts</source>
+        <translation>Exportovať DXF s modelom a rozloženiami</translation>
+    </message>
+    <message numerus="yes">
+        <source>Exported %1 (%n layout(s)).</source>
+        <translation>
+            <numerusform>Exportované %1 (%n rozloženie).</numerusform>
+            <numerusform>Exportované %1 (%n rozloženia).</numerusform>
+            <numerusform>Exportované %1 (%n rozložení).</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n constraint(s) not written: an object they hold is gone.</source>
+        <translation>
+            <numerusform>%n väzba nebola zapísaná: objekt, ktorý obsahuje, zmizol.</numerusform>
+            <numerusform>%n väzby neboli zapísané: objekt, ktorý obsahujú, zmizol.</numerusform>
+            <numerusform>%n väzieb nebolo zapísaných: objekt, ktorý obsahujú, zmizol.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n object(s) left out: DXF %1 has none of their kind.</source>
+        <translation>
+            <numerusform>%n objekt vynechaný: DXF %1 nemá nič takého.</numerusform>
+            <numerusform>%n objekty vynechané: DXF %1 nemá nič takého.</numerusform>
+            <numerusform>%n objektov vynechaných: DXF %1 nemá nič takého.</numerusform>
+        </translation>
     </message>
     <message numerus="yes">
         <source>Exported %1 (%n component(s)%2).</source>
@@ -88167,6 +92404,830 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
     <message>
         <source>Draws it on the sheet again, as it was</source>
         <translation>Nakreslí to na hárok znova, ako to bolo</translation>
+    </message>
+    <message>
+        <source>A group of constraints does not hold: its constraints are marked as conflicting.</source>
+        <translation>Skupina väzieb neplatí: jej väzby sú označené ako protichodné.</translation>
+    </message>
+    <message>
+        <source>%1 groups of constraints do not hold: their constraints are marked as conflicting.</source>
+        <translation>Skupiny väzieb (%1) neplatia: ich väzby sú označené ako protichodné.</translation>
+    </message>
+    <message>
+        <source>ByLayer</source>
+        <translation>ByLayer</translation>
+    </message>
+    <message>
+        <source>ByBlock</source>
+        <translation>ByBlock</translation>
+    </message>
+    <message>
+        <source>Layer Properties</source>
+        <translation>Vlastnosti vrstvy</translation>
+    </message>
+    <message>
+        <source>Quick Select</source>
+        <translation>Rýchly výber</translation>
+    </message>
+    <message>
+        <source>Selects the entities of a type whose property matches a value, on the command line</source>
+        <translation>Vyberie na príkazovom riadku entity daného typu, ktorých vlastnosť zodpovedá hodnote</translation>
+    </message>
+    <message>
+        <source>Select Objects</source>
+        <translation>Vybrať objekty</translation>
+    </message>
+    <message>
+        <source>Makes the entities picked in the view the selection; Enter ends</source>
+        <translation>Vybrané entity v pohľade urobí výberom; Enter ukončí</translation>
+    </message>
+    <message>
+        <source>Narrows the selection to the entities of one type</source>
+        <translation>Zúži výber na entity jedného typu</translation>
+    </message>
+    <message>
+        <source>All (%1)</source>
+        <translation>Všetky (%1)</translation>
+    </message>
+    <message>
+        <source>New Entities</source>
+        <translation>Nové entity</translation>
+    </message>
+    <message>
+        <source>Shows or hides what new entities are drawn with</source>
+        <translation>Zobrazí alebo skryje to, čím sa kreslia nové entity</translation>
+    </message>
+    <message>
+        <source>Layer</source>
+        <translation>Vrstva</translation>
+    </message>
+    <message>
+        <source>Line Type</source>
+        <translation>Typ čiary</translation>
+    </message>
+    <message>
+        <source>Scales the dashes of new entities&apos; line types</source>
+        <translation>Mení mierku čiarok v typoch čiar nových entít</translation>
+    </message>
+    <message>
+        <source>Line Type Scale</source>
+        <translation>Mierka typu čiary</translation>
+    </message>
+    <message>
+        <source>Line Weight</source>
+        <translation>Hrúbka čiary</translation>
+    </message>
+    <message>
+        <source>ByLayer, ByBlock or a percent from 0 (opaque) to 90</source>
+        <translation>ByLayer, ByBlock alebo percento od 0 (nepriehľadné) do 90</translation>
+    </message>
+    <message>
+        <source>Transparency</source>
+        <translation>Priehľadnosť</translation>
+    </message>
+    <message>
+        <source>The height of new texts whose style has none of its own</source>
+        <translation>Výška nových textov, ktorých štýl nemá vlastnú</translation>
+    </message>
+    <message>
+        <source>Text Height</source>
+        <translation>Výška textu</translation>
+    </message>
+    <message>
+        <source>Dimension Style</source>
+        <translation>Štýl kót</translation>
+    </message>
+    <message>
+        <source>Plot Style</source>
+        <translation>Štýl tlače</translation>
+    </message>
+    <message>
+        <source>Open a drawing to type drafting commands.</source>
+        <translation>Otvorte výkres, aby ste mohli písať príkazy kreslenia.</translation>
+    </message>
+    <message>
+        <source>Shows the drawing&apos;s model space</source>
+        <translation>Zobrazí priestor modelu výkresu</translation>
+    </message>
+    <message>
+        <source>The sheet of that view is not in the drawing.</source>
+        <translation>Hárok tohto pohľadu nie je vo výkrese.</translation>
+    </message>
+    <message>
+        <source>Index Color…</source>
+        <translation>Indexová farba…</translation>
+    </message>
+    <message>
+        <source>True Color…</source>
+        <translation>Skutočná farba…</translation>
+    </message>
+    <message>
+        <source>Index Color</source>
+        <translation>Indexová farba</translation>
+    </message>
+    <message>
+        <source>Color index (1 to 255):</source>
+        <translation>Index farby (1 až 255):</translation>
+    </message>
+    <message>
+        <source>True Color</source>
+        <translation>Skutočná farba</translation>
+    </message>
+    <message>
+        <source>Delete Layer</source>
+        <translation>Odstrániť vrstvu</translation>
+    </message>
+    <message>
+        <source>Layer “%1” has 1 entity.</source>
+        <translation>Vrstva „%1“ má 1 entitu.</translation>
+    </message>
+    <message>
+        <source>Layer “%1” has %2 entities.</source>
+        <translation>Vrstva „%1“ má %2 entít.</translation>
+    </message>
+    <message>
+        <source>Move it to another layer, or erase it with the layer. Undo takes it back.</source>
+        <translation>Presuňte ju na inú vrstvu alebo ju vymažte spolu s vrstvou. Späť ju vráti.</translation>
+    </message>
+    <message>
+        <source>Move them to another layer, or erase them with the layer. Undo takes it back.</source>
+        <translation>Presuňte ich na inú vrstvu alebo ich vymažte spolu s vrstvou. Späť ich vráti.</translation>
+    </message>
+    <message>
+        <source>Move To</source>
+        <translation>Presunúť do</translation>
+    </message>
+    <message>
+        <source>Move and Delete</source>
+        <translation>Presunúť a odstrániť</translation>
+    </message>
+    <message>
+        <source>Erase and Delete</source>
+        <translation>Vymazať a odstrániť</translation>
+    </message>
+    <message>
+        <source>Merge Layers</source>
+        <translation>Zlúčiť vrstvy</translation>
+    </message>
+    <message>
+        <source>Layers to merge</source>
+        <translation>Vrstvy na zlúčenie</translation>
+    </message>
+    <message>
+        <source>Into</source>
+        <translation>Do</translation>
+    </message>
+    <message>
+        <source>Merge</source>
+        <translation>Zlúčiť</translation>
+    </message>
+    <message>
+        <source>Layers</source>
+        <translation>Vrstvy</translation>
+    </message>
+    <message>
+        <source>Shows or hides the drawing&apos;s layers</source>
+        <translation>Zobrazí alebo skryje vrstvy výkresu</translation>
+    </message>
+    <message>
+        <source>Current Layer: the layer new entities are drawn on</source>
+        <translation>Aktuálna vrstva: vrstva, na ktorú sa kreslia nové entity</translation>
+    </message>
+    <message>
+        <source>Current Layer</source>
+        <translation>Aktuálna vrstva</translation>
+    </message>
+    <message>
+        <source>New Layer</source>
+        <translation>Nová vrstva</translation>
+    </message>
+    <message>
+        <source>Adds a layer with the next free name</source>
+        <translation>Pridá vrstvu s ďalším voľným názvom</translation>
+    </message>
+    <message>
+        <source>Layer Properties…</source>
+        <translation>Vlastnosti vrstvy…</translation>
+    </message>
+    <message>
+        <source>Shows every layer with all its columns, to change any of them</source>
+        <translation>Zobrazí každú vrstvu so všetkými stĺpcami, aby bolo možné zmeniť ktorýkoľvek z nich</translation>
+    </message>
+    <message>
+        <source>Make Current</source>
+        <translation>Nastaviť ako aktuálnu</translation>
+    </message>
+    <message>
+        <source>Makes the selected layer the one new entities are drawn on</source>
+        <translation>Urobí z vybranej vrstvy tú, na ktorú sa kreslia nové entity</translation>
+    </message>
+    <message>
+        <source>Deletes the selected layer, asking first what becomes of its entities</source>
+        <translation>Odstráni vybranú vrstvu, pričom sa najprv opýta, čo sa stane s jej entitami</translation>
+    </message>
+    <message>
+        <source>Merge Layers…</source>
+        <translation>Zlúčiť vrstvy…</translation>
+    </message>
+    <message>
+        <source>Moves the entities of chosen layers to another layer and deletes them</source>
+        <translation>Presunie entity vybraných vrstiev na inú vrstvu a odstráni ich</translation>
+    </message>
+    <message>
+        <source>Isolate Layer</source>
+        <translation>Izolovať vrstvu</translation>
+    </message>
+    <message>
+        <source>Turns every other layer off and locks it, keeping their states</source>
+        <translation>Vypne a zamkne každú inú vrstvu, pričom zachová ich stavy</translation>
+    </message>
+    <message>
+        <source>Unisolate</source>
+        <translation>Zrušiť izoláciu</translation>
+    </message>
+    <message>
+        <source>Gives the layers back the states they had before Isolate Layer</source>
+        <translation>Vráti vrstvám stavy, ktoré mali pred Izolovať vrstvu</translation>
+    </message>
+    <message>
+        <source>Thaw All</source>
+        <translation>Rozmraziť všetko</translation>
+    </message>
+    <message>
+        <source>Thaws every frozen layer</source>
+        <translation>Rozmrazí každú zmrazenú vrstvu</translation>
+    </message>
+    <message>
+        <source>Turn All On</source>
+        <translation>Zapnúť všetko</translation>
+    </message>
+    <message>
+        <source>Turns every layer that is off on</source>
+        <translation>Zapne každú vrstvu, ktorá je vypnutá</translation>
+    </message>
+    <message>
+        <source>Unlock All</source>
+        <translation>Odomknúť všetko</translation>
+    </message>
+    <message>
+        <source>Unlocks every locked layer</source>
+        <translation>Odomkne každú zamknutú vrstvu</translation>
+    </message>
+    <message>
+        <source>Layer Previous</source>
+        <translation>Predchádzajúci stav vrstiev</translation>
+    </message>
+    <message>
+        <source>Gives the layers back their states before the last change</source>
+        <translation>Vráti vrstvám stavy spred poslednej zmeny</translation>
+    </message>
+    <message>
+        <source>A percent from 0 (opaque) to 90</source>
+        <translation>Percento od 0 (nepriehľadné) do 90</translation>
+    </message>
+    <message>
+        <source>Plot</source>
+        <translation>Tlač</translation>
+    </message>
+    <message>
+        <source>Prints the layer&apos;s entities; off, they are drawn but not printed</source>
+        <translation>Vytlačí entity vrstvy; po vypnutí sa kreslia, ale netlačia</translation>
+    </message>
+    <message>
+        <source>Insert Block</source>
+        <translation>Vložiť blok</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>Filter</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Popis</translation>
+    </message>
+    <message>
+        <source>From File…</source>
+        <translation>Zo súboru…</translation>
+    </message>
+    <message>
+        <source>Lists the blocks of a DXF, DWG or MitCad file to insert one of them</source>
+        <translation>Vypíše bloky súboru DXF, DWG alebo MitCad, aby bolo možné jeden z nich vložiť</translation>
+    </message>
+    <message>
+        <source>Insert</source>
+        <translation>Vložiť</translation>
+    </message>
+    <message>
+        <source>The drawing has no blocks yet: choose From File… to insert one of a file.</source>
+        <translation>Výkres zatiaľ nemá žiadne bloky: zvoľte Zo súboru… a vložte blok zo súboru.</translation>
+    </message>
+    <message>
+        <source>The drawing&apos;s blocks</source>
+        <translation>Bloky výkresu</translation>
+    </message>
+    <message>
+        <source>%1 has no blocks to insert.</source>
+        <translation>%1 nemá žiadne bloky na vloženie.</translation>
+    </message>
+    <message>
+        <source>The blocks of %1</source>
+        <translation>Bloky súboru %1</translation>
+    </message>
+    <message>
+        <source>Insert Block from File</source>
+        <translation>Vložiť blok zo súboru</translation>
+    </message>
+    <message>
+        <source>Drawings and designs (*.dxf *.dwg *.mitcad);;All files (*)</source>
+        <translation>Výkresy a modely (*.dxf *.dwg *.mitcad);;Všetky súbory (*)</translation>
+    </message>
+    <message>
+        <source>The drawing has a block of that name already: its own block is placed.</source>
+        <translation>Výkres už má blok s týmto názvom: umiestni sa jeho vlastný blok.</translation>
+    </message>
+    <message>
+        <source>Type the transparency as a percent from 0 to 90.</source>
+        <translation>Zadajte priehľadnosť ako percento od 0 do 90.</translation>
+    </message>
+    <message>
+        <source>Loads a line type of the library into the drawing</source>
+        <translation>Načíta do výkresu typ čiary z knižnice</translation>
+    </message>
+    <message>
+        <source>Choose a line type</source>
+        <translation>Vyberte typ čiary</translation>
+    </message>
+    <message>
+        <source>Load Line Type</source>
+        <translation>Načítať typ čiary</translation>
+    </message>
+    <message>
+        <source>Scales the dashes of every line type of the drawing</source>
+        <translation>Mení mierku čiarok každého typu čiary výkresu</translation>
+    </message>
+    <message>
+        <source>Type the line type scale as a number more than 0.</source>
+        <translation>Zadajte mierku typu čiary ako číslo väčšie ako 0.</translation>
+    </message>
+    <message>
+        <source>Show Line Weights</source>
+        <translation>Zobraziť hrúbky čiar</translation>
+    </message>
+    <message>
+        <source>Draws the lines in their weights on the screen; they are printed in them either way</source>
+        <translation>Vykreslí čiary na obrazovke v ich hrúbkach; vytlačia sa v nich tak či tak</translation>
+    </message>
+    <message>
+        <source>1 Entity Selected</source>
+        <translation>Vybratá 1 entita</translation>
+    </message>
+    <message>
+        <source>%1 Entities Selected</source>
+        <translation>Vybrané entity: %1</translation>
+    </message>
+    <message>
+        <source>Shows or hides the selected entities&apos; properties</source>
+        <translation>Zobrazí alebo skryje vlastnosti vybraných entít</translation>
+    </message>
+    <message>
+        <source>On a locked layer: unlock the layer to change it.</source>
+        <translation>Na zamknutej vrstve: ak ju chcete zmeniť, odomknite vrstvu.</translation>
+    </message>
+    <message>
+        <source>Make Its Layer Current</source>
+        <translation>Nastaviť jej vrstvu ako aktuálnu</translation>
+    </message>
+    <message>
+        <source>Makes the layer of the selection the one new entities are drawn on</source>
+        <translation>Urobí z vrstvy výberu tú, na ktorú sa kreslia nové entity</translation>
+    </message>
+    <message>
+        <source>Isolate Its Layers</source>
+        <translation>Izolovať jej vrstvy</translation>
+    </message>
+    <message>
+        <source>Turns every layer but those of the selection off and locks it</source>
+        <translation>Vypne a zamkne každú vrstvu okrem vrstiev výberu</translation>
+    </message>
+    <message>
+        <source>Selected Entity %1</source>
+        <translation>Vybraná entita %1</translation>
+    </message>
+    <message>
+        <source>Item %1</source>
+        <translation>Položka %1</translation>
+    </message>
+    <message>
+        <source>Choose the entity</source>
+        <translation>Vyberte entitu</translation>
+    </message>
+    <message>
+        <source>Gives the other selected entities this one&apos;s layer, color, line type and other properties</source>
+        <translation>Odovzdá ostatným vybraným entitám vrstvu, farbu, typ čiary a ďalšie vlastnosti tejto entity</translation>
+    </message>
+    <message>
+        <source>Match Properties From</source>
+        <translation>Prevziať vlastnosti z</translation>
+    </message>
+    <message>
+        <source>Moves the other selected entities to this one&apos;s layer</source>
+        <translation>Presunie ostatné vybrané entity na vrstvu tejto entity</translation>
+    </message>
+    <message>
+        <source>Match Layer From</source>
+        <translation>Prevziať vrstvu z</translation>
+    </message>
+    <message>
+        <source>The drawing has no sheet to plot: add a sheet first.</source>
+        <translation>Výkres nemá hárok na tlač: najprv pridajte hárok.</translation>
+    </message>
+    <message>
+        <source>Takes the plot settings of a page setup of the drawing&apos;s file</source>
+        <translation>Prevezme nastavenia tlače z nastavenia strany v súbore výkresu</translation>
+    </message>
+    <message>
+        <source>Page Setup</source>
+        <translation>Nastavenie strany</translation>
+    </message>
+    <message>
+        <source>The plot style table the sheet plots with</source>
+        <translation>Tabuľka štýlov tlače, s ktorou sa hárok tlačí</translation>
+    </message>
+    <message>
+        <source>Load…</source>
+        <translation>Načítať…</translation>
+    </message>
+    <message>
+        <source>Load Plot Style Table</source>
+        <translation>Načítať tabuľku štýlov tlače</translation>
+    </message>
+    <message>
+        <source>Plot style tables (*.ctb *.stb);;All files (*)</source>
+        <translation>Tabuľky štýlov tlače (*.ctb *.stb);;Všetky súbory (*)</translation>
+    </message>
+    <message>
+        <source>Plot Style Table</source>
+        <translation>Tabuľka štýlov tlače</translation>
+    </message>
+    <message>
+        <source>Plot with Plot Styles</source>
+        <translation>Tlačiť so štýlmi tlače</translation>
+    </message>
+    <message>
+        <source>Plots with the plot style table&apos;s colors and line weights</source>
+        <translation>Tlačí s farbami a hrúbkami čiar z tabuľky štýlov tlače</translation>
+    </message>
+    <message>
+        <source>Plot Line Weights</source>
+        <translation>Tlačiť hrúbky čiar</translation>
+    </message>
+    <message>
+        <source>Plots the objects&apos; line weights; off, every line the thinnest</source>
+        <translation>Tlačí hrúbky čiar objektov; po vypnutí je každá čiara najtenšia</translation>
+    </message>
+    <message>
+        <source>Scale Line Weights</source>
+        <translation>Meniť mierku hrúbok čiar</translation>
+    </message>
+    <message>
+        <source>Scales the line weights with a sheet fitted to its paper</source>
+        <translation>Mení mierku hrúbok čiar pri hárku prispôsobenom jeho papieru</translation>
+    </message>
+    <message>
+        <source>Display Plot Styles</source>
+        <translation>Zobraziť štýly tlače</translation>
+    </message>
+    <message>
+        <source>Shows the sheet as it plots, with its plot style table</source>
+        <translation>Zobrazí hárok tak, ako sa vytlačí, s jeho tabuľkou štýlov tlače</translation>
+    </message>
+    <message>
+        <source>The plot style new entities take</source>
+        <translation>Štýl tlače, ktorý preberajú nové entity</translation>
+    </message>
+    <message>
+        <source>Current Plot Style</source>
+        <translation>Aktuálny štýl tlače</translation>
+    </message>
+    <message>
+        <source>The drawing&apos;s model space has nothing to put on a sheet.</source>
+        <translation>Priestor modelu výkresu nemá nič, čo by sa dalo umiestniť na hárok.</translation>
+    </message>
+    <message>
+        <source>First corner of the area</source>
+        <translation>Prvý roh oblasti</translation>
+    </message>
+    <message>
+        <source>Extents</source>
+        <translation>Rozsah</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Pohľad</translation>
+    </message>
+    <message>
+        <source>Opposite corner of the area</source>
+        <translation>Protiľahlý roh oblasti</translation>
+    </message>
+    <message>
+        <source>Name of the view</source>
+        <translation>Názov pohľadu</translation>
+    </message>
+    <message>
+        <source>Sheet to put it on</source>
+        <translation>Hárok, na ktorý sa pohľad umiestni</translation>
+    </message>
+    <message>
+        <source>New Sheet</source>
+        <translation>Nový hárok</translation>
+    </message>
+    <message>
+        <source>Size of the new sheet</source>
+        <translation>Veľkosť nového hárka</translation>
+    </message>
+    <message>
+        <source>Scale, such as 1:10 or 2:1</source>
+        <translation>Mierka, napríklad 1:10 alebo 2:1</translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation>Prispôsobiť</translation>
+    </message>
+    <message>
+        <source>Center of the view at %1</source>
+        <translation>Stred pohľadu v mierke %1</translation>
+    </message>
+    <message>
+        <source>Center of the view, fitted at %1</source>
+        <translation>Stred pohľadu, prispôsobeného v mierke %1</translation>
+    </message>
+    <message>
+        <source>Center of the view</source>
+        <translation>Stred pohľadu</translation>
+    </message>
+    <message>
+        <source>First corner of the view&apos;s frame</source>
+        <translation>Prvý roh rámu pohľadu</translation>
+    </message>
+    <message>
+        <source>First corner of the view&apos;s frame at %1</source>
+        <translation>Prvý roh rámu pohľadu v mierke %1</translation>
+    </message>
+    <message>
+        <source>Opposite corner of the frame</source>
+        <translation>Protiľahlý roh rámu</translation>
+    </message>
+    <message>
+        <source>Pick the area&apos;s corners on the Model tab.</source>
+        <translation>Vyberte rohy oblasti na karte Model.</translation>
+    </message>
+    <message>
+        <source>The area has no width or no height: pick another corner.</source>
+        <translation>Oblasť nemá šírku alebo výšku: vyberte iný roh.</translation>
+    </message>
+    <message>
+        <source>Click on the sheet where the view goes.</source>
+        <translation>Kliknite na hárok, kam pohľad patrí.</translation>
+    </message>
+    <message>
+        <source>Pick the frame&apos;s corners on the sheet.</source>
+        <translation>Vyberte rohy rámu na hárku.</translation>
+    </message>
+    <message>
+        <source>The frame has no width or no height: pick another corner.</source>
+        <translation>Rám nemá šírku alebo výšku: vyberte iný roh.</translation>
+    </message>
+    <message>
+        <source>Choose one of the options first.</source>
+        <translation>Najprv vyberte jednu z volieb.</translation>
+    </message>
+    <message>
+        <source>“%1” is not an answer to this step.</source>
+        <translation>„%1“ nie je odpoveď na tento krok.</translation>
+    </message>
+    <message>
+        <source>Click where the view&apos;s center goes, or type a scale such as 1:10.</source>
+        <translation>Kliknite na miesto stredu pohľadu alebo zadajte mierku, napríklad 1:10.</translation>
+    </message>
+    <message>
+        <source>That view shows no area.</source>
+        <translation>Tento pohľad nezobrazuje žiadnu oblasť.</translation>
+    </message>
+    <message>
+        <source>The drawing has no view of its model space by that name.</source>
+        <translation>Výkres nemá pohľad svojho priestoru modelu s týmto názvom.</translation>
+    </message>
+    <message>
+        <source>Choose one of the sizes.</source>
+        <translation>Vyberte jednu z veľkostí.</translation>
+    </message>
+    <message>
+        <source>The drawing has no named views of its model space.</source>
+        <translation>Výkres nemá žiadne pomenované pohľady svojho priestoru modelu.</translation>
+    </message>
+    <message>
+        <source>The drawing has no such sheet.</source>
+        <translation>Výkres nemá taký hárok.</translation>
+    </message>
+    <message>
+        <source>Choose one of the options.</source>
+        <translation>Vyberte jednu z volieb.</translation>
+    </message>
+    <message>
+        <source>No area was picked: the whole drawing is taken. Click on the sheet to place it.</source>
+        <translation>Nebola vybraná žiadna oblasť: berie sa celý výkres. Kliknutím na hárok ho umiestnite.</translation>
+    </message>
+    <message>
+        <source>The area does not fit the sheet: type a scale such as 1:10.</source>
+        <translation>Oblasť sa nezmestí na hárok: zadajte mierku, napríklad 1:10.</translation>
+    </message>
+    <message>
+        <source>Plot to Sheet</source>
+        <translation>Umiestniť na hárok</translation>
+    </message>
+    <message>
+        <source>Click the first corner of the view&apos;s frame on the sheet.</source>
+        <translation>Kliknite na prvý roh rámu pohľadu na hárku.</translation>
+    </message>
+    <message>
+        <source>Click the first corner of the view&apos;s frame on the sheet. At %1 the frame takes the whole drawing&apos;s size.</source>
+        <translation>Kliknite na prvý roh rámu pohľadu na hárku. V mierke %1 rám zaberie veľkosť celého výkresu.</translation>
+    </message>
+    <message>
+        <source>Click the opposite corner: the whole drawing is fitted into the frame.</source>
+        <translation>Kliknite na protiľahlý roh: celý výkres sa vloží do rámu.</translation>
+    </message>
+    <message>
+        <source>Click the opposite corner: the whole drawing at %1 goes between the two corners.</source>
+        <translation>Kliknite na protiľahlý roh: celý výkres v mierke %1 sa umiestni medzi oba rohy.</translation>
+    </message>
+    <message>
+        <source>Choose the scale, or Fit to the Frame.</source>
+        <translation>Vyberte mierku alebo Prispôsobiť rámu.</translation>
+    </message>
+    <message>
+        <source>Step 1 of 4, Area: press Enter or go to a sheet for the whole drawing, or click the area&apos;s first corner on the Model tab.</source>
+        <translation>Krok 1 zo 4, Oblasť: stlačte Enter alebo prejdite na hárok pre celý výkres, alebo kliknite na prvý roh oblasti na karte Model.</translation>
+    </message>
+    <message>
+        <source>Step 1 of 4, Area: click the area&apos;s opposite corner on the Model tab.</source>
+        <translation>Krok 1 zo 4, Oblasť: kliknite na protiľahlý roh oblasti na karte Model.</translation>
+    </message>
+    <message>
+        <source>Step 1 of 4, Area: type the name of a view of the model space.</source>
+        <translation>Krok 1 zo 4, Oblasť: zadajte názov pohľadu priestoru modelu.</translation>
+    </message>
+    <message>
+        <source>Step 2 of 4, Sheet: choose the sheet the view goes on, or press Enter for the sheet shown.</source>
+        <translation>Krok 2 zo 4, Hárok: vyberte hárok, na ktorý pohľad patrí, alebo stlačte Enter pre zobrazený hárok.</translation>
+    </message>
+    <message>
+        <source>Step 2 of 4, Sheet: choose the new sheet&apos;s size.</source>
+        <translation>Krok 2 zo 4, Hárok: vyberte veľkosť nového hárka.</translation>
+    </message>
+    <message>
+        <source>Step 3 of 4, Scale: choose a scale, or Fit to the Sheet.</source>
+        <translation>Krok 3 zo 4, Mierka: vyberte mierku alebo Prispôsobiť hárku.</translation>
+    </message>
+    <message>
+        <source>Step 4 of 4: click on the sheet to place it (Enter places it fitted to the sheet).</source>
+        <translation>Krok 4 zo 4: kliknutím na hárok ho umiestnite (Enter ho umiestni prispôsobený hárku).</translation>
+    </message>
+    <message>
+        <source>Step 4 of 4: click on the sheet to place it at %1.</source>
+        <translation>Krok 4 zo 4: kliknutím na hárok ho umiestnite v mierke %1.</translation>
+    </message>
+    <message>
+        <source>Model Space View</source>
+        <translation>Pohľad priestoru modelu</translation>
+    </message>
+    <message>
+        <source>Whole Drawing (Extents)</source>
+        <translation>Celý výkres (rozsah)</translation>
+    </message>
+    <message>
+        <source>Pick on the Model Tab</source>
+        <translation>Vybrať na karte Model</translation>
+    </message>
+    <message>
+        <source>What of the model space the view shows</source>
+        <translation>Čo z priestoru modelu pohľad zobrazuje</translation>
+    </message>
+    <message>
+        <source>Area</source>
+        <translation>Oblasť</translation>
+    </message>
+    <message>
+        <source>%1 × %2</source>
+        <translation>%1 × %2</translation>
+    </message>
+    <message>
+        <source>Area size</source>
+        <translation>Veľkosť oblasti</translation>
+    </message>
+    <message>
+        <source>The sheet the view goes on; its tab opens when placing starts</source>
+        <translation>Hárok, na ktorý pohľad patrí; jeho karta sa otvorí pri začatí umiestňovania</translation>
+    </message>
+    <message>
+        <source>The new sheet&apos;s size</source>
+        <translation>Veľkosť nového hárka</translation>
+    </message>
+    <message>
+        <source>Fit to the Frame</source>
+        <translation>Prispôsobiť rámu</translation>
+    </message>
+    <message>
+        <source>Fit to the Sheet</source>
+        <translation>Prispôsobiť hárku</translation>
+    </message>
+    <message>
+        <source>The whole drawing fitted into the frame, or the scale it is shown at whole</source>
+        <translation>Celý výkres vložený do rámu alebo mierka, v ktorej sa zobrazí celý</translation>
+    </message>
+    <message>
+        <source>Fitted into the sheet&apos;s free area, or the scale it is placed at</source>
+        <translation>Vložený do voľnej oblasti hárka alebo mierka, v ktorej sa umiestni</translation>
+    </message>
+    <message>
+        <source>Fitted</source>
+        <translation>Prispôsobené</translation>
+    </message>
+    <message>
+        <source>1. Scale: Fit to the Frame shows the whole drawing in the frame; a scale shows it whole at that scale.
+2. Click two corners of the view&apos;s frame on the sheet.
+Esc cancels.</source>
+        <translation>1. Mierka: Prispôsobiť rámu zobrazí celý výkres v ráme; mierka ho zobrazí celý v tejto mierke.
+2. Kliknite na dva rohy rámu pohľadu na hárku.
+Esc zruší.</translation>
+    </message>
+    <message>
+        <source>1. Area: the whole drawing, or two corners picked on the Model tab.
+2. Sheet: the sheet the view goes on.
+3. Scale: fitted to the sheet, or a scale from the list.
+4. Click on the sheet to place it.
+Esc cancels.</source>
+        <translation>1. Oblasť: celý výkres alebo dva rohy vybrané na karte Model.
+2. Hárok: hárok, na ktorý pohľad patrí.
+3. Mierka: prispôsobená hárku alebo mierka zo zoznamu.
+4. Kliknutím na hárok ho umiestnite.
+Esc zruší.</translation>
+    </message>
+    <message>
+        <source>Model Space View %1</source>
+        <translation>Pohľad priestoru modelu %1</translation>
+    </message>
+    <message>
+        <source>The scale the model is shown at in the frame; the frame grows or shrinks with it</source>
+        <translation>Mierka, v ktorej sa model v ráme zobrazí; rám sa s ňou zväčšuje alebo zmenšuje</translation>
+    </message>
+    <message>
+        <source>The drawing&apos;s model space has nothing to fit into the frame.</source>
+        <translation>Priestor modelu výkresu nemá nič, čo by sa dalo vložiť do rámu.</translation>
+    </message>
+    <message>
+        <source>Draw the view&apos;s frame on the sheet, in prints and in exported files</source>
+        <translation>Kresliť rámček pohľadu na hárku, pri tlači a v exportovaných súboroch</translation>
+    </message>
+    <message>
+        <source>Show Frame</source>
+        <translation>Zobraziť rámček</translation>
+    </message>
+    <message>
+        <source>Display Locked: its scale and the model in it stay as they are.</source>
+        <translation>Zobrazenie zamknuté: jeho mierka a model v ňom zostanú, ako sú.</translation>
+    </message>
+    <message>
+        <source>Drag its handles to resize the frame; double-click inside it to pan and zoom the model.</source>
+        <translation>Ťahaním jeho úchytov zmeníte veľkosť rámu; dvojitým kliknutím v ňom môžete model posúvať a približovať.</translation>
+    </message>
+    <message>
+        <source>Inside the view: the wheel zooms, a drag pans the model (Esc or a click outside ends)</source>
+        <translation>Vnútri pohľadu: koliesko približuje, ťahanie posúva model (Esc alebo kliknutie mimo ukončí)</translation>
+    </message>
+    <message>
+        <source>Named views</source>
+        <translation>Pomenované pohľady</translation>
+    </message>
+    <message>
+        <source>Shows or hides the drawing&apos;s named views</source>
+        <translation>Zobrazí alebo skryje pomenované pohľady výkresu</translation>
+    </message>
+    <message>
+        <source>Shows a view on its Model tab or sheet</source>
+        <translation>Zobrazí pohľad na jeho karte Model alebo hárku</translation>
+    </message>
+    <message>
+        <source>Write Block</source>
+        <translation>Zapísať blok</translation>
+    </message>
+    <message>
+        <source>Nothing drawn there: click a line, a circle or a corner drawn on the sheet.</source>
+        <translation>Nič tam nie je nakreslené: kliknite na čiaru, kruh alebo roh nakreslený na hárku.</translation>
+    </message>
+    <message>
+        <source>One annotation&apos;s picks are all on one view or all drawn on the sheet: click the view again, or press Esc and start on the sheet.</source>
+        <translation>Výbery jednej poznámky sú všetky v jednom pohľade alebo všetky nakreslené na hárku: kliknite znova do pohľadu alebo stlačte Esc a začnite na hárku.</translation>
     </message>
 </context>
 <context>
@@ -88278,6 +93339,10 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
     <message>
         <source>%1: out of date, as the view it is made from</source>
         <translation>%1: zastarané, ako pohľad je vyrobený z</translation>
+    </message>
+    <message>
+        <source>%1: its Display State was deleted, it shows what the 3D view shows</source>
+        <translation>%1: jeho stav zobrazenia bol odstránený, ukazuje to, čo zobrazuje 3D pohľad</translation>
     </message>
     <message>
         <source>Hide it on the sheet</source>
@@ -89467,7 +94532,7 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
     </message>
     <message>
         <source>The desi&amp;gn</source>
-        <translation>&amp;O dizajne</translation>
+        <translation>&amp;Model</translation>
     </message>
     <message>
         <source>&amp;Logs</source>
@@ -91255,6 +96320,10 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
         <translation>Odstraňuje %1</translation>
     </message>
     <message>
+        <source>A source was not found: the sketch keeps its definition and nothing was detached. Replace or Detach the failed reference to recover, or put its source back.</source>
+        <translation>Zdroj sa nenašiel: skica si ponechá svoju definíciu a nič sa neodpojilo. Ak to chcete napraviť, pri zlyhanom odkaze použite Nahradiť alebo Odpojiť, alebo vráťte jeho zdroj.</translation>
+    </message>
+    <message>
         <source>&lt;b&gt;Linked references&lt;/b&gt;&lt;br&gt;A source was not found: the sketch keeps its definition and nothing was detached. Replace or Detach the failed reference to recover, or put its source back.</source>
         <translation>&lt;b&gt;Prepojené odkazy&lt;/b&gt;&lt;br&gt;Zdroj nebol nájdený: skica si zachováva svoju definíciu a nič nebolo oddelené.Nahradiť alebo Odpojiť zlyhajúci odkaz na obnovenie, alebo vrátiť jeho zdroj späť.</translation>
     </message>
@@ -91338,6 +96407,14 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
         <translation>Nepodarilo sa rezať: %1</translation>
     </message>
     <message>
+        <source>Could not paste: %1</source>
+        <translation>Nepodarilo sa vložiť: %1</translation>
+    </message>
+    <message>
+        <source>The drafting entities on the clipboard have nothing a sketch can hold.</source>
+        <translation>Entity kreslenia v schránke neobsahujú nič, čo by skica mohla uchovať.</translation>
+    </message>
+    <message>
         <source>The clipboard holds no sketch geometry: copy some first (%1).</source>
         <translation>Schránka neobsahuje žiadnu geometriu skice: najprv nejakú skopírujte (%1).</translation>
     </message>
@@ -91372,6 +96449,10 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
     <message>
         <source>Could not delete: %1</source>
         <translation>Nepodarilo sa odstrániť: %1</translation>
+    </message>
+    <message>
+        <source>Delete: %1</source>
+        <translation>Odstrániť: %1</translation>
     </message>
     <message>
         <source>New geometry is construction geometry (X).</source>
@@ -91452,6 +96533,10 @@ Odhlásenie tiež odhlási ostatné Codex programy na tomto počítači, ktoré 
     <message>
         <source>Explode Text: %1</source>
         <translation>Počet zobrazení: %1</translation>
+    </message>
+    <message>
+        <source>Coincident: the curves share this point; Delete separates them</source>
+        <translation>Zhodné: krivky zdieľajú tento bod; Odstrániť ich oddelí</translation>
     </message>
     <message>
         <source>%1: %2 and %3 do not take it</source>
@@ -91946,6 +97031,42 @@ Accept ponecháva %1 bez nich; Cancel ich berie späť.</translation>
         <translation>Previesť na krivku</translation>
     </message>
     <message>
+        <source>Separate Joint</source>
+        <translation>Oddeliť spoj</translation>
+    </message>
+    <message>
+        <source>Simplify Spline</source>
+        <translation>Zjednodušiť splajn</translation>
+    </message>
+    <message>
+        <source>Join Open Ends</source>
+        <translation>Spojiť otvorené konce</translation>
+    </message>
+    <message>
+        <source>Close with a Line</source>
+        <translation>Uzavrieť čiarou</translation>
+    </message>
+    <message>
+        <source>Remove Duplicates</source>
+        <translation>Odstrániť duplikáty</translation>
+    </message>
+    <message>
+        <source>Merge Regions</source>
+        <translation>Zlúčiť oblasti</translation>
+    </message>
+    <message>
+        <source>Fit to Lines and Arcs</source>
+        <translation>Preložiť čiarami a oblúkmi</translation>
+    </message>
+    <message>
+        <source>Check Sketch</source>
+        <translation>Skontrolovať skicu</translation>
+    </message>
+    <message>
+        <source>Clean Up</source>
+        <translation>Vyčistiť</translation>
+    </message>
+    <message>
         <source>Sketch Step</source>
         <translation>Sketch Step</translation>
     </message>
@@ -92140,16 +97261,16 @@ Accept ponecháva %1 bez nich; Cancel ich berie späť.</translation>
         <translation>Rozšírenia linky</translation>
     </message>
     <message>
-        <source>Rest the pointer on a line to snap onto its extension and to where two such extensions meet</source>
-        <translation>Podržte ukazovateľ na čiare, aby sa prilepil k jej rozšíreniu a na miesto stretnutia dvoch takýchto rozšírení</translation>
-    </message>
-    <message>
         <source>Point alignment</source>
         <translation>Zarovnanie bodov</translation>
     </message>
     <message>
-        <source>Hover over a point, then place a point on its guide to add a Horizontal or Vertical constraint</source>
-        <translation>Umiestnite kurzor myši nad bod, aby ste ho pripevnili vodorovne alebo zvisle v jeho smere. Umístením bodu týmto spôsobom sa medzi body pridá horizontálne alebo vertikálne obmedzenie.</translation>
+        <source>Rest the pointer on a line to continue it along its slope beyond its ends</source>
+        <translation>Podržte ukazovateľ na čiare, aby ste ju predĺžili v jej sklone za jej konce</translation>
+    </message>
+    <message>
+        <source>Rest the pointer on a point or a line&apos;s or arc&apos;s midpoint to follow it horizontally or vertically</source>
+        <translation>Podržte ukazovateľ na bode alebo na strede čiary či oblúka, aby ste ho sledovali vodorovne alebo zvisle</translation>
     </message>
     <message>
         <source>Snap to grid</source>
@@ -92226,6 +97347,14 @@ Accept ponecháva %1 bez nich; Cancel ich berie späť.</translation>
     <message>
         <source>Shade the closed regions, which Extrude and Revolve take</source>
         <translation>Zatieňovanie uzavretých oblastí, ktoré sa vyžadujú pri funkciách Extrudovať a Otočiť</translation>
+    </message>
+    <message>
+        <source>Show Open Ends</source>
+        <translation>Zobraziť otvorené konce</translation>
+    </message>
+    <message>
+        <source>Mark the ends of profile curves that meet no other curve, which keep a region from closing</source>
+        <translation>Označiť konce kriviek profilu, ktoré sa nestretávajú so žiadnou inou krivkou a bránia uzavretiu oblasti</translation>
     </message>
     <message>
         <source>Hide Above Sketch</source>
@@ -92312,6 +97441,18 @@ Accept ponecháva %1 bez nich; Cancel ich berie späť.</translation>
         <translation>%1; jeho roh sa otvára %2</translation>
     </message>
     <message>
+        <source>More Modify commands</source>
+        <translation>Ďalšie príkazy Upraviť</translation>
+    </message>
+    <message>
+        <source>More constraints</source>
+        <translation>Ďalšie väzby</translation>
+    </message>
+    <message>
+        <source>More Create commands</source>
+        <translation>Ďalšie príkazy Vytvoriť</translation>
+    </message>
+    <message>
         <source>&lt;b&gt;Sketch Palette&lt;/b&gt; &lt;span style=&apos;color:%2&apos;&gt;%1&lt;/span&gt;</source>
         <translation>&lt;b&gt;Paleta skice&lt;/b&gt; &lt;span style=&apos;color:%2&apos;&gt;%1&lt;/span&gt;</translation>
     </message>
@@ -92338,6 +97479,10 @@ Accept ponecháva %1 bez nich; Cancel ich berie späť.</translation>
             <numerusform>%n stupne voľnosti</numerusform>
             <numerusform>%n stupňov voľnosti</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Open ends: %1</source>
+        <translation>Otvorené konce: %1</translation>
     </message>
     <message>
         <source>Finish or Escape the active tool first, then turn the sketch into a 3D sketch</source>
@@ -92613,6 +97758,10 @@ Accept ponecháva %1 bez nich; Cancel ich berie späť.</translation>
     <message>
         <source>Only on this computer</source>
         <translation>Iba na tomto počítači</translation>
+    </message>
+    <message>
+        <source>Remote: %1</source>
+        <translation>Diaľkové ovládanie: %1</translation>
     </message>
 </context>
 </TS>

@@ -257,6 +257,14 @@ struct FileOut<'a> {
     // when on.
     #[serde(skip_serializing_if = "is_false")]
     thousands_separator: bool,
+    // Display States (mitcad#5530), when there are any: in the design for
+    // everyone who opens it, not per user as `display` is in a project.
+    #[serde(skip_serializing_if = "<[crate::document::SavedDisplay]>::is_empty")]
+    display_states: &'a [crate::document::SavedDisplay],
+    // Appearances that follow features' faces (mitcad#5754), when there
+    // are any: an appearance id by feature, of the features the file has.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    feature_appearances: BTreeMap<FeatureUid, &'a str>,
     // The design's statistics (mitcad#1088), when anything of them is
     // known. Read apart from the definition (`file/mod.rs`, `load_parts`,
     // which takes it out before the unknown fields), so not in
@@ -313,6 +321,10 @@ struct FlatPatternIn {
     // Flat Pattern saved before, which keeps its frame.
     #[serde(default)]
     seen_side: bool,
+    // The face picked as its Fixed Face on a lofted flange's or a contour
+    // roll's sheet (mitcad#5792), when one was.
+    #[serde(default)]
+    face: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -540,6 +552,9 @@ struct BodyOut<'a> {
     // (mitcad#4366).
     #[serde(skip_serializing_if = "Option::is_none")]
     grain: Option<[f64; 3]>,
+    // The filament materials of single faces by face name (mitcad#5758).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    face_materials: Option<&'a BTreeMap<String, String>>,
 }
 
 pub(super) fn save(state: &DocState) -> String {
@@ -564,7 +579,22 @@ pub(super) fn save_with_conversation(
     preview: Option<&super::DesignPreview>,
     conversation: Option<&Value>,
 ) -> String {
-    let looks = library_looks_out(state);
+    save_with_shown(state, statistics, preview, conversation, None)
+}
+
+/// [`save_with_conversation`] by a document that knows whether a body
+/// shows the default material's look (mitcad#5654,
+/// `Document::default_look_shown`): when none does, the set of that look
+/// is left out as one nothing names. None: not known, the look counts as
+/// shown (a state read from a file alone).
+pub(super) fn save_with_shown(
+    state: &DocState,
+    statistics: &super::DesignStatistics,
+    preview: Option<&super::DesignPreview>,
+    conversation: Option<&Value>,
+    default_look_shown: Option<bool>,
+) -> String {
+    let looks = library_looks_out(state, default_look_shown);
     write_file(state, statistics, preview, conversation, &looks, |file| {
         let mut json =
             serde_json::to_string_pretty(file).expect("the design file schema always serializes");
@@ -579,7 +609,7 @@ pub(super) fn save_with_conversation(
 /// without any set). A set whose look nothing uses any more stays in the
 /// open design (an undo can bring the look back) but not in the file, and
 /// its images go with it unless something else refers to them.
-fn library_looks_out(state: &DocState) -> Vec<&Appearance> {
+fn library_looks_out(state: &DocState, default_look_shown: Option<bool>) -> Vec<&Appearance> {
     if state.library_looks.is_empty() {
         return Vec::new();
     }
@@ -592,7 +622,7 @@ fn library_looks_out(state: &DocState) -> Vec<&Appearance> {
         |file| serde_json::to_value(file),
     );
     match rest {
-        Ok(rest) => state.library_looks_in_use(&rest),
+        Ok(rest) => state.library_looks_in_use(&rest, default_look_shown),
         // Never: the schema always serializes. Nothing is left out then.
         Err(_) => state.library_looks.iter().collect(),
     }
@@ -769,6 +799,9 @@ fn write_file<T>(
                     transparent: attributes.is_some_and(|a| a.transparent),
                     folder: attributes.and_then(|a| a.folder.as_deref()),
                     grain: attributes.and_then(|a| a.grain).map(|grain| grain.0),
+                    face_materials: attributes
+                        .map(|a| &a.face_materials)
+                        .filter(|faces| !faces.is_empty()),
                 }
             })
             .collect(),
@@ -881,6 +914,13 @@ fn write_file<T>(
         name_formulas: state.name_formulas.to_json(),
         library_textures,
         thousands_separator: state.thousands_separator,
+        display_states: &state.display_states,
+        feature_appearances: state
+            .feature_appearances
+            .iter()
+            .filter(|(uid, _)| state.entry(**uid).is_some())
+            .map(|(uid, look)| (*uid, look.as_str()))
+            .collect(),
         statistics,
         preview,
         conversation,
@@ -1254,6 +1294,9 @@ struct BodyIn {
     // The way its wood grain runs (mitcad#4366).
     #[serde(default)]
     grain: Option<[f64; 3]>,
+    // The filament materials of single faces (mitcad#5758).
+    #[serde(default)]
+    face_materials: BTreeMap<String, String>,
 }
 
 fn visible() -> bool {
@@ -1339,7 +1382,7 @@ struct FeatureIn {
     shapes: Option<Value>,
 }
 
-const TOP_FIELDS: [&str; 71] = [
+const TOP_FIELDS: [&str; 73] = [
     "format",
     "version",
     "units",
@@ -1457,6 +1500,10 @@ const TOP_FIELDS: [&str; 71] = [
     "library_textures",
     // Property values with their digits grouped by three (mitcad#4791).
     "thousands_separator",
+    // Display States (mitcad#5530).
+    "display_states",
+    // Appearances that follow features' faces (mitcad#5754).
+    "feature_appearances",
 ];
 
 fn schema(message: impl Into<String>) -> FileError {
@@ -2513,6 +2560,37 @@ pub(super) fn load(value: Value) -> Result<(DocState, Vec<String>), FileError> {
             ));
         }
     };
+    // Display States (mitcad#5530): names once each; none in designs saved
+    // before.
+    let display_states = array(&mut top, "display_states", false)?
+        .into_iter()
+        .enumerate()
+        .map(|(i, value)| {
+            let saved = serde_json::from_value::<crate::document::SavedDisplay>(value)
+                .map_err(|e| schema(format!("display_states[{i}]: {e}")))?;
+            saved
+                .check()
+                .map_err(|e| invalid(format!("display_states[{i}]: {e}")))?;
+            Ok(saved)
+        })
+        .collect::<Result<Vec<_>, FileError>>()?;
+    for (i, saved) in display_states.iter().enumerate() {
+        if display_states[..i].iter().any(|s| s.name == saved.name) {
+            return Err(invalid(format!(
+                "display_states[{i}]: display state {} is listed more than once",
+                saved.name
+            )));
+        }
+    }
+    // Appearances that follow features' faces (mitcad#5754): an appearance
+    // id by feature; none in designs saved before. The features are
+    // checked once they are read, below.
+    let feature_appearances: BTreeMap<FeatureUid, String> = match top.remove("feature_appearances")
+    {
+        None | Some(Value::Null) => BTreeMap::new(),
+        Some(value) => serde_json::from_value(value)
+            .map_err(|e| schema(format!("feature_appearances: {e}")))?,
+    };
     // Drawings (mitcad#707): definitions only; their views are projected
     // when they are asked for, so one whose subject is gone loads and says
     // why.
@@ -2520,8 +2598,14 @@ pub(super) fn load(value: Value) -> Result<(DocState, Vec<String>), FileError> {
         .into_iter()
         .enumerate()
         .map(|(i, d)| {
-            let drawing = serde_json::from_value::<crate::drawing::def::Drawing>(d)
+            let mut drawing = serde_json::from_value::<crate::drawing::def::Drawing>(d)
                 .map_err(|e| schema(format!("drawings[{i}]: {e}")))?;
+            // A drawing of before brought up to date (mitcad#4734): its
+            // sheets' lines, arcs, texts and hatches into their paper
+            // spaces. That fails only for a drafting whose chunk files are
+            // not read yet, which a file of the older form does not have;
+            // the items then stay as read, and the check below judges them.
+            let _ = drawing.upgrade_drafting();
             drawing
                 .check()
                 .map_err(|e| invalid(format!("drawings[{i}]: {e}")))?;
@@ -2847,6 +2931,22 @@ pub(super) fn load(value: Value) -> Result<(DocState, Vec<String>), FileError> {
                 "bodies[{i}]: {face} is no face name in face_appearance_exprs"
             )));
         }
+        // Each face's filament material a face name and a known material
+        // (mitcad#5758).
+        if let Some(face) = body
+            .face_materials
+            .keys()
+            .find(|face| face.parse::<crate::topo::FaceName>().is_err())
+        {
+            return Err(invalid(format!(
+                "bodies[{i}]: {face} is no face name in face_materials"
+            )));
+        }
+        if let Some(id) = body.face_materials.values().find(|id| !known_material(id)) {
+            return Err(invalid(format!(
+                "bodies[{i}]: unknown material {id} in face_materials"
+            )));
+        }
         if let Some(face) = body
             .print_bed_face
             .as_deref()
@@ -2897,6 +2997,7 @@ pub(super) fn load(value: Value) -> Result<(DocState, Vec<String>), FileError> {
             transparent: body.transparent,
             folder: body.folder.filter(|f| !f.trim().is_empty()),
             grain,
+            face_materials: body.face_materials,
         };
         if !attributes.is_default() {
             state.body_attributes.insert(body.uid, attributes);
@@ -3134,7 +3235,21 @@ pub(super) fn load(value: Value) -> Result<(DocState, Vec<String>), FileError> {
         }
     }
     state.name_formulas = name_formulas;
+    for (uid, appearance) in &feature_appearances {
+        if state.entry(*uid).is_none() {
+            return Err(invalid(format!(
+                "feature_appearances: there is no feature {uid}"
+            )));
+        }
+        if appearance.trim().is_empty() {
+            return Err(invalid(format!(
+                "feature_appearances: the appearance of {uid} is empty"
+            )));
+        }
+    }
+    state.feature_appearances = feature_appearances;
     state.thousands_separator = thousands_separator;
+    state.display_states = display_states;
     state.prune_construction_sets();
     for (i, drawing) in drawings.iter().enumerate() {
         if !state.assembly.exists(drawing.component) {
@@ -3239,6 +3354,7 @@ pub(super) fn load(value: Value) -> Result<(DocState, Vec<String>), FileError> {
             shown: f.shown,
             bend_order: f.bend_order,
             seen_side: f.seen_side,
+            face: f.face,
         };
         if state.flat_patterns.insert(f.body, def).is_some() {
             return Err(invalid(format!(
@@ -3306,6 +3422,7 @@ fn free_library_appearance_ids(state: &mut DocState, warnings: &mut Vec<String>)
     }));
     ids.extend(state.materials.iter().flat_map(|m| m.appearance_list()));
     ids.extend(state.component_appearances.values().cloned());
+    ids.extend(state.feature_appearances.values().cloned());
     let mut names: BTreeSet<String> = library()
         .iter()
         .chain(&state.appearances)
@@ -3343,6 +3460,7 @@ fn free_library_appearance_ids(state: &mut DocState, warnings: &mut Vec<String>)
             material.appearances.iter_mut().for_each(follow);
         }
         state.component_appearances.values_mut().for_each(follow);
+        state.feature_appearances.values_mut().for_each(follow);
         let quoted: Vec<(String, String)> = ['\'', '"']
             .into_iter()
             .map(|q| (format!("{q}{old}{q}"), format!("{q}{new}{q}")))

@@ -20,9 +20,15 @@
 
 #include <functional>
 
+#include <QColor>
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QVector>
 
 #include "Selection.hpp"
 
@@ -31,6 +37,13 @@ class QListWidget;
 class QWidget;
 
 namespace mitcad {
+
+class CommandState;
+struct InputDef;
+
+// The selection swatches by input key, shared by the Qt and AppKit panels.
+QHash<QString, QColor> commandInputColors(const QVector<InputDef>& inputs, const CommandState& state,
+                                          bool darkBackground);
 
 // Whether one panel's lists of picks are open (mitcad#4783): each panel
 // (and each native form) has one of its own, closed when the panel is
@@ -143,5 +156,21 @@ private:
 // `chains` on the owner (the body) of its first pick, in order, each once;
 // the own picks alone while they have no owner. Empty without own picks.
 Selection chainPicks(const Selection& own, const Selection& chains);
+
+// Whether a place of a notice (core/model-api/src/reference/core.md,
+// "Notices") is the pick: a face, edge or vertex by its name on its body, a
+// profile by its region in its sketch (a place that names no body or
+// sketch: by the name alone). Gone picks (mitcad#1780) and noticed ones
+// (mitcad#5895) are matched by it.
+bool placeNamesPick(const QJsonObject& place, const SelectionItem& item);
+
+// The picks of `items` the errors and warnings of `notices` (a preview's
+// `notices`) are about (mitcad#5895, GitHub mitcad/Mitcad#1842): a notice
+// that names the references it is about (its `picks`: a reference a
+// sketch change renamed, as the feature stores it) by those alone, any
+// other error or warning by the places it names. Each pick once, in the
+// order of the picks, with the worst level that names it and that notice's
+// message; an information notice marks none.
+QList<PickNotice> noticedPicks(const QJsonArray& notices, const Selection& items);
 
 } // namespace mitcad

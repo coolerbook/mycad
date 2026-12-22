@@ -16,6 +16,9 @@
 //! it with the group's other corpus tests (`--ignored`), only in the full
 //! check (`FULL_ONLY` in `tools/ctest-fingerprints.py`); by hand:
 //! `cargo test --release -p mitcad-sldprt --test read history_corpus -- --ignored --nocapture`.
+//! With `MITCAD_SLDPRT_CENSUS_DIR` set (the ctests set it to
+//! `sldprt-corpus-reads/` in the build's `core` folder) the counts are also
+//! kept there, a file per shard (mitcad#5774).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -108,10 +111,39 @@ fn the_corpus_histories_read() {
             if detail["_profile_listed"] == "regions" {
                 count("extrusions taking their listed regions", 1);
             }
+            if detail["_profile_listed_contours_besides"].is_u64() {
+                count(
+                    "later uses listing contours besides their regions (the regions taken as they are)",
+                    1,
+                );
+            }
+            // Their contours' regions, which the replay adds where the
+            // stored bodies agree (mitcad#5769).
+            if detail["_profile_listed_contours"].is_array() {
+                count(
+                    "later uses whose contours besides their regions the replay checks",
+                    1,
+                );
+            }
             match detail["_profile_listed_not_taken"].as_str() {
                 Some("regions") => count("listed regions read, not taken", 1),
                 Some("contours") => count("listed contours read, not taken", 1),
+                Some("regions_and_contours") => {
+                    count("listed regions and contours read, not taken", 1)
+                }
                 Some("boxes") => count("listed region boxes read, not taken", 1),
+                _ => {}
+            }
+            // What goes to the replay to be taken where the stored bodies
+            // agree (mitcad#5499), by what it lists.
+            match detail["_profile_listed_check"]["kind"].as_str() {
+                Some("regions") => count("listed regions the replay checks", 1),
+                Some("contours") => count("listed contours the replay checks", 1),
+                Some("regions_and_contours") => {
+                    count("listed regions and contours the replay checks", 1)
+                }
+                Some("points") => count("listed regions by points the replay checks", 1),
+                Some("boxes") => count("listed region boxes the replay checks", 1),
                 _ => {}
             }
             if detail["_profile_among_all"] == true {
@@ -142,10 +174,38 @@ fn the_corpus_histories_read() {
             count(cause_key(cause), 1);
         }
     }
+    let mut lines = Vec::new();
     for (k, v) in &counts {
-        println!("{v:6} {k}");
+        lines.push(format!("{v:6} {k}"));
     }
     for (k, (read, translated)) in &kinds {
-        println!("{translated:6} of {read:6} {k} translated");
+        lines.push(format!("{translated:6} of {read:6} {k} translated"));
+    }
+    for line in &lines {
+        println!("{line}");
+    }
+    keep_census(&lines);
+}
+
+/// The counts kept in `MITCAD_SLDPRT_CENSUS_DIR` (mitcad#5774), one file
+/// per shard (`reader-census-<i>-of-<n>.txt`, `reader-census.txt` without
+/// one): a check keeps no lines of a passing test, so the census by kind
+/// summed over the shards is read from these files after a full check, as
+/// the corpus import's `listed-census*.txt` (mitcad#5769). Nothing kept
+/// without the variable.
+fn keep_census(lines: &[String]) {
+    let Some(dir) = std::env::var_os("MITCAD_SLDPRT_CENSUS_DIR") else {
+        return;
+    };
+    let dir = PathBuf::from(dir);
+    let name = match super::corpus::shard() {
+        Some((i, n)) => format!("reader-census-{i}-of-{n}.txt"),
+        None => "reader-census.txt".to_owned(),
+    };
+    let text = format!("{}\n", lines.join("\n"));
+    if let Err(e) =
+        std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(dir.join(&name), text))
+    {
+        eprintln!("the census was not kept in {}: {e}", dir.display());
     }
 }

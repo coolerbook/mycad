@@ -668,8 +668,20 @@ public:
   bool pointAlignment() const { return m_pointAlignment; }
   void setPointAlignment(bool on);
   // The points acquired by resting the pointer on them, oldest first (at
-  // most two; originPick() for an origin the sketch has no point for).
+  // most two; originPick() for an origin the sketch has no point for; the
+  // midpoint id, SketchModel::midpointId, for the midpoint of a line or an
+  // arc, mitcad#5755).
   const QStringList& alignPoints() const { return m_alignPoints; }
+  // Where the cursor would have snapped onto an acquired point's guide
+  // while Preferences › Sketch › Snap to alignment guides is off
+  // (mitcad#5755): the overlay draws its dashed guides, and the tool gets
+  // snapped() without them (no position, no marker, no constraint from
+  // the guide). Kind None when no guide is near or the setting is on.
+  const Snap& guideOnlySnap() const { return m_guideOnlySnap; }
+  // A sketch action ended with a change in the undo history
+  // (SketchOp::commit): a point a click placed counts as accepted for the
+  // release of the acquired points (mitcad#5755).
+  void noteActionCommitted() { ++m_actionsCommitted; }
   // Constraints a click added level or plumb with an acquired point
   // (mitcad#4282), drawn highlighted for 500 ms (SketchOp::commit).
   void flashConstraints(const QStringList& ids);
@@ -769,6 +781,12 @@ public:
   QString overlappingSegment(const QPointF& screen, const QString& curve) const;
   bool showProfiles() const { return m_showProfiles; }
   void setShowProfiles(bool on);
+  // Show Open Ends (mitcad#5753, GitHub mitcad/Mitcad#1810): the profile
+  // curves' open ends (the model's `open_ends`) marked in the view and
+  // counted in the palette. Off as each 2D sketch edit starts; whatever
+  // Show points and Show profiles say.
+  bool showOpenEnds() const { return m_showOpenEnds; }
+  void setShowOpenEnds(bool on);
   // The bodies shown cut at the sketch plane, without what is in front of
   // it (on its normal's side), so that the sketch is not hidden.
   bool hideAbove() const { return m_hideAbove; }
@@ -918,6 +936,9 @@ public:
   const QStringList& picked() const { return m_picked; }
   PickedLook pickedLook() const { return m_pickedLook; }
   QString hoverAnnotation() const { return m_hoverAnnotation; }
+  // Whether a command's panel takes the view's input now (setPaused): the
+  // hovered symbol's geometry is not previewed then (mitcad#5820).
+  bool paused() const { return m_paused; }
   // The constraints and dimensions of the curve or point the pointer rests
   // on (mitcad#3205, GitHub mitcad/Mitcad#782, HoverReveal.hpp): after
   // kRevealDelayMs over the same curve or point with no tool, they are
@@ -1000,6 +1021,10 @@ public:
   // (view pixels): a right click there is for it, not for the geometry
   // under it.
   bool annotationAt(const QPointF& position) const;
+  // That dimension or constraint as a selection item (mitcad#5781: the
+  // context menu of a placed dimension right-clicked); invalid where there
+  // is none.
+  SelectionItem annotationItemAt(const QPointF& position) const;
   // The running tool's own right-click menu at a place in the view (view
   // pixels), mitcad#1540; empty when it has none, and the right-click is
   // then the tool's Esc. Each entry runs on the tool only while it is
@@ -1122,6 +1147,13 @@ public:
   };
   void setStalePreview(const QJsonObject& answer);
   const StalePreview& stalePreview() const { return m_stalePreview; }
+
+  // Simplify Spline (mitcad#5550): the spline as it was before the
+  // previewed change, drawn dashed in the guide color behind the preview
+  // until the panel ends; `curve` names it in the log ("Preview original:
+  // c12", "Preview original: none" for UI tests).
+  void setPreviewOriginal(const std::optional<Curve2>& original, const QString& curve);
+  const std::optional<Curve2>& previewOriginal() const { return m_previewOriginal; }
 
   // Selects curves and points of the edited sketch by id, in place of the
   // selection, as clicks would (Delete and the other selection commands
@@ -1482,6 +1514,7 @@ private:
   bool m_showPoints = false;
   bool m_showAxes = true; // mitcad#4352
   bool m_showProfiles = true;
+  bool m_showOpenEnds = false; // mitcad#5753
   bool m_hideAbove = false;
   BodyLook m_bodyLook = BodyLook::Usual; // mitcad#3236
   // Curvature comb (mitcad#2520): the option, the sketch query's answer the
@@ -1542,6 +1575,27 @@ private:
   QStringList m_alignPoints;
   // Every acquired point released, for `why` (the log's reason).
   void releaseAlignPoints(const QString& why);
+  // A guide shown without snapping (guideOnlySnap(), mitcad#5755), and
+  // what the log said of it last (for UI tests, when it changes).
+  Snap m_guideOnlySnap;
+  QString m_loggedGuideOnly;
+  // How far the running tool had got before an input that may place a
+  // point (mitcad#5755): the points of its shape in progress
+  // (SketchTool::pointsHeld) and the actions committed so far.
+  struct ToolProgress {
+    int held = 0;
+    int committed = 0;
+  };
+  int m_actionsCommitted = 0;
+  ToolProgress toolProgress() const;
+  // After a click or Enter: when the tool took a point (it holds more
+  // points of its shape, or an action was committed), the acquired points
+  // are released, `onGuide` saying whether the point went onto one of
+  // their guides; a click the tool refused keeps them.
+  void releaseAlignPointsAfter(const ToolProgress& before, bool onGuide);
+  // The acquired points whose source the sketch no longer has (a deleted
+  // point or curve, an undo) released after a reload.
+  void releaseGoneAlignPoints();
   // The constraints drawn highlighted after a click aligned a point, until
   // m_flashTimer (500 ms) ends it.
   QStringList m_flashed;
@@ -1710,6 +1764,8 @@ private:
 
   // Clean Up Stale Projections' preview (mitcad#252).
   StalePreview m_stalePreview;
+  // Simplify Spline's original behind its preview (mitcad#5550).
+  std::optional<Curve2> m_previewOriginal;
 
   // Body edges and vertices in the sketch plane (mitcad#256): what was read,
   // for which sketch, geometry key and tool session.

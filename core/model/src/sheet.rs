@@ -1131,9 +1131,24 @@ pub(crate) fn footprint<K: crate::kernel::Kernel>(
             }
             Some(&d.objects)
         }
-        F::PatternAtPoints(d) => Some(&d.objects),
+        // Their `combine` too (mitcad#5483).
+        F::PatternAtPoints(d) => {
+            if d.combine
+                && let PatternObjects::Bodies { bodies: selected } = &d.objects
+            {
+                bodies.extend(selected);
+            }
+            Some(&d.objects)
+        }
         // A table pattern's copies (mitcad#2691).
-        F::TablePattern(d) => Some(&d.objects),
+        F::TablePattern(d) => {
+            if d.combine
+                && let PatternObjects::Bodies { bodies: selected } = &d.objects
+            {
+                bodies.extend(selected);
+            }
+            Some(&d.objects)
+        }
         _ if def.active_cut_scope().is_some() => {
             all = false;
             let scope = def.active_cut_scope().expect("checked");
@@ -1143,6 +1158,9 @@ pub(crate) fn footprint<K: crate::kernel::Kernel>(
             if named_only {
                 scope.read_places(ctx);
             } else {
+                // The open command's preview of an explicit scope's
+                // (mitcad#5464).
+                scope.read_listing(ctx);
                 ctx.reads.push(crate::recompute::Read::Assembly(
                     crate::features::extrude_scope::assembly_key(&ctx.env),
                 ));
@@ -1236,6 +1254,11 @@ pub(crate) fn footprint<K: crate::kernel::Kernel>(
         }
         // A contour roll joined to a sheet (mitcad#3216).
         F::SheetContourRoll(d) => {
+            bodies.extend(d.body);
+            None
+        }
+        // A bend of a sheet replaced by bump bends (mitcad#5823).
+        F::SheetBumpBend(d) => {
             bodies.extend(d.body);
             None
         }

@@ -68,6 +68,9 @@ pub use document::KeptSlotParameter;
 pub use document::BlockEdit;
 // What Explode Text did (mitcad#2163).
 pub use document::TextExploded;
+// The linked parameter a driven dimension of a linked projection measures
+// (mitcad#5756).
+pub use document::SourceParameter;
 pub use exchange::{BaseInput, BodyKind, ImportBody, Imported};
 pub use features::{FeatureDef, FeatureEntry, ValueInput};
 pub use file::FileError;
@@ -102,6 +105,10 @@ pub use kernel::{DraftSpec, FilletSet, FilletSize, ShellFace, ShellSpec, ToolInp
 // Construction geometry, analysis and body attributes (F5).
 pub use datum::{Datum, DatumAxis, DatumKind, DatumPlane, DatumPoint, OriginDatum};
 pub use document::{BodyAttributes, DatumView, DeletedAppearance, FaceAppearance};
+// The faces of a feature an appearance follows (mitcad#5754).
+pub use document::FeatureFaces;
+// A face's own filament material (mitcad#5758).
+pub use document::FaceMaterial;
 // Appearance, material, suppression and visibility from expressions
 // (mitcad#800).
 pub use document::{BindingKind, Bindings};
@@ -671,6 +678,9 @@ pub use document::{
 pub use document::SketchAgain;
 // Move to User Parameters of any model parameter (mitcad#4788).
 pub use document::MovedParameter;
+// 2D drafting (mitcad#4729): a drawing's model space and its sheets' paper
+// spaces (mitcad#4734).
+pub use mitcad_drafting as drafting;
 // Why a copy that shares the components below it copies one of them
 // (mitcad#4979).
 pub use document::SharingBlocker;
@@ -679,3 +689,38 @@ pub use document::SharingBlocker;
 pub mod project_policy;
 // Optimize Design: unused resources and their removal (mitcad#5143).
 pub use document::{RemovedResources, ResourceKind, ResourceRef, UnusedResource};
+// Measure's axes, axis distances and farthest points of round picks,
+// shared by the measure query and the measured parameter (mitcad#5597).
+pub mod measure_axes;
+// Profile hashes kept per sketch evaluation (mitcad#5714).
+pub use document::ProfileHashKind;
+
+// View › Show's kinds and Display States (mitcad#5530).
+pub use document::{DisplayStateUsers, HiddenFolders, HiddenKinds, SavedDisplay, ShowKind};
+
+// Dependencies of a design object both ways and the impact of a change
+// (mitcad#5752).
+pub use document::{
+    DependencyBranch, DependencyChange, DependencyDirection, DependencyEdge, DependencyImpact,
+    DependencyNode, DependencyReason, DependencyStart, DependencyTarget, EdgeState, ImpactItem,
+    TrialOutcome, dependency_tree,
+};
+
+// Faces that keep the look of the body they came from (mitcad#5759).
+pub use document::{KeptFaceLook, PreviewFaceLook};
+
+// Where a drag of a joint's offset snaps flush (mitcad#5789).
+pub use document::{OffsetSnap, OffsetSnaps};
+
+// The designs that use a Drawing Only design (mitcad#5815).
+pub use document::UsingDesign;
+
+// Recognize Threads: threads modelled as grooves found and matched to the
+// thread table, and their conversion to cosmetic threads (mitcad#5749).
+pub mod thread_recognition;
+pub use document::{ConvertedThread, ThreadPick};
+
+// A design kept only for its copies: its evaluated geometry dropped
+// (mitcad#5976, `Document::keep_for_copies`).
+#[cfg(test)]
+mod copy_source_tests;

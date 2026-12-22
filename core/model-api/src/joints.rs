@@ -17,7 +17,8 @@ use mitcad_model::datum::Vec3;
 use mitcad_model::features::{
     AsBuiltJointDef, ConstraintRow, ConstraintSetDef, ConstraintType, Coupling, FeatureDef,
     FrameOverride, GeomRef, JointDef, JointOrigin, JointPosition, Limits, LinkedMotion,
-    MotionLinkDef, OccurrencePath, OriginDirection, RigidGroupDef, ValueInput,
+    MotionLinkDef, OccurrencePath, OffsetFrom, OffsetReference, OriginDirection, RigidGroupDef,
+    ValueInput,
 };
 use mitcad_model::ids::{ComponentUid, FeatureUid, OccurrenceUid};
 use mitcad_model::internal::document::status_text;
@@ -85,6 +86,56 @@ pub(crate) struct AddJoint {
     start: BTreeMap<Motion, f64>,
     #[serde(default)]
     name: Option<String>,
+    #[serde(default)]
+    component: Option<String>,
+    /// Without a `name`: named after its kind (`Revolute1`, mitcad#5485).
+    #[serde(default)]
+    name_by_kind: bool,
+    /// What the offsets are measured from (mitcad#5789).
+    #[serde(default)]
+    offset_from: OffsetFromInput,
+}
+
+/// An offset's references in a command or query (mitcad#5789): one on
+/// each side, by paths from the joint's component.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct OffsetPairInput {
+    a: OriginInput,
+    b: OriginInput,
+}
+
+/// `offset_from` of `add_joint`: the references of X Offset, Y Offset and
+/// Z Offset (`offset`), each optional.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct OffsetFromInput {
+    #[serde(default)]
+    x_offset: Option<OffsetPairInput>,
+    #[serde(default)]
+    y_offset: Option<OffsetPairInput>,
+    #[serde(default)]
+    offset: Option<OffsetPairInput>,
+}
+
+/// The `joint_offset_snaps` query (mitcad#5789): where a drag of one
+/// offset of a joint being made or edited snaps flush.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct JointOffsetSnapsQuery {
+    a: OriginInput,
+    b: OriginInput,
+    /// `x_offset`, `y_offset` or `offset`.
+    field: String,
+    /// The joint's Angle, radians.
+    #[serde(default)]
+    angle: f64,
+    #[serde(default)]
+    flip: bool,
+    /// The offset's reference now, if it has one.
+    #[serde(default)]
+    from: Option<OffsetPairInput>,
+    /// The component the paths start in (the active one when left out).
     #[serde(default)]
     component: Option<String>,
 }
@@ -201,6 +252,10 @@ pub(crate) struct AddMotionLink {
     name: Option<String>,
     #[serde(default)]
     component: Option<String>,
+    /// Without a `name`: named after its coupling (`RackPinion1`,
+    /// mitcad#5485).
+    #[serde(default)]
+    name_by_kind: bool,
 }
 
 /// The `motion_link_offset` query (mitcad#466): the offset that keeps a
@@ -397,6 +452,10 @@ pub(crate) trait JointsCrateOps<K: Kernel> {
     /// The `joint_holder` query (mitcad#1856): the component a joint's
     /// picks belong in.
     fn joint_holder_json(&self, query: &JointHolderQuery) -> Result<Value, ApiError>;
+
+    /// The `joint_offset_snaps` query (mitcad#5789): the values a drag of
+    /// a joint's offset snaps to, each with the faces it puts flush.
+    fn joint_offset_snaps_json(&self, query: JointOffsetSnapsQuery) -> Result<Value, ApiError>;
 }
 
 impl<K: Kernel> JointsCrateOps<K> for Document<K> {
@@ -424,8 +483,11 @@ impl<K: Kernel> JointsCrateOps<K> for Document<K> {
                     start,
                     name,
                     component: c,
+                    name_by_kind,
+                    offset_from,
                 } = *input;
                 let c = component(self, &c)?;
+                let offset_from = self.offset_from_input(c, offset_from)?;
                 let def = JointDef {
                     kind,
                     slide_axis,
@@ -443,8 +505,15 @@ impl<K: Kernel> JointsCrateOps<K> for Document<K> {
                     limits,
                     position,
                     start,
+                    offset_from,
                 };
-                self.add_feature_to(&FeatureDef::Joint(def), name.as_deref(), Some(c))?
+                let def = FeatureDef::Joint(def);
+                // Named after its kind when asked (mitcad#5485).
+                let name = match name {
+                    None if name_by_kind => self.kind_name(&def),
+                    name => name,
+                };
+                self.add_feature_to(&def, name.as_deref(), Some(c))?
             }
             JointCommand::AddAsBuiltJoint(input) => {
                 let AddAsBuiltJoint {
@@ -604,9 +673,15 @@ impl<K: Kernel> JointsCrateOps<K> for Document<K> {
                     as_built,
                     name,
                     component: c,
+                    name_by_kind,
                 } = *input;
                 let c = component(self, &c)?;
                 let def = self.link_def(c, &a, &b, &mut coupling, reverse, offset)?;
+                // Named after its coupling when asked (mitcad#5485).
+                let name = match name {
+                    None if name_by_kind => self.kind_name(&FeatureDef::MotionLink(def.clone())),
+                    name => name,
+                };
                 let added = self.add_motion_link(&def, as_built, name.as_deref(), Some(c))?;
                 let mut result = json!({"uid": added.uid, "name": added.name,
                                         "parameters": added.parameters});
@@ -727,6 +802,54 @@ impl<K: Kernel> JointsCrateOps<K> for Document<K> {
             value["flexible"] = flexible;
         }
         Ok(value)
+    }
+
+    fn joint_offset_snaps_json(&self, query: JointOffsetSnapsQuery) -> Result<Value, ApiError> {
+        let component = match &query.component {
+            Some(c) => self.component_ref(c)?,
+            None => self.active_component(),
+        };
+        let axis = match query.field.as_str() {
+            "x_offset" => 0,
+            "y_offset" => 1,
+            "offset" => 2,
+            other => {
+                return Err(ApiError(format!(
+                    "field: {other} is none of x_offset, y_offset and offset"
+                )));
+            }
+        };
+        let a = self
+            .origin_from(component, query.a)
+            .map_err(|e| ApiError(format!("a: {e}")))?;
+        let b = self
+            .origin_from(component, query.b)
+            .map_err(|e| ApiError(format!("b: {e}")))?;
+        let from = query
+            .from
+            .map(|p| self.offset_pair_from(component, p))
+            .transpose()?;
+        if !query.angle.is_finite() {
+            return Err(ApiError("angle must be finite".to_owned()));
+        }
+        let found = self
+            .offset_snaps(
+                component,
+                &a,
+                &b,
+                query.angle,
+                query.flip,
+                axis,
+                from.as_ref(),
+            )
+            .map_err(ApiError)?;
+        let side = |origin: &JointOrigin, geometry: &GeomRef| json!({"occurrence": origin.occurrence.to_string(), "geometry": geometry});
+        let snaps: Vec<Value> = found
+            .snaps
+            .iter()
+            .map(|s| json!({"value": s.value, "a": side(&a, &s.a), "b": side(&b, &s.b)}))
+            .collect();
+        Ok(json!({"snaps": snaps, "shift": found.shift}))
     }
 
     fn joint_frame_json(&self, query: &JointFrameQuery) -> Result<Value, ApiError> {
@@ -1000,6 +1123,20 @@ trait JointsLocal<K: Kernel> {
         input: OriginInput,
     ) -> Result<JointOrigin, ApiError>;
 
+    /// An offset's references (mitcad#5789) with paths from `component`.
+    fn offset_pair_from(
+        &self,
+        component: ComponentUid,
+        input: OffsetPairInput,
+    ) -> Result<OffsetReference, ApiError>;
+
+    /// `add_joint`'s `offset_from` (mitcad#5789).
+    fn offset_from_input(
+        &self,
+        component: ComponentUid,
+        input: OffsetFromInput,
+    ) -> Result<OffsetFrom, ApiError>;
+
     /// Joint origins in a command's JSON (objects with `geometry` and an
     /// `occurrence` path by uids or names from `component`): their paths
     /// as uids.
@@ -1080,6 +1217,41 @@ impl<K: Kernel> JointsLocal<K> for Document<K> {
             geometry: input.geometry,
             direction: input.direction,
             frame_override: input.frame_override,
+        })
+    }
+
+    fn offset_pair_from(
+        &self,
+        component: ComponentUid,
+        input: OffsetPairInput,
+    ) -> Result<OffsetReference, ApiError> {
+        Ok(OffsetReference {
+            a: self
+                .origin_from(component, input.a)
+                .map_err(|e| ApiError(format!("a: {e}")))?,
+            b: self
+                .origin_from(component, input.b)
+                .map_err(|e| ApiError(format!("b: {e}")))?,
+        })
+    }
+
+    fn offset_from_input(
+        &self,
+        component: ComponentUid,
+        input: OffsetFromInput,
+    ) -> Result<OffsetFrom, ApiError> {
+        let pair = |field: &str, p: Option<OffsetPairInput>| {
+            p.map(|p| {
+                self.offset_pair_from(component, p)
+                    .map(Box::new)
+                    .map_err(|e| ApiError(format!("offset_from: {field}: {}", e.0)))
+            })
+            .transpose()
+        };
+        Ok(OffsetFrom {
+            x_offset: pair("x_offset", input.x_offset)?,
+            y_offset: pair("y_offset", input.y_offset)?,
+            offset: pair("offset", input.offset)?,
         })
     }
 
@@ -1390,6 +1562,26 @@ impl<K: Kernel> JointsLocal<K> for Document<K> {
             value["slide_direction"] = self.origin_side_json(entry.component, line);
             value["slide_reverse"] = json!(j.slide_reverse);
         }
+        // What the offsets are measured from (mitcad#5789), and the plain
+        // offsets the joint placed by: a cleared reference keeps that value.
+        if let FeatureDef::Joint(j) = &entry.def {
+            let mut from = Map::new();
+            for (field, _, reference) in j.offset_from.rows() {
+                if let Some(r) = reference {
+                    from.insert(
+                        field.to_owned(),
+                        json!({"a": self.origin_side_json(entry.component, &r.a),
+                               "b": self.origin_side_json(entry.component, &r.b)}),
+                    );
+                }
+            }
+            if !from.is_empty() {
+                value["offset_from"] = Value::Object(from);
+            }
+            if let Some([x, y, z]) = result.and_then(|r| r.offsets) {
+                value["offsets"] = json!({"x_offset": x, "y_offset": y, "offset": z});
+            }
+        }
         let mut limit_map = Map::new();
         for (m, [min, max, rest]) in limit_values(self.parameters(), limits) {
             let mut l = Map::new();
@@ -1480,6 +1672,7 @@ impl<K: Kernel> JointsLocal<K> for Document<K> {
                 "fixed"
             }
             GeomRef::Mount { .. } => "mount",
+            GeomRef::FeatureCurve(_) => "feature_curve",
         }
     }
 

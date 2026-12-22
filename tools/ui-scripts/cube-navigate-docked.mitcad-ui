@@ -10,8 +10,10 @@
 #   4. Cube Size 150 %: the controls scale, stay clear and still pan.
 #   5. The cube moved to the lower left: the controls go with it and pan;
 #      Reset Cube Position.
-# Run by tools/ui-cube-navigate-test.sh (Linux) after the Floating run
-# (tools/ui-scripts/cube-navigate.mitcad-ui).
+# Run after the Floating run (tools/ui-scripts/cube-navigate.mitcad-ui) by
+# tools/ui-cube-navigate-test.sh (Linux),
+# tools/ui-windows-cube-navigate-test.ps1 and
+# tools/ui-macos-cube-navigate-test.sh.
 wait-idle 30
 window-resize 1560 900
 command view.iso
@@ -104,7 +106,7 @@ expect-cube-place bottom-left 0 0
 mark
 pointer-logged press '^Orientation cube front at ' right
 pointer-logged release '^Orientation cube front at ' right
-wait-log '^Context menu: Home \| Camera \| Cube Size \| Reset Cube Position \| Set Current View as Home \| Reset Home \| Fit$'
+wait-log '^Context menu: Home \| Camera \| Cube Size \| Reset Cube Position \| Use Body as Orientation Cube… \| Restore Orientation Cube \| Set Current View as Home \| Reset Home \| Fit$'
 popup 'Reset Cube Position'
 wait-log '^Orientation cube place reset$'
 expect-cube-place top-right 0 0

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "MaterialMenuChoices.hpp"
 
+#include <algorithm>
+#include <utility>
+
 #include <QJsonArray>
 #include <QJsonValue>
 #include <QSettings>
@@ -19,6 +22,19 @@ int indexOf(const QVector<MaterialChoice>& items, const QString& key) {
     }
   }
   return -1;
+}
+
+// A body row's face appearances of its own: without the faces that keep
+// the look of the body they came from (`kept`, mitcad#5759), which no
+// command clears.
+QJsonArray ownFaceAppearances(const QJsonObject& row) {
+  QJsonArray own;
+  for (const QJsonValue& value : row.value(QStringLiteral("face_appearances")).toArray()) {
+    if (!value.toObject().value(QStringLiteral("kept")).toBool()) {
+      own.append(value);
+    }
+  }
+  return own;
 }
 
 } // namespace
@@ -212,6 +228,83 @@ QVector<MaterialGroupRows> materialLibraryGroups(const QVector<MaterialChoice>& 
     }
     if (!row.items.isEmpty()) {
       result.append(row);
+    }
+  }
+  return result;
+}
+
+FaceAppearanceClearing faceAppearanceClearing(const QJsonArray& bodies, const QVector<AppearanceTarget>& targets) {
+  const auto rowOf = [&bodies](const QString& uid) {
+    for (const QJsonValue& value : bodies) {
+      if (value.toObject().value(QStringLiteral("uid")).toString() == uid) {
+        return value.toObject();
+      }
+    }
+    return QJsonObject();
+  };
+  FaceAppearanceClearing result;
+  // The bodies targeted as a whole: their faces need no command of their own.
+  QStringList wholeBodies;
+  for (const AppearanceTarget& target : targets) {
+    if (target.body.isEmpty() || !target.face.isEmpty() || wholeBodies.contains(target.body)) {
+      continue;
+    }
+    wholeBodies << target.body;
+    const QJsonObject row = rowOf(target.body);
+    // The faces' own (`face`), not an appearance that follows a feature's
+    // faces (`feature`, mitcad#5754), which clear_face_appearances keeps,
+    // nor a kept one (`kept`, mitcad#5759).
+    const QJsonArray looks = ownFaceAppearances(row);
+    const bool own = std::any_of(looks.begin(), looks.end(), [](const QJsonValue& look) {
+      return !look.toObject().value(QStringLiteral("face")).toString().isEmpty();
+    });
+    if (own || !row.value(QStringLiteral("face_appearance_exprs")).toObject().isEmpty()) {
+      result.bodies << target.body;
+    }
+  }
+  QStringList picked;
+  for (const AppearanceTarget& target : targets) {
+    if (target.body.isEmpty() || target.face.isEmpty() || wholeBodies.contains(target.body)) {
+      continue;
+    }
+    const QString key = target.body + QLatin1Char('\n') + target.face;
+    if (picked.contains(key)) {
+      continue;
+    }
+    picked << key;
+    const QJsonObject row = rowOf(target.body);
+    QStringList names;
+    for (const QJsonValue& value : ownFaceAppearances(row)) {
+      const QJsonObject own = value.toObject();
+      const QString assigned = own.value(QStringLiteral("face")).toString();
+      const bool same =
+          assigned == target.face || own.value(QStringLiteral("faces")).toArray().contains(QJsonValue(target.face));
+      if (!assigned.isEmpty() && same && !names.contains(assigned)) {
+        names << assigned;
+      }
+    }
+    if (row.value(QStringLiteral("face_appearance_exprs")).toObject().contains(target.face) &&
+        !names.contains(target.face)) {
+      names << target.face;
+    }
+    if (names.isEmpty()) {
+      continue;
+    }
+    ++result.pickedFaces;
+    FaceAppearanceNames* entry = nullptr;
+    for (FaceAppearanceNames& known : result.faces) {
+      if (known.body == target.body) {
+        entry = &known;
+      }
+    }
+    if (entry == nullptr) {
+      result.faces.append(FaceAppearanceNames{target.body, QStringList()});
+      entry = &result.faces.last();
+    }
+    for (const QString& name : std::as_const(names)) {
+      if (!entry->faces.contains(name)) {
+        entry->faces << name;
+      }
     }
   }
   return result;

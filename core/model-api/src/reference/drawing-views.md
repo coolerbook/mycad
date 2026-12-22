@@ -61,7 +61,7 @@ deletion of a drawing's last sheet, and a drawing of a linked component
 
 | Query | Fields | Result |
 |---|---|---|
-| `drawings` | none | the design's drawings and cut sheets, each `drawing`, `name`, `kind` (`drawing` or `cut_sheet`), `component`, `component_name`, `exported`, `sheets`. A drawing's sheet: `name`, `size`, `views` (how many, its linked drawing views too), `frame` and `title_block` (whether its template draws them), `contents` (its views, each `view`, `type`, `parent`, `letter`, `label`, `hidden` and `annotations` (`annotation`, `type`, `hidden`), its linked drawing views with `"type": "linked"`; a view out of date is marked, [Out-of-date views](#out-of-date-views)) and `out_of_date_views`; a cut sheet's one sheet: `name`, `size` (`600 x 300 mm`) and `views` (its parts) |
+| `drawings` | none | the design's drawings and cut sheets, each `drawing`, `name`, `kind` (`drawing` or `cut_sheet`), `component`, `component_name`, `exported`, `sheets`. A drawing's sheet: `name`, `size`, `views` (how many, its linked drawing views too), `frame` and `title_block` (whether its template draws them), `contents` (its views, each `view`, `type`, `parent`, `letter`, `label`, `hidden` and `annotations` (`annotation`, `type`, `hidden`), a base view of a Display State also `display_state` (its name) and `display_state_gone` (true when the design no longer has it), its linked drawing views with `"type": "linked"`; a view out of date is marked, [Out-of-date views](#out-of-date-views)) and `out_of_date_views`; a cut sheet's one sheet: `name`, `size` (`600 x 300 mm`) and `views` (its parts) |
 
 `exported` numbers the drawings `add_drawing` laid out from a `layout`,
 in the order they were made (1, 2, …; 0 for the others): File › Export
@@ -240,7 +240,7 @@ unset, where a default is named). Every change is one undo step
 | `grid`, `snap_grid` | paper mm, 0.1 to 100 (`null`: 5); bool | the sheet's grid and Snap to Grid ([Snap to Grid](#snap-to-grid)) |
 | `label_height` | paper mm, 1.8 to 20; `null`: 5 | View Label Height ([Labels and letters of views](#labels-and-letters-of-views)) |
 | `paper_units` | a length unit; `null` or `""` none | Paper Units ([below](#paper-units)) |
-| `line_widths` | `iso_128` (0.18, 0.35, 0.7 mm; the default), `asme_y14_2` (0.3, 0.6, 1.2 mm), `custom` with `thin_width`, `thick_width`, `extra_thick_width` (paper mm, 0.05 to 2, refused in words outside; `null` ISO 128's; kept while another set is chosen) | Line Widths: the widths of every narrow, wide and extra wide line of the drawing; hatching (0.13) and the frame (0.5) keep theirs, and `standard` does not change them. The `drawing` query answers `line_widths`, the three Custom widths and `widths` (the three it draws with). What follows them: *Line Widths* in [drawing-annotations.md](drawing-annotations.md) |
+| `line_widths` | `iso_128` (0.18, 0.35, 0.7 mm; the default), `asme_y14_2` (ASME Y14.2's thin 0.3 and thick 0.6 mm; the standard has no extra-thick width, so MitCad's own 1.2 mm, twice the thick line), `custom` with `thin_width`, `thick_width`, `extra_thick_width` (paper mm, 0.05 to 2, refused in words outside; `null` ISO 128's; kept while another set is chosen) | Line Widths: the widths of every narrow, wide and extra wide line of the drawing; hatching (0.13) and the frame (0.5) keep theirs, and `standard` does not change them. The `drawing` query answers `line_widths`, the three Custom widths and `widths` (the three it draws with). What follows them: *Line Widths* in [drawing-annotations.md](drawing-annotations.md) |
 | `length_display`, `fraction_precision` | `decimal` (the default), `fractional_inches`, `feet_inches`; 2, 4, 8, 16, 32 or 64 (`null` and left out: 64; another refused: `a fraction precision is 1/2, 1/4, 1/8, 1/16, 1/32 or 1/64 inch`) | Length Display and Fraction Precision: how every sheet whose units are `in` or `ft` writes lengths (`drawing::Units::for_drawing`; a metric sheet stays decimal); the `drawing` query answers both (`fraction_precision` always a number). What follows them: *Fractional inches* in [drawing-annotations.md](drawing-annotations.md) |
 
 ```json
@@ -1260,7 +1260,14 @@ A base view's `subject`:
 - `{"type": "flat_pattern", "body": "F3.b0", "occurrence": "O2",
   "bend_notes": false, "flipped": false}`: a sheet-metal body's Flat
   Pattern, its developed blank with its bend lines
-  ([Flat Pattern views](#flat-pattern-views)).
+  ([Flat Pattern views](#flat-pattern-views));
+- `{"type": "display_state", "name": "Review"}`: the bodies
+  of the drawing's component that the Display State shows, worked out
+  each time the view is drawn without applying the state; it follows the
+  state when the state is saved again or renamed, and a state that is
+  deleted leaves the view drawing what the 3D view shows, with a warning
+  ([Display States in renders, drawing views and
+  exports](app-and-agents.md#display-states-in-renders-drawing-views-and-exports)).
 
 **A drawing keeps what was put into it.** Visibility in the 3D view
 decides nothing a view draws: a view placed with the whole component
@@ -1525,7 +1532,11 @@ bodies ([Shaded drawing views](#shaded-drawing-views)).
 above), each once, read from their files as they are:
 `{sources: [{source, design, file, components, problem?, drawings:
 [{drawing, name, component_name, sheets, views: [{view, type, sheet,
-sheet_name, label}]}]}]}`.
+sheet_name, label}]}]}]}`. With `file`, this design's own file, the
+designs of its project that link it follow with `containing: true`, and
+`add_linked_drawing_view` takes such a source with `containing: true`
+([Drawing Only designs](core.md#drawing-only-designs)): the
+view is read from that design's file by its path, with no link to it.
 
 ```json
 {"query": "linked_drawing_views"}
@@ -4441,6 +4452,14 @@ given), `the other pick lies at the centre: the circle has no near or far
 side from it`, and `tangent` with `choices` (`a pick's tangent side is
 asked of one pick, not of a list`). No round there: `"pick": null`.
 
+**The round picked first.** `tangent` with `pick` (a stored
+pick, and `view`, in place of `at`) answers that pick the same way when it
+is a whole circle, arc or round face, against `from_edge` else `from`: the
+application's Dimension tool with its Type *Tangent Near* or *Tangent Far*
+and Re-attach's ask it when the round is the first pick and the straight
+edge or the point comes second. A pick that is no whole round (an edge, a
+point, a tangent point already): `"pick": null`.
+
 **Square to the edge.** A dimension whose picks choose its type (the
 Dimension tool's Auto, `"type": "dimension"`) between a straight edge and
 an extreme point along its normal measures square to the edge wherever it
@@ -4450,7 +4469,8 @@ dimension with a straight edge measures square to it (`linear_axes`), so
 Aligned gives the same.
 
 Code: `core/model-api/src/drawing_annotations/tangents.rs` (`Tangent`,
-`edge_normals`, `tangent_pick`, `tangent_of`, `tangent_along`), and in
+`edge_normals`, `tangent_pick`, `stored_tangent_pick`, `tangent_of`,
+`tangent_along`), and in
 `core/model-api/src/drawing_annotations.rs` `ViewAt::from_edge`,
 `PickQuery`'s `from_edge` and `tangent`, `extreme_candidates` and
 `chosen_dimension`. Tests:
@@ -4458,7 +4478,9 @@ Code: `core/model-api/src/drawing_annotations/tangents.rs` (`Tangent`,
 far tangent points from a slanted edge, aligned and following the radius;
 the right-click menu's Center, Near and Far on a circle and on an arc that
 does not reach its far point; a horizontal edge's far tangent point, the
-top of the circle, vertical; Near and Far without another pick refused).
+top of the circle, vertical; Near and Far without another pick refused;
+the circle picked first as its far and near tangent point against the
+edge picked second, an edge's stored pick none).
 
 ### Centre lines and centre pattern circles
 
@@ -5038,3 +5060,43 @@ most 1 s) and the top face's outline projected into the second (at most
 `MITCAD_MITCAD_REPORTED` (found by content id, never committed) the same
 stages on them. Every stage's time is printed before the limits are
 checked.
+
+## Tangent lines of a Flat Pattern view
+
+A Flat Pattern view (and a base view showing a Flat Pattern) draws its
+bends' tangent lines as thin lines, the pen of edges between faces that meet
+smoothly, when the view draws tangent edges for its body: the view's
+Tangent Edges, or the body's own choice of tangent edges. With Tangent
+Edges off none is drawn; Bend Notes, the bend lines and their notes do not
+change with it.
+
+- **Which lines.** Each bend's two tangent lines of the Flat Pattern (the
+  lines where its strip meets the flat regions beside it; a Contour Roll's
+  arcs, of its section and of its path, are such bends too), placed through
+  the pattern's frame and the view's placement as its bend lines are. A
+  kerf bend (whose slits stand for it) and a bend of no allowance have
+  none.
+- **Only on the material, each once.** A line is cut where it crosses the
+  outline or a hole and kept only where material lies on both its sides, so
+  that no piece runs over a cut-out or along the outline (a relief's
+  bottom); two bends meeting at one line (two arcs of a path one after the
+  other) draw it once. The kernel's projection of the blank draws none of
+  these lines itself (the developed faces meet in one plane there), so a
+  line is not drawn twice.
+- **The query.** The `drawing` query's `flat_pattern` entry of the view
+  has `tangent_edges` (whether the view draws them for its body) and
+  `tangent_lines`: each line's ends on the sheet (`line`) and its `pen`;
+  empty with Tangent Edges off. Its `bend_lines` are as before.
+- **Everywhere the view goes.** The lines are edges of the view like its
+  projected ones: a detail's circle and breaks cut them, and the sheet,
+  PDF, SVG, print, DXF and DWG draw them.
+
+Code: `core/model-api/src/drawing_flat.rs` (`tangent_lines`,
+`flat_lines`), `core/model/src/sheet/flat.rs`
+(`FlatPattern::drawn_tangents`, `interior_lines`). Tests:
+`flat_tests.rs` (`tangent_lines_run_only_inside_the_material_each_once`),
+`model-tests/drawing-views` `flat_pattern_view_tests.rs`
+(`a_flat_pattern_view_draws_its_bends_tangent_lines_with_tangent_edges`: a
+U channel rolled along a line, an arc and a line, its six tangent lines on
+and none off, with Flip, shading, Bend Notes off, a reopened design and
+the DXF export).
