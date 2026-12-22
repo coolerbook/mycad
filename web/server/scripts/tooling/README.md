@@ -153,7 +153,7 @@ and replaces its own group on a new run. First version: pull along Z, flat parti
 python3 make_master.py PART.mitcad                      # PART_tooling.mitcad: linked copy of the part, scaled by Shrink
 python3 linkcheck.py resin PART_tooling.mitcad OUT.mitcad --name RESIN --shrinkage PERCENT
 # the user draws sketches in PART_tooling.mitcad: "Parting line", "Slide N [+X]", "Lifter N [+Y]", optional "Pull"
-python3 sketch_setup.py PART_tooling.mitcad SETUP.json  # their sketches -> the check's setup (refuses without a Parting line)
-node ../../../client/tools/moldcheck.ts SERVER DESIGN BODY SETUP.json CHECK.json   # suggests only what was not drawn
+python3 sketch_setup.py PART_tooling.mitcad SETUP.json  # their sketches -> the check's setup (--part-changed after a linkcheck update)
+node ../../../client/tools/moldcheck.ts SERVER DESIGN BODY SETUP.json CHECK.json   # sketches that fit, else the geometry; says when it cannot be molded
 python3 mold_blocks.py PART_tooling.mitcad CHECK.json --body BODY   # a flat Parting line becomes "Parting plane from sketch"
 ```

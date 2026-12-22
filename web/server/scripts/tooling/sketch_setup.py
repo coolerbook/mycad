@@ -3,7 +3,7 @@
 The user decides: what they drew is used as drawn, and the drafts as they are; the check infers the slides, lifters, core and
 cavity those drafts call for wherever the user drew nothing.
 
-  sketch_setup.py NAME_tooling.mitcad SETUP.json [--body F2.b0] [--suggest]
+  sketch_setup.py NAME_tooling.mitcad SETUP.json [--body F2.b0] [--part-changed]
 
 Sketch names (any plane, any case; words are enough: "main parting line", "Slider", "Slide 2 -Y", "Lifter 1 +Y"; the part's
 own edges MitCad shows in a sketch are left out; sketches of one slide name and direction are one slide, its largest outline used):
@@ -14,7 +14,9 @@ own edges MitCad shows in a sketch are left out; sketches of one slide name and 
                  without a direction it moves out of the part on the side the outline lies.
   Lifter N       closed outline round the undercut, seen along the pull (xy for a Z pull); without a direction it slips toward
                  the middle of the part, away from its nearest side.
-No Parting line sketch: refused, unless --suggest (then the check looks for one itself)."""
+Sketches come first; the check tries each on the part as it is now and takes the geometry's answer where one no longer fits or none
+is drawn. For that each sketch carries the part features made after it (older): it was drawn on an older shape.
+--part-changed: the linked part was just updated (linkcheck.py update), so every sketch is older than the part."""
 import json, math, os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -69,7 +71,7 @@ def main():
     if len(a) < 2 or not a[0].endswith("_tooling.mitcad"):
         raise SystemExit(__doc__)
     opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
-    path, out, body, suggest = a[0], a[1], opt("--body"), "--suggest" in a
+    path, out, body, changed = a[0], a[1], opt("--body"), "--part-changed" in a
     mc = MitCad(os.path.dirname(os.path.abspath(path)))
     doc = mc.tool("document_open", path=os.path.basename(path))["document"]
     Q = lambda q: mc.tool("model_query", document=doc, query=q)["result"]
@@ -85,7 +87,15 @@ def main():
     mid = [(bb["min"][k] + bb["max"][k]) / 2 for k in range(3)]
     setup = {"slides": [], "lifters": []}
     got = []
-    for f in tl:
+    marker = tlq.get("marker", len(tl))
+
+    def older(i):
+        """the part features made after sketch number i: it was drawn on an older shape"""
+        out = ["the linked part"] if changed or tl[i].get("notices") else []
+        return out + [f["name"] for f in tl[i + 1:marker] if f["uid"] not in ours and not f.get("suppressed") and f.get("status") != "rolled_back"
+                      and f.get("type") != "sketch" and not f.get("type", "").startswith("construction")]
+
+    for at, f in enumerate(tl):
         if f.get("type") != "sketch" or f.get("suppressed") or f["uid"] in ours or re.search(r" (envelope|outline)$", f["name"]):
             continue
         nm = f["name"].strip()
@@ -106,6 +116,7 @@ def main():
             pts = [to3(fr, p) for s in segs for p in s]
             setup["_parting_pts"] = setup.get("_parting_pts", []) + pts
             setup["_parting_view"] = fr["normal"]
+            setup["_parting_who"] = {"name": nm, "older": older(at)}
             ring = chain(segs)
             if len(ring) >= 3:  # a closed parting line: the part's outline seen along the pull
                 setup["_parting_outline"] = [to3(fr, p) for p in ring]
@@ -129,9 +140,9 @@ def main():
             if same:
                 same["_from"].append(f["uid"])
                 if area > same["_area"]:
-                    same.update(region={"kind": "outline", "pts": pts}, _area=area)
+                    same.update(region={"kind": "outline", "pts": pts}, _area=area, older=older(at))
             else:
-                setup["slides"].append({"id": f"sk{f['uid']}", "dir": d, "region": {"kind": "outline", "pts": pts}, "own": True,
+                setup["slides"].append({"id": f"sk{f['uid']}", "dir": d, "region": {"kind": "outline", "pts": pts}, "own": True, "name": nm, "older": older(at),
                                         "_name": nm.lower(), "_area": area, "_from": [f["uid"]]})
         else:
             pts = [to3(fr, p) for p in chain(segs)]
@@ -142,7 +153,7 @@ def main():
                 gaps = [(c[k] - bb["min"][k], [1 if j == k else 0 for j in range(3)]) for k in range(2)] + \
                        [(bb["max"][k] - c[k], [-1 if j == k else 0 for j in range(3)]) for k in range(2)]
                 d = min(gaps)[1]
-            setup["lifters"].append({"id": f"sk{f['uid']}", "dir": d, "foot": pts, "by": "sketch", "own": True})
+            setup["lifters"].append({"id": f"sk{f['uid']}", "dir": d, "foot": pts, "by": "sketch", "own": True, "name": nm, "older": older(at)})
     used = [{"slide": n, "dir": x["dir"], "sketches": x.pop("_from")} for n, x in enumerate(setup["slides"], 1)]
     for x in setup["slides"]:
         x.pop("_name"), x.pop("_area")
@@ -150,6 +161,7 @@ def main():
     mc.close()
     pp = setup.pop("_parting_pts", None)
     view = setup.pop("_parting_view", None)
+    who = setup.pop("_parting_who", {})
     setup.pop("_parting_outline", None) if not pp else None
     if pp:
         pull = setup.get("pull", [0, 0, 1])
@@ -160,13 +172,12 @@ def main():
                 setup["parting"]["outline"] = setup["_parting_outline"]
         else:
             setup["parting"] = {"kind": "sketch", "view": view, "pts": pp}
-    elif not suggest:
-        raise SystemExit("no sketch named 'Parting line' in the tooling master: draw one, or run with --suggest to let the check look for one")
+        setup["parting"].update(who)
     # always: what the user drew is kept, and what their drafts still leave locked is inferred (Raj 2026-12-21)
     setup["suggest"] = True
     setup.pop("_parting_outline", None)
     json.dump(setup, open(out, "w"), indent=1)
-    print(json.dumps({"body": body, "sketches": got, "parting": setup.get("parting", {}).get("kind", "suggested"),
+    print(json.dumps({"body": body, "sketches": got, "parting": setup.get("parting", {}).get("kind", "from the geometry"),
                       "slides": used, "lifters": len(setup["lifters"]), "suggests_the_rest": setup["suggest"]}))
 
 

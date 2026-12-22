@@ -4,10 +4,12 @@
 //   SETUP   the molding setup (mold.ts Setup; missing fields take defaults): pull, parting, slides, lifters, limits
 // OUT gets: the pull, the tool pieces, every face of the body with the piece that forms it (by its MitCad face name), each slide's and
 // lifter's faces and how deep they reach along its own direction, the findings (undercuts, draft, thin and thick walls) and totals.
+// With SETUP.suggest: which sketches were used or replaced and why (sketches), and whether it can be molded at all (moldable, blockers).
 // Only reads: the server is asked to open the design and to close it again.
 import { readFileSync, writeFileSync } from "node:fs";
 import { decodeMcg1 } from "../src/api.ts";
-import { analyse, buildTopo, dot, prepare, suggestLifters, suggestSlides, type Setup, type V3 } from "../src/mold.ts";
+import { infer } from "../src/infer.ts";
+import { analyse, buildTopo, dot, prepare, type Setup, type V3 } from "../src/mold.ts";
 
 const [server, design, body, setupPath, out] = process.argv.slice(2);
 if (!out) {
@@ -45,20 +47,10 @@ try {
   const M = inst?.matrix ?? [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   const T = buildTopo(b, M);
   const S = prepare(T);
-  if (given.suggest) {
-    // what the engine would do by itself, for the user (or the agent) to accept or change
-    const r0 = analyse(T, S, setup);
-    // the user's own slides and lifters (from their sketches) are kept as drawn; what their drafts still leave locked is inferred
-    // (Raj 2026-12-21: always infer the slides, lifters, core and cavity from the drafts as they are, never ask to flip a draft):
-    // a slide for each direction of undercut that none of theirs takes, then lifters for what is left inside
-    const mine = new Set(setup.slides.map((s) => s.dir.map((x) => Math.round(x)).join()));
-    const more = suggestSlides(T, S, { ...setup, pull: r0.pull }).map((x) => x.slide).filter((s) => !mine.has(s.dir.map((x) => Math.round(x)).join()));
-    const left = new Set(r0.findings.filter((f) => f.kind === "undercut" && f.slide).map((f) => f.slide!.map((x) => Math.round(x)).join()));
-    setup.slides = [...setup.slides, ...more.filter((s) => left.has(s.dir.map((x) => Math.round(x)).join()))];
-    const r1 = analyse(T, S, setup);
-    setup.lifters = [...setup.lifters, ...suggestLifters(T, r1).lifters];
-  }
-  const r = analyse(T, S, setup);
+  // the user's sketches first, each tried on the part as it is; the geometry where one no longer fits or nothing is drawn (src/infer.ts)
+  const inf = given.suggest ? infer(T, S, setup) : null;
+  if (inf) Object.assign(setup, inf.setup);
+  const r = inf ? inf.result : analyse(T, S, setup);
   // each face's piece: the one that forms most of its triangles
   const votes = b.faces.map(() => new Map<number, number>());
   for (let t = 0; t < r.face.length; t++) {
@@ -95,6 +87,7 @@ try {
         pieces: reach.map((p) => ({ ...p, area: round(p.area), deepest: round(p.deepest), mustReach: p.mustReach == null ? null : round(p.mustReach), outermost: round(p.outermost), alongPull: p.alongPull.map(round) })),
         faces,
         lifters: r.lifters,
+        ...(inf ? { moldable: inf.moldable, sketches: inf.told, special: inf.special, blockers: inf.blockers.map((x) => ({ ...x, at: x.at.map(round), area: round(x.area), faces: x.faces.map((i) => b.faces[i]?.topoName) })) } : {}),
         findings: r.findings.map(({ bits, faces: f, ...x }) => ({ ...x, faces: f.map((i) => b.faces[i]?.topoName) })),
         totals: r.totals,
         nominalWall: round(r.nominal),
@@ -105,6 +98,9 @@ try {
     ),
   );
   console.log(`pull ${r.pull.map(round)} (${r.from}); pieces ${r.pieces.map((p) => `${p.name} ${round(p.area / 100)} cm2`).join(", ")}; undercut ${round(r.totals.undercut / 100)} cm2 left; ${r.findings.length} findings`);
+  for (const t of inf?.told ?? []) console.log(`${t.source === "sketch" ? "your sketch" : "from geometry"}: ${t.name}: ${t.why}`);
+  for (const t of inf?.special ?? []) console.log(`special action: ${t}`);
+  if (inf && !inf.moldable) console.log(`CANNOT BE MOLDED AS DRAWN:\n${inf.blockers.map((x) => `  ${round(x.area)} mm2 at (${x.at.map((q) => q.toFixed(1)).join(", ")}): ${x.why}`).join("\n")}`);
 } finally {
   await fetch(base + "sessions/" + sid, { method: "DELETE" });
 }

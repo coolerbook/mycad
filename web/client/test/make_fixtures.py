@@ -39,5 +39,8 @@ rod = Rot(0, 90, 0) * Cylinder(10, 50)                            # round bar al
 clip = box + Pos(27, 0, 6) * Box(4, 8, 2)                          # catch on the inside of the +X wall, 3 mm deep, z 5..7
 arch = box - Pos(0, 0, -36) * Rot(90, 0, 0) * Cylinder(42, 60)        # its lower edge rises to 6 mm in an arch, front and back
 step = box - Pos(15, 0, 3) * Box(30, 60, 6)                         # its lower edge is 6 mm higher for x > 0
-fix = {"arch": arch, "step": step, "cap": box, "clip": clip,  "window": win, "both": both, "boss": boss, "slot": slot, "drafted": cap(2), "rod": rod}
+half = Pos(0, 0, 10) * extrude(Rectangle(60, 40), 10, taper=4)
+waist = half + mirror(half, Plane.XY.offset(10)) - Box(52, 32, 32)       # leans in both ways from z 10, open below
+sealed = box + Pos(0, 0, 13) * Box(16, 16, 10) - Pos(0, 0, 13) * Box(8, 8, 5)  # a closed void in a block under the ceiling
+fix = {"waist": waist, "sealed": sealed, "arch": arch, "step": step, "cap": box, "clip": clip,  "window": win, "both": both, "boss": boss, "slot": slot, "drafted": cap(2), "rod": rod}
 json.dump({k: mesh(v) for k, v in fix.items()}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mold_fixtures.json"), "w"), separators=(",", ":"))

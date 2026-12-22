@@ -86,6 +86,12 @@ def main():
     if not path.endswith("_tooling.mitcad"):
         raise SystemExit("writes only a tooling master, a file named *_tooling.mitcad")
 
+    # a part no tool can form gets no mold: said with where and why, and the file stays as it is
+    if check.get("moldable") is False:
+        print(json.dumps({"moldable": False, "blockers": check["blockers"], "special": check.get("special", []), "sketches": check.get("sketches", [])}, indent=1))
+        print("CANNOT BE MOLDED AS DRAWN: no blocks built, the file is unchanged. Tell the user where and why (blockers).", file=sys.stderr)
+        sys.exit(3)
+
     # --- what is there: the shrunk body, the parameters, an earlier run's group
     mc = MitCad(os.path.dirname(path))
     doc = mc.tool("document_open", path=os.path.basename(path))["document"]
@@ -124,7 +130,7 @@ def main():
     vz = [f["bbox"]["min"][2] for f, pc in walls if pc == "Cavity"]
     if cz and vz:
         h = max(cz)
-        if h > pz + 0.5 and any(abs(z - h) < 0.5 for z in vz):
+        if (h > pz + 0.5 or part_at.get("from") == "geometry") and any(abs(z - h) < 0.5 for z in vz):
             print(f"parting moved up to {h:.2f} mm, where the drafts split the outside", file=sys.stderr)
             # the exact height, not a rounded one: a plane a hair off the walls' own edge leaves slivers that cannot be drawn
             near = [round(z, 9) for z in cz + vz if abs(z - h) < 1e-3]
@@ -185,7 +191,7 @@ def main():
             "operation": "new_body"}})
     slides = [p for p in check["pieces"] if p["kind"] == "slide" and p["faces"]]
     names = []
-    user_slides = [x for x in check.get("setup", {}).get("slides", []) if x.get("own") or x.get("region", {}).get("kind") == "outline"]
+    all_slides = check.get("setup", {}).get("slides", [])  # the check names its pieces "Slide N" in this order
     for n, p in enumerate(slides, 1):
         si, ss = axis(p["dir"])
         if si == pi:
@@ -209,7 +215,8 @@ def main():
         nm = f"Slide {n}"
         names.append((nm, p["name"]))
         sk = {"ref": f"sk{n}.uid"}
-        own = user_slides[n - 1] if n - 1 < len(user_slides) else None
+        at = int(re.match(r"Slide (\d+)", p["name"])[1]) - 1
+        own = all_slides[at] if at < len(all_slides) else None
         if own and own.get("region", {}).get("kind") == "outline" and axis(own["dir"]) == (si, ss):
             # the user's own outline (Raj 2026-12-21): the slide is that shape, from its deepest face straight out to the box,
             # never wider or higher than drawn (no box quarter, no diagonals)
@@ -380,7 +387,8 @@ def main():
     mc.tool("document_save", document=doc, path=os.path.basename(path), overwrite=True)
     mc.tool("document_close", document=doc)
     mc.close()
-    print(json.dumps({"slides": names, "lifters": [(nm, i["state"], i["note"]) for nm, i in lifts], "bodies": out}, indent=1))
+    print(json.dumps({"moldable": check.get("moldable"), "blockers": check.get("blockers", []), "special": check.get("special", []),
+                      "sketches": check.get("sketches", []), "slides": names, "lifters": [(nm, i["state"], i["note"]) for nm, i in lifts], "bodies": out}, indent=1))
 
 
 if __name__ == "__main__":

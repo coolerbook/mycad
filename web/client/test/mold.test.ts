@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { analyse, buildTopo, chainMid, closeLine, dirName, loopInfo, lineNormal, loopsThrough, meeting, nearestChain, prepare, footSeen, fromAngles, toAngles, suggestLifters, suggestSlides, type Setup, type V3 } from "../src/mold.ts";
 
+import { infer, waist } from "../src/infer.ts";
 import Module from "manifold-3d";
 import earcut from "three/src/extras/lib/earcut.js";
 import { buildSteel, steelInput } from "../src/toolsteel.ts";
@@ -336,4 +337,64 @@ test("the skirt goes straight past a small notch, or follows it when asked", () 
   assert.ok(!b.skirt!.flat);
   near(heights(b, () => true)[1], b.center[2] + (10 - b.center[2]) * b.scale, 0.05, "over the notch");
   assert.deepEqual(b.hits, []);
+});
+
+// ------------------------------------------------------------------ sketches first, then the geometry (src/infer.ts)
+const plane = (z: number, u: object = {}) => ({ kind: "plane", at: [0, 0, z], n: [0, 0, 1], name: "Parting line", ...u }) as unknown as Setup["parting"];
+const drawnSlide = (z0: number, z1: number, older: string[] = []) =>
+  ({ id: "s", dir: [0, -1, 0], own: true, name: "Slider", older, region: { kind: "outline", pts: [[-10, -30, z0], [10, -30, z0], [10, -30, z1], [-10, -30, z1]] } }) as any;
+const run = (k: string, u: Partial<Setup>) => {
+  const { T, S } = load(k);
+  return infer(T, S, setup(u));
+};
+
+test("sketches that fit are used as drawn, nothing is added", () => {
+  const r = run("window", { parting: plane(0), slides: [drawnSlide(4, 16, ["Fillet1"])] });
+  assert.ok(r.moldable);
+  assert.deepEqual(r.told.map((t) => t.source), ["sketch", "sketch"]);
+  assert.equal(r.setup.slides.length, 1);
+  assert.equal(r.setup.slides[0].region.kind, "outline");
+});
+
+test("a slide sketch the part has moved away from is replaced by the geometry's slide", () => {
+  const r = run("window", { parting: plane(0), slides: [drawnSlide(15, 19, ["Move window"])] });
+  assert.ok(r.moldable);
+  assert.equal(r.result.totals.undercut, 0);
+  assert.equal(r.setup.slides.length, 1);
+  assert.equal(r.setup.slides[0].region.kind, "auto");
+  const t = r.told.find((x) => x.name === "Slider")!;
+  assert.equal(t.source, "geometry");
+  assert.match(t.why, /Move window/);
+});
+
+test("a new slide sketch that misses part of the undercut stays, and the rest is still formed", () => {
+  const r = run("window", { parting: plane(0), slides: [drawnSlide(15, 19)] });
+  assert.equal(r.told.find((x) => x.name === "Slider")!.source, "sketch");
+  assert.ok(r.moldable);
+});
+
+test("nothing drawn: parting, slide and lifter all come from the geometry", () => {
+  const a = run("window", {}), b = run("clip", {});
+  assert.ok(a.moldable && b.moldable);
+  assert.equal(a.setup.parting.kind, "plane");
+  assert.equal(a.setup.slides.length, 1);
+  assert.equal(b.setup.lifters.length, 1);
+});
+
+test("a parting line at the old bottom moves to the widest line of a split draft; one drawn there stays", () => {
+  const { T } = load("waist");
+  near(waist(T, [0, 0, 1])!, 10, 0.01, "waist");
+  assert.equal(waist(load("drafted").T, [0, 0, 1]), null);
+  const a = run("waist", { parting: plane(0, { older: ["Draft2"] }) }), b = run("waist", { parting: plane(10) });
+  assert.equal(a.told[0].source, "geometry");
+  near((a.setup.parting as any).at[2], 10, 0.01, "moved to");
+  assert.equal(b.told[0].source, "sketch");
+  assert.ok(a.moldable && b.moldable);
+});
+
+test("a closed void cannot be molded: said, with where it is", () => {
+  const r = run("sealed", { parting: plane(0) });
+  assert.equal(r.moldable, false);
+  assert.ok(r.blockers.length > 0);
+  for (const b of r.blockers) assert.ok(Math.abs(b.at[0]) < 5 && Math.abs(b.at[1]) < 5 && b.at[2] > 9 && b.at[2] < 17, `at ${b.at}`);
 });

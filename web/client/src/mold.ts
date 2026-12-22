@@ -14,7 +14,7 @@ export const unit = (a: V3): V3 => {
   const l = len(a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
-const neg = (a: V3): V3 => [-a[0], -a[1], -a[2]];
+export const neg = (a: V3): V3 => [-a[0], -a[1], -a[2]];
 const DEG = 180 / Math.PI;
 
 export const AXES: { id: string; dir: V3 }[] = [
@@ -888,7 +888,25 @@ export function analyse(T: Topo, S: Surface, setup: Setup): Result {
   ];
   let piece = new Int16Array(N), under = new Uint8Array(N);
   const freeUp = new Uint8Array(N), freeDn = new Uint8Array(N);
-  for (let i = 0; i < N; i++) (freeUp[i] = +frees(i, D)), (freeDn[i] = +frees(i, pieces[1].dir));
+  // a face so low and so steep that it hides less than 0.02 mm (a corner blend across a split draft's widest line) traps nothing
+  const tall = new Float64Array(T.nf * 2);
+  for (let f = 0; f < T.nf; f++) (tall[2 * f] = Infinity), (tall[2 * f + 1] = -Infinity);
+  for (let t = 0; t < T.face.length; t++)
+    for (let k = 0; k < 3; k++) {
+      const h = dot(T.pos[T.tri[3 * t + k]], D), f = T.face[t];
+      (tall[2 * f] = Math.min(tall[2 * f], h)), (tall[2 * f + 1] = Math.max(tall[2 * f + 1], h));
+    }
+  const flatAt = setup.parting.kind === "plane" ? dot(setup.parting.at, D) : null;
+  const slight = (i: number) => {
+    // the same for the strip of a taller face that runs a hair past a flat parting line
+    const past = flatAt == null ? Infinity : Math.max(...bits[i].p.map((p) => Math.abs(dot(p, D) - flatAt)));
+    const h = Math.min(past, tall[2 * bits[i].face + 1] - tall[2 * bits[i].face]), z = Math.abs(dot(Nn[i], D));
+    return h < 0.3 && z < 0.1 && h * z < 0.02;
+  };
+  for (let i = 0; i < N; i++) {
+    const s = slight(i);
+    (freeUp[i] = +(s || frees(i, D))), (freeDn[i] = +(s || frees(i, pieces[1].dir)));
+  }
   const assign = (byLine: boolean) => {
     const pc = new Int16Array(N), un = new Uint8Array(N);
     let bad = 0;
