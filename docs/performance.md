@@ -488,7 +488,41 @@ polygonal …` or `compare exact …`, its lines thrown away), and
 `MITCAD_DRAWING_TRACE=parts` projects each part alone with the exact
 algorithm (`part <i> parts=1 faces=… … total=…`, `i` the body's index in
 the `project` line), to show which bodies the time goes to. They combine
-(`compare,parts`).
+(`compare,parts`). `MITCAD_DRAWING_TRACE=exact` (mitcad#5633) projects
+every view the exact algorithm takes (not one in the polygonal style or of
+mesh bodies) with it where the quick path would be taken, however slow
+(`quick-path-off` in the view's line): with `strokes` (`strokes,exact`),
+the exact lines of a view drawn on the quick path, to set beside those of
+a run without it. A quick-path view's line also gives
+`open-outline-segments-seen=` (phase `open-ends`): the hidden segments of
+outlines going on from where a seen one ends in the open, drawn seen where
+lines along the view just beside the true outline's points on their faces,
+on the side the face does not cover, meet no face in front of them
+(`open-ends-outlines=`: the outline segments read;
+`open-end=` notes: what was done at each such end, or why not, with
+`covered(front=…,other-shape=…)` where a face other than the outline's own
+lies in front of the true outline at the end itself; `open-moved=x0,y0,x1,y1`
+notes, mitcad#5771: each segment drawn seen, by its ends in the view's
+millimetres); the rays are cast
+only from such ends, so the phase costs little on views without them. Such
+a covered end is right: where two components overlap, an outline that goes
+into the other component goes behind its face with no line crossing it in
+the view (mitcad#5633: a housing's outline going into a neighbouring
+component's round face, which lies 0.02 mm in front of it two segments
+before the quick end and 2.7 mm thirteen millimetres on). OCCT's exact
+algorithm changes an edge's visibility only where its projection crosses a
+line of the face hiding it, and takes each piece between such crossings as
+seen or hidden as a whole by one point of it, so it drew that outline on
+seen behind the face (5.85 and 11.97 mm). Since mitcad#5771 the exact path
+looks for such stretches after hiding (phase `inside`, notes
+`inside-others-hidden=` the stretches hidden and `inside-others-tested=` the
+points looked at): on each shape whose box meets another's, 32 points along
+each seen piece of its lines, those inside another shape's box tested with
+a line along the view toward the eye against that shape's faces (a face
+met inside its boundary more than 0.01 mm in front, not along the line,
+hides the point), and the stretch between the first and the last point
+behind such a face hidden, its ends found by halving. A view whose shapes'
+boxes meet no other's costs nothing more; the quick path is unchanged.
 
 `MITCAD_DRAWING_TRACE=phases` (mitcad#3296) also prints a line as each
 phase of a projection ends (`drawing-trace: view started`, then `drawing-trace:
@@ -496,8 +530,8 @@ view phase <phase>=<ms> ms` with the phase's notes). A projection that does
 not finish (a crash in the kernel, which OCCT's handlers turn into the error
 `drawing view: SIGSEGV …` without the view's own line) so shows the phase it
 was in: the one after its last phase line, in the order `prepare`, `count`,
-`overlaps`, `split`, then the algorithm's own (`load`, `update`, `hide` of
-the exact one; `mesh`, `update`, `outlines`, `hide`, `edges` of the quick path) and
+`overlaps`, `split`, then the algorithm's own (`load`, `update`, `hide`,
+`inside` of the exact one; `mesh`, `update`, `outlines`, `hide`, `edges` of the quick path) and
 the lines taken from it (`extract`, `contour`, `convert`).
 
 `MITCAD_DRAWING_TRACE=strokes` (mitcad#2539) prints every line of each
@@ -848,3 +882,32 @@ they touch, not over the band's faces. A rim corner within 1e-4 mm of a
 vertex of the circle (a short edge) still sends the band to the glued
 join. `cli.knurl_thread_time` times the same crossed knurl on 15 mm of a
 third shaft against the thread too, at most the thread's time.
+
+## Sketches of thousands of linked curves (mitcad#5880)
+
+A design's plate with a large pattern of holes has three sketches on its
+face, each of about 4900 linked curves (the face's edges projected) and
+as many coincidences. Each took 47 to 61 s of the import. The trace
+showed 33 to 39 s of each in the snap's check that a snapped curve keeps
+the sketch's regions (`snap.rs`, `Contacts`): for each curve it moved, the
+check looked at every curve of the sketch twice, and every placed point
+was copied once per move. Other steps of the same sketches went through
+the whole sketch per curve as well. What changed (the answers are the
+same; only what is looked at is less):
+
+- The snap's check finds the curves near a moved one in a grid of the
+  curves' boxes (`snap/grid.rs`), entered as stored and wherever a snap
+  tried to move them, never taken out; the curves a move touches by their
+  points; a curve's contacts as stored once; a move's points over those
+  placed instead of a copy of them.
+- The touches the file's numbers hold (`sketch/touches.rs`, `implied`)
+  are looked for among the curves whose boxes come near, with the same
+  grid, and curve ends are paired only with those near in x, in the same
+  order as before.
+- The regions the file's coincidences hold (`linked.rs`, `held_regions`)
+  look points and curves up by id instead of through every entity per
+  coincidence; a sketch with no linked curve on a chain of edges no
+  longer finds them three times for nothing, and the regions' keys and
+  areas come from one finding each.
+- The projection rule's resolve and the lost links (`linked.rs`) look the
+  points of the linked curves up in a map of positions built once.

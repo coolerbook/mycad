@@ -371,6 +371,7 @@ pub(crate) fn request_of(reference: &PartRef, with: &LibrarySourceDef) -> PartIn
         config: reference.config.clone(),
         source: None,
         parameters: BTreeMap::new(),
+        section: None,
     }
 }
 
@@ -448,6 +449,7 @@ pub(crate) fn make_piece(
             limits: BTreeMap::new(),
             position,
             start: BTreeMap::new(),
+            offset_from: Default::default(),
         }),
         active,
     )?;
@@ -1874,6 +1876,7 @@ impl<K: Kernel> ConnectBuild<K> for Document<K> {
                     fits: None,
                     set: Vec::new(),
                     members,
+                    frame: None,
                 },
             ))
         })
@@ -2764,6 +2767,7 @@ impl<K: Kernel> ConnectBuild<K> for Document<K> {
                     fits: Some((plan.fits, plan.reason.clone())),
                     set: Vec::new(),
                     members: Vec::new(),
+                    frame: None,
                 },
             ))
         })

@@ -192,18 +192,6 @@ void saveCircleDimension(CircleDimension choice) {
   QSettings().setValue(QLatin1String(kCircleDimensionSetting), circleDimensionId(choice));
 }
 
-bool circleDimensionIsDiameter(CircleDimension choice, bool arc) {
-  switch (choice) {
-  case CircleDimension::Radius:
-    return false;
-  case CircleDimension::Diameter:
-    return true;
-  case CircleDimension::Auto:
-    break;
-  }
-  return !arc;
-}
-
 // Fade bodies (mitcad#3236).
 namespace {
 
@@ -542,5 +530,34 @@ void saveValueFieldCharacters(int characters, int defaultCharacters) {
 }
 
 void resetValueFieldCharacters() { QSettings().remove(QLatin1String(kValueFieldCharactersSetting)); }
+
+} // namespace mitcad::sketch
+
+// Snap to alignment guides (mitcad#5755).
+namespace mitcad::sketch {
+
+namespace {
+
+const char* const kSnapToAlignmentGuidesSetting = "sketch/snapToAlignmentGuides";
+
+} // namespace
+
+bool snapToAlignmentGuides() { return QSettings().value(QLatin1String(kSnapToAlignmentGuidesSetting), true).toBool(); }
+
+void saveSnapToAlignmentGuides(bool on) { QSettings().setValue(QLatin1String(kSnapToAlignmentGuidesSetting), on); }
+
+} // namespace mitcad::sketch
+
+// Hide construction geometry of finished sketches (mitcad#5841; the setting
+// itself in FinishedConstruction.cpp).
+namespace mitcad::sketch {
+
+void saveHideFinishedConstruction(bool on) {
+  const bool before = hideFinishedConstruction();
+  storeHideFinishedConstruction(on);
+  if (on != before) {
+    emit SketchPreferenceNotifier::instance().finishedConstructionChanged(on);
+  }
+}
 
 } // namespace mitcad::sketch

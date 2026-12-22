@@ -12,12 +12,15 @@ use super::mapping::map_params;
 use super::path::{self, CurvePath, SketchCurves};
 use super::spatial_path::SpatialPath;
 use super::sweep::{PathExtent, ProfileAt, SweepPlace};
-use super::{CheckContext, EvalContext, Evaluate, FeatureInfo, FeatureOutput, References, ToolUse};
+use super::{
+    CheckContext, EvalContext, Evaluate, FeatureInfo, FeatureOutput, References, ToolUse, is_false,
+};
 use crate::ids::{BodyUid, FeatureUid};
 use crate::kernel::{Curve3, Kernel};
 use crate::links::OccurrenceLink;
 use crate::parameters::ParamId;
 use crate::sweeps::{FOLDS_RESOLVED, PathCurve, PipeCorners, PipeSection, PipeSpec};
+use crate::transform::Transform;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -51,6 +54,13 @@ pub struct PipeDef<P = ParamId> {
     /// the timeline. Left out for a path of the pipe's own component.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub datum_links: BTreeMap<FeatureUid, OccurrenceLink>,
+    /// Keep Appearances of a join (mitcad#5765, as an extrusion's,
+    /// mitcad#5763): where the join merges several existing bodies into
+    /// one, the faces of the bodies merged into it keep their looks. Left
+    /// out or false: the joined body shows its own look alone; the other
+    /// operations bring no other body's faces.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub keep_appearances: bool,
 }
 
 fn is_circular(section: &PipeSection) -> bool {
@@ -76,6 +86,7 @@ impl<P> PipeDef<P> {
             participants: clone,
             corners: copy,
             datum_links: clone,
+            keep_appearances: copy,
         }
     }
 }
@@ -626,7 +637,8 @@ fn refuse_near_pass<K: Kernel>(
     let width = 2.0 * inner_radius(section, size);
     let sources = path::equation_sources(ctx, path_ref, pieces);
     let Some((near, source)) = path::near_pass(pieces, &sources, width, part) else {
-        return Ok(());
+        // Any path, its pieces against each other (mitcad#5639).
+        return refuse_path_near_pass(path_ref, pieces, &sources, (width, size), part);
     };
     // The largest section whose circle inside fits the gap.
     let largest = size * near.gap / width;
@@ -643,6 +655,60 @@ fn refuse_near_pass<K: Kernel>(
         "{said} ({} ({}) comes that close at {} and {})",
         ctx.feature_name(source.feature),
         source.feature,
+        point(near.near[0]),
+        point(near.near[1])
+    );
+    Err(crate::notice::FeatureError::new(said)
+        .with_detail(detail)
+        .with_places(near.near.map(crate::notice::NoticePlace::point))
+        .text())
+}
+
+/// (mitcad#5639) [`refuse_near_pass`] for any path: where the `part` of
+/// the path the pipe covers comes closer to itself than the section's
+/// circle inside (`width`, of the section's `size`), across its pieces or
+/// along one of them ([`super::path_meets::near_pass`]; a 3D Equation
+/// Curve's piece against itself is the curve's own check, a helix's turns
+/// are [`overlapping_turns`]'). Refused in words with the two nearest
+/// points as the places; a path whose Chain Selection added curves to the
+/// picked ones says so ([`path::chain_added`]).
+fn refuse_path_near_pass(
+    path_ref: &CurvePath,
+    pieces: &[PathCurve],
+    sources: &[Option<path::EquationSource>],
+    (width, size): (f64, f64),
+    part: Option<path::SweptPart>,
+) -> Result<(), String> {
+    use super::path_meets::{Checked, near_pass};
+    let Some(passing) = near_pass(pieces, &Checked::new(pieces, sources), width, part) else {
+        return Ok(());
+    };
+    let near = passing.near;
+    // The largest section whose circle inside fits the gap.
+    let largest = size * near.gap / width;
+    let said = if path::chain_added(path_ref, pieces) {
+        format!(
+            "the path comes within {} mm of itself, closer than the pipe's section of {} mm is \
+             wide, so the pipe would pass through itself there: Chain Selection also took the \
+             curves joined to the picked ones; turn it off to run the pipe along the picked \
+             curves alone",
+            mm(near.gap),
+            mm(size)
+        )
+    } else {
+        format!(
+            "the path comes within {} mm of itself, closer than the pipe's section of {} mm is \
+             wide, so the pipe would pass through itself there; make the section smaller than \
+             {} mm or keep the parts of the path further apart",
+            mm(near.gap),
+            mm(size),
+            mm(largest)
+        )
+    };
+    let point = |p: [f64; 3]| format!("({}, {}, {})", mm(p[0]), mm(p[1]), mm(p[2]));
+    let detail = format!(
+        "{said} ({} come that close at {} and {})",
+        path::piece_names(pieces, passing.pieces),
         point(near.near[0]),
         point(near.near[1])
     );
@@ -765,20 +831,70 @@ impl FeatureInfo for PipeDef {
             participants: self.participants.clone(),
         })
     }
+
+    fn keeps_merged_appearances(&self) -> bool {
+        self.keep_appearances && self.operation == Operation::Join
+    }
 }
 
 impl<K: Kernel> Evaluate<K> for PipeDef {
     fn evaluate(&self, ctx: &mut EvalContext<'_, K>) -> Result<FeatureOutput<K::Shape>, String> {
         let participants = participant_bodies(ctx, self.operation, &self.participants)?;
+        let feature = ctx.uid;
+        let tool = self.pipe_tool(ctx, feature, None)?;
+        apply_operation(ctx, self.operation, participants, tool, "pipe")
+    }
+
+    /// The pipe of a pattern's copy built again along its path as the
+    /// copy's values solve the path's sketch (mitcad#5891), moved by
+    /// `placement`: a copy that steps a parameter of the sketch, or a table
+    /// pattern's row (the context's `rebuild_tools`). Parallel arches whose
+    /// feet a sketch keeps on a base circle change span copy by copy, the
+    /// section the same. Other copies, and a path of edges, of a curve
+    /// feature, of a 3D sketch or of another component's sketch, move the
+    /// finished pipe.
+    fn placed_tool(
+        &self,
+        ctx: &mut EvalContext<'_, K>,
+        feature: FeatureUid,
+        placement: &Transform,
+    ) -> Option<Result<K::Shape, String>> {
+        let of_sketch = matches!(
+            self.path,
+            CurvePath::Sketch(_)
+                | CurvePath::Path(PathRef::SketchCurve { .. } | PathRef::SketchCurves { .. })
+        );
+        if !ctx.rebuild_tools || !of_sketch || !self.datum_links.is_empty() || !placement.is_rigid()
+        {
+            return None;
+        }
+        Some(self.pipe_tool(ctx, feature, Some(placement)))
+    }
+}
+
+impl PipeDef {
+    /// The pipe's tool, its faces named after `feature`; its path moved by
+    /// `placement` where a pattern's copy builds it again (mitcad#5891).
+    fn pipe_tool<K: Kernel>(
+        &self,
+        ctx: &mut EvalContext<'_, K>,
+        feature: FeatureUid,
+        placement: Option<&Transform>,
+    ) -> Result<K::Shape, String> {
         let size = ctx.param(self.size)?;
         let thickness = self.thickness.map(|id| ctx.param(id)).transpose()?;
         check_sizes(self.section, size, thickness)?;
         // A path of another component (mitcad#5438), by its link.
         path::take_path_links(ctx, &self.datum_links);
-        let path = self
+        let mut path = self
             .path
             .resolve_linked(ctx)
             .map_err(|e| format!("path: {e}"))?;
+        if let Some(placement) = placement {
+            for piece in &mut path {
+                piece.curve = super::rib::moved_curve(placement, &piece.curve);
+            }
+        }
         // A 3D Equation Curve that crosses itself (mitcad#3513).
         path::refuse_crossing(ctx, &self.path, &path, path::CrossingUse::PipePath)?;
         let closed = path::is_closed(&path);
@@ -841,7 +957,7 @@ impl<K: Kernel> Evaluate<K> for PipeDef {
             Vec::new()
         };
         let spec = PipeSpec {
-            feature: ctx.uid,
+            feature,
             path: &path,
             extent1,
             extent2,
@@ -877,11 +993,9 @@ impl<K: Kernel> Evaluate<K> for PipeDef {
                 ctx.warn(bend.warning());
             }
         }
-        apply_operation(ctx, self.operation, participants, tool, "pipe")
+        Ok(tool)
     }
-}
 
-impl PipeDef {
     /// A curve of the path for a message a person reads (mitcad#1612: no
     /// sketch ids or edge names): a curve of the sketch by the sketch's
     /// name (`a curve of Sketch2`), an edge of the path, or a piece of the

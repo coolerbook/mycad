@@ -34,7 +34,9 @@ const std::pair<const char*, const char*> kShortLabels[] = {
     {"build.frame", QT_TRANSLATE_NOOP("RibbonLabel", "Frame")},
     {"build.parts_list", QT_TRANSLATE_NOOP("RibbonLabel", "BOM")},
     // Make
-    {"view.annotations", QT_TRANSLATE_NOOP("RibbonLabel", "Notes")},
+    // The Annotations window's word, whole under the icon; not a word
+    // beside the Annotate group's Note (mitcad#5574: it read Notes).
+    {"view.annotations", QT_TRANSLATE_NOOP("RibbonLabel", "Annotations")},
     {"inspect.print_analysis", QT_TRANSLATE_NOOP("RibbonLabel", "Analysis")},
     {"sheet.export_dxf", QT_TRANSLATE_NOOP("RibbonLabel", "Flat DXF")},
     {"make.export_face_dxf", QT_TRANSLATE_NOOP("RibbonLabel", "Face DXF")},
@@ -177,6 +179,7 @@ const std::pair<const char*, const char*> kShortLabels[] = {
     {"drawing.bend_table", QT_TRANSLATE_NOOP("RibbonLabel", "Bend Table")},
     {"drawing.break", QT_TRANSLATE_NOOP("RibbonLabel", "Break")},
     {"drawing.centerline", QT_TRANSLATE_NOOP("RibbonLabel", "Centerline")},
+    {"drawing.custom_table", QT_TRANSLATE_NOOP("RibbonLabel", "Custom Table")},
     {"drawing.hole_callout", QT_TRANSLATE_NOOP("RibbonLabel", "Hole Callout")},
     {"drawing.hole_table", QT_TRANSLATE_NOOP("RibbonLabel", "Hole Table")},
     {"drawing.ordinate", QT_TRANSLATE_NOOP("RibbonLabel", "Ordinate")},
@@ -209,6 +212,9 @@ const std::pair<const char*, const char*> kShortLabels[] = {
     {"insert.point_cloud", QT_TRANSLATE_NOOP("RibbonLabel", "Point Cloud")},
     {"insert.points", QT_TRANSLATE_NOOP("RibbonLabel", "Insert Points")},
     {"insert.svg", QT_TRANSLATE_NOOP("RibbonLabel", "Insert SVG")},
+    // The placement panel of Insert SVG (mitcad#5709), on no toolbar but
+    // pinnable: the same short form as Insert SVG.
+    {"insert.svg_place", QT_TRANSLATE_NOOP("RibbonLabel", "Insert SVG")},
     {"inspect.center_of_mass", QT_TRANSLATE_NOOP("RibbonLabel", "Center of Mass")},
     {"inspect.curvature_map", QT_TRANSLATE_NOOP("RibbonLabel", "Curvature Map")},
     {"inspect.draft_analysis", QT_TRANSLATE_NOOP("RibbonLabel", "Draft Analysis")},
@@ -443,6 +449,40 @@ const std::pair<const char*, const char*> kShortLabels[] = {
     {"assemble.mode_cycle", QT_TRANSLATE_NOOP("RibbonLabel", "Cycle")},
     {"assemble.mode_play", QT_TRANSLATE_NOOP("RibbonLabel", "Play")},
     {"assemble.mode_joints", QT_TRANSLATE_NOOP("RibbonLabel", "Joints")},
+    // Simplify Spline in the sketch's Modify group (mitcad#5550): the name,
+    // or its verb ("Simplify") where the name does not fit under the icon.
+    {"sketch.simplify_spline", QT_TRANSLATE_NOOP("RibbonLabel", "Simplify Spline")},
+    // View › Show's finer kinds (mitcad#5530) pinned to the toolbar: names
+    // too long under an icon in several languages get a short form of their
+    // own in English too (the head noun, 2D for planar), so that a language
+    // translates the short word and not the name; Model Annotations, whose
+    // name tells it apart from the Annotations window in the search, is
+    // the common abbreviation. Joints shares the Mode's Joints label, which
+    // the languages shorten where the name is too long.
+    {"view.show_joints", QT_TRANSLATE_NOOP("RibbonLabel", "Joints")},
+    {"view.show_planar_sketches", QT_TRANSLATE_NOOP("RibbonLabel", "2D Sketches")},
+    {"view.show_surface_bodies", QT_TRANSLATE_NOOP("RibbonLabel", "Surfaces")},
+    {"view.show_mesh_bodies", QT_TRANSLATE_NOOP("RibbonLabel", "Meshes")},
+    {"view.show_annotations", QT_TRANSLATE_NOOP("RibbonLabel", "Annot.")},
+    // The drawing view sketch's commands in Drawing › Geometry (mitcad#5811,
+    // mitcad#5882): whole in English, but Sketch Line, Sketch Circle, Hatch
+    // Fill, Finish Sketch and Cancel Sketch were too wide under the icon in
+    // 15 languages. The label is the name in English and the name's head
+    // noun or verb ("Line", "Finish") where the name does not fit.
+    {"drawing.sketch_line", QT_TRANSLATE_NOOP("RibbonLabel", "Sketch Line")},
+    {"drawing.sketch_circle", QT_TRANSLATE_NOOP("RibbonLabel", "Sketch Circle")},
+    {"drawing.sketch_hatch", QT_TRANSLATE_NOOP("RibbonLabel", "Hatch Fill")},
+    {"drawing.sketch_finish", QT_TRANSLATE_NOOP("RibbonLabel", "Finish Sketch")},
+    {"drawing.sketch_cancel", QT_TRANSLATE_NOOP("RibbonLabel", "Cancel Sketch")},
+    // The sketch repair commands in Sketch › Modify (mitcad#5835,
+    // mitcad#5942): whole in English, but Join Open Ends, Merge Regions and
+    // Check Sketch were too wide under the icon in 27 languages (55 labels).
+    // The label is the name in English (without the dots of Join Open
+    // Ends…) and the name's verb, or the verb and a short noun, where the
+    // name does not fit.
+    {"sketch.join_open_ends", QT_TRANSLATE_NOOP("RibbonLabel", "Join Open Ends")},
+    {"sketch.merge_regions", QT_TRANSLATE_NOOP("RibbonLabel", "Merge Regions")},
+    {"sketch.check", QT_TRANSLATE_NOOP("RibbonLabel", "Check Sketch")},
 };
 
 // Names at the edge of the room in English: whole under an icon in one
@@ -475,6 +515,7 @@ const std::pair<const char*, const char*> kEdgeNameLabels[] = {
     {"sketch.arc_center", QT_TRANSLATE_NOOP("RibbonLabel", "Center Point Arc")},
     {"sketch.circle_2tangent", QT_TRANSLATE_NOOP("RibbonLabel", "2-Tangent Circle")},
     {"sketch.circle_3tangent", QT_TRANSLATE_NOOP("RibbonLabel", "3-Tangent Circle")},
+    {"sketch.close_with_line", QT_TRANSLATE_NOOP("RibbonLabel", "Close with a Line")},
     {"sketch.convert_to_curve", QT_TRANSLATE_NOOP("RibbonLabel", "Convert to Curve")},
     {"sketch.cycle_rectangles", QT_TRANSLATE_NOOP("RibbonLabel", "Cycle Rectangles")},
     {"sketch.next_tool", QT_TRANSLATE_NOOP("RibbonLabel", "Next Sketch Tool")},

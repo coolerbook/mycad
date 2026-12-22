@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#include <QByteArray>
 #include <QElapsedTimer>
 #include <QDebug>
+#include <QFile>
 #include <QHash>
+#include <QList>
 #include <QString>
 #include <QtGlobal>
 #include <QtLogging>
+
+#include "StepTimings.hpp"
 
 namespace mitcad {
 
@@ -128,11 +133,34 @@ inline int testAutosaveSeconds() {
   return seconds;
 }
 
+// The calling thread's time ready to run but waiting for a processor since
+// it started, in ms (mitcad#5495): on Linux the second field of
+// /proc/thread-self/schedstat; -1 elsewhere or where the system does not
+// tell it. A UI test's goal for a stage takes off the time a loaded machine
+// gave the window's thread to other work (tools/ui-dense-dxf-test.sh).
+inline double processorWaitMs() {
+#ifdef Q_OS_LINUX
+  QFile file(QStringLiteral("/proc/thread-self/schedstat"));
+  if (!file.open(QIODevice::ReadOnly)) {
+    return -1.0;
+  }
+  const QList<QByteArray> fields = file.readAll().simplified().split(' ');
+  bool ok = false;
+  const qulonglong ns = fields.size() >= 2 ? fields.at(1).toULongLong(&ok) : 0;
+  return ok ? static_cast<double>(ns) / 1.0e6 : -1.0;
+#else
+  return -1.0;
+#endif
+}
+
 // Logs the time from its construction to its destruction (or finish()).
+// While a UI test's driver runs it also adds the time to the step's timed
+// parts (StepTimings, mitcad#5772), logged or not, so that a slow step's
+// line names where its time went.
 class ScopedTiming {
 public:
   explicit ScopedTiming(const char* step) : m_step(step) {
-    if (timingLogged()) {
+    if (timingLogged() || StepTimings::enabled()) {
       m_timer.start();
     }
   }
@@ -141,6 +169,11 @@ public:
   ScopedTiming& operator=(const ScopedTiming&) = delete;
 
   void setDetail(const QString& detail) { m_detail = detail; }
+  // The name the time is added under in a UI test driver step's timed parts
+  // (StepTimings) once it is known what the step does (mitcad#5877: a frame
+  // that draws the scene again or keeps it), a static string as the
+  // constructor's; the log's "Timing <step>" line keeps the step's name.
+  void setStepPart(const char* part) { m_part = part; }
 
   void finish() {
     if (!m_timer.isValid()) {
@@ -148,6 +181,10 @@ public:
     }
     const double milliseconds = static_cast<double>(m_timer.nsecsElapsed()) / 1.0e6;
     m_timer.invalidate();
+    StepTimings::add(QString::fromLatin1(m_part != nullptr ? m_part : m_step), static_cast<qint64>(milliseconds));
+    if (!timingLogged()) {
+      return;
+    }
     qDebug().noquote() << QStringLiteral("Timing %1: %2 ms%3")
                               .arg(QString::fromLatin1(m_step))
                               .arg(milliseconds, 0, 'f', 2)
@@ -156,6 +193,7 @@ public:
 
 private:
   const char* m_step;
+  const char* m_part = nullptr; // setStepPart
   QString m_detail;
   QElapsedTimer m_timer;
 };

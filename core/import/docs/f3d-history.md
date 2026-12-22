@@ -113,6 +113,15 @@ Matching rules:
   whose operations before its own may be its own (`item_start`), an
   import without fallbacks, the learning dump, and an item whose
   deviating result the user keeps.
+- A fillet or chamfer none of whose definitions built a result (each
+  failed or was cut short by its time) is not tried again on the exact
+  state where that retry keeps every body its definitions round or bevel
+  (mitcad#5498, `retry.rs`): the bodies the retry brings in are ones those
+  definitions do not touch, so it would evaluate the same definitions on
+  the same bodies, in half the item's time. A retry that brings a rounded
+  body in (it differs from the state, or the user chose to replace the
+  matching bodies) is made as before, and so is the retry of an item one
+  of whose definitions built a result.
 - An extrusion, fillet or chamfer that gives its known state only
   approximately (beyond 1e-5) tries up to eight more definitions and
   keeps the closest; so does a pattern or mirror whose objects are
@@ -372,11 +381,21 @@ Matching rules:
   `departure fails: <items>` and keeps the files of a failing run as
   `<id>.failed.dump/`.
   Each final body matched with a stored one is written with it before
-  their comparison, `final-<file's body>.replay.0.bin` and
-  `final-<file's body>.file.0.bin`, so that the comparison can be run on
+  their comparison, `final-<file's body>-<replay's body>.replay.0.bin` and
+  `final-<file's body>-<replay's body>.file.0.bin` (the replay's body as
+  `F2_b0`: the components of one design often name their bodies alike,
+  mitcad#5505), so that the comparison can be run on
   the two alone: `test_probe_compare_booleans` (geometry/analysis) times
   the stages of their boolean differences and every pair of faces they
-  intersect (mitcad#5280). `MITCAD_IMPORT_DUMP_FINAL` (a folder, with
+  intersect (mitcad#5280; with `--edges` also every edge of each against
+  the other's faces, and their most tolerant vertices and edges), and
+  `test_probe_trace_cut` (geometry) runs the
+  trace's cuts of them, the kernel's own with its phases
+  (`MITCAD_BOOLEAN_TRACE`) and OCCT's alone exact and with fuzzy values,
+  each with its time and pieces (mitcad#5505; the ctest
+  `cli.f3d_trace_cut_probe` runs OCCT's exact cuts of 3282222f's F2.b0
+  each way, prints their stages' times and fails when a cut stops, fails
+  or gives a solid turned inside out, mitcad#5583). `MITCAD_IMPORT_DUMP_FINAL` (a folder, with
   `MITCAD_IMPORT_TRACE`) writes the final bodies only; the ctest
   `cli.f3d_compare_booleans_probe` prints the probe's figures for 5ef2dbd5
   and never fails.
@@ -4082,10 +4101,9 @@ for a profile with no record of a deleted curve whose other readings do
 not close:
 
 - Every record that the cuts of the loop's own curves number as the file
-  counts is a piece of its curve: its numbered one where it meets other
-  numbered pieces at both ends, else any of its curve's pieces. Any other
-  record is any of its curve's pieces among the sketch's curves, or
-  nothing.
+  counts is its numbered piece, or the piece of the record next to it on
+  its curve (see *The U of the frame read* below). Any other record is any
+  of its curve's pieces among the sketch's curves, or nothing.
 - Each piece is walked as its record says. Where pieces meet, one arrives
   and the next leaves; a place where two arrive or two leave is no loop of
   the file's.
@@ -4132,13 +4150,9 @@ no longer exist (c26 3/4, c44 2/3) are read as another piece of their
 curve that another record names (counted once), or, where the loop's cuts
 do not number them, as nothing.
 
-Whether Extrude43 reads depends on the decoded records' walking direction
-and on the U's readings staying within the 4096 tried. On the stored
-designs it is still parametric and verified with its inputs inferred
-(bundle check of these rules: no reading selected), so the gap is open:
-the narrow test, `cli.f3d_mirror_features_order.<content id>`, asks for
-Extrude43 parametric and verified and prints, without failing, where its
-inputs are not read yet. It prints from the traced import
+The narrow test, `cli.f3d_mirror_features_order.<content id>`, asks for
+Extrude43 parametric, verified and its inputs read (since the U of the
+frame is read, below). Where it fails it prints from the traced import
 (`MITCAD_IMPORT_TRACE`, kept in the test's work folder) item 125's lines
 `profile loop` (a
 record walked against its curve marked `<-`),
@@ -4940,11 +4954,64 @@ body the file does not have and the main body came out 9 mm too deep
 for missing edges, three as already made by the check above, one when its
 time was over, and a later join left a sliver body of its own. The
 reporter's run is `cli.f3d_reported_no_verify`, which checks that the
-report says the history was not used and prints every item's outcome. The
-import with the default options had not been run on dev. Its row
-(`tools/cli/f3d-designs/b8695c61.txt`) is a `diagnosis:` row: the bundle
-check prints each item that falls back or differs, with its trace, without
-failing. The causes of those items are read from that output.
+report says the history was not used and prints every item's outcome. Its
+row (`tools/cli/f3d-designs/b8695c61.txt`) was a `diagnosis:` row, and is
+a regression row of the default import since mitcad#5689: its five
+fallbacks of the section below that are still open (items 7, 8, 11, 18
+and 26) are the row's `fallback:`, every other item is parametric, and
+the bundle check fails when one of those goes to fallback or the bodies
+leave the file's. Item 16, a chamfer, is a `fallback:` item too: where the
+chamfers 7, 8 and 11 come in parametric, it runs on the replay's own body,
+whose slits give it six faces more than the file's (230 against 224, all
+within 0.01 mm), and its chamfer runs out of time there; on a body built
+on the file's stored state it is parametric in half a second. The row's
+`face difference: 2` is item 33's: where item 26 comes in parametric, the
+join of item 33 leaves its side face apart from the coplanar face beside
+it that the file has as one, and the chamfer of item 35 keeps them apart
+(731 faces against 729).
+
+**The same design with the default options** (the bundle check of
+17.12.2026): the bodies are the file's, the main one 401316.410 mm³
+(−0.0001 %) and 102.75 mm deep, the small one hidden. Of the 38 items, 30
+are parametric, one is skipped (its sketch was edited after it, and the
+history shows no change by it beyond 2.6e-4 mm), and seven fall back, each
+with its reason in the report:
+
+- The first deviation is the second extrusion. Its sketch has a circle of
+  radius 46 with a line tangent to it at the circle's end, and a line
+  across both 0.095 mm above that end. Between the three lies a triangle
+  of 3.1e-6 mm², 1e-4 mm wide. The decoded loops chose it among wider
+  regions, so the item had two region sets: with the sliver and without it
+  (the slivers rule of mitcad#4069). The set with it came within 5.6e-8 of
+  the state, but with 18 faces against the file's 17. The plane on which
+  the next chamfer names its 30 mm edge ended 0.095 mm short, and the
+  circle's cylinder took the rest. The edge was not there, and the chamfer
+  fell back. The set without the sliver was never tried, because the
+  first set had matched. Now, where an extrusion's decoded set with
+  slivers matches its state but not its face counts, it is held while the
+  same definition without exactly those slivers is tried. Any other set
+  with fewer regions does not count: in a bundle check, taking whichever
+  smaller set had the state's face counts replaced right sets whose bodies
+  before them already carried other faces, and three designs and a
+  pattern's rounding failed. That definition is taken where
+  it gives the state's face counts; otherwise the held one is, as before
+  (`sliver_free_after` and `face_counts_differ` in core/import-replay,
+  mitcad#5206). In bundle checks after mitcad#5500 the second extrusion
+  has one region set, the next chamfer comes in parametric and verified,
+  and the hold does not act on this design.
+- Two chamfers fail in the geometry kernel on the file's own state bodies
+  (the item before each one fell back, so the chamfer is built on the
+  stored body). On one, the bevels of 13 edges meet each other; on the
+  other, the chamfer would take away a face narrower than itself. The
+  replay is not the cause there: the kernel's chamfer is. A third chamfer
+  fails the same way on its decoded edges. Without one of those edges it
+  comes within 10.5 % of the file's volume change, 0.349 mm off, which is
+  not taken.
+- Three extrusions build results off their states (+34.1 %, −37.6 % and
+  97.4 % off in the volume they change).
+- The join that left a sliver body without the history comes in
+  parametric and verified, as do the chamfer that ran out of its time
+  without the history and the chamfer taken as already made.
 
 ## A shell's inner faces stored as offsets: the rounded shell of rank 104 (mitcad#5236)
 
@@ -5617,3 +5684,1431 @@ history state fails the test with the departure lines, and the named
 items' bodies (`MITCAD_IMPORT_DUMP_ITEMS`) are kept as
 `<id>.failed.dump/` (state and replay before and after, the definition
 taken). Test: `f3d-design-rows-test.cmake`.
+
+## Fillet-chamfer ranks 158 and 161: Fillet44 within its item's time (mitcad#5498)
+
+Fillet44 (item 191) took 91.6 s (`de7b8b9d`) and 91.5 s (`a9e82a9a`) in
+bundle-dev-1059, against an item time of 60 s; 87.0 and 86.8 s of it went
+to evaluating its definitions. The traced import of mitcad#5061 shows
+where the time goes, on the import's clock from the item's start:
+
+| from | to | what |
+|---|---|---|
+| 0.3 s | 20.3 s | definition 1 (the two-edge chain) on a worker, then gives way at its share and goes on there |
+| about 21 s | about 41 s | definition 2 (the one edge, which takes in its tangent neighbour) on a worker, gives way likewise |
+| 34.5 s | | definition 1 fails in the kernel (34.2 s of recovery builds, none of which builds) |
+| about 60 s | | definition 2 is cut at the item's deadline: "the item's time was over" (38.3 s on its worker) |
+| 60.5 s | 91.2 s | the retry on the file's state 491 exactly, with half the item's time (30 s): definition 1 again, cut at the retry's deadline after 30.0 s; definition 2 again, cut likewise |
+
+The definitions evaluated ahead do stop at the deadline: their worker's
+monitor carries the item's deadline (`ahead::evaluate_on`,
+`RecomputeMonitor::within`), the geometry asks it inside OCCT's
+algorithms and between the recovery builds (`CancelScope`), and
+definition 2 ended with the item's time. Past the item's 60 s only the
+retry ran, about 30 s of evaluation.
+
+That retry kept the rounded body (F105.b0, which matched state 491) and
+brought in only bodies 0.024 mm off their state that the rounding does not
+touch (a ring body and its 31 pattern copies). It evaluated the same two
+definitions on the same body, each with less time than before, and could
+give nothing else. Such a retry is no longer made (`retry.rs`,
+`unbuilt_dressups`): where every definition of the item is a fillet or
+chamfer naming its body, none of them built a result, and the retry keeps
+every body they act on. The builds tried and what they build are as
+before; only the repeat goes. Item 191 then ends at its deadline, about
+60 s and its checks. A retry that brings a rounded body in is made as
+before.
+
+The tangent chain still makes definition 2 the same build as definition
+1, and it runs until the deadline after definition 1 failed (about 25 s);
+cutting it would change which definitions are tried, which this change
+leaves as it was.
+
+`cli.f3d_floor_loop_roundings` and its `.a9e82a9a` version check that the
+report has no exact retry for item 191 and that it took at most 75 s
+(unchecked under `MITCAD_TEST_TIME_SCALE`).
+
+## Which way the plate's chain is offset (mitcad#5411)
+
+The reported plate `98a29231`'s OffsetFaces1 moves the pockets' faces
+and the faces joined smoothly to them, its roundings taken away first and
+made again on the moved faces (carry_tangent). Once the roundings are
+taken away (that needs the face removal's fix of mitcad#4956), the far
+walls' upper strips and chamfers are in the offset's input, but not in
+its result, so the far walls' roundings (F18, F22) are not made again.
+
+In the OCCT lab, on the offset's exact input (`MITCAD_OFFSET_DUMP`), the
+kernel's offset of the body with MitCad's own parameters (tolerance 1e-6,
+partial intersection, sharp joins; the pockets' 30 faces running along z,
+-0.1 each) gives no solid: a compound of 7 shells. The main shell (283
+faces) is left open at a foot corner of the plate far from the pockets
+(x 0 to 64, y 14 to 248: the conical foot there, its B-spline corner
+patches with edge tolerances up to 0.0044 mm, and the faces round them),
+and that foot's cone, a cylinder and the underside's plane come out as
+untrimmed faces of their own. The other three feet of the same kind come
+out right. The kernel rebuilds every face of the body, also those that
+do not move. With complete intersection the result is not valid either.
+On such a compound of shells `checkshape` reports nothing; the volume
+says otherwise (-8.4e17 mm³). The kernel's history of that result gives
+each far wall's strip and chamfer one image (the strip 95.5 mm², down to
+z 14.63; the chamfer 380.3 mm²), so the kernel's naming loses nothing.
+
+MitCad's offset of faces (`offset_chosen`) therefore fails its first way
+("the offset produced no solid": the kernel's offset ran once) and moves
+the chain through the regions the faces enclose (`move_through_region`).
+That way's result has no face named after either far wall's strip or
+chamfer, and the four side walls next to them come out in two pieces
+each. Every face of that result is named, so the four faces are not left
+unnamed but are gone from it, or carry other names. Which of its regions
+takes them (a region at the new place cut or joined by a signature it
+shares with another, or the names of the cells' faces) is not yet known:
+the regions route traces its surfaces, each region with its sides and how
+many result faces carry each surface's name (`MITCAD_SHELL_TRACE`, the
+result with `MITCAD_SHELL_DUMP`), and the kernel's offset traces how many
+solids and shells it gave (`MITCAD_IMPORT_TRACE`). One traced import of
+the design, with the face removal's fix in, settles it. The regions route
+also traces each name of the body that no face of its result carries:
+whether it was a moved face, a wall's (with the names and areas of the
+result's faces on that wall's surface, so a renamed face can be told from
+a removed one) or a face away from the moved ones. The plate feet test
+(`cli.f3d_plate_feet_rounding.<id>`) runs the import with the shell and
+draft traces on and prints those lines on a failure.
+
+**The cause, from the bundle check's trace.** The regions route describes
+each region by the side of every surface it lies on, the surfaces
+continued without end. Two kinds of cells got a hollow's sides without
+being one:
+
+- Beside each far wall's foot rounding (F23, convex, between the chamfer
+  and the step's underside at z 4), the corner the rounding took away (a
+  hollow, 18 mm³) lies outside the rounding's cylinder and on the material
+  side of the chamfer and of the step's underside. So does the material
+  far behind the wall, the cylinder between the two. At the new place that
+  material (a cell of 3457 mm³ between x 93.9 and 102.9) had the corner's
+  sides and was cut away, the chamfer and the strip with it: no face of the
+  result lay on the chamfer's surface.
+- Beside each pocket's vertical corner rounding (F21, F24, concave), the
+  corner the rounding fills (material) lies on the same sides as the open
+  pocket. At the new place it was cut as pocket, so the corner came out
+  sharp and none of the 14 moved roundings had a face in the result.
+
+A hollow's or a part's sides that a cell in neither (the body's material
+away from the moved faces, or space outside it) also has now mark a cell
+at the new place as that region only where it overlaps it (by volume,
+taken back by the motion for a moved face); otherwise the cell is left as
+it is, traced as "a region at the new place left".
+
+| Group (`98a29231`) | Achieved / target | Cause of the gap |
+|---|---|---|
+| the way that builds the offset of the chain known | 1 / 1 (the regions the faces enclose; the kernel's offset of the body gives no solid) | |
+| kernel's offset of the body on the plate | 0 / 1 (7 shells, open at a foot corner far from the pockets) | the kernel rebuilds the faces that do not move; at that foot corner's B-spline patches it leaves them open |
+| far walls' strips and chamfers named after the regions route | 0 / 4 | not yet known; the traced import names the region that takes them |
+| OffsetFaces1 parametric and verified | 0 / 1 | F18 is not made again: its sides carry no names after the regions route |
+
+## Other chain link 24 follow-up: the text cut's letter pieces (mitcad#5497)
+
+The rank 134 design's text cut (Extrude4, #17, 0.01 mm deep along a
+circle, the file's own letters) fell back after mitcad#5104: every
+profile loop through the points where the circle crosses the two letters
+that dip into it was refused ("it does not connect to the previous
+segment of its loop"), and the healing of gaps up to 1e-5 mm did not take
+them either. A trace of the loops' pieces in the bundle check showed the
+letters' pieces off the circle's arcs' ends by 0.01 to 0.13 mm, and the
+pieces of one letter edge not meeting each other: no tolerance matter.
+The file's own letters are laid out with each of the file's edges one
+curve (`text::join_runs`, mitcad#3875): a cubic B-spline of the edge's
+Bézier pieces, seven control points or more. A text's profile curve
+(`TextOutline::region_curves`) takes each piece as one line or Bézier
+curve on [0, 1]: it read such an edge's control points as one curve of
+a higher degree, which lies off the letter, so the circle was cut where
+it crosses that curve and the letter where those parameters fall on its
+real pieces (and on the first of its spans only).
+
+Since mitcad#5497 the profile curve takes such an edge as its Bézier
+pieces again, and the edge stays one edge (`RegionCurve::edges`): whole,
+it is one curve of its pieces, as before; cut by another curve, the part
+within the cut is one piece of that curve (`RegionCurve::geometry`), as
+the file's edge is one. A piece of a text contour shorter than the
+resolution at a cut goes into the piece beside it.
+
+Tests: `core/sketch/src/text_dip_regions_5497_tests.rs` (a letter whose
+V bottom dips 0.01 mm into a circle, as lines with a joint 40 nm on
+either side of the crossing, and as one edge of two Bézier pieces); the
+rows of `d03dcc34` and of `11d7acd2` (another save of the same design)
+are back in `f3d.corpus_designs`.
+
+## Hairline slits a profile leaves out: the reported design of report #1997 with the history (mitcad#5500)
+
+With the default options, the reported design of MitCad Cloud report #1997
+(row `b8695c61`) comes in with the file's bodies. In the bundle check of
+18.12.2026, 31 of its 38 items were parametric. Extrude2 (item 5) was the
+first item off its history state. Extrude8 (6) was skipped, and Chamfer9
+(7), Chamfer15 (8), Chamfer2 (11), Extrude17 (18) and Extrude19 (26) came
+in as base features.
+
+**Extrude2: two slits its profile leaves out.** Its sketch has an arc of
+radius 49 mm and a circle of radius 49.00018 mm about one centre, and two
+lines 9e-5 mm apart. Between them lie two slivers: a half ring of
+0.028 mm² and a strip of 0.003 mm². The file's profile leaves both out.
+So the state keeps two slits, 1.8e-4 and 9e-5 mm wide and 72 mm deep. The
+decoded loops no longer close: the sketch was edited after the item. The
+regions came from the probe of the next state, which counted both slivers
+as filled (a point inside a region 1e-4 mm wide tells nothing of its
+material). With them the result came 2.2 mm³ over the state's change of
+287300.96 mm³, with 35 faces and 26511 mm² less area than the state's 42
+faces and 89539 mm². The slits' walls account for that area:
+(154.1 + 154.1 + 30.0 + 29.9) mm × 72 mm ≈ 26500 mm². The set without the
+slivers was never tried, and every other set was further off. The
+as-decoded definition then gave +34.1 %.
+
+A probed set now comes as found, then without its slivers, as a decoded
+set does (mitcad#4069, `RegionSet::variants`). A sliver is a region
+narrower than the import's tolerance, measured as twice its area over its
+boundary's length, among wider regions (`slivers_among`). The history
+tells which set is right: without the two slivers the prism holds
+3990.289 mm² × 72 mm = 287300.8 mm³ against the state's 287300.96 mm³. A
+third sliver of the set, a wedge up to 9.4e-4 mm wide, lies beside one
+chosen region only. Leaving it out moves a wall by less than 0.001 mm and
+does not open a slit. Test: `a_strip_narrower_than_the_tolerance_is_a_sliver_among_wider_regions`
+(`features.rs`).
+
+**Extrude8: the cut of the two slivers.** Its state takes away 0.775 mm³.
+That is 0.031 mm² (the two slivers together) over 25 mm. The faces show
+the same thing: state 4 has a floor of 0.031 mm² at the slits' foot and
+the outer cylinder in two faces, and state 5 has one cylinder from 15 to
+112 mm and no floor (42 faces against 41). The import tried each region
+alone and found no set. Its profile also selects a face of Extrude2's
+result (1050.18 mm²). That face could not be projected into the sketch,
+because Extrude2 comes after the sketch. The profile area the change asks
+for, less that face, is below zero, so no area search ran. The item is
+skipped because its change lies within 2.6e-4 mm.
+
+**Chamfer9 does not run on its own state.** With Extrude8 skipped,
+Chamfer9 ran on state 4's faces, which still have the floor and the
+divided faces, not on state 5's. Its 13 edges run along the face at the
+slits' foot. On those faces the bevels meet each other. The retry on the
+file's state 5 did not run: the bodies agree within the tolerance, so
+nothing was replaced. Whether Chamfer9 builds on the exact state 5 body
+is therefore not shown by this run. The claim of mitcad#5206 that it
+fails there is not borne out by it.
+
+**The others.**
+- Chamfer15 (8) runs on Chamfer9's stored state 6, face for face (54
+  faces each). There one edge's chamfer is wider than the face it would
+  take away. Without that edge, the result is 10.5 % off (0.349 mm).
+- Chamfer2 (11) runs on stored state 7 plus Extrude3, which is verified
+  (68 faces each). Here too a chamfer is wider than its face.
+- Extrude17 (18) has its profile read exactly (7 of 9 regions). It still
+  changes 1038.18 mm³ against 1664.53 mm³: 626.35 mm³ short, which is
+  2.64 mm across the profiles' 237.18 mm². Its second side's distance is
+  not read from the stream (`extents_read [true, false]`). The brackets'
+  inner faces lie 9.2e-5 mm from the walls of the strip slit.
+- Extrude19 (26) cuts 18.57 mm³ against 23.85 mm³ (0.1 mm off).
+
+These stay as their notes say. The row says `deviation trace: yes`, so
+the next bundle check prints the first item more than 0.01 mm off its
+state, with the faces only it or only the state has.
+
+## A text embossed on a cone: its profile read (mitcad#5404)
+
+A reported ring embosses a text onto the conical face of its flange from a
+sketch on a plane tangent to that face. Emboss takes such a sketch since
+mitcad#5404's first round, but the item still fell back: the emboss's only
+profile source is the text's (a text profile source, no loop list of sketch
+curves), and the decoder read an emboss's profiles from loop lists only. The
+emboss named no sketch, so the replay took the last sketch before it and
+guessed its regions: the region of 799 mm² that holds the text sank
+-72.17 mm³ against the file's -50.31 mm³, and the other regions changed
+-100 mm³ or reached past the cone's apex.
+
+The decoder now gives the emboss's sketch from its text profile source too,
+and the texts it names (`_f3d_text_profiles`, as for an extrusion of a
+text's letters, mitcad#1177) with `whole`: an emboss selects a text as one
+profile, every letter of it, where an extrusion selects one profile per
+letter. The replay takes the letters' regions and the pieces of letters
+that the sketch's curves cross (here the projected ellipse through the
+text, mitcad#5104); the set is exact, and the emboss's inputs read, when
+the emboss selects only texts, every letter bounds a chosen region and
+each region is (a piece of) one letter. Test:
+`an_embossed_text_s_letters_are_its_profiles` (`core/import`) and the
+design's row (`3a5d0119`).
+
+## Tracing a text cut's open profile loops (mitcad#5030)
+
+The small ball bearing's text cut (#17 of `11d7acd2` and its other save
+`d03dcc34`) fell back after mitcad#5104: every profile loop through the
+points where the path circle crosses the two letters that dip into it
+was refused ("it does not connect to the previous segment of its loop").
+mitcad#5497 found and fixed the cause (the letters' edges read as one
+curve of a higher degree, see its section above). Both rows are in the
+test again. The traces written to find such a loop stay, under the
+import trace (`MITCAD_IMPORT_TRACE`):
+
+- The import traces each chosen text region's loops: the widest step
+  between consecutive pieces, the kinds of the pieces on either side of
+  it, the shortest piece, and whether the loop closes. A loop that
+  closes gets a line too, so a quiet trace is not mistaken for one cut
+  off.
+- When the geometry kernel refuses a profile loop, it traces the refused
+  segment: its kind, how far apart its ends are, how far each end lies
+  from the nearest end of the segments before it, and where the segment
+  before it ends. When the healing of gaps fails too, it traces why
+  (`geometry: profile ...` lines, at most twelve of each kind per run;
+  `geometry/src/profile.cpp`). The error itself stays as it was.
+
+## A profile's faces the sketch cannot take: the report #1997 design's Extrude8 (mitcad#5561)
+
+Follow-up of the section above. The trace of the first bundle check
+holding mitcad#5500's change (bundle-dev-1065-r) was not kept, so whether
+Extrude2 now comes in parametric is still to be read from a traced import
+of row `b8695c61`.
+
+**Extrude8: the area search for the sketch's regions alone.** Its profile
+selects two slivers of its sketch and a face of Extrude2's result
+(1050.18 mm²). The face cannot be projected into the sketch, because
+Extrude2 already uses the sketch (`faces_into_sketch`), so the replay's
+profile holds only the sketch's regions. The profile area the change
+asks for was still taken less the face: 0.775 mm³ / 25 mm − 1050.18 mm²
+is below zero, so no area search ran, and each region alone gave no set.
+The face is now projected first, and where it stays out of the profile
+and its prism cannot hold the change, the area search looks for the
+change in the sketch's regions alone: 0.031 mm², the two slivers
+together (`regions_target_area`). Where the faces are taken, or they
+leave part of the change, the area is less the faces as before. Test:
+`the_regions_alone_make_a_change_the_faces_left_out_cannot_hold`
+(`features.rs`). The item's inputs are not `read` then (a face of its
+profile is not in the replay's), so it comes in with its profile
+inferred.
+
+**Extrude17: its extent is read.** The trace's `extents_read [true,
+false]` lists the candidate extents, not the two sides: the first
+candidate, the decoded one, is read, and the second is a guess. Its
+626.35 mm³ shortfall therefore does not come from a side's distance;
+its cause is still to be found at its first deviation.
+
+The chamfers Chamfer15 and Chamfer2, Chamfer9 on state 5's faces and
+Extrude19 need the traced import with the bodies dumped
+(`MITCAD_IMPORT_DUMP` with `MITCAD_IMPORT_DUMP_ITEMS`) before a port
+test or a fix; the row stays diagnosed until then.
+
+## A text along an open arc: the side its characters stand on (mitcad#5404)
+
+With its letters read, the ring's emboss sank -25.86 mm³ against the
+file's -50.31 mm³ (bundle-dev-1073). The first deviation is in the text's
+sketch, not in the emboss. The emboss definitions of single letter pieces
+show it: the pieces between the text's arc and the projected outer edge of
+the cone sank their full 0.4 mm, those past that edge, over the round
+beyond it, 10 to 41 % of it. The text runs along an arc about the cone's
+apex and hung from it by its capitals' top, one text height too far out
+on the cone. Its letters are 127.8 mm² (the regions inside them, coloured
+across the letters' outlines). The file's change of 50.31 mm³ is these
+letters all sunk 0.4 mm. The material the file removes is centred at
+[-0.06, -30.76, 12.91], and the letters wrapped one text height (5.98 mm
+along the cone) further in are centred at [0.08, -30.83, 12.92]. The
+design's preview shows the text whole on the cone, upright from outside.
+
+The file's text path record stores each character's placement: its
+baseline direction, its up, and its pen moved up to the font's ascender
+line. The ring's characters' up points to the arc's centre, and their
+pens lie 7.46 to 7.58 mm in from the arc, Arial's ascender at the text's
+6 mm capitals being 7.58 mm: the text stands on the arc with its
+baseline, on the side of the arc's centre, which is MitCad's text above
+its path. The decoder took `isAbovePath` from the order of the
+placements, which the drill index of mitcad#1177 showed for a whole
+circle. The ring's characters are stored against their reading
+direction, as a text below its path is there, because on an open arc the
+order follows the arc's own direction. On an arc that is not a whole
+circle the decoder now decides by where the characters stand: the mean
+distance of their pens from the arc along their up, above where it is
+more than half the text's height (the ascender, about 1.26 capitals'
+heights, for a standing text; the ascender less the capitals' height,
+about a quarter, for a hanging one). Whole circles keep the order.
+
+Test: `a_text_along_an_open_arc_lies_as_its_characters_stand`
+(`core/f3d-design`); the design's row (`3a5d0119`) shows whether #10 now
+matches its history state.
+
+## Both far walls' groups measured apart (mitcad#5607)
+
+The offset of faces carrying its chain removes both far walls' groups
+(F18 with F22 and their corner patches) of the plate feet design in one
+removal, so the gap's trace of mitcad#5018 gave one volume for both
+walls (42.970 mm³ on `98a29231` and `24523ade` in bundle-dev-1039 and
+-1078). The trace now also gives the volume taken in each region of the
+removed faces (`gap_regions_measure` in `geometry/src/draft_rounds.cpp`):
+`volume taken <v> mm3 in <k> regions: <v1> mm3 over <a1> mm2 of faces
+about (<x>, <y>, <z>) and …, the regions' volumes differing by <d> mm3,
+within (or beyond) the geometric tolerance's <t> mm3 over their faces`,
+before the vertices beside the gap.
+
+- A region is the removed faces that share an edge or whose boxes come
+  within the group's largest radius of each other: the faces of one far
+  wall (the two walls are about 50 mm apart, at x 103 and x 153).
+- Each solid of the body before less the result is taken in the region
+  whose box is nearest it, each solid of the result less the body
+  before added there (counted negative).
+- Two regions take the same volume within the geometric tolerance when
+  their volumes differ by at most 0.01 mm times the larger of their
+  removed faces' areas: the volume those faces displaced by the
+  tolerance would change.
+
+`cli.f3d_plate_feet_rounding.98a29231` and `.24523ade` require the far
+walls' line (`the roundings of F22 at their gap`) with two regions
+within the tolerance, and no vertex beside the gap above 0.01 mm, beside
+the foot roundings' requirement (F24). With port patch 4956 alone, on
+an earlier replay's body, the walls took 26 and 22 mm³ (mitcad#4843).
+
+## The report #1997 design in a bundle check's trace (mitcad#5600)
+
+Follow-up of the section above. No single import was run. The bundle
+check keeps a passing run's whole trace beside the row's work files
+(`<build>/tools/cli/f3d-designs/b8695c61.trace`, until its next run), and
+bundle-dev-1078's was read. That bundle holds mitcad#5500 but not yet
+mitcad#5561's area search of the sketch's regions alone.
+
+**Extrude2 and Extrude8 come in.** Both are parametric and verified,
+their changes the file's (`change_difference` 0), their profiles
+inferred. Every one of the 26 items traced lies within 0.01 mm of its
+history state: Extrude2 and Extrude8 within 0.0009 mm (volumes
+413387.093 against 413387.352 mm³ and 413386.351 against 413386.577).
+
+**Chamfer9: the first item off, on faces that are not the state's.** The
+replay's body before it is state 5's within 8.6e-4 mm but has 46 faces
+against the file's 41:
+
+- Extrude2's profile has a line and an arc that meet at a grazing angle.
+  The 0.0009 mm by which they lie off the file's faces moves their
+  corner 0.12 mm along the line: the replay's corner is at (-35.619,
+  -18.916), the file's at (-35.725, -18.855). So the chamfer's edges
+  there are 7.021 and 8.319 mm long against the file's 6.899 and 8.441
+  mm, and are not found by the file's.
+- The two hairline slits leave their walls as faces of their own, on
+  the planes beside them but 0.000133 and 0.000674 rad off them. The
+  edges across the slits' mouths are shorter than 0.001 mm, in the
+  replay and in the file.
+- Six small faces of 4e-9 to 0.031 mm² that the file's state does not
+  have stay in the replay. The 0.031 mm² is the area of Extrude8's two
+  slivers.
+
+On that body the kernel fails the chamfer: the bevel along a straight
+edge of 30 mm and the arc after it crosses the bevel of another edge. The retry on the exact state keeps the replay's body, which
+matches the state within the tolerance (mitcad#285), and evaluates
+nothing again (mitcad#5498). So the chamfer was never run on the stored
+state 5 body. Whether it builds there is still to be shown; the stored
+state 5 has the slits' mouths too.
+
+**Chamfer15 and Chamfer2 fail on the stored bodies.** Chamfer9 fell back,
+so Chamfer15 runs on the stored state 6 body itself (54 faces against
+54). The kernel's bevel along its chain of eight edges fails, and the
+tries past the narrow faces build nothing (`ChFi3d_Builder: only 2
+faces` with walls). The chain runs over Chamfer9's bevels of the slits' walls: faces
+0.000477 rad and 0.00366 mm apart, and 9.41e-5 rad and 0.00172 mm apart.
+Chamfer2 runs on the stored state 7 body with Extrude10's parametric
+extrusion on it (68 faces against 68). The kernel's bevel along its
+three edges fails. With the tangent chain, the file's chamfer takes ten
+edges, among them one of no length across a slit's mouth (concave). The
+definition of those ten edges is the same chain and is not run twice.
+Both are kernel failures on the file's exact faces. A port test needs
+the inputs, which the probe now writes.
+
+**Extrude17.** The profile is exact (7 of 9 regions). The file's join
+adds 1664.53 mm³ and the replay's 1038.18 mm³. Among the file's new
+faces is a cap of 88.865 mm² that the replay does not make. It lies up
+to 7.040 mm off the replay's body. Its area is that of the profile's
+three regions at sketch x −50 together (38.086 + 42.557 + 8.223 mm²),
+and the shortfall, 626.35 mm³, is that area over 7.05 mm. The material
+the file adds is centred 25.3 mm along x and 17.6 mm along z from the
+replay's. So the replay builds those three regions short of the file's cap.
+Their extent at that end is what to read next, against the dumped
+state 12 and 13 bodies. The join also has a face 9.24e-5 mm off a
+face of the state, the strip slit's wall.
+
+**Extrude19.** A text cut 0.1 mm deep. The letters were looked for 0,
+−0.1 and 0.1 mm off the sketch's plane: 27 outlines in the first two
+planes, none in the third, and the font's letters matched none of them.
+So the font's own letters were cut. They remove 18.57 mm³ where the
+file's remove 23.85 mm³, and the 0.1 mm off is the cut's depth where the
+file's letters reach past the font's. The cause to find is why the
+file's 27 outlines (21 letters and their holes) do not pair with the
+font's.
+
+**The probe.** The row's `probe:` imports the design once more in the
+bundle check (a probe's switch value may now list items, mitcad#5600).
+With `MITCAD_IMPORT_DRESSUPS` it writes the failing chamfers' inputs with
+the stored bodies before and after them (`b8695c61.dressups`). With
+`MITCAD_IMPORT_DUMP` and the five items it writes their bodies and states
+(`b8695c61.items`). `MITCAD_IMPORT_TRACE_MISS` puts each result's first
+deviation in numbers into the trace. The folders are in the check's
+`build/tools/cli`. From them come the port tests of Chamfer15 and
+Chamfer2, Chamfer9 on the stored state 5 body, and the first deviations
+of Extrude17 and Extrude19.
+
+## The report #1997 design's five items on the file's own state bodies (mitcad#5621)
+
+Follow-up of the section above. The probe's dumps of bundle-dev-1082 were
+run in the OCCT lab (DRAW, the port's chain), each item on the file's own
+stored state body before it.
+
+**Extrude17: the kernel's join drops a block.** The extrusion's extents
+are the file's: 7 mm and 1.5 mm back (its parameters' expressions in the
+file). Its seven regions make four rectangles: 46.309, 51, 51 and
+88.865 mm². Prisms of those four, joined to the stored state 12 body,
+give the file's state 13. The exact join (no fuzzy value, or 1e-5 mm)
+gives back the body without the 88.865 mm² block, warning of edges too
+small: 401059 mm³, the replay's 401058.832. With a fuzzy value of 1e-4 mm
+the join gives 401685 mm³, the file's. The block's side lies 1.8e-4 mm
+off a wall of the body and 7e-7 mm off the edge where a step 0.00018 mm
+wide below that wall meets the bore's chamfer. Those are faces the file's
+own body has.
+
+So the shortfall of 626.35 mm³ is that block, its cap the 88.865 mm²
+missing at the far end. A join within the import's tolerance now checks
+that its result holds every solid of its tool. A point inside the tool
+solid that lies outside every target must lie inside the result (the
+solid's centre of mass, where that is inside it). Where one does not, the
+join is retried with the smallest fuzzy value that holds them all
+(`drops_tool`, geometry/src/boolean.cpp). A synthetic body with the same
+step and wall was joined right by the exact union, so the design's row
+is the test: Extrude17 (#18) is expected parametric.
+
+**Chamfer9, Chamfer15 and Chamfer2: OCCT fails on the stored bodies too.**
+Chamfer9's 13 edges, placed on the stored state 5 body (41 faces), fail
+there as on the replay's 46 faces. So the replay's extra faces and the
+moved corner are not the cause. Each body has two wall faces 0.0002 and
+0.00014 mm wide (0.0146 and 0.0102 mm², the hairline slits' mouths,
+72 mm deep). They continue a neighbouring wall at 1.3e-4 and 6.7e-4 rad.
+Run one edge at a time:
+
+- Chamfer9: the tangent chain from the 0.0002 mm edge to the 0.00014 mm
+  edge fails (a 6.9 mm line, an 8.4 mm arc of radius 8, a 5.46 mm line).
+  The R44.5 arcs and the lines beside it build.
+- Chamfer15 (on state 6): the five edges on the slivers' side fail, and
+  the three mirrored ones build.
+- Chamfer2 (on state 7 with Extrude3): the edge whose end bevel reaches
+  the 0.00014 mm wall fails, and the other two build.
+
+The OCCT lab case `5621-sliver-chamfers` runs them; the port patch is
+mitcad#5627.
+
+**Extrude19: the font is the file's, the place is not.** The text is
+"Wild_Images  HF-1 + 220g" in bold Arial (weight 700), 6 mm capitals,
+along a path. The installed bold Arial's letters at that size have the
+areas of the file's 21 letter pieces within 0.03 mm² each (W 24.969, H
+16.947, the i's stem and dot 6.223 mm²): 23.83 mm³ at 0.1 mm, against
+the file's 23.85. The file's letters stand outward on a baseline of
+radius 50.0 mm. The replay's text regions are split by c29, the bottom
+face's inner edge of radius 46. So the replay's letters reach into the
+bore, and 22 % of their area cuts nothing. The file's letters moved
+toward the centre by about 4.9 mm give the replay's 18.57 mm³ (4.5 mm:
+20.53, 5.0 mm: 18.22). That is also why `file_letters` pairs none of the
+file's 27 outlines: each lies about 4.9 mm from the font's contour, far
+beyond 2 % of the height. Where the layout on its path departs from the
+file's characters' placements is mitcad#5628.
+
+## A text that faces away from its open arc (mitcad#5628)
+
+Follow-up of the section "The report #1997 design in a bundle check's
+trace" above: the report #1997 design's Extrude19 (#26).
+
+**The text's definition.** Sketch11's text (`t46` in the replay's region
+names, `t0` in the decode) is "Wild_Images  HF-1 + 220g", bold Arial
+(weight 700), 6 mm capitals, centred, along a path. Its path is the
+construction arc `c3` of the decode: 50 mm about the sketch origin,
+counter-clockwise from the sketch x axis to the opposite side (0 to π).
+It is not a whole circle, so it has no `_f3d.pathStart` or
+`pathClockwise`. `isAbovePath` is true: the characters' pens, on the
+font's ascender line, lie 7.60 to 7.72 mm from the arc along their up, so
+the text stands on the arc with its baseline (mitcad#5404). Its vertical
+alignment is 3 (middle). A text along a path does not use it: the
+file's letters stand with their baseline on the arc.
+
+**The first deviation: the side and the turn.** The text path record's
+placements give each character's up. All 24 point away from the arc's
+centre, within 4° of the direction from the centre to their pens (the
+first: up (−0.816, 0.579), its pen 57.72 mm from the centre in the
+direction (−0.853, 0.521)). The pens run from 148.6° to 36.3° about the
+centre, in the order of the text. So the file's text stands outside the
+arc and reads clockwise, against the arc. MitCad
+lays a text above its path on the path's left, and its arcs turn
+counter-clockwise, so the left is the centre's side. The replay's text
+stood inside the arc with its up toward the centre: its letters lay
+between 44 and 50 mm from the centre instead of between 50 and 56. The
+face's inner edge at 46 mm (`c29`) then crossed them, and part of each
+letter lay over the bore. The offset from the path was right: the
+baseline is on the arc in both. mitcad#5404's ring has its characters'
+up toward its arc's centre, which is why the side and the turn showed
+only here.
+
+**The fix.** For an arc that is not a whole circle the decoder writes
+`_f3d.pathUpOutward: true` when most characters' up points away from the
+arc's centre (`up_outward`). Such a text reads against MitCad's
+counter-clockwise arc. The replay lays it as MitCad's text turned half
+round on the arc (both flips: outside when it stands on the arc, inside
+when it hangs from it). Its ends are swapped as well, so that a
+left-aligned text starts from the arc's end, where it begins reading. A
+centred text, as here, stays centred. Whole circles keep their own rule
+(mitcad#5104), and texts whose characters face the arc's centre are laid
+as before. The path is read as an arc only when its record is one (class
+`F0130424`). The arc reader takes any record's numbers, and the labels
+along construction lines of mitcad#5379 were otherwise read as arcs: their
+cuts fell back in the first bundle check of this change.
+
+Tests: `a_text_along_an_open_arc_says_which_way_its_characters_face`
+(`core/f3d-design`) and `a_text_facing_out_from_an_open_arc_stands_outside_it`
+(`core/import`). The design's row (`b8695c61`) shows whether Extrude19 now
+comes in parametric with the installed font's letters.
+
+## A fin's full round built in one rounding with its ends (mitcad#5400)
+
+The ring with fins of the mitcad#5353 section above (`49ccc315`), its
+rounding #30. On the file's own state before #30 (the dumped bodies, in
+the OCCT lab) the kernel's rounding of all six edges failed at the foot
+only: each side's end there went to the corner of the faces round the
+vertex, two spline corners that do not meet at the fin's middle. The top
+root ends were cut flat by the ring's cylinder.
+
+Port patch 5400 makes both ends in the rounding itself (no corner of
+another kind, no fallback):
+
+- At the foot the ring is flattened across the fin's footprint by the
+  fin's root plane, and the slope meets that plane on the cylinder's bottom
+  edge: the flat shows below the slope as a sliver. Each side's end there
+  ends on the root line and on the slope's edge with the sliver; the
+  sliver's plane cuts the full round and the sliver grows up to the cut,
+  0.4125 mm² as the file's.
+- At the top root the later side's ball turns about its root line into
+  the ring, a horn torus (both radii 0.75) cut by the cylinder, 1.0051 mm²
+  as the file's; the earlier side's end stays cut by the cylinder, as the
+  file has it. The two sides' contacts on the top are one edge.
+
+The six edges rounded at once, the x +0.75 side's chain first as the
+definition gives them, make a valid solid of the state's volume, 0 mm³
+apart from the file's state after #30 both ways (the side by side runs of
+one chain on the state stay as they were).
+
+The import now takes the whole definition first for a fillet an adjust
+pattern repeats when two of its tangent chains round one face full from
+both its sides (two chains whose edges border two or more faces in
+common: `chains_round_a_face_full` in
+`core/import-replay/src/features.rs`, test
+`chains_rounding_a_fins_top_from_both_sides_round_it_full`): built one
+after the other, the second chain's ball no longer meets the first's at
+the full round's ends. Independent chains keep the chains first. The
+design's row reads #30's departure from its deviation trace (no
+`departure fails:` line in a bundle, mitcad#5410). Port test
+`geometry.port.5400` (a synthetic ring and fin of the same shape).
+
+A review after the merge read #30 as still built one chain at a time,
+0.3107 mm off its state, with no sign of the whole definition in the
+trace. Those traces were of two later bundles cut from dev before the
+merge, so they had neither the port patch nor the new order. The trace
+now names the order of a dressup's whole definition and its tangent
+chains, and why (`import: edges by their names: the whole definition
+first, its tangent chains one at a time after it (two chains round one
+face full from both its sides)`; `dressup_chain_order` in
+`core/import-replay/src/features.rs`), so a trace shows whether the
+whole rounding was offered before what it then took.
+
+## The first far wall's group: its foot rounding starts at its seam (mitcad#4956)
+
+The removal of the group F18 with F22 at the first far wall of `98a29231`
+(and `24523ade`), item 69 (OffsetFaces1), was taken apart in the OCCT lab
+on mitcad#4843's dump of the replay's body before it (307 faces), with
+the gap filling's pieces written out. Each wall's group was removed alone
+and the two walls compared, the second mirrored onto the first.
+
+**The first deviation: the foot rounding's seam.** The rounding of 2
+between each chamfer and the floor is one of the faces the removal grows
+to close the gap. Both walls' roundings have the same range on their
+cylinders, 1.31 rad, but the second wall's starts at -1e-16 and the
+first's at exactly 0: its seam lies on its edge with the chamfer. Grown
+all the way round (a reach of 15 mm, MitCad's first, and the kernel's
+own), `BRepLib::ExtendFace` made it the whole cylinder with the
+surface's own seam, so the first wall's rounding kept its seam on that
+edge. The body checked as valid but had 154 and 134 mm³ added instead of
+about 22 taken, with edges of 2.3 to 2.9 mm along the chamfer's foot.
+The rounding did not need to be grown round at all: it runs on
+tangentially into the chamfer and the floor, and the gap lies along its
+length, at its ends. Port patch 4956 no longer grows a face round its
+periodic direction where both its sides across it run on tangentially
+into faces that stay, as port patch 5018 already did for a side that is
+not periodic. Now the faces next to the gap are trimmed to the same
+pieces at both walls, and the first wall's body has 26 mm³ taken.
+
+A first version of the patch turned the closed face's seam off its edge
+instead, as the kernel already did for a face running across its seam.
+That fixed the plate too, but every rounding grown round (a rounding's
+range starts at 0) got the turned seam. The bundle check had
+`geometry.port.3818` at 180 s instead of 21 and a reported nut's rounding
+over its limit of 10 s. In the OCCT lab, on that test's wedge, the
+strips' removal ran past 900 s with the turned seams, instead of 84 s
+(refused) stock. With the growth bounded instead, the same removal is
+done in 3 s, valid.
+
+The rule holds only where the removed faces meet the rounding at its ends
+across that direction. Applied to every such rounding, it made
+OffsetFaces1's first removal fail: the pockets' rim roundings of 0.5 at the
+plate's underside (F70) cross the rounding of 3 between the underside and
+a boss's conical foot at a slant, and that rounding, a torus running on
+tangentially into both faces across its minor circle, was not grown round.
+The gap's faces then missed it and the removal deleted it, which the offset
+refuses (one face beside the roundings lost), so OffsetFaces1 fell back
+before the foot roundings' removal (bundle-dev-1053). Grown round as
+before, it is kept: in the OCCT lab, on the removal's exact input, valid,
+8 mm³ added, as without the patch.
+
+The side wall ending tangent on the rounding of 3 at the far corner (the
+ticket's lead) is not where it goes wrong. Its extension is trimmed there
+by its own edge, as at the second wall.
+
+**The growth below the seam left out.** `ExtendFace` also grows a
+periodic face only down to its surface's period start, so a face that
+starts at 0 is not grown on that side unless it is grown all the way
+round. A first version of the patch grew it below 0 too (a synthetic bar
+whose rounded step starts at its seam: its end removed with a reach of
+2.5, stock refused). The lab took the two changes apart on the dump: the
+growth alone gives 154 mm³ added, as stock. The growth changes how
+far many faces near a seam are grown, and the bundle check that had it
+timed out in `geometry.fillet_web_pocket_cusps` (a web link whose large
+boss has its seam on a top strip's foot; its fillets' strip removal uses
+the same growth). The patch keeps the stock growth.
+
+**What was left: the input's foot corner vertices.** The body before the
+removal had a vertex of 2.88 mm tolerance at the first wall's foot corner
+(side wall, floor and foot patch), and of 2.44 mm at the second wall's,
+bridging a foot patch edge that ended about 2 mm short of the side wall.
+The rebuilding of the solid joined the floor's tangent line with the foot
+rounding to that vertex (an edge of 1.24 mm, a groove of about 0.1 mm²:
+the 4 mm³ more taken). They came from the removal of the roundings before
+this group (F20 with F23 and F24); port patch 5018 (mitcad#5018, above)
+no longer grows the foot patches under their edge on the floor.
+
+**The next step: the roundings made again (mitcad#5411).** The bundle
+check with port patches 5018 and 4956 got past the removals: all five
+groups come away (F70, F68, F66, the foot group F24 with 7 corner
+patches, and F22 with F18 and 4 corner patches, 18 faces, at a reach of
+15 mm), and the chain is offset (-0.1 mm). OffsetFaces1 then falls back
+where the roundings are made again: the first, F18 (radius 5, layer 0),
+finds no edge between its sides, each far wall's upper strip
+(`F13:side(c56…)`, `F13:side(c54…)`) and its chamfer (`F15:chamfer`,
+`F14:chamfer`). The send-back run's trace shows that no face of the
+offset body carries any of those four names, at either wall, and the
+side walls beside them come out in two pieces each. In the OCCT lab:
+
+- Both walls' groups removed at once, as the offset removes them (a
+  reach of 15 mm and the kernel's own), give the same faces at both walls
+  (the second mirrored onto the first): 47 mm³ taken, valid. The faces
+  F18's and F22's roundings joined meet again at both walls: the chamfer
+  with the wall's upper strip and both side walls, and the upper strip
+  with the side walls and the top.
+- The offset's exact input (the run's `MITCAD_OFFSET_DUMP`, 289 faces)
+  has at both walls the foot rounding (104.8 mm²), the chamfer
+  (393.9 mm², 15 degrees off vertical, up to z 15) and the upper strip
+  (80 mm², z 15 to 17).
+- The kernel's own offset of the pockets' faces running along z, -0.1
+  each, keeps both faces at both walls (the strip meets the chamfer at
+  z 14.63), valid.
+
+So the removals, and with them port patch 4956, give what the
+roundings need. The names are lost in the offset of the chain or in its
+naming, which is mitcad#5411. The run printed only the chain's trace
+lines, not the way the chain was offset. The narrow tests
+`cli.f3d_plate_feet_rounding.<content id>` now ask for OffsetFaces1 past
+every removal: parametric and verified, or falling back only with that
+reason. A refused removal or any other reason fails, and so does any
+other item falling back or coming in partly. On a failure they print
+every offset and shell trace line and the rounding whose sides do not
+meet (with `MITCAD_IMPORT_TRACE`, `MITCAD_SHELL_TRACE` and
+`MITCAD_DRAFT_TRACE` set).
+
+| Group (`98a29231`; `24523ade` the same) | Achieved / target | Cause of the gap |
+|---|---|---|
+| first wall's gap filling the same as the second's (faces trimmed, mirrored) | 7 / 7 adjacent faces (the floor's pieces differ only at the design's own corner) | |
+| first wall's removal valid, no edge above 2 mm | 1 / 1 (before: valid, edges 2.3 to 2.9 mm) | |
+| first wall's removal taking the second's volume | 26 / 22 mm³ (before: 134 added) | the input's foot corner vertex, from the removal before it (port patch 5018) |
+| both walls' groups removed at once giving the same faces at both walls | 1 / 1 (47 mm³ taken, valid; the faces F18's and F22's roundings joined meet at both walls) | |
+| OffsetFaces1's removals of its roundings passing on the design | 5 / 5 groups (the send-back run of bundle-dev-993) | |
+| far walls' upper strips and chamfers in the offset's input | 4 / 4 faces (both walls the same) | |
+| OffsetFaces1 parametric and verified | 0 / 1 | the far walls' upper strips and chamfers lose their names in the offset of the chain, so F18 is not made again (mitcad#5411) |
+
+## Other definitions of a patterned cut tried on the bodies it cut (mitcad#4920)
+
+`cli.f3d_cusp_profile_rounding_chain` (rank 151, `fc4f1709`) took about
+185 s where the bundle check ran it on a cluster node, and 308 to 462 s
+where it ran on the check's own machine beside the other tests (CPU time
+440 to 490 s on a node, 570 to 670 s there). Its largest step by both
+clocks is C-Pattern12 (item 137): 30 s of import time, 69.5 s of the wall
+clock in the trace of a run at 366 s. The pattern copies two cuts
+(Extrude38 and Extrude39) and gives no state, so the import tries their
+other definitions (`with_other_profiles`): each is first evaluated alone
+to see whether it changes the cut's own bodies (`changes_own_bodies`,
+mitcad#2966). The other definitions are kept without participants (a
+copy of a cut limited to some bodies acts on those only), so each of the
+eight was a cut of every body of the design, two of them of 1239 faces:
+about 6.5 s each on that machine, 52 s in all, and every one changed the
+bodies. The accepted cuts, limited to the one body they act on, had taken
+0.03 s.
+
+The first check now gives the other definition the accepted one's
+participants (`limited_to`). A cut acts on each body apart (its pieces
+are those of each target lump), and the accepted cut left every other
+body as it was. So where the limited cut evaluates and leaves those
+bodies otherwise than the accepted one, the cut of every body leaves them
+otherwise too, and the definition is passed over on that cheap check.
+Where the limited cut leaves them the same (another region in material
+the cut does not reach there) or fails, the check of every body runs as
+before. Joins are not limited: a join may make one body of several.
+Unit tests: `limited_alternative_tests` in `core/import-replay/src/lib.rs`.
+
+## The open-arc text after its fix: which run shows it (mitcad#5628)
+
+Follow-up of "A text that faces away from its open arc". After the fix
+reached dev, the report #1997 design's Extrude19 (#26) was said to fall
+back as before: the same volume to four places (−18.5707 mm³ against the
+file's −23.8486), its letters still split by the face's inner edge at
+46 mm. Those lines came from the row's files in a check worktree, written
+by two later bundle checks whose branches were cut from dev before the
+fix was merged. The one bundle with the fix that ran the row passed it
+(the row is a diagnosis row, so it does not fail), and its files had been
+overwritten by then. So no run of the fix had been read.
+
+Read again from the file, each step of the fix holds for this text:
+
+- The text's path constraint (class `9D30FCDC`) names its path as an arc
+  record (`F0130424`), so the round's check of the path's class lets it
+  through.
+- It keeps 24 placements for the 24 characters (the two spaces have
+  theirs). Each one's up lies within 4° of the direction away from the
+  arc's centre (the cosines 0.9976 to 0.9998), its pen 57.60 to 57.72 mm
+  from the centre. The arc is the upper half of a circle of 50 mm about
+  the sketch origin, with its start and end points, so it is no whole
+  circle. So `_f3d.pathUpOutward` is written, and `isAbovePath` is true.
+
+The replay's trace now says how a text lies on its path (`import: text tN
+along cM: whole circle …, above …, up away from the arc's centre …;
+flips …`). A run of the design shows whether the flag reached the
+replay and where the letters stand.
+
+One run of the design with the fix (a debug build of the branch, the
+trace on) shows that it did:
+
+- The trace line reads: whole circle false, clockwise false, above true,
+  up away from the arc's centre true; flips x and y, centred. So the
+  text is turned half round and stands outside its arc.
+- The file's letters lie in the sketch's plane, up to 0.0905 mm from the
+  installed font's, so they pair. The text's profiles select 21 regions, the 21 letters, exactly, of the
+  sketch's 28.
+- Extrude19 (#26) comes in parametric, verified, its text drawn with the
+  file's own letters. The body after it measures 401435.5250 mm³ against
+  its state's 401435.5379 mm³ (3.2e-8), with the same area and centre of
+  mass to the printed places.
+
+The design's other base features (#7, #8, #11, #18) are unchanged. Their
+causes are in the row's comments.
+
+## The items that leave more faces than the file's (mitcad#5658)
+
+A design whose every item lies within the geometric tolerance of its
+history state can still end with more faces than the stored bodies:
+pieces of a face the file keeps whole, or faces the file does not have.
+The deviation trace (`MITCAD_IMPORT_TRACE_DEVIATION`, a row's `deviation
+trace: yes`) names the faces only one side has at the first departure
+(mitcad#5353), and with no departure it named none.
+
+The trace now also counts each traced item's faces against its state's.
+After an item whose bodies have more faces than its state, by another
+number than after the item before, `<item>: more faces than its history
+state <s>: <replay> against <state>, <n> more (<m> after the item before)`
+counts the faces only one side has (paired as at a departure) and the
+faces paired with a face of the same area and place on a surface of
+another kind (a rounding's B-spline face where the file has a torus), and
+one line per face, at most 40 a side, `<item>: more faces: only in the
+replay: …` (or `only in the state`), gives its surface kind, area, box,
+distance from the farthest points and surface, as a departure's lines do.
+At most six items are so traced: the first item with extra faces and each
+that changes them (`trace_extra_faces` and `surplus_changes` in
+`core/import-replay/src/departure.rs`). The designs test prints them in a
+part of their own (`surplus_trace` in `tools/cli/f3d-designs.cmake`):
+`f3d designs: <id>: the first item with more faces than its history
+state: <item>`, then the lines, at most 300; or one line saying no item
+has more faces.
+
+The ring with fins of the mitcad#5353 and mitcad#5400 sections
+(`49ccc315`), its final first body at 257 faces against the file's 228,
+read from the face count lines of a bundle check's kept trace:
+
+- The circular pattern #31 is the first item with more faces: each of the
+  seven copies' full round (five faces) in two halves, 35 more; the next
+  items join them, so none of them stays.
+- The outer rim's rounding #35 makes, at each of the eight mouths, a face
+  of 303.39 mm² with two strips of 0.57 mm² beside it, each on a B-spline
+  surface of its own, where the file has two faces of 151.94 and 152.58
+  mm²: 8 more. Faces of other surfaces are not joined (that would be new
+  geometry), and one face would still not be the file's two.
+- The inner rim's rounding #36 continues those strips: at each mouth a
+  face of 268.44 mm² and two of 2.88 mm² on one surface, kept apart where
+  its contact passes from #35's strip onto #35's middle face (mitcad#4542),
+  where the file has two faces of 136.80 and 137.37 mm²: 8 more; and 13
+  small faces the file does not have (eight of #36's rounding of 0.02 mm²
+  or less, five of under 0.08 mm²).
+
+The cause of the 29 is #35's strips. Joining #36's pieces would make one
+face where the file has two at each mouth, so the join is left as it is
+and the row's face difference stays; the boxes of the new lines place
+the strips and the file's faces for the rounding's own fix.
+
+## A text embossed on a cone: its letters' walls whole (mitcad#5615)
+
+With the text standing on its arc, the ring's #10 Emboss1 is read and
+matches its history state within 0.000007 mm (bundle-dev-1080), but the
+body after it had 379 faces against the state's 324, and the final body
+391 against the file's 335. Every extra face was a B-spline wall: the
+faces only the replay had were the file's letter walls in two pieces, a
+large one and a sliver (1.739 mm² as 1.706 and 0.033, 2.400 as 2.369 and
+0.031), down to 0.000 mm². The emboss's regions are the letters cut into
+pieces by the sketch's other curves, the projected rim of the cone and the
+arc; Emboss wrapped each piece by itself and fused the pieces, so the
+walls between pieces went, but each letter's outline kept a vertex, and
+its wall a seam, wherever one of those curves crossed it. The file's
+emboss of the text profile keeps each letter whole.
+
+The wrap now makes one face of the regions that share a piece of a curve
+(their faces fused, the pieces between them gone, the other edges left as
+they are) and joins the pieces of one curve that then meet end to end,
+their tangents and curvatures continuing, into one edge (the pieces'
+B-splines concatenated; a loop of pieces of one closed curve keeps one
+vertex). The joints between the splines a letter's outline is drawn with
+stay: they lie within one piece (one name), and a cut that falls on one of
+them leaves two splines whose curvatures differ there. Each joined edge
+grows one wall, named after all its pieces. Regions apart from the others
+wrap as before. On a cylinder the same holds. This is how the profile is
+drawn, not a removal of small faces after the boolean.
+
+The fuse that merges the regions must not join edges itself: its
+simplification concatenates every two B-spline edges whose tangents
+continue. A first version let it, and the ring came out with 168 faces
+after #10 against the state's 324 (bundle-dev-1084): the 192 faces only the
+state had were the small walls of the letters' splines (0.08 to 1.06 mm²),
+the 36 only the replay had the larger walls that took their place (up to
+6.6 mm²), the volume the same. The merge now unifies the faces only
+(`detail::merged` with `join_edges` false).
+
+With the letters whole the body after #10 has the state's 324 faces, but
+the final body had one more than the file's (336 against 335), from #12
+Extrude5: two of its profile's lines along one wall lie 0.78e-6 mm apart
+(a corner where three regions of the sketch meet), and the extrusion's
+same-surface join, which takes planes within 1e-6 mm for one, refused the
+joined wall as not valid: the merge writes the edges' curves on the joined
+plane but leaves their tolerances at 1e-7 mm, so the edges of the piece off
+it lay off its surface. The join now gives the edges of faces joined from
+pieces on parallel planes (normals within 1e-9 rad) that lie off their
+surface within twice its tolerance for one surface that distance as their
+tolerance, their vertices at least as much, before it checks the joined
+faces (`edges_on_joined_surfaces` in `geometry/src/face_join.cpp`; on the
+join's own copy). Only those: planes that turn by more than that are
+joined or refused by the rules that group them, not made valid here. A
+design whose extrusion's sides lie 3.27e-9 rad apart, which the file keeps
+in six faces, lost three of them while this covered every joined face.
+Test: `geometry.join_planes_a_hair_apart`.
+
+The inputs of three items stay inferred, each for a cause in the file:
+Revolve1's profile names three curves its sketch no longer has; Plane1's
+offset is from a base the decoder does not name outright (an origin or
+timeline plane, or a face with a point on it), so its base is found where
+the plane lies; Plane2's tangent plane stores no plane its angle is
+measured from, so the origin plane and the angle's sense are tried.
+
+Test: `a letter cut in two wraps whole` (`geometry.emboss`: an arch cut by
+a line from its base to its top, both halves wrapped onto a cone and a
+cylinder, raised and sunk, are the whole region face for face and in
+volume; an arch of two splines cut at their joint keeps both walls); the
+design's row (`3a5d0119`) runs without a diagnosis, its face counts the
+file's.
+
+## Extrude23's side and Chamfer4 of the report #1997 design (mitcad#5727)
+
+Follow-up of "The report #1997 design in a bundle check's trace". No
+single import was run: two bundle checks' kept traces of row `b8695c61`
+were read. One is bundle-dev-1126's, on dev with mitcad#5628's text, so
+Extrude19 (#26) comes in parametric. The other is bundle-dev-1120's
+recheck with mitcad#5621, where #7, #8, #11, #18 and #26 come in
+parametric.
+
+**Extrude23 (#33): planes a sketch's solve turns apart.** Before Extrude23 the
+replay's body and state 22 both have 717 faces; after it the replay has
+722 against the state's 721. Among the replay's faces are a plane of
+1.53 mm² (Extrude23's side) and one of 26.62 mm² (Extrude21's side and
+Chamfer24's bevel on it). The state has one plane of 28.15 mm² there.
+The join of faces on one surface after the boolean (`join_same_surfaces`,
+`geometry/src/face_join.cpp`) traced why: the two planes lie 3.0e-8 mm
+and 1.18e-8 rad apart. That join took two planes as one only within
+1e-6 mm and 1e-9 rad (`kOneSurface`, `kOneSurfaceAngle`), and OCCT's
+merge after it used the same angle. Chamfer28 (#35) then bevels the edge
+across both faces. Its two bevels, 5.9e-9 rad apart, stayed apart too,
+so the main body ended with 731 faces against the file's 729. Where the
+stored body comes in before Extrude23, the neighbour is the file's own
+face, and the faces end as one (729 against 729, mitcad#5689).
+
+**The join judges two planes by their faces (owner's direction).** The
+corner's shift, 3.07e-7 mm, lies within the join's distance tolerance
+(1e-6 mm); only its angle test kept the planes apart. An angle limit is
+too strict for small faces and too loose for large ones: 1e-9 rad parts
+two planes by 3e-6 mm over 3 m, while 1.2e-8 rad over a few millimetres
+parts them by less than 1e-7 mm. The join now takes two faces on planes
+for one where each face lies within 1e-6 mm of the other's plane at the
+corners of its bounds in its plane's parameters, whatever the angle
+between the planes (`one_plane_over_faces` in
+`geometry/src/face_join.cpp`). The merge then gets the group's widest
+angle, and the joined face's edges get their distance from its plane as
+their tolerance (`edges_on_joined_surfaces`, now for every group of
+faces on one plane over their bounds). Extrude23's side and the plane
+beside it, and Chamfer28's two bevels across them, lie well within
+that, so the main body has the file's 729 faces and the row's face
+difference is 0. `geometry.join_planes_over_faces` holds the rule: level
+tops join, tops 1.2e-8 rad apart over 50 mm join (6e-7 mm at the far
+end), tops 4e-8 rad apart over 50 mm stay apart (2e-6 mm), and so do
+tops 5e-10 rad apart over 3000 mm (1.5e-6 mm), which the angle limit
+joined.
+
+An earlier round of this ticket tried the same distance with the angle
+capped at 1e-7 rad. Another stored design then ended with 98 faces
+against the file's 105. That file holds a plane that rises 1.45e-7 mm
+over 32 mm (4.5e-9 rad) beside a plane exactly level, as two faces, and
+the replay builds them 3.27e-9 rad apart. Those planes lie within
+1e-6 mm of each other over their faces too, so the rule joins them; the
+owner's direction takes that. A later bundle check with the rule confirmed
+it on that design's row. Its run on the angle limit traced 103 pairs of
+planes left apart, all 0 to 1.7e-7 mm and 1.0e-9 to 3.9e-9 rad apart.
+They are sides of sketch lines and walls beside them, and the replay
+builds them as the file does: where its line rises 1.45e-7 mm the file's
+too, with the sketch's y axis opposite the body's. The file keeps those
+faces apart, but the pair it has as one here is the replay's 3e-8 mm and
+1.2e-8 rad apart. So neither a distance nor an angle separates the two
+cases: the file's planes that stay apart are closer than the replay's
+that join. The other row's face difference is 5 since then (98 faces
+against 105, 2 of them the file's splits and slivers).
+
+The deviation lies in Extrude23's sketch. Its side comes from a line
+whose end it shares with the line before it. That corner is a point the
+sketch puts on the edges of the face it lies on. The snap of linked
+curves then finds the line's own edge, whose projection would put the
+corner 3.1e-7 mm elsewhere. The corner is already placed, so the line
+keeps its stored position, and it becomes a projection of that edge.
+The solve then moves the corner by 3.07e-7 mm toward that edge's end.
+That turns the line by about 1.2e-8 rad. The face then lies off the
+plane of Extrude21's side by at most 1e-7 mm over the two faces, which
+the join above now takes for one plane.
+
+**Chamfer4 (#16): built on the stored body, failing on the replay's.**
+On dev, Chamfer2 (#11) falls back, so Chamfer4 runs on a body built on
+the stored state 7 body: 224 faces before it, as the file's. It comes in
+parametric there in 0.52 s. Where Chamfer2 comes in parametric
+(mitcad#5621), Chamfer4 runs on the replay's own body: 230 faces against
+224. Its three attempts then run out of time. As given, the kernel's
+chamfer gives a face whose outline crosses itself at the bottom rim,
+2 mm up on the outer cylinder of radius 61.75 mm. The next attempt finds
+no start for the bevel along an edge between Extrude4's side and
+Extrude1's outer side. The tries past the narrow faces build nothing.
+
+The first deviation is not where Chamfer4 fails. The six faces only the
+replay has are the slits' walls, Chamfer9's and Chamfer2's bevels beside
+them, and slivers of 4e-9 to 0.003 mm². They all lie at the slits and
+the grazing corner (x −43 to −28 mm, z 40 to 112 mm), or at x 31.7 and
+x 49 mm between z 15 and 40 mm. None lies near the bottom rim. Chamfer4's
+edges there are found by their names on both bodies, and on the stored
+body the replay's result lies within 0.001 mm of state 12 at that rim.
+So the faces those failures name differ from the stored ones in a way
+the face counts do not show. What differs there is still open. A later
+bundle's run, with Chamfer9, Chamfer15 and Chamfer2 parametric, shows
+the same two failures: a face whose outline crosses itself at
+(-61.22, -8.06, 2), then no start for the bevel along the edge between
+Extrude4's side and Extrude1's outer side. The faces that differ from
+the state before Chamfer4 are the slits' and their bevels', and three
+faces, a cone and two planes, that first differ after Chamfer15 and
+match the state's within the tolerance (areas 2.059, 7.163 and
+14.270 mm² against 2.056, 7.268 and 14.022). The first
+deviation on that path is Extrude2's grazing corner (0.12 mm along its
+line, above). The bundle check keeps no dumps of the probe, so the
+chamfer could not be run on Chamfer4's inputs. The
+row's probe now also dumps Extrude23, and its dressups folder keeps
+Chamfer4's inputs with its stored states (`T16-*`): run the chamfer on
+`17-Chamfer4.replay-before` and `17-Chamfer4.state-before` in DRAW, and
+compare the faces at the bottom rim.
+
+## Fillet-chamfer ranks 158 and 161: the U of the frame read (mitcad#5027)
+
+The second round of mitcad#5027 on Extrude43 (item 125 of `de7b8b9d` and
+`a9e82a9a`). After the first round the pocket above the arc was read, but
+the U of the frame (`c23 2/2 <-, c8 2/4, c24 1/2 <-, c21 2/2, c44 2/3,
+c26 3/4 <-, c26 2/4 <-, c28 1/1 <-, c20 2/2, c22 1/2, c32 1/1`) was not:
+its walked readings stopped at `TooMany` (count 0) in the check slot's
+trace of 21.12.2026, so none was tried.
+
+**Why it ran over the limit.** The arc c8 is cut by the sketch into 7
+pieces, c21 and c20 into 4, c44 into 3, and each such record can also be
+nothing: 8, 5, 5 and 4 readings. The records the loop's own cuts number
+(c23, c22 and c28, each meeting such a piece at one end only) were read as
+any of their curve's pieces too: 4, 3 and 3. Together that is 28,800
+readings, above the 4096 tried.
+
+**Why none of them would have closed either.** c26's records were held to
+their numbered pieces, because c26 3/4's lower end meets c44's piece as
+the sketch's cuts number it. c26 is cut as the file counts (c28 at y =
+-33.94 mm, the arc at -37.66, c44 at -39.94): piece 3 is the stretch from
+c44 up to the arc, walked up. In the file's loop the arc (radius 85.6 to
+86.5 mm) crossed c44 at x = 76.16 mm, the loop went along c44 to c26
+(c44 2/3) and up c26 from there. The arc is 85 mm now and does not reach
+c44 (it crosses y = -39.94 at x = 75.03, left of where c44 begins at 75.7).
+Walked up, piece 3 begins where c44 and c26 meet. Nothing can arrive
+there: c44 begins at 75.7, where c21 begins too and is walked away from
+it, and c26 below c44 has no record.
+
+**The rule.** A record that the loop's own cuts number as the file counts
+is its numbered piece. Its curve is cut where the file had it, also where
+the cut moved with the edit (c23 now ends where the smaller arc crosses
+it), so it is not read as any other piece. The one exception: the record
+next to it on its curve (the piece before or after it, walked the same
+way, sharing an end) may take that record's piece, counted once, where its
+own other end meets no piece of another record the loop's own cuts number
+(`profiles.rs`, `readings`, `neighbour`). The two records are then one
+stretch of the curve, and the cut between them moved. c26 3/4's lower end
+meets only c44's piece as the sketch's cuts number it, so c26 3/4 may be
+read as c26 2/4's piece: the loop now leaves c26 where the arc meets it.
+c26 2/4 itself meets c28 and stays.
+
+The U then has 8 × 5 × 5 × 4 × 2 = 1600 readings. Walking every piece as
+its record says, only these close:
+
+- The bottom: c23 from the left arm to the arc; the arc up to c21 (the
+  arc's record as that piece, or a stretch along the arc that closes its
+  gap); c21 walked left from the arc to c22 (its record as one of the two
+  pieces between them with the other closed along c21, or as nothing with
+  the whole stretch closed along it); c22 up to the rung c32; the rung; c24 down.
+- The arm: c28 to c20; c20 down to the arc; the arc up to c26; c26 up
+  (both records as piece 2).
+- c44 as nothing.
+
+Every other reading leaves an end that nothing can arrive at or leave.
+The c26 3/4 piece cannot be reached. Turning the bottom up c20 instead of
+c21 leaves the arm nothing to turn onto the arc with. The arc carried
+past c21 to c26 crosses ends of the loop. Every closing reading selects
+the bottom (its two regions either side of c1, 67.6 and 8.0 mm²) and the
+arm inside the arc (4.7 mm²): the regions the file's state 449 adds. The
+corner beyond the arc (1.3, 0.03 and 1.4 mm²) is already material in that
+state, and no reading selects it.
+
+Narrowing the readings of numbered records matters for the result too,
+not just for the count. With the outer bottom's record read as its piece
+left of c1, a gap closed along c1, and c44's record read as nothing, the
+loop's left end closes on its own, leaving the bottom out. Readings that
+disagree like this would have been refused.
+
+Tests: `profiles::tests::a_frames_u_whose_arc_now_cuts_it_in_two_is_read_with_its_side_as_one_stretch`
+(the U with its sketch's curves in cm as the file has them, the arc
+linked: the bottom's two regions and the arm, exactly; with c26 3/4 walked
+down, against c26 2/4, not exact; the loop's cuts that the records
+disagree with), and `cli.f3d_mirror_features_order.<content id>`, which
+now fails where Extrude43's inputs are not read. The pocket's and the L
+band's tests of the first round need no numbered record read as another
+piece and select as before.
+
+## Chamfer4 of the report #1997 design on the replay's body (mitcad#5839)
+
+Follow-up of the section above. No import was run. Two bundle checks' kept
+files of row `b8695c61` were read: the probe's trace, the dressup dump's
+`T16-*` bodies (the replay's body before Chamfer4, 230 faces, and the
+file's stored states 11 and 12) and the item dumps. The chamfer was run on
+those bodies in the OCCT lab (DRAW, the case
+`5839-tooth-tangent-chamfer`).
+
+**The six extra faces lie elsewhere.** Before Chamfer4 the replay has 230
+faces and the file has 224. The faces only the replay has are the slits'
+walls that Extrude2 (#5) and Extrude8 (#6) leave at x 49 mm and x 31.7 mm,
+z 15 to 40 mm. They measure 4.2e-9 to 0.003 mm², where the file has one face
+of 4.3e-6 mm². The other one is Chamfer2's (#11) bevel at the grazing corner
+in two pieces (8.34 and 42.87 mm² against the file's 51.20). Three more
+faces there are split a little differently but count the same. All of them
+come from Extrude2's grazing corner (above). None lies at the rim.
+
+**At the rim the bodies are the same.** Extrude4 (#15) puts 26 ribs on the
+outer cylinder (radius 61.75 mm). Each rib stands 1 mm out, its outer face
+62.75 mm from the axis, from z 2 to z 107 mm, and two of them are halved
+by the body's cut plane. Chamfer4 bevels the outer bottom and top edge of
+each rib by 1 mm (58 edges). The rib at -172.5 degrees, the one the trace
+names, has the same planes, vertices and cylinder on both bodies, to
+1e-10 mm. Only the tolerances differ: the replay's edges and vertices are
+at 1e-7 mm, the file's at 1e-4 mm.
+
+**Where the kernel's chamfer fails.** The bevel's contact on a rib's end
+lies 62.75 − 1 = 61.75 mm from the axis. So it touches the cylinder's arc
+at one point, the middle of the rib. The file's state 12 splits the end
+there into two faces that meet at that point. A half rib keeps one face
+that ends in a point at the cut plane. OCCT's chamfer leaves each end as
+one face whose outline touches itself (BRepCheck: a self-intersecting
+wire). It does so for all 46 full ribs, on the replay's body and on the
+stored one alike. At the half ribs it joins the contact's end to the arc's
+vertex 0.002 mm away. The point the error names, (-61.2207, -8.0599, 2),
+lies 1 µm from the touching point at -172.5 degrees. With floating-point
+noise of about 8e-15 mm, the contact line there crosses the arc twice, about
+2 µm apart.
+
+**Why the stored body built and the replay's did not.** A dressup's result
+that OCCT's check rejects is healed (`healed()`, geometry/src/dressup.cpp).
+Healing the whole result splits each pinched face in two at its point and
+sets the half ribs' vertices right. On the stored body that gives a valid
+solid with the file's 320 faces (Chamfer4 parametric in 0.52 s where
+Chamfer2 fell back). On the replay's body, the same healing also reversed
+the outer wire of the flat face at z 15 mm. That face runs into the slit
+of Extrude8, whose mouth is 0.00009 mm wide. The result stayed invalid,
+and the tries past the narrow faces after it built nothing in the item's
+time. Healing the replay's body alone, before any chamfer, breaks that face
+the same way. The step that breaks it is ShapeFix_Face's orientation of
+the wires. That face is not one the chamfer changed.
+
+**The fix.** The whole result is healed first, as before. Where that gives
+no valid result and every fault the checker finds in it lies in a face the
+dressup left as it was in the body (healing broke that face, here the one
+at z 15 mm), healing now goes to the faces the dressup made or changed
+alone, and leaves the faces the body had as they were. The changes to the
+edges and vertices of the healed faces are carried into the faces beside
+them. Where a fault lies in the dressup's own faces, nothing is healed, as
+before. (Healing the changed faces there too, the crease rounding of
+`geometry.fillet_crease_two_walls` came out valid but 0.17 mm³ off in two
+bundle checks, first or after the whole result alike; without it the
+fillet's later ways build it exactly.) On the replay's
+body this gives a valid solid with 326 faces
+(the file's 320 and the six above) and 400021 mm³ (the file's state 12:
+400020.647 mm³). On the stored body it gives the file's 320 faces, as
+whole healing does. `geometry.chamfer_rib_tangent_contact` holds the case
+on a half cylinder with three ribs and a half rib. Each full rib's end
+must come out in two faces meeting at the point, and the half rib's in one.
+
+**What follows.** No item falls back now, so the replay's own body goes on
+past #16 with the six faces only it has. Row `b8695c61` therefore allows a
+face difference of 6 and drops `replay matches: yes` until the slits are
+gone at their cause (mitcad#5849).
+
+## Sides of two sketch curves a hair apart (mitcad#5840)
+
+Follow-up of "Extrude23's side and Chamfer4 of the report #1997 design".
+No import was run: the traces two bundle checks kept of rows `fc4f1709`
+and `b8695c61` (dev with the distance rule of mitcad#5727) were read.
+
+**What the file keeps apart.** In `fc4f1709` the plate has 98 faces
+against the file's 105 since the distance rule. The faces it joins and the
+file does not are all at Extrude32 (#121), and the state after Extrude33
+(#123) shows the same pairs. The replay's face names and the sketches'
+curves as the replay draws them show what they are:
+
+- The plate's wall, the side of a line of Extrude31's (#119) sketch, beside
+  the side of a line of Extrude32's sketch. The second line is a projection
+  of the wall's edge, but the file stores it 3e-8 mm off that edge, 1.0e-9
+  rad turned. The file has these as 41.85 and 22 mm² faces.
+- The sides of two lines of Extrude32's own sketch. One is exactly level,
+  the other rises 1.06e-7 mm over 32.35 mm (561 and 355.82 mm²).
+- The side of a line rising 1.12e-7 mm over 34.25 mm beside the side of
+  a level line of the same sketch. The level side is also joined with the
+  plate's walls, made from level lines of Extrude31's sketch (376.75 and
+  659.36 mm²). The file joins those exactly level sides across the two
+  extrusions, but not the side of the rising line.
+
+The replay draws these sketches where the file stores them. Their solves
+move no point by more than 2.4e-7 mm, and the file's own faces rise as
+the replay's do (mitcad#5727 found the 1.45e-7 mm rise over 32 mm in the
+file's stored face). So each turn between these planes is the file's own:
+the file keeps the sides of two lines apart unless the lines lie on one
+line.
+
+**What the file has as one.** In `b8695c61` the pair is Extrude23's side
+of its sketch's line `c20` and the face beside it. That face is Extrude21's
+side joined with Chamfer24's bevel, named for both. The file stores the
+line from (37.5000010639, 7.5970412550) to (32.5000013708, 6.5970413164)
+in its sketch's coordinates: a slope of 1 in 5 to 1e-15, the bevel's. The
+line's end is also the end of a projected arc. The replay locks the
+projections to its model's edges, so its solve moves that end by
+3.07e-7 mm onto the arc's end, at x 32.5000010639. That turns the line by
+1.18e-8 rad off the bevel. The deviation is the replay's here, not the
+file's. The face beside it is not only a sketch line's side: a chamfer
+made it with one.
+
+**The rule.** The owner's distance rule stays the test of one plane for
+every pair: each face within 1e-6 mm of the other's plane over its bounds
+(`one_plane_over_faces`). Two faces that are only sides of two different
+sketch curves also need their planes within the 1e-9 rad the join takes
+for other surfaces (`kOneSurfaceAngle`), or they stay apart. Only sides:
+every name `F:side(c…)`, no rounding's, chamfer's or stored face's name on
+either face (`only_sketch_curve_sides`, `sides_of_two_sketch_curves` in
+`geometry/src/face_join.cpp`). Pieces of one curve's side, and a side
+beside a face another operation made, are judged by the distance alone.
+Under the import's trace, the join prints the pairs this rule leaves apart
+("sides of two sketch curves on planes … rad apart left apart").
+`geometry.join_planes_over_faces` holds the rule:
+
+- the sides of two curves 3.3e-9 rad apart over 32 mm stay apart;
+- level sides of two curves join;
+- a side 1.2e-8 rad off a face named as a side and a chamfer's bevel joins;
+- two pieces of one curve's side 3.3e-9 rad apart join.
+
+So the plate of `fc4f1709` has 104 faces against the file's 105 again
+(face difference 1). `b8695c61` keeps its 729 faces: its pair has a
+chamfer's face on one side, and Chamfer28's (#35) two bevels across it
+are a chamfer's faces.
+
+What would leave `b8695c61`'s line as the file's: its solve keeping the
+end that a line and a projected arc share where the file stores it,
+3.07e-7 mm off the arc's end, rather than on the replay's edge. Its side
+would then lie on the bevel's plane as in the file.
+
+## The hairline slits of the report #1997 design: Chamfer17's strip (mitcad#5849)
+
+Follow-up of the two sections above. No import was run. The traces that
+two bundle checks of row `b8695c61` kept were read (the row's run and its
+probe, bundle-dev-1164).
+
+**The first face that differs is Chamfer17's (#3), not Extrude2's.** The
+replay matches the file face for face up to Extrude14 (#2, 17 faces each).
+After Chamfer17 the replay has 19 faces and the file's state 3 has 20. The
+missing face is a plane of 0.0027 mm² at z 15, from x 49 to x 49.00009 and
+y 0.09 to 30 mm. Extrude14's top at z 15 runs from the bore's edge at
+x 46 to Extrude1's straight wall. On the arc that wall is the bore of
+radius 49, and on the straight part it stands at x 49.00009. Chamfer17
+bevels the edge at x 46 by 3 mm. So on the arc its contact lies on the far
+edge, and on the straight part it stops 0.00009 mm short of the wall. The
+file keeps that 0.00009 mm as a face.
+
+The geometry kernel fails the chamfer as given, and the chamfer goes on past
+the narrow face (mitcad#1232). There, a strip narrower than 0.1 % of the
+chamfer that is left beside its bevel is taken away with the face
+(`without_strips`, mitcad#1783). The defeaturing grows the bevel up to the
+wall, to z 15.00009. That matches what follows. Extrude2's state 4 then
+differs by that face only, apart from the grazing corner (41 faces against
+42). Extrude8 (#6) cuts the strip slit (x 49.00009 to 49.00018) and the
+half ring down to z 15, where the file's floor joins the strip to one face
+of 0.0337 mm² (0.031 + 0.0027). The replay instead leaves a wall 0.0001 mm
+high at x 49.00009 and two end faces at y 0.0948, three of its five extra
+faces after Extrude8 (46 against 41).
+
+**The fix: an importer's chamfer keeps the strip.** Where the document has
+an importer's join tolerance (mitcad#298), the chamfer asks the kernel for
+`chamfer_keeping_strips`. A bevel built at its exact size past a narrow
+face keeps the strips it leaves, when each is at least 1e-5 mm wide. That
+is the same distance within which the import's joins take two planar faces
+as one (mitcad#5072). Narrower strips are the replay's own rounding and go
+as before. The model's own designs keep mitcad#1783's rule. Tests:
+`geometry.chamfer_keeping_strips` and
+`an_importer_s_chamfers_keep_the_strips_their_exact_size_leaves`
+(`core/model-tests/files`).
+
+**What is left (not shown in the traces).**
+
+- The two faces at x 31.7 mm after Extrude8: a piece of the bore of radius
+  49 between x 31.66161 and 31.66167, and Extrude8's side wall on the
+  sketch line `c82` (0.0019 and 0.003 mm², z 15 to 40). The half ring
+  region Extrude8's area search chose (`r{c60[c71,c70+c89],…,c80[c70,c82],
+  c82[c80,c70]}`) runs from `c70` along `c80` to `c82` and back, so a small
+  region of the sketch beside it is left out. The file's cut takes it (its
+  state 5 has no wall there, and its cylinder of radius 49.00018 runs
+  whole from z 15 to 112). That region's area is about 1e-8 mm², far below
+  what the volume can tell. Its curves are not in the trace. The probe now
+  also dumps Extrude8's and Chamfer17's bodies to find them.
+- The grazing corner: Extrude2's line `c101` lies about 1e-4 rad off the
+  file's face (normal (0.4926, 0.8702) against (0.4925, 0.8703)), and its
+  corner with the arc `c97` moves 0.12 mm along it. Chamfer2's bevel there
+  comes in two pieces. The line comes from Sketch2's solve. Its first
+  deviation is to be read from the sketch's points against the file's
+  edges.
+- The file's piece of the bore of 4.3e-6 mm² at x −49 (z 15) has no
+  counterpart in the replay.
+
+## The last three extra faces of the report #1997 design (mitcad#5944)
+
+Follow-up of the section above. No import was run. Read from the traces
+the bundle checks kept of row `b8695c61`: bundle-dev-1167's (with
+mitcad#5849, Chamfer17 keeping its strip: "past the narrow faces: the
+strips its exact size leaves kept") and bundle-dev-1179's and 1180's,
+whose trees did not yet hold mitcad#5849 (Chamfer17 19 faces against 20,
+733 against 729 at the end, under those rows' `face difference: 6`).
+
+**The grazing corner is Extrude2's profile, not Sketch2's solve.** The
+solve moves Sketch2's points by 8.6e-10 mm at most, so its lines are the
+file's. Sketch2 has two lines `c96` and `c101` 1.3e-4 rad apart that start
+0.0002 mm apart on the circle of 44.5 mm (joined there by the short line
+`c99`) and both end on the arc `c97`, `c101` 0.12 mm farther along it. They
+bound a wedge of 0.0035 mm², at most about 0.0009 mm wide. The file's
+state 4 has its side wall on `c96` (the plane of 496.70 mm² from (−41.729,
+−15.457) to (−35.725, −18.855), `c96`'s own ends), so its profile holds the
+wedge; the probe finds it so too (state 4, side 1: 0 → 1). The replay's
+side wall lay on `c101` (505.50 mm²), 0.25 mm³ short of the state (413387.10
+against 413387.35 mm³: 0.0035 mm² over the 72 mm). The probed set holds the
+wedge with the half ring (0.028 mm²) and the strip (0.0027 mm²) the file
+left out, all three narrower than the tolerance (`slivers_among`). With all
+three it came 2.2 mm³ over and 26511 mm² short of the state's area; without
+any (mitcad#5500) it was taken, without the wedge.
+
+**The fix: the change chooses among the slivers.** A probed set with more
+than one sliver now also comes with only the slivers whose areas, with the
+wider regions', make the area the item's change asks of the sketch's
+regions (`slivers_by_area`, `RegionSet::variants_keeping`), between the set
+with all of them and the one without: where one such choice comes within
+half the smallest sliver's area of that area, and it is neither all of
+them nor none. Here the wedge alone: 0.0035 against the half ring's 0.028
+and the strip's 0.0027. Test:
+`the_area_the_change_asks_for_keeps_the_slivers_it_holds`
+(`core/import-replay`). The bundle check's trace shows the choice ("kept by
+the area the change asks for").
+
+**Extrude8's tip at x 31.7 mm.** The left end of Extrude8's half ring is
+crossed by the line `c80` from the centre and the line `c82` at x −31.66167
+in the sketch; their corner lies at a radius of 49.00009 mm, inside the half
+ring (49 to 49.00018 mm), 9e-5 mm outside the arc `c70`. So the arc, `c80`
+and `c82` bound a triangle of about 3e-9 mm² (sides 6.4e-5, 9e-5 and
+1.2e-4 mm). The half ring's region goes round it (`c70[c77+c81,c80],
+c80[c70,c82], c82[c80,c70], c70[c82,c69]`) and the region inside the arc
+there is bounded by `c70[c80,c82]`, but the triangle is none of Sketch2's
+33 regions, so no profile can take it, and the cut leaves it standing: the
+piece of the bore and the wall on `c82`. The mirrored corner on the right
+(`c77` and `c81`) lies on the arc within 1e-6 mm and leaves none. Why the
+sketch's region arrangement (`core/sketch/src/regions.rs`) gives no face
+for the triangle is still open: it needs the arrangement run on Sketch2's
+solved curves (the coordinates are in the trace's curve lines).
+
+**The bore pieces of 4.3e-6 mm² at x ±49 mm.** They are Extrude8's in the
+file: state 3 (Chamfer17) and state 4 (Extrude2) have neither, state 5 has
+both (`cylinder 0.000` twice), at y 0 to 0.0949 and z 14.9999 to 15, where
+the hairline slits' floor at z 15 meets the bore and Chamfer17's bevel. The
+replay's Extrude8 makes none there. They are where the half ring's and the
+strip's ends meet the arc's bevel, so they follow the two causes above;
+which edge of state 4 bounds them is to be read from the dumps of
+`7-Extrude8.state-after` against `7-Extrude8.replay-after`.
+
+## Ranks 158 and 161: one import per version for their three tests (mitcad#5992)
+
+Six cli ctests imported the two versions of rank 158's and rank 161's
+design (`de7b8b9d` and `a9e82a9a`) in full, each on its own, at about
+four minutes per import: `cli.f3d_floor_loop_roundings` and its
+`.a9e82a9a` test (mitcad#4960, mitcad#5057),
+`cli.f3d_mirror_features_order.<content id>` (mitcad#4910, mitcad#4978,
+mitcad#5027) and `cli.f3d_relationship_sides_read_<content id>`
+(mitcad#4985). Each read a few items of the same report. Now one ctest per
+version, `cli.f3d_floor_loop_design.<content id>`
+(`tools/cli/f3d-floor-loop-design-test.cmake`), imports it once and runs
+the three tests' scripts on that import as its parts. A part is a script
+of its own, run as a child `cmake -P`, so its checks and its failure
+message are what the old test's were. A failure names each failing part,
+the old test and its tickets. Every part runs, also after another part
+fails.
+
+The one import carries both traces that the parts read:
+`MITCAD_IMPORT_TRACE` for Extrude43's profile lines and the warning
+lines, and `MITCAD_TRACE_RELATIONSHIP_SIDES` for the relationship sides.
+The report text (standard output) and the trace (standard error) go to
+files of their own (the test's work folder `f3d-floor-loop-design/<content
+id>/`). The floor loop part reads the report text with the trace's
+warning lines after it. Before, that part read both streams mixed
+without a trace, and the mirror part read the same text the floor loop
+part reads now. The kept report beside the test is as before:
+`f3d-floor-loop-roundings-<content id>.json` and `.txt`.
+
+Both versions get every check, as they did when both were found.
+`cli.f3d_floor_loop_roundings` took the first version found, so when
+only the earlier version was there, it was imported and checked twice.

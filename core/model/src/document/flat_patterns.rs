@@ -47,16 +47,30 @@ impl<K: Kernel> Document<K> {
 
     /// Creates or changes the Flat Pattern of a sheet-metal body. Without a
     /// fixed panel it keeps the current one while that panel's feature gives
-    /// the sheet panels, or takes the body's first panel.
+    /// the sheet panels, or takes the body's first panel. `face`: the face
+    /// picked as the Fixed Face of a lofted flange's or a contour roll's
+    /// sheet (mitcad#5792), whose plane the blank is laid in; a fixed panel
+    /// given without one drops the face kept, and neither keeps it.
     pub fn set_flat_pattern(
         &mut self,
         body: BodyUid,
         stationary: Option<PanelId>,
+        face: Option<String>,
         x_axis: Option<flat::FlatXAxis>,
         reference_side: Option<SheetReferenceSide>,
         shown: Option<bool>,
     ) -> Result<(), ModelError> {
-        let keeps_frame = FlatPatternDef::keeps_frame(stationary, x_axis, reference_side);
+        let keeps_frame =
+            FlatPatternDef::keeps_frame(stationary, x_axis, reference_side) && face.is_none();
+        let face = match (face, stationary) {
+            (Some(face), _) => Some(face),
+            (None, Some(_)) => None,
+            (None, None) => self
+                .state
+                .flat_patterns
+                .get(&body)
+                .and_then(|d| d.face.clone()),
+        };
         let old = self.state.flat_patterns.get(&body).cloned();
         let Some(state) = self.last_result().sheets.get(&body) else {
             return Err(self.not_a_sheet(body));
@@ -115,6 +129,7 @@ impl<K: Kernel> Document<K> {
                 .as_ref()
                 .map(|d| d.bend_order.clone())
                 .unwrap_or_default(),
+            face,
         };
         if old.as_ref() == Some(&def) {
             return Ok(());
@@ -385,6 +400,7 @@ impl<K: Kernel> Document<K> {
             shown: false,
             bend_order: Vec::new(),
             seen_side: true,
+            face: None,
         })
     }
 
@@ -605,6 +621,35 @@ impl<K: Kernel> Document<K> {
             .ok_or("the body has no sheet state")?
             .value;
         pattern.locate(state, flat, model)
+    }
+
+    /// Where a straight piece of a body (a cosmetic thread's axis, `from`
+    /// to `to`, with its face `ring` from it) lies while the body is shown
+    /// flat (mitcad#5757): None when it is not (no Flat Pattern, one not
+    /// shown, or none valid: the view shows the folded body); `Some(None)`
+    /// when the Flat Pattern has no place for it (on a bend, across a
+    /// panel's edge); else its ends on the developed solid, in the body's
+    /// coordinates ([`flat::FlatPattern::placed_axis`]).
+    pub fn flat_shown_axis(
+        &self,
+        body: BodyUid,
+        from: [f64; 3],
+        to: [f64; 3],
+        ring: f64,
+    ) -> Option<Option<([f64; 3], [f64; 3])>> {
+        if !self.state.flat_patterns.get(&body).is_some_and(|d| d.shown) {
+            return None;
+        }
+        let outcome = self.flat_pattern(body);
+        let Ok(pattern) = &*outcome else {
+            return None;
+        };
+        Some(
+            self.last_result()
+                .sheets
+                .get(&body)
+                .and_then(|state| pattern.placed_axis(&state.value, from, to, ring)),
+        )
     }
 
     /// The sheet state of a body at the marker and its thickness.
@@ -964,6 +1009,9 @@ impl<K: Kernel> Document<K> {
                     value["shown"] = json!(def.shown);
                     value["stationary"] = json!(def.stationary);
                     value["reference_side"] = json!(def.reference_side);
+                    // The face picked as the Fixed Face on a lofted flange
+                    // or a contour roll (mitcad#5792).
+                    value["face"] = json!(def.face);
                     value
                 });
                 let k = rules.and_then(|r| match r.allowance {

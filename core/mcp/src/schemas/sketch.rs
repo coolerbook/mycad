@@ -85,6 +85,15 @@ pub(super) const COMMANDS: &[&str] = &[
     "sketch.printable_circle",
     "sketch.set_projection_link",
     "sketch.project_sketch_again",
+    "sketch.separate_point",
+    "sketch.simplify_spline",
+    "sketch.join_open_ends",
+    "sketch.close_with_line",
+    "sketch.remove_duplicates",
+    "sketch.merge_regions",
+    "sketch.fit_lines_and_arcs",
+    "sketch.check",
+    "sketch.clean_up",
     "sketch3d.create",
     "sketch3d.add_point",
     "sketch3d.add_line",
@@ -561,13 +570,16 @@ fn planar(name: &str) -> Option<Value> {
                 "flip_y": flag(false, "Mirrored up and down"),
                 "cap_height": flag(false, "height is the capitals' height"),
                 "wrap": flag(false, "Wrapped in its frame"),
-                "line_spacing": number("Line spacing"),
+                "line_spacing": value_input("From one baseline to the next, mm; 0 for the font's; a parameter or expression is followed"),
                 "pen_align": flag(false, "Aligned by the pen"),
                 "ink_top": flag(false, "Top at the ink"),
                 "no_kerning": flag(false, "Without kerning"),
                 "glyphs": object("Stored outlines (as the sketch definition's texts)"),
                 "font_file": text("A font file's path instead of font"),
-                "value": value_input("A text parameter's name or a text expression the text follows")
+                "value": value_input("A text parameter's name or a text expression the text follows"),
+                "width_scale": value_input("The characters' width, percent of the font's (default 100); a parameter or expression is followed"),
+                "frame_margin": value_input("A text in a frame: the space kept free inside each side of the frame, mm; a parameter or expression is followed"),
+                "fit_frame": flag(false, "A text in a frame that would not fit it is laid out smaller until it does, never larger than its height")
             },
             "required": ["sketch", "height"],
             "examples": [{"cmd": "sketch.add_text", "sketch": "F1", "text": "MitCad", "at": [0, 0], "height": 5}]
@@ -592,12 +604,15 @@ fn planar(name: &str) -> Option<Value> {
                 "flip_y": {"type": "boolean"},
                 "cap_height": {"type": "boolean"},
                 "wrap": {"type": "boolean"},
-                "line_spacing": number("Line spacing"),
+                "line_spacing": value_input("From one baseline to the next, mm; 0 for the font's; a parameter or expression is followed, a number replaces one"),
                 "pen_align": {"type": "boolean"},
                 "ink_top": {"type": "boolean"},
                 "no_kerning": {"type": "boolean"},
                 "font_file": text("A font file's path; \"\" leaves the file for font"),
-                "value": value_input("A text parameter or expression to follow; \"\" stops it following one")
+                "value": value_input("A text parameter or expression to follow; \"\" stops it following one"),
+                "width_scale": value_input("The characters' width, percent of the font's; a parameter or expression is followed, a number replaces one"),
+                "frame_margin": value_input("A text in a frame: the space kept free inside each side of the frame, mm; a parameter or expression is followed, a number replaces one"),
+                "fit_frame": {"type": "boolean", "description": "Laid out smaller where it would not fit its frame"}
             },
             "required": ["sketch", "id"],
             "examples": [{"cmd": "sketch.edit_text", "sketch": "F1", "id": "t5", "text": "v2", "bold": true}]
@@ -1283,16 +1298,18 @@ fn planar(name: &str) -> Option<Value> {
         }),
         // Printable Circle (mitcad#3791).
         "sketch.printable_circle" => json!({
-            "description": "Printable Circle: the profile of a hole printed lying down, a circle with a pointed cap. One major circular arc around center and two straight flanks, each Tangent to the arc where they meet, joined at the cap's tip; a construction axis from the centre to the tip is Vertical, so the tip points along the sketch's +Y (orient the sketch so +Y is up from the print bed). The arc's Diameter and the Cap Angle (the angle between the flanks at the tip) are driving dimensions. Refused in words, nothing added, for a diameter of 0 or less and a cap angle of 0 or less, or of 180 degrees or more. Result: made (the arc, then the flank on the right and the one on the left), dimensions (the diameter's, then the cap angle's).",
+            "description": "Printable Circle: the profile of a hole printed lying down, a circle with a pointed cap. One major circular arc around center and two straight flanks, each Tangent to the arc where they meet, joined at the cap's tip; a construction axis from the centre to the tip is Vertical, so the tip points along the sketch's +Y (orient the sketch so +Y is up from the print bed). With rotation the whole shape is turned about the centre, counter-clockwise from +Y; the axis is then Vertical (0 or 180 degrees), Horizontal (90 or 270 degrees) or held by a driving angle dimension from the sketch's y axis to it (any other direction, the rotation's size within a half turn). The arc's Diameter and the Cap Angle (the angle between the flanks at the tip) are driving dimensions. Refused in words, nothing added, for a diameter of 0 or less and a cap angle of 0 or less, or of 180 degrees or more. Result: made (the arc, then the flank on the right and the one on the left, as seen from the centre looking at the tip), dimensions (the diameter's, then the cap angle's, then the rotation's when it has one).",
             "properties": {
                 "sketch": sketch(),
                 "center": point("Its centre"),
                 "diameter": value_input("The circle's diameter, mm: a number, a parameter's name or an expression"),
                 "cap_angle": value_input("The angle between the flanks at the tip: a number in radians or a text with a unit (\"120 deg\"), a parameter's name or an expression; 90 degrees by default"),
-                "construction": flag(false, "The outline as construction geometry (the axis is construction either way)")
+                "construction": flag(false, "The outline as construction geometry (the axis is construction either way)"),
+                "rotation": value_input("The tip's direction, counter-clockwise from the sketch's +Y: a number in radians or a text with a unit (\"-90 deg\" points it along +X), a parameter's name or an expression; 0 (the tip along +Y) by default")
             },
             "required": ["sketch", "center", "diameter"],
-            "examples": [{"cmd": "sketch.printable_circle", "sketch": "F1", "center": [0, 0], "diameter": 12, "cap_angle": "120 deg"}]
+            "examples": [{"cmd": "sketch.printable_circle", "sketch": "F1", "center": [0, 0], "diameter": 12, "cap_angle": "120 deg"},
+                         {"cmd": "sketch.printable_circle", "sketch": "F1", "center": [0, 0], "diameter": 12, "cap_angle": "120 deg", "rotation": "-30 deg"}]
         }),
         // Projection Link (mitcad#3836).
         "sketch.set_projection_link" => json!({
@@ -1316,6 +1333,115 @@ fn planar(name: &str) -> Option<Value> {
             },
             "required": ["sketch", "source"],
             "examples": [{"cmd": "sketch.project_sketch_again", "sketch": "F4", "source": "F1"}]
+        }),
+        // A joint separated again (mitcad#5551).
+        "sketch.separate_point" => json!({
+            "description": "Separates a joint: the curves whose ends share the point get ends of their own at the same place (all but the first in the sketch's order, or only the curves named; the others keep the point), and the point-to-point Coincident constraints that hold other curves' ends at it are removed. Constraints and dimensions on the point go with the end of the first curve of the joint they name; the rest stay on the point. A point nothing is joined at is refused, as is a shared point of projected geometry, of an offset that follows its source, of a pattern or of a block. The sketch query lists the joints it separates (joints). One undo step. Result: made (the new points), separated {point, freed [{curve, point}], released, moved, stayed}, notes.",
+            "properties": {
+                "sketch": sketch(),
+                "point": id("The shared point, or a curve end held at others by a Coincident (p<n>)"),
+                "curves": ids("Only these curves (c<n>) get ends of their own; all but the first when left out")
+            },
+            "required": ["sketch", "point"],
+            "examples": [{"cmd": "sketch.separate_point", "sketch": "F1", "point": "p5"},
+                         {"cmd": "sketch.separate_point", "sketch": "F1", "point": "p5", "curves": ["c9"]}]
+        }),
+        // Simplify Spline (mitcad#5550).
+        "sketch.simplify_spline" => json!({
+            "description": "Simplify Spline: one open or closed spline (fit points, or control points, rational too) loses the points its shape does not need, changed in place (same id, kind, degree and rationality, no new point). Greedy: each step tries removing every point that may go with Remove Point's operation (sketch.remove_spline_point), takes the one nearest the original spline (deviation measured both ways by sampling) and keeps it while within tolerance. Kept: open ends and a closed control spline's closing point, points other curves use, a control spline's corner points with their knots and directions; with keep_constrained points with constraints or dimensions, fixed points and fit points with their own tangent (else they may go, their constraints and dimensions with them); with keep_end_directions an open spline's end directions (a fit point spline's ends get their own tangents). Solved once more at the end: further off than the tolerance or not solving is refused and nothing changes. Refused in words: no spline, a projected spline, a derived offset's, an equation curve, a fixed spline, a tolerance not above 0. A pattern's spline is freed from its pattern. One undo step; none when no point goes. Result: simplify {status (simplified or unchanged), unchanged (fewest_points, all_kept or none_within_tolerance), reason, points_before, points_after, removed_points, removed_conditions, deviation, tolerance (mm), original {type, geometry}}.",
+            "properties": {
+                "sketch": sketch(),
+                "curve": id("The spline (c<n>)"),
+                "tolerance": number("How far the simplified spline may be from the original, mm; default 0.01"),
+                "keep_constrained": flag(true, "Keep points with constraints or dimensions, fixed points and fit points with their own tangent"),
+                "keep_end_directions": flag(true, "Keep an open spline's end directions")
+            },
+            "required": ["sketch", "curve"],
+            "examples": [{"cmd": "sketch.simplify_spline", "sketch": "F1", "curve": "c12"},
+                         {"cmd": "sketch.simplify_spline", "sketch": "F1", "curve": "c12", "tolerance": 0.05, "keep_constrained": false}]
+        }),
+        // Sketch repair for imported outlines (mitcad#5835): each worked
+        // out on a copy first, one undo step when it changes something.
+        "sketch.join_open_ends" => json!({
+            "description": "Join Open Ends: loose ends of the sketch's own profile curves (not construction, projected, offset, pattern or block geometry) at most tolerance apart become one point, nearest pairs first; a line's or spline's end moves onto an arc's, two of one kind meet halfway. Wider gaps up to bridge are closed with lines only when bridge is given. No change: changed false, no undo step. Result: changed, repair {before, after ({open, closed, loose_ends}), joined [{point, gone, gap, at, place}], bridged (lines), wider (gaps still open up to the larger of 1 mm and 20 tolerances, [{width, at, place, ends}]), tolerance, bridge}.",
+            "properties": {
+                "sketch": sketch(),
+                "curves": ids("Only these curves (c<n>); all the sketch's own profile curves when left out"),
+                "tolerance": number("Ends at most this far apart are joined, mm; default 0.05"),
+                "bridge": number("Wider gaps up to this are closed with lines, mm; none when left out")
+            },
+            "required": ["sketch"],
+            "examples": [{"cmd": "sketch.join_open_ends", "sketch": "F1"},
+                         {"cmd": "sketch.join_open_ends", "sketch": "F1", "tolerance": 0.1, "bridge": 1.0}]
+        }),
+        "sketch.close_with_line" => json!({
+            "description": "Close with a Line: the two loose ends of the open outline a curve is in joined by a new line (ends that meet are only joined). Refused in words: a closed outline, one with more than two loose ends, a single line. Result: repair {line, gap, before, after}.",
+            "properties": {
+                "sketch": sketch(),
+                "curve": id("A curve of the open outline (c<n>)")
+            },
+            "required": ["sketch", "curve"],
+            "examples": [{"cmd": "sketch.close_with_line", "sketch": "F1", "curve": "c4"}]
+        }),
+        "sketch.remove_duplicates" => json!({
+            "description": "Remove Duplicates: pieces of no length (their ends joined), curves of any kind the same as another, lines lying on or overlapping a collinear one (joined into one); what referred to a removed curve refers to the kept one. Result: changed, repair {removed [{curve, kept, how (zero_length, same, on, joined), at, place}]}.",
+            "properties": {
+                "sketch": sketch(),
+                "curves": ids("Only these curves (c<n>); all the sketch's own profile curves when left out")
+            },
+            "required": ["sketch"],
+            "examples": [{"cmd": "sketch.remove_duplicates", "sketch": "F1"}]
+        }),
+        "sketch.merge_regions" => json!({
+            "description": "Merge Regions: closed outlines that cross each other are split where they cross and welded into the outline of the area they cover together; the pieces inside go. Outlines that cross nothing (counters) stay, so counters are kept; outlines that branch or are open are left. Result: changed, repair {groups, outlines, removed, pieces, branched}.",
+            "properties": {
+                "sketch": sketch(),
+                "curves": ids("Only these curves (c<n>); all the sketch's own profile curves when left out")
+            },
+            "required": ["sketch"],
+            "examples": [{"cmd": "sketch.merge_regions", "sketch": "F1"}]
+        }),
+        "sketch.fit_lines_and_arcs" => json!({
+            "description": "Fit to Lines and Arcs: stretches of curves joined smoothly (turning by at most max_angle where two meet) that have a spline, a conic, an ellipse or an elliptical arc, or three lines or more, become lines, arcs and circles within tolerance; the new curves end at the stretch's old end points. With keep_originals the fitted curves stay as construction geometry. Result: changed, repair {replaced, made, lines, arcs, circles, deviation, tolerance, max_angle, keep_originals}.",
+            "properties": {
+                "sketch": sketch(),
+                "curves": ids("Only these curves (c<n>); all the sketch's own profile curves when left out"),
+                "tolerance": number("The largest distance of the new curves from the old, mm; default 0.01"),
+                "max_angle": number("A join turning by more is a corner kept, degrees; default 30"),
+                "keep_originals": flag(false, "Keep the fitted curves as construction geometry")
+            },
+            "required": ["sketch"],
+            "examples": [{"cmd": "sketch.fit_lines_and_arcs", "sketch": "F1", "tolerance": 0.02, "keep_originals": true}]
+        }),
+        "sketch.check" => json!({
+            "description": "Check Sketch: the places that keep the sketch's own profile curves from being closed regions: loose_end, crossing (two outlines), self_intersection, duplicate, zero_length, each with a message in words, at (sketch coordinates) and place (a notice place in the design). With v_carve, crossings of closed outlines that do not cross themselves are tolerated (V-Carve takes them). Nothing changes unless repair, which removes exact duplicates and pieces of no length only (one undo step). Result: changed, repair {problems [{kind, message, at, place, curves, point, tolerated}], kinds (count of each), unresolved, tolerated, counts {open, closed, loose_ends}, repaired, v_carve}.",
+            "properties": {
+                "sketch": sketch(),
+                "curves": ids("Only these curves (c<n>); all the sketch's own profile curves when left out"),
+                "v_carve": flag(false, "Tolerate crossings of closed outlines, as V-Carve takes them"),
+                "repair": flag(false, "Remove exact duplicates and pieces of no length first")
+            },
+            "required": ["sketch"],
+            "examples": [{"cmd": "sketch.check", "sketch": "F1"},
+                         {"cmd": "sketch.check", "sketch": "F1", "v_carve": true, "repair": true}]
+        }),
+        "sketch.clean_up" => json!({
+            "description": "Clean Up: Remove Duplicates, Join Open Ends (tolerance, bridge only when given), Merge Regions (merge_regions) and Fit to Lines and Arcs (fit, with fit_tolerance, max_angle, keep_originals), then Check Sketch (v_carve), as one undo step. Result: changed, repair {before, after, duplicates, joined, merged, fitted, problems, kinds, unresolved, tolerated, tolerance, bridge}.",
+            "properties": {
+                "sketch": sketch(),
+                "curves": ids("Only these curves (c<n>); all the sketch's own profile curves when left out"),
+                "tolerance": number("Join Open Ends' tolerance, mm; default 0.05"),
+                "bridge": number("Wider gaps up to this are closed with lines, mm; none when left out"),
+                "merge_regions": flag(false, "Weld overlapping closed outlines"),
+                "fit": flag(false, "Fit splines and polylines to lines and arcs"),
+                "fit_tolerance": number("Fit to Lines and Arcs' tolerance, mm; default 0.01"),
+                "max_angle": number("Fit to Lines and Arcs' corner angle, degrees; default 30"),
+                "keep_originals": flag(false, "Keep the fitted curves as construction geometry"),
+                "v_carve": flag(false, "Check as V-Carve takes the outlines")
+            },
+            "required": ["sketch"],
+            "examples": [{"cmd": "sketch.clean_up", "sketch": "F1"},
+                         {"cmd": "sketch.clean_up", "sketch": "F1", "merge_regions": true, "fit": true}]
         }),
         _ => return None,
     };

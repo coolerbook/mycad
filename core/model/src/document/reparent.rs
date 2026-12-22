@@ -456,7 +456,12 @@ impl Rewrite<'_> {
                 }
             }
             FeatureDef::ConstructionPlane(p) => {
-                for link in p.links.values_mut().chain(p.datum_links.values_mut()) {
+                for link in p
+                    .links
+                    .values_mut()
+                    .chain(p.datum_links.values_mut())
+                    .chain(p.origin_links.values_mut())
+                {
                     changed |= self.link(link)?;
                 }
             }
@@ -493,9 +498,11 @@ impl Rewrite<'_> {
                     changed |= self.scope(scope)?;
                 }
             }
+            // With its offsets' references (mitcad#5789).
             FeatureDef::Joint(j) => {
-                changed |= self.unit(&mut j.a.occurrence.0)?;
-                changed |= self.unit(&mut j.b.occurrence.0)?;
+                for origin in j.origins_mut() {
+                    changed |= self.unit(&mut origin.occurrence.0)?;
+                }
             }
             // BUILD's bound lengths (mitcad#375).
             FeatureDef::BoundLength(b) => {
@@ -1346,7 +1353,10 @@ impl Carry<'_> {
         match def {
             FeatureDef::Joint(j) => {
                 let mut j = j.clone();
-                self.sides(vec![&mut j.a.occurrence.0, &mut j.b.occurrence.0], index)?;
+                // With its offsets' references (mitcad#5789), on the
+                // sides' paths.
+                let paths = j.origins_mut().map(|o| &mut o.occurrence.0).collect();
+                self.sides(paths, index)?;
                 Ok(whole(FeatureDef::Joint(j)))
             }
             FeatureDef::AsBuiltJoint(j) => {

@@ -28,6 +28,25 @@ unset MITCAD_AUTOSAVE_DIR
 # otherwise change how many features later steps compute.
 UI_CACHE=$(mktemp -d /tmp/mitcad-ui-cache.XXXXXX)
 export XDG_CACHE_HOME=$UI_CACHE
+# Slow steps (mitcad#5740): every step over 1 s goes into
+# MITCAD_TEST_SLOW_LOG, a line each, "<source><TAB><place><TAB><seconds>
+# <TAB><step>": the test driver's steps (app/framework/TestDriver.hpp: its
+# script and line), mitcad-cli's commands (tools/cli/main.cpp: the design
+# made for the test) and this file's own time outside the driver
+# (ui_slow_note: the application's start, its exit after the driver's end,
+# its stop and the driver's step it stopped; the test script's line).
+# ui_cleanup prints them at the test's end (ui_slow_report), from where the
+# check takes them into its table and the check history
+# (tools/testrun/src/slow_steps.rs). The files are in the test's settings
+# folder, which ui_cleanup removes: UI_LAUNCHES counts the application's
+# starts, and each start has a file into which its driver writes when it
+# ends the application (UI_LEFT, MITCAD_TEST_LEFT_FILE) and one with the
+# driver's step in progress (UI_STEP, MITCAD_TEST_STEP_FILE), both given to
+# that start alone (ui_start_app).
+export MITCAD_TEST_SLOW_LOG=$UI_CONFIG/ui-slow-steps.tsv
+UI_LAUNCHES=0
+UI_LEFT=""
+UI_STEP=""
 UI_RESULTS=$UI_CACHE/Mitcad/Mitcad/results
 export MITCAD_RESULT_STORE=off
 unset MITCAD_RESULT_STORE_MIN_MS
@@ -130,6 +149,63 @@ export MITCAD_TEST_TEXT_GUARD="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ui-
 # No browser either: an address the app would open (a report's issue form,
 # mitcad#61) is logged instead ("Open URL (test, not opened): <url>").
 export MITCAD_TEST_LOG_URLS=1
+# This file's folder (the guard's list is beside it).
+UI_LIB_DIR=${MITCAD_TEST_TEXT_GUARD%/*}
+# A picture of the screen at a failure (mitcad#5742): with MITCAD_UI_LOG_DIR
+# (check-all gives every UI test one), the app's test driver saves one at
+# its failed step and ui_fail at the test's own failure while the app is up
+# (ui_failure_picture), as ui-<name>.fail-<line>.png beside the test's log. Never of
+# the caller's own desktop (MITCAD_UI_VISIBLE=1). A passing test takes none.
+unset MITCAD_TEST_FAILURE_PICTURE
+if [ -n "${MITCAD_UI_LOG_DIR:-}" ] && [ "${MITCAD_UI_VISIBLE:-0}" != 1 ]; then
+  # ui_kept_log_name's ui-<name>, without a subshell.
+  UI_FAILURE_PICTURE=${0##*/}
+  UI_FAILURE_PICTURE=${UI_FAILURE_PICTURE%.sh}
+  export MITCAD_TEST_FAILURE_PICTURE=$MITCAD_UI_LOG_DIR/${UI_FAILURE_PICTURE%-test}
+fi
+# A crash's backtrace of every thread (mitcad#5742): a test that check-all
+# runs on this machine (MITCAD_UI_LOG_DIR, no tag of the test runner's)
+# tags its processes (MITCAD_TEST_CORE_TAG), lets them dump core (the soft
+# core limit raised to the hard one), and when it fails, the test runner
+# reads each core dump with the tag into ui-<name>.crash-<n>.txt beside its
+# log (ui_keep_backtraces). A test the runner starts (on a node through
+# --on-node, or as a ctest) has the runner's tag, and the runner does it.
+UI_CORE_TAG=""
+UI_CORE_SINCE=${EPOCHSECONDS:-0}
+if [ -n "${MITCAD_UI_LOG_DIR:-}" ] && [ -z "${MITCAD_TEST_CORE_TAG:-}" ]; then
+  UI_CORE_TAG=${0##*/}
+  UI_CORE_TAG=${UI_CORE_TAG%.sh}-$$-$UI_CORE_SINCE
+  export MITCAD_TEST_CORE_TAG=$UI_CORE_TAG
+  ulimit -S -c "$(ulimit -H -c)" 2> /dev/null
+fi
+# Where the application starts (mitcad#5782): a relative plain core_pattern
+# (the cluster nodes' `core`, core_uses_pid 0) writes the dump as `core` into
+# the crashed process's working folder, and the kernel writes none where that
+# name is taken by a folder, as in the source tree (core/), from where
+# check-all runs the UI tests. Then the application starts in a folder of the
+# crash's own, UI_CORE_DIR (ui_exec_app): for a test the test runner tagged
+# (on a node through --on-node), the runner's folder that it reads the dumps
+# from (MITCAD_TEST_CORE_DIR); for a test this library tagged, a folder of the
+# test's own, given to the runner by ui_keep_backtraces before ui_cleanup
+# removes it. Elsewhere it starts where the test runs, as before.
+ui_core_blocked() {
+  local pattern uses_pid
+  pattern=$(cat /proc/sys/kernel/core_pattern 2> /dev/null) || return 1
+  uses_pid=$(cat /proc/sys/kernel/core_uses_pid 2> /dev/null) || uses_pid=0
+  case $pattern in
+    "" | /* | "|"* | *%* | */*) return 1 ;;
+  esac
+  [ "$uses_pid" = 0 ] && [ -e "$PWD/$pattern" ] && [ ! -f "$PWD/$pattern" ]
+}
+UI_CORE_DIR=""
+if [ -n "${MITCAD_TEST_CORE_TAG:-}" ] && ui_core_blocked; then
+  if [ -n "$UI_CORE_TAG" ]; then
+    UI_CORE_DIR=$UI_CACHE/cores
+    mkdir -p "$UI_CORE_DIR" || UI_CORE_DIR=""
+  elif [ -d "${MITCAD_TEST_CORE_DIR:-}" ]; then
+    UI_CORE_DIR=$MITCAD_TEST_CORE_DIR
+  fi
+fi
 unset MITCAD_TEST_CRASH MITCAD_CRASH_DIR MITCAD_CRASH_PARENT
 unset MITCAD_UPDATE_URL MITCAD_UPDATE_RELEASES_URL MITCAD_UPDATE_TEST_KEY MITCAD_UPDATE_TEST_CA MITCAD_TEST_VERSION
 
@@ -144,6 +220,21 @@ done
 # running the same binary at the same time. Under gdb the app is gdb's child.
 ui_stop_app() {
   if [ -n "$UI_RUNNER" ]; then
+    # Its time (a slow step over 1 s, mitcad#5740) when it still ran, and
+    # its driver's step in progress then (a test over its time), which has
+    # no slow line of the driver's own.
+    local stopping="" began="" place="" text=""
+    if kill -0 "$UI_RUNNER" 2> /dev/null; then
+      ui_now_ms
+      stopping=$UI_NOW_MS
+      if [ -n "${UI_STEP:-}" ] && [ -s "$UI_STEP" ]; then
+        IFS=$'\t' read -r began place text < "$UI_STEP"
+        : > "$UI_STEP"
+        [[ $began =~ ^[0-9]+$ ]] && [ -n "$place" ] &&
+          ui_slow_record TestDriver "$place" $((stopping - began)) \
+            "$text (in progress when the test stopped the application)"
+      fi
+    fi
     pkill -P "$UI_RUNNER" 2> /dev/null
     kill "$UI_RUNNER" 2> /dev/null
     # gdb can stop the app on the first signal and then neither end it nor
@@ -154,9 +245,104 @@ ui_stop_app() {
     done
     pkill -KILL -P "$UI_RUNNER" 2> /dev/null
     kill -KILL "$UI_RUNNER" 2> /dev/null
-    wait "$UI_RUNNER" 2> /dev/null
+    builtin wait "$UI_RUNNER" 2> /dev/null
+    [ -z "$stopping" ] || ui_slow_note "$stopping" "the application's stop (ui_stop_app)"
   fi
   UI_RUNNER=""
+}
+
+# ui_now_ms: UI_NOW_MS, the milliseconds since the epoch, without a
+# subshell (bash's EPOCHREALTIME, whose decimal point is the locale's).
+ui_now_ms() {
+  local now=${EPOCHREALTIME:-}
+  if [ -z "$now" ]; then
+    UI_NOW_MS=$(date +%s%3N)
+    # BSD date prints the milliseconds directive literally.
+    case "$UI_NOW_MS" in
+      *[!0-9]*)
+        UI_NOW_MS=$(python3 -I -c 'from time import time_ns; print(time_ns() // 1_000_000)')
+        ;;
+    esac
+    return 0
+  fi
+  now=${now//[.,]/}
+  UI_NOW_MS=${now::-3}
+}
+
+# ui_slow_note START_MS TEXT: a slow step of this file's own (mitcad#5740),
+# from START_MS (ui_now_ms) to now, when that is over 1 s: into
+# MITCAD_TEST_SLOW_LOG, its place the test script's line that called into
+# this file.
+ui_slow_note() {
+  local place="" i
+  ui_now_ms
+  for ((i = 1; i < ${#BASH_SOURCE[@]}; i++)); do
+    if [ "${BASH_SOURCE[$i]}" != "${BASH_SOURCE[0]}" ]; then
+      place="${BASH_SOURCE[$i]##*/}:${BASH_LINENO[$((i - 1))]}"
+      break
+    fi
+  done
+  ui_slow_record ui-test-lib "${place:-ui-test-lib.sh}" $((UI_NOW_MS - $1)) "$2"
+}
+
+# ui_slow_record SOURCE PLACE MILLISECONDS TEXT: a line of
+# MITCAD_TEST_SLOW_LOG when the time is over 1 s (the seconds with one
+# decimal, in whole numbers: no locale's decimal comma).
+ui_slow_record() {
+  local tenths
+  [ -n "${MITCAD_TEST_SLOW_LOG:-}" ] && [ "$3" -gt 1000 ] || return 0
+  tenths=$((($3 + 50) / 100))
+  printf '%s\t%s\t%d.%d\t%s\n' "$1" "$2" $((tenths / 10)) $((tenths % 10)) "${4//$'\t'/ }" \
+    >> "$MITCAD_TEST_SLOW_LOG"
+}
+
+# ui_slow_report: the test's slow steps (MITCAD_TEST_SLOW_LOG), a line each,
+# "slow step <place> (<seconds> s, <source>): <step>", at its end
+# (ui_cleanup), once: the check takes them from the test's log
+# (tools/testrun/src/slow_steps.rs). The application's own log has the
+# driver's lines in another form ("TestDriver: slow step …"), so a failed
+# test that prints that log does not give a step twice.
+ui_slow_report() {
+  [ -s "${MITCAD_TEST_SLOW_LOG:-}" ] || return 0
+  awk -F '\t' 'NF >= 4 {
+      step = $4
+      for (i = 5; i <= NF; i++) step = step " " $i
+      printf "slow step %s (%s s, %s): %s\n", $2, $3, $1, step
+    }' "$MITCAD_TEST_SLOW_LOG"
+  : > "$MITCAD_TEST_SLOW_LOG"
+}
+
+# wait: the shell's wait (mitcad#5740). After `wait "$UI_RUNNER"` (that one
+# argument: the test waits for the application whose driver ends it) it
+# notes the application's exit, from the driver's end (UI_LEFT, which the
+# driver writes) to now, when that is over 1 s, and a driver's step still
+# in progress when the application ended without the driver (a crash).
+# Every other use goes to the builtin unchanged (`wait`, `wait -n -p pid`,
+# several processes), and the status is always the builtin's.
+wait() {
+  if [ "$#" = 1 ] && [ -n "${UI_RUNNER:-}" ] && [ "$1" = "$UI_RUNNER" ]; then
+    local status left="" began="" place="" text=""
+    builtin wait "$1"
+    status=$?
+    if [ -n "${UI_LEFT:-}" ] && [ -s "$UI_LEFT" ]; then
+      read -r left < "$UI_LEFT"
+      : > "$UI_LEFT"
+      if [[ $left =~ ^[0-9]+$ ]]; then
+        ui_slow_note "$left" "the application's exit after the driver's end"
+      fi
+    fi
+    if [ -n "${UI_STEP:-}" ] && [ -s "$UI_STEP" ]; then
+      IFS=$'\t' read -r began place text < "$UI_STEP"
+      : > "$UI_STEP"
+      if [[ $began =~ ^[0-9]+$ ]] && [ -n "$place" ]; then
+        ui_now_ms
+        ui_slow_record TestDriver "$place" $((UI_NOW_MS - began)) \
+          "$text (in progress when the application ended)"
+      fi
+    fi
+    return "$status"
+  fi
+  builtin wait "$@"
 }
 
 # ui_cleanup: at the test's end (the EXIT trap below, or a test's own trap
@@ -179,6 +365,8 @@ ui_cleanup() {
   done
   [ -n "$UI_XVFB_PID" ] && kill "$UI_XVFB_PID" 2> /dev/null
   ui_keep_crash_reports "$status"
+  ui_keep_backtraces "$status"
+  ui_slow_report
   rm -rf "$UI_CONFIG" "$UI_DATA" "$UI_CACHE"
   ui_drop_logs "$status"
 }
@@ -209,6 +397,34 @@ ui_keep_crash_reports() {
     echo "the crash report (removed with the test's data folder):"
     sed -n '/^signal: /p; /^stack:$/,/^actions:$/p' "$report" | head -n 40
   done < <(find "$UI_DATA" "$UI_CONFIG" "$UI_CACHE" -type f -name 'crash-*.crash' 2> /dev/null | sort)
+}
+
+# ui_keep_backtraces status: a failed test's crashes (mitcad#5742), when
+# this library tagged its processes (UI_CORE_TAG above): the test runner
+# (MITCAD_TESTRUN_BIN, a pinned pipeline's, else the build's
+# core/mitcad-testrun beside the app's app/; the first one that knows
+# --crash-backtraces, as a pinned or stale runner may be older) reads each
+# core dump with the tag since the test began, with gdb, into
+# MITCAD_UI_LOG_DIR/ui-<name>.crash-<n>.txt, and prints each one's place; it
+# waits for a dump when the app's log names a crash. Nothing for a passed
+# test, and nothing to do without a dump.
+ui_keep_backtraces() {
+  [ "$1" != 0 ] && [ -n "$UI_CORE_TAG" ] && [ -n "${MITCAD_UI_LOG_DIR:-}" ] || return 0
+  local runner name out
+  name=${0##*/}
+  name=${name%.sh}
+  for runner in "${MITCAD_TESTRUN_BIN:-}" "${UI_APP%/app/*}/core/mitcad-testrun"; do
+    [ -n "$runner" ] && [ -x "$runner" ] || continue
+    out=$("$runner" --crash-backtraces --tag "$UI_CORE_TAG" --since "$UI_CORE_SINCE" \
+      --out "$MITCAD_UI_LOG_DIR/${name%-test}" --dir "$PWD" ${UI_CORE_DIR:+--dir "$UI_CORE_DIR"} \
+      --log "$UI_LOG" 2>&1)
+    case $out in
+      *"unknown option --crash-backtraces"*) continue ;;
+    esac
+    [ -z "$out" ] || printf '%s\n' "$out"
+    return 0
+  done
+  echo "note: no backtrace of a crash: no test runner that reads them (MITCAD_TESTRUN_BIN or the build's core/mitcad-testrun)"
 }
 
 # trap: the shell's trap, which notes the test's exit status in
@@ -263,7 +479,7 @@ ui_app_pid() {
 ui_instance() {
   local var
   if [ -n "$UI_CURRENT" ]; then
-    for var in RUNNER LOG WINDOW MARK; do
+    for var in RUNNER LOG WINDOW MARK LEFT STEP; do
       local value="UI_$var"
       printf -v "UI_INSTANCE_${UI_CURRENT}_$var" '%s' "${!value:-}"
     done
@@ -271,7 +487,7 @@ ui_instance() {
   fi
   case " $UI_INSTANCES " in
   *" $1 "*)
-    for var in RUNNER LOG WINDOW MARK; do
+    for var in RUNNER LOG WINDOW MARK LEFT STEP; do
       local saved="UI_INSTANCE_${1}_$var"
       printf -v "UI_$var" '%s' "${!saved:-}"
     done
@@ -286,6 +502,8 @@ ui_instance() {
     UI_RUNNER=""
     UI_WINDOW=""
     UI_MARK=0
+    UI_LEFT=""
+    UI_STEP=""
     ;;
   esac
   UI_CURRENT=$1
@@ -368,6 +586,28 @@ ui_chooses_chrome() {
   return 1
 }
 
+# ui_exec_app program [arguments...]: becomes the program, in a background
+# job only (`ui_exec_app "$UI_APP" … > "$UI_LOG" 2>&1 &`, so that $! is the
+# program's process): started in UI_CORE_DIR when there is one (above,
+# mitcad#5782), where a crash's core dump can be written, with each argument
+# that names a file or folder relative to the test's working folder made
+# absolute; else where the test runs.
+ui_exec_app() {
+  if [ -n "$UI_CORE_DIR" ]; then
+    local arg args=()
+    for arg in "$@"; do
+      case $arg in
+        "" | /* | -*) ;;
+        *) [ -e "$PWD/$arg" ] && arg=$PWD/$arg ;;
+      esac
+      args+=("$arg")
+    done
+    cd "$UI_CORE_DIR" || exit 1
+    exec "${args[@]}"
+  fi
+  exec "$@"
+}
+
 # ui_start_app [app arguments...]: starts Mitcad, without gdb: gdb loads the
 # debug build's symbols at every start, and the app's crash handler logs a
 # crash's stack itself. UI_GDB=1 runs it under gdb (when available) for
@@ -422,16 +662,29 @@ ui_start_app() {
     pid=$(xdotool getwindowpid "$window" 2> /dev/null) || continue
     before+="$window:$pid "
   done
+  # The start's time and its files for the driver's end and its step in
+  # progress (mitcad#5740): this start's own, given to it alone (not
+  # exported; the driver takes them out of its environment).
+  UI_LAUNCHES=$((UI_LAUNCHES + 1))
+  UI_LEFT=$UI_CONFIG/ui-left.$UI_LAUNCHES
+  UI_STEP=$UI_CONFIG/ui-step.$UI_LAUNCHES
+  ui_now_ms
+  local launched=$UI_NOW_MS
   if [ "${UI_GDB:-0}" = 1 ] && command -v gdb > /dev/null; then
     # gdb's status is the app's (mitcad#1665): the backtrace only while the
     # app is stopped (on a signal), since a bt after a normal exit fails and
     # a batch gdb then exits non-zero although the test passed; a crash
     # still gives its backtrace and a non-zero status.
-    gdb -q -batch -return-child-result -ex "set debuginfod enabled off" -ex run \
+    MITCAD_TEST_LAUNCHED_MS=$launched MITCAD_TEST_LEFT_FILE=$UI_LEFT MITCAD_TEST_STEP_FILE=$UI_STEP \
+      gdb -q -batch -return-child-result -ex "set debuginfod enabled off" -ex run \
       -ex "python (gdb.execute('bt') if gdb.selected_inferior().pid else None)" \
       --args "$UI_APP" "${options[@]}" "$@" > "$UI_LOG" 2>&1 &
   else
-    "$UI_APP" "${options[@]}" "$@" > "$UI_LOG" 2>&1 &
+    # In UI_CORE_DIR where the system could not keep a crash's core dump
+    # where the test runs (ui_exec_app, mitcad#5782). Not under gdb, which
+    # takes the signal itself.
+    MITCAD_TEST_LAUNCHED_MS=$launched MITCAD_TEST_LEFT_FILE=$UI_LEFT MITCAD_TEST_STEP_FILE=$UI_STEP \
+      ui_exec_app "$UI_APP" "${options[@]}" "$@" > "$UI_LOG" 2>&1 &
   fi
   UI_RUNNER=$!
   # The main window is titled "<document> - MitCad <version>", "*" marking
@@ -462,6 +715,10 @@ ui_start_app() {
   xdotool windowfocus --sync "$UI_WINDOW" 2> /dev/null
   ui_sync
   eval "$(xdotool getwindowgeometry --shell "$UI_WINDOW")"
+  # Without a driver, the start is this function's time; a driver notes
+  # it itself, up to its first step (MITCAD_TEST_LAUNCHED_MS).
+  [ -n "${MITCAD_TEST_INPUT:-}" ] ||
+    ui_slow_note "$launched" "the application's start (its window shown, the application idle)"
 }
 
 # ui_sync [window]: waits until the app has handled the input sent so far
@@ -515,6 +772,41 @@ ui_fail() {
 ui_in_subshell() { [ "${BASH_SUBSHELL:-0}" -gt 0 ]; }
 ui_fail_begin() {
   if ui_in_subshell; then exec >&2; fi
+  ui_failure_picture
+}
+
+# ui_failure_picture: a picture of the screen at the test's failure
+# (mitcad#5742; not ui_capture, a test's own picture of a step),
+# taken by ui_fail_begin (every ui_fail, a test's own too) while the app is
+# still up: MITCAD_TEST_FAILURE_PICTURE.fail-<line>.png (set above), <line>
+# the test script's line of the call that failed, the display as `xwd -root`
+# dumps it, PNG of at most about 300 kB (xwd2png.py --max-bytes makes it
+# smaller to fit). None when the app has ended (a crash, its test driver's
+# own end) or when its test driver took one at its failed step ("TestDriver:
+# FAIL line" in the log, app/framework/TestDriver.hpp), and none without
+# MITCAD_TEST_FAILURE_PICTURE. Its place is printed, as "the screen at the
+# failure: <path>".
+ui_failure_picture() {
+  local prefix=${MITCAD_TEST_FAILURE_PICTURE:-} line=0 i picture dump
+  [ -n "$prefix" ] && [ -n "$UI_RUNNER" ] && kill -0 "$UI_RUNNER" 2> /dev/null || return 0
+  grep -q '^TestDriver: FAIL line' "$UI_LOG" 2> /dev/null && return 0
+  # The innermost call from the test script itself (its helpers' calls are
+  # in this file), not a test's own ui_fail calling ui_fail_begin.
+  for i in "${!BASH_SOURCE[@]}"; do
+    if [ "$i" -gt 0 ] && [ "${BASH_SOURCE[$i]}" = "$0" ] && [ "${FUNCNAME[$((i - 1))]}" != ui_fail_begin ]; then
+      line=${BASH_LINENO[$((i - 1))]}
+      break
+    fi
+  done
+  picture=$prefix.fail-$line.png
+  # In the test's data folder, which ui_cleanup removes.
+  dump=$UI_DATA/failure-screen.xwd
+  if xwd -root -silent > "$dump" 2> /dev/null &&
+    python3 -I "$UI_LIB_DIR/xwd2png.py" --max-bytes 300000 "$dump" "$picture" 2> /dev/null; then
+    echo "the screen at the failure: $picture"
+  else
+    echo "note: no picture of the screen at the failure (the display could not be read)"
+  fi
 }
 ui_fail_end() {
   if ui_in_subshell; then kill -USR1 "$$" 2> /dev/null; fi
@@ -622,7 +914,7 @@ ui_guard_check() {
   found=$(grep -m 3 '^Identifier in visible text: ' "$UI_LOG")
   [ -z "$found" ] && return 0
   echo "$found"
-  ui_fail "an internal identifier in text a person sees ($1; docs/ui-conventions.md, \"What a text says\")"
+  ui_fail "an internal identifier in text a person sees ($1; docs/ui/feedback.md, \"Explain and locate\")"
 }
 
 # ui_step "description" command...: runs a UI action (once the app computes
@@ -828,11 +1120,20 @@ ui_panel_reveal() {
   # panel's first row and scrolls with it, so a message revealed at the
   # panel's end (an expression typed letter by letter, an error on each
   # name not yet whole) can leave it above the view.
+  # And a row or check box of a cut's Affected components ("Cut target row
+  # C2@O2", CutTargetsPanel::places, mitcad#5866), logged among the places
+  # of the panel that holds it: the panel whose view was logged last. A row
+  # logged at the view's last pixels is under the panel's OK row (Extrude's
+  # Along row, mitcad#5760, put Part B's row 3 px above it in
+  # ui-cut-owner-only), and a click there reached no row.
   if [[ $1 =~ ^Panel\ (.+)\ (input|action|mark)\ [^\ ]+$ ]] || [[ $1 =~ ^Panel\ (.+)\ result\  ]] ||
     [[ $1 =~ ^Panel\ (.+)\ parameters$ ]]; then
     panel=${BASH_REMATCH[1]}
   elif [[ $1 == "Measure "* ]]; then
     panel=Measure
+  elif [[ $1 =~ ^Cut\ target\ (row|check)\  ]] &&
+    [[ $(grep -E -- '^Panel .+ view y ' "$UI_LOG" | tail -1) =~ ^Panel\ (.+)\ view\ y\  ]]; then
+    panel=${BASH_REMATCH[1]}
   else
     return 0
   fi
@@ -849,16 +1150,22 @@ ui_panel_reveal() {
     [[ $line =~ \ view\ y\ (-?[0-9]+)\ to\ (-?[0-9]+),\ scrolled\ [0-9]+\ of\ [0-9]+,\ bar\ at\ ([0-9]+),([0-9]+)$ ]] ||
       return 0
     top=${BASH_REMATCH[1]} bottom=${BASH_REMATCH[2]} bx=${BASH_REMATCH[3]} by=${BASH_REMATCH[4]}
-    place=$(grep -F -- "$1 at " "$UI_LOG" | tail -1)
+    # (A cut's row the page has scrolled away is "Cut target row C2@O2
+    # scrolled away at x,y", where the page would show it, mitcad#5866: its
+    # last "at" place can be one of an edit before.)
+    place=$(grep -F -e "$1 at " -e "$1 scrolled away at " "$UI_LOG" | tail -1)
     # A place above the view is negative ("at 878,-98"): a new message
     # scrolled into view (mitcad#1884) can leave the panel's top rows there.
     [[ $place =~ \ at\ (-?[0-9]+),(-?[0-9]+) ]] && [[ $place != *"(hidden)" ]] || return 0
     y=${BASH_REMATCH[2]}
-    [ "$y" -ge $((top + margin)) ] && [ "$y" -le $((bottom - margin)) ] && return 0
+    [[ $place != *" scrolled away at "* ]] && [ "$y" -ge $((top + margin)) ] && [ "$y" -le $((bottom - margin)) ] &&
+      return 0
     count=$(wc -l < "$UI_LOG")
-    # Button 5 scrolls the panel down (a place below the view), 4 up.
+    # Button 5 scrolls the panel down (a place below the view, or a row
+    # scrolled away in the view's lower half), 4 up.
     xdotool mousemove $((X + bx * UI_SCALE)) $((Y + by * UI_SCALE)) sleep 0.08 \
-      click "$([ "$y" -gt $((bottom - margin)) ] && echo 5 || echo 4)"
+      click "$([ "$y" -gt $((bottom - margin)) ] || { [[ $place == *" scrolled away at "* ]] &&
+        [ "$y" -gt $(((top + bottom) / 2)) ]; } && echo 5 || echo 4)"
     for j in $(seq 1 30); do
       grep -qF -- "$view" < <(tail -n +$((count + 1)) "$UI_LOG") && break
       sleep 0.1
@@ -915,15 +1222,19 @@ ui_logged_at() {
     "Browser "*) ui_browser_reveal "$1" ;;
     "Panel "*" input "*|"Panel "*" action "*|"Panel "*" mark "*|"Panel "*" result "*|"Panel "*" parameters"|"Measure "*)
       ui_panel_reveal "$1" ;;
+    "Cut target row "*|"Cut target check "*) ui_panel_reveal "$1" ;;
     "3D sketch item "*|"3D sketch reference "*|"3D sketch edit control "*) ui_sketch3d_reveal "$1" ;;
+    "Drawing panel "*) ui_drawing_panel_reveal "$1" ;;
   esac
   # (A single ellipsis and three dots match each other, mitcad#645.)
   for _ in $(seq 1 25); do
-    last=$(sed "s/…/.../g" "$UI_LOG" | grep -F -e "${1//…/...} at " -e "${1//…/...} out of sight" -e "${1//…/...} folded" | tail -1)
+    last=$(sed "s/…/.../g" "$UI_LOG" | grep -F -e "${1//…/...} at " -e "${1//…/...} out of sight" -e "${1//…/...} folded" \
+      -e "${1//…/...} scrolled away at " | tail -1)
     [ -n "$last" ] && break
     sleep 0.2
   done
   [[ $last != *" out of sight" ]] || ui_fail "'$1' is out of sight (scrolled away, folded or gone)"
+  [[ $last != *" scrolled away at "* ]] || ui_fail "'$1' is scrolled away in its panel (not revealed)"
   [[ $last != *" folded" ]] || ui_fail "'$1' is folded into the tabs' » (ui_click_tab chooses it there)"
   at=$(sed -n 's/.* at \([0-9]*\),\([0-9]*\).*/\1 \2/p' <<< "$last")
   [ -n "$at" ] || ui_fail "no position logged for '$1'"
@@ -1955,4 +2266,42 @@ ui_keyboard_layout() {
   setxkbmap -display "$DISPLAY" -layout "$1" || ui_fail "setxkbmap could not set the $1 keyboard layout"
   ui_sync
   echo "ok   the $1 keyboard layout is set"
+}
+
+# ui_drawing_panel_reveal "Drawing panel <name>[ text]": a field of the
+# drawing panel's page that the panel logs as "… out of sight" (the page is
+# higher than its room: with the 2D drafting's command line under the
+# sheet, mitcad#4735, its Drawing settings reach below it at 1280 x 800)
+# is wheeled into sight over the page's scroll bar: down, then up once the
+# page is at its end (DrawingWorkspace logs its places again after each
+# scroll). Nothing for a field in sight, one never logged, a page without a
+# scroll bar or a field hidden on the page: the caller then fails on its
+# "out of sight" (ui_logged_at) or on its own wait. Also used by tests
+# before they wait for a field's place to settle (mitcad#5618).
+ui_drawing_panel_reveal() {
+  local name=${1% text} last page bar button=5 count i j height inSight scrolled
+  ui_sync >&2
+  for i in $(seq 1 40); do
+    last=$(grep -F -e "$name at " -e "$name out of sight" "$UI_LOG" | tail -1)
+    [[ $last == *" out of sight" ]] || return 0
+    page=$(grep -E "^Drawing panel page height " "$UI_LOG" | tail -1)
+    [[ $page =~ height\ ([0-9]+),\ in\ sight\ ([0-9]+),\ scrolled\ ([0-9]+)$ ]] || return 0
+    height=${BASH_REMATCH[1]} inSight=${BASH_REMATCH[2]} scrolled=${BASH_REMATCH[3]}
+    if [ "$scrolled" -ge $((height - inSight)) ]; then
+      button=4
+    elif [ "$button" = 4 ] && [ "$scrolled" -eq 0 ]; then
+      return 0
+    fi
+    bar=$(grep -E "^Drawing panel page bar at [0-9]+,[0-9]+$" "$UI_LOG" | tail -1)
+    [[ $bar =~ \ at\ ([0-9]+),([0-9]+)$ ]] || return 0
+    count=$(wc -l < "$UI_LOG")
+    xdotool mousemove $((X + BASH_REMATCH[1] * UI_SCALE)) $((Y + BASH_REMATCH[2] * UI_SCALE)) sleep 0.08 \
+      click "$button"
+    for j in $(seq 1 30); do
+      grep -qF -- "Drawing panel page height " < <(tail -n +$((count + 1)) "$UI_LOG") && break
+      sleep 0.1
+    done
+    ui_sync >&2
+  done
+  return 0
 }

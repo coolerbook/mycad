@@ -3902,6 +3902,18 @@ void addEditText(CommandRegistry& registry, SketchController& c) {
     const sketch::TextData* t = picked.isEmpty() ? nullptr : c.model().text(picked.first().name);
     return t != nullptr && sketch::wrapInFrameShown(*t, onPath(s));
   };
+  // What Fit to Frame made of the height, with Fit to Frame on (mitcad#5708):
+  // the text as the last preview laid it out.
+  const auto fittedText = [&c](const CommandState& s) {
+    const Selection& picked = s.items(QStringLiteral("text"));
+    const sketch::TextData* t = picked.isEmpty() ? nullptr : c.model().text(picked.first().name);
+    if (t == nullptr || !s.checked(QStringLiteral("fit_frame"))) {
+      return QString();
+    }
+    const QJsonObject units = s.object(QStringLiteral("units"));
+    return sketch::fittedHeightText(*t, units.value(QStringLiteral("mm")).toDouble(1.0),
+                                    units.value(QStringLiteral("unit")).toString());
+  };
   // The panel from the text: as it opens, or when a text is picked in it
   // (mitcad#3084).
   const auto fill = [&c](CommandState& s, const sketch::TextData& t, const CommandContext& context) {
@@ -3933,6 +3945,20 @@ void addEditText(CommandRegistry& registry, SketchController& c) {
     s.setChoice(QStringLiteral("valign"), t.path.isEmpty() ? t.valign : t.pathValign);
     s.setText(QStringLiteral("spacing"),
               t.spacingExpression.isEmpty() ? QString::number(t.spacing) : t.spacingExpression);
+    // Line Spacing, Width Scale (%), Frame Margin and Fit to Frame
+    // (mitcad#5708); the units for the height Fit to Frame used.
+    const double unit = context.unitMillimetres();
+    s.setText(QStringLiteral("line_spacing"), t.lineSpacingExpression.isEmpty()
+                                                  ? QString::number(t.lineSpacing / unit, 'g', 12)
+                                                  : t.lineSpacingExpression);
+    s.setText(QStringLiteral("width_scale"),
+              t.widthScaleExpression.isEmpty() ? QString::number(t.widthScale, 'g', 12) : t.widthScaleExpression);
+    s.setText(QStringLiteral("frame_margin"), t.frameMarginExpression.isEmpty()
+                                                  ? QString::number(t.frameMargin / unit, 'g', 12)
+                                                  : t.frameMarginExpression);
+    s.setChecked(QStringLiteral("fit_frame"), t.fitFrame);
+    s.setObject(QStringLiteral("units"), QJsonObject{{QStringLiteral("mm"), unit},
+                                                     {QStringLiteral("unit"), context.lengthUnit()}});
     s.setChecked(QStringLiteral("flip_x"), t.flipX);
     s.setChecked(QStringLiteral("flip_y"), t.flipY);
     if (!t.path.isEmpty()) {
@@ -3947,7 +3973,8 @@ void addEditText(CommandRegistry& registry, SketchController& c) {
                    c)
           .withOnPick(fillOnPick(c, QStringLiteral("text"), lookup, fill,
                                  {QStringLiteral("height"), QStringLiteral("angle"), QStringLiteral("x"),
-                                  QStringLiteral("y"), QStringLiteral("spacing")}),
+                                  QStringLiteral("y"), QStringLiteral("spacing"), QStringLiteral("line_spacing"),
+                                  QStringLiteral("width_scale"), QStringLiteral("frame_margin")}),
                       false),
       // A box of several lines: Enter starts a new line (mitcad#2029).
       textInput(QStringLiteral("content"), QObject::tr("Text"))
@@ -3991,6 +4018,29 @@ void addEditText(CommandRegistry& registry, SketchController& c) {
       valueInput(QStringLiteral("spacing"), QObject::tr("Character Spacing (%)"), ValueKind::Unitless,
                  QStringLiteral("0"))
           .withTooltip(QObject::tr("Extra space between the characters, in percent of the height; 0: the font's")),
+      // Line Spacing, Width Scale (%), Frame Margin and Fit to Frame
+      // (mitcad#5708).
+      valueInput(QStringLiteral("line_spacing"), QObject::tr("Line Spacing"), ValueKind::Length, QStringLiteral("0"))
+          .withTooltip(QObject::tr("From one line's baseline to the next; 0 or empty: the font's"))
+          .withVisible([onPath](const CommandState& s) { return !onPath(s); }),
+      valueInput(QStringLiteral("width_scale"), QObject::tr("Width Scale (%)"), ValueKind::Unitless,
+                 QStringLiteral("100"))
+          .withTooltip(QObject::tr("How wide the characters are, in percent of the font's width")),
+      valueInput(QStringLiteral("frame_margin"), QObject::tr("Frame Margin"), ValueKind::Length, QStringLiteral("0"))
+          .withTooltip(QObject::tr("Space kept free inside each side of the frame"))
+          .withVisible(wrapShown),
+      checkInput(QStringLiteral("fit_frame"), QObject::tr("Fit to Frame"))
+          .withTooltip(QObject::tr("Makes the text smaller where it would not fit the frame, never larger than "
+                                   "its height"))
+          .withVisible(wrapShown),
+      // The height Fit to Frame used, as the preview laid the text out.
+      noteInput(
+          QStringLiteral("fitted"),
+          [fittedText](const CommandState& s) { return InputNote{fittedText(s), {}, {}}; },
+          [](int, const CommandState&, const CommandContext&) {})
+          .withVisible([wrapShown, fittedText](const CommandState& s) {
+            return wrapShown(s) && !fittedText(s).isEmpty();
+          }),
       checkInput(QStringLiteral("flip_x"), QObject::tr("Flip Horizontal"))
           .withTooltip(QObject::tr("Mirrors the text left to right; on a path, along the curve")),
       checkInput(QStringLiteral("flip_y"), QObject::tr("Flip Vertical"))
@@ -4070,6 +4120,26 @@ void addEditText(CommandRegistry& registry, SketchController& c) {
     }
     if (!std::isnan(s.value(QStringLiteral("spacing")))) {
       cmd.insert(QStringLiteral("spacing"), s.expression(QStringLiteral("spacing")));
+    }
+    // Line Spacing, Width Scale (%), Frame Margin and Fit to Frame
+    // (mitcad#5708): an empty field is the default, a field that holds no
+    // value leaves the text's.
+    if (edited != nullptr) {
+      const auto layoutValue = [&s](const QString& id) -> std::optional<QString> {
+        if (s.text(id).trimmed().isEmpty()) {
+          return QString();
+        }
+        if (std::isnan(s.value(id))) {
+          return std::nullopt;
+        }
+        return s.expression(id);
+      };
+      sketch::TextLayoutInput layout;
+      layout.lineSpacing = layoutValue(QStringLiteral("line_spacing"));
+      layout.widthScale = layoutValue(QStringLiteral("width_scale"));
+      layout.frameMargin = layoutValue(QStringLiteral("frame_margin"));
+      layout.fitFrame = s.checked(QStringLiteral("fit_frame"));
+      sketch::insertTextLayout(cmd, *edited, !s.items(QStringLiteral("path")).isEmpty(), layout);
     }
     cmd.insert(QStringLiteral("flip_x"), s.checked(QStringLiteral("flip_x")));
     cmd.insert(QStringLiteral("flip_y"), s.checked(QStringLiteral("flip_y")));
@@ -4630,6 +4700,757 @@ void addEditConvertToCurve(CommandRegistry& registry, SketchController& c) {
   registry.add(def);
 }
 
+// Simplify Spline (mitcad#5550): a spline of the sketch it takes, one the
+// model may change (not projected, not an equation curve's).
+bool simplifiable(SketchController& c, const SelectionItem& item) {
+  if (item.owner != c.uid()) {
+    return false;
+  }
+  const sketch::CurveData* curve = c.model().curve(item.name);
+  return curve != nullptr && curve->isSpline() && !curve->reference && c.model().equationOf(item.name) == nullptr;
+}
+
+// The panel's readout of a preview's answer (mitcad#5550): the points
+// before and after, the measured deviation beside the tolerance, why
+// nothing changed, and the constraints and dimensions that go with the
+// removed points (Keep Constrained Points off).
+QString simplifyReadout(const CommandContext& context, const QJsonObject& answer) {
+  const QJsonObject s = answer.value(QStringLiteral("simplify")).toObject();
+  if (s.isEmpty()) {
+    return QString();
+  }
+  QStringList lines;
+  lines << QObject::tr("Points: %1 before, %2 after")
+               .arg(s.value(QStringLiteral("points_before")).toInt())
+               .arg(s.value(QStringLiteral("points_after")).toInt());
+  lines << QObject::tr("Deviation %1 of tolerance %2")
+               .arg(cmd::lengthText(s.value(QStringLiteral("deviation")).toDouble(), context),
+                    cmd::lengthText(s.value(QStringLiteral("tolerance")).toDouble(), context));
+  const QString unchanged = s.value(QStringLiteral("unchanged")).toString();
+  if (unchanged == QStringLiteral("fewest_points")) {
+    lines << QObject::tr("Nothing to remove: the spline has the fewest points it can have.");
+  } else if (unchanged == QStringLiteral("all_kept")) {
+    lines << QObject::tr("Nothing to remove: every point of the spline is kept.");
+  } else if (unchanged == QStringLiteral("none_within_tolerance")) {
+    lines << QObject::tr("Nothing to remove: no point can go within the tolerance.");
+  }
+  QStringList gone;
+  for (const QJsonValue& value : s.value(QStringLiteral("removed_condition_kinds")).toArray()) {
+    const QJsonObject kind = value.toObject();
+    gone << (kind.value(QStringLiteral("dimension")).toBool()
+                 ? QObject::tr("Dimension")
+                 : sketch::constraintName(kind.value(QStringLiteral("type")).toString()));
+  }
+  if (!gone.isEmpty()) {
+    lines << QObject::tr("Removed with the points: %1").arg(gone.join(QStringLiteral(", ")));
+  }
+  return lines.join(QLatin1Char('\n'));
+}
+
+// Simplify Spline (mitcad#5550, GitHub #1373): one spline loses the points
+// its shape does not need within Tolerance, changed in place. Keep
+// Constrained Points and Keep End Directions (both on by default), Show
+// Curvature for the Curvature Comb of the previewed spline. The preview is
+// the simplified sketch, the original drawn dashed behind it; each change
+// previews again from the original; the readout gives the points before
+// and after, the deviation beside the tolerance, why nothing changed and
+// what goes with the removed points. Cancel leaves the sketch, OK is one
+// undo step (none when nothing changed).
+void addSimplifySpline(CommandRegistry& registry, SketchController& c) {
+  CommandDef def = sketchCommand("sketch.simplify_spline", QObject::tr("Simplify Spline…"), "simplify-spline",
+                                 CommandDef::Kind::Feature);
+  def.sketchCommand = true;
+  def.tooltip = QObject::tr("Removes the points a spline does not need to keep its shape");
+  def.keywords = {QStringLiteral("spline"), QStringLiteral("points"), QStringLiteral("reduce"),
+                  QStringLiteral("fewer"), QStringLiteral("smooth"), QStringLiteral("tolerance")};
+  def.inputs = {
+      selectionInput(QStringLiteral("curve"), QObject::tr("Spline"), SelectKind::SketchCurve, 1, 1)
+          .withAccepts([&c](const SelectionItem& item) { return simplifiable(c, item); })
+          .withRefusedHint([](const SelectionItem&, const CommandState&) {
+            return QObject::tr("Simplify Spline takes a spline of this sketch.");
+          })
+          .withTooltip(QObject::tr("The spline to simplify")),
+      valueInput(QStringLiteral("tolerance"), QObject::tr("Tolerance"), ValueKind::Length, QStringLiteral("0.01 mm"))
+          .withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("How far the simplified spline may be from the original")),
+      checkInput(QStringLiteral("keep_constrained"), QObject::tr("Keep Constrained Points"), true)
+          .withTooltip(QObject::tr("Keep points with constraints or dimensions, fixed points and own tangents")),
+      checkInput(QStringLiteral("keep_end_directions"), QObject::tr("Keep End Directions"), true)
+          .withTooltip(QObject::tr("Keep the directions at the ends of an open spline")),
+      checkInput(QStringLiteral("show_curvature"), QObject::tr("Show Curvature"))
+          .withTooltip(QObject::tr("Draw the Curvature Comb of the previewed spline")),
+  };
+  def.build = [&c](const CommandState& s, const CommandContext&) -> Built {
+    const Selection& picked = s.items(QStringLiteral("curve"));
+    if (picked.isEmpty()) {
+      return Built::failure(QObject::tr("Pick a spline."), QStringLiteral("curve"));
+    }
+    const double tolerance = s.value(QStringLiteral("tolerance"));
+    if (!(tolerance > 0.0) || !std::isfinite(tolerance)) {
+      return Built::failure(QObject::tr("The tolerance must be greater than 0."), QStringLiteral("tolerance"));
+    }
+    QJsonObject cmd = base(c, "sketch.simplify_spline");
+    cmd.insert(QStringLiteral("curve"), picked.first().name);
+    cmd.insert(QStringLiteral("tolerance"), tolerance);
+    cmd.insert(QStringLiteral("keep_constrained"), s.checked(QStringLiteral("keep_constrained")));
+    cmd.insert(QStringLiteral("keep_end_directions"), s.checked(QStringLiteral("keep_end_directions")));
+    return Built::of(cmd);
+  };
+  def.undoLabel = [&c](const CommandState&, const CommandContext& context) {
+    return QObject::tr("Simplify Spline in %1").arg(context.featureName(c.uid()));
+  };
+  // The last answer of a preview that applied: the readout, the original
+  // behind it and the spline Show Curvature combs.
+  struct Shown {
+    QJsonObject answer;
+    bool comb = false;
+  };
+  const auto shown = std::make_shared<Shown>();
+  const auto curveOf = [](const QJsonObject& answer) {
+    return answer.value(QStringLiteral("simplify")).toObject().value(QStringLiteral("curve")).toString();
+  };
+  const auto combNow = [&c, shown, curveOf] {
+    const QString curve = curveOf(shown->answer);
+    c.setPreviewCurvatureComb(shown->comb && !curve.isEmpty() ? QStringList{curve} : QStringList());
+  };
+  def.sketchPreviewShown = [&c, shown, combNow, curveOf](const QJsonObject& answer) {
+    shown->answer = answer;
+    const QJsonObject original =
+        answer.value(QStringLiteral("simplify")).toObject().value(QStringLiteral("original")).toObject();
+    if (original.isEmpty()) {
+      c.setPreviewOriginal(std::nullopt, QString());
+    } else {
+      c.setPreviewOriginal(sketch::curveFromJson(original.value(QStringLiteral("type")).toString(),
+                                                 original.value(QStringLiteral("geometry")).toObject()),
+                           curveOf(answer));
+    }
+    combNow();
+  };
+  for (InputDef& input : def.inputs) {
+    if (input.id == QStringLiteral("show_curvature")) {
+      input.withOnChange([shown, combNow](CommandState& s, const CommandContext&) {
+        shown->comb = s.checked(QStringLiteral("show_curvature"));
+        combNow();
+      });
+    }
+  }
+  def.note = [shown](const CommandState&, const CommandContext& context) {
+    return simplifyReadout(context, shown->answer);
+  };
+  def.ended = [&c, shown](bool) {
+    *shown = Shown();
+    c.setPreviewCurvatureComb(QStringList());
+    c.setPreviewOriginal(std::nullopt, QString());
+  };
+  // "Simplify Spline c12: tolerance 0.01 mm, keep constrained points on,
+  // keep end directions on", for the UI tests.
+  def.describe = [](const CommandState& s, const CommandContext&) {
+    const Selection& picked = s.items(QStringLiteral("curve"));
+    const auto onOff = [&s](const char* key) {
+      return s.checked(QString::fromLatin1(key)) ? QStringLiteral("on") : QStringLiteral("off");
+    };
+    return QStringLiteral("Simplify Spline %1: tolerance %2, keep constrained points %3, keep end directions %4")
+        .arg(picked.isEmpty() ? QString() : picked.first().name, s.expression(QStringLiteral("tolerance")),
+             onOff("keep_constrained"), onOff("keep_end_directions"));
+  };
+  registry.add(def);
+}
+
+// Sketch repair for imported outlines (mitcad#5835,
+// core/sketch/src/repair.rs, reference/sketch-geometry.md "Sketch repair
+// for imported outlines"): Join Open Ends…, Close with a Line, Remove
+// Duplicates, Merge Regions, Fit to Lines and Arcs…, Check Sketch and Clean
+// Up… in the Modify group. Each previews its result with a readout of what
+// it does (the model's `repair`); OK is one undo step, none when nothing
+// changes. Check Sketch and Clean Up list the places left, each painted
+// while the pointer is over its row and selected and zoomed to by Show.
+
+// How many places Check Sketch and Clean Up list as rows.
+constexpr int kRepairRows = 8;
+
+// The repairs' Curves: none picked takes all the sketch's own profile
+// curves.
+InputDef repairCurvesInput(SketchController& c) {
+  return selectionInput(QStringLiteral("curves"), QObject::tr("Curves"), SelectKind::SketchCurve, 0, 0)
+      .withAccepts(ofSketch(c))
+      .withTooltip(QObject::tr("The curves to repair; with none picked, all of the sketch's own profile curves"));
+}
+
+void addRepairCurves(QJsonObject& cmd, const CommandState& s) {
+  const Selection& picked = s.items(QStringLiteral("curves"));
+  if (!picked.isEmpty()) {
+    cmd.insert(QStringLiteral("curves"), names(picked));
+  }
+}
+
+// The last preview's `repair` answer.
+struct RepairShown {
+  QJsonObject repair;
+};
+
+std::shared_ptr<RepairShown> showRepair(CommandDef& def) {
+  auto shown = std::make_shared<RepairShown>();
+  def.sketchPreviewShown = [shown](const QJsonObject& answer) {
+    shown->repair = answer.value(QStringLiteral("repair")).toObject();
+  };
+  def.ended = [shown](bool) { *shown = RepairShown(); };
+  return shown;
+}
+
+int repairCount(const QJsonObject& object, const char* key) {
+  return object.value(QLatin1String(key)).toArray().size();
+}
+
+// Open and closed outlines before and after.
+QString outlinesLine(const QJsonObject& before, const QJsonObject& after) {
+  return QObject::tr("Open outlines: %1 before, %2 after. Closed outlines: %3 before, %4 after.")
+      .arg(before.value(QStringLiteral("open")).toInt())
+      .arg(after.value(QStringLiteral("open")).toInt())
+      .arg(before.value(QStringLiteral("closed")).toInt())
+      .arg(after.value(QStringLiteral("closed")).toInt());
+}
+
+QString joinedLines(SketchController& c, const QJsonObject& joined) {
+  QStringList lines;
+  const int pairs = repairCount(joined, "joined");
+  const int bridged = repairCount(joined, "bridged");
+  if (pairs > 0) {
+    lines << QObject::tr("Joins %n pair(s) of ends.", nullptr, pairs);
+  }
+  if (bridged > 0) {
+    lines << QObject::tr("Closes %n wider gap(s) with lines.", nullptr, bridged);
+  }
+  if (pairs == 0 && bridged == 0) {
+    lines << QObject::tr("No two loose ends are within the tolerance of each other.");
+  }
+  const QJsonArray wider = joined.value(QStringLiteral("wider")).toArray();
+  if (!wider.isEmpty()) {
+    double widest = 0.0;
+    for (const QJsonValue& gap : wider) {
+      widest = std::max(widest, gap.toObject().value(QStringLiteral("width")).toDouble());
+    }
+    lines << QObject::tr("%n gap(s) wider than the tolerance stay open, the widest %1: Bridge Larger Gaps closes "
+                         "them with lines.",
+                         nullptr, wider.size())
+                 .arg(c.formatLength(widest));
+  }
+  return lines.join(QLatin1Char(' '));
+}
+
+QString duplicatesLine(const QJsonArray& removed) {
+  int same = 0;
+  int overlapping = 0;
+  int empty = 0;
+  for (const QJsonValue& value : removed) {
+    const QString how = value.toObject().value(QStringLiteral("how")).toString();
+    if (how == QStringLiteral("zero_length")) {
+      ++empty;
+    } else if (how == QStringLiteral("same")) {
+      ++same;
+    } else {
+      ++overlapping;
+    }
+  }
+  if (same + overlapping + empty == 0) {
+    return QObject::tr("No curve repeats or overlaps another, and none has no length.");
+  }
+  QStringList parts;
+  if (same > 0) {
+    parts << QObject::tr("Removes %n repeated curve(s).", nullptr, same);
+  }
+  if (overlapping > 0) {
+    parts << QObject::tr("Removes or joins %n overlapping line(s).", nullptr, overlapping);
+  }
+  if (empty > 0) {
+    parts << QObject::tr("Removes %n piece(s) of no length.", nullptr, empty);
+  }
+  return parts.join(QLatin1Char(' '));
+}
+
+QString mergedLine(const QJsonObject& merged) {
+  const int groups = merged.value(QStringLiteral("groups")).toInt();
+  QStringList parts;
+  if (groups == 0) {
+    parts << QObject::tr("No closed outlines cross each other.");
+  } else {
+    parts << QObject::tr("Welds %n overlapping outline(s) into the area they cover together.", nullptr,
+                         merged.value(QStringLiteral("outlines")).toInt());
+  }
+  const int branched = merged.value(QStringLiteral("branched")).toInt();
+  if (branched > 0) {
+    parts << QObject::tr("%n outline(s) that branch stay as they are.", nullptr, branched);
+  }
+  return parts.join(QLatin1Char(' '));
+}
+
+QString fittedLine(SketchController& c, const QJsonObject& fitted) {
+  const int replaced = repairCount(fitted, "replaced");
+  if (repairCount(fitted, "made") == 0) {
+    return QObject::tr("Nothing to fit: no spline, conic, ellipse or polyline among the curves.");
+  }
+  return QObject::tr("Replaces %n curve(s) with lines, arcs and circles", nullptr, replaced) +
+         QObject::tr(" (lines: %1, arcs: %2, circles: %3; the largest deviation %4).")
+             .arg(fitted.value(QStringLiteral("lines")).toInt())
+             .arg(fitted.value(QStringLiteral("arcs")).toInt())
+             .arg(fitted.value(QStringLiteral("circles")).toInt())
+             .arg(c.formatLength(fitted.value(QStringLiteral("deviation")).toDouble()));
+}
+
+// What Check Sketch found, by kind.
+QString problemsLine(const QJsonObject& repair) {
+  const QJsonObject kinds = repair.value(QStringLiteral("kinds")).toObject();
+  const int unresolved = repair.value(QStringLiteral("unresolved")).toInt();
+  const int tolerated = repair.value(QStringLiteral("tolerated")).toInt();
+  QStringList parts;
+  if (unresolved == 0) {
+    parts << QObject::tr("No problems found.");
+  } else {
+    parts << QObject::tr("Loose ends: %1. Crossings: %2. Self-intersections: %3. Duplicates: %4. Zero-length "
+                         "pieces: %5.")
+                 .arg(kinds.value(QStringLiteral("loose_end")).toInt())
+                 .arg(kinds.value(QStringLiteral("crossing")).toInt())
+                 .arg(kinds.value(QStringLiteral("self_intersection")).toInt())
+                 .arg(kinds.value(QStringLiteral("duplicate")).toInt())
+                 .arg(kinds.value(QStringLiteral("zero_length")).toInt());
+  }
+  if (tolerated > 0) {
+    parts << QObject::tr("%n overlap(s) of closed outlines V-Carve takes.", nullptr, tolerated);
+  }
+  return parts.join(QLatin1Char(' '));
+}
+
+QString problemTitle(const QJsonObject& problem) {
+  if (problem.value(QStringLiteral("tolerated")).toBool()) {
+    return QObject::tr("Overlap V-Carve takes");
+  }
+  const QString kind = problem.value(QStringLiteral("kind")).toString();
+  if (kind == QStringLiteral("loose_end")) {
+    return QObject::tr("Loose end");
+  }
+  if (kind == QStringLiteral("crossing")) {
+    return QObject::tr("Outlines cross");
+  }
+  if (kind == QStringLiteral("self_intersection")) {
+    return QObject::tr("Outline crosses itself");
+  }
+  if (kind == QStringLiteral("duplicate")) {
+    return QObject::tr("Curve on another");
+  }
+  return QObject::tr("Piece of no length");
+}
+
+// A row for each of the first places a check lists: painted while the
+// pointer is over it, Show selects its curves and zooms to them.
+void addProblemRows(CommandDef& def, SketchController& c, const std::shared_ptr<RepairShown>& shown) {
+  for (int k = 0; k < kRepairRows; ++k) {
+    const auto problem = [shown, k]() {
+      const QJsonArray problems = shown->repair.value(QStringLiteral("problems")).toArray();
+      return k < problems.size() ? problems.at(k).toObject() : QJsonObject();
+    };
+    def.inputs.push_back(noteInput(
+        QStringLiteral("place_%1").arg(k),
+        [problem](const CommandState&) {
+          InputNote note;
+          const QJsonObject p = problem();
+          if (p.isEmpty()) {
+            return note;
+          }
+          note.text = problemTitle(p);
+          note.actions = {QObject::tr("Show")};
+          note.places = QJsonArray{p.value(QStringLiteral("place"))};
+          return note;
+        },
+        [&c, problem](int, const CommandState&, const CommandContext&) {
+          const QJsonObject p = problem();
+          QStringList ids;
+          for (const QJsonValue& curve : p.value(QStringLiteral("curves")).toArray()) {
+            ids << curve.toString();
+          }
+          const QString point = p.value(QStringLiteral("point")).toString();
+          if (!point.isEmpty()) {
+            ids << point;
+          }
+          if (!ids.isEmpty()) {
+            c.selectEntities(ids, true, true);
+          }
+        }));
+  }
+}
+
+// How many places are not listed as rows.
+QString moreLine(const QJsonObject& repair) {
+  const int listed = repair.value(QStringLiteral("problems")).toArray().size();
+  return listed > kRepairRows ? QObject::tr("%n more place(s) not listed.", nullptr, listed - kRepairRows)
+                              : QString();
+}
+
+InputDef repairToleranceInput(const char* id, const QString& label, const QString& defaultText,
+                              const QString& tooltip) {
+  return valueInput(QString::fromLatin1(id), label, ValueKind::Length, defaultText)
+      .withStepMinimum(0.0, true)
+      .withTooltip(tooltip);
+}
+
+// A tolerance above 0, or the failure that says so.
+std::optional<Built> badTolerance(const CommandState& s, const char* id) {
+  const double tolerance = s.value(QString::fromLatin1(id));
+  if (!(tolerance > 0.0) || !std::isfinite(tolerance)) {
+    return Built::failure(QObject::tr("The tolerance must be greater than 0."), QString::fromLatin1(id));
+  }
+  return std::nullopt;
+}
+
+void addJoinOpenEnds(CommandRegistry& registry, SketchController& c) {
+  CommandDef def = sketchCommand("sketch.join_open_ends", QObject::tr("Join Open Ends…"), "stitch",
+                                 CommandDef::Kind::Feature);
+  def.sketchCommand = true;
+  def.tooltip = QObject::tr("Joins curve ends that lie within a tolerance of each other into one point");
+  def.keywords = {QStringLiteral("gap"), QStringLiteral("open"), QStringLiteral("close"), QStringLiteral("heal"),
+                  QStringLiteral("repair"), QStringLiteral("svg"), QStringLiteral("dxf")};
+  def.inputs = {
+      repairCurvesInput(c),
+      repairToleranceInput("tolerance", QObject::tr("Tolerance"), QStringLiteral("0.05 mm"),
+                           QObject::tr("Ends at most this far apart are joined")),
+      checkInput(QStringLiteral("bridge"), QObject::tr("Bridge Larger Gaps"))
+          .withTooltip(QObject::tr("Also closes wider gaps with lines, up to Bridge Up To")),
+      repairToleranceInput("bridge_up_to", QObject::tr("Bridge Up To"), QStringLiteral("1 mm"),
+                           QObject::tr("The widest gap closed with a line"))
+          .withVisible([](const CommandState& s) { return s.checked(QStringLiteral("bridge")); }),
+  };
+  def.build = [&c](const CommandState& s, const CommandContext&) -> Built {
+    if (const auto bad = badTolerance(s, "tolerance")) {
+      return *bad;
+    }
+    QJsonObject cmd = base(c, "sketch.join_open_ends");
+    addRepairCurves(cmd, s);
+    const double tolerance = s.value(QStringLiteral("tolerance"));
+    cmd.insert(QStringLiteral("tolerance"), tolerance);
+    if (s.checked(QStringLiteral("bridge"))) {
+      const double widest = s.value(QStringLiteral("bridge_up_to"));
+      if (!(widest > tolerance) || !std::isfinite(widest)) {
+        return Built::failure(QObject::tr("Bridge Up To must be greater than the tolerance."),
+                              QStringLiteral("bridge_up_to"));
+      }
+      cmd.insert(QStringLiteral("bridge"), widest);
+    }
+    return Built::of(cmd);
+  };
+  const auto shown = showRepair(def);
+  def.note = [&c, shown](const CommandState&, const CommandContext&) {
+    if (shown->repair.isEmpty()) {
+      return QString();
+    }
+    return outlinesLine(shown->repair.value(QStringLiteral("before")).toObject(),
+                        shown->repair.value(QStringLiteral("after")).toObject()) +
+           QLatin1Char('\n') + joinedLines(c, shown->repair);
+  };
+  def.undoLabel = [&c](const CommandState&, const CommandContext& context) {
+    return QObject::tr("Join Open Ends in %1").arg(context.featureName(c.uid()));
+  };
+  def.describe = [](const CommandState& s, const CommandContext&) {
+    return QStringLiteral("Join Open Ends: tolerance %1, bridge %2")
+        .arg(s.expression(QStringLiteral("tolerance")),
+             s.checked(QStringLiteral("bridge")) ? s.expression(QStringLiteral("bridge_up_to"))
+                                                 : QStringLiteral("off"));
+  };
+  registry.add(def);
+}
+
+void addCloseWithLine(CommandRegistry& registry, SketchController& c) {
+  CommandDef def =
+      sketchCommand("sketch.close_with_line", QObject::tr("Close with a Line"), "line", CommandDef::Kind::Feature);
+  def.sketchCommand = true;
+  def.tooltip = QObject::tr("Closes an open outline with a line between its two loose ends");
+  def.keywords = {QStringLiteral("gap"), QStringLiteral("open"), QStringLiteral("close"), QStringLiteral("repair")};
+  def.inputs = {
+      selectionInput(QStringLiteral("curve"), QObject::tr("Curve"), SelectKind::SketchCurve, 1, 1)
+          .withAccepts(ofSketch(c))
+          .withTooltip(QObject::tr("A curve of the open outline to close")),
+  };
+  def.build = [&c](const CommandState& s, const CommandContext&) -> Built {
+    const Selection& picked = s.items(QStringLiteral("curve"));
+    if (picked.isEmpty()) {
+      return Built::failure(QObject::tr("Pick a curve of the open outline."), QStringLiteral("curve"));
+    }
+    QJsonObject cmd = base(c, "sketch.close_with_line");
+    cmd.insert(QStringLiteral("curve"), picked.first().name);
+    return Built::of(cmd);
+  };
+  const auto shown = showRepair(def);
+  def.note = [&c, shown](const CommandState&, const CommandContext&) {
+    if (shown->repair.isEmpty()) {
+      return QString();
+    }
+    return QObject::tr("Closes the outline with a line %1 long.")
+        .arg(c.formatLength(shown->repair.value(QStringLiteral("gap")).toDouble()));
+  };
+  def.undoLabel = [&c](const CommandState&, const CommandContext& context) {
+    return QObject::tr("Close with a Line in %1").arg(context.featureName(c.uid()));
+  };
+  def.describe = [](const CommandState& s, const CommandContext&) {
+    const Selection& picked = s.items(QStringLiteral("curve"));
+    return QStringLiteral("Close with a Line %1").arg(picked.isEmpty() ? QString() : picked.first().name);
+  };
+  registry.add(def);
+}
+
+void addRemoveDuplicates(CommandRegistry& registry, SketchController& c) {
+  CommandDef def = sketchCommand("sketch.remove_duplicates", QObject::tr("Remove Duplicates"),
+                                 "sketch-clean-up-projections", CommandDef::Kind::Feature);
+  def.sketchCommand = true;
+  def.tooltip = QObject::tr("Removes repeated curves, lines lying on another and pieces of no length");
+  def.keywords = {QStringLiteral("duplicate"), QStringLiteral("overlapping"), QStringLiteral("double"),
+                  QStringLiteral("repair"), QStringLiteral("zero length")};
+  def.inputs = {repairCurvesInput(c)};
+  def.build = [&c](const CommandState& s, const CommandContext&) -> Built {
+    QJsonObject cmd = base(c, "sketch.remove_duplicates");
+    addRepairCurves(cmd, s);
+    return Built::of(cmd);
+  };
+  const auto shown = showRepair(def);
+  def.note = [shown](const CommandState&, const CommandContext&) {
+    if (shown->repair.isEmpty()) {
+      return QString();
+    }
+    return duplicatesLine(shown->repair.value(QStringLiteral("removed")).toArray());
+  };
+  def.undoLabel = [&c](const CommandState&, const CommandContext& context) {
+    return QObject::tr("Remove Duplicates in %1").arg(context.featureName(c.uid()));
+  };
+  def.describe = [](const CommandState&, const CommandContext&) { return QStringLiteral("Remove Duplicates"); };
+  registry.add(def);
+}
+
+void addMergeRegions(CommandRegistry& registry, SketchController& c) {
+  CommandDef def =
+      sketchCommand("sketch.merge_regions", QObject::tr("Merge Regions"), "layer-merge", CommandDef::Kind::Feature);
+  def.sketchCommand = true;
+  def.tooltip = QObject::tr("Welds overlapping closed outlines into one, keeping the counters");
+  def.keywords = {QStringLiteral("union"), QStringLiteral("overlap"), QStringLiteral("weld"), QStringLiteral("merge"),
+                  QStringLiteral("repair")};
+  def.inputs = {repairCurvesInput(c)};
+  def.build = [&c](const CommandState& s, const CommandContext&) -> Built {
+    QJsonObject cmd = base(c, "sketch.merge_regions");
+    addRepairCurves(cmd, s);
+    return Built::of(cmd);
+  };
+  const auto shown = showRepair(def);
+  def.note = [shown](const CommandState&, const CommandContext&) {
+    return shown->repair.isEmpty() ? QString() : mergedLine(shown->repair);
+  };
+  def.undoLabel = [&c](const CommandState&, const CommandContext& context) {
+    return QObject::tr("Merge Regions in %1").arg(context.featureName(c.uid()));
+  };
+  def.describe = [](const CommandState&, const CommandContext&) { return QStringLiteral("Merge Regions"); };
+  registry.add(def);
+}
+
+void addFitLinesAndArcs(CommandRegistry& registry, SketchController& c) {
+  CommandDef def = sketchCommand("sketch.fit_lines_and_arcs", QObject::tr("Fit to Lines and Arcs…"), "polyline",
+                                 CommandDef::Kind::Feature);
+  def.sketchCommand = true;
+  def.tooltip = QObject::tr("Replaces splines and polylines with lines, arcs and circles within a tolerance");
+  def.keywords = {QStringLiteral("spline"), QStringLiteral("bezier"), QStringLiteral("polyline"),
+                  QStringLiteral("arc"), QStringLiteral("biarc"), QStringLiteral("repair")};
+  def.inputs = {
+      repairCurvesInput(c),
+      repairToleranceInput("tolerance", QObject::tr("Tolerance"), QStringLiteral("0.01 mm"),
+                           QObject::tr("How far the lines and arcs may be from the curves they replace")),
+      valueInput(QStringLiteral("max_angle"), QObject::tr("Max Angle"), ValueKind::Angle, QStringLiteral("30 deg"))
+          .withStepMinimum(0.0, true)
+          .withTooltip(QObject::tr("Where the curves turn by more than this, a corner is kept")),
+      checkInput(QStringLiteral("keep_originals"), QObject::tr("Keep Originals"))
+          .withTooltip(QObject::tr("Keep the replaced curves as construction geometry")),
+  };
+  def.build = [&c](const CommandState& s, const CommandContext&) -> Built {
+    if (const auto bad = badTolerance(s, "tolerance")) {
+      return *bad;
+    }
+    // The panel's angle is in radians; the command takes degrees.
+    const double degrees = s.value(QStringLiteral("max_angle")) * 180.0 / 3.14159265358979323846;
+    if (!(degrees > 0.0 && degrees <= 180.0)) {
+      return Built::failure(QObject::tr("Max Angle must be more than 0 and at most 180 degrees."),
+                            QStringLiteral("max_angle"));
+    }
+    QJsonObject cmd = base(c, "sketch.fit_lines_and_arcs");
+    addRepairCurves(cmd, s);
+    cmd.insert(QStringLiteral("tolerance"), s.value(QStringLiteral("tolerance")));
+    cmd.insert(QStringLiteral("max_angle"), degrees);
+    cmd.insert(QStringLiteral("keep_originals"), s.checked(QStringLiteral("keep_originals")));
+    return Built::of(cmd);
+  };
+  const auto shown = showRepair(def);
+  def.note = [&c, shown](const CommandState&, const CommandContext&) {
+    return shown->repair.isEmpty() ? QString() : fittedLine(c, shown->repair);
+  };
+  def.undoLabel = [&c](const CommandState&, const CommandContext& context) {
+    return QObject::tr("Fit to Lines and Arcs in %1").arg(context.featureName(c.uid()));
+  };
+  def.describe = [](const CommandState& s, const CommandContext&) {
+    return QStringLiteral("Fit to Lines and Arcs: tolerance %1, max angle %2, keep originals %3")
+        .arg(s.expression(QStringLiteral("tolerance")), s.expression(QStringLiteral("max_angle")),
+             s.checked(QStringLiteral("keep_originals")) ? QStringLiteral("on") : QStringLiteral("off"));
+  };
+  registry.add(def);
+}
+
+void addCheckSketch(CommandRegistry& registry, SketchController& c) {
+  CommandDef def =
+      sketchCommand("sketch.check", QObject::tr("Check Sketch"), "check-geometry", CommandDef::Kind::Feature);
+  def.sketchCommand = true;
+  def.tooltip = QObject::tr("Lists loose ends, crossings and duplicates that keep outlines open");
+  def.keywords = {QStringLiteral("check"), QStringLiteral("validate"), QStringLiteral("open"),
+                  QStringLiteral("crossing"), QStringLiteral("self-intersection"), QStringLiteral("duplicate"),
+                  QStringLiteral("repair")};
+  def.inputs = {
+      repairCurvesInput(c),
+      checkInput(QStringLiteral("v_carve"), QObject::tr("V-Carve Overlaps"))
+          .withTooltip(QObject::tr("Closed outlines may overlap, as V-Carve carves the area they cover together")),
+      checkInput(QStringLiteral("repair"), QObject::tr("Remove Exact Duplicates"))
+          .withTooltip(QObject::tr("Removes repeated curves and pieces of no length, the only safe repairs")),
+  };
+  const auto shown = showRepair(def);
+  addProblemRows(def, c, shown);
+  def.build = [&c](const CommandState& s, const CommandContext&) -> Built {
+    QJsonObject cmd = base(c, "sketch.check");
+    addRepairCurves(cmd, s);
+    cmd.insert(QStringLiteral("v_carve"), s.checked(QStringLiteral("v_carve")));
+    cmd.insert(QStringLiteral("repair"), s.checked(QStringLiteral("repair")));
+    return Built::of(cmd);
+  };
+  def.note = [shown](const CommandState&, const CommandContext&) {
+    if (shown->repair.isEmpty()) {
+      return QString();
+    }
+    QStringList lines;
+    const QJsonArray repaired = shown->repair.value(QStringLiteral("repaired")).toArray();
+    if (!repaired.isEmpty()) {
+      lines << duplicatesLine(repaired);
+    }
+    lines << problemsLine(shown->repair);
+    const QString more = moreLine(shown->repair);
+    if (!more.isEmpty()) {
+      lines << more;
+    }
+    return lines.join(QLatin1Char('\n'));
+  };
+  def.undoLabel = [&c](const CommandState&, const CommandContext& context) {
+    return QObject::tr("Check Sketch in %1").arg(context.featureName(c.uid()));
+  };
+  def.describe = [](const CommandState& s, const CommandContext&) {
+    return QStringLiteral("Check Sketch: v-carve %1, repair %2")
+        .arg(s.checked(QStringLiteral("v_carve")) ? QStringLiteral("on") : QStringLiteral("off"),
+             s.checked(QStringLiteral("repair")) ? QStringLiteral("on") : QStringLiteral("off"));
+  };
+  registry.add(def);
+}
+
+void addCleanUp(CommandRegistry& registry, SketchController& c) {
+  CommandDef def =
+      sketchCommand("sketch.clean_up", QObject::tr("Clean Up…"), "mesh-repair", CommandDef::Kind::Feature);
+  def.sketchCommand = true;
+  def.tooltip = QObject::tr("Removes duplicates, joins open ends and checks the sketch in one step");
+  def.keywords = {QStringLiteral("repair"), QStringLiteral("heal"), QStringLiteral("gap"), QStringLiteral("duplicate"),
+                  QStringLiteral("svg"), QStringLiteral("dxf"), QStringLiteral("import")};
+  const auto fitOn = [](const CommandState& s) { return s.checked(QStringLiteral("fit")); };
+  def.inputs = {
+      repairCurvesInput(c),
+      repairToleranceInput("tolerance", QObject::tr("Tolerance"), QStringLiteral("0.05 mm"),
+                           QObject::tr("Ends at most this far apart are joined")),
+      checkInput(QStringLiteral("bridge"), QObject::tr("Bridge Larger Gaps"))
+          .withTooltip(QObject::tr("Also closes wider gaps with lines, up to Bridge Up To")),
+      repairToleranceInput("bridge_up_to", QObject::tr("Bridge Up To"), QStringLiteral("1 mm"),
+                           QObject::tr("The widest gap closed with a line"))
+          .withVisible([](const CommandState& s) { return s.checked(QStringLiteral("bridge")); }),
+      checkInput(QStringLiteral("merge_regions"), QObject::tr("Merge Regions"))
+          .withTooltip(QObject::tr("Welds closed outlines that overlap, keeping the counters")),
+      checkInput(QStringLiteral("fit"), QObject::tr("Fit to Lines and Arcs"))
+          .withTooltip(QObject::tr("Replaces splines and polylines with lines, arcs and circles")),
+      repairToleranceInput("fit_tolerance", QObject::tr("Fit Tolerance"), QStringLiteral("0.01 mm"),
+                           QObject::tr("How far the lines and arcs may be from the curves they replace"))
+          .withVisible(fitOn),
+      valueInput(QStringLiteral("max_angle"), QObject::tr("Max Angle"), ValueKind::Angle, QStringLiteral("30 deg"))
+          .withStepMinimum(0.0, true)
+          .withVisible(fitOn)
+          .withTooltip(QObject::tr("Where the curves turn by more than this, a corner is kept")),
+      checkInput(QStringLiteral("keep_originals"), QObject::tr("Keep Originals"))
+          .withVisible(fitOn)
+          .withTooltip(QObject::tr("Keep the replaced curves as construction geometry")),
+      checkInput(QStringLiteral("v_carve"), QObject::tr("V-Carve Overlaps"))
+          .withTooltip(QObject::tr("Closed outlines may overlap, as V-Carve carves the area they cover together")),
+  };
+  const auto shown = showRepair(def);
+  addProblemRows(def, c, shown);
+  def.build = [&c](const CommandState& s, const CommandContext&) -> Built {
+    if (const auto bad = badTolerance(s, "tolerance")) {
+      return *bad;
+    }
+    QJsonObject cmd = base(c, "sketch.clean_up");
+    addRepairCurves(cmd, s);
+    const double tolerance = s.value(QStringLiteral("tolerance"));
+    cmd.insert(QStringLiteral("tolerance"), tolerance);
+    if (s.checked(QStringLiteral("bridge"))) {
+      const double widest = s.value(QStringLiteral("bridge_up_to"));
+      if (!(widest > tolerance) || !std::isfinite(widest)) {
+        return Built::failure(QObject::tr("Bridge Up To must be greater than the tolerance."),
+                              QStringLiteral("bridge_up_to"));
+      }
+      cmd.insert(QStringLiteral("bridge"), widest);
+    }
+    cmd.insert(QStringLiteral("merge_regions"), s.checked(QStringLiteral("merge_regions")));
+    if (s.checked(QStringLiteral("fit"))) {
+      if (const auto bad = badTolerance(s, "fit_tolerance")) {
+        return *bad;
+      }
+      const double degrees = s.value(QStringLiteral("max_angle")) * 180.0 / 3.14159265358979323846;
+      if (!(degrees > 0.0 && degrees <= 180.0)) {
+        return Built::failure(QObject::tr("Max Angle must be more than 0 and at most 180 degrees."),
+                              QStringLiteral("max_angle"));
+      }
+      cmd.insert(QStringLiteral("fit"), true);
+      cmd.insert(QStringLiteral("fit_tolerance"), s.value(QStringLiteral("fit_tolerance")));
+      cmd.insert(QStringLiteral("max_angle"), degrees);
+      cmd.insert(QStringLiteral("keep_originals"), s.checked(QStringLiteral("keep_originals")));
+    }
+    cmd.insert(QStringLiteral("v_carve"), s.checked(QStringLiteral("v_carve")));
+    return Built::of(cmd);
+  };
+  def.note = [&c, shown](const CommandState&, const CommandContext&) {
+    const QJsonObject& r = shown->repair;
+    if (r.isEmpty()) {
+      return QString();
+    }
+    QStringList lines;
+    lines << outlinesLine(r.value(QStringLiteral("before")).toObject(), r.value(QStringLiteral("after")).toObject());
+    lines << duplicatesLine(r.value(QStringLiteral("duplicates")).toArray());
+    lines << joinedLines(c, r.value(QStringLiteral("joined")).toObject());
+    if (r.value(QStringLiteral("merged")).isObject()) {
+      lines << mergedLine(r.value(QStringLiteral("merged")).toObject());
+    }
+    if (r.value(QStringLiteral("fitted")).isObject()) {
+      lines << fittedLine(c, r.value(QStringLiteral("fitted")).toObject());
+    }
+    lines << problemsLine(r);
+    const QString more = moreLine(r);
+    if (!more.isEmpty()) {
+      lines << more;
+    }
+    return lines.join(QLatin1Char('\n'));
+  };
+  def.undoLabel = [&c](const CommandState&, const CommandContext& context) {
+    return QObject::tr("Clean Up in %1").arg(context.featureName(c.uid()));
+  };
+  def.describe = [](const CommandState& s, const CommandContext&) {
+    const auto onOff = [&s](const char* key) {
+      return s.checked(QString::fromLatin1(key)) ? QStringLiteral("on") : QStringLiteral("off");
+    };
+    return QStringLiteral("Clean Up: tolerance %1, bridge %2, merge regions %3, fit %4, v-carve %5")
+        .arg(s.expression(QStringLiteral("tolerance")), onOff("bridge"), onOff("merge_regions"), onOff("fit"),
+             onOff("v_carve"));
+  };
+  registry.add(def);
+}
+
 } // namespace
 
 QStringList sketchConstraintCommands() {
@@ -4824,6 +5645,16 @@ void registerSketchCommands(CommandRegistry& registry, SketchController& c) {
   addConvertToCurve(registry, c);
   // Edit Convert to Curve of a linked one (mitcad#4153).
   addEditConvertToCurve(registry, c);
+  // Simplify Spline (mitcad#5550).
+  addSimplifySpline(registry, c);
+  // Sketch repair for imported outlines (mitcad#5835).
+  addJoinOpenEnds(registry, c);
+  addCloseWithLine(registry, c);
+  addRemoveDuplicates(registry, c);
+  addMergeRegions(registry, c);
+  addFitLinesAndArcs(registry, c);
+  addCheckSketch(registry, c);
+  addCleanUp(registry, c);
   add({"sketch.delete", QObject::tr("Delete"), "delete", [&c] { c.deleteSelection(); },
        QKeySequence(Qt::Key_Delete),
        QObject::tr("Deletes the selected sketch geometry, constraints and dimensions")},

@@ -8,7 +8,7 @@ mitcad#2651), Polish (`pl`, mitcad#3005), Hungarian (`hu`), Czech (`cs`), Korean
 European Portuguese (`pt_PT`), Bulgarian (`bg`), Romanian (`ro`), Croatian (`hr`), Greek
 (`el`), Dutch (`nl`), Irish (`ga`), Latvian (`lv`), Maltese (`mt`), Lithuanian (`lt`),
 Swedish (`sv`), Slovak (`sk`), Slovenian (`sl`), Danish (`da`), Estonian (`et`) and Turkish (`tr`, mitcad#4513).
-Users choose the language in Preferences › General › Language ([user guide](user-guide.md#language)).
+Users choose the language in Preferences › General › Language ([user guide](user-guide/preferences-and-diagnostics.md#language)).
 
 ## How it works
 
@@ -230,7 +230,7 @@ Users choose the language in Preferences › General › Language ([user guide](
    translation, and keep to it: the terms of the CAD programs people use
    in the language, not word-for-word translations.
 4. Name it where Finnish is named: the user guide's
-   [Language](user-guide.md#language) section; Qt's own catalogue
+   [Language](user-guide/preferences-and-diagnostics.md#language) section; Qt's own catalogue
    `qtbase_<code>.qm` (Qt names a regional one so: `qtbase_pt_BR.qm`) in
    the setup scripts (`tools/dev-env/setup-user.sh`, `setup-macos.sh`,
    `setup-windows.ps1`) and the package checks (`tools/appimage-test.sh`,
@@ -268,7 +268,10 @@ Users choose the language in Preferences › General › Language ([user guide](
    which Help › User Guide opens in that language at the same version
    (`app/CMakeLists.txt` lists the files it finds at configure time,
    `framework/UserGuide.hpp`), with links into the English guide for what
-   it does not cover; and a lesson of the example tutorials repository in
+   it does not cover (the English guide is one file per chapter,
+   mitcad#5699: a link names the chapter's file and the section's anchor,
+   `user-guide/sketches.md#constraints`, and `user-guide.md` alone is its
+   start with the contents); and a lesson of the example tutorials repository in
    the language (`docs/examples/tutorials/tutorials/sketch-extrude-ko/`),
    its `language` the code, its page and its guide steps' texts translated,
    its log lines (`mitcad:tutorial:…`) English. Both use the glossary's
@@ -409,7 +412,13 @@ translates what it shows the user, as it shows it (mitcad#1284).
   English shows the model's texts untouched. Where it is applied: the
   status line and the message band, a command panel's message, the warning
   and error boxes, the browser's and the timeline's feature errors and
-  notices, and wherever the application keeps a model's text to show it:
+  notices, the Sketch Palette's solve notices (linked or not), its warnings
+  (also acknowledged) and a failed solve's reason, the 3D Sketch Palette's
+  failed solve and warnings, the sketch tools' notes and warnings each
+  translated before they are joined into one notice (mitcad#5922;
+  `app/sketch/PaletteTexts.hpp`: the palette compares and logs the English,
+  its `Sketch Palette solve:` and `Sketch Palette warnings:` lines stay
+  English), and wherever the application keeps a model's text to show it:
   a refusal caught from a command or query (`modelMessage(e.what())`), the
   host's `lastError()` as a dialog or panel shows it, and the `error`,
   `warning`, `reason`, `problem` and `note` texts and `warnings` of the
@@ -601,6 +610,16 @@ translates what it shows the user, as it shows it (mitcad#1284).
   tests show the model's refusal of a feature that does not exist in
   English, Finnish, Italian, Simplified Chinese, Brazilian Portuguese,
   Spanish, German, French, Polish and the pseudo-language.
+- **The geometry's words** (mitcad#5729). A refusal the geometry (C++,
+  `geometry/src`) words and a feature passes on unchanged is no template
+  by itself: the list is made from `core/`'s Rust sources only. Without
+  one it is matched after its first colon only, where a shorter template
+  may take the rest, and the person reads one message in two languages
+  ("the faces cannot be moved: el cuerpo …"). Such refusals that a feature
+  commonly shows are listed whole in `core/`, beside the feature that
+  passes them on, with a test that the geometry still says each of them:
+  Offset Face's in `GEOMETRY_REFUSALS` (`core/model/src/features/
+  offset_face.rs`).
 
 ## The check
 
@@ -3053,7 +3072,7 @@ smoke test checks French in both layouts.
 | block (sketch) | bloc; block instance: référence de bloc (not instance, a pattern instance; not occurrence); base point: point de base; Create Block: Créer un bloc; Insert Block: Insérer un bloc; Explode Block: Décomposer le bloc; Edit Block: Modifier le bloc; Finish Block: Terminer le bloc; Cancel Block: Annuler le bloc; Sketch Blocks: Blocs d'esquisse |
 | Break, Split at Point, Blend Curve (sketch) | Couper, Scinder au point, Courbe de raccordement; Trim: Ajuster; break (the drawing view's): interruption |
 | Extend to Meet (sketch) | Prolonger jusqu'à; Extend: Prolonger; not Joindre, which is the body Join |
-| Sheet Parts (the tab) | Pièces en feuille; sheet metal itself: tôlerie; Convert to Sheet Metal: Convertir en tôlerie |
+| Sheet Parts (the tab) | Tôlerie et panneaux, also the Panelize option, the build lists' tab and its PDF's title (mitcad#5786: the tab holds sheet metal, board and laser-cut sheet, so not *tôlerie* alone); a sheet part: pièce en tôle ou en plaque, pièces en tôle ou en plaque (the Sheet part filter: Pièce en tôle ou en plaque; the sheet list: la liste des pièces en tôle ou en plaque); sheet metal itself: tôlerie; flat pattern: déplié; Convert to Sheet Metal: Convertir en tôlerie |
 | Finish (Drawing's short label, the surface finish symbol) | Rugosité (the command keeps État de surface; the whole term does not fit under the icon, mitcad#4800) |
 
 ### Polish (pl)
@@ -3940,7 +3959,7 @@ zero where the count directly qualifies a noun.
 | Edit Tool; Finish Block; Isolate, Unisolate | Rediģēt instrumentu (never *Rediģēšanas rīks*, an editing tool); Pabeigt bloku (never *Apdares bloks*, a finish block); Izolēt, Atcelt izolēšanu (never the states *Izolāts*, *Neizolēts*; mitcad#5151) |
 | setup (CAM) | iestatījums: New Setup: Jauns iestatījums; the setup's machine: iestatījuma mašīna (never *iestatīšana*, *uzstādīšana*, the act of setting up; the Setup tab, context RibbonName, is left as it is; mitcad#5151) |
 | setup (CAM) in the model's messages; Setup Sheet | iestatījums in both catalogues, the Stock Material messages too; it is masculine, so the words that agree with it change with it (šis iestatījums; Virpas iestatījums tiek ģenerēts vesels); Setup Sheet: Iestatījuma lapa; a setup that is no CAM setup (a configuration being set up, an assistant's setup folder) may keep *uzstādīšana* (mitcad#5364) |
-| stake weld; plug weld; Passing (+) | Caurmetinājums (never *Fiksēšana*); Cauruma vai rievas šuve (never *spraudnis*, an electrical plug); Izvirzījums (+) (never *Nodošana*, a handing over); router bit profile Bead: Valnītis in every context (never *Lodīte*; mitcad#5151) |
+| stake weld; plug weld; Passing (+) | Caurmetinājums (never *Fiksēšana*); Cauruma vai rievas šuve (never *spraudnis*, an electrical plug); Izvirzījums (+) (never *Nodošana*, a handing over); router bit profile Bead: Valnītis in every context (never *Lodīte*; mitcad#5151); the sheet-metal Bead: Stingrības riba, also in its hints (never *Lodīte*, a little ball; a face there is skaldne, never *seja*) |
 | Facing (constraint orientation); Library tool gone | Vērstas viena pret otru (never *Plānēšana*); Instrumenta vairs nav bibliotēkā (mitcad#5151) |
 | body (model messages too) | ķermenis also in the model's catalogue (never *virsbūve*; mitcad#5151) |
 | Stock Detail (Simulate's Display menu) | Display: Attēlojums (never *Displejs*, a screen); Stock Detail: Sagataves detalizācija (Coarse, Normal, Fine: Rupja, Normāla, Smalka, all feminine with detalizācija); the advice names the menu as Attēlojums ▸ Sagataves detalizācija ▸ Smalka (never *noliktava*, a warehouse; mitcad#5198) |

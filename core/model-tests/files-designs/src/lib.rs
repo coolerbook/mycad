@@ -66,3 +66,20 @@ mod sketch_held_handles_reported_4728_tests;
 // The reporter's design of cloud report #2080: a root cut from a linked
 // design's sketch cuts the root's body at the root's own context (mitcad#5413).
 mod linked_sketch_cut_reported_5413_tests;
+// The reporter's design of cloud report #2190: Trim and Break of an offset's
+// source circle where its helper line meets it keep the cut, the helper and
+// the offset (mitcad#5704).
+mod sketch_trim_offset_helper_reported_5704_tests;
+// The reporter's project of cloud report #2206: the linked design's
+// parameter named beside the driven dimensions of linked projections of its
+// circles (mitcad#5756).
+mod linked_source_parameters_reported_5756_tests;
+// The reporter's project of cloud report #2289: a design whose drawings' 2D
+// drafting is its only data in the project's store opens with it read, and
+// copies and report packages keep it (mitcad#5929).
+mod drafting_only_store_reported_5929_tests;
+// The reporter's project of cloud report #2286: what the formula fields
+// read to show the linked parameter beside the driven dimensions of linked
+// projections and to inspect each reference of Extrude2's distance
+// (mitcad#5898).
+mod linked_source_parameters_reported_5898_tests;

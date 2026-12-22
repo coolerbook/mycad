@@ -14,6 +14,7 @@
 #include <QStringList>
 
 #include "../OcctViewer.hpp"
+#include "../browser/ComponentColors.hpp"
 #include "../framework/ChromeStyle.hpp"
 #include "../framework/Selection.hpp"
 #include "TurntableAnimation.hpp"
@@ -59,6 +60,10 @@ struct ViewSettings {
     orthographicFaces = projection == CameraProjection::PerspectiveOrthographicFaces;
   }
   bool componentColors = false;
+  // Component Colors' grouping (mitcad#5523, `view/componentColorGrouping`
+  // by its id, saved with KeyComponentColors): For Each Component by
+  // default.
+  ComponentColorGrouping componentColorGrouping = ComponentColorGrouping::Component;
   // Follow System on every platform (mitcad#2145; macOS only before): a
   // dark window never sits over a light view by default, also after
   // Preferences › Restore Defaults.
@@ -235,6 +240,9 @@ public:
   std::function<QString()> cloudAccount;
   std::function<void()> cloudTurnOn;
   std::function<void()> cloudTurnOff;
+  // Component Colors' grouping changed (mitcad#5523): the window draws its
+  // bodies again with the new palette indices (MainWindow::showBodies).
+  std::function<void()> componentColorGroupingChanged;
   // The 3D mouse's settings changed outside Preferences (Lock Rotation, a
   // device's default button, mitcad#1910): saved, and the view and an open
   // Navigation page follow.
@@ -257,6 +265,20 @@ public:
   // The orientation cube's size in percent (mitcad#2071): applied to the
   // view and saved at once (the cube's menu, Preferences' Settings window).
   void setCubeSize(int percent);
+  // A body of the open design in the orientation cube's place (mitcad#5825,
+  // the cube's and the Home button's menu, OcctViewer::setCubeBody).
+  // chooseCubeBody asks which body in a small dialog (the bodies of the
+  // design by name, OK or Cancel; Cancel changes nothing); restoreCubeBody
+  // gives the standard cube back; followCubeBody, after each change of the
+  // model, draws the chosen body as it is now, and gives the cube back when
+  // the body is gone or another design is open in the window. The choice is
+  // the window's and that design's only: never saved, never another
+  // design's geometry. Log "Orientation cube body chosen: <name>",
+  // "Orientation cube body choice canceled", "Orientation cube restored
+  // (<why>)".
+  void chooseCubeBody();
+  void restoreCubeBody(const QString& why);
+  void followCubeBody();
   void showShortcutOverview();
   // Preferences on a page (`general`, `navigation`, `display`, `cache`,
   // `cloud`, `updates`, `print`); the last one shown when empty. `query`
@@ -450,7 +472,16 @@ private:
   QString m_documentFolder;
   QString m_documentName;
   QString m_lengthUnit = QStringLiteral("mm"); // the design's (mitcad#1210)
+  // The body in the cube's place (chooseCubeBody, mitcad#5825) and the
+  // design it is of (DocumentHost::designId); empty: the cube.
+  QString m_cubeBody;
+  QString m_cubeBodyDesign;
+  bool m_cubeBodyBlank = false; // nothing to draw of it, told
   void setRendered(bool on);
+  // View › Component Colors' groupings (mitcad#5523): sets the grouping,
+  // turns Component Colors on when it is off, saves and logs both
+  // ("Component colors on (by occurrence)").
+  void setComponentColorGrouping(ComponentColorGrouping grouping);
   QString m_preferencesPage = QStringLiteral("general"); // the page Preferences opens on
   // Show Build Volume (mitcad#640): on or off for the window's session.
   void setBuildVolumeShown(bool shown);

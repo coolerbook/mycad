@@ -16,6 +16,8 @@ Usage: mitcad-testrun --build DIR [--measure | --schedule] [options]
        mitcad-testrun --queue-ping [--queue-socket FILE]
        mitcad-testrun --queue-install [--queue-program FILE] [--queue-socket FILE]
        mitcad-testrun --queue-ui FILE [--queue-host ADDRESS...] [--ui-max N] [--queue-done]
+       mitcad-testrun --crash-backtraces --tag TAG --since SECONDS --out PREFIX [--dir DIR]... [--log FILE]...
+       mitcad-testrun --crash-on-purpose segv|abort
 
 Runs the build tree's ctests, each as its own `ctest -R ^name$`, measures
 each (wall and CPU time, peak memory, the kind of result) and keeps the
@@ -40,7 +42,9 @@ Modes:
   --record-ui FILE      adds UI runs that tools/check-all.sh ran itself (a
                         line each: name, exit status, seconds, other UI
                         entries beside it, tab-separated) to the profiles
-                        and learns their rooms from them
+                        and learns their rooms from them; writes their
+                        steps over 1 s from their logs beside FILE
+                        (<name>.log) into ui-slow-steps.tsv there
 
 Selection (passed to ctest): -R REGEX, -E REGEX, -L REGEX, -LE REGEX
   --tests-from FILE     only the tests the file names, one exact name a line,
@@ -163,7 +167,15 @@ Cluster nodes (mitcad#2843; Linux, --schedule):
                         folder with this environment, its output into
                         --log FILE, and exits with its status, or 75 when
                         the node was lost (run it elsewhere then)
-  --step-on-node        runs the command after -- (a heavy step of the
+  --crash-backtraces    (first) the backtrace of every thread of each core
+                        dump of the processes tagged TAG since SECONDS,
+                        read by gdb, as PREFIX.crash-<n>.txt (mitcad#5742;
+                        the Linux UI test library's call); prints each
+  --crash-on-purpose    (first) segv or abort: starts a second thread and
+                        ends by that signal in a frame of its own name, the
+                        crash self-test's child (mitcad#5782,
+                        tools/check-crash-backtraces.sh)
+  --step-on-node       runs the command after -- (a heavy step of the
                         check script: the build, clippy, the crates' test
                         build, the corpus run; mitcad#2995) on a free node
                         in this folder with this environment, its output
@@ -242,8 +254,10 @@ One test queue for the cluster (mitcad#2906; Unix):
                         node, which the queue holds for it as for a long
                         entry, and none starts on the machine of the runs;
                         a planned corpus test's children fit one node.
-                        After SECS, and for a rerun, a test lost twice or a
-                        fixture's, the machine of the runs may take them";
+                        After SECS the machine of the runs may take its
+                        tests predicted below 75 s (one predicted longer
+                        stays node-only, mitcad#4897), and at any time a
+                        rerun, a test lost twice or a fixture's";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {

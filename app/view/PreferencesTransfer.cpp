@@ -40,6 +40,7 @@
 #include "../browser/BrowserPreferences.hpp"
 #include "../browser/DocumentHost.hpp"
 #include "../drawings/DrawingPreferences.hpp"
+#include "../drawings/DraftBackground.hpp"
 #include "../framework/AppSettings.hpp"
 #include "../framework/AppTheme.hpp"
 #include "../framework/CommandRegistry.hpp"
@@ -473,8 +474,11 @@ void ViewController::applyImportedSettings(const SettingsBeforeImport& was, cons
     // Hidden edge style (mitcad#3313): every window's hidden edges.
     through<HiddenEdgeStyle>(before, {QStringLiteral("view/hiddenEdgeStyle")}, [] { return savedHiddenEdgeStyle(); },
                              [](const HiddenEdgeStyle& style) { saveHiddenEdgeStyle(style); });
-    // Body edge color and width (mitcad#3839): every window's bodies.
-    through<BodyEdgeLook>(before, {QStringLiteral("view/bodyEdgeColor"), QStringLiteral("view/bodyEdgeWidth")},
+    // Body edge color and width (mitcad#3839) and Ignore body appearances
+    // in wireframe styles (mitcad#5819): every window's bodies.
+    through<BodyEdgeLook>(before,
+                          {QStringLiteral("view/bodyEdgeColor"), QStringLiteral("view/bodyEdgeWidth"),
+                           QStringLiteral("view/bodyEdgeIgnoreAppearances")},
                           [] { return savedBodyEdgeLook(); }, [](const BodyEdgeLook& look) { saveBodyEdgeLook(look); });
     // Plane color and Construction curve color (mitcad#4680): every
     // window's planes and construction curves.
@@ -558,6 +562,14 @@ void ViewController::applyImportedSettings(const SettingsBeforeImport& was, cons
     // The selection card's lines (mitcad#4624): every window's card follows.
     through<SelectionCardFields>(before, selectionCardFieldKeys(), [] { return savedSelectionCardFields(); },
                                  [](const SelectionCardFields& fields) { saveSelectionCardFields(fields); });
+    // The backgrounds of 2D drafting (mitcad#5227): every open drawing
+    // paints its drafting areas again.
+    through<drawings::DraftBackgrounds>(
+        before,
+        {QStringLiteral("drafting/background/model"), QStringLiteral("drafting/background/paper"),
+         QStringLiteral("drafting/background/workspace")},
+        [] { return drawings::DraftBackgrounds::load(QSettings()); },
+        [](const drawings::DraftBackgrounds& backgrounds) { drawings::saveDraftBackgrounds(backgrounds); });
     const ThemeChoice themeNow = themePreference();
     if (themeNow != was.theme) {
       applyThemePreference(themeNow);
@@ -599,6 +611,9 @@ void ViewController::applyImportedSettings(const SettingsBeforeImport& was, cons
     // Dark value fields on a dark view (mitcad#5162): every open sketch's
     // value fields as imported.
     emit sketch::SketchPreferenceNotifier::instance().darkValueFieldsChanged(sketch::darkValueFields());
+    // Hide construction geometry of finished sketches (mitcad#5841): every
+    // window's sketches drawn as imported.
+    emit sketch::SketchPreferenceNotifier::instance().finishedConstructionChanged(sketch::hideFinishedConstruction());
     if (generalChanged) {
       generalChanged();
     }

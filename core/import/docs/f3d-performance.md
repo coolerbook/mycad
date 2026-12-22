@@ -10,7 +10,20 @@ the other topics.
 **Time limit.** `time_limit` (`--time-limit`) seconds after the start, the
 remaining items take their history states without trying definitions, and
 the final bodies are compared by volume only. The application sets none:
-its imports run to the end unless the user stops them.
+its imports run to the end unless the user stops them. The limit is one
+deadline for the whole import (mitcad#5892, `mitcad_import::ImportDeadline`):
+it counts from the start of the import of the design opened, reading its
+file included, on the import's clock, and the documents it refers to and
+every try the watchdog runs again (below) have what is left of it, not
+the whole limit again. Once it is over a replay tries no definitions,
+so the time after it goes to bringing the stored states in and, in
+`mitcad-cli import-f3d --save`, saving; those are not bounded by it, and
+`hang_limit` keeps its own meaning (no progress for that long). A try
+run again after the deadline says so in the report's warnings ("the
+import's time limit of … s was over when it ran again"). Before, each
+document's import and each try started the limit again: a large package
+with `--time-limit 900` ran for more than two hours and ended without a
+result.
 
 **Item time.** An item's definitions are tried for `item_seconds` (60 s;
 the part of it on bodies brought to the state before it exactly gets half
@@ -225,12 +238,26 @@ states at once in the next try, with the same note
 (`Options::failed_items`): a pattern of a thousand copies took minutes in
 every try. A hang while comparing the final bodies makes
 the next try compare volumes only; a hang elsewhere brings in the stored
-bodies without the timeline. The try given up is abandoned
+bodies without the timeline. A hang before the first item once the time
+limit is over first runs the timeline again with every modelling item
+taking its state (mitcad#5892): an assembly whose bodies are all in the
+documents it refers to has nothing in its stored bodies alone ("the
+import stopped before it could recover the design"), and keeps its
+components, occurrences and documents that way. The try given up is abandoned
 (`Progress::abandon`, mitcad#71): when its kernel call returns it stops
 before its next item or definition (a definition's long kernel operations
 stop inside, as on a stop), compares nothing and its result never reaches
 the report or the document, so it does not compete with the next try for
-the processors and memory. Until then the thread keeps its stack and
+the processors and memory. The next try waits up to the hang limit for
+it to end; when it still runs, the next try starts beside it only below
+the tight share of memory (70 %), waiting up to the hang limit again for
+that, and at the low share (85 %) the import ends with an error that says
+the memory is held by the call that did not return, leaving the document
+opened as it was (mitcad#5892; before, the next try started beside it
+whatever the memory; under an address-space or data limit the share is
+the resident memory against the import's own limit and the memory the
+system has left without swap, as a stack reserved is no memory held).
+Until then the thread keeps its stack and
 memory, so under an address-space limit
 (`ulimit -v`) the next thread's 256 MiB stack may not fit: it then starts
 on the largest of 64, 16 or 8 MiB that does (a smaller stack can overflow
@@ -246,7 +273,8 @@ threads given up that still run; `mitcad-cli` and the application's
 import worker then end with `std::_Exit` once their output is written.
 `MITCAD_IMPORT_STALL=compare` simulates a hang for the tests
 (`core/tests/test_f3d_import.cpp`, also under a tight `RLIMIT_AS` on
-Linux); `MITCAD_IMPORT_STALL=busy` makes every try build the file's
+Linux); `start` before the first item of every try with a timeline,
+`first` of the first try only; `MITCAD_IMPORT_STALL=busy` makes every try build the file's
 bodies over and over without progress, so that the import ends hung
 while the threads given up are in the kernel
 (`cli.import_f3d_hang_exit`, `tools/cli/hang-exit-test.cmake`). A
@@ -278,7 +306,14 @@ systemd scope's `MemoryMax` or a container's limit, beyond which the
 kernel kills the process, mitcad#885; counted as below when others share
 it, mitcad#1339) on Linux; a job's memory limit or
 the commit the system has left on Windows; the physical memory on macOS;
-and the `memory_limit` option (MiB, against the resident memory). Near an
+and the `memory_limit` option (MiB, against the resident memory). The
+`.f3d` import's guard also measures the resident memory against the
+memory the system has left without its swap (`MemAvailable`, Linux;
+`MemoryUse::within_physical_memory`, mitcad#5892): with swap counted as
+memory left, an import can grow on into the swap before it gives
+anything up, and the desktop stops responding meanwhile (a large
+package's import in the application, with 16 GB of swap, until the
+system's out-of-memory killer ended it). Near an
 address-space or data limit the memory the C library's allocator holds
 free (`mallinfo2`) does not count: it is used again before more is
 mapped. Against the resident memory it counts, and the guard gives it
@@ -761,9 +796,11 @@ above one the work that does not depend on the replay runs beside it
   as the reading of the bodies' history (`StoredFile::new`): which states
   hold the same bodies, so that the same bodies are kept once each, and
   the conversion to the neutral model of the bodies of the states the
-  replay asks for by the timeline, on several threads; the other states'
-  bodies are converted when they are asked for ([*Only the states asked
-  for converted*](#only-the-states-asked-for-converted-mitcad675)). The
+  replay asks for first, on several threads; the other states' bodies are
+  converted when they are asked for ([*Only the states asked for
+  converted*](#only-the-states-asked-for-converted-mitcad675)) and
+  released once the replay has gone past them ([*The history's bodies
+  converted when asked for*](#the-historys-bodies-converted-when-asked-for-mitcad5976)). The
   two share the threads half and half. On a large design of the private
   corpus reading took
   about 140 s on one thread (80 s finding the inputs, 60 s converting);
@@ -955,10 +992,14 @@ comparing them:
   in its first vertex: about 0.5 ms a state.
 
 Then the bodies of the states the replay asks for by the timeline (the
-anchors of [*Work beside the replay*](#work-beside-the-replay)) are
+anchors of [*Work beside the replay*](#work-beside-the-replay)) were
 converted on the converting threads, and any other body when it is first
 asked for (a look ahead, a retry from the state before an item, the
-healing base of a state asked for). Whether a body not converted has the
+healing base of a state asked for). Since mitcad#5976 only those of the
+states it asks for first are converted while reading, the others when
+they are asked for, and released behind the replay ([*The history's
+bodies converted when asked
+for*](#the-historys-bodies-converted-when-asked-for-mitcad5976)). Whether a body not converted has the
 faces to reuse healed ones, which decides whether its base's build keeps
 them, is told by converting its first 256 faces. The history's ASM data
 stays in memory for these conversions (`StoredFile::sources`).
@@ -1127,7 +1168,12 @@ follow the machine's load in either import).
 Not run side by side: the deeper levels (a document's documents), and
 the import's memory guard measures the whole process, so documents
 imported together leave less memory to each (an item that would run low
-takes the file's bodies, as before, and says so).
+takes the file's bodies, as before, and says so). From the tight share
+of memory on (70 %) the next document waits until one being imported
+has ended or the memory has come down (mitcad#5892,
+`mitcad_import::memory_guard::room_for_another_import`): the application
+imports with up to eight threads, and as many documents at once each
+read their file's bodies and replayed beside the others.
 
 ## The reported package's slowest steps (mitcad#2966)
 
@@ -2167,7 +2213,7 @@ took 1.0 to 1.5 times their check times. These took 3 to 6 times theirs:
 
 | design | check time | in the checks | where | ticket |
 |---|---|---|---|---|
-| 9c3751cd | 19 s | 70-176 s from bundle-dev-911 on (17-24 s to -908) | a suppressed rounding's weighted conic fails, and the narrow-face tries run twice | mitcad#5074 |
+| 9c3751cd | 19 s (46 s since mitcad#5984) | 70-176 s from bundle-dev-911 on (17-24 s to -908); 46-73 s in bundle-dev-1187 and -1190 | a suppressed rounding's weighted conic fails, and the narrow-face tries run twice; since mitcad#5777 the suppressed roundings #37 and #41 build (10-16 s and 16-24 s of the wall clock), the design's work now, recorded in its row | mitcad#5074, mitcad#5984 |
 | fc1b7b7e | 29 s | 119-183 s | the same rounding, in a document it opens | mitcad#5074 |
 | 3282222f | 31 s | 157-180 s (59-72 s to bundle-dev-904) | #51 falls back after 105 s of the wall clock | mitcad#5075 |
 | 49ccc315 | 36 s | 118 and 140 s in -943 and -947, 61-90 s otherwise | #35 falls back after 77-79 s in those two checks | mitcad#4868 |
@@ -2804,3 +2850,1395 @@ its log. The outermost fillet's inputs are written there too, one body
 for each time Fillet1 is evaluated. From these the lab case is made: the
 build timed alone, the functions its time goes to named, and the port
 patch measured on it.
+
+**Where the time went.** Bundle-dev-1060's check left the import's
+48-edge build (17.3 s there) and the edits' 48- and 56-edge builds (15.2
+to 17.8 s). In the OCCT lab (case `5461-reported-rounding-48-and-56-edges`)
+they took 14 s alone. A sampling profile, made inside DRAW because the
+machine allows neither `perf` nor attaching a debugger, put 95 % of that
+in one place. Two corners where a smaller rounding rides over a larger
+one's blend to the face at the end (`PerformRideOnStripeAtEnd`, port
+patch 1728) search for the furthest section the ride reaches by
+bisection, some 33 tries each. Every try approximated its walked surface
+(`CompleteData`, `BRepBlend_AppSurface`): near the end, which is a fold,
+the approximation ran to 5000 pieces and failed (2 s a try, three tries
+per corner), and the other tries took 0.06-0.15 s each. Then the ride was
+put on the fold's exact section (`rideFoldEnd`) and walked again, and
+every try's surface was thrown away. The walks themselves took some
+30 ms.
+
+**The fix** (port patch 5461): the tries walk alone, the fold's section
+is found from the walk's own end, and only the ride to it is
+approximated. The two builds take 0.45-0.7 s instead of 12.5-18 s, with
+the same faces, edges, volume and area, and the same fold sections. A
+ride whose end is not a fold is searched as before. Fillet1's
+evaluation, 18-22 s of which these builds were 15-18 s, should drop to a
+few seconds in `cli.f3d_edit_reported`. Its dump of builds of 5 s or more
+then writes none, and its trace's `F35 rounding, … 48 edges` lines show
+the new time.
+
+## 3282222f after its replay: the threads' whole faces in the comparison, one cut not two (mitcad#5494)
+
+With mitcad#5394, 3282222f still spent about 20.4 s after its replay in
+bundle-dev-1061 (check-a 20.41 s, check-b 20.47 s), against its row's
+15 s. The trace of check-a shows where:
+
+- **F2.b0's comparison, 10.69 s.** It measured 474 of the replay's 1763
+  points in 2.11 s and 491 of the file's 1830 in 4.41 s: 4.5 and 9 ms a
+  point, against 0.06 ms a point for the 195-face body beside it. The
+  other 4.2 s are the two sides' setup (the points sampled, the faces'
+  areas, the classifiers), which the trace did not show until now. The
+  body's ten seconds then ran out, and three quarters of its points were
+  never measured.
+- **Why its points are slow (item 1).** It is the cost of mitcad#5395's
+  whole faces, here in the comparison rather than in the features. Since
+  mitcad#4833 a modelled thread's flank is one spline face over all its
+  turns: one span of degree 1 across, 167 spans of degree 7 along. Its
+  bore wall is one cylinder face bounded by two helices of as many spans.
+  The 0.001 mm resolution of mitcad#5394 stops the search once a face
+  gives a point that near. But the faces are tried nearest box first,
+  and a thread face's box holds every point of its bore and of the faces
+  near it. Each point that tried a thread face ran the surface's gradient
+  search over its whole grid: 44 by 1001 points (`Extrema_GenExtPS`, a
+  B-spline's parameters capped at 1001, mitcad#235), all of them every
+  time. Each minimum found was classified with `BRepClass_FaceClassifier`,
+  which walks every edge's curve, the helices included. A point that no
+  face found within the resolution (the edges' midpoints, whose feet lie
+  on the faces' boundaries) also ran the projections of the edges near
+  it, and a helix's projection samples every one of its spans.
+- **The fix.** With a resolution, `compare`
+  (`geometry/analysis/src/compare.cpp`, `SurfaceDistance`) now first
+  searches quickly the faces and edges whose boxes lie within the
+  resolution, the only ones that can give a distance within it:
+  - an elementary face by its closed-form projection;
+  - a free-form face by the descent from the nearest of its seeds. A
+    spline of many spans now gets two seeds a span that way, up to 401,
+    so that the nearest seed lies on the point's own turn;
+  - an edge by a descent along its curve from the nearest of its points,
+    four a span.
+
+  Only a point the quick search does not find within the resolution is
+  searched in full, as before. Every distance is to a point of the
+  shape, so a measure never reads less than the true distance. A face's
+  classification now uses its outline as polygons, set up once
+  (`BRepTopAdaptor_FClass2d`). Within the polygons' deflection it still
+  classifies exactly. No limit is raised. Test:
+  `test_compare_quick_search_of_a_many_span_side` in `geometry.analysis`,
+  a prism whose side is one spline face of 60 spans: against its copy
+  every point is measured within the resolution, and moved 0.05 mm it
+  reads the largest distance the kernel's own resolution reads.
+- **Where the time goes now.** With `MITCAD_IMPORT_TRACE`, each
+  comparison prints a `geometry: compare:` line before its `deviation of`
+  line. For each side it gives the setup's time and the points measured,
+  split by how each was found: at a vertex, by the quick search, or
+  searched in full (the elementary faces', free-form faces' and edges'
+  searches, with their counts and times). It also gives the time of the
+  volumes. The next bundle check's trace shows whether F2.b0 now measures
+  all its points, and what its setup costs.
+- **The cuts (item 2).** Only one of F2.b0's two trace cuts ran. The
+  cuts' 4 s per body are on the import's clock, which ran at about half
+  the wall clock's pace under the check's load. The first cut, the
+  replay's body less the file's, used the body's 4 s (about 8.4 s on the
+  wall clock: the time between the comparison's start and its rows, less
+  the comparisons). The second found its deadline already passed and
+  never started, but gave the same words, "the cut was stopped after
+  4 s", so the trace read as two cuts of 4 s each. It now says "the cut
+  was not started: the body's first cut used the trace's 4 s for a body"
+  (or the stop's words; `TraceCuts::why_not_started`). Test:
+  `refs::trace_cut_tests`. Why the first cut does not finish is not
+  settled without a run. The two bodies lie within 0.0001 mm of each
+  other everywhere they were measured, and the exact cut has to
+  intersect nearly coincident faces, the threads' whole spline faces
+  among them. That cut and its fix are mitcad#5505.
+
+## The joined arcs' centre checked (mitcad#5398, second round)
+
+A passing test's output is not kept by the bundle check, so the probe's
+lines above were never read. This round makes the test check what the
+ticket asks for, so its output comes back whichever way it goes:
+
+- `geometry.thread_whole_faces` checks the rounded G 1 thread's centre of
+  mass with its arcs joined against a face a turn's within 1e-4 of the
+  body's size, as its other cases. The check comes after the probe's
+  lines. If the test reproduces the import's offset, it fails, and its
+  last lines are the probe's: each joined face against its pieces.
+- The probe also measures each joined face and its pieces with the
+  direction across forced to u and to v (`analysis::detail::Across`, which
+  every measure leaves at `Auto`), and prints the direction the measure
+  chose and the boundary points it clamped to the face's bounds. The
+  measure goes across the direction with fewer cuts. A piece of one turn
+  has few cuts along the helix's v, and the face over all the turns has
+  many, so the two may be integrated across different directions. If only
+  one direction differs from OCCT's adaptive rule, that direction's
+  integration is at fault.
+- The join was read again for this round. `one_surface` cuts each piece
+  of the screw surface at the middle of its overlap with the next. The
+  rational weights meet with a factor of 1, and the joint's knot is
+  removed within 1e-9. The joined surface is the screw surface at its own
+  parameters. `join_edges` gives the joined edge's curve in space and its
+  curves on both faces the same scales piece by piece (`speed_scales`).
+  Neither moves a region along the surface.
+
+A rounded thread's arcs stay a face a turn by default
+(`ThreadOptions::join_arcs` off): the design's two rounded threads would
+fall back with them joined until the cause is fixed.
+
+## The probe's output read: the joined thread faces are not the cause (mitcad#5398)
+
+The orchestrator ran `geometry.thread_whole_faces` once for this round.
+The test reproduces the offset on its own rod: with the arcs joined, the
+G 1 thread's centre of mass lies 0.0115 mm from a face a turn's (5.3e-4
+of the size). The volume and area agree within 1e-7, and the centres'
+coordinate along the axis is the same. The new check fails, as it
+should.
+
+The seven joined thread faces (two flanks, four arcs and the crest's
+cylinder) were each compared with their pieces:
+
+| Measured | Result |
+|---|---|
+| MitCad's volume integral about the origin, the whole face against its pieces | the same to 1e-7 of their moments, on every face |
+| the same, across u and across v forced | the same either way; the pieces' and the whole's choice of direction makes no difference |
+| the joined surface against the pieces' surfaces at the same parameters | 4e-14 to 7e-13 mm apart |
+| the face's domain in its parameter plane (area and centre) | equal to every printed digit |
+| each edge's curve on the face against its curve in space | 4e-8 to 1e-7 mm apart; no point clamped to the face's bounds |
+| OCCT's adaptive rule | unreliable on these faces: its volume of the whole body is 3 mm³ off, its centres 0.1 mm off. It gives no evidence here. |
+
+So neither the join of the thread's faces nor their measure moves the
+centre. Two things were not compared:
+
+- the two faces not named after the thread: the rod's end planes. Their
+  edges with an arc face were joined by `join_edges` too: one arc face's
+  edge on an end plane has the range 0..9.95 of a run of pieces put end
+  to end.
+- the point the body's integrals are taken about: the mean of its
+  vertices (`reference_point`, `geometry/analysis/src/common.cpp`). It
+  differs between the body of a face a turn and the whole body. A closed
+  body's totals do not depend on it, but faces that do not close (an
+  edge whose curves on its two faces bound different regions) make them
+  depend on it.
+
+The probe now prints every face of the whole body against its pieces,
+about the origin and about the whole body's vertex mean. It prints the
+two bodies' totals about the origin and about each vertex mean. For any
+face that differs, it prints the edges of the face and of its pieces,
+each with whether its curve on the face is stored or made anew from the
+curve in space (as OCCT does on a plane). The next run tells which of
+the two it is.
+
+## The cause: the measure left out the helix's knots (mitcad#5398)
+
+The second probe run (also approved by the orchestrator) gave every
+face's integral about the origin and about the whole body's vertex
+mean:
+
+| Measured | The pieces' body | The whole body |
+|---|---|---|
+| totals about the origin | -355.05, -153.54, 66441.50 | the same |
+| totals about the pieces' vertex mean | the same | 960.90, -2507.43, 66441.50 |
+| totals about the whole's vertex mean | the same | -473.00, -158.69, 66441.50 |
+| the end planes and the flanks, against their pieces | the same about both points | |
+| the four joined arcs, against their pieces | the same about the origin; mass the same about the vertex mean | moments across the axis 21 to 38 off about the vertex mean, along it the same |
+
+A closed body's totals are the same about any point. The pieces' body
+keeps them; the whole body's change with the point, through its four
+joined arcs only. The measure's cost line names why: each arc was
+integrated across one piece along the helix (`pieces 1 x 4`). The arc's
+surface is a B-spline of degree 7 along the helix, with simple knots.
+OCCT's `NbIntervals(GeomAbs_CN)` gives such a B-spline one interval,
+because `LocalContinuity` counts a degree four or more above the knots'
+largest multiplicity as CN (`GeomAdaptor_Curve`, the same in
+`Geom2dAdaptor_Curve`). So the measure (`face_integral.cpp`,
+`surface_breaks`) found no knots along the helix. It integrated the joined
+arc, 5.6 turns, along the helix with 18 points in one piece; a piece of
+one turn got the same 18 points over one turn.
+
+About a point on the axis, the volume integral and its moments vary
+along the helix at most once a turn, and 18 points over 5.6 turns still
+give them to about 1e-7. About a point off the axis, terms such as
+x times the normal's x component vary twice a turn, and 18 points do
+not resolve 11 periods. The body's measure is taken about its vertex
+mean, which lies off the axis. So the joined body's centre of mass moved
+across the axis (0.0115 mm on the test's rod, 0.13 to 0.16 mm in the
+design, whose vertex mean lies farther off) while its volume, area and
+centre along the axis stayed.
+
+The fix is in the measure. `surface_breaks` and `curve_breaks` take a
+B-spline's own knots: the surface's, an extrusion's or revolution's
+basis curve's, an offset's basis, a boundary curve's, and a periodic
+one's over every period the face reaches. OCCT's intervals are kept for
+the other geometry. A cubic's knots were already breaks, so the rule is
+now the same for every degree. Each knot span takes its points. The
+direction across is then the arc's (a few rational quarters), and the
+helix's knots split the boundary curves along it. This affects any
+B-spline face of degree 5 or more with simple knots: its integral now
+takes as many pieces as a cubic's of the same knots. The bundle check
+shows the time this costs.
+
+`geometry.thread_whole_faces` checks the joined arcs' centre within 1e-4
+of the size, with exactly 7 groove faces.
+
+With the arcs joined by default, bundle-dev-1066 imported 63715f45 with
+#4 (Thread1) parametric and verified, its arcs whole: the measure's fix
+works there. #9 (Thread3) fell back, out of its time:
+
+| #9, definition | a face a turn (dev, the same check) | arcs joined (this branch) |
+|---|---|---|
+| 1 (the thread alone) | 1.02 s, deviates (the file sizes the face) | 1.23 s, deviates the same way |
+| 2 (two offsets, the thread) | 5.54 s | 6.01 s, not finished |
+| 3 (one offset, the thread) | 3.54 s | 6.01 s, not finished |
+| the item | parametric in 8.68 s | fallback in 7.94 s |
+
+The cause is not the thread, its join or its measure. #9's threads take
+1.2 to 1.9 s either way, and the join 0.02 to 0.04 s. Definitions 2 and
+3 first offset a face of the body #9 threads, and that body carries #4's
+thread. With #4's arcs a face a turn, the geometry kernel's offset of the
+body (`offset_chosen`'s first way, `geometry/src/faceops.cpp`) fails
+after 1.6 to 1.9 s, and the regions the faces enclose then move them in
+0.9 s. With #4's arcs joined, whole rational faces over all the turns,
+the offset of the body has not ended, built or failed, when the
+definitions' 6 s are up (no `offset faces trace:` line for it). The
+earlier probe run without the measure's fix (bundle-dev-1016) shows the
+same 6.0 s for both definitions.
+
+So the arcs stay a face a turn by default (`ThreadOptions::join_arcs`
+off), and the design's row keeps its probe (`MITCAD_THREAD_JOIN_ARCS=1`,
+which now shows that offset's time) and its face difference of 48.
+Joining them by default needs the offset of a body carrying a rounded
+thread's whole arcs to end (built or failed) as soon as with the arcs a
+face a turn; that is a follow-up.
+
+| Wanted (mitcad#5398) | achieved / target | gap and cause |
+|---|---|---|
+| the face whose measure differs found | 1 / 1 | the four joined arcs, about any point off the axis |
+| its geometry or its measure | 1 / 1 | the measure: no breaks along a degree-7 helix |
+| the cause fixed in the measure, no tolerance widened | 1 / 1 | the B-splines' own knots; #4 verified with its arcs joined |
+| the centre checked with the arcs joined | 1 / 1 | the test checks 1e-4 of the size |
+| arcs joined by default | 0 / 1 | the kernel's offset of a body carrying them outlasts #9's sizing definitions (follow-up) |
+| 63715f45's threads parametric with the arcs whole | 1 / 2 | #4 yes; #9 out of time, the cause above |
+
+## Whole thread faces checked again after their thread (mitcad#5491)
+
+After mitcad#5395 the thread itself is no longer where 3282222f's whole
+faces cost time. The kept traces of bundle-dev-1060 (slot check-b) and
+bundle-dev-1062 (slot check-a) were read: `3282222f.trace` with whole faces,
+`3282222f.probe.trace` with a face a turn. No run was made for this.
+
+| Item, step | whole faces (1060 / 1062) | a face a turn (1060 / 1062) |
+|---|---|---|
+| Hole5, translated | 0.33 / 0.41 s | 0.42 / 0.36 s |
+| Hole5, its thread (`thread-trace: F11`) | 1.12 / 1.08 s | 0.59 / 0.57 s |
+| Hole5, item | 1.20 / 1.30 s | 1.10 / 1.07 s |
+| Hole6, translated | 3.49 / 3.41 s | 1.07 / 1.10 s |
+| Hole6, its thread (`thread-trace: F13`) | 1.41 / 0.91 s | 0.62 / 0.63 s |
+| Hole6, definition evaluated ahead | 0.84 / 0.84 s | 0.65 / 0.66 s |
+| Hole6, item | 3.39 / 3.10 s | 1.75 / 1.83 s |
+| C-Pattern6 (#20), the features' changes found | 3.21 / 2.77 s | 2.63 / 1.92 s |
+| C-Pattern6, the copies united | 2.24 / 1.80 s | 0.94 / 0.81 s |
+| C-Pattern6, the cut | 2.47 / 2.13 s | 1.79 / 1.74 s |
+| C-Pattern6, item | 7.18 / 6.61 s | 4.78 / 4.40 s |
+
+**Hole6.** Its extra time is in reading its inputs (`translated`), 2.3 s
+more than a face a turn. Its thread and its evaluation are only 0.2-0.3 s
+slower. Reading a tapped hole's inputs makes the hole on its own to read
+its walls' cylinders and measure the thread's angle on them
+(`hole_thread_angles`, `hole_walls`), once for each of its two decoded
+definitions. Each time, the hole is cut into the face both holes start
+from (the end of the locating block cut), and then taken back. The body
+already holds Hole5's thread there. The cut checks its result where it
+changed (`is_valid_where_changed`): the top face it changed, and the
+faces that meet that face at a vertex. Among those are Hole5's crest and
+flanks, so the checker checked them again in full. On the crest (the
+bore's wall over 14 turns, a cylinder) it intersected the two long
+helices of its outline with each other at 1e-10. That is the step that
+took 2.05 s in Hole5's own check before mitcad#5395. With a face a turn,
+only the top turn's pieces meet the top face, and those are small. That
+run's 1.10 s goes to the face merge after each cut: it tries to join
+Hole5's 28 pieces of one surface and leaves them apart (3 402 `left
+apart` lines in its trace, none with whole faces). Hole5 has none of
+this: no thread lies in the body before it, and its own check was cut
+in mitcad#5395.
+
+**C-Pattern6.** The same checks, on the pattern's own operations. Finding
+the features' changes (`feature_changes`, `removed_material`) clips the
+bodies before and after Hole6 to a box round it, and cuts the one from
+the other. The clip changes the top face, so Hole6's crest is checked as
+its neighbour. The cut's tool, a compound of the clipped pieces, was not
+marked valid, so its crest was checked as a changed face. The copies'
+union (`geometry::unite`) checked the whole union, three crests. The cut
+of the united copies from the body checked each copy's faces as changed
+faces (a tool's faces were never taken as kept), and the crests of Hole5
+and Hole6 as neighbours of the changed top face.
+
+**What changed** (`geometry/src/util.cpp`, `boolean.cpp`, `pattern.cpp`,
+`removed.cpp`, `face_copy.cpp`):
+
+- The check where a result changed checks a face it only sees as a
+  neighbour (kept as it was, meeting a changed face at a vertex) without
+  testing whether its outlines cross. It checks those faces apart from the
+  changed ones, without the checker's geometric controls, and then each
+  of their edges' curves on them as the geometric control of edges does.
+  The checker checks face by face, so only that one test is left out. The
+  input's check found the face's unchanged outlines not crossing. The
+  boolean's trace says how many such faces it checked
+  (`checked=<n>-faces(<k>-near)`).
+- A boolean's tool that the checker found valid gives its faces as kept,
+  as its targets do (turned over in a cut), with the same check for
+  curves the merge wrote anew (`detail::FaceCurves`).
+- A union of shapes all found valid checks itself where it changed, with
+  their faces as kept.
+- The material removed between two bodies marks its cut's tool valid when
+  the clipped pieces it is made of were found valid. Renaming the removed
+  pieces as whole faces (`named_as_wholes`) keeps the mark.
+
+The whole faces stay as they are. No step is approximated. Each check
+now leaves out only what an earlier check of the same faces already
+answered.
+
+| Wanted (mitcad#5491) | achieved / target | gap and cause |
+|---|---|---|
+| where Hole6's extra time goes, and why not Hole5's | 1 / 1 | its two cuts of the hole on its own (reading its walls) checked Hole5's whole crest again as a neighbour of the top face |
+| where #20's extra time goes | 1 / 1 | the same checks: the clip and cut of the features' changes, the copies' union checked whole, and the cut of the copies |
+| cut at its cause, whole faces kept | 1 / 1 (measured in mitcad#5855) | `geometry.thread_whole_faces` (`test_cut_beside_whole_thread`) shows the neighbours counted and the results valid under the whole check |
+| Hole6 and #20 within about 10 % of a face a turn | 1 / 1 (measured in mitcad#5855) | bundle-dev-1164 and 1165: see [the measurement after mitcad#5491](#whole-thread-faces-measured-after-mitcad5491-mitcad5855) |
+
+## 3282222f's trace cuts of F2.b0: where the time goes (mitcad#5505)
+
+The probe `cli.f3d_trace_cut_probe` (bundle-dev-1066) and OCCT's pave
+filler timed step by step in the OCCT lab, on F2.b0's dumped final
+bodies (the replay's 106 faces against the file's 106):
+
+- OCCT's cut alone takes 15 to 20 s each way on a check node, exact or
+  with a fuzzy value from 0.0001 to 0.01 mm. Its edge/face step takes
+  2.6 s and its face/face step 2.7 to 3.4 s. Building the section edges
+  (`BOPAlgo_PaveFiller::MakeBlocks`) takes 10 to 19 s. In the lab the
+  file's body less the replay's ran past 4 GiB of memory. In the check's
+  import the first trace cut was stopped by the memory stop, at 60 % of
+  the import's 4 GiB.
+- Of MakeBlocks' time, 9.2 s go to `PutBoundPaveOnCurve`: checking the
+  ends of the section curves on both faces, about 7000 times. Each check
+  takes about 1 ms to project onto a thread's whole spline face and about
+  1 ms to classify. Another 1.5 s go to checking the curves' pieces
+  (`IsValidBlockForFaces`). There are 2470 section curves from 810 pairs
+  of faces. About 80 of the pairs are a thread's whole face of one body
+  against the other body's bore (cylinder or cone): the two touch
+  tangentially along the thread's crest and root helices, and each such
+  pair gives 14 to 34 curves, each helix found twice. Not one of these
+  curves becomes a section edge. They lie on edges both faces already
+  have.
+- So both cuts cannot fit in the trace's 4 s for a body, the import's
+  clock running at about half the wall clock's pace under a check. Even
+  without MakeBlocks' time, the edge/face and face/face steps of the
+  bodies' near-coincident faces take about 7 s a cut. That is a property
+  of the kernel's exact boolean on two bodies that coincide within
+  0.0001 mm over modelled threads, not of the trace's code.
+- The exact cut of the replay's body less the file's is not right
+  either: among its 16 solids are three of -4.44 mm3, turned inside out.
+  The kernel's cut finds a solid inside the tool kept (mitcad#4039) and
+  tries again.
+- The file's body less the replay's rightly leaves nothing. The file's
+  bores are 0.0001 mm wider (8.7376 against 8.7375) and its tapers about
+  0.00003 mm wider, so the file has less material there, and nowhere
+  more beyond the tolerance. The "23.3 mm3 larger" is the volume
+  integration's noise. The same bodies measure 10119742.08 and
+  10119723.01 mm3 by the import's mass properties, 10119726.01 and
+  10119749.34 mm3 by OCCT's default integration, and between 10117100
+  and 10121700 mm3 by its adaptive integration at different precisions.
+  The two methods do not even agree which body is the larger.
+- The kernel's cut of the file's body by the replay's still failed with
+  "the cut leaves nothing of a body that the tool does not enclose".
+  Six of the file's vertices, where its tapped bores meet the round wall,
+  lie 0.00014 mm outside the replay's body. OCCT's solid classifier, even
+  with a tolerance of 0.01 mm, put them outside. `detail::lies_within`
+  now measures a point the classifier puts outside to the tool's faces
+  (test `test_cut_away_round_body_proud_of_the_tool_by_a_micrometre_film`).
+
+## 3282222f's trace cuts of F2.b0: inside-out pieces, section curves and memory (mitcad#5583)
+
+Found in the OCCT lab on F2.b0's two dumped final bodies (a the replay's,
+b the file's), OCCT's pave filler and builder traced step by step.
+
+- **The inside-out pieces** (port patch 5583, ProjLib). Each tapped bore
+  has quarter cones that end at their apex. Their generatrix edge in the
+  file's body is a B-spline ending 1e-13 mm from the apex, and the two
+  bodies share it as one common edge. The cut builds that edge's p-curve
+  on the replay's cone by approximation, from the cone's parameters of
+  points along the curve. At the apex the cone's U is not defined, and the
+  parameters gave the angle of the 1e-13 mm offset: 6.19 rad where the
+  generatrix lies at 4.71. So the p-curve ran diagonally across the face,
+  the edge's tolerance grew to 1.06 mm, no point could be found inside the
+  face, and the four pairs of cones with the same edges were not found the
+  same face. The angle test at a shared edge then took each of the file's
+  cones as inside the replay's body (a point classification says on its
+  boundary), and the split of the replay's body made four extra pieces
+  between the two cones: three of -4.44 mm3, turned inside out, and one of
+  1.98 mm3. With U at the apex taken where the curve leaves it, the cones
+  are found the same face. The cut of a less b gives the 12 films where
+  the replay's bores are 0.0001 mm narrower (0.091 and 0.092 mm3 each,
+  1.098 mm3 in all, all of positive volume), b less a gives nothing, and
+  both results pass the self-interference check.
+- **The section curves on shared edges** (port patch 5583, BOPAlgo). A
+  section curve that lies, at its ends and at three points between them,
+  on pave blocks both faces already have gets no end vertices of its own
+  (`PutBoundPaveOnCurve`), as none of them becomes a section edge.
+  Single-threaded, MakeBlocks' loop on a less b took 3.2 s in place of
+  11.7 s: 1218 end checks (2.2 s) in place of 2470 (9.8 s). On b less a
+  the end checks fell from 2470 (14.2 s) to 614 (1.5 s). The results are
+  the same. What remains of a cut is the edge/face step (about 6 to 9 s
+  single-threaded, 2.8 to 3.9 s on 4 to 20 threads) and the face/face
+  step (20 to 31 s single-threaded, 4.8 to 9.6 s on 4 to 20 threads) on
+  faces that coincide within 0.0001 mm, so both cuts still do not fit in
+  the trace's 4 s for a body.
+- **The memory**: the vertex/face and edge/face steps run on all cores,
+  and each thread has its own `IntTools_Context`. Each context builds a
+  point-on-surface projector for each face it projects onto
+  (`GeomAPI_ProjectPointOnSurf`, whose `Extrema_GenExtPS` sampling grid
+  is built at the first projection). For each of the modelled threads'
+  B-spline faces (2 x 176 poles, about 170 spans along the helix) that
+  grid takes about 11 MB, 350 MB for the context's 260 projectors in all.
+  So the cut's memory grows with the threads: b less a peaked at 0.52 GB
+  single-threaded, 1.53 GB on 4 threads, 2.52 GB on 8 and 3.8 GB on a
+  node's 20. The main heap stayed at 15 to 300 MB; the memory is the
+  threads' own.
+- `cli.f3d_trace_cut_probe` now runs only OCCT's exact cut each way on the
+  dumped bodies, prints each stage's time and fails when a cut stops,
+  fails or gives a solid turned inside out. The kernel's cuts, the fuzzy
+  cuts and the face pairs' probe are left out.
+
+## The offset of a body carrying a rounded thread's whole arcs (mitcad#5517)
+
+With mitcad#5398's measure, 63715f45's first rounded thread (#4) comes in
+with its arcs joined. Its second (#9) still falls back: its definitions 2
+and 3 first offset a cylinder face of the body that carries #4's thread
+(`offset_face`, -0.972 mm), and that offset does not end within their
+6 s. No run was made for this round. The kept traces of the bundle
+check of bundle-dev-1066 (the design's own run with the arcs a face a
+turn, and the run with them joined) show:
+
+| The offset of the cylinder face, -0.972 mm | arcs a face a turn | arcs joined |
+|---|---|---|
+| the body's faces | 54 | 31 |
+| the moved face's edges | a cone (convex) and a plane (concave), none of #4's | the same |
+| the kernel's offset of the body | failed after 1.58 to 1.90 s, with an exception without words | no line before the 6 s ran out |
+| the regions the faces enclose | built in 0.87 to 0.98 s | not reached |
+
+#4's joined arcs are rational B-splines of degrees 2/7 and 77 to 82
+simple inner knots (3x85 to 3x90 poles), so continuous in their sixth
+derivative; the flanks are polynomial ones (2x87 to 2x91 poles), whole in
+both runs. With the arcs joined, the eight long edges between the flanks
+and the arcs run over all the turns (`edges: 8 runs, 8 joined`); a turn
+each before.
+
+What the code rules out, and what it leaves:
+
+- **MitCad's preparation is not it.** `move_faces` copies the body, makes
+  closed straight seams lines, lowers false creases of B-spline faces that
+  are only C0 by their knots and splits faces on offsets of C1 surfaces.
+  The joined arcs are neither, so they pass through unchanged; the face
+  that moves is a cylinder.
+- **The kernel rebuilds every face, the far ones too.** OCCT's
+  `BRepOffset_MakeOffset` offsets each face (`MakeOffsetFaces`), those at
+  distance 0 too. A B-spline face at distance 0 gets a general offset
+  surface (`BRepOffset::Surface`), whose edges get no 3D curve there; they
+  are approximated again on that surface at the end
+  (`EncodeRegularity`, `BRepLib::BuildCurve3d`). The arcs meet the
+  flanks tangentially, which the kernel's analysis reads within 0.1 rad
+  (`ChFi3d::IsTangentFaces`), so those two should not be intersected with
+  each other. Faces that meet at a sharp edge
+  are intersected with each other's enlarged faces (`Intersection3D`).
+  Then each face's edges are intersected in its parameters
+  (`Intersection2D`), and its loops are built (`MakeLoops`). Each of these
+  steps works on a whole face over all the turns once the arcs are joined.
+  The code alone does not tell which of them is the one that does not end.
+- **The plain run's failure has no words.** The trace's line ended
+  `failed after 1.58 s: `: the kernel threw an exception with an empty
+  message. The cause of that failure is the same question one step
+  earlier: which step of the kernel threw.
+
+So the trace now answers it on the next bundle check:
+
+- `move_faces` writes, with the import's trace, the kernel offset's faces
+  in the order its `Making offset faces` takes them (each face's number,
+  surface, a B-spline's degrees and poles), each step the kernel reports
+  its progress from as it enters it, each piece of its work of a quarter
+  of a second or more, and its end (built, not done with its error, or
+  stopped) with its six longest steps and its last progress
+  (`detail::StepWatch`, [development.md](../../../docs/development.md),
+  the environment variables). A run that never ends still shows the
+  step it went into. Work after the last progress (the 3D curves and the
+  continuity of the edges, `EncodeRegularity`; the tolerances) reports
+  none: the end line's seconds past its last progress are that work.
+- A way of the offset that fails with an exception without words now
+  names its kind (`the kernel threw <type> without words`).
+- 63715f45's probe also writes each offset's exact input
+  (`MITCAD_OFFSET_DUMP=f3d-designs`, into the designs' work folder),
+  #9's body with #4's joined arcs among them. With it the offset runs
+  alone in DRAW in the OCCT lab (`offsetparameter 1e-6 p i`,
+  `offsetload`, `offsetonface`, `offsetperform`), where the function it
+  spends its time in can be found and changed in a port patch.
+
+| Wanted (mitcad#5517) | achieved / target | gap and cause |
+|---|---|---|
+| where the offset spends its time, step and faces | 0 / 1 | the steps left by the code; the trace and the input dump come from the next bundle check |
+| the offset ending no later than with the arcs a face a turn | 0 / 1 | waits for the step |
+| the arcs joined by default, the probe line removed, the face difference lowered | 0 / 1 | waits for the offset |
+
+### Where it went, and OCCT port patch 5517
+
+No bundle check after the trace's commits had the step trace yet (the
+next one was cut from an older dev), but bundle-dev-1076's probe had
+written the offsets' exact inputs, and the OCCT lab ran #9's (the body
+with #4's joined arcs, 31 faces, the cylinder face 13 in DRAW's numbering
+moved -0.972, every other face at 0; Skin, tolerance 1e-6, sharp joins)
+alone, with the kernel's progress printed with its time:
+
+| step of the kernel's offset | seconds |
+|---|---|
+| the check of the input, the analysis of the edges, the offset faces | 0.06 |
+| `Intersecting offset faces` (`BRepOffset_Inter3d::ConnexIntByInt`) | 13.4 |
+| of which the face pairs' intersections and enlargements | under 0.7 in all |
+| of which four corner searches of `CreaseEdgeOnPiece` (port patch 4164) | 12.2 (3.3 each) |
+| the rest, up to the exception | 0.05 |
+
+The 4164 corner search: an edge of a crease split at a vertex (a circle
+split where a seam passes) has its corner where a piece of its image
+crosses the offset of a further face at its other vertex, the crossing
+nearest to that vertex. (The corner's vertex lies on the circle of the
+thread's major diameter, 16.53 from the axis.) Here the piece is the whole circle and the further
+face a joined arc, one surface over all the turns (its offset at distance
+0); the circle runs along the crest, which touches it once a turn, and
+each `GeomAPI_IntCS` of the whole circle with the whole surface returned
+356 or 1143 crossings in 3.3 s for the one nearest to the vertex. With the
+arcs a face a turn the further face is one turn's arc, and the search is
+short. None of it is MitCad's: the faces MitCad moves do not touch the
+thread, and its own preparation passes the joined arcs through unchanged.
+
+Port patch 5517 searches the crossing near the vertex first: within a
+distance of it, from twice the pieces' nearest approach (or ten times the
+vertex's tolerance) and four times as far each round, over the parts of
+the pieces and of a bounded surface that hold every point within the
+distance (both sampled once), until a crossing lies within the distance
+or the whole was searched; a crossing found within the distance is the one
+the search of the whole finds. In the lab the case's search took 0.12 s in
+one round and found the same crossing (2.8e-8 from the vertex); the
+offset ends in 0.96 s instead of 13.9 s, with the error it ended with
+before (`Standard_ConstructionError` in `BRepOffset_Inter2d::ExtentEdge`,
+also the error of the arcs a face a turn, then "the kernel threw
+Standard_ConstructionError without words" in the trace). #9's definitions
+then move the face by the regions it encloses, as with the arcs a face a
+turn.
+
+So the thread joins a rounded profile's arcs by default
+(`ThreadOptions::join_arcs`, `MITCAD_THREAD_JOIN_ARCS=0` to leave them a
+face a turn), 63715f45's row has no probe and its face difference is 3
+(41 faces against the file's 38: the joined arcs take 45 faces off the 86;
+derived from the threads' `whole=` counts, no run of this round).
+
+| Wanted (mitcad#5517) | achieved / target | gap and cause |
+|---|---|---|
+| where the offset spends its time, step and faces | 1 / 1 | the 4164 corner search of a crease beside the thread's end, a circle against a joined arc's whole surface |
+| the offset ending no later than with the arcs a face a turn | 1 / 1 | port patch 5517, 13.9 s to 0.96 s in the lab, the same failure |
+| the arcs joined by default, the probe line removed, the face difference lowered | 1 / 1 | the design's row checked by the bundle check |
+
+### The offset past the corner search: two more steps (second round)
+
+In bundle-dev-1083 (dev's chain with port patch 5461) #9 still fell back:
+its offset definitions ran out of their 6 s (8.1 s for the item). The
+trace showed patch 5517 at work (`Intersecting offset faces` 0.8 s
+instead of 13 s), but the offset did not fail in `ExtentEdge` there: it
+went on through the loops and the history of the offset faces into
+`Intersection3D` (`BRepOffset_Inter3d::ConnexIntByArc`, which intersects
+the offsets of neighbours again once the faces are built) and stayed 6.3 s
+on one of its edges, until the definition's time stopped it. A run of the
+import with the offset's input dumped (request 1 of the run driver) wrote
+the same body, byte for byte, as bundle-dev-1076; the lab's offset of it
+read back from the text BREP still fails in `ExtentEdge`, whatever face is
+moved: a curve on a face of an edge ends short of the other's range
+(mitcad#4423's path, `FirstParOnPC > LastParOnPC`), and the text format
+writes those ranges with 15 digits. So `MITCAD_OFFSET_DUMP` now writes the
+input in the binary format too (`offset-<stamp>-<n>-input.bin`, DRAW's
+`binrestore`), every number exact. For the diagnosis only, the lab passed
+that failure by (the edge kept as it was) and timed the steps after it:
+
+| step of the kernel's offset (lab, past `ExtentEdge`) | before | with 5517's second round |
+|---|---|---|
+| `ConnexIntByArc`'s intersections: ten flat ends of the thread with a joined arc's or flank's offset at distance 0 (`BRepOffset_Tool::Inter3D`'s pave filler) | 45 s (2 to 6 s each) | 0.07 s each |
+| `MakeLoops`: the vertices on two edges sorted (`BRepAlgo_Loop`'s `Bubble`, an edge along the thread's end carrying 1338 vertices) | 4.3 to 4.6 s (about 2 s each) | under 0.05 s |
+| the whole offset | 49 s | 2.9 s, the same shape (23 faces, the same volume) |
+
+The two steps, now in port patch 5517:
+- a B-spline or Bezier face offset by exactly 0 keeps a copy of its own
+  surface (`BRepOffset::Surface`), as a plane or a cylinder gets one of its
+  own kind, not a general offset surface at distance 0: the same points and
+  parameters, but every evaluation of the offset surface (its normals) and
+  every intersection with it was slower;
+- `Bubble` removes duplicates by a map and works out each vertex's parameter
+  once, then sorts stably, with the same order as before: it compared
+  neighbours, asking both parameters again each time, millions of times
+  for one edge.
+
+| Wanted (mitcad#5517, second round) | achieved / target | gap and cause |
+|---|---|---|
+| does patch 5517 work on the chain with 5461 | 1 / 1 | yes: the first intersection step 0.8 s in bundle-dev-1083 |
+| where the remaining time goes | 1 / 1 | `ConnexIntByArc`'s intersections with zero offsets of the joined faces, then the loops' vertex sort |
+| the offset ending within its definitions' 6 s | 1 / 1 in the lab (2.9 s) | MitCad's own run is the bundle check's: the lab cannot read the body back exactly from the old dumps |
+
+## The plate's boolean differences: the edge/face stage (mitcad#5280)
+
+5ef2dbd5's 229-face plate is compared with the stored body by points and,
+its sampled deviation being 0.0257 mm (over `BOOLEANS_ABOVE`, 0.01 mm),
+by boolean differences, which never finished within the body's time. The
+ctest `cli.f3d_compare_booleans_probe` (bundle-dev-1046) writes the final
+bodies with the stored ones and times each stage of the cuts'
+intersection on them alone (fuzzy 1e-4, as the comparison runs it, each
+cut stopped after 30 s):
+
+| stage | a - b | b - a |
+|---|---|---|
+| vertex/vertex, vertex/edge, vertex/face | 0.11 s | 0.10 s |
+| edge/edge | 1.05 s | 0.83 s |
+| edge/face | 31.96 s, stopped | 29.55 s, stopped |
+| face/face | not reached | not reached |
+
+Face/face is not where the time goes: its 3313 pairs of faces, each
+intersected alone, took 12.2 s in all, none over 0.17 s. The other final
+bodies, nearly coincident with the stored ones too but within 0.001 mm,
+spend 0.06 to 3.1 s in their edge/face stage. The plate's two bodies differ
+in two ways from those: they lie 0.0257 mm apart, more than the stored
+body's edges' tolerance (0.007 mm) and far more than the fuzzy value, so
+an edge of one runs along a face of the other at a distance about its
+tolerance, the case in which the edge/face intersection looks for the
+parts of the edge within the tolerance point by point; and the replay's
+body carries edges of tolerance 0.084 mm and vertices of 0.168 mm.
+
+Changed:
+
+- The comparison (`geometry/analysis/src/compare.cpp`, `differences`)
+  builds both cuts from one intersection of the two bodies, which is the
+  same for both: a - b and b - a ran it twice, each time from the start.
+  Of the time a pair of nearly coincident bodies spends on its booleans,
+  the intersection is nearly all (building a cut from it took 0.1 s).
+  This halves the booleans of every comparison that runs them; it does
+  not bring the plate within its time, whose intersection alone takes
+  over 30 s.
+- The probe also times every edge of each body against each face of the
+  other (`--edges`) and lists the most tolerant vertices and edges; a pair
+  whose intersection stops is probed again with a fuzzy value of 0.03 mm,
+  above the plate's deviation. The next check's figures name the edges the
+  stage spends its time on, and whether the stage finishes once the
+  near-coincidence lies within the fuzzy value.
+
+Open: the plate is still over its 15 s after the replay. What follows
+from the figures: where the slow edges are the replay's edges of large
+tolerance, the cause is upstream, in the item that leaves them so; where
+they are edges of either body along the other's faces at about their
+tolerance, a comparison fuzzy value tied to the import's tolerance or to
+the sampled deviation is the measure, a change of what the comparison
+measures that is for the owner to decide.
+
+## The trace cuts of two final bodies with modelled threads: memory and the parallel steps (mitcad#5635)
+
+Measured in the OCCT lab on the dumped final bodies of mitcad#5583 (a
+the replay's body, b the file's, 0.0001 mm apart over the modelled
+threads), OCCT's pave filler timed step by step on a check node with 20
+logical processors. Port patch 5635.
+
+- **Memory.** Each thread of a parallel step had a context of its own,
+  and each face/face pair one more. Each built its own point-on-surface
+  projector of every thread face it met (`Extrema_GenExtPS`: the sample
+  grid plus three more arrays of its size, about 11 MB a face) and its own
+  curve/surface polyhedra of the face. A projector now keeps the grid's
+  nodes alone and works through the grid row by row; the contexts of a
+  parallel step and the face/face pairs share the grids and the polyhedra
+  of a face. Peak memory of b less a:
+
+  | threads | before | with the patch |
+  |---|---|---|
+  | 1 | 0.70 GB | 0.21 GB |
+  | 4 | 1.53 GB | 0.24 GB |
+  | 8 | 2.52 GB | 0.27 GB |
+  | 20 | 3.96 GB | 0.36 GB |
+
+  What still grows, about 8 MB a thread, is each thread's own working
+  memory: its context's face classifiers and curve projectors (about 70
+  face classifiers a thread in the edge/face step) and its heap.
+- **The face/face step.** Of its 756 pairs, 32 are a thread face of one
+  body against the other body's thread face, 0.0001 mm apart: no section
+  curve comes of them, but the parametric intersection samples each face
+  150 x 200 for its start points and finds about 4000 voxels both meshes
+  pass through. For each it scanned all 30000 samples of each face; the
+  samples are now indexed once (the same start points), 0.19 s a pair in
+  place of 0.42. Another 48 pairs are a thread face against the other
+  body's bore, touching along the crest and root helices: 31 to 34 curves
+  each, 0.15 s a pair, all of them on edges both bodies have, dropped in
+  MakeBlocks.
+- **Times** (bfillds, the intersection; the build of the result takes
+  0.2 to 0.5 s more). The nodes' load varies: with the patch b less a took
+  5.8 to 10.0 s on 20 threads and 27 to 29 s on one, a less b 7.1 to 9.4 s
+  on 20; the table's runs are those with the steps timed:
+
+  | cut | threads | before | with the patch | VV to VF | EF | FF | MakeBlocks |
+  |---|---|---|---|---|---|---|---|
+  | b less a | 1 | 51.1 s | 27.1 s | 1.0 s | 5.8 s | 16.1 s | 2.1 s |
+  | b less a | 20 | 12.1 s | 5.8 s | 0.26 s | 0.92 s | 2.06 s | 2.17 s |
+  | a less b | 20 | not measured | 7.1 s | 0.22 s | 0.90 s | 2.09 s | 3.60 s |
+
+  The results are the same: b less a nothing, a less b the 12 films
+  (1.0976 mm3), both valid.
+- **What keeps both cuts above 4 s** on 20 threads: MakeBlocks, which runs
+  on one thread (2.2 s and 3.6 s; mitcad#5583 measured its parts); the
+  face/face pairs of thread faces, whose start point search still fills
+  its voxel grids from the 2 x 30000 triangles of the two sampled faces
+  (0.17 s a pair, the same work for any two coincident meshes); the
+  bore pairs' helix curves; and the parallel steps' tasks, which take 2.4
+  times their single-threaded time on 20 logical processors (the
+  face/face step's tasks 38 s of processor time against 16 s on one).
+
+## The trace cuts of two final bodies with modelled threads: the edge/face and face/face steps (mitcad#5686)
+
+Measured in the OCCT lab with patch 5635 on the same two bodies (a the
+replay's, b the file's, 0.0001 mm apart over the modelled threads), the
+pave filler's steps and each pair of the edge/face and face/face steps
+timed apart (timers in the lab only), on a check node with 20 logical
+processors. The nodes' load varies: the same build gave b less a in 5.1
+to 6.5 s on 20 threads.
+
+- **The edge/face step** (2007 pairs; 7 s single-threaded, 1.0 to 1.6 s
+  on 20 threads). 176 pairs of a helix edge of one body against a thread
+  face of the other took 5.1 s (0.03 s a pair) and 192 pairs of a circle
+  against a thread face 2.7 s; the other 1600 pairs under 1 s. No common
+  part comes of the helix pairs: the edge runs 0.0001 mm off the face
+  along all its 20 turns, and the edge/face intersector divides its range
+  and searches the distance to the face piece by piece, never within the
+  tolerance and never far from it.
+- **The face/face step** (756 pairs; 20 to 29 s single-threaded, 2.1 to
+  3.4 s on 20 threads). Of b less a's 29 s on one thread, the
+  intersection proper took 15.0 s, the curves' approximation 4.5 s and
+  their tolerances (IntTools_FaceFace::ComputeTolReached3d, the deviation
+  of each curve from its p-curves) 9.4 s. The 32 pairs of a thread face
+  against the other body's thread face took 13.6 s (0.4 to 0.7 s a pair,
+  all in the start point search, no section line). The 96 pairs of a
+  thread face against the other body's bore took 12.9 s: 31 to 35 curves
+  a pair along the crest and root helices, 0.1 to 0.45 s a pair to
+  approximate them and 0.23 to 0.6 s for their tolerances.
+- **What came of those curves** (MakeBlocks): all 2470 are dropped, their
+  652 pave blocks found existing (no section edge is made either way).
+  Before that MakeBlocks checked each curve on one thread: whether it lies
+  on pave blocks both faces have (1.1 s), else whether each end lies in
+  both faces, a projection onto a 20-turn thread face each (1.2 s for b
+  less a, 5.0 s for a less b), and each pave block's middle
+  (IsValidBlockForFaces, 0.7 to 1.1 s).
+
+**The fix** (port patch 5635, extended): in a parallel run MakeBlocks
+makes the first two checks for the curves of all pairs of faces at once,
+in parallel, before its loop; the loop takes their results where their
+inputs have not changed (the same curve tolerance, the same pave blocks
+common to both faces, none of whose edges had its tolerance raised) and
+checks again where they have. The results are the same: b less a
+nothing, a less b the 12 films of 1.0976 mm3, both valid.
+
+| cut, 20 threads | before | after | EF | FF | MakeBlocks |
+|---|---|---|---|---|---|
+| b less a | 8.1 s | 5.0 to 6.5 s | 1.2 s, 0.9 to 1.1 s | 2.9 s, 2.1 to 2.3 s | 3.1 s, 1.3 to 1.4 s |
+| a less b | 9.9 to 10.2 s | 4.8 to 5.8 s | 1.3 s, 0.9 to 1.0 s | 3.4 s, 2.1 to 2.3 s | 4.5 s, 1.5 to 2.0 s |
+
+(EF, FF and MakeBlocks: before, after.) Single-threaded nothing changed
+(27.6 and 28.5 s on the node of the last runs). The peak of the lab's
+script (both cuts) grew from 0.49 GB to 0.62 GB on 20 threads: each
+thread's context of the checks builds its own face classifiers.
+
+**What still keeps both cuts above the trace's 4 s** on 20 threads:
+
+- *The face/face step, 2.1 to 2.3 s.* The 96 thread and bore pairs
+  approximate and measure 31 to 35 curves each that run along edges both
+  faces already share as common pave blocks (the edge/edge and edge/face
+  steps found the helices common): 14 s of processor time for curves
+  MakeBlocks then drops. Leaving them out needs the face/face task to know
+  the pair's common pave blocks and to drop a walking line that lies
+  within tolerance of them all along before it is approximated, with the
+  tolerance MakeBlocks would raise the existing edges to (IsExistingPaveBlock
+  reports the curve's) given another way. The 32 thread pairs spend 13.6 s
+  of processor time searching start points on two meshes 0.0001 mm
+  apart: every voxel both meshes pass through gives a candidate, and no
+  walk finds a section. Deciding that sooner needs a bound of the two
+  faces' distance above the tolerance, which the parametric intersection
+  does not have.
+- *The edge/face step, 0.9 to 1.1 s:* the 176 helix pairs above.
+- *MakeBlocks, 1.3 to 2.0 s:* the middle check of the 652 pave blocks
+  (0.5 to 0.6 s), on one thread: their ranges come from the vertices the
+  loop puts on the curves, so they are not known before it; and the
+  checks made again where a pair's inputs had changed (0.2 to 0.3 s in
+  the runs timed step by step, which counted an edge as raised whenever
+  its tolerance was updated; it now counts only where the tolerance
+  changed).
+- *The steps before and after,* 0.6 to 0.9 s in all.
+
+## The plate's widened edges: which item leaves them (mitcad#5280)
+
+The probe of bundle-dev-1082 (`cli.f3d_compare_booleans_probe`) on
+5ef2dbd5's final plate: the intersection stopped after 33.2 s, 32.2 s of
+it in the edge/face stage. With the fuzzy value 0.03 mm, above the
+plate's deviation, it stopped as well (30.6 s in that stage). The
+replay's plate has vertices of up to 0.168 mm tolerance and edges of up to
+0.0837 mm; the file's has 0.00703 mm.
+
+- The vertices over 0.1 mm lie at x = ±0.6263
+  (y -24.1 to -9.0, z 180.7 to 198.8). The three edges of 0.0837 mm are
+  B-splines 2.9 to 3.3 mm long at x = ±0.555 in the same stretch. That is
+  where the rim's tangent chain is rounded with 1 (#88). Port patch 4679
+  makes the four long pieces of that rounding tori and leaves its three
+  short pieces walked, "their junctions with the tori within the walk's
+  own tolerance". Its three walked pieces and the three widened edges
+  match. That is a lead, not a finding: no figure so far ties the edges
+  to an item.
+- The slowest edge/face pairs are not those edges. The slowest, 13.8 s, is
+  an edge of tolerance 0 (a B-spline 13.1 mm long at x = 0.25,
+  y = -24.0, z = 173.0) against a B-spline face of the file's plate of
+  2.67 mm2 beside it. The next is 4.0 s: a 5.3 mm edge against a face of
+  0.66 mm2 at y = -17.2, z = 148.1. This is the same pattern as
+  mitcad#5686's helix pairs: an edge that runs along a face of the other
+  body, never within the tolerance and never far from it, which the
+  edge/face intersector searches piece by piece.
+
+The probe's earlier output had no tolerance by item. Now:
+
+- The import's trace line of an item's change by its changed faces
+  (`… by the faces each changed, … mm³ against the file's …`) also gives
+  the widest edge the item's change added and the file's
+  (`; the widest edge it added 0.0837 mm, the file's 0.0070 mm`, NaN
+  where the kernel does not tell). The import already measured the item's
+  for the check that an item's faces close (`closes_within`,
+  mitcad#4837), but traced it only when a verdict on its faces came out on
+  the state. The file's widest edge is measured with the same call
+  (`changed_volume_and_widest_edge`) in place of `changed_volume`. The
+  volume and slack are the same, so nothing is decided differently.
+- `cli.f3d_compare_booleans_probe` prints those lines for the items
+  adding an edge of 0.001 mm or more, with the item's number (the row's
+  `#N`), and names the first item adding an edge wider than the import's
+  geometric tolerance (0.01 mm).
+- The probe's slow edge/face pairs also give how far the edge lies from the
+  face's surface (the nearest and farthest of 11 points along it). The
+  intersector's minimal distance is printed as `none` where it measured
+  none; before, the largest double was printed in full.
+
+The next bundle's figures decide the fix:
+
+- If the first item wider than 0.01 mm is #88 at the widened edges, its
+  walked pieces' junctions with the tori go to port patch 4679, within the
+  import's tolerance.
+- If the slow pairs' edges lie at about the plate's 0.0257 mm from the
+  faces they run along, the stage's time is the two bodies' deviation and
+  not the tolerances. The deviation comes from #37's corner and #38's end
+  (the row's notes, mitcad#4997 and mitcad#5097).
+
+## The nut's rounding beside a thread at the kernel's time limit (mitcad#4855, fourth round)
+
+From bundle-dev-1072 on, `cli.chamfer_remnants_reported` and
+`cli.chamfer_end_wall_reported` took 371 to 423 s on the nodes. Before,
+they took 86 to 137 s.
+
+The check history narrows it to one change:
+
+- bundle-dev-1061 carried port patch 5452's OCCT change and stayed at
+  96 s.
+- bundle-dev-1075 carried mitcad#5284 without mitcad#5447 and took 381 s.
+
+So the cause is mitcad#5284: in a try past the narrow faces, the body's
+material the walls leave apart goes with the walls.
+
+Both tests' steps.log show the same thing: Fillet5 (F150) takes
+300.0 s, the kernel's default time limit (`DEFAULT_TIME_LIMIT`,
+`core/model-base/src/abandon.rs`). F150 rounds the edges between a
+revolved cut's face and a modelled thread's flank:
+
+1. The kernel's rounding at the defaults fails in 0.2 s.
+2. Try 1 past the narrow faces (no walls) finds no space past the far
+   edges in 1.4 s.
+3. Nothing else is traced until the limit.
+
+Try 2 (walls) takes the thread's next turns near the flank away as
+walls. On 17.12.2026 that try ended in 4.8 s, because the body filled
+was not one valid solid, and the rounding was then built over the
+cut-outs in 2.9 s. Since mitcad#5284, the pieces of that body that hold
+no selected edge go back with the walls. The kernel's rounding on the
+rest then never returns: no try line inside try 2 ends.
+
+mitcad#5284's rule rests on two things its case has (a base going on
+below the box the rim is looked for in, far below the band's edges):
+
+- the piece lies past that box;
+- the dressup does not reach the piece, so putting it back as it stood
+  takes nothing back.
+
+fill_overflow now checks both. Each piece apart goes with the walls only
+where it reaches past the box of a wall it touches, and lies farther than
+`contact` from the selected edges. Otherwise the try is refused as
+before. The try's trace line now says how many pieces lay apart and
+which check refused them. Where the pieces go with the walls, a line
+says so before the dressup on the rest is built. `slow-steps.cmake`
+prints these lines whatever their time, so the next bundle check's
+steps.log shows which way F150's try 2 went.
+
+`cli.chamfer_rim_on_deeper_base` (mitcad#5284's own case) keeps its
+expectations: its base below the box's floor lies 8 mm from the band's
+edges, and the bevel reaches 0.5 mm.
+
+## The plate's boolean differences in the OCCT lab: no setting gives a result (mitcad#5280)
+
+The probe's last output, kept in a check worktree's build folder
+(`tools/cli/f3d-compare-booleans-probe/` of the build, overwritten by each
+check): the final plate dumped with the stored one (229 faces each, the
+replay's deviation 0.0155 mm, the file's 0.0216 mm, the comparison 27.8 s).
+The two bodies were run in the OCCT lab: OCCT's pave filler on them alone,
+step by step, as the comparison runs it (non-destructive, one thread). A
+is the replay's plate, b the file's.
+
+| fuzzy value | edge/face | face/face | intersection | a - b | b - a |
+|---|---|---|---|---|---|
+| 0.0001 mm (the comparison's) | 29.2 s | 8.3 s | 39.9 s | 0, invalid | 7961.2 mm³, invalid |
+| 0.01 mm (the import's tolerance) | 5.0 s | 10.6 s | 17.3 s | 7963.9 mm³, invalid | 7963.5 mm³, invalid |
+| 0.01 mm, glued (shifted) | 7.4 s | 0.002 s | 9.9 s | 7962.7 mm³, invalid | 7962.5 mm³, invalid |
+| 0.05 mm (above the whole deviation) | 49.1 s | 16.0 s | 67.3 s | 7962.8 mm³, invalid | 7962.6 mm³, invalid |
+| 0.05 mm, glued (shifted) | 71.0 s | 0.002 s | 73.0 s | 7962.7 mm³, invalid | 7962.6 mm³, invalid |
+
+"Invalid": the shape checker finds faulty sub-shapes (self-intersecting
+wires, a shell that cannot be oriented, faces not connected). A cut that
+keeps the whole body's volume (7962 mm³) is no difference at all. The
+comparison's plausibility check rejects all of them
+(`plausible_differences`: their sum is far over four times the deviation
+times the area). So these two bodies' boolean differences give nothing,
+at any time and at any fuzzy value tried. Booleans that finish sooner
+would only reach that same "not known" sooner. A larger fuzzy value
+makes the edge/face step slower.
+
+Where the 0.0001 mm intersection's time goes:
+
+- **Four edge/face pairs take 21 s of the 29 s.** Each is a piece of a
+  B-spline edge of the replay's plate (x = ±0.39 to ±0.44, y = -24.0 to
+  -24.3, z = 172 to 177; tolerance 0.00004 mm) against a B-spline face
+  of the file's plate beside it. The edge lies a few micrometres from the
+  face, over the intersector's criterion (0.00024 to 0.00025 mm). So the
+  quick coincidence check fails, and `IntTools_BeanFaceIntersector` takes
+  its localized route (`ComputeLocalized`). Its boxes of the edge's pieces
+  and the face's patches meet at every depth. It ends with 50 000 to
+  68 000 pairs of an edge piece and a surface patch, and runs the curve
+  and surface extrema on 43 000 to 51 000 of them (4.3 to 6.2 s a pair).
+- **The probe's slowest pairs are not the filler's.** The probe runs its
+  edge/face pairs without the quick coincidence check, which the filler
+  uses where both of the edge's vertices lie on the face. The probe's
+  slowest pair, the 13.1 mm edge at x = 0.25 against the 2.67 mm² face
+  (10.6 s in the probe), takes 0.02 s in the filler.
+- **The widened edges of the replay's plate are not among the slow
+  pairs.** Its 0.0837 mm edges and 0.168 mm vertices (x = ±0.5 to ±0.63,
+  z 180 to 199) cost nothing measurable. The import's trace names the item
+  that adds them: Fillet25 (the trace's item 92, the row's #91, the
+  rounding of the plate's side outlines). Its main faces lie on the
+  file's within 0.01 mm. Only 4 of its corner faces (2.2 % of its new
+  area) lie up to 0.044 mm off. (The probe calls the trace's item N
+  "#N". The row's numbers are one lower: the trace's item 38 is the
+  row's #37.)
+
+Why the booleans run at all: the comparison leaves them out when every
+point is measured and none lies over `BOOLEANS_ABOVE` (0.01 mm) from the
+other body. The plate's largest distance, 0.0216 mm at x = -6.19,
+y = 20.00, z = 162.67, lies in the box of a corner face of Fillet13 (the
+trace's item 40, the row's #39). It is a B-spline face of 0.374 mm², and
+the import's check of that item gives it as 0.0167 mm off the file's. The
+bodies before the item lie 0.0018 mm (the replay's) and 0.0022 mm (the
+file's state) from that point, so #39 is the first item that departs
+there. #37's corner (mitcad#4997, its patch now in dev) agrees within
+0.01 mm in the same import. Fillet12 (the row's #38) differs only in a
+sliver of the file's (0.0024 mm², 0.020 mm), and a sliver gives the
+surface deviation no points (mitcad#5097).
+
+So the plate's time after the replay is set by its booleans, and these
+booleans cannot give a result. Two ways remain:
+
+- #39's corner face built on the file's within 0.01 mm (and nothing else
+  of the plate over it). Then the existing rule leaves the booleans out,
+  and the plate's comparison takes its points' time (about 1.5 s).
+- Or the owner decides that the final comparison leaves out booleans
+  where they cannot tell more than the points. Skipping them is a
+  substitute, so it needs the owner's word.
+
+The trace's cuts of the plate (`kernel.boolean` Cut, exact, 4 s a body)
+are the same booleans and stop at their limit. The failure "the cut leaves
+nothing of a body that the tool does not enclose" was a cut of
+near-coincident bodies that correctly left nothing. Since c95c77e841
+(`lies_within` to `kCutAwayReach`, the import's 0.01 mm) such a cut takes
+its target as cut away.
+
+## Whole thread faces measured after mitcad#5491 (mitcad#5855)
+
+mitcad#5491's checks (above, "Whole thread faces checked again after
+their thread") measured in the bundle checks that hold them: the kept
+traces of bundle-dev-1164 (slot check-a) and bundle-dev-1165 (slot
+check-b), `3282222f.trace` with whole faces and `3282222f.probe.trace`
+with a face a turn (`MITCAD_THREAD_WHOLE=0`). No run was made for this.
+The item times are the reports' `seconds`, the steps the traces' lines.
+
+| Item, step | whole faces (1164 / 1165) | a face a turn (1164 / 1165) | before mitcad#5491, whole (1060 / 1062) |
+|---|---|---|---|
+| Hole5, translated | 0.31 / 0.33 s | 0.36 / 0.36 s | 0.33 / 0.41 s |
+| Hole5, its thread (`thread-trace: F11`) | 0.63 / 0.60 s | 0.67 / 0.54 s | 1.12 / 1.08 s |
+| Hole5, item | 1.06 / 1.04 s | 1.05 / 1.02 s | 1.20 / 1.30 s |
+| Hole6, translated | 1.09 / 0.99 s | 1.09 / 1.07 s | 3.49 / 3.41 s |
+| Hole6, its thread (`thread-trace: F13`) | 0.74 / 0.72 s | 0.60 / 0.63 s | 1.41 / 0.91 s |
+| Hole6, definition evaluated ahead | 0.84 / 0.81 s | 0.62 / 0.64 s | 0.84 / 0.84 s |
+| Hole6, item | 1.89 / 1.79 s | 1.77 / 1.79 s | 3.39 / 3.10 s |
+| C-Pattern6 (#20), the features' changes found | 1.51 / 1.55 s | 1.87 / 1.84 s | 3.21 / 2.77 s |
+| C-Pattern6, the copies united | 0.41 / 0.36 s | 0.64 / 0.62 s | 2.24 / 1.80 s |
+| C-Pattern6, the cut | 0.70 / 0.77 s | 1.37 / 1.40 s | 2.47 / 2.13 s |
+| C-Pattern6, item | 3.39 / 3.39 s | 4.15 / 4.01 s | 7.18 / 6.61 s |
+
+Hole6 is now 7 % and 0 % over its time with a face a turn, and its
+inputs are read as fast with whole faces as with a face a turn: the two
+cuts of the hole on its own no longer check Hole5's whole crest again.
+C-Pattern6 is now faster with whole faces than with a face a turn, in
+each of its three steps: fewer, larger faces to clip, unite and cut, and
+no step checks the whole crests again. The 0.1-0.2 s Hole6 still spends
+more in its thread and its evaluation is the whole faces' join itself
+(`whole=78->25` in its thread's trace line), not a check repeated.
+
+| Wanted (mitcad#5855) | achieved / target | gap and cause |
+|---|---|---|
+| Hole6 and #20 read from a bundle check holding mitcad#5491 | 2 / 2 | bundle-dev-1164 and 1165 |
+| the numbers in the row's comment | 1 / 1 | `tools/cli/f3d-designs/3282222f.txt` |
+| Hole6 and #20 within about 10 % of a face a turn | 2 / 2 | nothing to cut: neither is more than 10 % over |
+
+## The copies' components evaluated side by side while the import fills them (mitcad#5920)
+
+`cli.f3d_relationship_slides_inside_copy` (one design, ten linked
+documents, 62 items) took 287.6 to 351.8 s of the wall clock in the dev
+bundle checks of 21.12.2026 (bundle-dev-1159 to 1171), 841.8 to 922.1 s of
+processor time. The trace the test keeps since mitcad#5868 (the check of
+bundle-dev-1168, where it took 287.6 s; the import's clock ends at 268 s):
+
+| Part of the import | trace clock | seconds |
+|---|---|---|
+| the linked documents' own imports, side by side | 0 to 50.9 | 51 |
+| the inserted sub-assembly's own import (its fill 33.2 s) | 50.9 to 87.6 | 37 |
+| the design's fill: the sub-assembly's two arrangements | 87.9 to 176.8 | 89 |
+| the design's fill: the wheel assembly (its four bearings' roundings) | 186.0 to 218.5 | 33 |
+| the design's fill: the other documents | 176.8 to 186.0 | 9 |
+| the occurrences inside placed (one recompute) | 218.6 to 235.9 | 17 |
+| the design's 62 items (the captured positions 1 to 5 s each) | 236.5 to 268.0 | 32 |
+
+So the fill of the components of other documents took 149 s of 268, and
+every second of it is the copies' recomputes: each copy evaluates every
+feature of its document again (an offset of 8 of 88 faces of a ball
+retainer 5.5 to 6.5 s, six times in the fills; the wheel assembly's 33 s
+mostly a bearing's roundings on B-spline faces, in each of four copies),
+on the import's thread alone, while the
+linked documents' own imports before them had used several threads. The
+results of a feature are named by its uid, so a copy cannot take its
+source's results (above, mitcad#4857), and the repeated evaluations the
+test counts (286, 154 of them kept by the positions inside) are what the
+test checks, so neither is what changes here.
+
+**Now** the fills evaluate the copies' components on the recompute's
+workers (mitcad#842, `core/model/src/recompute/ahead.rs`;
+`Importer::fill_references`, `prefill.rs`): the features of independent
+components run side by side, each component's in order on a worker with
+a kernel of its own, and the recompute takes their results in timeline
+order where it would take a cached one, so the design, its uids, names,
+statuses and the cache are those of one thread. A feature that reads
+another component (a ball retainer's sketch on its bearing, and so the
+offset after it) is still evaluated by the recompute in order. The
+threads come from the import's budget (`Progress::helper`: its
+`--threads`, shared with the work beside the replay, none while the
+process uses half of its memory limit or more), are held while the
+fills, the copies made inside copies and the placing of the occurrences
+inside run, and are given back before the first item; without a progress
+the import's `threads` are used. The design's own items and their
+definitions evaluated ahead (mitcad#95) are as before.
+
+The trace now says where a fill's time goes: "the copies' features
+evaluated on up to N threads" once, and after each copy, after the copies
+made inside copies and after the occurrences inside are placed, how many
+features the recompute evaluated, their evaluations' time in all and the
+five longest of 0.5 s or more with their components
+(`prefill::evaluated`). The test prints those of 5 s or more
+("slow fill: …"). With several threads the time in all is the sum of the
+workers' evaluations, more than the wall clock between the lines.
+
+Tests: `core.import` (`fill_workers_5920_tests`: a part of two
+components with a block each, placed in an assembly, imported with one
+thread and with four: with four the blocks are extruded on the recompute's
+workers, and the two designs have the same features with the same uids,
+names and components and the same bodies; the document's recomputes after
+the import use one thread again); `cli.import_f3d_references_threads`
+compares a package imported with four threads and with one as before,
+now with the fills on workers. The time of
+`cli.f3d_relationship_slides_inside_copy` is read from the bundle check
+that carries this; its expectations are unchanged.
+
+## A large package's time limit, retries and memory (mitcad#5892)
+
+A reported `.f3z` assembly (439 MB, 34 files, 18 designs replayed with
+8,059 timeline items between them, a root design of 307 MB) did not
+import in three runs: with `--hang-limit 90 --time-limit 900` it ended
+after 8,158 s with the error that the import hung in the geometry kernel
+and nothing saved; with `--threads 2 --time-limit 300` under a cgroup of
+20 GB (4 GB swap) it stood at about 9.5 GB for 1.5 hours and then grew
+until the cgroup's out-of-memory killer ended it at 20.9 GB; in the
+application (File > Open and Import, no cap, 30 GB of memory and 16 GB
+of swap) the desktop stopped responding and the system's out-of-memory
+killer ended the import after about 115 minutes at 21.4 GB.
+
+What the code did, and what it does now:
+
+- **The time limit started again** for every replay: each document's
+  import and each of up to nine tries of the watchdog counted the whole
+  limit from its own start (`Importer::start`); nine tries of 900 s
+  each fit the 8,158 s of the first run (the trace was not taken). Now the limit is one deadline
+  (`mitcad_import::ImportDeadline`, `TimelineOptions::deadline`) set when
+  the import of the design opened starts and shared by its tries and the
+  documents it refers to (see *Time limit* above). A try run again after
+  it says so in the report.
+- **A hang before the first item** brought the stored bodies in without
+  the timeline, which for an assembly whose bodies are all in other
+  documents is an empty design (an error). Once the time limit is over
+  the timeline runs once more first, every modelling item taking its
+  state, which keeps the components and the documents' fills.
+- **A try that does not end** after the hang limit used to have the next
+  try started beside it whatever the memory. It now waits for room
+  (below 70 % of the tightest limit) up to the hang limit again, and at
+  85 % ends the import with an error that leaves the document opened as
+  it was; under an address-space or data limit (`ulimit -v`, `ulimit -d`)
+  it counts resident memory only, so the smaller stacks of mitcad#58 still
+  start the next try
+  (`room_beside_abandoned`, `core/ffi/src/f3d_import.rs`).
+- **Documents imported side by side** (as many as `threads`; eight in
+  the application) each read their file's bodies and replay beside the
+  others: from 70 % of memory on, the next document waits for one to end
+  (`wait_for_room`, `core/ffi/src/f3d_references.rs`).
+- **Swap counted as memory left**: the guard measured against the memory
+  the system had left with its free swap, so it could let the
+  application's import grow into 16 GB of swap before it gave anything up. The `.f3d` import's guard now also
+  measures against the memory left without swap
+  (`MemoryUse::within_physical_memory`, Linux).
+- **The trace** (`MITCAD_IMPORT_TRACE`) names each phase of each design
+  with the memory as the guard measures it, the tries and kernel calls
+  given up that still run and the time left of the limit: reading the
+  file, the documents it refers to (and a document waiting for memory),
+  each try's start, end or hang, every 30 s where a try is and how often
+  memory ran low, and `mitcad-cli`'s save ("import: [12.34] Package.f3z:
+  try 2 starts; memory 9.5 GiB of 20.0 GiB (…) (47 %), 1 given up still
+  running, 0.0 s of the time limit left").
+
+Tests: `cli.import_f3d_package_time_limit_retry` (the synthetic linked
+package, first try stalled, limit over: report, trace, saved design
+reopened and the same as a plain import); `core.f3d_import`'s
+`test_watchdog_before_replay` (the linked-only root still fails without
+touching the document under memory pressure and an expired limit, and
+is recovered with the first try stalled only) and `test_out_of_memory`
+(memory, time and a forced retry at once); `core.import`'s
+`after_the_time_limit_items_take_their_states` (low memory and the time
+over at once); `mitcad_import_base`'s deadline and memory tests.
+
+Not measured yet: the reported package is not stored with the reported
+files (it was linked from an outside service), so which phase held the
+memory that grew past 9.5 GB is not known. The trace above is what the
+measurement needs; with the package stored, its run under the reported
+cap is
+
+```sh
+systemd-run --user --scope -p MemoryMax=20G -p MemorySwapMax=4G \
+  env MITCAD_IMPORT_TRACE=1 mitcad-cli import-f3d <package>.f3z \
+  --save out.mitcad --references <empty folder> --accept-deviations all \
+  --threads 2 --hang-limit 90 --time-limit 300 2> trace.txt
+```
+
+and the same with `--time-limit 900` and the default threads.
+
+## The documents of a package kept only for their copies (mitcad#5976)
+
+The reported package of mitcad#5892 (now stored with the reported files,
+`mitcad-reported/cloud-2279/`) stood at about 9.5 GB while the documents
+it refers to were imported and then grew past its 20 GB cap once its
+design's own replay began. What the code held there, read from the code
+(the package's run under the cap is still to be measured, see below):
+
+- **Every document's whole evaluated history.** Each document the design
+  refers to is imported into a model document of its own
+  (`import_reference`, `core/ffi/src/f3d_references.rs`), kept in the
+  import's reference cache and, for the documents of the design opened, in
+  its `References` to the end of the import, its tries included. Such a
+  document kept what a design open for editing keeps: each feature's
+  result (the bodies after every feature, its sketches and datums), the
+  cached results of every definition the import tried, and the results of
+  the documents copied into it in turn. Nothing read them again: the
+  design's components are filled by copying each document's definition
+  (`Document::fill_component_copy`, `DocState::copy_component_mapped`),
+  and the copies evaluate every feature again under their own uids
+  (mitcad#5920); the fills and the captured positions read only the
+  document's assembly, the placements of its last recompute and its light
+  bulbs. So each document's evaluated history stayed beside the copies'
+  through the design's replay (a sub-assembly's twice: in its own document
+  and in the copy of it), the memory a replay of all the package's
+  documents takes held twice over while the design's own items ran.
+- **Now** each document keeps only what its copies read once it is
+  imported: `Document::keep_for_copies` (`core/model`) drops its features'
+  results, its cached results, its preview and the results held for a
+  rolled-back sketch edit, and keeps its definition, assembly, light bulbs
+  and placements; the import then gives the freed memory back to the
+  system (`release_free_memory`). The trace says it per document
+  ("Packaged part: kept for the copies of it: <n> evaluated results
+  (<m> MiB) released; memory …"), so a run under a cap shows what each document
+  held. The documents' reports (items, fallbacks, bodies, light bulbs) are
+  taken from their imports before, and the design's copies, fills and
+  placements are the same (`core.model`'s
+  `a_design_kept_for_its_copies_drops_its_geometry_and_copies_the_same`:
+  a copy made from the document kept for its copies is the copy made
+  before; `cli.import_f3d_package_references_kept_for_copies`: the
+  synthetic package's documents both released, linked and their bodies
+  placed as before).
+
+Still to be measured on the reported package (the runs of mitcad#5892,
+with `MITCAD_IMPORT_TRACE=1`; the trace's lines give each phase's memory,
+the documents' releases, each try's start, end or hang and the save):
+
+```sh
+systemd-run --user --scope -p MemoryMax=20G -p MemorySwapMax=4G \
+  env MITCAD_IMPORT_TRACE=1 mitcad-cli import-f3d <package>.f3z \
+  --save out.mitcad --references <empty folder> --accept-deviations all \
+  --threads 2 --hang-limit 90 --time-limit 300 2> trace-2.txt
+env MITCAD_IMPORT_TRACE=1 mitcad-cli import-f3d <package>.f3z \
+  --save out-900.mitcad --references <empty folder> --accept-deviations all \
+  --hang-limit 90 --time-limit 900 2> trace-900.txt
+```
+
+and the application's File > Open and Import on the package on a hidden
+display under the same cap. What else holds memory in the design's own
+replay, which these runs will show by phase: the design's file read and
+its bodies converted before the documents are imported (`prepare`, held
+by every try), the copies' own evaluated histories in the design (each
+arrangement of a document a copy of its own where the captured positions
+place its occurrences differently, mitcad#4905), and the history states
+the replay builds from the file.
+
+## The thread's sizing definitions at their share (mitcad#5946)
+
+63715f45's second thread (#9) fell back in four bundle checks
+(bundle-dev-1126, 1134, 1169, 1181) and came in parametric in the others:
+its sizing definitions 2 and 3 (an offset of the cylinder face, -0.972 mm,
+then the thread; definition 2 one more offset of the cone beside it,
+-0.619 mm, between them) ran out of their 6 s (`SIZING_OFFSET_SECONDS`).
+Read from the kept traces of one check slot, no run made for this: the
+failing run of bundle-dev-1181 and the passing run of the next check
+there. The offsets are wall-clock times of the offset trace, the
+definitions the import's own clock.
+
+| Step of definitions 2 and 3 | passing run | failing run (bundle-dev-1181) | arcs a face a turn (bundle-dev-1066) |
+|---|---|---|---|
+| the kernel's offset of the body (31 faces) | 2.42 / 2.44 s, built, not a valid solid | 2.84 / 2.93 s, the same | failed after 1.58 to 1.90 s |
+| of it: intersecting the offset faces again after the loops | 0.81 / 0.83 s | 0.83 / 0.99 s | |
+| of it: intersecting the edges on the faces (2D) | 0.77 / 0.78 s | 0.91 / 0.96 s | |
+| of it: intersecting neighbouring offset faces | 0.47 / 0.48 s | 0.54 / 0.74 s | |
+| of it: the unique intersection | 0.27 s | 0.30 / 0.35 s | |
+| the regions the faces enclose (built) | 2.09 / 2.10 s | 2.43 / 3.07 s | 0.87 to 0.98 s |
+| definition 3's thread | 1.35 s | cut off after 0.52 s | |
+| definition 2's second offset | stopped after 2.01 s | stopped after 1.32 s | |
+| definition 3 | 5.74 s | 6.00 s, cut off | |
+| definition 2 | 6.00 s, cut off | 6.00 s, cut off | |
+| the item | parametric in 8.48 s | fallback in 7.98 s | |
+
+What that tells:
+
+- **The offset is not where the runs part.** The kernel's offset ends in
+  2.4 to 2.9 s, as the OCCT lab's run with port patch 5517 did (2.9 s), and
+  its steps are those the lab timed. No step of it is slower than in the
+  lab. Its end differs: the lab's input, read back from a text dump, failed
+  in `BRepOffset_Inter2d::ExtentEdge`; MitCad's own offset builds a shape,
+  and the check rejects it (a face that cannot be oriented, its wire not
+  closed). Then the regions the faces enclose move the face: the shape
+  that is checked against the file, within 0.01 mm.
+- **The share is the three steps together.** Definition 3 is the offset
+  that fails, the regions after it and the thread: 5.7 to 6.5 s of a 6 s
+  share. So a few tenths of a second of the node decide whether #9 comes
+  in. Definition 2 has a second offset and its regions on top, and never
+  ends within its share.
+- **The regions now take two to three times as long.** With the arcs a
+  face a turn they took 0.9 s, with them joined over all the turns 2.1 to
+  3.1 s. The faces they move and the walls around them are the same
+  (the cylinder, the cone and the plane, far from the thread). What
+  changed is the body they are measured against and joined with: each
+  region bounded by the moved face is cut with the whole body to measure
+  its share inside it, and the regions are taken out of the body and put in
+  by boolean operations, the joined thread faces among its faces.
+
+Changed, so that the next bundle check says which of those steps it is:
+
+- `move_through_region` writes its steps with the import's trace (one line
+  `the regions the faces enclose, step by step: built in … s; its steps:
+  …`, also when it fails): the surfaces continued, the space divided by the
+  faces as they are, the regions measured inside the body (with their
+  count, a boolean operation with the body each), the cells of the
+  continued surfaces told apart, the regions at the new place, the body
+  changed by the regions (with the count of boolean operations), the naming
+  and the check.
+- 63715f45's row has a probe again (`MITCAD_OFFSET_DUMP=f3d-designs`): the
+  bundle check prints both runs' times item by item, passing or not, and
+  the probe writes each offset's exact input, in the binary format too,
+  for the OCCT lab. `item_time_lines` (`tools/cli/f3d-designs.cmake`) now
+  also prints each offset way's end (built or failed, its seconds), the
+  kernel offset's end with its longest steps, and the regions' steps line.
+
+| Wanted (mitcad#5946) | achieved / target | gap and cause |
+|---|---|---|
+| where definitions 2 and 3 spend their 6 s, from the failing run | 1 / 1 | the table above: the offset that fails, the regions, the thread |
+| the definitions' times in a passing run's log | 1 / 1 | the row's probe, from the next bundle check on |
+| the first step of the kernel's offset that differs from the lab's 2.9 s | 1 / 1 | none is slower; the offset differs in its end (a shape that is not valid), and the time lost is in the regions after it |
+| the offset ending well inside the share | 1 / 1 for the offset (2.4 to 2.9 s of 6 s), 0 / 1 for the definition | the definition's share also holds the regions (2.1 to 3.1 s) and the thread (1.3 s) |
+| Thread3 parametric in every run, definitions 2 and 3 under 4 s | 0 / 1 | needs the regions' slow step (the next check's line) made quick, or the kernel's offset of this body valid (the regions not needed: about 3.7 to 4.2 s, still not under 4 s); the exact input for the lab comes from the probe |
+
+## The history's bodies converted when asked for (mitcad#5976)
+
+The second holder named above, read from the code (the package's runs
+under its cap are still to be made, as above): reading a design converted
+the bodies of every history state the replay asks for by the timeline
+(each item's state and the state its operations start from) to the
+neutral model (`StoredFile::link_bases`, `core/ffi/src/f3d_import.rs`),
+and each conversion stayed in the file's `StoredFile` to the end of the
+import (`Variant::body`, once set never released). The `StoredFile` is
+read before the documents the design refers to are imported and is
+shared by every try, so a package's design of 307 MB (most of the
+reported package) held the neutral model of every state's bodies through
+the hours of those imports and its own replay; the replay's release of
+the states behind it (mitcad#885, `release_before`) dropped only the
+shapes built from them.
+
+Now:
+
+- **While reading**, only the bodies of the states the replay asks for
+  first (`first_asked`, the states its first item builds ahead) are
+  converted, as before with the large ones healed meanwhile
+  (mitcad#676). The others are converted when the replay asks for them
+  (mostly on the threads that build the history's bodies ahead,
+  mitcad#103). Whether one is large enough to reuse healed faces is told
+  from its first faces, as for any body not converted (mitcad#675).
+- **Behind the replay**, `release_before` also drops the conversions of
+  the bodies no state from the replay's on has
+  (`StoredFile::release_converted`). A body asked for again (a retry
+  from the state before an item, a try run again from the start) is
+  converted again from the history, which gives the same body. The
+  bodies of blobs without a history (the stored design's) stay: they
+  cannot be converted again and are asked for to the end. A try still
+  using a body (one the watchdog gave up that still runs) keeps its own
+  reference to it, and a body being converted is left as it is.
+- **The trace** (`MITCAD_IMPORT_TRACE`) says how many distinct bodies
+  were converted while reading ("import: 7 of 40 distinct bodies
+  converted while reading") and each release ("import: 3 converted
+  bodies of the history states before state 12 released").
+
+The geometry is unchanged: the bodies are converted from the same
+history state as before, only later. The time moves from reading to the
+replay's builds ahead.
+
+Test: `cli.f3d_converted_bodies_released` (the reported design of
+report #1997 under `MITCAD_MITCAD_REPORTED`, 27 history states, imported
+with the trace on: fewer bodies converted while reading than there are,
+conversions released behind the replay, every stored body matched by
+volume, no item falling back; its row in `tools/cli/f3d-designs/`
+checks its items one by one).

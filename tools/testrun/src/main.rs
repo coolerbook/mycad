@@ -5,13 +5,21 @@ use std::process::ExitCode;
 
 use mitcad_testrun::options::{self, USAGE};
 use mitcad_testrun::runner::Runner;
-use mitcad_testrun::{cluster, concurrency, queue, remote, step_node};
+use mitcad_testrun::{cluster, concurrency, crash, queue, remote, step_node};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "-h" || a == "--help") {
         println!("{USAGE}");
         return ExitCode::SUCCESS;
+    }
+    // The test library's call for a crash's backtraces (mitcad#5742).
+    if args.first().map(String::as_str) == Some(crash::COMMAND) {
+        return ExitCode::from(crash::command(&args[1..]));
+    }
+    // The crash self-test's child, which crashes on purpose (mitcad#5782).
+    if args.first().map(String::as_str) == Some(crash::ON_PURPOSE) {
+        return ExitCode::from(crash::on_purpose(&args[1..]));
     }
     let options = match options::parse(&args) {
         Ok(options) => options,

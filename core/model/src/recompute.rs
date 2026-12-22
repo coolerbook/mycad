@@ -440,6 +440,14 @@ pub struct Output<S> {
     /// (mitcad#3866, [`crate::features::FeatureOutput::curve_equations`]).
     /// Not kept in the result store (curve features are not storable).
     pub(crate) curve_equations: Option<Vec<Option<crate::features::path::EquationSource>>>,
+    /// The sources of a Mirror of components whose copies came out turned
+    /// (mitcad#5521, [`crate::features::FeatureOutput::unmirrored`]). Not
+    /// kept in the result store (mirrors of components are not storable).
+    pub(crate) unmirrored: Vec<crate::features::component_pattern::Unmirrored>,
+    /// The faces of its result bodies that keep the appearance of the
+    /// bodies they came from (mitcad#5759,
+    /// [`crate::features::FeatureOutput::kept_faces`]).
+    pub kept_faces: BTreeMap<BodyUid, Vec<crate::features::KeptFace>>,
 }
 
 /// The edges each feature has found by their names ([`Cache::found_edges`],
@@ -594,6 +602,15 @@ pub enum Read {
     /// which lists every component the cut reaches
     /// ([`crate::features::Env::lists_targets`]).
     CutScope(Box<crate::features::extrude_scope::ScopePlaces>, u128),
+    /// That the open command's preview of the feature listed every
+    /// component a saved explicit cut scope reaches
+    /// ([`crate::features::Env::lists_targets`], mitcad#5464): it read the
+    /// whole assembly for that list, where a recompute reads only what the
+    /// scope names ([`Read::CutScope`]). It holds in that preview only, so
+    /// a recompute (the OK of the command, a drag's release, an undo)
+    /// never takes the preview's result, whose reads change with every
+    /// placement, as its own: its own evaluation reads what the scope names.
+    ListsTargets,
 }
 
 /// What [`Read::PositionProblem`] records of a saved Position: None when it
@@ -738,6 +755,8 @@ impl Read {
             Self::CutScope(places, key) => {
                 !env.lists_targets && crate::features::extrude_scope::scope_key(env, places) == *key
             }
+            // The open command's preview listing every target (mitcad#5464).
+            Self::ListsTargets => env.lists_targets,
         }
     }
 
@@ -883,6 +902,9 @@ impl Read {
                 fingerprint.u8(26);
                 serde_json::to_writer(&mut *fingerprint, places).expect("places serialize");
                 fingerprint.u128(*key);
+            }
+            Self::ListsTargets => {
+                fingerprint.u8(27);
             }
         }
     }
@@ -3111,6 +3133,14 @@ fn evaluate<K: Kernel>(
     crate::sheet::footprint(&entry.def, &mut ctx);
     let mut result = entry.def.evaluator::<K>().evaluate(&mut ctx);
     if let Ok(produced) = &mut result {
+        // Keep Appearances of a join of several bodies (mitcad#5765): the
+        // faces of the bodies merged into the first keep their looks. A
+        // feature that records its own (an extrusion, mitcad#5763) keeps
+        // its record.
+        if entry.def.info().keeps_merged_appearances() && produced.kept_faces.is_empty() {
+            produced.kept_faces =
+                crate::features::kept_faces::kept_merged(&mut ctx, &produced.changes);
+        }
         crate::sheet::adapt(&mut ctx, &entry.def, produced);
         crate::sheet::complete_changes(&ctx, produced);
     }
@@ -3249,6 +3279,8 @@ fn evaluate<K: Kernel>(
             edge_places,
             path_limits: produced.path_limits,
             curve_equations: produced.curve_equations,
+            unmirrored: produced.unmirrored,
+            kept_faces: produced.kept_faces,
         },
         Err(message) => Output {
             sheet_rules: None,
@@ -3315,6 +3347,8 @@ fn evaluate<K: Kernel>(
             edge_places,
             path_limits: None,
             curve_equations: None,
+            unmirrored: Vec::new(),
+            kept_faces: BTreeMap::new(),
         },
     };
     Arc::new(output)

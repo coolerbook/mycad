@@ -161,6 +161,8 @@ pub mod knurl;
 pub mod sliver_faces;
 // Wrap Body: bodies bent round an axis (mitcad#5024).
 pub mod wrap_body;
+// Face sets: the edges of a set of a body's faces (mitcad#5629).
+pub mod face_set;
 
 use std::sync::Arc;
 
@@ -834,6 +836,14 @@ impl Kernel for OcctKernel {
             } => PrimitiveInput {
                 kind: PrimitiveKind::Cone,
                 sizes: [radius, top_radius, height],
+            },
+            PrimitiveShape::Tube {
+                outer_radius,
+                inner_radius,
+                height,
+            } => PrimitiveInput {
+                kind: PrimitiveKind::Tube,
+                sizes: [outer_radius, inner_radius, height],
             },
         };
         transform::ffi::primitive(
@@ -2715,12 +2725,20 @@ impl Kernel for OcctKernel {
             two_sides: spec.angle2.is_some(),
             angle2: spec.angle2.unwrap_or(0.0),
         };
+        // Up to an object (mitcad#5751).
+        let mut bodies = profile_feature::Bodies::default();
+        let target = match &spec.target {
+            Some(t) => profile_feature::target(t, 0.0, &mut bodies)?,
+            None => profile_feature::unset(),
+        };
         face_revolve::ffi::revolve_face(
             &spec.feature.to_string(),
             occt(spec.body)?,
             &spec.face.to_string(),
             &spec.key.to_string(),
             &revolution,
+            &target,
+            &bodies.list(),
         )
         .map_err(failed)
     }
@@ -4374,23 +4392,7 @@ impl Kernel for OcctKernel {
         rolling_ball_corners: bool,
         setbacks: &[mitcad_model::kernel::CornerSetback],
     ) -> Result<Self::Shape, KernelError> {
-        let sets = fillet_sets(sets);
-        let setbacks = corner_setbacks(setbacks);
-        // OCCT's fillet does not look at its progress range everywhere: a
-        // call that does not return is given up (mitcad#1917).
-        occt(body)?;
-        let body = body.clone();
-        let feature = feature.to_string();
-        abandon::abandonable(move || {
-            dressup::ffi::fillet(
-                &feature,
-                occt(&body)?,
-                &sets,
-                rolling_ball_corners,
-                &setbacks,
-            )
-            .map_err(failed)
-        })
+        fillet_built(feature, body, sets, rolling_ball_corners, setbacks, false)
     }
 
     fn chamfer_with_setbacks(
@@ -4637,6 +4639,99 @@ impl Kernel for OcctKernel {
         )
         .map_err(failed)
     }
+
+    // Face sets: the edges of a set of a body's faces (mitcad#5629;
+    // face_set.rs).
+    fn face_set_edges(
+        &self,
+        shape: &Self::Shape,
+        faces: &[FaceName],
+    ) -> Result<mitcad_model::kernel::FaceSetEdges, KernelError> {
+        let found =
+            face_set::ffi::face_set_edges(occt(shape)?, &face_names(faces)).map_err(failed)?;
+        face_set::face_set_edges(found)
+    }
+
+    // Face names alone (mitcad#5754; query.rs): nothing measured.
+    fn face_name_lists(&self, shape: &Self::Shape) -> Result<Vec<Vec<String>>, KernelError> {
+        let faces = query::ffi::face_name_lists(occt(shape)?).map_err(failed)?;
+        Ok(faces.into_iter().map(|f| f.names).collect())
+    }
+
+    // Chamfers that keep the strips they leave (mitcad#5849; dressup.rs),
+    // run as `chamfer_with_setbacks` is.
+    fn chamfer_keeping_strips(
+        &self,
+        feature: FeatureUid,
+        body: &Self::Shape,
+        sets: &[Chamfer<'_>],
+        corner: mitcad_model::features::ChamferCorner,
+        setbacks: &[mitcad_model::kernel::CornerSetback],
+        kept_strip: f64,
+    ) -> Result<Self::Shape, KernelError> {
+        let sets = chamfer_sets(sets);
+        let corner = chamfer_corner(corner);
+        let setbacks = corner_setbacks(setbacks);
+        occt(body)?;
+        let body = body.clone();
+        let feature = feature.to_string();
+        abandon::abandonable(move || {
+            dressup::ffi::chamfer_keeping_strips(
+                &feature,
+                occt(&body)?,
+                &sets,
+                corner,
+                &setbacks,
+                kept_strip,
+            )
+            .map_err(failed)
+        })
+    }
+
+    // Two roundings wider than a narrow face (mitcad#5622; dressup.rs):
+    // the older section, port patch 5622's RideOnContactLines.
+    fn fillet_on_contact_lines(
+        &self,
+        feature: FeatureUid,
+        body: &Self::Shape,
+        sets: &[FilletSet<'_>],
+        rolling_ball_corners: bool,
+        setbacks: &[mitcad_model::kernel::CornerSetback],
+    ) -> Result<Self::Shape, KernelError> {
+        fillet_built(feature, body, sets, rolling_ball_corners, setbacks, true)
+    }
+}
+
+/// The fillet through the bridge, with the setbacks asked for (none for
+/// the worked-out ones) and, with `contact_line_rides`, the older section
+/// of two roundings wider than a strip between parallel faces
+/// (mitcad#5622, [`Kernel::fillet_on_contact_lines`]).
+fn fillet_built(
+    feature: FeatureUid,
+    body: &SharedPtr<Shape>,
+    sets: &[FilletSet<'_>],
+    rolling_ball_corners: bool,
+    setbacks: &[mitcad_model::kernel::CornerSetback],
+    contact_line_rides: bool,
+) -> Result<SharedPtr<Shape>, KernelError> {
+    let sets = fillet_sets(sets);
+    let setbacks = corner_setbacks(setbacks);
+    // OCCT's fillet does not look at its progress range everywhere: a
+    // call that does not return is given up (mitcad#1917).
+    occt(body)?;
+    let body = body.clone();
+    let feature = feature.to_string();
+    abandon::abandonable(move || {
+        dressup::ffi::fillet(
+            &feature,
+            occt(&body)?,
+            &sets,
+            rolling_ball_corners,
+            &setbacks,
+            contact_line_rides,
+        )
+        .map_err(failed)
+    })
 }
 
 /// A fillet's edge sets for the bridge.

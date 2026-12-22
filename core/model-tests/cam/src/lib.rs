@@ -210,3 +210,11 @@ mod checks_partial_5405_tests;
 // A 3-axis operation's Boundary of curved faces: the area they cover seen
 // from above (mitcad#5415).
 mod boundary_faces_5415_tests;
+// A Contour's holding tabs laid out by their spacing (mitcad#5661).
+mod tab_spacing_5661_tests;
+// A Pocket round raised lettering from the face to the post: every stroke
+// kept, overlapping ones too (mitcad#5747).
+mod lettering_5747_tests;
+// Picked sketch curves that cross themselves or each other, or stay open,
+// left out in words while the valid outlines are cut (mitcad#5835).
+mod curve_picks_5835_tests;

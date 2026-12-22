@@ -104,6 +104,29 @@ struct ConstraintData {
   QString inactiveReason;
 };
 
+// A point where the ends of two or more curves meet (the `sketch` query's
+// `joints`, mitcad#5551): drawn with a Coincident symbol, selected as
+// "joint:<point>", whose Delete separates the curves (`sketch.separate_point`).
+struct JointData {
+  QString id;         // its point, p3
+  QStringList curves; // in the sketch's order; the first keeps the point
+};
+
+// An end of a profile curve that no other profile curve meets (the
+// `sketch` query's `open_ends`, mitcad#5753): Show Open Ends marks it and
+// counts it. Found by the model with the regions, never again here.
+struct OpenEndData {
+  QString curve; // the curve that ends there, c3
+  V2 at;         // its end, in sketch coordinates
+};
+
+// A joint's Coincident symbol as a selection item's name: "joint:p3".
+inline QString jointItem(const QString& point) { return QStringLiteral("joint:") + point; }
+// The point of a joint's selection item name, empty for any other name.
+inline QString jointPoint(const QString& name) {
+  return name.startsWith(QStringLiteral("joint:")) ? name.mid(6) : QString();
+}
+
 struct DimensionData {
   QString id; // k5
   QString type;
@@ -188,6 +211,19 @@ struct TextData {
   QString yExpression;
   QString angleExpression;
   QString spacingExpression;
+  // Edit Text's Line Spacing, Width Scale (%), Frame Margin and Fit to Frame
+  // (mitcad#5708; the model's `line_spacing` in mm, 0 for the font's,
+  // `width_scale` in percent, `frame_margin` in mm, `fit_frame`), their
+  // parameters' as above, and the height Fit to Frame laid the text out at
+  // where it made it smaller (`height_used`, mm; 0: its own height).
+  double lineSpacing = 0.0;
+  double widthScale = 100.0;
+  double frameMargin = 0.0;
+  bool fitFrame = false;
+  double heightUsed = 0.0;
+  QString lineSpacingExpression;
+  QString widthScaleExpression;
+  QString frameMarginExpression;
 };
 
 // A pattern of the sketch (reference/sketch-geometry.md, `sketch.circular_pattern`).
@@ -389,6 +425,10 @@ public:
   std::vector<PointData> points;
   std::vector<CurveData> curves;
   std::vector<ConstraintData> constraints;
+  // Shared curve ends that can be separated (mitcad#5551).
+  std::vector<JointData> joints;
+  // The profile curves' open ends (mitcad#5753), in the model's order.
+  std::vector<OpenEndData> openEnds;
   std::vector<DimensionData> dimensions;
   std::vector<TextData> texts;
   std::vector<PatternData> patterns;
@@ -495,6 +535,8 @@ public:
   // (mitcad#1755). In SketchConvertible.cpp: the app's unit tests take it.
   bool convertible(const QString& id) const;
   const ConstraintData* constraint(const QString& id) const;
+  // The joint at `point` (mitcad#5551), or null.
+  const JointData* joint(const QString& point) const;
   const DimensionData* dimension(const QString& id) const;
   // Which dimensions a view draws (mitcad#3468, GitHub mitcad/Mitcad#1179),
   // by index into `dimensions`, of those it can draw (`drawable`, by the
@@ -607,6 +649,9 @@ private:
   // (IdIndex.hpp, mitcad#4966); reset by load().
   mutable IdIndex m_pointIndex;
   mutable IdIndex m_curveIndex;
+  // The joints' (mitcad#5551): their symbols ask joint() once each, which
+  // went through the whole list (a dense drawing has tens of thousands).
+  mutable IdIndex m_jointIndex;
 };
 
 // The ids that stand for the sketch's origin and axes in the picking tools

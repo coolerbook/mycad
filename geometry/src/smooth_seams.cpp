@@ -1,20 +1,27 @@
 // SPDX-License-Identifier: MIT
 #include "mitcad/geometry/smooth_seams.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstddef>
+#include <exception>
 #include <numeric>
+#include <string>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 #include <BRepAdaptor_Surface.hxx>
 #include <BRepLib.hxx>
 #include <BRep_Tool.hxx>
+#include <Geom2d_Curve.hxx>
 #include <GeomAbs_Shape.hxx>
 #include <GeomAbs_SurfaceType.hxx>
 #include <Geom_Surface.hxx>
 #include <NCollection_IndexedDataMap.hxx>
 #include <NCollection_List.hxx>
+#include <OSD_Parallel.hxx>
 #include <Standard_Failure.hxx>
 #include <TopAbs_ShapeEnum.hxx>
 #include <TopExp.hxx>
@@ -26,6 +33,9 @@
 #include <gp_Cylinder.hxx>
 #include <gp_Lin.hxx>
 #include <gp_Pln.hxx>
+#include <gp_Pnt2d.hxx>
+#include <gp_Vec.hxx>
+#include <gp_Vec2d.hxx>
 #include <gp_Sphere.hxx>
 #include <gp_Torus.hxx>
 
@@ -158,10 +168,36 @@ bool same_surface(const BRepAdaptor_Surface& a, const BRepAdaptor_Surface& b) {
   }
 }
 
-// Whether two different faces lie on one surface: OCCT's same surface at
-// the same place, or two pieces of one named face that are not provably on
-// different analytic surfaces.
-bool one_surface(const TopoDS_Face& first, const TopoDS_Face& second, const Shape* named) {
+// The names of a named shape's faces without their "#k" piece numbers, by
+// face index, the empty ones left out (mitcad#5649): worked out once for
+// all its edges, where one_surface worked them out again at each edge.
+// Empty without `named`.
+using WholeNames = std::vector<std::vector<std::string>>;
+
+WholeNames whole_face_names(const Shape* named) {
+  WholeNames whole;
+  if (named == nullptr) {
+    return whole;
+  }
+  whole.resize(static_cast<std::size_t>(named->face_count()));
+  for (int i = 0; i < named->face_count(); ++i) {
+    for (const std::string& name : named->face_names(i)) {
+      std::string unsplit = unsplit_face_name(name);
+      if (!unsplit.empty()) {
+        whole[static_cast<std::size_t>(i)].push_back(std::move(unsplit));
+      }
+    }
+  }
+  return whole;
+}
+
+// Whether two different faces that meet at `edge` lie on one surface:
+// OCCT's same surface at the same place, or two pieces of one named face
+// (`whole`, its faces' names without their piece numbers) that are not on
+// different surfaces (different_piece_surfaces). Only reads the faces and
+// the names.
+bool one_surface(const TopoDS_Edge& edge, const TopoDS_Face& first, const TopoDS_Face& second, const Shape* named,
+                 const WholeNames& whole) {
   TopLoc_Location at_first;
   TopLoc_Location at_second;
   const occ::handle<Geom_Surface>& surface_first = BRep_Tool::Surface(first, at_first);
@@ -174,17 +210,13 @@ bool one_surface(const TopoDS_Face& first, const TopoDS_Face& second, const Shap
   }
   const int i = named->face_index(first);
   const int j = named->face_index(second);
-  if (i < 0 || j < 0) {
+  if (i < 0 || j < 0 || static_cast<std::size_t>(i) >= whole.size() || static_cast<std::size_t>(j) >= whole.size()) {
     return false;
   }
   bool pieces = false;
-  for (const std::string& a : named->face_names(i)) {
-    const std::string whole = unsplit_face_name(a);
-    if (whole.empty()) {
-      continue;
-    }
-    for (const std::string& b : named->face_names(j)) {
-      if (unsplit_face_name(b) == whole) {
+  for (const std::string& a : whole[static_cast<std::size_t>(i)]) {
+    for (const std::string& b : whole[static_cast<std::size_t>(j)]) {
+      if (a == b) {
         pieces = true;
         break;
       }
@@ -193,15 +225,121 @@ bool one_surface(const TopoDS_Face& first, const TopoDS_Face& second, const Shap
       break;
     }
   }
-  return pieces && !different_analytic_surfaces(first, second);
+  return pieces && !different_piece_surfaces(edge, first, second);
 }
 
 // Whether the edge between two different faces is left out: one surface,
 // smooth across.
 bool hidden_between(const TopoDS_Edge& edge, const TopoDS_Face& first, const TopoDS_Face& second,
-                    const Shape* named) {
-  return one_surface(first, second, named) && smooth_across(edge, first, second);
+                    const Shape* named, const WholeNames& whole) {
+  return one_surface(edge, first, second, named, whole) && smooth_across(edge, first, second);
 }
+
+// Points along an edge at which two free-form pieces' curvatures are
+// compared (different_piece_surfaces): enough to meet the largest
+// difference round a swept circle (it varies with the cosine of the angle
+// round it) within a few per cent.
+constexpr int kCurvatureSamples = 8;
+
+// A surface's normal curvature across an edge at the edge's parameter `t`
+// (different_piece_surfaces): at the edge's p-curve on `face`, in the
+// direction in the tangent plane perpendicular to the edge, signed by the
+// surface's own normal (Su x Sv), which is returned in `normal`. False
+// where it cannot be worked out (no p-curve, a degenerate point).
+bool curvature_across(const TopoDS_Edge& edge, const TopoDS_Face& face, const BRepAdaptor_Surface& surface, double t,
+                      double& curvature, gp_Vec& normal) {
+  double first = 0.0;
+  double last = 0.0;
+  const occ::handle<Geom2d_Curve> pcurve = BRep_Tool::CurveOnSurface(edge, face, first, last);
+  if (pcurve.IsNull()) {
+    return false;
+  }
+  gp_Pnt2d uv;
+  gp_Vec2d dt; // the p-curve's derivative
+  pcurve->D1(t, uv, dt);
+  gp_Pnt point;
+  gp_Vec du;
+  gp_Vec dv;
+  gp_Vec duu;
+  gp_Vec dvv;
+  gp_Vec duv;
+  surface.D2(uv.X(), uv.Y(), point, du, dv, duu, dvv, duv);
+  // Degenerate (a pole, parallel derivatives, the p-curve standing still):
+  // relative to the derivatives' sizes, whatever the parameters' scale.
+  constexpr double kDegenerate = 1.0e-9;
+  normal = du.Crossed(dv);
+  if (normal.Magnitude() <= kDegenerate * du.Magnitude() * dv.Magnitude()) {
+    return false;
+  }
+  normal.Normalize();
+  const gp_Vec along = du * dt.X() + dv * dt.Y();
+  gp_Vec across = normal.Crossed(along);
+  if (along.Magnitude() <= 0.0 ||
+      across.Magnitude() <= kDegenerate * (std::abs(dt.X()) * du.Magnitude() + std::abs(dt.Y()) * dv.Magnitude())) {
+    return false;
+  }
+  across.Normalize();
+  // `across` in the surface's parameters, a du + b dv (it lies in the
+  // tangent plane): the first fundamental form's system.
+  const double e = du.Dot(du);
+  const double f = du.Dot(dv);
+  const double g = dv.Dot(dv);
+  const double det = e * g - f * f;
+  if (!(det > 0.0)) {
+    return false;
+  }
+  const double pu = across.Dot(du);
+  const double pv = across.Dot(dv);
+  const double a = (g * pu - f * pv) / det;
+  const double b = (e * pv - f * pu) / det;
+  const double first_form = e * a * a + 2.0 * f * a * b + g * b * b;
+  if (!(first_form > 0.0)) {
+    return false;
+  }
+  // The second fundamental form over the first, in that direction.
+  curvature = (duu.Dot(normal) * a * a + 2.0 * duv.Dot(normal) * a * b + dvv.Dot(normal) * b * b) / first_form;
+  return std::isfinite(curvature);
+}
+
+// Whether two free-form pieces' curvatures across their edge differ
+// (different_piece_surfaces): the largest difference at kCurvatureSamples
+// points along the edge against the largest curvature there. False when
+// no point can be read on both.
+bool curvature_differs(const TopoDS_Edge& edge, const TopoDS_Face& first, const TopoDS_Face& second) {
+  double from = 0.0;
+  double to = 0.0;
+  if (BRep_Tool::CurveOnSurface(edge, first, from, to).IsNull() || !(to > from)) {
+    return false;
+  }
+  const BRepAdaptor_Surface a(first, false);
+  const BRepAdaptor_Surface b(second, false);
+  double jump = 0.0;
+  double largest = 0.0;
+  int read = 0;
+  for (int k = 0; k < kCurvatureSamples; ++k) {
+    const double t = from + (to - from) * (k + 0.5) / kCurvatureSamples;
+    double on_first = 0.0;
+    double on_second = 0.0;
+    gp_Vec normal_first;
+    gp_Vec normal_second;
+    if (!curvature_across(edge, first, a, t, on_first, normal_first) ||
+        !curvature_across(edge, second, b, t, on_second, normal_second)) {
+      continue;
+    }
+    // Both signed by the first piece's normal.
+    if (normal_first.Dot(normal_second) < 0.0) {
+      on_second = -on_second;
+    }
+    jump = std::max(jump, std::abs(on_first - on_second));
+    largest = std::max({largest, std::abs(on_first), std::abs(on_second)});
+    ++read;
+  }
+  return read > 0 && jump > kOneSurfaceCurvature * largest + kOneSurfaceFlat;
+}
+
+// Below this many edges smooth_seams judges them one after another: the
+// threads' start costs more than it spares.
+constexpr int kSeamsInParallel = 64;
 
 } // namespace
 
@@ -225,6 +363,25 @@ bool different_analytic_surfaces(const TopoDS_Face& first, const TopoDS_Face& se
   }
 }
 
+bool different_piece_surfaces(const TopoDS_Edge& edge, const TopoDS_Face& first, const TopoDS_Face& second) {
+  if (edge.IsNull() || !has_surface(first) || !has_surface(second)) {
+    return false;
+  }
+  try {
+    const bool analytic_first = analytic(BRepAdaptor_Surface(first, false).GetType());
+    const bool analytic_second = analytic(BRepAdaptor_Surface(second, false).GetType());
+    if (analytic_first && analytic_second) {
+      return different_analytic_surfaces(first, second);
+    }
+    if (analytic_first != analytic_second) {
+      return true;
+    }
+    return curvature_differs(edge, first, second);
+  } catch (const Standard_Failure&) {
+    return false;
+  }
+}
+
 ShapeMap smooth_seams(const TopoDS_Shape& shape, const Shape* named) {
   ShapeMap seams;
   if (shape.IsNull()) {
@@ -232,21 +389,43 @@ ShapeMap smooth_seams(const TopoDS_Shape& shape, const Shape* named) {
   }
   NCollection_IndexedDataMap<TopoDS_Shape, NCollection_List<TopoDS_Shape>, TopTools_ShapeMapHasher> faces_at;
   TopExp::MapShapesAndUniqueAncestors(shape, TopAbs_EDGE, TopAbs_FACE, faces_at);
-  for (int i = 1; i <= faces_at.Extent(); ++i) {
-    const TopoDS_Edge& edge = TopoDS::Edge(faces_at.FindKey(i));
-    const NCollection_List<TopoDS_Shape>& faces = faces_at(i);
-    if (faces.Extent() == 1) {
-      // A seam: the face on both sides.
-      const TopoDS_Face& face = TopoDS::Face(faces.First());
-      if (BRep_Tool::IsClosed(edge, face) && smooth_across(edge, face, face)) {
-        seams.Add(edge);
-      }
-    } else if (faces.Extent() == 2) {
-      const TopoDS_Face& first = TopoDS::Face(faces.First());
-      const TopoDS_Face& second = TopoDS::Face(faces.Last());
-      if (hidden_between(edge, first, second, named)) {
-        seams.Add(edge);
-      }
+  const WholeNames whole = whole_face_names(named);
+  // Each edge judged on its own, on all cores (mitcad#5649: a dense
+  // design's body of 1600 edges took 0.9 to 1 s for its edge copies, all
+  // but the copies made, each time a state of it was drawn): the tasks only
+  // read the shape and the names, each writes its own flag. The seams are
+  // then added in the edges' order, as before.
+  const auto& edges = faces_at; // read only by the tasks
+  const int count = edges.Extent();
+  std::vector<char> hidden(static_cast<std::size_t>(count), 0);
+  OSD_Parallel::For(
+      0, count,
+      [&edges, &hidden, &whole, named](int k) {
+        const int i = k + 1;
+        const TopoDS_Edge& edge = TopoDS::Edge(edges.FindKey(i));
+        const NCollection_List<TopoDS_Shape>& faces = edges.FindFromIndex(i);
+        bool seam = false;
+        try {
+          if (faces.Extent() == 1) {
+            // A seam: the face on both sides.
+            const TopoDS_Face& face = TopoDS::Face(faces.First());
+            seam = BRep_Tool::IsClosed(edge, face) && smooth_across(edge, face, face);
+          } else if (faces.Extent() == 2) {
+            const TopoDS_Face& first = TopoDS::Face(faces.First());
+            const TopoDS_Face& second = TopoDS::Face(faces.Last());
+            seam = hidden_between(edge, first, second, named, whole);
+          }
+        } catch (const Standard_Failure&) {
+          seam = false; // drawn, as an edge that cannot be judged is
+        } catch (const std::exception&) {
+          seam = false;
+        }
+        hidden[static_cast<std::size_t>(k)] = seam ? 1 : 0;
+      },
+      count < kSeamsInParallel);
+  for (int i = 1; i <= count; ++i) {
+    if (hidden[static_cast<std::size_t>(i - 1)] != 0) {
+      seams.Add(edges.FindKey(i));
     }
   }
   return seams;
@@ -267,6 +446,7 @@ std::vector<std::uint32_t> smooth_surface_groups(const Shape& shape) {
   if (count > 0 && !shape.occt().IsNull()) {
     NCollection_IndexedDataMap<TopoDS_Shape, NCollection_List<TopoDS_Shape>, TopTools_ShapeMapHasher> faces_at;
     TopExp::MapShapesAndUniqueAncestors(shape.occt(), TopAbs_EDGE, TopAbs_FACE, faces_at);
+    const WholeNames whole = whole_face_names(&shape);
     for (int i = 1; i <= faces_at.Extent(); ++i) {
       const NCollection_List<TopoDS_Shape>& faces = faces_at(i);
       if (faces.Extent() != 2) {
@@ -279,7 +459,7 @@ std::vector<std::uint32_t> smooth_surface_groups(const Shape& shape) {
       if (a < 0 || b < 0 || a == b) {
         continue;
       }
-      if (hidden_between(TopoDS::Edge(faces_at.FindKey(i)), first, second, &shape)) {
+      if (hidden_between(TopoDS::Edge(faces_at.FindKey(i)), first, second, &shape, whole)) {
         const int ra = find(a);
         const int rb = find(b);
         root[static_cast<std::size_t>(ra > rb ? ra : rb)] = ra < rb ? ra : rb;

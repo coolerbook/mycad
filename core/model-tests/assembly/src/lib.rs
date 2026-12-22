@@ -163,3 +163,11 @@ mod project_policy_5176_tests;
 // A copy made for a reference's context shares a component placed alike
 // and keeps apart one placed differently (mitcad#5339).
 mod shared_copies_5339_tests;
+
+// Point to Point's Origin Middle follows a Rigid Group inserted before the
+// move and a change of its members (mitcad#5642).
+mod move_middle_group_5642_tests;
+
+// Pocket Insert's Keep Appearances: the pocket keeps the part's look
+// (mitcad#5763).
+mod pocket_insert_keep_appearances_5763_tests;

@@ -68,6 +68,10 @@ void check(bool condition, const QString& what) {
 // Ribbon.cpp).
 constexpr int kFloatingIconPixels = 30;
 
+// The Docked layout's icon at Icon size 100 % (kIconSize in Ribbon.cpp):
+// the Annotate group's labels are checked in both layouts (mitcad#5919).
+constexpr int kDockedIconPixels = 32;
+
 // A text of a catalogue: its context and its English source.
 struct Text {
   const char* context;
@@ -126,7 +130,7 @@ const CommandText kCommandTexts[] = {
     {"make.printers", {"mitcad::MainWindow", "Printers…"}, {}},
     {"make.processes", {"mitcad::MainWindow", "Processes…"}, {}},
     {"make.dimension", {"mitcad::MainWindow", "Dimension"}, {}},
-    {"make.note", {"mitcad::MainWindow", "Note"}, {}},
+    {"make.note", {"RibbonLabel", "Add"}, {}},
     {"make.cam_generate", {"mitcad::MainWindow", "Generate"}, {}},
     {"make.cam_simulate", {"mitcad::MainWindow", "Simulate"}, {}},
     {"sketch.line", {"QObject", "Line"}, {}},
@@ -165,6 +169,7 @@ const CommandText kCommandTexts[] = {
     {"solid.cylinder", {"QObject", "Cylinder"}, {}},
     {"solid.sphere", {"QObject", "Sphere"}, {}},
     {"solid.cone", {"QObject", "Cone"}, {}},
+    {"solid.tube", {"QObject", "Tube"}, {}},
     {"solid.torus", {"QObject", "Torus"}, {}},
     {"view.front", {"View", "Front View"}, {}},
     {"view.back", {"View", "Back View"}, {}},
@@ -204,6 +209,54 @@ const CommandText kCommandTexts[] = {
     // The Mode's Full (mitcad#5279): named by movementLevelName. Play and
     // Joints have short labels of the table (RibbonLabels.cpp).
     {"assemble.mode_full", {"mitcad::MovementLevels", "Full"}, {}},
+    // The drawing Model tab's Drafting tab (mitcad#5348,
+    // app/drawings/MainWindowDrafting.cpp).
+    {"drafting.line", {"mitcad::MainWindow", "Line"}, {}},
+    {"drafting.polyline", {"mitcad::MainWindow", "Polyline"}, {}},
+    {"drafting.rectangle", {"mitcad::MainWindow", "Rectangle"}, {}},
+    {"drafting.circle", {"mitcad::MainWindow", "Circle"}, {}},
+    {"drafting.arc", {"mitcad::MainWindow", "Arc"}, {}},
+    {"drafting.move", {"mitcad::MainWindow", "Move"}, {}},
+    {"drafting.copy", {"mitcad::MainWindow", "Copy"}, {}},
+    {"drafting.trim", {"mitcad::MainWindow", "Trim"}, {}},
+    {"drafting.offset", {"mitcad::MainWindow", "Offset"}, {}},
+    {"drafting.dim_linear", {"RibbonLabel", "Dimension"}, {}},
+    {"drafting.leader", {"RibbonLabel", "Leader"}, {}},
+    {"drafting.layer", {"mitcad::MainWindow", "Layer"}, {}},
+    {"drafting.insert", {"RibbonLabel", "Insert"}, {}},
+    {"drafting.block", {"RibbonLabel", "Create"}, {}},
+    // Plot to Sheet in the Drafting tab's Output group (mitcad#5584).
+    {"drafting.plot_to_sheet", {"RibbonLabel", "To Sheet"}, {}},
+    // The rest of its commands, by their names (MainWindowDrafting.cpp).
+    {"drafting.spline", {"mitcad::MainWindow", "Spline"}, {}},
+    {"drafting.hatch", {"mitcad::MainWindow", "Hatch"}, {}},
+    {"drafting.text", {"mitcad::MainWindow", "Text"}, {}},
+    {"drafting.mtext", {"RibbonLabel", "Multiline"}, {}},
+    {"drafting.rotate", {"mitcad::MainWindow", "Rotate"}, {}},
+    {"drafting.scale", {"mitcad::MainWindow", "Scale"}, {}},
+    {"drafting.mirror", {"RibbonLabel", "Mirror"}, {}},
+    {"drafting.extend", {"mitcad::MainWindow", "Extend"}, {}},
+    {"drafting.fillet", {"RibbonLabel", "Fillet"}, {}},
+    {"drafting.erase", {"mitcad::MainWindow", "Erase"}, {}},
+    {"drafting.dim_aligned", {"mitcad::MainWindow", "Aligned Dimension"}, {}},
+    {"drafting.dim_angular", {"mitcad::MainWindow", "Angular Dimension"}, {}},
+    {"drafting.dim_radius", {"mitcad::MainWindow", "Radius Dimension"}, {}},
+    {"drafting.dim_diameter", {"mitcad::MainWindow", "Diameter Dimension"}, {}},
+    {"drafting.dim_arc", {"mitcad::MainWindow", "Arc Length Dimension"}, {}},
+    {"drafting.dim_ordinate", {"mitcad::MainWindow", "Ordinate Dimension"}, {}},
+    {"drafting.dim_baseline", {"mitcad::MainWindow", "Baseline Dimension"}, {}},
+    {"drafting.dim_continue", {"mitcad::MainWindow", "Continue Dimension"}, {}},
+    {"drafting.mleader", {"RibbonLabel", "Multileader"}, {}},
+    {"drafting.table", {"mitcad::MainWindow", "Table"}, {}},
+    {"drafting.layoff", {"RibbonLabel", "Layer Off"}, {}},
+    {"drafting.layfrz", {"RibbonLabel", "Freeze"}, {}},
+    {"drafting.laylck", {"RibbonLabel", "Lock"}, {}},
+    {"drafting.layulk", {"RibbonLabel", "Unlock"}, {}},
+    {"drafting.laycur", {"mitcad::MainWindow", "Change to Current Layer"}, {}},
+    {"drafting.laymrg", {"RibbonLabel", "Merge"}, {}},
+    {"drafting.laydel", {"RibbonLabel", "Delete"}, {}},
+    {"drafting.laythw", {"RibbonLabel", "Thaw All"}, {}},
+    {"drafting.layon", {"mitcad::MainWindow", "Turn All Layers On"}, {}},
 };
 
 // The buttons the code adds where the layout names an extra
@@ -221,6 +274,9 @@ struct ExtraCommands {
 const ExtraCommands kExtraCommands[] = {
     {"cut_sheet.close", {QStringLiteral("drawing.close")}},
     {"cut_sheet.export", {QStringLiteral("drawing.export_dxf"), QStringLiteral("drawing.export_svg")}},
+    // The Drafting tab's Current Layer (MainWindowDrafting.cpp): a choice,
+    // no command; its short label is among kOwnButtons.
+    {"drafting.layers", {}},
     {"solid.selection", {}},
     {"sketch.selection", {}},
     {"recent", {}},
@@ -234,8 +290,9 @@ const ExtraCommands kExtraCommands[] = {
 // in its row, their short labels in kRibbonActionShortLabel), and the
 // Render workspace's own buttons (RenderWorkspace, through
 // Ribbon::createContentButton): their short labels, else their names.
+// The Select group's filters are whole in English too (kWholeInEnglish).
 const Text kOwnButtons[] = {
-    {"RibbonLabel", "Selection Filters"}, {"RibbonLabel", "Selection Filter"},
+    {"RibbonLabel", "Filters"}, {"RibbonLabel", "Filter"},
     {"mitcad::RenderWorkspace", "Pause"},  {"mitcad::RenderWorkspace", "Resume"},
     {"mitcad::RenderWorkspace", "GPU"},    {"mitcad::RenderWorkspace", "CPU"},
     {"mitcad::RenderWorkspace", "Body"},   {"mitcad::RenderWorkspace", "Face"},
@@ -244,6 +301,16 @@ const Text kOwnButtons[] = {
     {"mitcad::RenderWorkspace", "Reset"},  {"RibbonLabel", "Save Shot"},
     {"mitcad::RenderWorkspace", "Update"}, {"RibbonLabel", "Look Through"},
     {"mitcad::RenderWorkspace", "Check"},  {"mitcad::RenderWorkspace", "Render All"},
+    // The Drafting tab's Current Layer (mitcad#5618).
+    {"RibbonLabel", "Current"},
+};
+
+// Own buttons whose English label is whole under the icon, as a table's
+// short label is (mitcad#5574): the Select group's filters, which read
+// "Selection Filt…" in the Solid tab.
+const Text kWholeInEnglish[] = {
+    {"RibbonLabel", "Filters"},
+    {"RibbonLabel", "Filter"},
 };
 
 // Windows' interface font (Segoe UI, as the toolbar's labels are drawn
@@ -279,6 +346,18 @@ QFont labelFont() {
 bool whole(const QString& label) {
   const QFontMetrics metrics(labelFont());
   return metrics.elidedText(label, Qt::ElideRight, mitcad::ribbonLabelWidthLimit(kFloatingIconPixels)) == label;
+}
+
+// The label whole under an icon of each layout, Floating and Docked
+// (mitcad#5919), as shownButtonLabel elides it there.
+bool wholeInBothLayouts(const QString& label) {
+  const QFontMetrics metrics(labelFont());
+  for (const int icon : {kFloatingIconPixels, kDockedIconPixels}) {
+    if (metrics.elidedText(label, Qt::ElideRight, mitcad::ribbonLabelWidthLimit(icon)) != label) {
+      return false;
+    }
+  }
+  return true;
 }
 
 // Whether the languages are held to an English label: the ones that are
@@ -484,6 +563,31 @@ std::vector<Label> labels() {
   return all;
 }
 
+// Add Annotation…'s label (make.note, mitcad#5919) and the Annotations
+// window's (view.annotations) beside it in the Make tabs' Annotate group:
+// each whole in both layouts and the two apart, so that the group does not
+// read as one command twice. `code` names the language for the message.
+void annotateGroupTests(const QString& code, const std::vector<Label>& all) {
+  Lookup annotationsTable;
+  annotationsTable.table = QStringLiteral("view.annotations");
+  const QString annotations = lookUp({QString(), annotationsTable});
+  for (const Label& entry : all) {
+    if (entry.what != QLatin1String("make.note")) {
+      continue;
+    }
+    const QString add = lookUp(entry);
+    check(!add.isEmpty() && wholeInBothLayouts(add),
+          QStringLiteral("%1: Add Annotation…'s label \"%2\" is whole under its icon, Floating and Docked")
+              .arg(code, add));
+    check(!annotations.isEmpty() && wholeInBothLayouts(annotations),
+          QStringLiteral("%1: the Annotations window's label \"%2\" is whole under its icon, Floating and Docked")
+              .arg(code, annotations));
+    check(add.compare(annotations, Qt::CaseInsensitive) != 0,
+          QStringLiteral("%1: Add Annotation…'s label and the Annotations window's differ (both \"%2\")")
+              .arg(code, add));
+  }
+}
+
 // The labels of the installed catalogue (code) against their English
 // labels.
 void languageTests(const QString& code, const std::vector<Label>& all, const QStringList& english) {
@@ -555,6 +659,44 @@ int ribbonLabelFitTests() {
                 .arg(mitcad::ribbonLabelWidthLimit(kFloatingIconPixels)));
     }
   }
+  // The Select group's filters whole in English (mitcad#5574).
+  for (const Text& text : kWholeInEnglish) {
+    const QString label = lookUp({QString(), lookupOf(text)});
+    check(!label.isEmpty() && whole(label),
+          QStringLiteral("en: the Select group's button \"%1\" is whole under its icon (%2 px of %3)")
+              .arg(label)
+              .arg(QFontMetrics(labelFont()).horizontalAdvance(label))
+              .arg(mitcad::ribbonLabelWidthLimit(kFloatingIconPixels)));
+  }
+  // The Annotations window's button reads Annotations, apart from the
+  // Annotate group's other buttons beside it (mitcad#5574: it read Notes
+  // beside Note; Add Annotation… reads Add since mitcad#5919).
+  Lookup annotationsTable;
+  annotationsTable.table = QStringLiteral("view.annotations");
+  const QString annotations = lookUp({QString(), annotationsTable});
+  check(annotations == QStringLiteral("Annotations"),
+        QStringLiteral("en: the Annotations window's button reads Annotations (\"%1\")").arg(annotations));
+  // Add Annotation… (mitcad#5780, was Note) under its icon: Add
+  // (mitcad#5919), a word of its own name, not the group's name Annotate;
+  // whole in the Floating and the Docked layout and another word than the
+  // Annotations window's button beside it in the Annotate group.
+  bool addAnnotationListed = false;
+  for (std::size_t i = 0; i < all.size(); ++i) {
+    if (all[i].what != QLatin1String("make.note")) {
+      continue;
+    }
+    addAnnotationListed = true;
+    const QString label = english.at(static_cast<int>(i));
+    check(label == QStringLiteral("Add") && wholeInBothLayouts(label) && label != annotations,
+          QStringLiteral("en: Add Annotation…'s button reads Add, whole in both layouts and apart from \"%1\" (\"%2\")")
+              .arg(annotations, label));
+  }
+  annotateGroupTests(QStringLiteral("en"), all);
+#ifdef MITCAD_TEST_COMMAND_LABELS
+  check(addAnnotationListed, QStringLiteral("en: Add Annotation… (make.note) has a label"));
+#else
+  (void)addAnnotationListed;
+#endif
   const QDir folder(QStringLiteral(MITCAD_TEST_TRANSLATIONS_DIR));
   QStringList codes;
   for (const QString& file : folder.entryList({QStringLiteral("mitcad_*.qm")}, QDir::Files, QDir::Name)) {
@@ -573,6 +715,7 @@ int ribbonLabelFitTests() {
     }
     QCoreApplication::installTranslator(&translator);
     languageTests(code, all, english);
+    annotateGroupTests(code, all);
     QCoreApplication::removeTranslator(&translator);
   }
 #ifdef Q_OS_WIN

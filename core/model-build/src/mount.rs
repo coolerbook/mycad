@@ -741,6 +741,7 @@ fn fastener_part(hardware: &HardwareInput, component: &str, config: &str) -> Par
         config: Some(config.to_owned()),
         source: None,
         parameters: BTreeMap::new(),
+        section: None,
     }
 }
 
@@ -805,6 +806,7 @@ fn slot_nut_for<K: Kernel>(
         config: row,
         source: None,
         parameters: BTreeMap::new(),
+        section: None,
     })
 }
 
@@ -2152,6 +2154,7 @@ fn plan_mount<K: Kernel>(
         limits: BTreeMap::new(),
         position: BTreeMap::from([(Motion::Tx, slide)]),
         start: BTreeMap::new(),
+        offset_from: Default::default(),
     };
     // The occurrence it places.
     let occurrence = match occurrence {

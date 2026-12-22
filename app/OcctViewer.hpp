@@ -269,7 +269,17 @@ struct BodyDisplay {
   // Display › Body edge color and width say, so that the sketch's lines
   // stand apart from them (OcctViewer::setBodyEdgeLook).
   bool sketchBackdrop = false;
+  // Shown flat (mitcad#210): `shape` is its valid Flat Pattern's developed
+  // solid in the folded body's place, in the body's coordinates; what is
+  // drawn on the body (its cosmetic threads, mitcad#5757) is drawn where
+  // the Flat Pattern puts it.
+  bool flat = false;
 };
+
+// A body's face look as the view's and a preview's logs give it for UI
+// tests (mitcad#5876): "<body> <appearance id> <number of faces>", with
+// " textured" where the view draws the appearance's texture on them.
+QString faceLookLog(const std::string& uid, const BodyDisplay::FaceLook& look);
 
 // A sketch curve or point in model space.
 struct SketchEntityDisplay {
@@ -884,6 +894,16 @@ public:
   // Where the readout's callouts are placed: the part of the view the
   // floating cards leave free.
   QRectF readoutArea() const;
+  // What the readout's callouts keep clear of (mitcad#5504, widget pixels):
+  // the orientation cube's corner, the view's own shown buttons and labels
+  // (its Home, Pan and Zoom controls, the arrows, the watermark; not the
+  // overlays as large as the view) and the cards over it.
+  std::vector<QRectF> readoutObstacles() const;
+  // What the readout's callouts keep off where they can (mitcad#5664,
+  // widget pixels): the outlines of the bodies the view shows (not the
+  // ghosts), each the hull of its box's corners on the screen; none of
+  // the bodies outside the view.
+  std::vector<QPolygonF> readoutBodies() const;
   // For UI tests: "Annotation label <name> at x,y" and "Annotation line
   // <name> at x,y" in the window's coordinates, when they changed since
   // last logged; after setMeasurements and whenever the view's size or the
@@ -938,6 +958,18 @@ public:
   // at a device pixel ratio such as 1.25 the rounding moved the picture by
   // up to half a pixel against marks placed by `source`).
   QImage closeUpPicture(const QRectF& source, double zoom, QRectF* drawn = nullptr);
+  // A library component's preview (mitcad#5612, view/LibraryPreview.cpp):
+  // what Publish to Library takes "With an image of the view as its
+  // preview". The bodies shown, from the view's direction, fitted in a
+  // square of kLibraryPreviewSide pixels, on a transparent background
+  // (snapshot()), without what only the view has: the orientation cube,
+  // the grid, the origin and construction geometry, sketches, highlights,
+  // hover marks and previews. Logged "Library preview <w> x <h>: the bodies
+  // at x0,y0 to x1,y1 (<n> overlays left out)", the part of the picture
+  // that is not transparent. Null when no body is shown or the view cannot
+  // render one.
+  static constexpr int kLibraryPreviewSide = 512;
+  QImage libraryPreview();
 
   // The camera (named views, U5).
   CameraState camera() const;
@@ -1033,6 +1065,18 @@ public:
   // 100 %), and its centre's distance from the corner (100 at 100 %).
   int cubeAreaSize() const { return cubeScaled(kCubeAreaBase); }
   int cubeOffset() const { return cubeScaled(kCubeOffsetBase); }
+  // How far down from its square's top the cube's corner reaches (widget
+  // pixels, mitcad#5669): the square, or lower, as far as the cube's axis
+  // triad reaches below the cube's middle whichever way the view turns
+  // (viewCubeAxesReach: 209 at 100 % against the square's 190). The
+  // Floating layout starts the upper right cards there, so that no card
+  // covers the triad's ends and letters. 0 while the cube is hidden.
+  int cubeCornerDepth() const;
+  // The boxes of the axis triad's letters X, Y and Z as the camera shows
+  // them now (widget pixels; mitcad#5669): each a square of the letters'
+  // height above and right of the point it is written at. None while the
+  // cube is hidden.
+  std::vector<std::pair<QString, QRectF>> cubeAxisLetterBoxes() const;
   // The orientation cube's size in percent (mitcad#2071, GitHub
   // mitcad/Mitcad#447, `view/cubeSize`): 75, 100 (the default), 125 or 150;
   // any other reads as 100. The whole corner scales by it as one, on top of
@@ -1057,6 +1101,18 @@ public:
   // "Orientation cube style plain" ("glass").
   void setCubeStyle(CubeStyle style);
   CubeStyle cubeStyle() const { return m_cubeStyle; }
+  // A body's shape in the orientation cube's place (mitcad#5825,
+  // view/CubeBody.hpp, setViewCubeBody): meshed coarsely from a copy (the
+  // shape is not changed), centred, fitted into the cube's place and turned
+  // with the camera; its regions pick, hover and turn as the cube's 26
+  // faces, edges and corners. A null shape gives the standard cube back, as
+  // does a shape with nothing to draw. The same shape again (IsEqual)
+  // changes nothing. Returns whether a body stands for the cube now. Logs
+  // "Orientation cube body: <n> triangles, <m> directions" or
+  // "Orientation cube body: none (the cube)" when it changes, then the
+  // cube's places with MITCAD_LOG_ORIENTATION_CUBE set.
+  bool setCubeBody(const TopoDS_Shape& shape);
+  bool cubeShowsBody() const;
   // Whether the orientation cube's corner is shown (mitcad#5428,
   // `view/orientationCube`, OcctViewerCubePlace.cpp): on by default. Off,
   // the cube is taken out of the view and its Home button, arrows (the
@@ -1157,6 +1213,12 @@ public:
   // pixels; 0: none): the free area starts below them, and the view is not
   // picked inside a card's own rectangle, but is between the cards.
   void setTopCards(const std::vector<QRect>& cards, int bottom);
+  // The whole rectangles of the cards floating over the view (widget
+  // pixels; mitcad#5568): a bare card's too (the Browser's Rows
+  // background), which covers less (setCoveredRects). The view's hint
+  // keeps clear of them; coveredChanged when they change.
+  void setCardSlots(const std::vector<QRect>& cards);
+  const std::vector<QRect>& cardSlots() const { return m_cardSlots; }
   // The cube's area in widget pixels, with the insets applied.
   QRect overlayCubeArea() const { return cubeArea().toRect(); }
   // Whether a point of the widget is on the orientation cube.
@@ -1189,6 +1251,15 @@ public:
   // default place): the view's hint and the rendered view's message keep
   // below it (mitcad#3347).
   QRect movedCubeArea() const;
+  // The orientation cube's corner and the controls shown with it (widget
+  // pixels; none while the cube is hidden): the cube's square, its Home
+  // button and its Pan and Zoom controls where shown, and the arrows' spots
+  // (shown or not, so that it does not change as the view turns). A
+  // command's view hint keeps clear of them (mitcad#5568).
+  std::vector<QRect> cubeControlRects() const;
+  // Where the sketch's badge block is drawn now (setBadgeArea; empty: none).
+  // The version watermark keeps clear of it (mitcad#5568).
+  QRect badgeArea() const { return m_badgeArea; }
   // How the place resolves now: clamped into the free area, moved off a
   // card, or no room (the default place shown).
   CubePlacement cubePlacement() const { return resolvedCubePlacement(); }
@@ -1236,6 +1307,9 @@ public:
   // The bodies shown (setBodies), without command previews; bodies that
   // setGhosts() draws as ghosts are among them, as given.
   std::vector<BodyDisplay> shownBodies() const;
+  // How many see-through bodies of a command's preview (BodyDisplay::Style::New)
+  // the view draws besides shownBodies() (mitcad#5893).
+  int previewBodyCount() const;
   // Occurrences (paths of uids from the root, `O1/O4`) whose bodies, and
   // the bodies of the occurrences inside them, are drawn as ghosts
   // (BodyDisplay::Style::Ghost) instead of normally, now and by later
@@ -1834,8 +1908,12 @@ public:
   // their own, the edges in sight, the wireframe styles' edges and
   // outlines, a transparent body's edges). The edges behind faces, the
   // selection and the hover keep their looks; a body under an edited
-  // sketch (BodyDisplay::sketchBackdrop) keeps the default look. Changed:
-  // every body drawn again at once; logged ("View body edges: ...").
+  // sketch (BodyDisplay::sketchBackdrop) keeps the default look. With
+  // Ignore body appearances in wireframe styles (mitcad#5819) the wireframe
+  // styles draw every body's edges in the colour, not in its appearance's
+  // darker one, unless View › Component Colors is on (wireEdgeColor).
+  // Changed: every body drawn again at once; logged ("View body edges:
+  // ...").
   void setBodyEdgeLook(const BodyEdgeLook& look);
   const BodyEdgeLook& bodyEdgeLook() const { return m_bodyEdgeLook; }
   // The point under a widget position on the plane through `through` that
@@ -2176,6 +2254,11 @@ public:
   // lies behind them, to tell its lines from their own steps); they are
   // shown again at once.
   QImage grabWithoutPreviews();
+  // QOpenGLWidget's grabFramebuffer(), hidden here: an empty image after a
+  // graphics reset the view could not recover from (mitcad#5587), so that
+  // a version's preview, a comment's picture or a save never reads from
+  // the lost context.
+  QImage grabFramebuffer();
   // For UI tests (mitcad#1575): false draws see-through previews
   // double-sided again, as before the fix, so that a test can show its
   // check would catch the old look; the bodies are drawn anew.
@@ -2343,10 +2426,51 @@ public:
   // Candidate probes move OCCT's detected owner. Wait for navigation and
   // pending pointer selection to finish before probing, even for logging.
   bool pickPointsReady() const;
-  std::vector<std::pair<SelectionItem, QPoint>> pickPoints(SelectFilter kinds);
+  // `wanted`, when given, names the items to find a place for: no other is
+  // tested or tried at its points (mitcad#5736: a UI test of a large
+  // assembly asks for the few it clicks, loggedPlacesWanted()).
+  using PlaceWanted = std::function<bool(const SelectionItem&)>;
+  std::vector<std::pair<SelectionItem, QPoint>> pickPoints(SelectFilter kinds, const PlaceWanted& wanted = {});
   // The same for what the filter's kinds take but its finer test refuses
-  // (mitcad#474: the faces Create Sketch cannot sketch on).
-  std::vector<std::pair<SelectionItem, QPoint>> refusedPickPoints(SelectFilter kinds);
+  // (mitcad#474: the faces Create Sketch cannot sketch on). It searches
+  // what the test takes first, pickPoints(kinds, wanted), and gives that in
+  // `taken` when asked (mitcad#5772: Create Sketch's list searched it a
+  // second time before).
+  std::vector<std::pair<SelectionItem, QPoint>>
+  refusedPickPoints(SelectFilter kinds, const PlaceWanted& wanted = {},
+                    std::vector<std::pair<SelectionItem, QPoint>>* taken = nullptr);
+  // What the last pickPoints() cost, for the UI tests' logs (mitcad#5736):
+  // the items of its kinds, those wanted and those its test and filter
+  // take, the view's picks at new pixels and at pixels picked before in
+  // it, and the milliseconds in all, in the picks and in the items' tests.
+  // Of the view picks (mitcad#5772): the milliseconds of the selector's
+  // own picks, the edges' sight tests (which part of an edge a pick hit,
+  // a line of sight through the bodies) and their milliseconds, and the
+  // pixels whose owners came from refusedPickPoints()'s first search.
+  struct PickPointsCost {
+    int items = 0;
+    int wanted = 0;
+    int taken = 0;
+    int picks = 0;
+    int pixelsAgain = 0;
+    qint64 totalMs = 0;
+    qint64 picksMs = 0;
+    qint64 testsMs = 0;
+    qint64 selectorMs = 0;
+    int sightTests = 0;
+    qint64 sightMs = 0;
+    int sharedPicks = 0;
+    qint64 selectorNs = 0; // summed while the search goes on
+    qint64 sightNs = 0;
+  };
+  const PickPointsCost& lastPickPointsCost() const { return m_pickPointsCost; }
+  // The items whose logged pick places a UI test asks for: those with a
+  // line ("Pick face <owner>/<name> at ", "Pick occurrence face
+  // <owner>/<name> in <path> at ", the place left out) that the regular
+  // expression MITCAD_LOG_PICKS_ONLY matches; all (an empty function)
+  // without it (mitcad#5736). The expression, for the log; empty for all.
+  static PlaceWanted loggedPlacesWanted();
+  static QString loggedPlacesPattern();
   // Invert Selection (mitcad#2647): every item of `kinds` that the view
   // shows and could pick (faces, edges and vertices of the shown bodies,
   // the bodies, sketch curves and points, profiles, datums), wherever it is
@@ -2425,6 +2549,11 @@ signals:
   // The view was rebuilt after a graphics driver reset (mitcad#3319): the
   // status line's message.
   void glRecovered(const QString& message);
+  // A graphics driver reset was found (mitcad#5587), before the view tries
+  // to recover from it: every open design's recovery copy is written then
+  // (a direct connection, within the frame), so that a hang or a crash
+  // after it loses nothing.
+  void graphicsReset();
   // A frame was drawn (the camera may have moved): drawings over the view
   // follow.
   void viewChanged();
@@ -2434,6 +2563,9 @@ signals:
   // The free area for the view's overlays changed (`setOverlayInsets`): the
   // version watermark (mitcad#1209) follows.
   void overlayInsetsChanged();
+  // The sketch's badge block moved, came or went (setBadgeArea): the
+  // version watermark keeps clear of it (mitcad#5568).
+  void badgeAreaChanged();
   // The cube's corner changed its size (setCubeScale): the floating layout
   // moves the upper right cards below it.
   void cubeAreaChanged();
@@ -2730,9 +2862,12 @@ private:
   // preview with the same result, and at the end again) is shown from them
   // instead of being drawn anew from its faces. A set-aside body goes after
   // kParkedChanges changes of the bodies, when more than kParkedBodies are
-  // set aside (the quickest to draw first), and whenever bodies are drawn
-  // anew outside setBodies (a style, colour or mesh change of the view) or
-  // the view's look they were drawn in changes.
+  // set aside (the quickest to draw first), and when the view's look they
+  // were drawn in changes (a style, color or mesh change of the view
+  // drops them). A body drawn anew for its own state (a ghost, an inactive
+  // one) keeps them (mitcad#5492): that state is the body's, which
+  // setBodies compares when the shape comes back. A body drawn anew takes
+  // the copies of the edges it shares with them (ViewEdges).
   struct ParkedLook {
     VisualStyle style = VisualStyle::ShadedVisibleEdges;
     QColor paper;
@@ -2743,6 +2878,7 @@ private:
     HiddenEdgeStyle hiddenEdgeStyle = HiddenEdgeStyle::NormalDashes;
     Quantity_Color edgeColor;
     double edgeWidth = 0.0;
+    bool ignoreAppearances = false; // BodyEdgeLook::ignoreAppearances (mitcad#5819)
     bool operator==(const ParkedLook& other) const;
   };
   struct ParkedBody {
@@ -2756,9 +2892,13 @@ private:
   void parkOrRemoveBody(const std::string& key, BodyEntry& entry);
   // Shows a set-aside body again from its objects.
   void unparkBody(BodyEntry& entry);
-  // Removes the set-aside bodies (all, or those over the limits).
-  void dropParkedBodies();
+  // Removes the set-aside bodies (all, or those over the limits); `why`
+  // for the log.
+  void dropParkedBodies(const QString& why);
   void trimParkedBodies();
+  // For the UI tests (mitcad#5492): why none of the bodies set aside with
+  // `key` could show `body`, which is drawn anew.
+  void logParkedMisses(const std::string& key, const BodyDisplay& body, BodyDisplay::Style style, bool inactive);
   // Whether setGhosts() covers an occurrence's own bodies (ghostCovers).
   bool isGhosted(const QString& occurrence) const;
   // Inactive ghosts (setActiveScope, mitcad#420): whether what an occurrence
@@ -2799,6 +2939,26 @@ private:
   // and transparency read back from their aspects, and the hover's fill
   // and outline from its style.
   void logProfileFill();
+  // The regions' outlines without the edges a shown curve of their sketch
+  // lies on (mitcad#5779, GitHub mitcad/Mitcad#1817): there the curve draws
+  // its own stroke, in its own colour and width, and the region's blue
+  // outline at the same depth no longer shows through it in stretches as
+  // the view turns. An edge no shown curve draws (a construction or centre
+  // line has no region; a curve not shown) keeps its outline, and while an
+  // input takes profiles (setProfilesFirst) every outline is whole, as the
+  // regions are then drawn through the bodies that hide their curves. The
+  // hover draws the whole outline (ProfileShape::kWholeOutlineMode).
+  // `profiles` with their sketch's uid; redisplayed when `redisplay`.
+  void coverProfileOutlines(const std::vector<std::pair<occ::handle<AIS_Shape>, QString>>& profiles,
+                            bool redisplay);
+  // The same for the shown profiles of `sketches` (every one when null),
+  // then logged.
+  void coverProfileOutlinesOf(const std::set<QString>* sketches);
+  // Logs "View profile outlines: 5 regions, 12 of 13 edges drawn by their
+  // curves" when it changed (", whole while regions are on offer" during
+  // setProfilesFirst).
+  void logProfileOutlines();
+  QString m_loggedProfileOutlines;
   // `owner`: the datum's uid; an origin axis takes its axis' colour in the Corner
   // style (setOriginLook, mitcad#1748).
   int styleDatum(const occ::handle<AIS_Shape>& object, SelectKind kind, const QString& owner = QString()) const;
@@ -2946,6 +3106,12 @@ private:
   // and "Orientation cube corner …" when the measures change.
   void sizeCubeButtons();
   void logCubeCorner();
+  // "Orientation cube axes clear of the cards" or "Orientation cube axes
+  // under a card: X, Z" (mitcad#5669, for UI tests) when it changes: the
+  // axis triad's letters (cubeAxisLetterBoxes) against the cards over the
+  // view (setCoveredRects), after a layout, a move of the cube's corner and
+  // a camera that came to rest in another direction.
+  void logCubeAxes();
   // The buttons over the view take dark or light icons by the background.
   void updateOverlayIcons();
   // What a shown sketch entity's colour and line follow (setSketchEntities):
@@ -3220,6 +3386,14 @@ private:
   // Body edge color and width, or the default look under an edited sketch.
   Quantity_Color plainEdgeColor(const BodyEntry& entry) const;
   double plainEdgeWidth(const BodyEntry& entry) const;
+  // The colour of a body's edges where the wireframe styles draw them
+  // (Wireframe's lines, the paper styles' outlines and edges in sight;
+  // mitcad#5819), for a body drawn in `color` (its appearance's or, with
+  // `componentColors`, the palette's): `color` darker, or plainEdgeColor
+  // without one; plainEdgeColor for every body with Ignore body
+  // appearances in wireframe styles on, unless the palette draws it or a
+  // sketch is edited over it.
+  Quantity_Color wireEdgeColor(const BodyEntry& entry, const QColor& color, bool componentColors) const;
   // Logs the plain edges' look when it changes ("View body edges: ...").
   void logBodyEdges();
   // Model units a device pixel at the camera's target; 0 without a view
@@ -3283,6 +3457,14 @@ private:
     }
   };
   std::optional<EntityPicks> m_entityPicks;
+  // The sketch entities whose picks carry a priority of their own
+  // (ownPickPriority), found by activateAllPicking's first pass after the
+  // entities changed (setSketchEntities clears it), so that its later
+  // passes with the same kinds go through these only (mitcad#5495: all
+  // 50 192 of a dense drawing were still looked at, some 27 ms each pass,
+  // four times on the way into sketch mode).
+  std::vector<occ::handle<AIS_Shape>> m_sketchOwnPriority;
+  bool m_sketchOwnPriorityKnown = false;
   std::optional<SelectionItem> itemFor(const occ::handle<SelectMgr_EntityOwner>& owner) const;
   // The model's item an owner belongs to while the edited sketch's curves
   // and points come first in picks (sketch mode, mitcad#2729: not while an
@@ -3312,6 +3494,10 @@ private:
   // nothing, as OCCT's picking would crash (mitcad#2295).
   bool ignoresClickWithoutGraphics(const QMouseEvent* event, const char* what) const;
   bool accepts(const occ::handle<SelectMgr_EntityOwner>& owner) const;
+  // accepts() without the pixel's record of owners (m_pixelAccepts).
+  bool acceptsOwner(const occ::handle<SelectMgr_EntityOwner>& owner) const;
+  // edgeSight() counted in the search's cost (m_searchCost, mitcad#5772).
+  EdgeSight countedEdgeSight(const occ::handle<SelectMgr_EntityOwner>& owner) const;
   // Whether the first item of the filter's kinds under the pointer before
   // `plane` in the pick's order is a face the pick refuses (setPlanePickCue,
   // mitcad#3231): what a click there would hit without the input's test,
@@ -3440,14 +3626,15 @@ private:
   occ::handle<V3d_View> m_view;
   occ::handle<AIS_InteractiveContext> m_context;
   occ::handle<AIS_ViewCube> m_orientationCube;
+  // The shape that stands for the cube (setCubeBody, mitcad#5825); null:
+  // the cube.
+  TopoDS_Shape m_cubeBodyShape;
   occ::handle<SelectMgr_Filter> m_pickFilter;
   std::map<std::string, BodyEntry> m_bodies;
-  // The bodies set aside (parkOrRemoveBody, mitcad#5397), the changes of
-  // the bodies so far, and whether setBodies is drawing (a body drawn
-  // outside it drops them).
+  // The bodies set aside (parkOrRemoveBody, mitcad#5397) and the changes of
+  // the bodies so far.
   std::vector<ParkedBody> m_parkedBodies;
   std::uint64_t m_bodyChanges = 0;
-  bool m_settingBodies = false;
   QString m_loggedParkedBodies;
   // The bodies' edge copies and mesh copies by their shapes' data, for
   // drawBody() to share them with another place of the same shape
@@ -3671,6 +3858,11 @@ private:
   // The textured bodies as logged ("View textured body <uid>: <n> textured
   // looks", for UI tests, mitcad#2186), each once.
   QSet<QString> m_loggedTexturedBodies;
+  // The colour each normal body's edges take in each wireframe style as
+  // last logged, by body (uid, "@occurrence" for a placed one) and style:
+  // "View wireframe edges <body> (<style>): #rrggbb", for UI tests
+  // (mitcad#5819).
+  QHash<QString, QString> m_loggedWireEdges;
   // The mesh bodies' presentations as logged ("View mesh body <uid> shaded
   // from its copy: <how>", for UI tests, mitcad#2852), each once.
   QSet<QString> m_loggedMeshBodies;
@@ -3750,8 +3942,7 @@ private:
   bool m_sketchPrecisionCross = false; // the tools' cross's preference (mitcad#4442)
   bool m_sketchConstruction = false; // its construction badge (mitcad#3652)
   // setBodies runs its list, and the list given while the event loop turned
-  // inside it (mitcad#5372), drawn after it. Not m_settingBodies
-  // (mitcad#5397), which also covers the instanced copies after the list.
+  // inside it (mitcad#5372), drawn after it.
   bool m_drawingBodyList = false;
   std::optional<std::pair<std::vector<BodyDisplay>, BodiesUpdate>> m_bodiesWaiting;
   bool m_fitPending = false;
@@ -3875,6 +4066,20 @@ private:
   void watchGlContext();
   void glContextAboutToGo(QOpenGLContext* glContext);
   bool viewContextWorks() const;
+  // A graphics reset the view cannot recover from (mitcad#5587): OCCT's
+  // resources of the lost device could not be let go, as OCCT's context
+  // could not be made current. The view is lost until MitCad restarts:
+  // the save-and-restart message once, the view hidden (the window drawn
+  // without it, and Qt neither paints nor composes it), and from then on
+  // nothing of the view reaches an OpenGL context again: no frame, no
+  // attach, no release when Qt destroys the context, and its close lets go
+  // of OCCT's resources without making the lost context current.
+  void loseGlForGood(const QString& reason);
+  void hideAfterGlLoss();
+  bool m_glLostForGood = false;
+  // Whether the context Qt gives the view is the lost one (the reset was
+  // found in it, or Qt finds it no longer valid).
+  bool viewContextLost() const;
   // Another 3D view let go of its OpenGL context (mitcad#5171, a design's
   // tab closed, a design moved to another window): every view shares its
   // OpenGL objects with it (Qt::AA_ShareOpenGLContexts). The view numbered
@@ -4021,6 +4226,22 @@ private:
   // are tested once (mitcad#697).
   enum class OwnerTest { Refused, Accepted, Tested };
   mutable std::map<const SelectMgr_EntityOwner*, std::pair<OwnerTest, SelectKind>>* m_ownerTests = nullptr;
+  // While pickPoints() decides one pixel (mitcad#5772): what accepts() said
+  // of each owner under it. The filter asks about the owners in turn, the
+  // pick place asks again about the one taken, and a face, a plane or a
+  // body asks about every edge under the pixel (a click within an edge's
+  // reach picks the edge); an edge whose test asks which part of it was
+  // hit (visible or behind a face) was tested afresh each time, a line of
+  // sight through every body behind the pixel.
+  mutable std::map<const SelectMgr_EntityOwner*, bool>* m_pixelAccepts = nullptr;
+  // While a search's view picks go on (mitcad#5772): its cost, which the
+  // selector's own picks and the edges' sight tests add to.
+  mutable PickPointsCost* m_searchCost = nullptr;
+  // While refusedPickPoints() searches twice in a view that stands still
+  // (mitcad#5772): the owners the selector found under each device pixel,
+  // in its order, so that the second search tries again without picking.
+  std::map<std::pair<int, int>, std::vector<occ::handle<SelectMgr_EntityOwner>>>* m_pixelOwners = nullptr;
+  PickPointsCost m_pickPointsCost; // the last pickPoints()'s (mitcad#5736)
   Qt::KeyboardModifiers m_pressModifiers;
   bool m_windowPick = false;
   bool m_cubeClick = false;
@@ -4223,6 +4444,8 @@ private:
   bool m_highlightStencilKept = false;
   double m_highlightStencilWidth = 1.0;
   QString m_loggedStencilHighlights;
+  // The last "View hover faces in sight" line (mitcad#5486).
+  QString m_loggedHoverFaces;
   // The key in m_bodies of the body a highlight lies on: a face's, an
   // edge's, a vertex's or a whole body's, or the one body all of a
   // feature's faces are on; empty for anything else.
@@ -4463,6 +4686,7 @@ private:
   std::vector<HandleArea> m_handleAreas;
   std::vector<QRect> m_topCards; // setTopCards
   int m_topCardsBottom = 0;
+  std::vector<QRect> m_cardSlots; // setCardSlots (mitcad#5568)
   qreal m_cubeRatio = 1.0;       // the device pixel ratio applied to the cube
   // The selection look (Preferences › Display, mitcad#1803) and the device
   // pixel ratio its line widths are drawn at; as last logged.
@@ -4511,6 +4735,7 @@ private:
   CubeStyle m_cubeStyle = CubeStyle::Glass; // mitcad#4774
   bool m_cubeShown = true;                  // setCubeShown (mitcad#5428)
   QString m_loggedCubeCorner;
+  QString m_loggedCubeAxes; // logCubeAxes (mitcad#5669)
   CubeProjection m_cubeProjection = CubeProjection::FollowView; // mitcad#774
   // Anaglyph 3D (mitcad#1449): on or off, the projection to go back to when
   // it ends, and its stereo depth and convergence (relative, as OCCT's).
@@ -4890,6 +5115,17 @@ private:
     int drawnMoves = 0;
   };
   PointerTiming m_pointerTiming;
+  // The last frame's drawing (paintGL), from its start and its end in
+  // nanoseconds of the view's frame clock (OcctViewer.cpp), for the frame
+  // swap's line (MITCAD_LOG_TIMING, mitcad#5649):
+  // how much of the time between two presented frames was spent before
+  // the frame was drawn (the window's thread at other work, or waiting for
+  // the model), drawing it, and after it until Qt presented it.
+  struct FrameDrawing {
+    qint64 began = -1;
+    qint64 ended = -1;
+  };
+  FrameDrawing m_frameDrawing;
 
   // The orientation cube's place and its move (mitcad#3347,
   // OcctViewerCubePlace.cpp; view/CubePlace.hpp).
@@ -4999,6 +5235,14 @@ private:
   ViewCubeHomeButton* m_cubePan = nullptr;
   ViewCubeHomeButton* m_cubeZoom = nullptr;
   QString m_loggedCubeNavigate;
+  // The selection's face fills (mitcad#5809): the layer they are blended in
+  // with the bodies' frame, last of the layers that are not immediate, and
+  // how many fills and a selected body's face shadows the last highlights
+  // drew there, as last logged ("View selection fills with the bodies").
+  Graphic3d_ZLayerId m_selectionFillLayer = Graphic3d_ZLayerId_UNKNOWN;
+  int m_selectionFills = 0;
+  int m_selectionFillShadows = 0;
+  QString m_loggedSelectionFills;
 };
 
 } // namespace mitcad

@@ -14,7 +14,22 @@
 //!   patterns' `scale` scales (`pattern::Scaling`, its rule of each
 //!   element's own factor); in a grid the factors of the directions
 //!   multiply. 0 or less makes no valid copy: the pattern makes none and
-//!   warns.
+//!   warns. Copies of features (without a `scale`, mitcad#5626) are
+//!   scaled about where the first original's tool meets the face or
+//!   sketch plane it starts on (`Evaluate::scale_anchor`), so that a
+//!   smaller cut still opens its face and a smaller boss still stands on
+//!   it; a hole's copy is built again with its start on the face, its own
+//!   depth and extent and only its diameters scaled
+//!   (`Evaluate::scaled_tool`, whatever the Compute Option; tapped,
+//!   press-fit and nut-pocket holes and holes with a cut scope too,
+//!   mitcad#5645, a thread at the size of its series at or below the
+//!   scaled one); a copy that cannot be built at its size is left out
+//!   with a warning, and so is a copy of a cut that still opens no face of
+//!   the body. A rectangular pattern's `size_step_mode` `in_plane`
+//!   (mitcad#5710) scales its copies only in the plane of its first two
+//!   directions, about the same point, each keeping its extent along the
+//!   plane's normal (`pattern::Scaling`'s `plane`, kept with
+//!   [`CopySteps::plane`] for a pattern or mirror of it).
 //! - Parameter steps (`param_steps`): copy k along a direction is built
 //!   with each named parameter at its value plus k times the step, the
 //!   steps of the directions added, as a Table Pattern row builds its copy
@@ -414,6 +429,39 @@ pub(super) fn stepped_rows<K: Kernel>(
     Ok(Some(super::table_pattern::stepped_rows(values)))
 }
 
+/// The values the suppressed copies of a pattern that steps parameters
+/// would be built with (mitcad#5891), by element number: their dots, which
+/// restore them, are where those values put them
+/// (`pattern::suppressed_copy_boxes`), not at the original where a
+/// spacing of 0 lets the steps alone place the copies. Quiet: a suppressed
+/// copy says nothing, and one whose values fail has its dot moved as the
+/// original.
+pub(super) fn suppressed_values<K: Kernel>(
+    ctx: &mut EvalContext<'_, K>,
+    objects: &PatternObjects,
+    stepping: &Stepping,
+    suppressed: &BTreeSet<u32>,
+) -> BTreeMap<u32, RowValues> {
+    let mut out = BTreeMap::new();
+    if !stepping.steps_params() || suppressed.is_empty() {
+        return out;
+    }
+    let sketches: Vec<Arc<FeatureEntry>> = super::table_pattern::sketches_of(ctx, objects);
+    let said = (ctx.warnings.len(), ctx.warning_places.len());
+    for index in suppressed.iter().filter(|i| **i > 0) {
+        let stepped = stepping.stepped(*index as usize);
+        if stepped.is_empty() {
+            continue;
+        }
+        if let Ok(row) = stepped_values(ctx, &index.to_string(), &stepped, &sketches) {
+            out.insert(*index, row);
+        }
+    }
+    ctx.warnings.truncate(said.0);
+    ctx.warning_places.truncate(said.1);
+    out
+}
+
 /// The values of one copy: each stepped parameter at its value plus its
 /// step, refused where that reaches 0 or less from above 0.
 fn stepped_values<K: Kernel>(
@@ -806,6 +854,23 @@ pub(super) fn leaves_out(def: &FeatureDef) -> bool {
     }
 }
 
+/// Whether a pattern has a Size per Step along any of its directions
+/// (mitcad#5626: its copies of features scale about where their tools
+/// meet their faces, `pattern::scales_at_contact`).
+pub(super) fn steps_sizes(def: &FeatureDef) -> bool {
+    match def {
+        FeatureDef::RectangularPattern(d) => std::iter::once(&d.direction1)
+            .chain(&d.direction2)
+            .chain(&d.direction3)
+            .any(|d| d.size_step.is_some()),
+        FeatureDef::CircularPattern(d) => {
+            d.size_step.is_some() || d.axis2.as_ref().is_some_and(|a| a.size_step.is_some())
+        }
+        FeatureDef::PathPattern(d) => d.size_step.is_some(),
+        _ => false,
+    }
+}
+
 /// What a pattern with a boundary or increments made of its elements
 /// (mitcad#5454), kept with its result: the copies a pattern or mirror of
 /// it repeats are those it made, each with its own stepped values
@@ -825,6 +890,12 @@ pub struct CopySteps {
     /// Each element's: whether it is placed by hand (takes no increment).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub overridden: Vec<bool>,
+    /// Where its Size per Step scales across the pattern only
+    /// (mitcad#5710): the unit normal of the plane of its first two
+    /// directions as it resolved them, which a pattern or mirror of it
+    /// scales its copies' copies in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plane: Option<[f64; 3]>,
 }
 
 impl Stepping {
@@ -835,6 +906,7 @@ impl Stepping {
             left_out,
             cells: self.cells.clone(),
             overridden: self.overridden.clone(),
+            plane: None,
         }
     }
 }
