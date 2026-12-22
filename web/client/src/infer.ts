@@ -182,6 +182,13 @@ export function infer(T: Topo, S: Surface, given: Setup): Inferred {
       got = g;
     }
   }
+  // a drawn slide the part no longer needs is still used, and said to be optional
+  for (const t of tellS.filter((x) => x.source === "sketch")) {
+    const s = keepS[tellS.filter((x) => x.source === "sketch").indexOf(t)];
+    const without = fill({ ...setup, slides: keepS.filter((x) => x !== s), lifters: keepL });
+    if (score(without.result) <= score(got.result) + LEFT && !without.slides.length && without.lifters.length <= got.lifters.length)
+      t.why = "Works as drawn, but it is optional: the cavity, core and other pieces can form everything without it.";
+  }
   told.push(...tellS, ...tellL.values());
   told.push(...got.slides.map((x) => says("slide", x.dir, "Added for an undercut that no sketch covers.")), ...got.lifters.map((x) => says("lifter", x.dir, "Added for an undercut that no sketch covers.")));
 

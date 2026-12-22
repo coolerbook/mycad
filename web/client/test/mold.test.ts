@@ -398,3 +398,10 @@ test("a closed void cannot be molded: said, with where it is", () => {
   assert.ok(r.blockers.length > 0);
   for (const b of r.blockers) assert.ok(Math.abs(b.at[0]) < 5 && Math.abs(b.at[1]) < 5 && b.at[2] > 9 && b.at[2] < 17, `at ${b.at}`);
 });
+
+test("a drawn slide nothing needs is kept and said to be optional; one a window needs is not", () => {
+  const a = run("cap", { parting: plane(0), slides: [drawnSlide(4, 16)] }), b = run("window", { parting: plane(0), slides: [drawnSlide(4, 16)] });
+  assert.equal(a.setup.slides.length, 1);
+  assert.match(a.told.find((t) => t.name === "Slider")!.why, /optional/);
+  assert.doesNotMatch(b.told.find((t) => t.name === "Slider")!.why, /optional/);
+});
