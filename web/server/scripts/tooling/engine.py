@@ -108,7 +108,7 @@ def cmd_data(step, out, settings):
         return "shell" if sa[b.idx] > settings.get("shell_skin_mm2", SHELL_SKIN_MM2) else "trim" if b.skin.any() else "inside"
     roles = {b.idx: role(b) for b in bodies}
     shells = [b.idx for b in bodies if roles[b.idx] == "shell"]
-    R = find_lines(bodies, OUT, shells=shells, p0=0.22, p1=0.6, outside_test=OF is None)
+    R = find_lines(bodies, OUT, shells=shells, p0=0.22, p1=0.6, outside_test=OF is None, slides={b.idx: slide_rule(settings, b) for b in bodies})
     if OF is not None:
         OF.judge_splits(R)
 
@@ -178,7 +178,7 @@ def cmd_data(step, out, settings):
                     entry["blocks_note"] = "left out: took too long"
                     tooling.append(entry); continue
                 entry["partingZ"] = TB["partingZ"]; entry["steel_cm3"] = TB["steel_cm3"]; entry["unaccounted_pct"] = TB["unaccounted_pct"]
-                entry["blocks"] = [{"kind": x["kind"], "name": x["name"], "dir": x["dir"], "vol_cm3": x["vol_cm3"],
+                entry["blocks"] = [{"kind": x["kind"], "name": x["name"], "dir": x["dir"], "vol_cm3": x["vol_cm3"], **({"optional": True} if x.get("optional") else {}),
                                     "V": b64(np.array(x["V"], np.float32)), "T": b64(np.array(x["T"], np.uint32))} for x in TB["blocks"]]
             except Exception as e:
                 log("blocks failed", b.path, e)

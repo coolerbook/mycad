@@ -36,10 +36,11 @@ def curv(face, p):
     n = face.normal_at(Vector(*p)); return np.array([n.X, n.Y, n.Z]), k
 
 
-def find_lines(bodies, OUT, shells=None, p0=0.35, p1=0.98, outside_test=True):
+def find_lines(bodies, OUT, shells=None, p0=0.35, p1=0.98, outside_test=True, slides=None):
     """bodies: tooling_lib.Body list with skin marked. shells: indices of bodies that get tool lines (default: skin > SHELL_SKIN_MM2).
     Returns dict: segs[kind] = list of 6-float segments; meta[kind] = list of (a, b, side) per segment (a = body the segment
     belongs to, b = the other body of a split, -1 for tool lines; side = SIDE_CODE of the slide for tool_slide);
+    slides = {body idx: sides the user listed} (setting `slides`): exactly those slides get lines.
     stats = lengths; tool = per-shell tool pieces; C = per-shell face classification (body idx -> (C, pieces, adj))."""
     # surface points of every body with an outside skin, at most ~0.4 mm apart (mesh vertices alone are too sparse on flat
     # faces and straight edges: a long straight split would not find the part across it)
@@ -128,7 +129,7 @@ def find_lines(bodies, OUT, shells=None, p0=0.35, p1=0.98, outside_test=True):
             for j in range(n - 1):
                 segs["tool_parting"].append(np.concatenate([q[j], q[j + 1]])); meta["tool_parting"].append((b.idx, -1, 0))
         # slide lines: where the slide blocks' edges cross the outside
-        for k, S in slide_lines(b, C, pcs).items():
+        for k, S in slide_lines(b, C, pcs, (slides or {}).get(b.idx)).items():
             segs["tool_slide"] += list(S); meta["tool_slide"] += [(b.idx, -1, SIDE_CODE[k])] * len(S)
         tool.append({"body": b.idx, "pieces": [{k: v for k, v in p.items() if k != "faces"} | {"n": len(p["faces"]), "area": round(float(C["area"][p["faces"]].sum()), 1)} for p in pcs]})
         progress("Tooling: " + b.label, pm + (p1 - pm) * (ci + 1) / max(1, len(cand)))

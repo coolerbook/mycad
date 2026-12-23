@@ -55,7 +55,11 @@ All print `PROGRESS fraction stage` lines on stdout and a timed log on stderr. R
 - Slide: the quarter of the box facing its side (45-degree lines through the corners of the four main walls), over the height of the wall it forms, from the outside in to that wall and through
   its holes. It counts only faces on its own half of the part, so it never crosses to the far wall. Holes through opposite walls
   belong to the slide on their own side. A side feature deeper than the wall gets a pin of its own.
-- A slide that would form less than 25 mm² (`MIN_SLIDE_MM2`) gets no block and no line.
+- A slide that would form less than 25 mm² (`MIN_SLIDE_MM2`) gets no block and no line, unless the user listed it (setting `slides`):
+  a listed slide is always made, over the wall facing it; one the geometry does not call for is marked `optional` in the blocks.
+- Pull test: every part is meshed with an ABSOLUTE tolerance (`mesh_tol`) before anything else (build123d's own tessellation is
+  relative to edge length and left a bowed 75 mm wall over 1 mm off). A wall along the pull never blocks itself (its own mesh chords),
+  and where the mesh of a curved face leans against the pull the CAD face's own normals decide.
 - Check: the pieces must add up to the box minus the part; more than 2 % off logs a warning.
 
 - Known limit: the pull is always Z, and which way up is judged from the outside faces. A bare open box on its own, with nothing inside
@@ -73,10 +77,10 @@ Settings JSON, all keys optional:
 | `only_listed` | true: only parts in `parts` go into the page |
 | `all_parts` | true: also parts with no outside skin |
 | `outer_form` | path of the outer-form STEP (same as `--outer`) |
-| `mesh_tol` | mesh tolerance in mm (default 0.08) |
+| `mesh_tol` | mesh tolerance in mm, absolute (default 0.08) |
 | `shell_skin_mm2` | skin area that makes a part a moulded shell when no role is given (default 1500) |
 | `blocks` | parts that get solid tool blocks (default: the 6 largest shells; `max_blocks` changes 6); `blocks_timeout_s` (default 600) leaves out a part whose blocks take longer |
-| `slides` | `{part: [sides]}`: the only slides that part gets: slide blocks, lines and faces (`[]` = none); parts not listed get all |
+| `slides` | `{part: [sides]}`: exactly the slides that part gets: blocks, lines and faces (`[]` = none), also where the geometry needs none (block marked `optional`); parts not listed get what the geometry calls for |
 | `split_within_group`, `joined_groups` | only count splits between parts of one group (or of joined groups, e.g. `[["Base","Clips"]]`) |
 | `line_sets` | extra sets taken out of the others: `{id, label, color, width, on, dashed, from: [set ids], parts: [names], box: [[lo],[hi]]}` |
 | `set_style` | `{set id: {label, color, width, on, dashed}}` to relabel the standard sets |

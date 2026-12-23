@@ -8,7 +8,7 @@ The pieces are checked to add up to the steel round the part (unaccounted_pct). 
 import json, sys
 import numpy as np
 from build123d import Box, Pos, Polygon, extrude, Compound, Face, GeomType
-from tooling_lib import leaves, Body, Outside, mark_skin, classify, pieces, parting_z, slide_envelope, wall_frame, log, progress
+from tooling_lib import leaves, Body, Outside, mark_skin, classify, pieces, parting_z, slide_envelope, listed_slides, wall_frame, log, progress
 
 def empty(x):
     try:
@@ -65,10 +65,8 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
     pieces_out = []
     taken = None
     progress("Slides and lifters", p0 + 0.5 * (p1 - p0))
-    for p in pcs:
-        if p["kind"] != "slider" or (sides is not None and p["side"] not in sides):
-            continue
-        env = slide_envelope(b, C, p, zp)
+    for p in listed_slides(pcs, sides):
+        env = slide_envelope(b, C, p, zp, sides is not None)
         if env is None:
             continue
         near, z0, z1 = env
@@ -90,7 +88,7 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
         sl = None if not keep else keep[0] if len(keep) == 1 else Compound(children=keep)
         # features deeper than the wall (a side hole in an inner boss): a pin of their own, from the feature out to the wall
         depth = [float((np.vstack([pts(i) for i in g]) @ d).min()) for g in near]
-        wall = float(np.median(depth))
+        wall = float(np.median(depth)) if depth else 0.0
         for g, dep in zip(near, depth):
             if dep > wall - 1.0:
                 continue
@@ -98,7 +96,7 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
             pin = sub(Pos(*((a + e) / 2)) * Box(*np.maximum(e - a, 0.2)), part)
             sl = add(sl, pin); core = sub(core, pin)
         sl = sub(sl, taken); taken = add(taken, sl)
-        pieces_out.append({"kind": "slider", "name": p["name"], "dir": p["dir"], "shape": sl})
+        pieces_out.append({"kind": "slider", "name": p["name"], "dir": p["dir"], "shape": sl, "optional": p.get("optional", False)})
     for p in pcs:
         if p["kind"] != "lifter" or C["area"][p["faces"]].sum() < 3:
             continue
@@ -135,7 +133,7 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
         if V is None:
             continue
         blocks.append({"kind": p["kind"], "name": p["name"], "dir": p["dir"], "vol_cm3": round(vol / 1000, 1),
-                       "V": V.round(2).ravel().tolist(), "T": T.ravel().tolist()})
+                       **({"optional": True} if p.get("optional") else {}), "V": V.round(2).ravel().tolist(), "T": T.ravel().tolist()})
     faces = []
     for p in pcs:
         tri = np.concatenate([b.tri_of[i] for i in p["faces"]])

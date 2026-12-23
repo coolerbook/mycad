@@ -7,7 +7,7 @@ import numpy as np
 import trimesh
 from scipy import ndimage
 from scipy.spatial import cKDTree
-from build123d import import_step, Vector
+from build123d import import_step, Vector, GeomType
 
 T0 = time.time()
 MIN_SLIDE_MM2 = 25.0       # a side slide that would form less than this gets no block and no slide line
@@ -67,6 +67,16 @@ def load_bodies(step_path, tol=0.08, skip=(), p0=0.02, p1=0.22):
         b.idx = i
     return bodies
 
+def premesh(shape, tol=0.08, ang=0.3):
+    """mesh the whole shape with an ABSOLUTE tolerance first. build123d's tessellate() takes its tolerance relative to each edge's
+    length and reuses a finer mesh that is already there: without this, a 75 mm wall bowed in plan was off by over 1 mm, and the
+    chords then blocked its own pull (V21 caps read as lifters)."""
+    try:
+        from OCP.BRepMesh import BRepMesh_IncrementalMesh
+        BRepMesh_IncrementalMesh(shape.wrapped, tol, False, ang, True)
+    except Exception as e:
+        log("premesh failed", e)
+
 def face_mesh(f, tol=0.08, ang=0.3):
     v, t = f.tessellate(tol, ang)
     v = np.array([[p.X, p.Y, p.Z] for p in v], float); t = np.array(t, int)
@@ -81,6 +91,7 @@ class Body:
     def __init__(self, idx, path, label, shape, tol):
         self.idx, self.path, self.label, self.shape = idx, path, label, shape
         self.faces = shape.faces()
+        premesh(shape, tol)
         V, T, FID = [], [], []
         n = 0
         for i, f in enumerate(self.faces):
@@ -158,14 +169,34 @@ def classify(b, axis=2):
         if len(m) == 0:
             return True
         o = tc[m] + tn[m] * 0.05
-        return (~RI.intersects_any(o, np.tile(d, (len(o), 1)))).mean() > 0.6
+        loc, ri, ti = RI.intersects_location(o, np.tile(d, (len(o), 1)), multiple_hits=True)
+        if not len(ri):
+            return True
+        far = np.linalg.norm(np.reshape(loc, (-1, 3)) - o[ri], axis=1) > 0.3
+        # a wall along the pull that hits its own face is meeting the chords of its own mesh, not steel in the way
+        own = b.FID[ti] == i
+        real = far & (~own | (abs(np.dot(nrm[i], d)) > 0.05))
+        hit = np.zeros(len(o), bool); hit[ri[real]] = True
+        return (~hit).mean() > 0.6
     def can(i, d):
         m = b.tri_of[i]
         if len(m) == 0:
             return True
-        if (ta[m] * (tn[m] @ d < -0.05)).sum() > 0.03 * ta[m].sum():
+        if (ta[m] * (tn[m] @ d < -0.05)).sum() > 0.03 * ta[m].sum() and not cad_faces_ok(i, d):
             return False
         return free(i, d)
+    def cad_faces_ok(i, d, k=24):
+        """the mesh says part of the face looks against the pull; ask the CAD face itself (a curved or offset face can mesh into
+        tilted slivers: V21's inner corner rounds read as lifters)"""
+        f = b.faces[i]
+        if f.geom_type == GeomType.PLANE:
+            return False
+        m = b.tri_of[i]; pick = m[np.linspace(0, len(m) - 1, min(k, len(m))).astype(int)]
+        try:
+            n = np.array([tuple(f.normal_at(Vector(*tc[j]))) for j in pick])
+        except Exception:
+            return False
+        return (ta[pick] * (n @ d < -0.05)).sum() <= 0.03 * ta[pick].sum()
     up = sum(area[i] * np.sign(nrm[i][2]) for i in range(nf) if b.skin[i] and abs(nrm[i][2]) > 0.7)
     cav = np.array([0, 0, 1.0 if up >= 0 else -1.0]); core = -cav
     cls = ["cavity"] * nf; dirs = [None] * nf
@@ -279,28 +310,41 @@ def wall_frame(b, C):
     return (lo + hi) / 2, (hi - lo) / 2
 
 
-def slide_envelope(b, C, p, zp):
+def listed_slides(pcs, sides):
+    """the slide pieces to make: with a list of sides (the user's, setting `slides`) exactly those, each one the geometry does not call
+    for added with no faces and marked optional; without a list, the ones the geometry calls for"""
+    have = {p["side"]: p for p in pcs if p["kind"] == "slider"}
+    if sides is None:
+        return list(have.values())
+    return [have.get(k) or {"kind": "slider", "name": "Slide " + k, "side": k, "dir": list(SIDES[k]), "faces": [], "optional": True}
+            for k in SIDES if k in sides]
+
+
+def slide_envelope(b, C, p, zp, listed=False):
     """what one side slide covers: (face groups it forms, z0, z1), or None when it is not worth a slide. The slide is the quarter of
     the mould facing its side (45-degree lines through the corners of wall_frame) between z0 and z1; blocks and slide lines both use this.
-    Only faces on the slide's own half of the part count: a slide never reaches through to the far wall."""
+    Only faces on the slide's own half of the part count: a slide never reaches through to the far wall. A slide the user listed is made
+    whatever its size: over the wall facing it, else from the parting plane to the far end of the part."""
     d = np.array(p["dir"], float); c, h = wall_frame(b, C)
     pts = lambda i: b.V[b.T[b.tri_of[i]]].reshape(-1, 3)
-    near = [g for g in face_groups(b, p["faces"]) if np.vstack([pts(i) for i in g]).mean(0) @ d > c @ d]
-    if not near or C["area"][[i for g in near for i in g]].sum() < MIN_SLIDE_MM2:
+    near = [g for g in face_groups(b, p["faces"]) if np.vstack([pts(i) for i in g]).mean(0) @ d > c @ d] if p["faces"] else []
+    if not listed and (not near or C["area"][[i for g in near for i in g]].sum() < MIN_SLIDE_MM2):
         return None
-    fz = np.vstack([pts(i) for g in near for i in g])[:, 2]
+    fz = np.vstack([pts(i) for g in near for i in g])[:, 2] if near else np.array([zp])
     z0, z1 = float(fz.min()), float(fz.max())
     # the slide takes the whole wall facing its side: widen to the skin faces facing it
     for i in range(len(b.faces)):
         if b.skin[i] and np.dot(C["nrm"][i], d) > 0.9 and (pts(i).mean(0) - c) @ d > 0.7 * (h @ np.abs(d)):
             z = pts(i)[:, 2]; z0 = min(z0, float(z.min())); z1 = max(z1, float(z.max()))
+    if z1 - z0 < 0.1:                       # listed, nothing to go by: the whole height on the cavity side
+        z0, z1 = (zp, float(b.hi[2])) if C["cav"][2] > 0 else (float(b.lo[2]), zp)
     return (near, min(z0, zp), z1) if C["cav"][2] > 0 else (near, z0, max(z1, zp))
 
 
-def slide_lines(b, C, pcs):
+def slide_lines(b, C, pcs, sides=None):
     """{side: segments (n, 6)}: where the edges of the side slides' blocks cross the part's outside. Two slides that meet share one line."""
     zp = parting_z(b, C, pcs); c, h = wall_frame(b, C)
-    env = {p["side"]: e for p in pcs if p["kind"] == "slider" for e in [slide_envelope(b, C, p, zp)] if e}
+    env = {p["side"]: e for p in listed_slides(pcs, sides) for e in [slide_envelope(b, C, p, zp, sides is not None)] if e}
     skin = [b.tri_of[i] for i in range(len(b.faces)) if b.skin[i] and C["cls"][i] == "cavity"]
     if not env or not skin:
         return {}
