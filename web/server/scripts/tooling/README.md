@@ -88,8 +88,11 @@ All print `PROGRESS fraction stage` lines on stdout and a timed log on stderr. R
 - A part whose blocks crash is reported as failed, with the error (`blocks_note` "left out: failed (...)"); only a run that takes
   longer than `blocks_timeout_s` is reported as too slow.
 
-- Known limit: the pull is Z, X or Y (no tilted pulls), and which way up is judged from the outside faces. A bare open box on its own, with nothing inside
-  it, can come out upside down, because its inside then counts as outside too. `--outer` or the parts inside it settle it.
+- Which way up is judged from the outside faces looking up or down, each weighted by how near it lies to the part's top or
+  bottom (since 2026-12-25: on a bare open box its inside counts as outside too, and unweighted its inside floor cancelled its
+  bottom, so it could come out upside down and its snap ledges got no lifters).
+- Known limit: the pull is Z, X or Y (no tilted pulls). Faces are judged whole: a wall only partly behind a barb counts as free,
+  so an outside barb on a lone open box gets no slide (bench case box_barb_out).
 
 ## Project files (both optional, data only, never code)
 
@@ -196,4 +199,6 @@ pulley, a bent tube, two solids in one body, a closed ball) and checks the pull,
 cores, the note, the stuck share and that the blocks add up. It writes OUTDIR/report.md and report.json. The answers are the
 mould maker's, not today's engine output: a wrong case is a finding to fix. Real parts can be added from a local folder that is
 never committed (`--local DIR` or `MYCAD_BENCH_LOCAL`, with a cases.json). One run of the made-up set takes about 12 minutes
-(most of it the pulley, bent tube and ball, which search for arc cores); run it through the machine's job router.
+(most of it the pulley, bent tube and ball, which search for arc cores); run it through the machine's job router. A case whose
+engine crashes is run once more and both logs are kept (NAME.crash1.log), to tell a flaky crash from one that always happens;
+`--exit-zero` keeps a job runner from dropping the results.

@@ -66,17 +66,24 @@ def run_case(name, step, exp, out, settings, want_blocks):
         s["blocks"] = []
     sp = os.path.join(out, name + ".settings.json"); json.dump(s, open(sp, "w"))
     dj = os.path.join(out, name + ".json"); lg = os.path.join(out, name + ".log")
-    t0 = time.time()
-    with open(lg, "w") as f:
-        rc = subprocess.run(RUN + [ENGINE, "data", step, dj, "--settings", sp], stdout=f, stderr=subprocess.STDOUT).returncode
+    t0 = time.time(); crash = None
+    for attempt in (1, 2):                       # a crash is run once more, to tell a flaky crash from one that always happens
+        with open(lg, "w") as f:
+            rc = subprocess.run(RUN + [ENGINE, "data", step, dj, "--settings", sp], stdout=f, stderr=subprocess.STDOUT).returncode
+        if not rc and os.path.exists(dj):
+            break
+        last = [l.strip() for l in open(lg, errors="replace") if l.strip()][-3:]
+        os.replace(lg, os.path.join(out, "%s.crash%d.log" % (name, attempt)))
+        crash = "engine crashed (exit %s) after: %s" % (rc, " | ".join(last))
     dt = round(time.time() - t0, 1)
     if rc or not os.path.exists(dj):
-        return {"name": name, "ok": False, "seconds": dt, "problems": ["engine crashed (exit %s), see %s" % (rc, os.path.basename(lg))]}
+        return {"name": name, "ok": False, "seconds": dt, "problems": [crash + "; crashed again on a second run"]}
+    flaky = [crash + "; the second run passed"] if crash else []
     tl = json.load(open(dj)).get("tooling", [])
     if not tl:
         return {"name": name, "ok": exp.get("note") is True, "seconds": dt, "problems": [] if exp.get("note") else ["no tooling entry"]}
     got = summary(tl[0])
-    bad = check(got, exp, want_blocks)
+    bad = flaky + check(got, exp, want_blocks)
     return {"name": name, "ok": not bad, "seconds": dt, "got": got, "expect": {k: list(v) if isinstance(v, tuple) else v for k, v in exp.items()}, "problems": bad}
 
 
@@ -106,6 +113,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out"); ap.add_argument("--only", default=""); ap.add_argument("--no-blocks", action="store_true")
     ap.add_argument("--strict", action="store_true", help="exit 1 when a case is wrong (default: only when the engine crashes)")
+    ap.add_argument("--exit-zero", action="store_true", help="always exit 0 (a job runner that drops the results of a failed job)")
     ap.add_argument("--local", default=os.environ.get("MYCAD_BENCH_LOCAL", ""))
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -122,8 +130,8 @@ def main():
         for r in res:
             f.write("| %s | %s | %.0f s | %s |\n" % (r["name"], "ok" if r["ok"] else "**wrong**", r["seconds"], "; ".join(r["problems"]) or ""))
     print("%d of %d right" % (n, len(res)))
-    crashed = any("crashed" in " ".join(r["problems"]) for r in res)
-    sys.exit(1 if crashed or (a.strict and n < len(res)) else 0)
+    crashed = any("crashed" in " ".join(r["problems"]) for r in res)   # flaky ones too
+    sys.exit(0 if a.exit_zero else 1 if crashed or (a.strict and n < len(res)) else 0)
 
 
 if __name__ == "__main__":

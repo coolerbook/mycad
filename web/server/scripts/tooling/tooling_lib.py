@@ -199,7 +199,14 @@ def classify(b, axis=2):
         except Exception:
             return False
         return (ta[pick] * (n @ d < -0.05)).sum() <= 0.03 * ta[pick].sum()
-    up = sum(area[i] * np.sign(nrm[i][2]) for i in range(nf) if b.skin[i] and abs(nrm[i][2]) > 0.7)
+    # which way the cavity opens: the outside faces looking up against those looking down, each weighted by how near it lies to
+    # the part's top (looking up) or bottom (looking down). A floor deep inside an open box counts little: on a bare open box
+    # its inside is outside too, and unweighted the inside floor and rim cancel the bottom exactly.
+    zc = np.array([(tc[b.tri_of[i]][:, 2] * ta[b.tri_of[i]]).sum() / max(area[i], 1e-12) if len(b.tri_of[i]) else 0.0 for i in range(nf)])
+    hz = max(float(b.hi[2] - b.lo[2]), 1e-6)
+    def reach(i):
+        return 1.0 - ((b.hi[2] - zc[i]) if nrm[i][2] > 0 else (zc[i] - b.lo[2])) / hz
+    up = sum(area[i] * np.sign(nrm[i][2]) * reach(i) for i in range(nf) if b.skin[i] and abs(nrm[i][2]) > 0.7)
     cav = np.array([0, 0, 1.0 if up >= 0 else -1.0]); core = -cav
     cls = ["cavity"] * nf; dirs = [None] * nf
     for i in range(nf):
