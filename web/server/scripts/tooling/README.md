@@ -75,8 +75,10 @@ All print `PROGRESS fraction stage` lines on stdout and a timed log on stderr. R
 - A part that can't be tooled as exported says so (`note`): faces over 10 % of its area that release in no direction, or one
   part made of separate solids (two side ears in one body: export and tool each on its own; its blocks are left out).
 - Arc cores (since 2026-12-25): on such a part (over 10 % of its area stuck) the faces that release in no direction are tried with
-  arc cores, two per pivot swinging opposite ways about an axis across the pull (pivot found on a coarse 2 mm grid, then 0.5 mm;
-  swing up to 100 degrees). Faces they free get kind `arc`; each core's block is the steel in front of its faces inside its ring
+  arc cores, two per pivot swinging opposite ways. A stuck torus face (a bent bore, an elbow) names its own pivot: its bend axis
+  and centre, whichever way they lie and however far off, tried first (a 90 degree elbow's bore: one curved pin swinging 90
+  degrees round the bend centre, in the parting plane). Otherwise the pivot is searched about an axis across the pull, near the
+  faces (a coarse 2 mm grid, then 0.5 mm); swing up to 100 degrees. Faces they free get kind `arc`; each core's block is the steel in front of its faces inside its ring
   sector, carries `axis`, `pivot`, `sense`, `angle` and `clash_pct` (share of its steel that meets the part as it swings), and the
   tool view swings it out about its pivot. Over 10 % clash adds to the note: the part needs a change there (round the trapped face
   about the pivot). The search takes about a minute a face group, which is why it runs only on parts that can't be tooled otherwise.
@@ -91,8 +93,12 @@ All print `PROGRESS fraction stage` lines on stdout and a timed log on stderr. R
 - Which way up is judged from the outside faces looking up or down, each weighted by how near it lies to the part's top or
   bottom (since 2026-12-25: on a bare open box its inside counts as outside too, and unweighted its inside floor cancelled its
   bottom, so it could come out upside down and its snap ledges got no lifters).
-- Known limit: the pull is Z, X or Y (no tilted pulls). Faces are judged whole: a wall only partly behind a barb counts as free,
-  so an outside barb on a lone open box gets no slide (bench case box_barb_out).
+- Round faces that come out in no direction whole are cut and judged again (since 2026-12-25): first where they turn over
+  along the pull (a torus or sphere about an upright axis, a cylinder lying across the pull: the outside of a bent tube goes to
+  cavity and core), then, if still stuck and round an upright axis, in quarters at 45 degrees to X and Y (a groove all round a
+  pulley: four side slides). The cut body replaces the part for its tooling, so pieces and lines use its faces.
+- Known limit: the pull is Z, X or Y (no tilted pulls). Other faces are judged whole: a flat wall only partly behind a barb
+  counts as free, so an outside barb on a lone open box gets no slide (bench case box_barb_out).
 
 ## Project files (both optional, data only, never code)
 

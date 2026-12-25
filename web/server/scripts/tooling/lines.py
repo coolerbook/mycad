@@ -125,7 +125,7 @@ def find_lines(bodies, OUT, shells=None, p0=0.35, p1=0.98, outside_test=True, sl
         cls[b.idx] = (C, pcs, adj, bt, pull)
         # parting line: the outside edges where cavity faces meet core faces
         for e, fidx in bt.edge_faces():
-            if len(fidx) != 2 or not (b.skin[fidx[0]] and b.skin[fidx[1]]) or {C["cls"][i] for i in fidx} != {"cavity", "core"}:
+            if len(fidx) != 2 or not (bt.skin[fidx[0]] and bt.skin[fidx[1]]) or {C["cls"][i] for i in fidx} != {"cavity", "core"}:
                 continue
             n = max(2, int(e.length / 0.6) + 1)
             q = unturn(R, [tuple(e.position_at(t / (n - 1))) for t in range(n)])

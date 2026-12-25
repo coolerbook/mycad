@@ -459,18 +459,135 @@ def pull_score(C):
     return float(a[cls == "none"].sum() + 0.5 * a[cls == "lifter"].sum() + 0.25 * a[cls == "slider"].sum())
 
 
+def _split_faces(b, cuts, tol=0.08):
+    """a new body with faces cut by planes: cuts = [(face index, gp_Pln)]; skin marks from the face each new face came from.
+    None if nothing was cut."""
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Section
+    from OCP.BRepFeat import BRepFeat_SplitShape
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopAbs import TopAbs_EDGE
+    from OCP.TopoDS import TopoDS
+    from build123d import Shape
+    E = getattr(TopoDS, "Edge_s", None) or TopoDS.Edge; Fc = getattr(TopoDS, "Face_s", None) or TopoDS.Face   # OCP names differ by version
+    sp = BRepFeat_SplitShape(b.shape.wrapped); n = 0
+    for i, pl in cuts:
+        try:
+            sec = BRepAlgoAPI_Section(b.faces[i].wrapped, pl, False)
+            sec.ComputePCurveOn1(True); sec.Approximation(True); sec.Build()
+            ex = TopExp_Explorer(sec.Shape(), TopAbs_EDGE)
+            while ex.More():
+                sp.Add(E(ex.Current()), Fc(b.faces[i].wrapped)); n += 1; ex.Next()
+        except Exception as e:
+            log("  face", i, "not split:", e)
+    if not n:
+        return None
+    try:
+        sp.Build(); nb = Body(b.idx, b.path, b.label, Shape.cast(sp.Shape()), tol)
+    except Exception as e:
+        log("  face split failed:", e); return None
+    if nb.mesh is None or len(nb.faces) <= len(b.faces):
+        return None
+    import trimesh.proximity as tp
+    mid = np.array([nb.mesh.triangles_center[nb.tri_of[j]].mean(0) if len(nb.tri_of[j]) else nb.lo for j in range(len(nb.faces))])
+    _, _, tri = tp.closest_point(b.mesh, mid); src = b.FID[tri]
+    for k, v in b.__dict__.items():
+        if k not in nb.__dict__:
+            setattr(nb, k, v)
+    nb.skin = b.skin[src].copy(); nb.ext_frac = b.ext_frac[src].copy()
+    return nb
+
+
+def _round_axis(b, i):
+    """(kind, axis point, axis direction) of a torus, sphere or cylinder face; None for any other face"""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_Torus, GeomAbs_Sphere, GeomAbs_Cylinder
+    try:
+        s = BRepAdaptor_Surface(b.faces[i].wrapped); ty = s.GetType()
+        ax = (s.Torus().Axis() if ty == GeomAbs_Torus else s.Sphere().Position().Axis() if ty == GeomAbs_Sphere
+              else s.Cylinder().Axis() if ty == GeomAbs_Cylinder else None)
+        if ax is None:
+            return None
+        o, d = ax.Location(), ax.Direction()
+        return ({GeomAbs_Torus: "torus", GeomAbs_Sphere: "sphere", GeomAbs_Cylinder: "cylinder"}[ty],
+                np.array([o.X(), o.Y(), o.Z()]), np.array([d.X(), d.Y(), d.Z()]))
+    except Exception as e:
+        log("  shape of face", i, "not read:", e); return None
+
+
+def split_silhouettes(b, C, tol=0.08):
+    """a round face that comes out in no direction whole can often come out in pieces (faces are otherwise judged whole):
+    1. where it turns over along the pull (a plane square to the pull through its centre: a torus or sphere about an upright
+       axis, a cylinder lying across the pull): the outside of a bent tube, a ball. The halves go to cavity and core.
+    2. what is still stuck and turns round an upright axis (a groove all round a pulley) into quarters at 45 degrees to X and
+       Y: each quarter comes out by its own side slide.
+    Like arc cores, only on a part that can't be tooled otherwise (over ARC_MIN_SHARE of its area stuck): on one that can, the
+    few stuck faces are left as they are, and its blocks stay as they were.
+    Returns (body, classification), the same ones if nothing was split."""
+    from OCP.gp import gp_Pln, gp_Pnt, gp_Dir
+    stuck = sum(C["area"][i] for i in range(len(b.faces)) if C["cls"][i] == "none")
+    if stuck < ARC_MIN_SHARE * C["area"].sum():
+        return b, C
+    cuts = []
+    for i in range(len(b.faces)):
+        if C["cls"][i] != "none" or not len(b.tri_of[i]):
+            continue
+        r = _round_axis(b, i)
+        if r is None:
+            continue
+        kind, o, d = r
+        if not (kind == "sphere" or (kind == "torus" and abs(d[2]) > 0.999) or (kind == "cylinder" and abs(d[2]) < 1e-3)):
+            continue
+        fz = b.V[b.T[b.tri_of[i]]][..., 2]
+        if fz.min() + 0.05 < o[2] < fz.max() - 0.05:
+            cuts.append((i, gp_Pln(gp_Pnt(0, 0, float(o[2])), gp_Dir(0, 0, 1))))
+    nb = _split_faces(b, cuts, tol) if cuts else None
+    if nb is not None:
+        log("  %d faces that look both ways along the pull split where they turn over (%d faces now)" % (len(cuts), len(nb.faces)))
+        b, C = nb, classify(nb)
+    todo = []                                    # (a point on the face, its axis point): faces are cut one at a time (two faces
+    for i in range(len(b.faces)):                # cut at once that share an edge can leave one of them whole)
+        if C["cls"][i] != "none" or not len(b.tri_of[i]):
+            continue
+        r = _round_axis(b, i)
+        if r is None or r[0] == "sphere" or abs(r[2][2]) < 0.999:      # a groove: a torus or cylinder round an upright axis
+            continue
+        # only a whole ring (a groove all round): a part of one is stuck behind something else (the groove behind a carry bar),
+        # and its quarters would read as free only because most of each one is
+        Q = b.V[b.T[b.tri_of[i]]].reshape(-1, 3) - r[1]
+        ang = np.sort(np.arctan2(Q[:, 1], Q[:, 0])); gap = np.max(np.diff(np.r_[ang, ang[0] + 2 * np.pi]))
+        if gap > np.radians(30):
+            continue
+        todo.append((b.mesh.triangles_center[b.tri_of[i][len(b.tri_of[i]) // 2]], r[1]))
+    done = 0
+    import trimesh.proximity as tp
+    for q, o in todo:
+        _, _, tri = tp.closest_point(b.mesh, q[None]); i = int(b.FID[tri[0]])
+        cuts = [(i, gp_Pln(gp_Pnt(float(o[0]), float(o[1]), 0), gp_Dir(nx / 2 ** 0.5, ny / 2 ** 0.5, 0)))
+                for nx, ny in ((1, -1), (1, 1))]          # the planes x = y and x = -y through the axis
+        nb = _split_faces(b, cuts, tol)
+        if nb is not None:
+            b = nb; done += 1
+    if done:
+        log("  %d round faces still stuck split in quarters for side slides (%d faces now)" % (done, len(b.faces)))
+        C = classify(b)
+    return b, C
+
+
 def choose_pull(b, want=None):
     """(name, turned body, classification) for the way the part opens best: Z unless X or Y moulds it clearly better (under
     three quarters of Z's score, and better by more than 5 % of the part's area). want: a pull the user named ("X", "Y" or "Z")"""
     if want:
-        bt = turn(b, PULLS[want]); C = classify(bt); arc_cores(bt, C); return want, bt, C
+        bt = turn(b, PULLS[want]); bt, C = split_silhouettes(bt, classify(bt)); arc_cores(bt, C); return want, bt, C
     C = classify(b); best = ("Z", b, C, pull_score(C))
     total = float(C["area"].sum())
     if best[3] < 0.02 * total:
         arc_cores(b, C); return best[:3]
+    b2, C2 = split_silhouettes(b, C)
+    if b2 is not b:
+        best = ("Z", b2, C2, pull_score(C2)); total = float(C2["area"].sum())
     for k in ("X", "Y"):
         try:
-            bt = turn(b, PULLS[k]); Ck = classify(bt)
+            bt = turn(b, PULLS[k]); bt, Ck = split_silhouettes(bt, classify(bt))
         except Exception as e:
             log("pull", k, "not tried:", e); continue
         s = pull_score(Ck)
@@ -568,12 +685,12 @@ def _room_points(b, P, N, F, n=4):
     return Q, NN.reshape(-1, 3), np.repeat(F, n)
 
 
-def _arc_search(b, P, N, axes=(0, 1)):
+def _arc_search(b, P, N, axes=(0, 1), seeds=()):
     """the pivot (axis index, point) that frees most of the points P (normals N; zero for points away from the faces) swinging one
     way or the other (two cores on one pivot: one each way, meeting behind what traps them). Coarse 2 mm grid on a subset of the
     points, then 0.5 mm round the best. Returns (freed count, axis index, pivot, angle per point for +1, for -1) or None"""
     def score(ax, c, Q, M):
-        a = np.eye(3)[ax]; Rr = Q - c; Rr[:, ax] = 0; o = []
+        a = np.eye(3)[ax] if np.isscalar(ax) else np.asarray(ax, float); Rr = Q - c; Rr -= np.outer(Rr @ a, a); o = []
         for s in (1, -1):
             t = s * np.cross(a, Rr); t /= np.maximum(np.linalg.norm(t, axis=1), 1e-9)[:, None]
             bad = np.einsum('ij,ij->i', t, M) < -0.05          # a point on a face would move into it
@@ -581,6 +698,15 @@ def _arc_search(b, P, N, axes=(0, 1)):
         f = np.isfinite(o[0]) | np.isfinite(o[1])
         return int(f.sum()), o
     sub = np.linspace(0, len(P) - 1, min(48, len(P))).astype(int); Q, M = P[sub], N[sub]
+    best = None
+    # the stuck face's own bend (a torus: a bent bore or elbow) names its pivot exactly, whichever way it lies and however far
+    # off: tried first, and kept when it frees nearly all the points (the grid only knows axes across the pull, near the face)
+    for a, c in seeds:
+        n, o = score(a, c, P, N)
+        if best is None or n > best[0]:
+            best = (n, np.asarray(a, float), np.asarray(c, float), o[0], o[1])
+    if best is not None and best[0] >= 0.9 * len(P):
+        return best
     lo, hi = P.min(0) - 12, P.max(0) + 12; cand = []
     for ax in axes:
         u, v = [k for k in range(3) if k != ax]
@@ -588,7 +714,7 @@ def _arc_search(b, P, N, axes=(0, 1)):
             for cv in np.arange(lo[v], hi[v], 2.0):
                 c = np.zeros(3); c[u] = cu; c[v] = cv; c[ax] = P[:, ax].mean()
                 cand.append((score(ax, c, Q, M)[0], ax, c))
-    cand.sort(key=lambda x: -x[0]); best = None
+    cand.sort(key=lambda x: -x[0])
     for n0, ax, c0 in cand[:6]:
         if n0 == 0:
             break
@@ -598,8 +724,33 @@ def _arc_search(b, P, N, axes=(0, 1)):
                 c = c0.copy(); c[u] += du; c[v] += dv
                 n, o = score(ax, c, P, N)
                 if best is None or n > best[0]:
-                    best = (n, ax, c, o[0], o[1])
+                    best = (n, np.eye(3)[ax], c, o[0], o[1])
     return best
+
+
+def bend_seeds(b, faces):
+    """(axis, centre) of every torus among the faces: the bend a bent bore's core must swing round"""
+    out = []
+    try:
+        from OCP.BRepAdaptor import BRepAdaptor_Surface
+        from OCP.GeomAbs import GeomAbs_Torus
+    except Exception:
+        return out
+    for i in faces:
+        try:
+            s = BRepAdaptor_Surface(b.faces[i].wrapped)
+            if s.GetType() != GeomAbs_Torus:
+                continue
+            ax = s.Torus().Axis(); d, o = ax.Direction(), ax.Location()
+            a = np.array([d.X(), d.Y(), d.Z()]); a /= np.linalg.norm(a)
+            if a[np.argmax(np.abs(a))] < 0:
+                a = -a
+            c = np.array([o.X(), o.Y(), o.Z()])
+            if not any(np.allclose(a, x, atol=1e-3) and np.allclose(c, y, atol=1e-2) for x, y in out):
+                out.append((a, c))
+        except Exception as e:
+            log("  bend of face", i, "not read:", e)
+    return out
 
 
 ARC_MIN_SHARE = 0.10   # arc cores are looked for only when this share of the part's area comes out in no direction
@@ -628,13 +779,13 @@ def arc_cores(b, C, max_groups=6, max_cores=3, force=False):
         for _ in range(2):                   # a second pivot for what the first leaves, if it frees enough
             if left.sum() < 3:
                 break
-            best = _arc_search(b, P[left], N[left])
+            best = _arc_search(b, P[left], N[left], seeds=bend_seeds(b, g))
             if best is None or best[0] < max(3, 0.03 * len(P)):
                 break
-            n, ax, c, op, om = best; idx = np.where(left)[0]
+            n, a, c, op, om = best; idx = np.where(left)[0]
             # the two cores meet on one line through the pivot: each takes the points on its side of it (the angle that splits
             # the points so that most are freed by the way their side swings), so their steel never overlaps
-            a = np.eye(3)[ax]; Q = P[idx] - c; Q -= np.outer(Q @ a, a)
+            Q = P[idx] - c; Q -= np.outer(Q @ a, a)
             e1 = Q.mean(0); e1 /= max(np.linalg.norm(e1), 1e-9); e2 = np.cross(a, e1)
             phi = np.arctan2(Q @ e2, Q @ e1); fp, fm = np.isfinite(op), np.isfinite(om)
             cuts = np.concatenate([[-np.pi], np.sort(phi) + 1e-6])

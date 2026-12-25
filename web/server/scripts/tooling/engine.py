@@ -222,7 +222,7 @@ def cmd_data(step, out, settings):
                  "pieces": [{"kind": w["kind"], "name": w["name"], "dir": w["dir"], "n": len(p["faces"]),
                              **{k: w[k] for k in ("axis", "pivot", "sense", "angle") if k in w},
                              "area": round(float(C["area"][p["faces"]].sum()), 1),
-                             "tris": b64(b.V[b.T[np.concatenate([b.tri_of[f] for f in p["faces"]])]].astype(np.float32))}
+                             "tris": b64((bt.V[bt.T[np.concatenate([bt.tri_of[f] for f in p["faces"]])]] @ Rm).astype(np.float32))}
                             for p, w in zip(pcs, world_pieces(pcs, Rm))]}
         why = tooling_note(b, C)
         if why:

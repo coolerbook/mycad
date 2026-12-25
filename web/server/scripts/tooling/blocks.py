@@ -301,7 +301,15 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
     def swings_free(f, q, k):
         """fragment f's steel can swing round arc core k's pivot by its angle without passing through the part"""
         p = arcs[k][0]; a = np.array(p["axis"], float); c = np.array(p["pivot"], float); qa = np.array([q.X(), q.Y(), q.Z()])
-        P = np.array([qa] + [qa + 0.85 * (np.array(tuple(v)) - qa) for v in f.vertices()[:40]]); bad = np.zeros(len(P), bool)
+        # its corners, pulled 15 % in towards a point inside it round the pivot (radius, height and angle), not along a straight
+        # line: on a curved pin (a bent bore's) a straight line from its end to its middle leaves the bore
+        V = np.array([tuple(v) for v in f.vertices()[:40]]).reshape(-1, 3)
+        e1 = qa - c; e1 -= (e1 @ a) * a; e1 /= max(np.linalg.norm(e1), 1e-9); e2 = np.cross(a, e1)
+        cyl = lambda X: (np.linalg.norm((X - c) - np.outer((X - c) @ a, a), axis=1), (X - c) @ a, np.arctan2((X - c) @ e2, (X - c) @ e1))
+        rq, hq, _ = cyl(qa[None]); rv, hv, fv = cyl(V)
+        r, h, ph = rq + 0.85 * (rv - rq), hq + 0.85 * (hv - hq), 0.85 * fv
+        V = c + np.outer(h, a) + (r * np.cos(ph))[:, None] * e1 + (r * np.sin(ph))[:, None] * e2
+        P = np.vstack([qa[None], V]); bad = np.zeros(len(P), bool)
         for th in np.radians(np.arange(3, p["angle"] + 3, 3)):
             for j, x in enumerate(rotate(P, a, c, p["sense"] * th)):
                 if not bad[j] and any(t(gp_Pnt(*x), x) for t in in_part):

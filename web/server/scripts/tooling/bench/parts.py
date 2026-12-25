@@ -92,7 +92,8 @@ def tube_y():
 
 
 def pulley():
-    """a pulley: an outside groove all round a disc on Z: it opens along Z with the groove made by side slides"""
+    """a pulley: an outside groove all round a disc on Z: it opens along Z with the groove made by four side slides (the
+    groove's faces are cut where they turn over and in quarters)"""
     return Pos(0, 0, 6) * (Cylinder(20, 12) - Torus(20, 3)) - Pos(0, 0, 6) * Cylinder(4, 14)
 
 
@@ -101,9 +102,10 @@ def cylinder_radial_hole():
 
 
 def bent_tube():
-    """a quarter-circle bent tube (a hook, an elbow): its bore can only come out by turning: arc cores"""
+    """a quarter-circle bent tube (an elbow): its bore comes out by one curved pin swinging round the bend centre; the outside,
+    cut where it turns over, by cavity and core"""
     ring = Torus(30, 6) - Torus(30, 4)
-    quarter = Pos(15, 15, 0) * Box(30, 30, 20)
+    quarter = Pos(20, 20, 0) * Box(40, 40, 20)       # a clean quarter: both ends are whole rings
     return ring & quarter
 
 
@@ -132,10 +134,10 @@ CASES = [
     ("box_snap_in", box_snap_in, {"pull": "Z", "slides": [], "lifters": (1, 1), "note": False, "stuck_max": 0.01}),
     ("box_snaps_in_two", box_snaps_in_two, {"pull": "Z", "slides": [], "lifters": (2, 2), "note": False, "stuck_max": 0.01}),
     ("cylinder_radial_hole", cylinder_radial_hole, {"pull": "Z", "slides": [["+X"], ["-X"], ["+X", "-X"]], "note": False, "stuck_max": 0.01}),
-    ("pulley", pulley, {"pull": "Z", "note": False, "stuck_max": 0.02}),
+    ("pulley", pulley, {"pull": "Z", "slides": ["+X", "-X", "+Y", "-Y"], "arcs": (0, 0), "note": False, "stuck_max": 0.01}),
     ("tube_x", tube_x, {"pull": "X", "slides": [], "lifters": (0, 0), "note": False, "stuck_max": 0.01}),
     ("tube_y", tube_y, {"pull": "Y", "slides": [], "lifters": (0, 0), "note": False, "stuck_max": 0.01}),
-    ("bent_tube", bent_tube, {"arcs": (1, 3)}),
+    ("bent_tube", bent_tube, {"pull": "Z", "slides": [], "arcs": (1, 2), "note": False, "stuck_max": 0.01}),
     ("two_solids", two_solids, {"note": True}),
     ("ball_cage", ball_cage, {"note": True}),
 ]
