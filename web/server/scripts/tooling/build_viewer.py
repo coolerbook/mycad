@@ -144,7 +144,7 @@ def build(D, out, settings=None, findings=None):
                 side = p["name"].split()[-1]
                 if allowed is None or side in allowed:
                     slide_tris.append((u64(p["tris"], np.float32), a))
-        mold.append({"label": label, "part": a,
+        mold.append({"label": label, "part": a, "pull": t.get("pull", "Z"), "note": t.get("note") or t.get("blocks_note"),
                      "pieces": [{"kind": p["kind"], "name": p["name"], "dir": p["dir"], "n": p["n"], "area": p["area"], "V": p["tris"]} for p in t["pieces"]],
                      "blocks": [{"kind": x["kind"], "name": x["name"], "dir": x["dir"], "vol": x["vol_cm3"], "V": x["V"], "T": x["T"]} for x in t["blocks"]]})
     overlay = None

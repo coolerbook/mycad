@@ -227,6 +227,10 @@ $("#moldpart").onchange = (e) => {
   if (k < 0) { controls.target.copy(center); fit(D.startView || VIEWS["Back iso"]); return; }
   const P = moldParts[k];
   const sw = (c) => '<span style="display:inline-block;width:10px;height:10px;margin-right:6px;background:#' + c.toString(16).padStart(6, "0") + '"></span>';
+  const say = (t, css) => { const d = document.createElement("div"); d.style.cssText = css || ""; d.textContent = t; return d; };
+  const after = [];
+  if (P.mp.pull && P.mp.pull !== "Z") after.push(say("The tool opens along " + P.mp.pull + " for this part.", "color:#667;margin-top:4px"));
+  if (P.mp.note) after.push(say(P.mp.note.charAt(0).toUpperCase() + P.mp.note.slice(1) + ".", "color:#b45309;margin-top:4px"));
   if (P.blocks.length) {
     lg.innerHTML = "<b>Tool blocks</b>";
     P.mp.blocks.forEach((b) => { const d = document.createElement("div"); d.innerHTML = sw(MOLD_COL[b.kind]) + b.name + " <span style='color:#667'>" + b.vol + " cm³</span>"; lg.appendChild(d); });
@@ -235,6 +239,7 @@ $("#moldpart").onchange = (e) => {
     lg.innerHTML = "<b>Faces by tool piece</b> (no blocks for this part)";
     P.mp.pieces.forEach((p) => { const d = document.createElement("div"); d.innerHTML = sw(MOLD_COL[p.kind]) + p.name + " <span style='color:#667'>" + p.n + " faces</span>"; lg.appendChild(d); });
   }
+  after.forEach((d) => lg.appendChild(d));
   const c = P.box.getCenter(new THREE.Vector3()); const r = P.box.getSize(new THREE.Vector3()).length();
   camera.up.set(0, 0, 1); controls.target.copy(c); camera.position.copy(c).addScaledVector(new THREE.Vector3(0.8, -1, 0.7).normalize(), r * 2.4); controls.update();
 };
