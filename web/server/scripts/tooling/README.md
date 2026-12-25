@@ -187,3 +187,13 @@ python3 sketch_setup.py PART_tooling.mitcad SETUP.json  # their sketches -> the 
 node ../../../client/tools/moldcheck.ts SERVER DESIGN BODY SETUP.json CHECK.json   # sketches that fit, else the geometry; says when it cannot be molded
 python3 mold_blocks.py PART_tooling.mitcad CHECK.json --body BODY   # a flat Parting line becomes "Parting plane from sketch"
 ```
+
+## Bench
+
+`cadpy bench.py OUTDIR [--only a,b] [--no-blocks] [--local DIR] [--strict]` runs the engine on made-up parts whose moulding
+answer is known (bench/parts.py: plates, ribs, bosses, open boxes with side holes, barbs and snap ledges, tubes along X and Y, a
+pulley, a bent tube, two solids in one body, a closed ball) and checks the pull, the side slides, the number of lifters and arc
+cores, the note, the stuck share and that the blocks add up. It writes OUTDIR/report.md and report.json. The answers are the
+mould maker's, not today's engine output: a wrong case is a finding to fix. Real parts can be added from a local folder that is
+never committed (`--local DIR` or `MYCAD_BENCH_LOCAL`, with a cases.json). One run of the made-up set takes about 12 minutes
+(most of it the pulley, bent tube and ball, which search for arc cores); run it through the machine's job router.
