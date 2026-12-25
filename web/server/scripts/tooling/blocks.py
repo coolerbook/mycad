@@ -11,7 +11,8 @@ import json, sys
 import numpy as np
 from build123d import Box, Pos, Polygon, extrude, Compound, Face, GeomType
 from build123d.topology.shape_core import SkipClean
-from tooling_lib import leaves, Body, Outside, mark_skin, classify, pieces, parting_z, slide_envelope, listed_slides, wall_frame, log, progress
+from tooling_lib import leaves, Body, Outside, mark_skin, classify, pieces, parting_z, slide_envelope, listed_slides, wall_frame, log, progress, \
+    choose_pull, world_pieces
 
 def empty(x):
     try:
@@ -131,6 +132,8 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
                     why = e
                 log("prism skipped", i, why)
     noclean.__exit__(None, None, None)
+    if empty(cav_region) or cav_region.volume < 1e-3 * B.volume:
+        raise RuntimeError("can't be tooled as exported: the cavity side came out empty (the part's upper faces could not be swept)")
     # One split, as mould software does it: the box is split once by the part, the cavity region, every slide's wedge and pin boxes
     # and every lifter's box, all at the same time (the kernel's general fuse). Every fragment then goes to one block by where it lies.
     # The blocks share their faces, so they fill the box with no gap, overlap or sheet between neighbours, and nothing is cut twice:
@@ -201,7 +204,7 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
             if abs(tot - want) < 1e-4 * want:
                 return fr
             log("the split by %s lost steel (%.2f %%)%s" % (what, 100 * (1 - tot / want), " with fuzzy %g" % fuzzy if fuzzy else ""))
-        raise RuntimeError("the box could not be split by " + what)
+        raise RuntimeError("can't be tooled as exported: the tool box could not be split by " + what)
     # in two steps: the kernel fails to split by the part and the cavity region together (they share faces), but does each
     frags = split([B], tools[len(part.solids()):], "the tool pieces")
     frags = split(frags, list(part.solids()), "the part")
@@ -379,9 +382,21 @@ elif __name__ == "__main__":
     OUT = Outside([x for x in allb if x.mesh is not None])
     mark_skin(b2, OUT); b = b2
     progress("Sorting faces by tool piece", 0.45)
-    C = classify(b)
-    pcs, adj = pieces(b, C)
-    R = tool_blocks(b, C, pcs, shape)
-    json.dump({"path": path, "label": lab, **R}, open(out_path, "w"))
+    from engine import tooling_note
+    why = tooling_note(b, None)
+    if why and "separate solids" in why:
+        raise SystemExit(lab + " " + why)
+    pull, bt, C = choose_pull(b)
+    pcs, adj = pieces(bt, C)
+    R = tool_blocks(bt, C, pcs, bt.shape)
+    Rm = getattr(bt, "pull_R", np.eye(3))
+    if pull != "Z":
+        # tooled turned to open along Z: blocks and faces turned back to the design
+        from engine import turn_blocks_back
+        from tooling_lib import unturn
+        R["blocks"] = turn_blocks_back(R["blocks"], Rm)
+        for f, w in zip(R["faces"], world_pieces(pcs, Rm)):
+            f["name"] = w["name"]; f["tris"] = unturn(Rm, np.array(f["tris"], float).reshape(-1, 3)).round(2).ravel().tolist()
+    json.dump({"path": path, "label": lab, "pull": pull, **R}, open(out_path, "w"))
     progress("Done", 1.0)
     log("wrote", out_path, [(x["name"], x["vol_cm3"]) for x in R["blocks"]])

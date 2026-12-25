@@ -12,10 +12,10 @@ from OCP.BRepLProp import BRepLProp_SLProps
 from OCP.BRep import BRep_Tool
 from OCP.gp import gp_Pnt
 from build123d import Vector
-from tooling_lib import classify, pieces, slide_lines, log, progress
+from tooling_lib import classify, pieces, slide_lines, log, progress, choose_pull, unturn, side_name, SIDES, world_pieces, sides_in_pull
 
 KINDS = ("split_ok", "split_off", "tool_parting", "tool_slide")
-SIDE_CODE = {None: 0, "+X": 1, "-X": 2, "+Y": 3, "-Y": 4}
+SIDE_CODE = {None: 0, "+X": 1, "-X": 2, "+Y": 3, "-Y": 4, "+Z": 5, "-Z": 6}
 SHELL_SKIN_MM2 = 1500.0     # a body with more outside skin than this is treated as a moulded shell (gets tool lines)
 
 
@@ -36,7 +36,7 @@ def curv(face, p):
     n = face.normal_at(Vector(*p)); return np.array([n.X, n.Y, n.Z]), k
 
 
-def find_lines(bodies, OUT, shells=None, p0=0.35, p1=0.98, outside_test=True, slides=None):
+def find_lines(bodies, OUT, shells=None, p0=0.35, p1=0.98, outside_test=True, slides=None, pulls=None):
     """bodies: tooling_lib.Body list with skin marked. shells: indices of bodies that get tool lines (default: skin > SHELL_SKIN_MM2).
     Returns dict: segs[kind] = list of 6-float segments; meta[kind] = list of (a, b, side) per segment (a = body the segment
     belongs to, b = the other body of a split, -1 for tool lines; side = SIDE_CODE of the slide for tool_slide);
@@ -115,22 +115,26 @@ def find_lines(bodies, OUT, shells=None, p0=0.35, p1=0.98, outside_test=True, sl
         cand = [by_idx[i] for i in shells if i in by_idx]
     for ci, b in enumerate(cand):
         try:
-            C = classify(b)
+            # the way the part opens (Z unless it moulds clearly better along X or Y): the part is tooled turned so its pull is Z,
+            # and its tool lines are turned back
+            pull, bt, C = choose_pull(b, (pulls or {}).get(b.idx))
         except Exception as e:
             log("classify failed", b.path, e); continue
-        pcs, adj = pieces(b, C)
-        cls[b.idx] = (C, pcs, adj)
+        R = getattr(bt, "pull_R", np.eye(3))
+        pcs, adj = pieces(bt, C)
+        cls[b.idx] = (C, pcs, adj, bt, pull)
         # parting line: the outside edges where cavity faces meet core faces
-        for e, fidx in b.edge_faces():
+        for e, fidx in bt.edge_faces():
             if len(fidx) != 2 or not (b.skin[fidx[0]] and b.skin[fidx[1]]) or {C["cls"][i] for i in fidx} != {"cavity", "core"}:
                 continue
             n = max(2, int(e.length / 0.6) + 1)
-            q = np.array([tuple(e.position_at(t / (n - 1))) for t in range(n)])
+            q = unturn(R, [tuple(e.position_at(t / (n - 1))) for t in range(n)])
             for j in range(n - 1):
                 segs["tool_parting"].append(np.concatenate([q[j], q[j + 1]])); meta["tool_parting"].append((b.idx, -1, 0))
         # slide lines: where the slide blocks' edges cross the outside
-        for k, S in slide_lines(b, C, pcs, (slides or {}).get(b.idx)).items():
-            segs["tool_slide"] += list(S); meta["tool_slide"] += [(b.idx, -1, SIDE_CODE[k])] * len(S)
-        tool.append({"body": b.idx, "pieces": [{k: v for k, v in p.items() if k != "faces"} | {"n": len(p["faces"]), "area": round(float(C["area"][p["faces"]].sum()), 1)} for p in pcs]})
+        for k, S in slide_lines(bt, C, pcs, sides_in_pull((slides or {}).get(b.idx), R)).items():
+            S = np.hstack([unturn(R, S[:, :3]), unturn(R, S[:, 3:])]) if len(S) else S
+            segs["tool_slide"] += list(S); meta["tool_slide"] += [(b.idx, -1, SIDE_CODE[side_name(unturn(R, SIDES[k]))])] * len(S)
+        tool.append({"body": b.idx, "pull": pull, "pieces": [{k: v for k, v in p.items() if k != "faces"} | {"n": len(p["faces"]), "area": round(float(C["area"][p["faces"]].sum()), 1)} for p in world_pieces(pcs, R)]})
         progress("Tooling: " + b.label, pm + (p1 - pm) * (ci + 1) / max(1, len(cand)))
     return {"segs": segs, "meta": meta, "stats": stats, "tool": tool, "cls": cls}

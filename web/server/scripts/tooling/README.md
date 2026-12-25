@@ -69,6 +69,11 @@ All print `PROGRESS fraction stage` lines on stdout and a timed log on stderr. R
   switched and then with a small fuzzy tolerance; a cut by a tool block that comes out wrong every way is not taken, and the add-up
   check shows the overlap. If the cavity, cut by the slides, does not add up, it is cut by the slides' plain wedges and pin boxes.
 - Check: the pieces must add up to the box minus the part; more than 2 % off logs a warning.
+- Each part is tooled the way it opens best: Z, unless X or Y leaves clearly fewer faces in the way (under three quarters of Z's
+  score: faces that release in no direction count fully, lifters half, slides a quarter). The part is turned so that it opens
+  along Z, tooled, and its lines, pieces and blocks are turned back; the entry says `pull`. Setting `pull: {part: "X"}` fixes it.
+- A part that can't be tooled as exported says so (`note`): faces over 10 % of its area that release in no direction, or one
+  part made of separate solids (two side ears in one body: export and tool each on its own; its blocks are left out).
 - Blocks are made by one split, as mould software does: the box is split by the cavity region, the slides' wedges and pin boxes
   and the lifters' boxes, then by the part, and each fragment goes to one block by where it lies. The blocks share their faces and
   add up exactly; the V21 base cap with its grille takes about 3 minutes (cutting piece by piece took 23).

@@ -407,3 +407,91 @@ def slide_lines(b, C, pcs, sides=None):
             segs.append(S)
         res[k] = np.vstack(segs)
     return res
+
+
+# the way a part opens: the tooling works with the mould opening along Z, so a part that opens another way (a side ear whose
+# face looks along X) is turned so that its pull is Z, tooled, and its lines, pieces and blocks are turned back
+PULLS = {"Z": np.eye(3),
+         "X": np.array([[0, 0, -1.0], [0, 1, 0], [1, 0, 0]]),    # X -> Z (a turn about Y)
+         "Y": np.array([[1.0, 0, 0], [0, 0, -1], [0, 1, 0]])}    # Y -> Z (a turn about X)
+
+
+def turn(b, R):
+    """a copy of body b turned by the rotation matrix R (same faces, mesh and skin marks)"""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+    from OCP.gp import gp_Trsf
+    from build123d import Shape
+    if np.allclose(R, np.eye(3)):
+        return b
+    t = gp_Trsf(); t.SetValues(*R[0], 0.0, *R[1], 0.0, *R[2], 0.0)
+    tr = lambda s: Shape.cast(BRepBuilderAPI_Transform(s.wrapped, t, True).Shape())
+    c = Body.__new__(Body)
+    c.__dict__.update(b.__dict__)
+    c.shape = tr(b.shape); c.faces = c.shape.faces()
+    if len(c.faces) != len(b.faces):
+        c.faces = [tr(f) for f in b.faces]
+    c.V = b.V @ R.T
+    c.mesh = trimesh.Trimesh(c.V, c.T, process=False) if len(c.T) else None
+    bb = c.shape.bounding_box(); c.lo = np.array(tuple(bb.min)); c.hi = np.array(tuple(bb.max))
+    c.pull_R = R
+    return c
+
+
+def pull_score(C):
+    """how badly a pull moulds the part: faces that will not release count fully, lifters half, slides a quarter"""
+    a = C["area"]; cls = np.array(C["cls"])
+    return float(a[cls == "none"].sum() + 0.5 * a[cls == "lifter"].sum() + 0.25 * a[cls == "slider"].sum())
+
+
+def choose_pull(b, want=None):
+    """(name, turned body, classification) for the way the part opens best: Z unless X or Y moulds it clearly better (under
+    three quarters of Z's score, and better by more than 5 % of the part's area). want: a pull the user named ("X", "Y" or "Z")"""
+    if want:
+        bt = turn(b, PULLS[want]); return want, bt, classify(bt)
+    C = classify(b); best = ("Z", b, C, pull_score(C))
+    total = float(C["area"].sum())
+    if best[3] < 0.02 * total:
+        return best[:3]
+    for k in ("X", "Y"):
+        try:
+            bt = turn(b, PULLS[k]); Ck = classify(bt)
+        except Exception as e:
+            log("pull", k, "not tried:", e); continue
+        s = pull_score(Ck)
+        if s < 0.75 * best[3] and best[3] - s > 0.05 * total:
+            best = (k, bt, Ck, s)
+    if best[0] != "Z":
+        log("%s opens along %s (faces in the way: %.0f mm2 against %.0f along Z)" % (b.label or b.path, best[0], best[3], pull_score(C)))
+    return best[:3]
+
+
+def unturn(R, x):
+    """points or directions (..., 3) turned back from a part's pull frame to the design's"""
+    return np.asarray(x, float) @ R
+
+
+def side_name(d):
+    """+X / -X / +Y / -Y / +Z / -Z: the axis nearest to direction d"""
+    d = np.asarray(d, float); k = int(np.argmax(np.abs(d)))
+    return ("+" if d[k] >= 0 else "-") + "XYZ"[k]
+
+
+def world_pieces(pcs, R):
+    """tool pieces with their directions (and slide names) turned back from the part's pull frame to the design's"""
+    if np.allclose(R, np.eye(3)):
+        return pcs
+    out = []
+    for p in pcs:
+        q = dict(p); q["dir"] = unturn(R, p["dir"]).round(3).tolist()
+        if p["kind"] == "slider":
+            q["side"] = side_name(q["dir"]); q["name"] = "Slide " + q["side"]
+        out.append(q)
+    return out
+
+
+def sides_in_pull(sides, R):
+    """a list of slide sides named in the design (+X ...) as named in the part's pull frame; sides along the pull are dropped"""
+    if sides is None or np.allclose(R, np.eye(3)):
+        return sides
+    out = [side_name(R @ np.array(SIDES[k] if k in SIDES else {"+Z": (0, 0, 1), "-Z": (0, 0, -1)}[k], float)) for k in sides]
+    return [k for k in out if k in SIDES]

@@ -51,6 +51,50 @@ def slide_rule(settings, b):
     return None
 
 
+def pull_rule(settings, b):
+    """the way the settings say this part opens (setting `pull`: {part: "X" | "Y" | "Z"}), or None to choose it"""
+    for k, v in settings.get("pull", {}).items():
+        if norm(b.label).startswith(norm(k)):
+            return str(v).upper().strip("+-")
+    return None
+
+
+def turn_blocks_back(blocks, R):
+    """tool blocks made with the part turned to open along Z, turned back to the design (meshes, directions, slide names)"""
+    import numpy as np
+    from tooling_lib import unturn, side_name
+    if np.allclose(R, np.eye(3)):
+        return blocks
+    out = []
+    for x in blocks:
+        y = dict(x); y["V"] = unturn(R, np.array(x["V"], float).reshape(-1, 3)).round(2).ravel().tolist()
+        y["dir"] = unturn(R, x["dir"]).round(3).tolist()
+        if x["kind"] == "slider":
+            y["name"] = "Slide " + side_name(y["dir"])
+        out.append(y)
+    return out
+
+
+def tooling_note(b, C):
+    """why a part cannot be tooled as exported, or None: faces that come out of the tool in no direction, or one part made of
+    separate solids (two side ears in one body: each needs its own mould)"""
+    import numpy as np
+    notes = []
+    try:
+        S = b.shape.solids()
+        if len(S) > 1:
+            big = [s for s in S if s.volume > 0.2 * max(x.volume for x in S)]
+            if len(big) > 1:
+                notes.append("it is %d separate solids in one part: export and tool each on its own" % len(big))
+    except Exception:
+        pass
+    if C is not None:
+        a = C["area"]; bad = float(a[np.array(C["cls"]) == "none"].sum()); tot = float(a.sum())
+    if C is not None and tot > 0 and bad > 0.1 * tot:
+        notes.append("%.0f %% of its faces come out of the tool in no direction (undercuts that need a lifter, a slide or a change to the part)" % (100 * bad / tot))
+    return "can't be tooled as exported: " + "; ".join(notes) if notes else None
+
+
 def blocks_with_limit(fn, args, limit_s):
     """tool_blocks(*args) in a fresh worker process (blocks.py --worker); None if it takes longer than limit_s; a failure is raised
     with the worker's error (its traceback is on stderr), so a crash is never reported as too slow.
@@ -83,7 +127,7 @@ def blocks_with_limit(fn, args, limit_s):
 
 def cmd_data(step, out, settings):
     import numpy as np
-    from tooling_lib import load_bodies, Outside, mark_skin, classify, pieces, color_of, log, progress
+    from tooling_lib import load_bodies, Outside, mark_skin, classify, pieces, color_of, log, progress, choose_pull, unturn, world_pieces, sides_in_pull
     from lines import find_lines, skin_area, KINDS, SHELL_SKIN_MM2
     from blocks import tool_blocks
 
@@ -112,7 +156,8 @@ def cmd_data(step, out, settings):
         return "shell" if sa[b.idx] > settings.get("shell_skin_mm2", SHELL_SKIN_MM2) else "trim" if b.skin.any() else "inside"
     roles = {b.idx: role(b) for b in bodies}
     shells = [b.idx for b in bodies if roles[b.idx] == "shell"]
-    R = find_lines(bodies, OUT, shells=shells, p0=0.22, p1=0.6, outside_test=OF is None, slides={b.idx: slide_rule(settings, b) for b in bodies})
+    R = find_lines(bodies, OUT, shells=shells, p0=0.22, p1=0.6, outside_test=OF is None, slides={b.idx: slide_rule(settings, b) for b in bodies},
+                   pulls={b.idx: pull_rule(settings, b) for b in bodies})
     if OF is not None:
         OF.judge_splits(R)
 
@@ -163,25 +208,34 @@ def cmd_data(step, out, settings):
         b = by_idx[i]
         progress("Tool blocks: " + b.label, 0.6 + 0.38 * n / max(1, len(todo)))
         if i in R["cls"]:
-            C, pcs, _ = R["cls"][i]
+            C, pcs, _, bt, pull = R["cls"][i]
         else:
             try:
-                C = classify(b); pcs, _ = pieces(b, C)
+                pull, bt, C = choose_pull(b, pull_rule(settings, b)); pcs, _ = pieces(bt, C)
             except Exception as e:
                 log("classify failed", b.path, e); continue
-        entry = {"part": new[i], "label": parts[new[i]]["name"], "blocks": [], "partingZ": None,
-                 "pieces": [{"kind": p["kind"], "name": p["name"], "dir": p["dir"], "n": len(p["faces"]),
+        # the part is tooled turned so that it opens along Z (bt); everything that goes into the page is turned back
+        Rm = getattr(bt, "pull_R", np.eye(3))
+        entry = {"part": new[i], "label": parts[new[i]]["name"], "pull": pull, "blocks": [], "partingZ": None,
+                 "pieces": [{"kind": w["kind"], "name": w["name"], "dir": w["dir"], "n": len(p["faces"]),
                              "area": round(float(C["area"][p["faces"]].sum()), 1),
-                             "tris": b64(b.V[b.T[np.concatenate([b.tri_of[f] for f in p["faces"]])]].astype(np.float32))} for p in pcs]}
-        if i in want_ids:
+                             "tris": b64(b.V[b.T[np.concatenate([b.tri_of[f] for f in p["faces"]])]].astype(np.float32))}
+                            for p, w in zip(pcs, world_pieces(pcs, Rm))]}
+        why = tooling_note(b, C)
+        if why:
+            entry["note"] = why; log(b.label, why)
+        if i in want_ids and why and "separate solids" in why:
+            entry["blocks_note"] = "left out: " + why
+        elif i in want_ids:
             try:
-                TB = blocks_with_limit(tool_blocks, (b, C, pcs, b.shape, 0.6 + 0.38 * n / len(todo), 0.6 + 0.38 * (n + 1) / len(todo), slide_rule(settings, b)),
+                TB = blocks_with_limit(tool_blocks, (bt, C, pcs, bt.shape, 0.6 + 0.38 * n / len(todo), 0.6 + 0.38 * (n + 1) / len(todo), sides_in_pull(slide_rule(settings, b), Rm)),
                                        settings.get("blocks_timeout_s", 600))
                 if TB is None:
                     log("blocks took longer than %ss, left out:" % settings.get("blocks_timeout_s", 600), b.path)
                     entry["blocks_note"] = "left out: took too long"
                     tooling.append(entry); continue
                 entry["partingZ"] = TB["partingZ"]; entry["steel_cm3"] = TB["steel_cm3"]; entry["unaccounted_pct"] = TB["unaccounted_pct"]
+                TB["blocks"] = turn_blocks_back(TB["blocks"], Rm)
                 entry["blocks"] = [{"kind": x["kind"], "name": x["name"], "dir": x["dir"], "vol_cm3": x["vol_cm3"], **({"optional": True} if x.get("optional") else {}),
                                     "V": b64(np.array(x["V"], np.float32)), "T": b64(np.array(x["T"], np.uint32))} for x in TB["blocks"]]
             except Exception as e:
