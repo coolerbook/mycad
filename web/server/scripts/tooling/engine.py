@@ -52,7 +52,8 @@ def slide_rule(settings, b):
 
 
 def blocks_with_limit(fn, args, limit_s):
-    """tool_blocks(*args) in a fresh worker process (blocks.py --worker); None if it takes longer than limit_s or fails.
+    """tool_blocks(*args) in a fresh worker process (blocks.py --worker); None if it takes longer than limit_s; a failure is raised
+    with the worker's error (its traceback is on stderr), so a crash is never reported as too slow.
     A fresh process, not a fork: the CAD kernel's thread pool deadlocks in a forked child, and a boolean can hang."""
     import pickle, tempfile, types
     b, C, pcs, shape, p0, p1, sides = args
@@ -67,11 +68,14 @@ def blocks_with_limit(fn, args, limit_s):
     pr = subprocess.Popen([sys.executable, os.path.join(HERE, "blocks.py"), "--worker", inp, out])
     try:
         pr.wait(timeout=limit_s)
-        return pickle.load(open(out, "rb")) if pr.returncode == 0 and os.path.exists(out) else None
+        if pr.returncode == 0 and os.path.exists(out):
+            return pickle.load(open(out, "rb"))
+        err = os.path.join(d, "error.txt")
+        raise RuntimeError(open(err).read().strip() if os.path.exists(err) else "the blocks worker stopped (exit %s)" % pr.returncode)
     except subprocess.TimeoutExpired:
         pr.kill(); pr.wait(); return None
     finally:
-        for f in (inp, out):
+        for f in (inp, out, os.path.join(d, "error.txt")):
             if os.path.exists(f):
                 os.unlink(f)
         os.rmdir(d)
@@ -182,6 +186,7 @@ def cmd_data(step, out, settings):
                                     "V": b64(np.array(x["V"], np.float32)), "T": b64(np.array(x["T"], np.uint32))} for x in TB["blocks"]]
             except Exception as e:
                 log("blocks failed", b.path, e)
+                entry["blocks_note"] = "left out: failed (%s)" % str(e)[:200]
         tooling.append(entry)
         log("tooling", b.label, [(x["name"], x["vol_cm3"]) for x in entry["blocks"]])
 

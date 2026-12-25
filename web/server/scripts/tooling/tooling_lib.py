@@ -11,6 +11,7 @@ from build123d import import_step, Vector, GeomType
 
 T0 = time.time()
 MIN_SLIDE_MM2 = 25.0       # a side slide that would form less than this gets no block and no slide line
+LIFTER_STROKE_MM = 10.0    # how far a lifter moves sideways; a guide value of ours, not a standard
 SIDES = {"+X": (1, 0, 0), "-X": (-1, 0, 0), "+Y": (0, 1, 0), "-Y": (0, -1, 0)}
 
 def log(*a):
@@ -164,7 +165,7 @@ def classify(b, axis=2):
     area = np.array([ta[b.tri_of[i]].sum() for i in range(nf)])
     nrm = np.array([(tn[b.tri_of[i]] * ta[b.tri_of[i]][:, None]).sum(0) if len(b.tri_of[i]) else np.zeros(3) for i in range(nf)])
     nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12
-    def free(i, d, k=10):
+    def free(i, d, k=10, reach=None):
         m = b.tri_of[i][:: max(1, len(b.tri_of[i]) // k)]
         if len(m) == 0:
             return True
@@ -172,19 +173,20 @@ def classify(b, axis=2):
         loc, ri, ti = RI.intersects_location(o, np.tile(d, (len(o), 1)), multiple_hits=True)
         if not len(ri):
             return True
-        far = np.linalg.norm(np.reshape(loc, (-1, 3)) - o[ri], axis=1) > 0.3
+        dist = np.linalg.norm(np.reshape(loc, (-1, 3)) - o[ri], axis=1)
+        far = (dist > 0.3) & (dist < (reach or np.inf))
         # a wall along the pull that hits its own face is meeting the chords of its own mesh, not steel in the way
         own = b.FID[ti] == i
         real = far & (~own | (abs(np.dot(nrm[i], d)) > 0.05))
         hit = np.zeros(len(o), bool); hit[ri[real]] = True
         return (~hit).mean() > 0.6
-    def can(i, d):
+    def can(i, d, reach=None):
         m = b.tri_of[i]
         if len(m) == 0:
             return True
         if (ta[m] * (tn[m] @ d < -0.05)).sum() > 0.03 * ta[m].sum() and not cad_faces_ok(i, d):
             return False
-        return free(i, d)
+        return free(i, d, reach=reach)
     def cad_faces_ok(i, d, k=24):
         """the mesh says part of the face looks against the pull; ask the CAD face itself (a curved or offset face can mesh into
         tilted slivers: V21's inner corner rounds read as lifters)"""
@@ -226,6 +228,13 @@ def classify(b, axis=2):
                         lift = dd; break
                 if lift is not None:
                     break
+            if lift is None and np.dot(nrm[i], cav) > 0.7:
+                # a face looking up the cavity's pull but trapped under the part (a boss top or ledge inside the walls): a lifter
+                # rises with the part and moves sideways under it, so relative to the part it goes straight sideways, only as far
+                # as its stroke (what lies beyond the stroke is not in its way)
+                for k, d in SIDES.items():
+                    if can(i, np.array(d, float), reach=LIFTER_STROKE_MM):
+                        lift = np.array(d, float); break
             if lift is not None:
                 cls[i] = "lifter"; dirs[i] = lift.round(3).tolist()
             else:

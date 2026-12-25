@@ -60,7 +60,17 @@ All print `PROGRESS fraction stage` lines on stdout and a timed log on stderr. R
 - Pull test: every part is meshed with an ABSOLUTE tolerance (`mesh_tol`) before anything else (build123d's own tessellation is
   relative to edge length and left a bowed 75 mm wall over 1 mm off). A wall along the pull never blocks itself (its own mesh chords),
   and where the mesh of a curved face leans against the pull the CAD face's own normals decide.
+- Lifter: a face looking up the cavity's pull but trapped under the part (a screw boss top, a ledge inside the walls) that no slide
+  frees is a lifter if a straight sideways move of up to `LIFTER_STROKE_MM` (10 mm, our guide value) frees it: a lifter rises with
+  the part and moves sideways under it. Lifter blocks are the core steel round the face.
+- Cuts: the CAD kernel sometimes fails a cut, returns an invalid solid or one with more steel, on walls and ledges flush with each
+  other. The ceiling cuts run without build123d's face merging (that merge left the region invalid on a cap); a ceiling whose prism
+  will not cut is swept from its flat outline instead, else skipped with a log line. Every other cut is tried again with the merge
+  switched and then with a small fuzzy tolerance; a cut by a tool block that comes out wrong every way is not taken, and the add-up
+  check shows the overlap. If the cavity, cut by the slides, does not add up, it is cut by the slides' plain wedges and pin boxes.
 - Check: the pieces must add up to the box minus the part; more than 2 % off logs a warning.
+- A part whose blocks crash is reported as failed, with the error (`blocks_note` "left out: failed (...)"); only a run that takes
+  longer than `blocks_timeout_s` is reported as too slow.
 
 - Known limit: the pull is always Z, and which way up is judged from the outside faces. A bare open box on its own, with nothing inside
   it, can come out upside down, because its inside then counts as outside too. `--outer` or the parts inside it settle it.

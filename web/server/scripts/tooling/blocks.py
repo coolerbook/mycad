@@ -8,6 +8,7 @@ The pieces are checked to add up to the steel round the part (unaccounted_pct). 
 import json, sys
 import numpy as np
 from build123d import Box, Pos, Polygon, extrude, Compound, Face, GeomType
+from build123d.topology.shape_core import SkipClean
 from tooling_lib import leaves, Body, Outside, mark_skin, classify, pieces, parting_z, slide_envelope, listed_slides, wall_frame, log, progress
 
 def empty(x):
@@ -15,10 +16,70 @@ def empty(x):
         return x is None or not x.solids()
     except Exception:
         return True
-def sub(a, c):
-    return a if empty(a) or empty(c) else a - c
+def _fuzzy_cut(a, c, tol):
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from OCP.collections import List_TopoDS_Shape
+    from OCP.TopAbs import TopAbs_SOLID
+    from build123d import Solid
+    from build123d.topology.shape_core import downcast
+    A, T = List_TopoDS_Shape(), List_TopoDS_Shape(); A.Append(a.wrapped); T.Append(c.wrapped)
+    op = BRepAlgoAPI_Cut(); op.SetArguments(A); op.SetTools(T); op.SetFuzzyValue(tol); op.SetRunParallel(True); op.Build()
+    if not op.IsDone() or op.Shape().IsNull():
+        raise ValueError("fuzzy cut failed")
+    t = downcast(op.Shape())
+    return Solid(t) if t.ShapeType() == TopAbs_SOLID else Compound(t)
+def sub(a, c, keep=True, bounded=False):
+    """a - c. The kernel sometimes fails here, or quietly returns an invalid solid or one with more steel (V21 caps: walls and ledges
+    flush with each other): then again with build123d's face merge switched, then with a small fuzzy tolerance; else the error"""
+    if empty(a) or empty(c):
+        return a
+    from build123d.topology.shape_core import SkipClean
+    was, err, first = SkipClean.clean, None, None
+    # bounded: c is a tool block, so the cut takes at most its volume away (a cut of the core by the slides once came out with
+    # almost no volume and took the core away). Not for the cavity region and the part, whose volumes the kernel can get wrong
+    low = a.volume - c.volume - 1e-3 if bounded else -np.inf
+    tries = [lambda: a - c, "toggle", lambda: _fuzzy_cut(a, c, 1e-4), lambda: _fuzzy_cut(a, c, 1e-3)]
+    for t in tries:
+        try:
+            if t == "toggle":
+                SkipClean.clean = not was
+                try:
+                    r = a - c
+                finally:
+                    SkipClean.clean = was
+            else:
+                r = t()
+        except Exception as e:
+            err = err or e; continue
+        # an invalid solid with a sane volume is kept as it is (checking and retrying those made a grille cap take hours, and the
+        # add-up check catches what goes wrong); only a cut that fails, gains steel or empties the block is tried again
+        if empty(r) and a.volume <= c.volume + 1e-3 or not empty(r) and low <= r.volume <= a.volume + 1e-3:
+            return r
+        first = first if first is not None else r
+    if first is not None and keep:
+        # a wrong result here once took the whole core away: keep the block as it was, and the add-up check shows the overlap
+        log("WARNING a cut came out wrong every way it was tried: the two blocks overlap"); return a
+    raise err or ValueError("the cut came out wrong every way it was tried")
 def add(a, c):
-    return c if empty(a) else a if empty(c) else a + c
+    """a + c; a fuse that loses steel (it once kept 4.8 of a 134 cm3 slide) is tried with the other face-merge setting, then the
+    two are kept side by side"""
+    if empty(a) or empty(c):
+        return c if empty(a) else a
+    from build123d.topology.shape_core import SkipClean
+    need = max(a.volume, c.volume) - 1e-3
+    was = SkipClean.clean
+    try:
+        for merge in (was, not was):
+            SkipClean.clean = merge
+            try:
+                r = a + c
+                if not empty(r) and r.volume >= need:
+                    return r
+            except Exception:
+                pass
+    finally:
+        SkipClean.clean = was
+    return Compound(children=list(a.solids()) + list(c.solids()))
 
 def ceiling(f):
     """a flat ceiling face with its smaller openings closed: under an opening in the top the core comes up to it and shuts off there
@@ -49,6 +110,9 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
     # hole that a slide forms is no ceiling: the hole stays on the outside, so the slide gets its pins with the wall it takes
     cav_region = (zbox(zp, bhi[2]) if cav_up else zbox(blo[2], zp)) & B
     dz = -1 if cav_up else 1
+    # the ceiling cuts run without build123d's face merging after each cut: on the V21 caps that merge left the region invalid
+    # (a ledge flush with a wall), and every later cut on it failed ("Null TopoDS_Shape")
+    noclean = SkipClean(); noclean.__enter__()
     for i, f in enumerate(b.faces):
         if C["nrm"][i][2] * dz > 0.3 and C["area"][i] > 0.5 and C["cls"][i] != "slider":
             try:
@@ -57,13 +121,80 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
                 g = ceiling(f)
                 if g is not f:
                     g = Pos(0, 0, -0.02 * dz) * g   # start just inside the wall: flush faces left a zero-thickness sheet in the cavity
-                cav_region = sub(cav_region, extrude(g, amount=far + 1.02, dir=(0, 0, dz)))
+                pr = extrude(g, amount=far + 1.02, dir=(0, 0, dz))
             except Exception as e:
-                log("prism skipped", i, e)
-    core = sub(sub(B, cav_region), part)       # this order: taking the part off the region first makes the kernel fail on a grille
-    cav_region = sub(cav_region, part)
+                log("prism skipped", i, e); continue
+            # a cut that fails, comes out invalid or gains steel is tried once more with the merge (a prism from a curved face can need it)
+            why = "the cut came out invalid"
+            for merge in (False, True):
+                SkipClean.clean = merge
+                try:
+                    r = sub(cav_region, pr, keep=False)
+                except Exception as e:
+                    why = e; continue
+                finally:
+                    SkipClean.clean = False
+                if not empty(r) and r.is_valid and r.volume <= cav_region.volume + 1e-6:
+                    cav_region = r; break
+            else:
+                # a prism swept from a curved face can come out bad: sweep the flat outline of the face (its hull seen from above, at
+                # its far height), which only adds part material, and the part is taken off both blocks
+                try:
+                    from scipy.spatial import ConvexHull
+                    q = pts(i); h = ConvexHull(q[:, :2]); zf = float(q[:, 2].max() if cav_up else q[:, 2].min())
+                    flat = Polygon(*[(float(x), float(y)) for x, y in q[h.vertices, :2]], align=None)
+                    r = sub(cav_region, keep=False, c=Pos(0, 0, zf) * extrude(flat, amount=abs(zf - z_end) + 1.0, dir=(0, 0, dz)))
+                    if not empty(r) and r.is_valid and r.volume <= cav_region.volume + 1e-6:
+                        cav_region = r; log("prism", i, "swept from its flat outline"); continue
+                except Exception as e:
+                    why = e
+                log("prism skipped", i, why)
+    noclean.__exit__(None, None, None)
+    def sound(fn):
+        """fn() without, then with build123d's face merge: the first valid result (an invalid solid splits into slivers later)"""
+        last = None
+        for merge in (False, True):
+            SkipClean.clean = merge
+            try:
+                r = fn()
+                if empty(r) or r.is_valid:
+                    return r
+                last = r
+            except Exception as e:
+                last = last or e
+            finally:
+                SkipClean.clean = True
+        if isinstance(last, Exception):
+            raise last
+        log("WARNING a block came out invalid after both tries"); return last
+    core = sound(lambda: sub(sub(B, cav_region), part))   # this order: taking the part off the region first makes the kernel fail on a grille
+    cav_region = sound(lambda: sub(cav_region, part))
     pieces_out = []
-    taken = None
+    taken = []   # the slide and lifter blocks made so far
+    # the cavity loses its slides by their plain wedges and pin boxes: cutting the cavity by the slides themselves (curved, many
+    # pieces) failed without a sign on a grille cap and left a whole slide inside the cavity
+    cutters, back = [], []
+    def sub_each(x, L):
+        """x minus every block in L: all at once (the blocks fused), else one by one; a block that cannot be taken off at all is
+        left in with a warning, and the add-up check shows the overlap"""
+        if empty(x) or not L:
+            return x
+        u = L[0]
+        for y in L[1:]:
+            u = add(u, y)
+        try:
+            r = sub(x, u, keep=False, bounded=True)
+            least = x.volume - sum(y.volume for y in L) - 1e-3   # a cut that took more than all the blocks failed quietly
+            if empty(r) and least <= 0 or not empty(r) and r.volume >= least:
+                return r
+        except Exception:
+            pass
+        for y in L:
+            try:
+                x = sub(x, y, bounded=True)
+            except Exception as e:
+                log("WARNING a block could not be taken off another:", e)
+        return x
     progress("Slides and lifters", p0 + 0.5 * (p1 - p0))
     for p in listed_slides(pcs, sides):
         env = slide_envelope(b, C, p, zp, sides is not None)
@@ -85,17 +216,30 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
             bb = x.bounding_box(); far = float(np.array(tuple(bb.max)) @ np.maximum(d, 0) - np.array(tuple(bb.min)) @ np.maximum(-d, 0))
             if far > reach - 0.1:
                 keep.append(x)
+            else:
+                back.append(x)
         sl = None if not keep else keep[0] if len(keep) == 1 else Compound(children=keep)
         # features deeper than the wall (a side hole in an inner boss): a pin of their own, from the feature out to the wall
         depth = [float((np.vstack([pts(i) for i in g]) @ d).min()) for g in near]
         wall = float(np.median(depth)) if depth else 0.0
+        # all the pins of a slide are boxed together and the part taken off them once (a grille wall has hundreds); the core loses
+        # their steel when the slides are taken off it at the end
+        pins = None; pinbox = None
         for g, dep in zip(near, depth):
             if dep > wall - 1.0:
                 continue
             q = np.vstack([pts(i) for i in g]); a, e = q.min(0) - 0.05, q.max(0) + 0.05
-            pin = sub(Pos(*((a + e) / 2)) * Box(*np.maximum(e - a, 0.2)), part)
-            sl = add(sl, pin); core = sub(core, pin)
-        sl = sub(sl, taken); taken = add(taken, sl)
+            pins = add(pins, Pos(*((a + e) / 2)) * Box(*np.maximum(e - a, 0.2)))
+        pinbox = pins
+        if not empty(pins):
+            try:
+                pins = sub(pins, part)
+                sl = add(sl, pins)
+            except Exception as e:
+                log("pins of", p["name"], "left out:", e)
+        sl = sub_each(sl, taken); taken += [] if empty(sl) else [sl]
+        if not empty(sl):
+            cutters += [wedge] + ([] if empty(pinbox) else [pinbox])
         pieces_out.append({"kind": "slider", "name": p["name"], "dir": p["dir"], "shape": sl, "optional": p.get("optional", False)})
     for p in pcs:
         if p["kind"] != "lifter" or C["area"][p["faces"]].sum() < 3:
@@ -103,10 +247,25 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
         fz = np.concatenate([pts(i) for i in p["faces"]])
         a, e = fz.min(0) - 1.5, fz.max(0) + 1.5
         lb = None if empty(core) else (Pos(*((a + e) / 2)) * Box(*np.maximum(e - a, 0.5))) & core
-        lb = sub(lb, taken); taken = add(taken, lb)
+        lb = sub_each(lb, taken); taken += [] if empty(lb) else [lb]
         pieces_out.append({"kind": "lifter", "name": p["name"], "dir": p["dir"], "shape": lb})
-    cav = sub(cav_region, taken)
-    core = sub(core, taken)
+    cav = sub_each(cav_region, taken)
+    core = sub_each(core, taken)
+    def vol(x):
+        try:
+            return 0.0 if empty(x) else x.volume
+        except Exception:
+            return 0.0
+    steel_mm3 = float(np.prod(sz)) - part.volume
+    off = lambda c: abs(vol(c) + vol(core) + sum(vol(y) for y in taken) - steel_mm3) / steel_mm3
+    if taken and off(cav) > 0.02:
+        # cutting the cavity by the slides themselves (curved, many pieces) can fail without a sign: a grille cap kept a whole
+        # slide inside its cavity. Then the cavity is cut by the slides' plain wedges and pin boxes instead, if that adds up better
+        alt = sub_each(cav_region, cutters)
+        for x in back:
+            alt = add(alt, x)
+        if off(alt) < off(cav):
+            log("the cavity was cut by the slide wedges (%.1f %% off, against %.1f %%)" % (100 * off(alt), 100 * off(cav))); cav = alt
     pieces_out = [{"kind": "cavity", "name": "Cavity", "dir": C["cav"].tolist(), "shape": cav},
                   {"kind": "core", "name": "Core", "dir": C["core"].tolist(), "shape": core}] + pieces_out
 
@@ -150,8 +309,13 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
 if __name__ == "__main__" and len(sys.argv) == 4 and sys.argv[1] == "--worker":
     # engine.py runs each part's blocks here, in a fresh process it can stop after a time limit
     import pickle
+    import os
     lite, C, pcs, shape, p0, p1, sides = pickle.load(open(sys.argv[2], "rb"))
-    pickle.dump(tool_blocks(lite, C, pcs, shape, p0, p1, sides=sides), open(sys.argv[3], "wb"))
+    try:
+        R = tool_blocks(lite, C, pcs, shape, p0, p1, sides=sides)
+    except Exception as e:
+        open(os.path.join(os.path.dirname(sys.argv[3]), "error.txt"), "w").write("%s: %s" % (type(e).__name__, e)); raise
+    pickle.dump(R, open(sys.argv[3], "wb"))
 elif __name__ == "__main__":
     step, want, out_path = sys.argv[1:4]   # optional 4th: x,y,z near the wanted instance
     progress("Reading the design", 0.05)
