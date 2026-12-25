@@ -217,7 +217,7 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
             if far > reach - 0.1:
                 keep.append(x)
             else:
-                back.append(x)
+                back.append((x, -d))
         sl = None if not keep else keep[0] if len(keep) == 1 else Compound(children=keep)
         # features deeper than the wall (a side hole in an inner boss): a pin of their own, from the feature out to the wall
         depth = [float((np.vstack([pts(i) for i in g]) @ d).min()) for g in near]
@@ -239,7 +239,12 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
                 log("pins of", p["name"], "left out:", e)
         sl = sub_each(sl, taken); taken += [] if empty(sl) else [sl]
         if not empty(sl):
-            cutters += [wedge] + ([] if empty(pinbox) else [pinbox])
+            # the cutter is the wedge 0.1 mm wider each side: two neighbours' wedges share a 45-degree side, and cut one after the
+            # other they left a sheet of cavity steel standing between the two slides (seen on a cap with four slides)
+            w = 0.1; aw = lambda t, s: (at(t, s)[0] + s * ex * w, at(t, s)[1] + s * ey * w)
+            wide = Pos(0, 0, z0) * extrude(Polygon(*[aw(t, s) for t, s in [(t0, 1), (t1, 1), (t1, -1)] + ([(t0, -1)] if len(poly) == 4 else [])],
+                                                   align=None), amount=max(z1 - z0, 0.1), dir=(0, 0, 1))
+            cutters += [wide] + ([] if empty(pinbox) else [pinbox])
         pieces_out.append({"kind": "slider", "name": p["name"], "dir": p["dir"], "shape": sl, "optional": p.get("optional", False)})
     for p in pcs:
         if p["kind"] != "lifter" or C["area"][p["faces"]].sum() < 3:
@@ -249,13 +254,37 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
         lb = None if empty(core) else (Pos(*((a + e) / 2)) * Box(*np.maximum(e - a, 0.5))) & core
         lb = sub_each(lb, taken); taken += [] if empty(lb) else [lb]
         pieces_out.append({"kind": "lifter", "name": p["name"], "dir": p["dir"], "shape": lb})
-    cav = sub_each(cav_region, taken)
-    core = sub_each(core, taken)
     def vol(x):
         try:
             return 0.0 if empty(x) else x.volume
         except Exception:
             return 0.0
+    # a small piece of a slide's wedge that does not reach the outside is steel in a blind hole that opens to the inside of the
+    # wall: neither the cavity nor the slide can pull it. It becomes a lifter moving inwards, with the bit of core next to it
+    # (left in the cavity it hung there as a loose bit); a big one stays in the cavity as before
+    inner = [(x, dd) for x, dd in back if vol(x) < 1000.0]
+    back = [x for x, dd in back if vol(x) >= 1000.0]
+    cav = sub_each(cav_region, taken + [x for x, dd in inner])
+    core = sub_each(core, taken)
+    if inner and not empty(core):
+        cs = list(core.solids()); n0 = len(taken)
+        for x, dd in inner:
+            # the bit of core in the same hole = a small core piece lying within the piece's box (the kernel's distance came out 0
+            # for far pieces of an invalid core, and a box overlap also caught long thin core pieces)
+            bx = x.bounding_box(); lo, hi = np.array(tuple(bx.min)) - 2.0, np.array(tuple(bx.max)) + 2.0
+            def touches(c):
+                cb = c.bounding_box()
+                return bool(np.all(np.array(tuple(cb.min)) >= lo) and np.all(np.array(tuple(cb.max)) <= hi))
+            near = [c for c in cs if c.volume < 1000.0 and touches(c)]
+            cs = [c for c in cs if not any(c is y for y in near)]
+            lb = x
+            for c in near:
+                lb = add(lb, c)
+            taken.append(lb)
+            pieces_out.append({"kind": "lifter", "name": "Lifter %d" % (sum(q["kind"] == "lifter" for q in pieces_out) + 1),
+                               "dir": [float(v) for v in dd], "shape": lb})
+        core = cs[0] if len(cs) == 1 else Compound(children=cs)
+        log("%d blind holes on the inside of the walls made into small lifters" % (len(taken) - n0))
     steel_mm3 = float(np.prod(sz)) - part.volume
     off = lambda c: abs(vol(c) + vol(core) + sum(vol(y) for y in taken) - steel_mm3) / steel_mm3
     if taken and off(cav) > 0.02:
