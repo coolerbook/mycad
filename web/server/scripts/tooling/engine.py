@@ -269,7 +269,7 @@ def cmd_data(step, out, settings):
         if v[0] > pairs.get(key, [0, 0])[0]:
             pairs[key] = v
     slides = {}
-    names = {1: "+X", 2: "-X", 3: "+Y", 4: "-Y", 0: "between slides"}
+    names = {1: "+X", 2: "-X", 3: "+Y", 4: "-Y", 5: "+Z", 6: "-Z", 0: "between slides"}
     for s, m in zip(R["segs"]["tool_slide"], R["meta"]["tool_slide"]):
         if m[0] in new:
             key = (new[m[0]], names[m[2]]); slides[key] = slides.get(key, 0.0) + float(np.linalg.norm(s[3:] - s[:3]))

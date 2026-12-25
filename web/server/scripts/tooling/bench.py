@@ -1,6 +1,6 @@
 """Tooling bench: runs the engine on parts whose moulding answer is known and says where it differs.
 
-    cadpy bench.py OUTDIR [--only NAME,NAME] [--no-blocks] [--local DIR]
+    cadpy bench.py OUTDIR [--only NAME,NAME] [--no-blocks] [--local DIR] [--folder DIR [--sample N] [--only-folder]]
 
 Made-up cases are in bench/parts.py. Real parts can be added from a local folder that is never committed: DIR (or the
 MYCAD_BENCH_LOCAL environment variable) holding cases.json, a list of {"name", "step" (path relative to DIR), "expect",
@@ -109,17 +109,33 @@ def local_cases(d, only):
         yield "local_" + c["name"], os.path.join(d, c["step"]), c.get("expect", {}), c.get("settings")
 
 
+def folder_cases(d, n):
+    """every STEP in a folder (a public dataset kept outside the fork), or n of them evenly spread: no expected answer, only
+    that the engine does not crash and the blocks add up"""
+    if not d:
+        return
+    fs = sorted(os.path.join(r, f) for r, _, ff in os.walk(d) for f in ff if f.lower().endswith((".step", ".stp")))
+    if n and n < len(fs):
+        fs = [fs[int(i * len(fs) / n)] for i in range(n)]
+    for f in fs:
+        yield "set_" + os.path.splitext(os.path.basename(f))[0], f, {}, None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out"); ap.add_argument("--only", default=""); ap.add_argument("--no-blocks", action="store_true")
     ap.add_argument("--strict", action="store_true", help="exit 1 when a case is wrong (default: only when the engine crashes)")
     ap.add_argument("--exit-zero", action="store_true", help="always exit 0 (a job runner that drops the results of a failed job)")
     ap.add_argument("--local", default=os.environ.get("MYCAD_BENCH_LOCAL", ""))
+    ap.add_argument("--folder", default="", help="also every STEP in this folder: crash and blocks check only")
+    ap.add_argument("--sample", type=int, default=0, help="with --folder: only this many, evenly spread")
+    ap.add_argument("--only-folder", action="store_true", help="with --folder: skip the made-up and local cases")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     only = set(x for x in a.only.split(",") if x)
     res = []
-    for name, step, exp, st in list(made_up_cases(a.out, only)) + list(local_cases(a.local, only)):
+    cases = [] if a.only_folder else list(made_up_cases(a.out, only)) + list(local_cases(a.local, only))
+    for name, step, exp, st in cases + list(folder_cases(a.folder, a.sample)):
         r = run_case(name, step, exp, a.out, st, not a.no_blocks)
         res.append(r)
         print("%-24s %-4s %6.1fs  %s" % (name, "ok" if r["ok"] else "FAIL", r["seconds"], "; ".join(r["problems"])), flush=True)

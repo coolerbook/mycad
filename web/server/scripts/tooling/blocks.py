@@ -400,7 +400,7 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
         return (np.vstack(V), np.vstack(T)) if V else (None, None)
 
     progress("Meshing blocks", p0 + 0.85 * (p1 - p0))
-    blocks = []
+    blocks = []; raw_vol = []
     for p in pieces_out:
         vol = sum(f.volume for f in p["frags"])
         if vol < 1:
@@ -412,6 +412,7 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
         V, T = mesh(Compound(children=[fc for fc, k in seen.items() if k == 1]))
         if V is None:
             continue
+        raw_vol.append(vol)
         blocks.append({"kind": p["kind"], "name": p["name"], "dir": p["dir"], "vol_cm3": round(vol / 1000, 1),
                        **({k: p[k] for k in ("axis", "pivot", "sense", "angle", "clash_pct")} if p["kind"] == "arc" else {}),
                        **({"optional": True} if p.get("optional") else {}), "V": V.round(2).ravel().tolist(), "T": T.ravel().tolist()})
@@ -422,7 +423,7 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
                       "tris": b.V[b.T[tri]].round(2).ravel().tolist()})
     # the pieces must fill the box round the part: a boolean that failed quietly shows up here
     steel = (float(np.prod(sz)) - part.volume) / 1000
-    off = 100 * (sum(x["vol_cm3"] for x in blocks) - steel) / steel
+    off = 100 * (sum(raw_vol) / 1000 - steel) / steel        # unrounded: on a small part the 0.1 cm3 rounding alone was over 1 %
     if abs(off) > 2:
         log("WARNING tool blocks do not add up: %.1f %% off the steel round the part (%.1f cm3)" % (off, steel))
     return {"partingZ": zp, "blocks": blocks, "faces": faces, "steel_cm3": round(steel, 1), "unaccounted_pct": round(off, 1)}

@@ -7,7 +7,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VIEWER = os.path.join(HERE, "viewer")
-SIDE_NAME = {0: "between", 1: "+X", 2: "-X", 3: "+Y", 4: "-Y"}
+SIDE_NAME = {0: "between", 1: "+X", 2: "-X", 3: "+Y", 4: "-Y", 5: "+Z", 6: "-Z"}
 
 STYLE = {  # id: label, colour, width, on at start, extra
     "split_ok": ("Split line on an edge of the outside (tangent or sharp)", "#16a34a", 4.5, True, {}),

@@ -201,4 +201,6 @@ mould maker's, not today's engine output: a wrong case is a finding to fix. Real
 never committed (`--local DIR` or `MYCAD_BENCH_LOCAL`, with a cases.json). One run of the made-up set takes about 12 minutes
 (most of it the pulley, bent tube and ball, which search for arc cores); run it through the machine's job router. A case whose
 engine crashes is run once more and both logs are kept (NAME.crash1.log), to tell a flaky crash from one that always happens;
-`--exit-zero` keeps a job runner from dropping the results.
+`--exit-zero` keeps a job runner from dropping the results. `--folder DIR [--sample N] --only-folder` runs every STEP in a
+folder (a public set kept outside the fork, e.g. the MIT-licensed MFCAD machining parts) with no expected answer: only that the
+engine does not crash and the blocks add up.
