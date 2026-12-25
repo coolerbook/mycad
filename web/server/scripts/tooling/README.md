@@ -69,6 +69,8 @@ All print `PROGRESS fraction stage` lines on stdout and a timed log on stderr. R
   switched and then with a small fuzzy tolerance; a cut by a tool block that comes out wrong every way is not taken, and the add-up
   check shows the overlap. If the cavity, cut by the slides, does not add up, it is cut by the slides' plain wedges and pin boxes.
 - Check: the pieces must add up to the box minus the part; more than 2 % off logs a warning.
+- Slide wedges are cut from the cavity 0.1 mm wider each side, so neighbouring slides leave no sheet of cavity between them.
+  Steel in a blind hole that opens to the inside of a wall becomes a small lifter moving inwards, with the core bit beside it.
 - A part whose blocks crash is reported as failed, with the error (`blocks_note` "left out: failed (...)"); only a run that takes
   longer than `blocks_timeout_s` is reported as too slow.
 
