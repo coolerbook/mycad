@@ -74,6 +74,12 @@ All print `PROGRESS fraction stage` lines on stdout and a timed log on stderr. R
   along Z, tooled, and its lines, pieces and blocks are turned back; the entry says `pull`. Setting `pull: {part: "X"}` fixes it.
 - A part that can't be tooled as exported says so (`note`): faces over 10 % of its area that release in no direction, or one
   part made of separate solids (two side ears in one body: export and tool each on its own; its blocks are left out).
+- Arc cores (since 2026-12-25): on such a part (over 10 % of its area stuck) the faces that release in no direction are tried with
+  arc cores, two per pivot swinging opposite ways about an axis across the pull (pivot found on a coarse 2 mm grid, then 0.5 mm;
+  swing up to 100 degrees). Faces they free get kind `arc`; each core's block is the steel in front of its faces inside its ring
+  sector, carries `axis`, `pivot`, `sense`, `angle` and `clash_pct` (share of its steel that meets the part as it swings), and the
+  tool view swings it out about its pivot. Over 10 % clash adds to the note: the part needs a change there (round the trapped face
+  about the pivot). The search takes about a minute a face group, which is why it runs only on parts that can't be tooled otherwise.
 - Blocks are made by one split, as mould software does: the box is split by the cavity region, the slides' wedges and pin boxes
   and the lifters' boxes, then by the part, and each fragment goes to one block by where it lies. The blocks share their faces and
   add up exactly; the V21 base cap with its grille takes about 3 minutes (cutting piece by piece took 23).
@@ -82,7 +88,7 @@ All print `PROGRESS fraction stage` lines on stdout and a timed log on stderr. R
 - A part whose blocks crash is reported as failed, with the error (`blocks_note` "left out: failed (...)"); only a run that takes
   longer than `blocks_timeout_s` is reported as too slow.
 
-- Known limit: the pull is always Z, and which way up is judged from the outside faces. A bare open box on its own, with nothing inside
+- Known limit: the pull is Z, X or Y (no tilted pulls), and which way up is judged from the outside faces. A bare open box on its own, with nothing inside
   it, can come out upside down, because its inside then counts as outside too. `--outer` or the parts inside it settle it.
 
 ## Project files (both optional, data only, never code)

@@ -184,9 +184,9 @@ function syncPartBoxes() {
 $("#allparts").onclick = () => { partObjs.forEach((m) => (m.visible = true)); document.querySelectorAll("#parts input").forEach((c) => (c.checked = true)); };
 
 // ---- tooling inserts: faces of one part coloured by the tool piece that forms them; "open the tool" pulls each piece along its direction
-const MOLD_COL = { cavity: 0x38bdf8, core: 0xf97316, slider: 0x8b5cf6, lifter: 0x10b981, none: 0xef4444 };
+const MOLD_COL = { cavity: 0x38bdf8, core: 0xf97316, slider: 0x8b5cf6, lifter: 0x10b981, arc: 0xeab308, none: 0xef4444 };
 const MOLD_TXT = { cavity: "Cavity (outside half, opens with the main pull)", core: "Core (inside half)", slider: "Slider (side action)",
-  lifter: "Lifter (angled, rides out with ejection)", none: "Not mouldable as drawn" };
+  lifter: "Lifter (angled, rides out with ejection)", arc: "Arc core (swings out round a pivot)", none: "Not mouldable as drawn" };
 const moldRoot = new THREE.Group(); moldRoot.visible = false; scene.add(moldRoot);
 const moldParts = (D.mold || []).map((mp, k) => {
   const g = new THREE.Group(); g.visible = false; moldRoot.add(g);
@@ -211,12 +211,25 @@ const moldParts = (D.mold || []).map((mp, k) => {
       transparent: true, opacity: 0.45, depthWrite: false }));
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), new THREE.LineBasicMaterial({ color: MOLD_COL[b.kind], transparent: true, opacity: 0.8 }));
     m.add(e);
-    m.userData = { name: mp.label + " tool: " + b.name + " (" + b.vol + " cm³ of steel)", dir: new THREE.Vector3(...b.dir), kind: b.kind }; g.add(m); return m;
+    m.userData = { name: mp.label + " tool: " + b.name + " (" + b.vol + " cm³ of steel)", dir: new THREE.Vector3(...b.dir), kind: b.kind };
+    if (b.kind === "arc") m.userData.arc = { axis: new THREE.Vector3(...b.axis).normalize(), pivot: new THREE.Vector3(...b.pivot), turn: b.sense * b.angle * Math.PI / 180 };
+    g.add(m); return m;
   });
   const opt = document.createElement("option"); opt.value = k; opt.textContent = mp.label + (blocks.length ? "" : " (faces only)"); $("#moldpart").appendChild(opt);
   return { g, pcs, faces, blocks, partMesh, box, mp };
 });
-function moldOpen(t) { moldParts.forEach((P) => { const s = P.box.getSize(new THREE.Vector3()).length() * 0.45 * t; P.blocks.forEach((m) => m.position.copy(m.userData.dir).multiplyScalar(s)); }); }
+function moldOpen(t) {
+  moldParts.forEach((P) => {
+    const s = P.box.getSize(new THREE.Vector3()).length() * 0.45 * t;
+    P.blocks.forEach((m) => {
+      const a = m.userData.arc;
+      if (!a) { m.position.copy(m.userData.dir).multiplyScalar(s); return; }
+      // an arc core swings round its pivot first (first half of the slider), then rides out with the core
+      const q = new THREE.Quaternion().setFromAxisAngle(a.axis, a.turn * Math.min(1, 2 * t));
+      m.quaternion.copy(q); m.position.copy(a.pivot).sub(a.pivot.clone().applyQuaternion(q));
+    });
+  });
+}
 $("#moldopen").oninput = (e) => moldOpen(+e.target.value);
 $("#moldglass").onchange = (e) => moldParts.forEach((P) => P.blocks.forEach((m) => { m.material.transparent = e.target.checked; m.material.opacity = e.target.checked ? 0.45 : 1; m.material.depthWrite = !e.target.checked; m.material.needsUpdate = true; }));
 $("#moldfaces").onchange = (e) => moldParts.forEach((P) => { P.faces.visible = e.target.checked || !P.blocks.length; });
@@ -233,7 +246,8 @@ $("#moldpart").onchange = (e) => {
   if (P.mp.note) after.push(say(P.mp.note.charAt(0).toUpperCase() + P.mp.note.slice(1) + ".", "color:#b45309;margin-top:4px"));
   if (P.blocks.length) {
     lg.innerHTML = "<b>Tool blocks</b>";
-    P.mp.blocks.forEach((b) => { const d = document.createElement("div"); d.innerHTML = sw(MOLD_COL[b.kind]) + b.name + " <span style='color:#667'>" + b.vol + " cm³</span>"; lg.appendChild(d); });
+    P.mp.blocks.forEach((b) => { const d = document.createElement("div"); d.innerHTML = sw(MOLD_COL[b.kind]) + b.name + " <span style='color:#667'>" + b.vol + " cm³" +
+      (b.kind === "arc" ? ", swings " + Math.round(b.angle) + "°" + (b.clash_pct > 2 ? ", <span style='color:#b45309'>about " + b.clash_pct + " % of it meets the part on the way</span>" : "") : "") + "</span>"; lg.appendChild(d); });
     if (P.mp.pieces.some((p) => p.kind === "none")) { const d = document.createElement("div"); d.innerHTML = sw(MOLD_COL.none) + "Faces not mouldable as drawn (on the part)"; lg.appendChild(d); }
   } else {
     lg.innerHTML = "<b>Faces by tool piece</b> (no blocks for this part)";

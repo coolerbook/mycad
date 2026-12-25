@@ -11,7 +11,7 @@ import json, sys
 import numpy as np
 from build123d import Box, Pos, Polygon, extrude, Compound, Face, GeomType
 from build123d.topology.shape_core import SkipClean
-from tooling_lib import leaves, Body, Outside, mark_skin, classify, pieces, parting_z, slide_envelope, listed_slides, wall_frame, log, progress, \
+from tooling_lib import rotate, leaves, Body, Outside, mark_skin, classify, pieces, parting_z, slide_envelope, listed_slides, wall_frame, log, progress, \
     choose_pull, world_pieces
 
 def empty(x):
@@ -74,6 +74,46 @@ def ceiling(f):
         return outer if small and outer.normal_at().dot(f.normal_at()) > 0 else -outer if small else f
     except Exception:
         return f
+
+def arc_sector(b, p, pad=0.3, pad_deg=3, C=None, box=None):
+    """the ring sector round an arc core's pivot that holds the steel next to its faces: radii, length along the axis and angles of
+    the faces' points, padded"""
+    from build123d import Plane, Polygon, revolve, Axis
+    pts = lambda i: b.V[b.T[b.tri_of[i]]].reshape(-1, 3)
+    a = np.array(p["axis"], float); c = np.array(p["pivot"], float)
+    P = np.array(p["room"], float) if p.get("room") else np.concatenate([b.V[b.T[b.tri_of[i]]].reshape(-1, 3) for i in p["faces"]])
+    Q = P - c
+    h = Q @ a; Rr = Q - np.outer(h, a); r = np.linalg.norm(Rr, axis=1)
+    e1 = Rr.mean(0); e1 /= np.linalg.norm(e1); e2 = np.cross(a, e1)
+    phi = np.degrees(np.arctan2(Rr @ e2, Rr @ e1))
+    r0, r1 = max(0.2, r.min() - pad), r.max() + pad; h0, h1 = h.min() - pad, h.max() + pad
+    f0, f1 = phi.min() - pad_deg, phi.max() + pad_deg
+    pl = Plane(origin=tuple(c), x_dir=tuple(e1), z_dir=tuple(e2))          # its y is -a
+    prof = pl * Polygon((r0, -h0), (r1, -h0), (r1, -h1), (r0, -h1), align=None)
+    S = revolve(prof, Axis(tuple(c), tuple(a)), f1 - f0)
+    S = S.rotate(Axis(tuple(c), tuple(a)), f0).solids()[0]
+    # only the steel in the faces' shadow along the pull (what the straight cavity and core cannot take): each face swept the way
+    # it looks, to the end of the box; without this the sector takes core steel round the trapped room with it, which cannot swing
+    if box is not None:
+        lo, hi = box; sh = None
+        for i in p["faces"]:
+            nz = float(C["nrm"][i][2]) if C is not None else 0.0
+            if abs(nz) < 0.2:
+                continue
+            d = 1.0 if nz > 0 else -1.0; z = pts(i)[:, 2]; far = (hi[2] - z.min()) if d > 0 else (z.max() - lo[2])
+            try:
+                pr = extrude(b.faces[i], amount=far + 1, dir=(0, 0, d)); sh = pr if sh is None else sh + pr
+            except Exception as e:
+                log("  arc shadow of face", i, "skipped:", e)
+        if sh is not None:
+            try:
+                T = S & sh
+                if not empty(T) and T.volume > 1e-3:
+                    return max(T.solids(), key=lambda x: x.volume) if len(T.solids()) > 1 else T.solids()[0]
+            except Exception as e:
+                log("  arc shadow failed:", e)
+    return S
+
 
 def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
     """solid tool blocks and faces by tool piece for one classified body. sides: slides to make (default all); margin: steel round the part, mm.
@@ -174,6 +214,14 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
         fz = np.concatenate([pts(i) for i in p["faces"]])
         a, e = fz.min(0) - 1.5, fz.max(0) + 1.5
         lifters.append((p, Pos(*((a + e) / 2)) * Box(*np.maximum(e - a, 0.5))))
+    arcs = []     # (piece, sector solid): the ring sector round the pivot that the arc core's steel lies in
+    for p in pcs:
+        if p["kind"] != "arc":
+            continue
+        try:
+            arcs.append((p, arc_sector(b, p, C=C, box=(blo, bhi))))
+        except Exception as e:
+            log("arc core", p["name"], "sector failed:", e)
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Splitter
     from OCP.collections import List_TopoDS_Shape as TopTools_ListOfShape
     from OCP.BRepClass3d import BRepClass3d_SolidClassifier
@@ -208,6 +256,14 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
     # in two steps: the kernel fails to split by the part and the cavity region together (they share faces), but does each
     frags = split([B], tools[len(part.solids()):], "the tool pieces")
     frags = split(frags, list(part.solids()), "the part")
+    # arc cores' ring sectors last, one at a time: the kernel fails on several overlapping ones at once; one that fails is left out
+    ok = []
+    for p, x in arcs:
+        try:
+            frags = split(frags, [x], p["name"]); ok.append((p, x))
+        except RuntimeError:
+            log("  %s left out: the steel could not be split by its sector" % p["name"])
+    arcs[:] = ok
     log("  split into %d fragments" % len(frags))
     progress("Sorting the steel", p0 + 0.6 * (p1 - p0))
 
@@ -240,6 +296,20 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
     in_wedge = [Inside(w) for _, w, _ in slides]
     in_pins = [[Inside(x) for x in bx] for _, _, bx in slides]
     in_lift = [Inside(x) for _, x in lifters]
+    in_arc = [Inside(x) for _, x in arcs]
+    arc_hits = [[0.0, 0.0] for _ in arcs]   # per arc core: steel (weighted by its corner points) that meets the part as it swings, all
+    def swings_free(f, q, k):
+        """fragment f's steel can swing round arc core k's pivot by its angle without passing through the part"""
+        p = arcs[k][0]; a = np.array(p["axis"], float); c = np.array(p["pivot"], float); qa = np.array([q.X(), q.Y(), q.Z()])
+        P = np.array([qa] + [qa + 0.85 * (np.array(tuple(v)) - qa) for v in f.vertices()[:40]]); bad = np.zeros(len(P), bool)
+        for th in np.radians(np.arange(3, p["angle"] + 3, 3)):
+            for j, x in enumerate(rotate(P, a, c, p["sense"] * th)):
+                if not bad[j] and any(t(gp_Pnt(*x), x) for t in in_part):
+                    bad[j] = True
+        if bad[0]:
+            return False
+        arc_hits[k][0] += f.volume * bad.mean(); arc_hits[k][1] += f.volume
+        return True
     NS, NL = len(slides), len(lifters)
     owner = []   # per fragment: None (part), "cav", "core", ("s", i), ("l", j)
     for f in frags:
@@ -247,7 +317,8 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
         if any(t(q, qa) for t in in_part):
             owner.append(None); continue
         cv = any(t(q, qa) for t in in_cav)
-        o = next((("s", i) for i in range(NS) if any(t(q, qa) for t in in_pins[i]) or cv and in_wedge[i](q, qa)), None)
+        o = None if cv else next((("a", k) for k in range(len(arcs)) if in_arc[k](q, qa) and swings_free(f, q, k)), None)
+        o = o or next((("s", i) for i in range(NS) if any(t(q, qa) for t in in_pins[i]) or cv and in_wedge[i](q, qa)), None)
         if o is None and not cv:
             o = next((("l", j) for j in range(NL) if in_lift[j](q, qa)), None)
         owner.append(o or ("cav" if cv else "core"))
@@ -308,6 +379,13 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
         pieces_out.append({"kind": "slider", "name": p["name"], "dir": p["dir"], "frags": pick(("s", i)), "optional": p.get("optional", False)})
     for j, (p, x) in enumerate(lifters):
         pieces_out.append({"kind": "lifter", "name": p["name"], "dir": p["dir"], "frags": pick(("l", j))})
+    for k, (p, x) in enumerate(arcs):
+        hit = 100 * arc_hits[k][0] / arc_hits[k][1] if arc_hits[k][1] else 0.0
+        if hit > 2:
+            log("  %s: about %.0f %% of its steel meets the part as it swings (corners where it is trapped): the part needs a change there"
+                % (p["name"], hit))
+        pieces_out.append({"kind": "arc", "name": p["name"], "dir": p["dir"], "frags": pick(("a", k)), "clash_pct": round(hit),
+                           "axis": p["axis"], "pivot": p["pivot"], "sense": p["sense"], "angle": p["angle"]})
     for n, (ks, dd) in enumerate(extra):
         pieces_out.append({"kind": "lifter", "name": "Lifter %d" % (NL + n + 1), "dir": dd, "frags": pick(("x", n))})
 
@@ -335,6 +413,7 @@ def tool_blocks(b, C, pcs, shape, p0=0.55, p1=0.95, sides=None, margin=None):
         if V is None:
             continue
         blocks.append({"kind": p["kind"], "name": p["name"], "dir": p["dir"], "vol_cm3": round(vol / 1000, 1),
+                       **({k: p[k] for k in ("axis", "pivot", "sense", "angle", "clash_pct")} if p["kind"] == "arc" else {}),
                        **({"optional": True} if p.get("optional") else {}), "V": V.round(2).ravel().tolist(), "T": T.ravel().tolist()})
     faces = []
     for p in pcs:

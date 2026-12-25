@@ -69,6 +69,8 @@ def turn_blocks_back(blocks, R):
     for x in blocks:
         y = dict(x); y["V"] = unturn(R, np.array(x["V"], float).reshape(-1, 3)).round(2).ravel().tolist()
         y["dir"] = unturn(R, x["dir"]).round(3).tolist()
+        if x["kind"] == "arc":
+            y["axis"] = unturn(R, x["axis"]).round(3).tolist(); y["pivot"] = unturn(R, x["pivot"]).round(2).tolist()
         if x["kind"] == "slider":
             y["name"] = "Slide " + side_name(y["dir"])
         out.append(y)
@@ -218,6 +220,7 @@ def cmd_data(step, out, settings):
         Rm = getattr(bt, "pull_R", np.eye(3))
         entry = {"part": new[i], "label": parts[new[i]]["name"], "pull": pull, "blocks": [], "partingZ": None,
                  "pieces": [{"kind": w["kind"], "name": w["name"], "dir": w["dir"], "n": len(p["faces"]),
+                             **{k: w[k] for k in ("axis", "pivot", "sense", "angle") if k in w},
                              "area": round(float(C["area"][p["faces"]].sum()), 1),
                              "tris": b64(b.V[b.T[np.concatenate([b.tri_of[f] for f in p["faces"]])]].astype(np.float32))}
                             for p, w in zip(pcs, world_pieces(pcs, Rm))]}
@@ -236,8 +239,13 @@ def cmd_data(step, out, settings):
                     tooling.append(entry); continue
                 entry["partingZ"] = TB["partingZ"]; entry["steel_cm3"] = TB["steel_cm3"]; entry["unaccounted_pct"] = TB["unaccounted_pct"]
                 TB["blocks"] = turn_blocks_back(TB["blocks"], Rm)
+                clash = [x for x in TB["blocks"] if x["kind"] == "arc" and x.get("clash_pct", 0) > 10]
+                if clash:
+                    w = "%s meet%s the part as %s swing%s out: the part needs a change there (e.g. round the trapped face about the pivot)" % (
+                        ", ".join(x["name"] for x in clash), "s" if len(clash) == 1 else "", "it" if len(clash) == 1 else "they", "s" if len(clash) == 1 else "")
+                    entry["note"] = (entry.get("note") + "; " + w) if entry.get("note") else "can't be tooled as exported: " + w
                 entry["blocks"] = [{"kind": x["kind"], "name": x["name"], "dir": x["dir"], "vol_cm3": x["vol_cm3"], **({"optional": True} if x.get("optional") else {}),
-                                    "V": b64(np.array(x["V"], np.float32)), "T": b64(np.array(x["T"], np.uint32))} for x in TB["blocks"]]
+                                    **{k: x[k] for k in ("axis", "pivot", "sense", "angle", "clash_pct") if k in x}, "V": b64(np.array(x["V"], np.float32)), "T": b64(np.array(x["T"], np.uint32))} for x in TB["blocks"]]
             except Exception as e:
                 log("blocks failed", b.path, e)
                 entry["blocks_note"] = "left out: failed (%s)" % str(e)[:200]

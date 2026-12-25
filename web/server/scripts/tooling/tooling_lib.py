@@ -269,6 +269,14 @@ def pieces(b, C):
         seen |= g; nl += 1
         dv = np.mean([C["dirs"][j] for j in g], axis=0); dv /= np.linalg.norm(dv)
         out.append({"kind": "lifter", "name": "Lifter %d" % nl, "dir": dv.round(3).tolist(), "faces": sorted(g)})
+    for k, a in enumerate(C.get("arcs", [])):
+        f = [i for i in a["faces"] if C["cls"][i] == "arc"]
+        if not f:
+            continue
+        P = np.concatenate([b.V[b.T[b.tri_of[i]]].reshape(-1, 3) for i in f]).mean(0)
+        t = a["sense"] * np.cross(a["axis"], P - np.array(a["pivot"])); t = t / max(np.linalg.norm(t), 1e-9)
+        out.append({"kind": "arc", "name": "Arc core %d" % (k + 1), "dir": t.round(3).tolist(), "axis": a["axis"], "pivot": a["pivot"],
+                    "sense": a["sense"], "angle": a["angle"], "room": a["room"], "faces": f})
     nn = [i for i in range(nf) if C["cls"][i] == "none"]
     if nn:
         out.append({"kind": "none", "name": "Not mouldable as drawn", "dir": [0, 0, 0], "faces": nn})
@@ -440,6 +448,7 @@ def turn(b, R):
 def pull_score(C):
     """how badly a pull moulds the part: faces that will not release count fully, lifters half, slides a quarter"""
     a = C["area"]; cls = np.array(C["cls"])
+    cls = np.where(cls == "arc", "none", cls)
     return float(a[cls == "none"].sum() + 0.5 * a[cls == "lifter"].sum() + 0.25 * a[cls == "slider"].sum())
 
 
@@ -447,11 +456,11 @@ def choose_pull(b, want=None):
     """(name, turned body, classification) for the way the part opens best: Z unless X or Y moulds it clearly better (under
     three quarters of Z's score, and better by more than 5 % of the part's area). want: a pull the user named ("X", "Y" or "Z")"""
     if want:
-        bt = turn(b, PULLS[want]); return want, bt, classify(bt)
+        bt = turn(b, PULLS[want]); C = classify(bt); arc_cores(bt, C); return want, bt, C
     C = classify(b); best = ("Z", b, C, pull_score(C))
     total = float(C["area"].sum())
     if best[3] < 0.02 * total:
-        return best[:3]
+        arc_cores(b, C); return best[:3]
     for k in ("X", "Y"):
         try:
             bt = turn(b, PULLS[k]); Ck = classify(bt)
@@ -462,6 +471,7 @@ def choose_pull(b, want=None):
             best = (k, bt, Ck, s)
     if best[0] != "Z":
         log("%s opens along %s (faces in the way: %.0f mm2 against %.0f along Z)" % (b.label or b.path, best[0], best[3], pull_score(C)))
+    arc_cores(best[1], best[2])
     return best[:3]
 
 
@@ -483,6 +493,9 @@ def world_pieces(pcs, R):
     out = []
     for p in pcs:
         q = dict(p); q["dir"] = unturn(R, p["dir"]).round(3).tolist()
+        if p["kind"] == "arc":
+            q["axis"] = unturn(R, p["axis"]).round(3).tolist(); q["pivot"] = unturn(R, p["pivot"]).round(2).tolist()
+            q["room"] = unturn(R, p["room"]).round(2).tolist()
         if p["kind"] == "slider":
             q["side"] = side_name(q["dir"]); q["name"] = "Slide " + q["side"]
         out.append(q)
@@ -495,3 +508,156 @@ def sides_in_pull(sides, R):
         return sides
     out = [side_name(R @ np.array(SIDES[k] if k in SIDES else {"+Z": (0, 0, 1), "-Z": (0, 0, -1)}[k], float)) for k in sides]
     return [k for k in out if k in SIDES]
+
+
+# arc cores: an undercut no straight slide or lifter reaches can often be freed by a core that swings out round a pivot axis
+# (the room behind a carry bar: two cores swing out through the openings above and below it). Searched for each group of faces
+# that come out in no direction: pivot axes across the pull (along it would be a twist), on a 1 mm grid round the group.
+ARC_MAX_DEG = 100
+
+
+def rotate(P, a, c, th):
+    """points P turned by angle th (radians) about the axis through c along unit vector a"""
+    Q = np.asarray(P, float) - c
+    return c + Q * np.cos(th) + np.cross(a, Q) * np.sin(th) + np.outer(Q @ a, a) * (1 - np.cos(th))
+
+
+def _arc_out(b, P, a, c, s, step=np.radians(3)):
+    """per point: the angle (radians) after which it can move straight along the pull, swinging round (a, c) the way s; inf if the
+    part is in its way first"""
+    RI = b.mesh.ray
+    out = np.full(len(P), np.inf); alive = np.ones(len(P), bool); cur = P.copy(); th = 0.0
+    while th < np.radians(ARC_MAX_DEG) and alive.any():
+        nxt = rotate(P, a, c, s * (th + step)); idx = np.where(alive & ~np.isfinite(out))[0]
+        if not len(idx):
+            break
+        d = nxt[idx] - cur[idx]; ln = np.linalg.norm(d, axis=1)
+        mv = ln > 1e-6; idx, d, ln = idx[mv], d[mv], ln[mv]        # a point on the pivot does not move
+        if not len(idx):
+            cur = nxt; th += step; continue
+        loc, ri, _ = RI.intersects_location(cur[idx], d / ln[:, None], multiple_hits=False)
+        if len(ri):
+            dist = np.linalg.norm(loc - cur[idx][ri], axis=1); alive[idx[ri[dist < ln[ri]]]] = False
+        cur = nxt; th += step
+        idx = np.where(alive & ~np.isfinite(out))[0]
+        if len(idx):
+            for zd in ((0, 0, 1.0), (0, 0, -1.0)):
+                _, r2, _ = RI.intersects_location(cur[idx], np.tile(zd, (len(idx), 1)), multiple_hits=False)
+                fr = np.ones(len(idx), bool); fr[r2] = False; out[idx[fr]] = np.minimum(out[idx[fr]], th)
+    out[~alive] = np.inf
+    return out
+
+
+def _room_points(b, P, N, F, n=4):
+    """points of the steel in front of the faces (from each face point along its normal to the part across, or 6 mm): the arc
+    core's own steel, which must swing out whole, not only its skin"""
+    loc, ri, _ = b.mesh.ray.intersects_location(P + N * 0.05, N, multiple_hits=False)
+    far = np.full(len(P), 6.0)
+    if len(ri):
+        far[ri] = np.minimum(np.linalg.norm(loc - (P + N * 0.05)[ri], axis=1), 6.0)
+    fr = (np.arange(n) + 0.5) / n
+    Q = (P[:, None, :] + N[:, None, :] * (0.05 + (far[:, None] - 0.1) * fr[None, :])[:, :, None]).reshape(-1, 3)
+    NN = np.zeros((len(P), n, 3)); NN[:, 0] = N           # only the points next to the face are held by it
+    return Q, NN.reshape(-1, 3), np.repeat(F, n)
+
+
+def _arc_search(b, P, N, axes=(0, 1)):
+    """the pivot (axis index, point) that frees most of the points P (normals N; zero for points away from the faces) swinging one
+    way or the other (two cores on one pivot: one each way, meeting behind what traps them). Coarse 2 mm grid on a subset of the
+    points, then 0.5 mm round the best. Returns (freed count, axis index, pivot, angle per point for +1, for -1) or None"""
+    def score(ax, c, Q, M):
+        a = np.eye(3)[ax]; Rr = Q - c; Rr[:, ax] = 0; o = []
+        for s in (1, -1):
+            t = s * np.cross(a, Rr); t /= np.maximum(np.linalg.norm(t, axis=1), 1e-9)[:, None]
+            bad = np.einsum('ij,ij->i', t, M) < -0.05          # a point on a face would move into it
+            x = _arc_out(b, Q, a, c, s); x[bad] = np.inf; o.append(x)
+        f = np.isfinite(o[0]) | np.isfinite(o[1])
+        return int(f.sum()), o
+    sub = np.linspace(0, len(P) - 1, min(48, len(P))).astype(int); Q, M = P[sub], N[sub]
+    lo, hi = P.min(0) - 12, P.max(0) + 12; cand = []
+    for ax in axes:
+        u, v = [k for k in range(3) if k != ax]
+        for cu in np.arange(lo[u], hi[u], 2.0):
+            for cv in np.arange(lo[v], hi[v], 2.0):
+                c = np.zeros(3); c[u] = cu; c[v] = cv; c[ax] = P[:, ax].mean()
+                cand.append((score(ax, c, Q, M)[0], ax, c))
+    cand.sort(key=lambda x: -x[0]); best = None
+    for n0, ax, c0 in cand[:6]:
+        if n0 == 0:
+            break
+        u, v = [k for k in range(3) if k != ax]
+        for du in np.arange(-1.5, 1.6, 0.5):
+            for dv in np.arange(-1.5, 1.6, 0.5):
+                c = c0.copy(); c[u] += du; c[v] += dv
+                n, o = score(ax, c, P, N)
+                if best is None or n > best[0]:
+                    best = (n, ax, c, o[0], o[1])
+    return best
+
+
+ARC_MIN_SHARE = 0.10   # arc cores are looked for only when this share of the part's area comes out in no direction
+
+
+def arc_cores(b, C, max_groups=6, max_cores=3, force=False):
+    """faces that come out in no direction and that arc cores free: their class becomes "arc" and C["arcs"] lists the cores
+    ({axis, pivot, sense, angle (degrees), faces}). Changes C in place; returns the list. The search is slow (about a minute
+    a face group), so it runs only when over ARC_MIN_SHARE of the part's area is stuck (the part can't be tooled otherwise),
+    or with force."""
+    cls = C["cls"]; arcs = C.setdefault("arcs", [])
+    nn = [i for i in range(len(b.faces)) if cls[i] == "none"]
+    if not nn or b.mesh is None:
+        return arcs
+    if not force and C["area"][nn].sum() < ARC_MIN_SHARE * C["area"].sum():
+        return arcs
+    tn = b.mesh.face_normals; tc = b.mesh.triangles_center
+    gs = sorted(face_groups(b, nn), key=lambda g: -C["area"][g].sum())[:max_groups]
+    for g in gs:
+        if C["area"][g].sum() < 2:
+            continue
+        m = np.concatenate([b.tri_of[i] for i in g]); fid = b.FID[m]
+        sel = np.linspace(0, len(m) - 1, min(40, len(m))).astype(int)
+        P, N, F = _room_points(b, tc[m][sel], tn[m][sel], fid[sel])
+        left = np.ones(len(P), bool); mine = []
+        for _ in range(2):                   # a second pivot for what the first leaves, if it frees enough
+            if left.sum() < 3:
+                break
+            best = _arc_search(b, P[left], N[left])
+            if best is None or best[0] < max(3, 0.03 * len(P)):
+                break
+            n, ax, c, op, om = best; idx = np.where(left)[0]
+            # the two cores meet on one line through the pivot: each takes the points on its side of it (the angle that splits
+            # the points so that most are freed by the way their side swings), so their steel never overlaps
+            a = np.eye(3)[ax]; Q = P[idx] - c; Q -= np.outer(Q @ a, a)
+            e1 = Q.mean(0); e1 /= max(np.linalg.norm(e1), 1e-9); e2 = np.cross(a, e1)
+            phi = np.arctan2(Q @ e2, Q @ e1); fp, fm = np.isfinite(op), np.isfinite(om)
+            cuts = np.concatenate([[-np.pi], np.sort(phi) + 1e-6])
+            # the +1 way turns towards growing phi, so its core lies on the high side of the cut
+            sc = [((phi > t) & fp).sum() + ((phi <= t) & fm).sum() for t in cuts]
+            t = cuts[int(np.argmax(sc))]
+            for s, o, side in ((1, op, phi > t), (-1, om, phi <= t)):
+                f = side & np.isfinite(o)
+                if f.sum() >= 3:
+                    mine.append({"axis": a, "pivot": c, "sense": s, "pts": idx[f], "ang": o[f], "room": P[idx[f]]})
+                left[idx[f]] = False
+        log("  stuck faces %s: %d arc cores free %.0f %% of the steel in front of them" % (g[:6], len(mine), 100 * (~left).mean()))
+        if not mine or (~left).mean() < 0.85:
+            continue
+        for i in g:                          # each face to the core that frees most of its points; all its points must be freed
+            on = np.where(F == i)[0]
+            if len(on) and left[on].mean() > 0.2:
+                continue
+            k = max(range(len(mine)), key=lambda k: np.isin(mine[k]["pts"], on).sum())
+            mine[k].setdefault("faces", []).append(i)
+        for a in mine:                       # a face freed by two cores (a ring groove, half each) is listed with both
+            a["faces"] = sorted(set(a.get("faces", [])) | {int(x) for x in set(F[a["pts"]]) if (F[a["pts"]] == x).sum() >= 2})
+            if not a["faces"]:
+                continue
+            ang = float(np.degrees(a["ang"].max())) + 6
+            arcs.append({"axis": a["axis"].tolist(), "pivot": a["pivot"].round(2).tolist(), "sense": a["sense"],
+                         "angle": round(min(ang, ARC_MAX_DEG), 1), "faces": sorted(a["faces"]),
+                         "room": a["room"].round(2).tolist()})
+            for i in a["faces"]:
+                cls[i] = "arc"; C["dirs"][i] = len(arcs) - 1
+    if arcs:
+        log("%d arc cores free %.0f mm2 that no straight slide reaches" % (len(arcs), sum(C["area"][a["faces"]].sum() for a in arcs)))
+    return arcs
