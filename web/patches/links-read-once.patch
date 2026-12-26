@@ -1,0 +1,22 @@
+MyCAD: links are not read again at every opening only to record their threads.
+Wall-E V21, last saved in 0.96: 28 s at every opening of 0.97, 2 s in 0.96. For the viewer only (it never saves); not for MitCad.
+
+diff --git a/core/model/src/document/linked_faces.rs b/core/model/src/document/linked_faces.rs
+index 098ae867f..29698dc83 100644
+--- a/core/model/src/document/linked_faces.rs
++++ b/core/model/src/document/linked_faces.rs
+@@ -302,10 +302,10 @@ impl<K: Kernel> Document<K> {
+             })
+             .any(|base| {
+                 base.bodies.iter().any(|b| {
+-                    !b.mesh
+-                        && b.source.as_ref().is_none_or(|source| {
+-                            source.threads.as_ref().is_none_or(|t| !t.is_current())
+-                        })
++                    // The viewer never saves: a record of threads read
++                    // here is lost again, so the links of a design last
++                    // saved before 0.97 were read at every opening.
++                    !b.mesh && b.source.is_none()
+                 })
+             })
+     }
