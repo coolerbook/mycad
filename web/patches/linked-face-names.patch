@@ -1,0 +1,32 @@
+MyCAD: the names of a linked design's faces without measuring every face's area.
+Saved up to 23 s on opening Wall-E V21. The nightly update leaves it out, and says so, when it no longer fits.
+
+diff --git a/core/model/src/document/linked_faces.rs b/core/model/src/document/linked_faces.rs
+index 098ae867f..ff09b118a 100644
+--- a/core/model/src/document/linked_faces.rs
++++ b/core/model/src/document/linked_faces.rs
+@@ -530,12 +530,18 @@ pub(super) fn linked_source<K: Kernel>(
+     if kernel.body_kind(shape).ok() == Some(crate::exchange::BodyKind::Mesh) {
+         return None;
+     }
+-    let faces: Vec<Vec<String>> = kernel
+-        .faces(shape)
+-        .unwrap_or_default()
+-        .into_iter()
+-        .map(|face| face.names)
+-        .collect();
++    // The names from the faces' surfaces where the kernel describes them (the
++    // same names in the same order): `faces` integrates every face's area
++    // too, 23 of the 27 s of taking a large design's stored results.
++    let faces: Vec<Vec<String>> = match kernel.face_geometries(shape) {
++        Ok(faces) => faces.into_iter().map(|(names, _)| names).collect(),
++        Err(_) => kernel
++            .faces(shape)
++            .unwrap_or_default()
++            .into_iter()
++            .map(|face| face.names)
++            .collect(),
++    };
+     Some(LinkedSource {
+         body,
+         threads: Some(threads(&faces)),

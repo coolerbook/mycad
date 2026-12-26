@@ -5,7 +5,8 @@
 # Merges, builds and tests in its OWN clone ($ROOT/src) and build folder ($ROOT/next), so unfinished work in
 # the everyday checkout never holds an update back. Only committed work of the checkout's main branch goes in.
 # When all tests pass: the new build goes live (install-live.sh) and the checkout is fast-forwarded, which
-# leaves uncommitted files alone. Every run that ends without being on the latest release sends an alert
+# leaves uncommitted files alone. MyCAD's changes to MitCad's own files are patches (web/patches), put on
+# before the build; one that does not fit or build is left out, with an alert. Every run that ends without being on the latest release sends an alert
 # (ntfy, private topic file) and leaves the reason in $ROOT/sync-status.txt.
 # --restart = put the build live; without it, only merge, build and test.
 set -euo pipefail
@@ -90,6 +91,11 @@ STEP="free disk space under $MIN_FREE_GB GB"
 [ "$(df -g "$ROOT" | awk 'NR==2{print $4}')" -ge "$MIN_FREE_GB" ]
 
 STEP="merging $WANT with our changes (conflict)"
+STRAY=$(git diff --name-only "$(git merge-base shared/main upstream/main)" shared/main -- . ':!web' ':!.github/workflows/upstream-sync.yml')
+if [ -n "$STRAY" ]; then
+  say "changed outside web/, move to web/patches:" $STRAY
+  STEP="$STEP; the fork changes MitCad's own files, see web/patches/README.md"
+fi
 git merge --abort 2>/dev/null || true
 git checkout -q -f -B main shared/main   # this clone belongs to the script; nobody works in it
 git merge --no-edit upstream/main
@@ -112,6 +118,7 @@ CLIENT_LOG="$ROOT/next/client.log"
 CLIENT_PID=$!
 
 STEP="building the server"
+LEFT_OUT=$("$SRC/web/sync/patches.sh" apply "$SRC")
 MACOSX_DEPLOYMENT_TARGET=14.4 cmake -G Ninja -S "$SRC/web" -B "$BUILD" \
   -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
   -DVCPKG_TARGET_TRIPLET=arm64-osx-dynamic \
@@ -120,7 +127,14 @@ MACOSX_DEPLOYMENT_TARGET=14.4 cmake -G Ninja -S "$SRC/web" -B "$BUILD" \
   -DCMAKE_OSX_ARCHITECTURES=arm64 \
   -DCMAKE_OSX_DEPLOYMENT_TARGET=14.4 \
   -DMITCAD_CARGO_TARGET_DIR="$CARGO"
-cmake --build "$BUILD" --target mitcad-webd -j "$JOBS"
+if ! cmake --build "$BUILD" --target mitcad-webd -j "$JOBS"; then
+  [ -n "$(git status --porcelain --untracked-files=no)" ]   # no patch was on: the build itself is broken
+  say "the build failed; trying again without web/patches"
+  "$SRC/web/sync/patches.sh" remove "$SRC"
+  LEFT_OUT="all of them"
+  cmake --build "$BUILD" --target mitcad-webd -j "$JOBS"
+fi
+[ -z "$LEFT_OUT" ] || say "patches left out:" $LEFT_OUT
 
 STEP="building the web page and its tests"
 wait "$CLIENT_PID" || { tail -40 "$CLIENT_LOG"; exit 1; }
@@ -177,5 +191,8 @@ if [ "$PUSHED" = "$WAS" ]; then
 else
   say "the checkout has commits nobody pushed yet; leaving the push to whoever made them"
 fi
-echo "$(date '+%F %T') updated to $WANT ($(git describe --tags --abbrev=7))" > "$STATUS"
+echo "$(date '+%F %T') updated to $WANT ($(git describe --tags --abbrev=7))${LEFT_OUT:+, patches left out: $LEFT_OUT}" > "$STATUS"
+if [ -n "$LEFT_OUT" ]; then
+  alert "MyCAD is now on $WANT, but without its own speed-up (it no longer fits MitCad's code). Large designs may open slower. Left out: $LEFT_OUT"
+fi
 say "=== done: $WANT"
