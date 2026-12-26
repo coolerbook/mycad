@@ -1,5 +1,5 @@
 // Typed client for mitcad-webd. All URLs are relative to the page, so the app works both at
-// envislabs.com/mycad/ (through the Worker) and at http://127.0.0.1:8795/ on the Mac.
+// envislabs.com/mcview/ (through the Worker) and at http://127.0.0.1:8795/ on the Mac.
 const API = "api/v1/";
 
 export class ApiError extends Error {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// mitcad-webd: Native headless HTTP/SSE + MCG1 binary mesh server for MyCAD.
+// mitcad-webd: Native headless HTTP/SSE + MCG1 binary mesh server for MCView.
 // Binds strictly to 127.0.0.1 (exposed externally ONLY via Cloudflare Tunnel + Access).
 
 #include <atomic>
@@ -186,7 +186,7 @@ int main(int argc, char** argv) {
   }
   auto refuse_edit = [&](httplib::Response& res) {
     if (!read_only) return false;
-    send_error(res, 403, "This MyCAD is view only");
+    send_error(res, 403, "This MCView is view only");
     return true;
   };
   // Health & system diagnostics
@@ -860,11 +860,13 @@ int main(int argc, char** argv) {
                 });
           });
 
-  // Static SPA frontend serving (both / and /mycad/... prefixes handled cleanly)
+  // Static SPA frontend serving (/, /mcview/... and the older /mycad/... prefixes handled cleanly)
   auto serve_spa = [static_dir](const httplib::Request& req, httplib::Response& res) {
     std::string p = req.path;
-    if (p.rfind("/mycad/", 0) == 0) p = p.substr(6);
-    else if (p == "/mycad") p = "/";
+    for (const std::string base : {"/mcview", "/mycad"}) {
+      if (p == base) p = "/";
+      else if (p.rfind(base + "/", 0) == 0) p = p.substr(base.size());
+    }
     if (p.empty() || p == "/") p = "/index.html";
 
     // Prevent directory traversal in static path
@@ -879,7 +881,7 @@ int main(int argc, char** argv) {
     std::string bytes;
     if (!read_file_bytes(file, bytes)) {
       res.status = 503;
-      res.set_content("MyCAD frontend bundle not built yet. Run: pnpm --dir web/client build\n",
+      res.set_content("MCView frontend bundle not built yet. Run: pnpm --dir web/client build\n",
                       "text/plain");
       return;
     }

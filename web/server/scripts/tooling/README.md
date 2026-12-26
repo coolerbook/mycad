@@ -1,13 +1,13 @@
 # Tooling engine: split lines, mould tool lines, tool blocks, standalone viewer
 
-One copy of the split-line and mould-tooling code. Used by the MyCAD server (the "Split and tool lines" layer and the tool view)
+One copy of the split-line and mould-tooling code. Used by the MCView server (the "Split and tool lines" layer and the tool view)
 and by project scripts that publish a standalone viewer page from a STEP. Everything runs on `cadpy` (Python with build123d,
 numpy, scipy, trimesh). A sketch from the geometry: every part opens along Z, no draft, cooling, ejectors or gates.
 
 ## Finding the engine
 
 Callers find this folder through one setting: the environment variable `TOOLING_ENGINE` (path to this folder).
-The MyCAD server reads `MYCAD_TOOLING_SCRIPTS`, then `TOOLING_ENGINE`, then its own checkout's copy.
+The MCView server reads `MYCAD_TOOLING_SCRIPTS`, then `TOOLING_ENGINE`, then its own checkout's copy.
 Moving the engine = move the folder and change that one setting.
 
 ## Command line
@@ -16,8 +16,8 @@ Moving the engine = move the folder and change that one setting.
 cadpy engine.py data   DESIGN.step OUT.json [--settings S.json] [--outer BLOCK.step] [--all-parts]
 python3 engine.py viewer DATA.json OUT.html [--settings S.json] [--findings F.json]
 cadpy engine.py all    DESIGN.step OUTDIR   [--settings S.json] [--findings F.json]   # OUTDIR/data.json, viewer.html, viewer.stats.json
-cadpy engine.py lines  DESIGN.step OUT.json                 # = analyze.py (MyCAD layer)
-cadpy engine.py blocks DESIGN.step BODY OUT.json [x,y,z]    # = blocks.py  (MyCAD tool view)
+cadpy engine.py lines  DESIGN.step OUT.json                 # = analyze.py (MCView layer)
+cadpy engine.py blocks DESIGN.step BODY OUT.json [x,y,z]    # = blocks.py  (MCView tool view)
 ```
 
 All print `PROGRESS fraction stage` lines on stdout and a timed log on stderr. Run the heavy ones through the machine's job guard.
@@ -130,7 +130,7 @@ Clicking one in the page moves the camera there, switches those sets on, hides t
 ## Files
 
 - `tooling_lib.py`: reading the STEP, meshes, the outside, face classification by tool piece.
-- `lines.py`: split and tool lines. `outer.py`: the optional outer-form judge. `blocks.py`: solid blocks of one part (also its own command). `analyze.py`: the MyCAD layer command.
+- `lines.py`: split and tool lines. `outer.py`: the optional outer-form judge. `blocks.py`: solid blocks of one part (also its own command). `analyze.py`: the MCView layer command.
 - `engine.py`: the command line above. `build_viewer.py` + `viewer/`: the standalone page.
 
 - `linkcheck.py`: tooling designs (`.mitcad`) kept in step with the part they link (below); needs only Python and `mitcad-cli`. `test_linkcheck.py`: its test.
@@ -161,7 +161,7 @@ later change of the part's material is reported. One shrinkage for all direction
 Faces are matched by the part's own names, by their numbers within one imported body, or by shape, place and neighbours. What was edited in the tooling
 since the accepted copy is left alone. A cut parting line and a new opening are reported, never guessed. Exit code 0 all followed, 1 needs a look, 2 failed.
 
-## MyCAD server
+## MCView server
 
 `POST /api/v1/sessions/:id/tooling {kind: lines|blocks}` exports the visible design as STEP (cached by STEP content and engine code) and runs
 `analyze.py` or `blocks.py`. Server settings (environment): `MYCAD_TOOLING_CACHE` (result cache), `MYCAD_TOOLING_SCRIPTS` or
@@ -169,8 +169,8 @@ since the accepted copy is left alone. A cut parting line and a new opening are 
 
 ## Moving it
 
-Nothing in the engine depends on MyCAD (it is meant to become a stand-alone toolchain tool). Moving it = copy this folder,
-`npm ci` in `viewer/`, point `TOOLING_ENGINE` (and MyCAD's server) at the new place.
+Nothing in the engine depends on MCView (it is meant to become a stand-alone toolchain tool). Moving it = copy this folder,
+`npm ci` in `viewer/`, point `TOOLING_ENGINE` (and MCView's server) at the new place.
 
 ## Mold blocks in a tooling master (MitCad features)
 
@@ -179,7 +179,7 @@ node web/client/tools/moldcheck.ts SERVER DESIGN BODY SETUP.json OUT.json   # th
 python3 mold_blocks.py NAME_tooling.mitcad OUT.json [--body F8.b0] [--plane F11] [--margin 100]
 ```
 
-`moldcheck.ts` asks a running MyCAD server to open the design (read only), runs the same engine as the viewer's molding steps and
+`moldcheck.ts` asks a running MCView server to open the design (read only), runs the same engine as the viewer's molding steps and
 writes the pull, the tool pieces with their MitCad face names, how deep each slide or lifter reaches and its height, and the findings.
 `mold_blocks.py` drives `mitcad-cli mcp` and writes the blocks into the tooling master as live features (group "Mold blocks"): box
 round the shrunk part (parameter Mold_Margin), the part cut out, each slide as the box quarter on its side from its deepest face out,

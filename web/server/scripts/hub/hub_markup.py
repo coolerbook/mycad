@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Sends a MyCAD markup to a design review hub as a comment, and reads its thread back.
+"""Sends a MCView markup to a design review hub as a comment, and reads its thread back.
 
 usage: hub_markup.py CONFIG REQUEST.json   (prints one JSON object; {"error": ...} and exit 1 when refused)
 
 CONFIG is private to the machine and not part of this repository:
-  {"viewer": "https://example.com/mycad/",
+  {"viewer": "https://example.com/mcview/",
    "projects": [{"folder": "lamp", "name": "Lamp", "api": "https://hub.example.com/Lamp", "key": "Lamp"}],
    "keys_file": "~/.config/mycad/hub-keys.json"}          {"Lamp": {"key": "..."}}
 A design belongs to the project whose folder holds it (the longest match). A project may give "roles"
@@ -131,7 +131,7 @@ def send(cfg, req):
     elif made:
         tail += "\nCAD file saved: " + datetime.datetime.fromtimestamp(made / 1000).strftime("%-d %b %Y")
     if link:
-        tail += "\nOpen in MyCAD (needs MyCAD access): " + link
+        tail += "\nOpen in MCView (needs MCView access): " + link
     text = m.get("text") or "See the picture."
     if len(text) + len(tail) > 4000:
         raise Refused("The note is too long for the review hub: shorten it to %d characters" % (4000 - len(tail)))

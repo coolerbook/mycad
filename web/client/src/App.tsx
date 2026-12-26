@@ -9,7 +9,7 @@ import { ContextMenu, ToolLinesLegend, ToolView, useToolLines, ViewTabs } from "
 import { MarkupOverlay, MarkupPanel, useMarkupSync } from "./markup";
 import { CreatePanel, ExportPanel, FilesPanel, HistoryPanel, MeasurePanel, ModelPanel, SectionPanel } from "./panels";
 
-// The streamed desktop app (web/desktop, /mycad/desktop/). Switched off: set to true and turn on DESKTOP_ENABLED in the Worker.
+// The streamed desktop app (web/desktop, /mcview/desktop/). Switched off: set to true and turn on DESKTOP_ENABLED in the Worker.
 const FULL_APP = false;
 
 let scene: Scene3D | null = null;
@@ -530,7 +530,7 @@ function InstallButton() {
       className="ghost install-btn"
       aria-disabled={busy ? "true" : undefined}
       onClick={onClick}
-      title="Install MyCAD as an app"
+      title="Install MCView as an app"
     >
       <Icon n="download" size={15} />
       <span className="lbl">Install</span>
@@ -576,7 +576,7 @@ export function App() {
   return (
     <div className={"app " + (mobile ? "mobile" : "desktop") + (mobile && sheet ? " sheet-open" : "")}>
       <header>
-        <b className="brand"><img className="brand-logo" src="./icon-192.png?v=2" width={22} height={22} alt="" />MyCAD</b>
+        <b className="brand"><img className="brand-logo" src="./icon-192.png?v=2" width={22} height={22} alt="" />MCView</b>
         <span className="title">
           {s.session ? s.session.name : "No design open"}
           {doc?.modified && !s.readOnly ? " •" : ""}
@@ -632,7 +632,7 @@ export function App() {
           {!s.session && !s.busy && (
             <div className="empty">
               <img className="empty-logo" src="./icon-192.png?v=2" width={68} height={68} alt="" />
-              <h2>MyCAD</h2>
+              <h2>MCView</h2>
               <p>Open a design from Files{mobile ? " below" : " on the left"}, or upload one.</p>
             </div>
           )}

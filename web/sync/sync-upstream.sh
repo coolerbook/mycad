@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# Nightly: keep MyCAD on the latest MitCad release (mitcad/Mitcad, main).
+# Nightly: keep MCView on the latest MitCad release (mitcad/Mitcad, main).
 #   sync-upstream.sh [--restart] [--dry-run] [--test-alert]
 # Merges, builds and tests in its OWN clone ($ROOT/src) and build folder ($ROOT/next), so unfinished work in
 # the everyday checkout never holds an update back. Only committed work of the checkout's main branch goes in.
 # When all tests pass: the new build goes live (install-live.sh) and the checkout is fast-forwarded, which
-# leaves uncommitted files alone. MyCAD's changes to MitCad's own files are patches (web/patches), put on
+# leaves uncommitted files alone. MCView's changes to MitCad's own files are patches (web/patches), put on
 # before the build; one that does not fit or build is left out, with an alert. Every run that ends without being on the latest release sends an alert
 # (ntfy, private topic file) and leaves the reason in $ROOT/sync-status.txt.
 # --restart = put the build live; without it, only merge, build and test.
@@ -26,7 +26,7 @@ say() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
 alert() {
   say "ALERT: $1"
   if [ -s "$TOPIC_FILE" ]; then
-    curl -fsS -m 15 -H "Title: MyCAD update" -d "$1" "https://ntfy.sh/$(tr -d '[:space:]' < "$TOPIC_FILE")" >/dev/null || say "the alert could not be sent"
+    curl -fsS -m 15 -H "Title: MCView update" -d "$1" "https://ntfy.sh/$(tr -d '[:space:]' < "$TOPIC_FILE")" >/dev/null || say "the alert could not be sent"
   else
     say "no alert topic file; nothing sent"
   fi
@@ -37,7 +37,7 @@ for a in "$@"; do
   case "$a" in
     --dry-run) DRY=1 ;;
     --restart) RESTART=1 ;;
-    --test-alert) alert "Test: MyCAD update alerts work."; exit 0 ;;
+    --test-alert) alert "Test: MCView update alerts work."; exit 0 ;;
     *) echo "Usage: $0 [--restart] [--dry-run] [--test-alert]" >&2; exit 2 ;;
   esac
 done
@@ -50,7 +50,7 @@ finish() {
   if [ "$HAVE_LOCK" -eq 1 ]; then rm -rf "$LOCK"; fi
   if [ "$rc" -ne 0 ]; then
     echo "$(date '+%F %T') FAILED at: $STEP" > "$STATUS"
-    alert "MyCAD was not updated to $WANT. It stopped at: $STEP. The viewer keeps running on its current version. Log: mycad-sync.log"
+    alert "MCView was not updated to $WANT. It stopped at: $STEP. The viewer keeps running on its current version. Log: mycad-sync.log"
   fi
   exit "$rc"
 }
@@ -65,7 +65,7 @@ if ! mkdir "$LOCK" 2>/dev/null; then
 fi
 echo $$ > "$LOCK/pid"; HAVE_LOCK=1
 
-say "=== MyCAD update check"
+say "=== MCView update check"
 STEP="fetching the sources"
 [ -d "$SRC/.git" ] || git clone -q --no-hardlinks "$REPO" "$SRC"
 cd "$SRC"
@@ -193,6 +193,6 @@ else
 fi
 echo "$(date '+%F %T') updated to $WANT ($(git describe --tags --abbrev=7))${LEFT_OUT:+, patches left out: $LEFT_OUT}" > "$STATUS"
 if [ -n "$LEFT_OUT" ]; then
-  alert "MyCAD is now on $WANT, but without its own speed-up (it no longer fits MitCad's code). Large designs may open slower. Left out: $LEFT_OUT"
+  alert "MCView is now on $WANT, but without its own speed-up (it no longer fits MitCad's code). Large designs may open slower. Left out: $LEFT_OUT"
 fi
 say "=== done: $WANT"

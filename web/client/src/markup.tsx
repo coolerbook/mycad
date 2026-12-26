@@ -700,7 +700,7 @@ function SendToHub({ m }: { m: Markup }) {
       </div>
     );
   if (state === "loading" || !t) return <p className="dim">Asking the review hub</p>;
-  if (!t.setup) return <p className="dim">The review hub is not connected to MyCAD yet.</p>;
+  if (!t.setup) return <p className="dim">The review hub is not connected to MCView yet.</p>;
   if (!t.project) return <p className="dim">This design is not in a project on the review hub.</p>;
   const s = t.spaces.find((x) => x.id === space);
   return (
@@ -1040,7 +1040,7 @@ export function MarkupPanel() {
         </select>
         <RoleSelect value={role} onChange={setRole} none="Any owner" />
       </div>
-      {!items.length && <p className="dim">{scope === "design" ? (st.native.length ? "No MyCAD markups on this design." : "No markups on this design yet.") : "No markups yet."}</p>}
+      {!items.length && <p className="dim">{scope === "design" ? (st.native.length ? "No MCView markups on this design." : "No markups on this design yet.") : "No markups yet."}</p>}
       {items.map(card)}
       {scope === "design" && old.length > 0 && (
         <>

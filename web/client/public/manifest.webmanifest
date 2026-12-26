@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "MyCAD — EnvisLabs Parametric CAD",
-  "short_name": "MyCAD",
+  "name": "MCView — EnvisLabs Parametric CAD",
+  "short_name": "MCView",
   "description": "Web and mobile CAD viewer powered by MitCad",
   "start_url": "./",
   "scope": "./",

@@ -15,7 +15,7 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-// Desktop PWA file_handlers: opening a local CAD file with the installed MyCAD app uploads & opens it.
+// Desktop PWA file_handlers: opening a local CAD file with the installed MCView app uploads & opens it.
 const lq = (window as any).launchQueue;
 if (lq && typeof lq.setConsumer === "function") {
   lq.setConsumer(async (params: { files?: { getFile: () => Promise<File> }[] }) => {

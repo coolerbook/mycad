@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# MyCAD's optional changes to MitCad's own files (web/patches/*.patch), put on a checkout only for a build.
+# MCView's optional changes to MitCad's own files (web/patches/*.patch), put on a checkout only for a build.
 #   patches.sh apply DIR    applies each patch that fits; prints the names of those that do not
 #   patches.sh remove DIR   takes them off again
 set -euo pipefail

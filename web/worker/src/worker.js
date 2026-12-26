@@ -1,10 +1,13 @@
-// envislabs.com/mycad: Full-fledged MitCad web & mobile CAD app, private to the owner.
+// envislabs.com/mcview: Full-fledged MitCad web & mobile CAD app, private to the owner.
 // Cloudflare Access authenticates before requests reach this Worker, and the Worker independently
 // verifies Access's RS256 JWT (signature, audience, issuer, expiry, email) so any misconfiguration
 // fails closed. Authenticated requests stream zero-copy to mitcad-webd on 127.0.0.1:8795 via
 // Workers VPC Service "MYCAD".
 
-const BASE = "/mycad";
+const BASE = "/mcview";
+// The address before the rename. Pages move to the new one with their ?file= and ?markup= kept;
+// API calls and page files still answer here, so a tab left open keeps working.
+const OLD_BASE = "/mycad";
 let jwks = { at: 0, keys: [] };
 
 function b64url(s) {
@@ -98,18 +101,16 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // Canonicalize /mycad, /MyCad, /MYCAD -> /mycad/
+    // Canonicalize /mcview, /MCView, /MCVIEW and the old /mycad, /MyCad, /MYCAD -> /mcview/
+    let base = BASE;
     if (!url.pathname.startsWith(BASE + "/")) {
-      if (url.pathname.toLowerCase().replace(/\/$/, "") === BASE) {
-        return Response.redirect(url.origin + BASE + "/" + url.search, 302);
-      }
-      if (url.pathname.toLowerCase().startsWith(BASE + "/")) {
-        return Response.redirect(
-          url.origin + BASE + url.pathname.slice(BASE.length) + url.search,
-          302,
-        );
-      }
-      return text(404, "Not found.");
+      const lower = url.pathname.toLowerCase();
+      const from = [BASE, OLD_BASE].find((b) => lower === b || lower.startsWith(b + "/"));
+      if (!from) return text(404, "Not found.");
+      const rest = url.pathname.slice(from.length) || "/";
+      const isPage = (request.method === "GET" || request.method === "HEAD") && !/^\/(api|assets)\/|\.[a-z0-9]+$/i.test(rest);
+      if (from === BASE || isPage) return Response.redirect(url.origin + BASE + rest + url.search, 302);
+      base = url.pathname.slice(0, from.length);
     }
 
     // Fail-closed Cloudflare Access JWT check
@@ -121,16 +122,16 @@ export default {
     }
     if (why !== "ok") {
       console.log("refused", url.pathname, why, request.headers.get("user-agent"));
-      return html(403, "Sign-in required", "MyCAD is private. (" + why + ")");
+      return html(403, "Sign-in required", "MCView is private. (" + why + ")");
     }
 
-    const innerPath = url.pathname.slice(BASE.length) + url.search;
+    const innerPath = url.pathname.slice(base.length) + url.search;
 
     // Full app: the real MitCad desktop program in a container on the Mac, its window streamed by noVNC
     // (127.0.0.1:8796, Workers VPC Service "DESKTOP"). Pages and the WebSocket both pass through here.
     if (innerPath === "/desktop") return Response.redirect(url.origin + BASE + "/desktop/", 302);
     if (innerPath.startsWith("/desktop/")) {
-      if (env.DESKTOP_ENABLED !== "1") return html(404, "Full app is switched off", "Only the light version of MyCAD is running.");
+      if (env.DESKTOP_ENABLED !== "1") return html(404, "Full app is switched off", "Only the light version of MCView is running.");
       const isSocket = (request.headers.get("upgrade") || "").toLowerCase() === "websocket";
       // A socket opened by another site's page would carry the owner's sign-in cookie: refuse it.
       if (isSocket && request.headers.get("origin") !== url.origin) return text(403, "Wrong origin.");
@@ -176,7 +177,7 @@ export default {
     } catch (e) {
       return html(
         502,
-        "MyCAD host unreachable",
+        "MCView host unreachable",
         "The Mac mini did not answer (it may be asleep, updating, or mitcad-webd is restarting).",
       );
     }

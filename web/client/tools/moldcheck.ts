@@ -1,4 +1,4 @@
-// Molding checks without the viewer: the same engine (src/mold.ts) run on one body of a design that the local MyCAD server opens.
+// Molding checks without the viewer: the same engine (src/mold.ts) run on one body of a design that the local MCView server opens.
 //   node tools/moldcheck.ts SERVER DESIGN BODY SETUP.json OUT.json
 //   SERVER  e.g. http://127.0.0.1:8795   DESIGN  workspace path of a .mitcad   BODY  body uid, e.g. F8.b0
 //   SETUP   the molding setup (mold.ts Setup; missing fields take defaults): pull, parting, slides, lifters, limits

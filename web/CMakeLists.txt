@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Standalone headless CMake root for MyCAD (web/server -> mitcad-webd).
+# Standalone headless CMake root for MCView (web/server -> mitcad-webd).
 # Touches ZERO upstream MitCad files so upstream merges remain conflict-free.
 cmake_minimum_required(VERSION 3.25)
 
@@ -11,7 +11,7 @@ include("${MITCAD_ROOT}/cmake/VcpkgCompilerCache.cmake")
 
 project(MyCadWeb
   VERSION 0.1.0
-  DESCRIPTION "Headless web CAD engine server for MyCAD (MitCad fork)"
+  DESCRIPTION "Headless web CAD engine server for MCView (MitCad fork)"
   LANGUAGES CXX)
 
 mitcad_vcpkg_compiler_cache_done()
@@ -96,5 +96,5 @@ set(MITCAD_RUST_LINK_ONLY OFF)
 add_subdirectory("${MITCAD_ROOT}/geometry" geometry)
 add_subdirectory("${MITCAD_ROOT}/core" core)
 
-# Add MyCAD headless web server
+# Add MCView headless web server
 add_subdirectory(server)

@@ -1,4 +1,4 @@
-// End-to-end check of MyCAD against a running mitcad-webd.
+// End-to-end check of MCView against a running mitcad-webd.
 //   node tests/e2e.mjs [baseUrl] [designPath relative to the workspace] [outDir]
 import { chromium, devices } from "playwright";
 import fs from "node:fs";
