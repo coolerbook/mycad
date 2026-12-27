@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Split lines</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;font:14px/1.4 system-ui,-apple-system,sans-serif;color:#1a1e29;background:#eef0f3}
+#app{display:flex;height:100%}
+#side{width:340px;min-width:300px;overflow:auto;background:#fff;border-right:1px solid #d9dce4;padding:12px 14px}
+#view{flex:1;position:relative;min-width:0}
+h1{font-size:17px;margin:0 0 2px}.sub{color:#5a6070;font-size:12.5px;margin-bottom:10px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#5a6070;margin:14px 0 6px}
+label.row{display:flex;align-items:center;gap:7px;padding:2px 0;cursor:pointer;font-size:13px}
+.sw{width:13px;height:13px;border-radius:3px;border:1px solid #0002;flex:none}
+.ln{width:22px;height:5px;border-radius:2px;flex:none}
+.cnt{margin-left:auto;color:#8a90a0;font-size:12px}
+details summary{cursor:pointer;font-weight:600;padding:3px 0}details label.row{padding-left:20px}
+#views{display:flex;flex-wrap:wrap;gap:4px}#views button,.btn{border:1px solid #c9cdd8;background:#f6f7f9;border-radius:6px;padding:4px 8px;font:12.5px system-ui;cursor:pointer}
+#views button:hover,.btn:hover{background:#e8ebf1}
+.find{border:1px solid #d9dce4;border-left:5px solid #94a3b8;border-radius:7px;padding:7px 9px;margin:0 0 7px;cursor:pointer;font-size:13px}
+.find:hover{background:#f6f7fb}.find b{display:block;margin-bottom:2px}.find span{color:#3a4050}
+.find.bad{border-left-color:#e0119d}.find.warn{border-left-color:#f59e0b}.find.good{border-left-color:#16a34a}.find.info{border-left-color:#2563eb}
+#tip{position:absolute;background:#1a1e29;color:#fff;padding:4px 8px;border-radius:5px;font-size:12.5px;pointer-events:none}
+.hint{position:absolute;left:12px;bottom:10px;color:#5a6070;font-size:12px;background:#fffc;padding:3px 7px;border-radius:5px}
+input[type=range]{width:100%}
+@media(max-width:760px){#app{flex-direction:column-reverse}#side{width:100%;height:45%}#view{height:55%}}
+</style></head><body><div id="app">
+<div id="side">
+<h1 id="title"></h1>
+<div class="sub" id="subtitle"></div>
+<div id="findbox"><h2>Findings (click to go there)</h2><div id="findings"></div></div>
+<h2>Lines</h2><div id="sets"></div>
+<label class="row"><input type="checkbox" id="xray"> Show lines through parts</label>
+<h2>View</h2><div id="views"></div>
+<h2>Tooling inserts (one part)</h2>
+<select id="moldpart" style="width:100%"><option value="-1">Off: show the assembly</option></select>
+<div style="margin:6px 0 2px">Open the tool</div><input type="range" id="moldopen" min="0" max="1" step="0.01" value="0">
+<label class="row"><input type="checkbox" id="moldglass" checked> See-through tool blocks</label>
+<label class="row"><input type="checkbox" id="moldfaces"> Colour the part's faces by tool piece</label>
+<div id="moldlegend" style="font-size:12px;margin-top:4px"></div>
+<h2>Parts</h2>
+<label class="row"><input type="checkbox" id="tint"> Tint shell parts apart (true colours off)</label>
+<label class="row"><input type="checkbox" id="ghost"> See-through parts</label>
+<div style="margin:6px 0 2px">Explode</div><input type="range" id="explode" min="0" max="1" step="0.01" value="0">
+<div id="parts"></div><button class="btn" id="allparts" style="margin-top:6px">Show all parts</button>
+</div>
+<div id="view"><div id="tip" hidden></div><div class="hint">Drag to spin · right-drag to pan · scroll to zoom · click a part for its name</div></div>
+</div>
+<script>/*DATA*/</script>
+<script>/*BUNDLE*/</script>
+</body></html>

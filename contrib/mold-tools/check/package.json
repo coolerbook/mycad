@@ -1,0 +1,8 @@
+{
+  "name": "mold-check",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": { "test": "node --test test/mold.test.ts" },
+  "devDependencies": { "manifold-3d": "^4.0.0", "three": "^0.176.0" }
+}
