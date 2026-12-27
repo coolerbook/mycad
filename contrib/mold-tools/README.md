@@ -2,6 +2,7 @@
 
 From a plastic part to its injection mold in MitCad: the pull direction, the parting plane, which faces are undercut and what frees them
 (side slides, lifters), whether the part can be molded at all, and the cavity, core, slides and lifters as real bodies in the timeline.
+All in linked designs: master, part, mold design with the shrinkage, mold components.
 
 It works today from outside, by driving `mitcad-cli`. It is offered as a reference for building it into MitCad: read
 **[PROPOSAL.md](PROPOSAL.md)** first. MIT licensed; take any piece, or only the ideas and the test answers.
@@ -28,6 +29,7 @@ mitcad-cli run none.json --open PART_tooling.mitcad --query q1.json draft.json -
 node check/check.ts draft.json faces.json setup.json check.json
 python3 blocks/one_split.py PART_tooling.mitcad check.json PART_split_tooling.mitcad --body F2.b0
 python3 blocks/pull_check.py PART_split_tooling.mitcad check.json --body F2.b0
+python3 blocks/component_files.py PART_split_tooling.mitcad     # PART_split_core.mitcad, PART_split_cavity.mitcad, ...: one linked design each
 ```
 
 ## What is here

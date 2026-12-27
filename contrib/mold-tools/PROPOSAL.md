@@ -19,13 +19,51 @@ every decision is a rule in code, and the agent only ran the steps in order. So 
 4. "Cannot be molded" is a result: where, how much, why. No blocks are built then.
 5. Everything stays in the timeline and follows the part.
 
+## The linked chain
+
+This is how we work today, and what we would most like the wizard to set up by itself. Every level is its own file and links the one above.
+Until now our mold components were bodies in the mold design; the script that gives each its own design is new and only lightly tested.
+
+```
+master design            sizes and outside shape, shared by all parts
+  -> part                NAME.mitcad: linked to the master, at its real size, draft included
+    -> mold design       NAME_tooling.mitcad: linked part, one derived copy, shrinkage, pull, parting,
+                         shut-offs, slides, lifters, and the mold components as bodies
+      -> mold components NAME_core, NAME_cavity, NAME_slide_1, NAME_lifter_1 ...: one design each,
+                         derived from the mold design, for cooling, rods, screws and the like
+```
+
+- **Nothing flows back.** The mold never changes the part. The part does not know about its mold.
+- **Shrinkage lives in the mold design only**, on the derived copy (`derive`, then `scale`). The part stays at its real size. Resin, supplier and shrinkage are
+  parameters there, typed by the user, as they differ by supplier. The part's own material is kept apart from the molding resin.
+- **The user's choices are saved there too**: pull, parting, slides, lifters. Making the mold again starts from them.
+- **The mold is made again when the user asks**, not on every part change. The mold design records which version of the part it was made from
+  and says when the part has changed since.
+- Better to refer to the master's named planes and sketches than to picked faces, which can be numbered anew.
+
+Scripts: `make_master.py` (part to mold design), `linkcheck.py` (resin, and what a part change did), `one_split.py` (the split), `component_files.py`
+(one design per mold component).
+
+What we saw when the part changed (the cover, splitting on 0.96.0):
+
+| change | the mold made before, after its links were read again | made again by the script |
+| --- | --- | --- |
+| none | the same | the same |
+| 6 mm taller | right down to the four component designs; the box keeps its old height | right, with a taller box |
+| side window moved 8 mm | right | right |
+| shrinkage 0.5 % to 2 % | **wrong**: the split warns, the lifter fails, three pieces no longer come free | right |
+
+The last row is why the split should be a feature of its own. Our Boundary Fill picks its regions by saved points, and after the
+change two points fell in one region; the box has a fixed size. A native
+feature can apply the rules anew on each recompute, and size the box from the part.
+
 ## The wizard
 
-One panel, seven steps. Each step is already filled in when it opens, so a simple part is Next, Next, OK. Going back changes only what follows.
+One panel, seven steps, working in the linked mold design described above. Each step is already filled in when it opens, so a simple part is Next, Next, OK. Going back changes only what follows.
 
 | step | shows | filled in automatically from | the user can |
 | --- | --- | --- | --- |
-| 1 Component | the body, resin, shrinkage | nothing: shrinkage is asked for, never guessed | keep the mold in a linked design (`derive`, `scale`) |
+| 1 Component | the body, resin, shrinkage | nothing: shrinkage is asked for, never guessed | make the linked mold design (default), or work in the part's own design |
 | 2 Pull | an arrow, the part colored by cavity, core, undercut | the main axis that leaves least undercut (`guessPull`) | pick a face, axis or edge, flip |
 | 3 Parting | the line on the part | the widest line of the outside (`waist`, `silhouette`) | pick a plane, a sketch, edges |
 | 4 Shut-offs | each opening and where it is closed | openings between cavity and core, or behind a slide | choose the inner or outer side, pick a surface |
@@ -85,7 +123,8 @@ same call, and the rules stay as they are ("below the plane" becomes "on the cor
 | C. Suggested pull, parting, slides, lifters | a query with reasons; plain Rust, no kernel needed | B; `mold.ts` and `infer.ts` translate directly |
 | D. The split as one feature | `core/model/src/features/`, like `split_for_bed.rs` (one feature, many named bodies) | `Kernel::boundary_regions`, `Kernel::boundary_cells` |
 | E. Parting line as a curve, parting and shut-off surfaces | the silhouette curve of issue #1955 | `Kernel::face_silhouettes`, `ruled_surface`, `patch`, `extend_surface` |
-| F. The wizard | a command panel that edits D | A to D |
+| F. The linked mold design | made by the wizard from the part; "part changed since" mark and an Update Mold command; components to their own designs | `insert_component`, `derive`, `scale`, `links`, `update_link` |
+| G. The wizard | a command panel that edits D and F | A to D, F |
 
 **A is useful alone**, to everyone who opens Draft Analysis, and is the smallest. A to D make a first version for parts with a flat parting plane. A
 suggestion for D: store the user's choices and the chosen pieces in the feature, not the suggestions, so that a later change of the rules never changes an old design.

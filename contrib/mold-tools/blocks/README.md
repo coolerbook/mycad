@@ -7,9 +7,10 @@
 | `one_split.py` | **the way we suggest**: the whole mold as one Boundary Fill |
 | `mold_blocks.py` | the older way: a chain of cuts, splits and joins; has clearances, stepped lifters and skirts the new one lacks |
 | `pull_check.py` | moves every block a little along its own way and lists what it runs into |
+| `component_files.py` | one design per mold component (core, cavity, each slide and lifter), derived from the tooling design |
 | `linkcheck.py` | keeps the tooling design in step with a changed part (`test_linkcheck.py` is its test) |
 
-All drive `mitcad-cli` and need nothing but Python. They write only `*_tooling.mitcad` files. The part's own file is never written.
+All drive `mitcad-cli` and need nothing but Python. They write only `*_tooling.mitcad` files and, for `component_files.py`, new `NAME_core.mitcad` and the like. The part's own file is never written.
 
 ## A tooling design linked to its part
 
